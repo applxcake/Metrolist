@@ -109,6 +109,7 @@ import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.android.ui.screens.settings.LastFmSettingsScreen
+import com.metrolist.android.ui.screens.settings.HiddenPlaylistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
 import com.metrolist.android.ui.screens.settings.LyricsAiTranslationSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsRomanizationSettingsScreen
@@ -214,6 +215,7 @@ fun MetrolistApp(
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val hasMedia = currentSong != null
+        val showMiniPlayer = Settings.shared.androidMiniPlayerVisible
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
@@ -259,14 +261,14 @@ fun MetrolistApp(
             miniPlayerGestureClearance,
         )
         val miniPlayerCollapsedBound =
-            if (!hasMedia || hideMiniPlayer) {
+            if (!hasMedia || !showMiniPlayer || hideMiniPlayer) {
                 0.dp
             } else {
                 MiniPlayerHeight + miniPlayerBottomOffset
             }
 
         val miniPlayerContentInset =
-            if (hasMedia && !hideMiniPlayer) {
+            if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
                 MiniPlayerHeight + MiniPlayerBottomSpacing
             } else {
                 0.dp
@@ -357,14 +359,15 @@ fun MetrolistApp(
                 // isCollapsed is false (old value ≠ new bound), which would
                 // briefly reveal the player screen.
                 LaunchedEffect(miniPlayerCollapsedBound) {
-                    if (hasMedia && !hideMiniPlayer && !playerBottomSheetState.isExpanded) {
+                    if (hasMedia && showMiniPlayer && !hideMiniPlayer && !playerBottomSheetState.isExpanded) {
                         playerBottomSheetState.snapTo(miniPlayerCollapsedBound)
                     }
                 }
 
-                LaunchedEffect(hasMedia, hideMiniPlayer) {
+                LaunchedEffect(hasMedia, showMiniPlayer, hideMiniPlayer) {
                     when {
                         !hasMedia -> playerBottomSheetState.dismiss()
+                        !showMiniPlayer -> playerBottomSheetState.dismiss()
                         hasMedia && hideMiniPlayer -> {
                             if (!playerBottomSheetState.isExpanded) {
                                 playerBottomSheetState.snapTo(0.dp)
@@ -636,7 +639,7 @@ fun MetrolistApp(
                     isCollapsedContentClickable = false,
                     isExpandable = !playerBottomSheetState.isCollapsed,
                     collapsedContent = {
-                        if (hasMedia && !hideMiniPlayer) {
+                        if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
                             Box(
                                 modifier =
                                     Modifier
@@ -1135,7 +1138,14 @@ fun getEntryProvider(
         }
 
         entry<Screen.Privacy>(metadata = navTabMetadata) {
-            PrivacySettingsScreen(onNavigateBack = { navigator.goBack() })
+            PrivacySettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
+            )
+        }
+
+        entry<Screen.HiddenPlaylists>(metadata = navTabMetadata) {
+            HiddenPlaylistsSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Storage>(metadata = navTabMetadata) {

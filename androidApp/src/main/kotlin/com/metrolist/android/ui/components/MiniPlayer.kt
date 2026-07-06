@@ -199,13 +199,6 @@ fun MiniPlayer(
             onLike = { songId ->
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 SongLikeState.toggleLike(song)
-                coroutineScope.launch {
-                    if (SongLikeState.isLiked(songId)) {
-                        GlobalYouTubeRepository.instance.likeVideo(songId)
-                    } else {
-                        GlobalYouTubeRepository.instance.unlikeVideo(songId)
-                    }
-                }
             },
         )
     }

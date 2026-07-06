@@ -6,6 +6,7 @@
 package com.metrolist.shared.settings
 
 import com.russhwolf.settings.Settings as KmpSettings
+import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
@@ -55,6 +56,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var appLayout by preference(AppLayout.EXPRESS)
     var newPlayerDesign by preference(true)
     var showMiniplayer by preference(false)
+    var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
@@ -237,6 +239,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var blockedSongIds by preference("")
     var lastLibraryItemsJson by preference("")
     var libraryGridView by preference(true)
+    var hiddenLibraryPlaylistsJson by preference("[]")
 
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")

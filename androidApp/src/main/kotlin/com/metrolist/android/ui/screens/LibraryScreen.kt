@@ -46,6 +46,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ChipsRow
 import com.metrolist.android.ui.components.YtGridItem
@@ -88,6 +91,7 @@ import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.HiddenLibraryPlaylists
 import com.metrolist.shared.settings.Settings
 import com.metrolist.android.viewmodels.LibraryViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -148,6 +152,8 @@ fun LibraryScreen(
     var selectedChip by remember { mutableStateOf<Chip?>(null) }
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
     var sortType by remember { mutableStateOf(SortType.RECENTLY_ADDED) }
+    var hiddenPlaylistVersion by remember { mutableStateOf(0) }
+    val hiddenPlaylistIds = remember(hiddenPlaylistVersion) { HiddenLibraryPlaylists.ids() }
     val libraryItems = remember(uiState.items, sortType) { uiState.items.sortedBy(sortType) }
     val visibleAutoPlaylists =
         autoPlaylists.filter { playlist ->
@@ -168,7 +174,7 @@ fun LibraryScreen(
     val topPadding = statusBarPadding + topAppBarHeight
 
     val libraryContent: @Composable () -> Unit = {
-        val filteredItems = libraryItems.filteredFor(selectedChip?.title)
+        val filteredItems = libraryItems.filteredFor(selectedChip?.title, hiddenPlaylistIds)
 
         LibraryMixView(
             autoPlaylists = visibleAutoPlaylists,
@@ -180,6 +186,7 @@ fun LibraryScreen(
             selectedChip = selectedChip,
             topPadding = topPadding,
             isLandscape = isLandscape,
+            hiddenPlaylistIds = hiddenPlaylistIds,
             onFilterChange = { selectedChip = it },
             onViewModeChange = { gridView ->
                 isGridView = gridView
@@ -196,6 +203,10 @@ fun LibraryScreen(
                     playerConnection,
                     scope
                 )
+            },
+            onHidePlaylist = { playlist ->
+                HiddenLibraryPlaylists.hide(playlist)
+                hiddenPlaylistVersion++
             },
             onAutoPlaylistClick = onNavigateToAutoPlaylist,
         )
@@ -233,16 +244,18 @@ fun LibraryScreen(
     }
 }
 
-private fun List<YTItem>.filteredFor(filterLabel: String?): List<YTItem> =
+private fun List<YTItem>.filteredFor(filterLabel: String?, hiddenPlaylistIds: Set<String>): List<YTItem> =
     when (filterLabel) {
         "Songs" -> filterIsInstance<SongItem>()
         "Artists" -> filterIsInstance<ArtistItem>()
         "Playlists" -> filterIsInstance<PlaylistItem>()
             .filterNot { it.isHiddenLibraryPlaylist() }
+            .filterNot { it.id in hiddenPlaylistIds }
         "Albums" -> filterIsInstance<com.metrolist.shared.model.AlbumItem>()
         "Owned" -> filterIsInstance<PlaylistItem>()
             .filter { it.id.startsWith("VL") || it.author.isNullOrBlank() }
             .filterNot { it.isHiddenLibraryPlaylist() }
+            .filterNot { it.id in hiddenPlaylistIds }
         else -> this
     }
 
@@ -395,14 +408,16 @@ private fun LibraryMixView(
     selectedChip: Chip?,
     topPadding: androidx.compose.ui.unit.Dp,
     isLandscape: Boolean,
+    hiddenPlaylistIds: Set<String>,
     onFilterChange: (Chip?) -> Unit,
     onViewModeChange: (Boolean) -> Unit,
     onSortTypeChange: (SortType) -> Unit,
     onItemClick: (YTItem) -> Unit,
+    onHidePlaylist: (PlaylistItem) -> Unit,
     onAutoPlaylistClick: ((String) -> Unit)? = null,
 ) {
     val filtered = libraryItems.filterNot { item ->
-        item is PlaylistItem && item.isHiddenLibraryPlaylist()
+        item is PlaylistItem && (item.isHiddenLibraryPlaylist() || item.id in hiddenPlaylistIds)
     }
 
     LazyVerticalGrid(
@@ -449,6 +464,7 @@ private fun LibraryMixView(
                     item = item,
                     isGridView = isGridView,
                     onClick = { onItemClick(item) },
+                    onHidePlaylist = onHidePlaylist,
                 )
             }
         }
@@ -481,6 +497,7 @@ private fun LibraryItem(
     item: YTItem,
     isGridView: Boolean,
     onClick: () -> Unit,
+    onHidePlaylist: (PlaylistItem) -> Unit,
 ) {
     AnimatedContent(
         targetState = isGridView,
@@ -488,16 +505,24 @@ private fun LibraryItem(
         label = "Library item transition",
     ) { gridView ->
         if (gridView) {
-            YtGridItem(
-                item = item,
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth(),
-                imageSize = 120.dp,
-                imageShape = RoundedCornerShape(12.dp),
-                fillWidth = false,
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                YtGridItem(
+                    item = item,
+                    onClick = onClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    imageSize = 120.dp,
+                    imageShape = RoundedCornerShape(12.dp),
+                    fillWidth = false,
+                )
+                if (item is PlaylistItem) {
+                    PlaylistHideMenu(
+                        onHide = { onHidePlaylist(item) },
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    )
+                }
+            }
         } else {
-            LibraryListItem(item = item, onClick = onClick)
+            LibraryListItem(item = item, onClick = onClick, onHidePlaylist = onHidePlaylist)
         }
     }
 }
@@ -635,6 +660,7 @@ private fun AutoPlaylistListItem(playlist: AutoPlaylist, onClick: () -> Unit = {
 private fun LibraryListItem(
     item: YTItem,
     onClick: () -> Unit,
+    onHidePlaylist: (PlaylistItem) -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -680,6 +706,33 @@ private fun LibraryListItem(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+
+        if (item is PlaylistItem) {
+            PlaylistHideMenu(onHide = { onHidePlaylist(item) })
+        }
+    }
+}
+
+@Composable
+private fun PlaylistHideMenu(
+    onHide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { expanded = true }) {
+            Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More options")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                leadingIcon = { Icon(MetrolistIcons.Filled.VisibilityOff, contentDescription = null) },
+                text = { Text(stringResource(R.string.hide_from_library)) },
+                onClick = {
+                    expanded = false
+                    onHide()
+                },
+            )
         }
     }
 }

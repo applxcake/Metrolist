@@ -248,15 +248,15 @@ class PlayerConnection(
     }
 
     fun skipToNext() {
-        service?.player?.skipToNext()
+        service?.skipToNext()
     }
 
     fun skipToPrevious() {
-        service?.player?.skipToPrevious()
+        service?.skipToPrevious()
     }
 
     fun skipToQueueItem(index: Int) {
-        service?.player?.skipToQueueItem(index)
+        service?.skipToQueueItem(index)
     }
 
     fun setRepeatMode(mode: Int) {
@@ -298,7 +298,7 @@ class PlayerConnection(
     }
 
     fun playNext(index: Int) {
-        service?.player?.playNext(index)
+        service?.playNext(index)
     }
 
     fun addToQueue(

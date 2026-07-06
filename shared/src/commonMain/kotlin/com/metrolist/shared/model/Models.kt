@@ -24,6 +24,7 @@ data class SongItem(
     val musicVideoType: String? = null,
     val isUploaded: Boolean = false,
     val uploadEntityId: String? = null,
+    val playlistSetVideoId: String? = null,
 ) : YTItem()
 
 @Serializable
@@ -59,6 +60,7 @@ data class PlaylistItem(
     val songCount: String? = null,
     val playEndpointParams: String? = null,
     val radioEndpointParams: String? = null,
+    val isEditable: Boolean = false,
 ) : YTItem()
 
 @Serializable

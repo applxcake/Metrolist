@@ -309,16 +309,16 @@ class MusicService :
         when (intent?.action) {
             ACTION_PLAY -> player.resume()
             ACTION_PAUSE -> player.pause()
-            ACTION_NEXT -> player.skipToNext()
-            ACTION_PREVIOUS -> player.skipToPrevious()
+            ACTION_NEXT -> skipToNext()
+            ACTION_PREVIOUS -> skipToPrevious()
             MusicWidgetReceiver.ACTION_PLAY_PAUSE -> toggleWidgetPlayback()
             MusicWidgetReceiver.ACTION_LIKE -> toggleWidgetLike()
             MusicWidgetReceiver.ACTION_NEXT -> {
-                player.skipToNext()
+                skipToNext()
                 updateWidgetsNow()
             }
             MusicWidgetReceiver.ACTION_PREVIOUS -> {
-                player.skipToPrevious()
+                skipToPrevious()
                 updateWidgetsNow()
             }
             MusicWidgetReceiver.ACTION_UPDATE_WIDGET -> updateWidgetsNow()
@@ -796,6 +796,8 @@ class MusicService :
     }
 
     fun stopPlayback() {
+        resetQueueSession(queueTitle = null, finite = false)
+        Settings.shared.androidMiniPlayerVisible = false
         player.stop()
         Settings.shared.persistentPlaybackState = ""
         updateWidgetsNow()
@@ -812,16 +814,8 @@ class MusicService :
 
     private fun toggleWidgetLike() {
         val song = player.currentSong.value ?: return
-        val wasLiked = SongLikeState.isLiked(song.id)
         SongLikeState.toggleLike(song)
         serviceScope.launch {
-            runCatching {
-                if (wasLiked) {
-                    GlobalYouTubeRepository.instance.unlikeVideo(song.id)
-                } else {
-                    GlobalYouTubeRepository.instance.likeVideo(song.id)
-                }
-            }
             updateWidgetsSnapshot()
         }
     }
@@ -1016,6 +1010,10 @@ class MusicService :
                                 isPopulatingInitialQueue = false
                             }
                         }
+                        maybeRequestQueuePrefetch(
+                            sessionId = sessionId,
+                            reason = "restore-initial-population",
+                        )
                     }
             } finally {
                 isRestoringPlayback = false
@@ -1031,6 +1029,7 @@ class MusicService :
             Timber.tag(TAG).d("playSong ignored blocked songId=%s", song.id)
             return
         }
+        Settings.shared.androidMiniPlayerVisible = true
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         registerQueuedSong(song.id)
         maybeCachePlaybackResource(song, resource)
@@ -1050,6 +1049,7 @@ class MusicService :
             Timber.tag(TAG).d("playSong ignored blocked songId=%s", song.id)
             return
         }
+        Settings.shared.androidMiniPlayerVisible = true
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         if (url.isBlank()) {
             val showPendingPlayback = player.currentSong.value == null
@@ -1104,6 +1104,7 @@ class MusicService :
         finite: Boolean = false,
     ) {
         Timber.tag(TAG).d("playQueue start size=%d startIndex=%d", songs.size, startIndex)
+        Settings.shared.androidMiniPlayerVisible = true
         val sessionId = resetQueueSession(queueTitle = queueTitle, finite = finite)
         val showPendingPlayback = player.currentSong.value == null
         if (showPendingPlayback) {
@@ -1179,34 +1180,52 @@ class MusicService :
         }
         if (queuedSongIds.contains(song.id)) return
 
-        serviceScope.launch {
-            val result = withQueueLoading { fetchPlaybackResource(song) }
-            val resource = result.resource
-            if (resource == null) {
-                Timber.tag(TAG).w(
-                    "addToQueue skip songId=%s reason=%s",
-                    song.id,
-                    result.errorReason ?: "unknown",
-                )
-                showPlaybackErrorToast(result.errorReason ?: "Unable to add this track to the queue.")
-                return@launch
+        val insertIndex =
+            if (playNext) {
+                (player.currentMediaItemIndex + 1).coerceIn(0, player.mediaItemCount)
+            } else {
+                null
             }
+        player.addToQueue(
+            item = buildQueuePlaceholderMediaItem(song),
+            song = song,
+            index = insertIndex,
+        )
+        registerQueuedSong(song.id)
+        triggerQueuePrefetch(reason = "addToQueue")
+    }
 
-            maybeCachePlaybackResource(song, resource)
-            player.rememberPlaybackResource(resource)
-            val insertIndex =
-                if (playNext) {
-                    (player.currentMediaItemIndex + 1).coerceIn(0, player.mediaItemCount)
-                } else {
-                    null
-                }
-            player.addToQueue(
-                item = buildStreamMediaItem(song, resource),
-                song = song,
-                index = insertIndex,
-            )
-            registerQueuedSong(song.id)
+    fun skipToNext() {
+        val exoPlayer = player.exoPlayerInstance ?: return
+        serviceScope.launch {
+            val targetIndex = exoPlayer.nextMediaItemIndex
+            if (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) {
+                player.skipToNext()
+            }
         }
+    }
+
+    fun skipToPrevious() {
+        val exoPlayer = player.exoPlayerInstance ?: return
+        serviceScope.launch {
+            val targetIndex = exoPlayer.previousMediaItemIndex
+            if (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) {
+                player.skipToPrevious()
+            }
+        }
+    }
+
+    fun skipToQueueItem(index: Int) {
+        serviceScope.launch {
+            if (ensureQueueItemResolved(index, showError = true)) {
+                player.skipToQueueItem(index)
+            }
+        }
+    }
+
+    fun playNext(index: Int) {
+        player.playNext(index)
+        triggerQueuePrefetch(reason = "playNext")
     }
 
     fun blockSong(songId: String) {
@@ -1311,24 +1330,12 @@ class MusicService :
                 Timber.tag(TAG).d("playQueue append skip songId=%s reason=blocked", song.id)
                 continue
             }
-            val result = fetchPlaybackResource(song)
-            val resource = result.resource
-            if (resource != null) {
-                maybeCachePlaybackResource(song, resource)
-                player.rememberPlaybackResource(resource)
-                pendingItems += buildStreamMediaItem(song, resource)
-                pendingSongs += song
-                registerQueuedSong(song.id)
-                appendedCount += 1
-                if (pendingItems.size >= QUEUE_APPEND_BATCH_SIZE) {
-                    flushPending()
-                }
-            } else {
-                Timber.tag(TAG).w(
-                    "playQueue append skip songId=%s reason=%s",
-                    song.id,
-                    result.errorReason ?: "unknown",
-                )
+            pendingItems += buildQueuePlaceholderMediaItem(song)
+            pendingSongs += song
+            registerQueuedSong(song.id)
+            appendedCount += 1
+            if (pendingItems.size >= QUEUE_APPEND_BATCH_SIZE) {
+                flushPending()
             }
         }
         flushPending()
@@ -1685,6 +1692,11 @@ class MusicService :
         if (sessionId != queueSessionId) return
 
         val exoPlayer = player.exoPlayerInstance ?: return
+        val nextIndex = exoPlayer.nextMediaItemIndex
+        if (nextIndex >= 0) {
+            ensureQueueItemResolved(nextIndex, showError = false)
+        }
+
         if (!shouldAutoLoadMore(exoPlayer)) return
         if (isPopulatingInitialQueue) return
         if (isRecommendationPrefetchRunning) return
@@ -1770,25 +1782,14 @@ class MusicService :
                 if (sessionId != queueSessionId) return@withQueueLoading
                 if (queuedSongIds.contains(song.id)) continue
 
-                val result = fetchPlaybackResource(song)
-                val resource = result.resource
-                if (resource == null) {
-                    Timber.tag(TAG).w(
-                        "recommendation append skip songId=%s reason=%s",
-                        song.id,
-                        result.errorReason ?: "unknown",
-                    )
-                    continue
-                }
-
-                maybeCachePlaybackResource(song, resource)
-                player.rememberPlaybackResource(resource)
-
                 player.addToQueue(
-                    item = buildStreamMediaItem(song, resource),
+                    item = buildQueuePlaceholderMediaItem(song),
                     song = song,
                 )
                 registerQueuedSong(song.id)
+            }
+            player.exoPlayerInstance?.nextMediaItemIndex?.takeIf { it >= 0 }?.let { nextIndex ->
+                ensureQueueItemResolved(nextIndex, showError = false)
             }
         }
     }
@@ -1863,6 +1864,48 @@ class MusicService :
                     .setArtworkUri((player.effectiveArtworkUrl.value ?: song.thumbnail)?.toUri())
                     .build(),
             ).build()
+
+    private fun buildQueuePlaceholderMediaItem(song: SongItem): MediaItem =
+        MediaItem
+            .Builder()
+            .setMediaId(song.id)
+            .setUri("metrolist://${song.id}")
+            .setMediaMetadata(
+                androidx.media3.common.MediaMetadata
+                    .Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artists.joinToString(", ") { it.name })
+                    .setAlbumTitle(song.album?.name)
+                    .setArtworkUri(song.thumbnail?.toUri())
+                    .build(),
+            ).build()
+
+    private suspend fun ensureQueueItemResolved(
+        index: Int,
+        showError: Boolean,
+    ): Boolean {
+        val song = player.songQueue.value.getOrNull(index) ?: return false
+        if (player.hasPlaybackResource(song.id)) return true
+
+        val result = withQueueLoading { fetchPlaybackResource(song) }
+        val resource = result.resource
+        if (resource == null) {
+            Timber.tag(TAG).w(
+                "queue item resolve skip index=%d songId=%s reason=%s",
+                index,
+                song.id,
+                result.errorReason ?: "unknown",
+            )
+            if (showError) {
+                showPlaybackErrorToast(result.errorReason ?: "Unable to play this queued track.")
+            }
+            return false
+        }
+
+        maybeCachePlaybackResource(song, resource)
+        player.rememberPlaybackResource(resource)
+        return true
+    }
 
     private suspend fun fetchPlaybackResource(videoId: String): PlaybackFetchResult {
         val currentSong = player.currentSong.value

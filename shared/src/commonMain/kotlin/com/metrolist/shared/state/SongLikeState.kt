@@ -10,9 +10,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 object SongLikeState {
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
     var likedSongs by mutableStateOf(loadLikedSongs())
         private set
 
@@ -38,41 +44,61 @@ object SongLikeState {
 
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
 
-    fun toggleLike(song: SongItem) {
+    fun replaceLikesFromRemote(songs: List<SongItem>) {
+        likedSongs = songs.distinctBy { it.id }
+        saveLikedSongs()
+    }
+
+    fun toggleLike(song: SongItem): Boolean {
         val currentList = likedSongs.toMutableList()
         val index = currentList.indexOfFirst { it.id == song.id }
-        
-        if (index != -1) {
-            currentList.removeAt(index)
-        } else {
+        val liked = index == -1
+
+        if (liked) {
             currentList.add(0, song)
+        } else {
+            currentList.removeAt(index)
         }
-        
+
         likedSongs = currentList
         saveLikedSongs()
-        
-        // Sync with YouTube Music via GlobalYouTubeRepository
-        GlobalYouTubeRepository.instance.let { repo ->
-            // This is a fire-and-forget sync, ideally handled by the caller or a scope
-            // For now, we assume repo handles it or it's called from a scope
-        }
+        syncLike(song.id, liked)
+        return liked
     }
-    
-    fun addLike(song: SongItem) {
+
+    fun addLike(song: SongItem): Boolean {
         if (!isLiked(song.id)) {
             val currentList = likedSongs.toMutableList()
             currentList.add(0, song)
             likedSongs = currentList
             saveLikedSongs()
+            syncLike(song.id, liked = true)
+            return true
         }
+        return false
     }
-    
-    fun removeLike(songId: String) {
+
+    fun removeLike(songId: String): Boolean {
         val currentList = likedSongs.toMutableList()
         val removed = currentList.removeAll { it.id == songId }
         if (removed) {
             likedSongs = currentList
             saveLikedSongs()
+            syncLike(songId, liked = false)
+        }
+        return removed
+    }
+
+    private fun syncLike(
+        songId: String,
+        liked: Boolean,
+    ) {
+        scope.launch {
+            if (liked) {
+                GlobalYouTubeRepository.instance.likeVideo(songId)
+            } else {
+                GlobalYouTubeRepository.instance.unlikeVideo(songId)
+            }
         }
     }
 }

@@ -348,6 +348,12 @@
     <string name="use_login_for_browse_desc">This can influence what content you see and for example shows premium-only albums if you are logged in with a Premium account</string>
     <string name="block_screenshots">Block screenshots</string>
     <string name="block_screenshots_desc">Blocks screenshots and screen recording. App content is also hidden from the Recents screen and other non-secure displays.</string>
+    <string name="hidden_playlists">Hidden playlists</string>
+    <string name="hidden_playlists_desc">Restore playlists you hid from your library</string>
+    <string name="hidden_playlists_count">%d hidden</string>
+    <string name="hidden_playlists_empty">No hidden playlists</string>
+    <string name="hidden_playlists_empty_desc">Playlists you hide from the Library screen will appear here.</string>
+    <string name="hide_from_library">Hide from library</string>
     <string name="hide_explicit">Hide explicit content</string>
 
     <string name="backup_restore">Backup and restore</string>

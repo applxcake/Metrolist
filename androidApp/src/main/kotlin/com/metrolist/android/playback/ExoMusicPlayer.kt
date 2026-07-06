@@ -398,6 +398,9 @@ class ExoMusicPlayer {
         resourcesByVideoId[resource.videoId] = resource
     }
 
+    fun hasPlaybackResource(videoId: String): Boolean =
+        currentResource?.videoId == videoId || resourcesByVideoId.containsKey(videoId)
+
     fun seekTo(position: Long) {
         exoPlayer?.seekTo(position.coerceAtLeast(0L))
         _currentPosition.value = position.coerceAtLeast(0L)
@@ -518,6 +521,10 @@ class ExoMusicPlayer {
                     reason: Int,
                 ) {
                     val index = player.currentMediaItemIndex
+                    val mediaId = mediaItem?.mediaId
+                    currentResource =
+                        mediaId?.let { resourcesByVideoId[it] }
+                            ?: currentResource?.takeIf { it.videoId == mediaId }
                     _effectiveArtworkUrl.value = null
                     _effectiveArtworkSongId = null
                     _currentSong.value = _songQueue.value.getOrNull(index)

@@ -5,13 +5,24 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
+import com.metrolist.shared.settings.HiddenLibraryPlaylists
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
-fun PrivacySettingsScreen(onNavigateBack: () -> Unit) {
+fun PrivacySettingsScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToHiddenPlaylists: () -> Unit,
+) {
+    val hiddenPlaylistCount = HiddenLibraryPlaylists.all().size
     SettingsSubScreen(
         title = stringResource(R.string.privacy_settings_title),
         onNavigateBack = onNavigateBack,
@@ -50,7 +61,54 @@ fun PrivacySettingsScreen(onNavigateBack: () -> Unit) {
                         checked = Settings.shared.blockScreenshots,
                         onCheckedChange = { Settings.shared.blockScreenshots = it },
                     ),
+                    NavigationSettingsItem(
+                        title = stringResource(R.string.hidden_playlists),
+                        description = stringResource(R.string.hidden_playlists_desc),
+                        currentValue = stringResource(R.string.hidden_playlists_count, hiddenPlaylistCount),
+                        onClick = onNavigateToHiddenPlaylists,
+                    ),
                 ),
+        )
+    }
+}
+
+@Composable
+fun HiddenPlaylistsSettingsScreen(onNavigateBack: () -> Unit) {
+    var version by remember { mutableStateOf(0) }
+    val hiddenPlaylists = remember(version) { HiddenLibraryPlaylists.all() }
+
+    SettingsSubScreen(
+        title = stringResource(R.string.hidden_playlists),
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.hidden_playlists),
+            items = if (hiddenPlaylists.isEmpty()) {
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.hidden_playlists_empty),
+                        description = stringResource(R.string.hidden_playlists_empty_desc),
+                        enabled = false,
+                    ),
+                )
+            } else {
+                hiddenPlaylists.map { playlist ->
+                    SettingsSubScreenItem(
+                        title = playlist.title,
+                        description = playlist.author ?: playlist.id,
+                        trailingContent = {
+                            Icon(
+                                imageVector = MetrolistIcons.Filled.Visibility,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            HiddenLibraryPlaylists.restore(playlist.id)
+                            version++
+                        },
+                    )
+                }
+            },
         )
     }
 }

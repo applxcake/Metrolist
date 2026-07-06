@@ -51,6 +51,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -136,6 +139,7 @@ class YouTubeRepository(
         private const val UPLOAD_TRACKS_BROWSE_ID = "FEmusic_library_privately_owned_tracks"
         private const val MAX_UPLOAD_BYTES = 314_572_800
         private val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg")
+        private const val PLAYLIST_EDIT_THROTTLE_MS = 500L
     }
 
     private val betterLyricsProvider = BetterLyricsProvider(innerTube.httpClient)
@@ -148,7 +152,23 @@ class YouTubeRepository(
     private val kuGouLyricsProvider = KuGouLyricsProvider(innerTube.httpClient)
     private val paxsenixLyricsProvider = PaxsenixLyricsProvider(innerTube.httpClient)
     private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(innerTube)
+    private val playlistEditMutex = Mutex()
+    private var lastPlaylistEditAtMs = 0L
     var lastAccountInfo: AccountInfo? = null
+
+    private suspend fun runQueuedPlaylistEdit(block: suspend () -> Unit) {
+        playlistEditMutex.withLock {
+            val elapsed = kotlin.time.Clock.System.now().toEpochMilliseconds() - lastPlaylistEditAtMs
+            if (elapsed in 0L until PLAYLIST_EDIT_THROTTLE_MS) {
+                delay(PLAYLIST_EDIT_THROTTLE_MS - elapsed)
+            }
+            try {
+                block()
+            } finally {
+                lastPlaylistEditAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
+            }
+        }
+    }
 
     private fun JsonObject?.runText(): String? {
         val obj = this ?: return null
@@ -1223,6 +1243,12 @@ class YouTubeRepository(
             var thumbnail: String? = null
             var author: String? = null
 
+            val responseText = response.toString()
+            var isEditable =
+                responseText.contains("musicEditablePlaylistDetailHeaderRenderer") ||
+                    responseText.contains("editPlaylistEndpoint") ||
+                    responseText.contains("ACTION_MOVE_VIDEO_BEFORE") ||
+                    responseText.contains("ACTION_REMOVE_VIDEO")
             val detailHeader = header?.musicDetailHeaderRenderer
             if (detailHeader != null) {
                 title =
@@ -1271,6 +1297,7 @@ class YouTubeRepository(
             } else {
                 val editableHeader = header?.musicEditablePlaylistDetailHeaderRenderer
                 if (editableHeader != null) {
+                    isEditable = true
                     val h = editableHeader["header"]?.jsonObject?.get("musicResponsiveHeaderRenderer")?.jsonObject
                     title =
                         h
@@ -1439,6 +1466,7 @@ class YouTubeRepository(
                     title = title ?: "Playlist",
                     thumbnail = thumbnail,
                     author = author,
+                    isEditable = isEditable,
                 )
 
             val sections = parsed.sections.toMutableMap()
@@ -3340,7 +3368,49 @@ class YouTubeRepository(
         videoId: String,
     ) {
         try {
-            innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, playlistId, videoId)
+            runQueuedPlaylistEdit {
+                innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, playlistId, videoId)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun movePlaylistSong(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ) {
+        try {
+            runQueuedPlaylistEdit {
+                innerTube.movePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, successorSetVideoId)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun removePlaylistSong(
+        playlistId: String,
+        setVideoId: String,
+        videoId: String,
+    ) {
+        try {
+            runQueuedPlaylistEdit {
+                innerTube.removePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, videoId)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun likeSong(videoId: String) {
+        try {
+            innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId)
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun unlikeSong(videoId: String) {
+        try {
+            innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId)
         } catch (_: Exception) {
         }
     }
@@ -4212,6 +4282,15 @@ class YouTubeRepository(
                         ?.jsonPrimitive
                         ?.content
 
+                val playlistSetVideoId =
+                    item["onTap"]
+                        ?.jsonObject
+                        ?.get("watchEndpoint")
+                        ?.jsonObject
+                        ?.get("playlistSetVideoId")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+
                 var thumbnail =
                     item["thumbnail"]
                         ?.jsonObject
@@ -4270,7 +4349,7 @@ class YouTubeRepository(
                     if (item.isPodcastEpisodeRenderer()) {
                         return EpisodeItem(videoId, title, thumbnail, artists.firstOrNull(), duration = duration)
                     }
-                    return SongItem(videoId, title, thumbnail, artists, null, duration, isExplicit = item.hasExplicitBadge())
+                    return SongItem(videoId, title, thumbnail, artists, null, duration, isExplicit = item.hasExplicitBadge(), playlistSetVideoId = playlistSetVideoId)
                 }
             }
 
@@ -4346,6 +4425,22 @@ class YouTubeRepository(
                             ?.jsonPrimitive
                             ?.contentOrNull
 
+                val playlistSetVideoId =
+                    item["playlistItemData"]
+                        ?.jsonObject
+                        ?.get("playlistSetVideoId")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?: item["playlistSetVideoId"]
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                        ?: navigationEndpoint
+                            ?.get("watchEndpoint")
+                            ?.jsonObject
+                            ?.get("playlistSetVideoId")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+
                 var thumbnail =
                     item["thumbnail"]
                         ?.jsonObject
@@ -4408,7 +4503,7 @@ class YouTubeRepository(
                         if (item.isPodcastEpisodeRenderer()) {
                             EpisodeItem(videoId, title, thumbnail, artists.firstOrNull(), duration = duration)
                         } else {
-                            SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
+                            SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge(), playlistSetVideoId = playlistSetVideoId)
                         }
                     }
 
@@ -4471,6 +4566,14 @@ class YouTubeRepository(
                         ?.jsonPrimitive
                         ?.contentOrNull
 
+                val playlistSetVideoId =
+                    navigationEndpoint
+                        ?.get("watchEndpoint")
+                        ?.jsonObject
+                        ?.get("playlistSetVideoId")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+
                 var thumbnail =
                     (item["thumbnailRenderer"]?.jsonObject ?: item["thumbnail"]?.jsonObject)
                         ?.get("musicThumbnailRenderer")
@@ -4495,7 +4598,7 @@ class YouTubeRepository(
                         if (item.isPodcastEpisodeRenderer()) {
                             EpisodeItem(videoId, title, thumbnail, artists.firstOrNull(), duration = duration)
                         } else {
-                            SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
+                            SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge(), playlistSetVideoId = playlistSetVideoId)
                         }
                     }
 

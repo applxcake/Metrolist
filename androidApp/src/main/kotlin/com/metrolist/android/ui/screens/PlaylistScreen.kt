@@ -6,46 +6,55 @@
 package com.metrolist.android.ui.screens
 
 import android.widget.Toast
-import coil3.ImageLoader
-import coil3.request.ImageRequest
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -53,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
+import coil3.ImageLoader
+import coil3.request.ImageRequest
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -69,8 +81,11 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.shouldReduceVisualEffects
+import com.metrolist.android.viewmodels.PlaylistSongSortType
 import com.metrolist.android.viewmodels.PlaylistViewModel
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.NowPlayingBars
@@ -83,6 +98,8 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi
@@ -99,6 +116,7 @@ fun PlaylistScreen(
 ) {
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
+    val downloadedSongIds by viewModel.downloadedSongIds
     val libraryPlaylists by viewModel.libraryPlaylists
     var galleryItems by remember { mutableStateOf<List<DetailGalleryItem>>(emptyList()) }
     val isLoading by viewModel.isLoading
@@ -117,14 +135,30 @@ fun PlaylistScreen(
 
     var showMenu by remember { mutableStateOf(false) }
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
+    var showAddSongSheet by remember { mutableStateOf(false) }
+    var reorderMode by remember { mutableStateOf(false) }
+    var sortType by remember { mutableStateOf(PlaylistSongSortType.DATE_ADDED) }
     val listState = rememberLazyListState()
+    val isEditablePlaylist = playlistInfo?.isEditable == true || playlistInfo?.id == "liked" || playlistInfo?.id?.startsWith("LP") == true
+    val displayedSongs = remember(songs, sortType, reorderMode) {
+        if (reorderMode) {
+            songs
+        } else {
+            when (sortType) {
+                PlaylistSongSortType.DATE_ADDED -> songs
+                PlaylistSongSortType.DATE_ADDED_REVERSED -> songs.asReversed()
+                PlaylistSongSortType.NAME -> songs.sortedBy { it.title.lowercase() }
+                PlaylistSongSortType.NAME_REVERSED -> songs.sortedByDescending { it.title.lowercase() }
+            }
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(songs, imageLoader, context) {
         snapshotFlow {
             val lastVisibleSongIndex = listState.layoutInfo.visibleItemsInfo
                 .maxOfOrNull { it.index - PlaylistSongItemsStartIndex }
                 ?: -1
-            songs
+            displayedSongs
                 .asSequence()
                 .drop((lastVisibleSongIndex + 1).coerceAtLeast(0))
                 .take(PlaylistArtworkPrefetchCount)
@@ -142,6 +176,22 @@ fun PlaylistScreen(
                     )
                 }
             }
+    }
+
+    val reorderableState =
+        if (reorderMode) {
+            rememberReorderableLazyListState(listState) { from, to ->
+                viewModel.moveSong(from.index - PlaylistSongItemsStartIndex, to.index - PlaylistSongItemsStartIndex)
+            }
+        } else {
+            null
+        }
+
+    val isDragging = reorderableState?.isAnyItemDragging == true
+    LaunchedEffect(isDragging) {
+        if (!isDragging) {
+            viewModel.commitPendingReorder()
+        }
     }
 
     androidx.compose.runtime.LaunchedEffect(libraryPlaylists, playlistInfo) {
@@ -167,6 +217,16 @@ fun PlaylistScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        floatingActionButton = {
+            if (isEditablePlaylist) {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddSongSheet = true },
+                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                    text = { Text("Add a song") },
+                    expanded = true,
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 title = { 
@@ -267,60 +327,85 @@ fun PlaylistScreen(
                             ) {
                                 PlaylistHeaderInfo(
                                     playlistInfo = playlistInfo,
-                                    songs = songs,
+                                    songs = displayedSongs,
                                     onPlayAll = {
-                                        if (songs.isNotEmpty()) {
-                                            playerConnection?.playQueue(songs, 0, playlistInfo?.title)
+                                        if (displayedSongs.isNotEmpty()) {
+                                            playerConnection?.playQueue(displayedSongs, 0, playlistInfo?.title)
                                         }
                                     },
                                     onShuffle = {
-                                        if (songs.isNotEmpty()) {
-                                            playerConnection?.playQueue(songs.shuffled(), 0, playlistInfo?.title)
+                                        if (displayedSongs.isNotEmpty()) {
+                                            playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlistInfo?.title)
                                         }
                                     },
                                 )
                             }
                         }
 
+                        item {
+                            PlaylistControls(
+                                sortType = sortType,
+                                reorderMode = reorderMode,
+                                canReorder = isEditablePlaylist,
+                                onSortTypeChange = { sortType = it },
+                                onReorderModeChange = {
+                                    sortType = PlaylistSongSortType.DATE_ADDED
+                                    reorderMode = it
+                                },
+                            )
+                        }
+
                         itemsIndexed(
-                            items = songs,
-                            key = { index, song -> "${song.id}_$index" },
+                            items = displayedSongs,
+                            key = { index, song -> song.playlistSetVideoId ?: "${song.id}_$index" },
                         ) { index, song ->
                             val isCurrentSong = song.id == currentSong?.id
                             val isLiked = SongLikeState.isLiked(song.id)
                             
                             val shape = when {
-                                songs.size == 1 -> RoundedCornerShape(20.dp)
+                                displayedSongs.size == 1 -> RoundedCornerShape(20.dp)
                                 index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-                                index == songs.size - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+                                index == displayedSongs.size - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
                                 else -> RoundedCornerShape(5.dp)
                             }
-                            val canRemoveFromPlaylist = playlistInfo?.id?.startsWith("LP") == true
+                            val canRemoveFromPlaylist = isEditablePlaylist
 
                             Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
-                                TrackListItem(
-                                    song = song,
-                                    index = index,
-                                    isPlaying = isCurrentSong && isPlaying,
-                                    isCurrentSong = isCurrentSong,
-                                    isLiked = isLiked,
-                                    shape = shape,
-                                    reduceVisualEffects = reduceVisualEffects,
-                                    onClick = {
-                                        playerConnection?.playQueue(songs, index, playlistInfo?.title)
-                                    },
-                                    onMenuClick = {
-                                        selectedSongForMenu = song
-                                    },
-                                    onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
-                                    onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
-                                    onSwipeRemove = {
-                                        viewModel.removeLocalSongAt(index)
-                                        Toast.makeText(context, "Removed from playlist", Toast.LENGTH_SHORT).show()
-                                    },
-                                    canSwipeRemove = canRemoveFromPlaylist,
-                                    onArtistClick = onArtistClick
-                                )
+                                val content: @Composable (Modifier) -> Unit = { dragHandleModifier ->
+                                    TrackListItem(
+                                        song = song,
+                                        index = index,
+                                        isPlaying = isCurrentSong && isPlaying,
+                                        isCurrentSong = isCurrentSong,
+                                        isLiked = isLiked,
+                                        isDownloaded = downloadedSongIds.contains(song.id),
+                                        shape = shape,
+                                        reduceVisualEffects = reduceVisualEffects,
+                                        reorderMode = reorderMode,
+                                        dragHandleModifier = dragHandleModifier,
+                                        onClick = {
+                                            playerConnection?.playQueue(displayedSongs, index, playlistInfo?.title)
+                                        },
+                                        onMenuClick = {
+                                            selectedSongForMenu = song
+                                        },
+                                        onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
+                                        onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+                                        onSwipeRemove = {
+                                            viewModel.removeSong(song)
+                                            Toast.makeText(context, "Removed from playlist", Toast.LENGTH_SHORT).show()
+                                        },
+                                        canSwipeRemove = canRemoveFromPlaylist && !reorderMode,
+                                        onArtistClick = onArtistClick,
+                                    )
+                                }
+                                if (reorderMode && reorderableState != null) {
+                                    ReorderableItem(reorderableState, key = song.playlistSetVideoId ?: "${song.id}_$index") {
+                                        content(Modifier.draggableHandle())
+                                    }
+                                } else {
+                                    content(Modifier)
+                                }
                             }
                         }
 
@@ -347,11 +432,21 @@ fun PlaylistScreen(
                 PlaylistMenu(
                     playlist = playlist,
                     onDismiss = { showMenu = false },
-                    onPlay = { playerConnection?.playQueue(songs, 0, playlist.title); showMenu = false },
-                    onShuffle = { playerConnection?.playQueue(songs.shuffled(), 0, playlist.title); showMenu = false },
-                    onDownload = { downloadSongs(songs) },
+                    onPlay = { playerConnection?.playQueue(displayedSongs, 0, playlist.title); showMenu = false },
+                    onShuffle = { playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlist.title); showMenu = false },
+                    onDownload = { downloadSongs(displayedSongs) },
                 )
             }
+        }
+
+        if (showAddSongSheet) {
+            AddSongSheet(
+                onDismiss = { showAddSongSheet = false },
+                onAddSong = { song ->
+                    viewModel.addSong(song)
+                    Toast.makeText(context, "Added ${song.title}", Toast.LENGTH_SHORT).show()
+                },
+            )
         }
 
         if (selectedSongForMenu != null) {
@@ -364,6 +459,198 @@ fun PlaylistScreen(
                 },
                 onDownload = { selectedSongForMenu?.let { downloadSongs(listOf(it)) } },
             )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistControls(
+    sortType: PlaylistSongSortType,
+    reorderMode: Boolean,
+    canReorder: Boolean,
+    onSortTypeChange: (PlaylistSongSortType) -> Unit,
+    onReorderModeChange: (Boolean) -> Unit,
+) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .heightIn(min = SplitButtonDefaults.MediumContainerHeight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box {
+            SplitButtonLayout(
+                leadingButton = {
+                    SplitButtonDefaults.TonalLeadingButton(
+                        onClick = { onSortTypeChange(sortType.next()) },
+                        enabled = !reorderMode,
+                    ) {
+                        Text(sortType.displayName, maxLines = 1)
+                    }
+                },
+                trailingButton = {
+                    SplitButtonDefaults.TonalTrailingButton(
+                        checked = sortMenuExpanded,
+                        onCheckedChange = { sortMenuExpanded = it },
+                        enabled = !reorderMode,
+                    ) {
+                        val rotation by animateFloatAsState(
+                            targetValue = if (sortMenuExpanded) 180f else 0f,
+                            label = "Playlist sort menu icon rotation",
+                        )
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Sort options",
+                            modifier = Modifier
+                                .size(SplitButtonDefaults.TrailingIconSize)
+                                .graphicsLayer { rotationZ = rotation },
+                        )
+                    }
+                },
+            )
+            DropdownMenu(
+                expanded = sortMenuExpanded,
+                onDismissRequest = { sortMenuExpanded = false },
+            ) {
+                PlaylistSongSortType.entries.forEach { sort ->
+                    DropdownMenuItem(
+                        text = { Text(sort.displayName) },
+                        onClick = {
+                            onSortTypeChange(sort)
+                            sortMenuExpanded = false
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (canReorder) {
+            FilledTonalButton(
+                onClick = { onReorderModeChange(!reorderMode) },
+                shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = if (reorderMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = if (reorderMode) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            ) {
+                Text("Reorder")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddSongSheet(
+    onDismiss: () -> Unit,
+    onAddSong: (SongItem) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var isSearching by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    val scope = rememberCoroutineScope()
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Add a song",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("Search songs") },
+                )
+                Button(
+                    onClick = {
+                        if (query.isBlank()) return@Button
+                        scope.launch {
+                            isSearching = true
+                            results = GlobalYouTubeRepository.instance.searchFiltered(query, SearchFilter.SONG).items.filterIsInstance<SongItem>()
+                            isSearching = false
+                        }
+                    },
+                ) {
+                    Text("Search")
+                }
+            }
+            if (isSearching) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.ContainedLoadingIndicator()
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                ) {
+                    itemsIndexed(results, key = { index, song -> "add_${song.id}_$index" }) { _, song ->
+                        AddSongResultRow(
+                            song = song,
+                            onClick = {
+                                onAddSong(song)
+                                onDismiss()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddSongResultRow(
+    song: SongItem,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                url = song.thumbnail ?: "",
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Crop,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown artist" } + (song.duration?.let { " · ${formatDuration(it)}" } ?: ""),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(MetrolistIcons.Default.Add, contentDescription = "Add")
         }
     }
 }
@@ -411,18 +698,6 @@ private fun PlaylistHeaderInfo(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalIconButton(
-                onClick = { /* TODO: Favorite */ },
-                modifier = Modifier.size(48.dp),
-                shape = CircleShape
-            ) {
-                Icon(
-                    MetrolistIcons.Default.FavoriteBorder,
-                    contentDescription = "Favorite",
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-
             Button(
                 onClick = onPlayAll,
                 shape = RoundedCornerShape(100.dp),
@@ -480,8 +755,11 @@ private fun TrackListItem(
     isPlaying: Boolean,
     isCurrentSong: Boolean,
     isLiked: Boolean,
+    isDownloaded: Boolean,
     shape: Shape,
     reduceVisualEffects: Boolean,
+    reorderMode: Boolean,
+    dragHandleModifier: Modifier,
     onClick: () -> Unit,
     onMenuClick: () -> Unit,
     onSwipeAddToQueue: () -> Unit,
@@ -564,6 +842,15 @@ private fun TrackListItem(
                         )
                         Spacer(Modifier.width(4.dp))
                     }
+                    if (isDownloaded) {
+                        Icon(
+                            MetrolistIcons.Outlined.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
                     if (song.isExplicit) {
                         Text(
                             text = "E",
@@ -596,13 +883,27 @@ private fun TrackListItem(
                 }
             }
 
-            IconButton(onClick = onMenuClick) {
-                Icon(
-                    MetrolistIcons.Default.MoreVert,
-                    contentDescription = "More",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
+            if (reorderMode) {
+                IconButton(
+                    onClick = {},
+                    modifier = dragHandleModifier,
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.DragHandle,
+                        contentDescription = "Drag to reorder",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            } else {
+                IconButton(onClick = onMenuClick) {
+                    Icon(
+                        MetrolistIcons.Default.MoreVert,
+                        contentDescription = "More",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
             }
         }
@@ -616,5 +917,10 @@ private fun formatDuration(durationSec: Long?): String {
     return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
-private const val PlaylistSongItemsStartIndex = 3
+private fun PlaylistSongSortType.next(): PlaylistSongSortType {
+    val values = PlaylistSongSortType.entries
+    return values[(values.indexOf(this) + 1) % values.size]
+}
+
+private const val PlaylistSongItemsStartIndex = 4
 private const val PlaylistArtworkPrefetchCount = 10

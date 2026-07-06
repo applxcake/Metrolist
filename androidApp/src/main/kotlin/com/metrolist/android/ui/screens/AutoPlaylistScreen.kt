@@ -169,19 +169,30 @@ fun AutoPlaylistScreen(
             "liked" -> {
                 val remoteSongs =
                     runCatching {
-                        if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) return@runCatching emptyList()
+                        if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) return@runCatching null
                         val likedPlaylist =
                             GlobalYouTubeRepository.instance
                                 .getUserPlaylists()
                                 .firstOrNull { it.isLikedMusicPlaylist() }
-                                ?: return@runCatching emptyList()
-                        GlobalYouTubeRepository.instance
-                            .getPlaylist(likedPlaylist.id)
+                        val playlistData =
+                            listOfNotNull(likedPlaylist?.id, "VLLM", "LM:", "LM")
+                                .distinct()
+                                .firstNotNullOfOrNull { id ->
+                                    GlobalYouTubeRepository.instance
+                                        .getPlaylist(id)
+                                        .takeIf { it.isNotEmpty() }
+                                } ?: return@runCatching null
+                        playlistData
                             .values
                             .flatten()
                             .filterIsInstance<SongItem>()
-                    }.getOrDefault(emptyList())
-                songs = remoteSongs.ifEmpty { SongLikeState.likedSongs }
+                    }.getOrNull()
+                if (remoteSongs != null) {
+                    SongLikeState.replaceLikesFromRemote(remoteSongs)
+                    songs = remoteSongs
+                } else {
+                    songs = SongLikeState.likedSongs
+                }
             }
             "downloaded" -> {
                 database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->

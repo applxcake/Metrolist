@@ -541,6 +541,42 @@ class InnerTube(
         }
     }
 
+    suspend fun movePlaylistSong(
+        client: YouTubeClient,
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ) = withRetry {
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(locale, visitorData, dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.MoveVideoAction(setVideoId = setVideoId, movedSetVideoIdSuccessor = successorSetVideoId)),
+                ),
+            )
+        }
+    }
+
+    suspend fun removePlaylistSong(
+        client: YouTubeClient,
+        playlistId: String,
+        setVideoId: String,
+        videoId: String,
+    ) = withRetry {
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(locale, visitorData, dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.RemoveVideoAction(setVideoId = setVideoId, removedVideoId = videoId)),
+                ),
+            )
+        }
+    }
+
     suspend fun createPlaylist(
         client: YouTubeClient,
         title: String,

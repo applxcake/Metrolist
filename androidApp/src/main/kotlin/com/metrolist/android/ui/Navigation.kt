@@ -164,6 +164,9 @@ sealed class Screen(
     data object Privacy : Screen()
 
     @Serializable
+    data object HiddenPlaylists : Screen()
+
+    @Serializable
     data object Storage : Screen()
 
     @Serializable
