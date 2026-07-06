@@ -61,6 +61,13 @@ class ExoMusicPlayer {
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
 
+    private val _effectiveArtworkUrl = MutableStateFlow<String?>(null)
+    val effectiveArtworkUrl: StateFlow<String?> = _effectiveArtworkUrl.asStateFlow()
+
+    @Volatile
+    private var _effectiveArtworkSongId: String? = null
+    val effectiveArtworkSongId: String? get() = _effectiveArtworkSongId
+
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
@@ -293,6 +300,8 @@ class ExoMusicPlayer {
             lastRangeRecoveryKey = null
         }
         _currentSong.value = song
+        _effectiveArtworkUrl.value = null
+        _effectiveArtworkSongId = null
         _songQueue.value = listOf(song)
         exoPlayer?.let(::ensureQueueListener)
 
@@ -342,6 +351,8 @@ class ExoMusicPlayer {
         val seen = mutableSetOf<String>()
         val deduped = songs.filter { seen.add(it.id) }
         _songQueue.value = deduped
+        _effectiveArtworkUrl.value = null
+        _effectiveArtworkSongId = null
         _currentSong.value = deduped.getOrNull(startIndex)
     }
 
@@ -353,6 +364,8 @@ class ExoMusicPlayer {
         val seen = mutableSetOf<String>()
         val deduped = songs.filter { seen.add(it.id) }
         _songQueue.value = deduped
+        _effectiveArtworkUrl.value = null
+        _effectiveArtworkSongId = null
         _currentSong.value = deduped.getOrNull(startIndex.coerceIn(0, deduped.lastIndex))
         _currentPosition.value = 0L
         _duration.value = deduped.getOrNull(startIndex.coerceIn(0, deduped.lastIndex))?.duration?.times(1000L) ?: 0L
@@ -369,6 +382,8 @@ class ExoMusicPlayer {
     fun stop() {
         exoPlayer?.stop()
         _songQueue.value = emptyList()
+        _effectiveArtworkUrl.value = null
+        _effectiveArtworkSongId = null
         _currentSong.value = null
         _isPlaying.value = false
         _currentPosition.value = 0L
@@ -425,6 +440,8 @@ class ExoMusicPlayer {
         val adjustedStart = startIndex.coerceAtMost(dedupedSongs.lastIndex)
 
         _songQueue.value = dedupedSongs
+        _effectiveArtworkUrl.value = null
+        _effectiveArtworkSongId = null
         _currentSong.value = dedupedSongs.getOrNull(adjustedStart)
 
         exoPlayer?.let { player ->
@@ -501,6 +518,8 @@ class ExoMusicPlayer {
                     reason: Int,
                 ) {
                     val index = player.currentMediaItemIndex
+                    _effectiveArtworkUrl.value = null
+                    _effectiveArtworkSongId = null
                     _currentSong.value = _songQueue.value.getOrNull(index)
                 }
             },
@@ -571,4 +590,14 @@ class ExoMusicPlayer {
 
     val exoPlayerInstance: ExoPlayer?
         get() = exoPlayer
+
+    fun setEffectiveArtworkUrl(songId: String, url: String) {
+        _effectiveArtworkSongId = songId
+        _effectiveArtworkUrl.value = url
+    }
+
+    fun clearEffectiveArtworkUrl() {
+        _effectiveArtworkSongId = null
+        _effectiveArtworkUrl.value = null
+    }
 }

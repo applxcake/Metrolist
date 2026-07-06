@@ -59,6 +59,7 @@ fun ExpandedPlayer(
     }
 
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val effectiveArtworkUrl by playerConnection.effectiveArtworkUrl.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
     val progress by playerConnection.progress.collectAsState(initial = 0f)
     val duration by playerConnection.duration.collectAsState(initial = 0L)
@@ -120,7 +121,8 @@ fun ExpandedPlayer(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     ),
             ) {
-             currentSong?.thumbnail?.let { thumbnail ->
+             val artworkUrl = effectiveArtworkUrl ?: currentSong?.thumbnail
+             artworkUrl?.let { thumbnail ->
                  AsyncImage(
                      url = thumbnail,
                      contentDescription = null,

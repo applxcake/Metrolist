@@ -144,6 +144,8 @@ fun DiscordSettingsScreen(
     val playerConnection = LocalPlayerConnection.current
     val currentSongState = playerConnection?.currentSong?.collectAsState(initial = null)
     val currentSong = currentSongState?.value
+    val effectiveArtworkUrlState = playerConnection?.effectiveArtworkUrl?.collectAsState(initial = null)
+    val effectiveArtworkUrl = effectiveArtworkUrlState?.value
     val playbackState by playerConnection?.playbackState?.collectAsState(initial = PlaybackState.IDLE) ?: remember { mutableStateOf(PlaybackState.IDLE) }
 
     var position by remember { mutableLongStateOf(0L) }
@@ -531,7 +533,7 @@ fun DiscordSettingsScreen(
                         songTitle = currentSong?.title ?: "Song Title",
                         artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Artist",
                         albumName = currentSong?.album?.name,
-                        thumbnailUrl = currentSong?.thumbnail,
+                        thumbnailUrl = effectiveArtworkUrl ?: currentSong?.thumbnail,
                         artistThumbnailUrl = resolvedArtistThumbnail,
                         songId = currentSong?.id ?: "",
                         artistId = currentSong?.artists?.firstOrNull()?.id ?: "",

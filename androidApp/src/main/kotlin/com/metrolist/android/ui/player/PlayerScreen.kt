@@ -231,7 +231,7 @@ fun PlayerScreen(
 
     LaunchedEffect(currentSong?.id, playerBackground) {
         if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
-            if (currentSong != null && currentSong.thumbnail != null) {
+            if (currentSong != null && currentSong.displayThumbnail != null) {
                 val cached = gradientColorsCache[currentSong.id]
                 if (cached != null) {
                     gradientColors = cached
@@ -239,7 +239,7 @@ fun PlayerScreen(
                 }
                 withContext(Dispatchers.IO) {
                     val request = ImageRequest.Builder(context)
-                        .data(currentSong.thumbnail)
+                        .data(currentSong.displayThumbnail)
                         .size(100, 100)
                         .memoryCacheKey("gradient_${currentSong.id}")
                         .build()
@@ -445,9 +445,9 @@ fun PlayerScreen(
                         .background(backgroundColor),
             )
 
-            if (usesFullscreenThumbnail && currentSong?.thumbnail != null) {
+            if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
                 FullscreenThumbnailBackground(
-                    thumbnailUrl = currentSong.thumbnail,
+                    thumbnailUrl = currentSong.displayThumbnail!!,
                     playerBackground = playerBackground,
                     backgroundColor = backgroundColor,
                     gradientColorStops = gradientColorStops,
@@ -456,10 +456,10 @@ fun PlayerScreen(
                     reduceVisualEffects = reduceVisualEffects,
                     isLandscape = isLandscape,
                 )
-            } else if (isImmersive && currentSong?.thumbnail != null) {
+            } else if (isImmersive && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects)
                 AsyncImage(
-                    url = currentSong.thumbnail,
+                    url = currentSong.displayThumbnail,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -468,7 +468,7 @@ fun PlayerScreen(
                 )
                 if (nativeBlur) {
                     AsyncImage(
-                        url = currentSong.thumbnail,
+                        url = currentSong.displayThumbnail,
                         contentDescription = null,
                         modifier = Modifier
                             .fillMaxSize()
@@ -505,10 +505,10 @@ fun PlayerScreen(
                             ),
                     )
                 }
-            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.thumbnail != null) {
+            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects)
                 AsyncImage(
-                    url = currentSong.thumbnail,
+                    url = currentSong.displayThumbnail,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -548,7 +548,7 @@ fun PlayerScreen(
 
             LyricsPlayerBackground(
                 playerBackground = playerBackground,
-                thumbnailUrl = currentSong?.thumbnail,
+                thumbnailUrl = currentSong?.displayThumbnail,
                 backgroundColor = backgroundColor,
                 gradientColorStops = gradientColorStops,
                 alpha = backgroundAlphaImmediate * lyricsBackgroundAlpha,
@@ -653,10 +653,10 @@ fun PlayerScreen(
                                     modifier = Modifier.weight(1f),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (!isImmersive && !usesFullscreenThumbnail && currentSong?.thumbnail != null) {
+                                    if (!isImmersive && !usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
                                         with(sharedTransitionScope) {
                                             AsyncImage(
-                                                url = currentSong.thumbnail,
+                                                url = currentSong.displayThumbnail,
                                                 contentDescription = "Album Art",
                                                 modifier =
                                                     Modifier
@@ -699,14 +699,14 @@ fun PlayerScreen(
                         ) {
                             // Always show album art next to title if lyrics are visible
                             AnimatedVisibility(
-                                visible = !isImmersive && uiState.isLyricsVisible && currentSong?.thumbnail != null,
+                                visible = !isImmersive && uiState.isLyricsVisible && currentSong?.displayThumbnail != null,
                                 enter = expandHorizontally(),
                                 exit = shrinkHorizontally(),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (usesFullscreenThumbnail) {
                                         AsyncImage(
-                                            url = currentSong?.thumbnail,
+                                            url = currentSong?.displayThumbnail,
                                             contentDescription = "Small Art",
                                             modifier =
                                                 Modifier
@@ -717,7 +717,7 @@ fun PlayerScreen(
                                     } else {
                                         with(sharedTransitionScope) {
                                             AsyncImage(
-                                                url = currentSong?.thumbnail,
+                                                url = currentSong?.displayThumbnail,
                                                 contentDescription = "Small Art",
                                                 modifier =
                                                     Modifier

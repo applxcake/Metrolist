@@ -37,6 +37,8 @@ class PlayerConnection(
     private var isBound = false
     private var stateCollectionJobs: List<Job> = emptyList()
     private var bindStartTime: Long = 0L
+    private var pendingArtworkSongId: String? = null
+    private var pendingArtworkUrl: String? = null
 
     val isConnected = MutableStateFlow(false)
 
@@ -46,6 +48,9 @@ class PlayerConnection(
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong
+
+    private val _effectiveArtworkUrl = MutableStateFlow<String?>(null)
+    val effectiveArtworkUrl: StateFlow<String?> = _effectiveArtworkUrl
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition
@@ -104,11 +109,22 @@ class PlayerConnection(
 
         setupPlayerListeners()
         startCollectingPlayerState()
+
+        // Re-send any artwork URL that was set before the service bound
+        pendingArtworkUrl?.let { url ->
+            pendingArtworkSongId?.let { songId ->
+                this.service?.player?.setEffectiveArtworkUrl(songId, url)
+            }
+        }
+        pendingArtworkSongId = null
+        pendingArtworkUrl = null
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
         stateCollectionJobs.forEach { it.cancel() }
         stateCollectionJobs = emptyList()
+        pendingArtworkSongId = null
+        pendingArtworkUrl = null
         service = null
         binder = null
         isConnected.value = false
@@ -132,6 +148,7 @@ class PlayerConnection(
                 scope.launch { player.songQueue.collect { _queueSongs.value = it } },
                 scope.launch { currentService.isQueueLoading.collect { _isQueueLoading.value = it } },
                 scope.launch { currentService.queueTitle.collect { queueTitle.value = it } },
+                scope.launch { player.effectiveArtworkUrl.collect { _effectiveArtworkUrl.value = it } },
             )
 
         currentMediaItemIndex.value = player.currentMediaItemIndex
@@ -304,6 +321,22 @@ class PlayerConnection(
             context.unbindService(this)
             isBound = false
         }
+    }
+
+    fun setEffectiveArtworkUrl(songId: String, url: String) {
+        val player = service?.player
+        if (player != null) {
+            player.setEffectiveArtworkUrl(songId, url)
+        } else {
+            pendingArtworkSongId = songId
+            pendingArtworkUrl = url
+        }
+    }
+
+    fun clearEffectiveArtworkUrl() {
+        pendingArtworkSongId = null
+        pendingArtworkUrl = null
+        service?.player?.clearEffectiveArtworkUrl()
     }
 
     enum class PlaybackState {

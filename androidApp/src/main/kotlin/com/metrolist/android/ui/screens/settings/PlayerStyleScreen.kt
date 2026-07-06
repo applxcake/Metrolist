@@ -108,6 +108,18 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                 ),
             ),
         )
+
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.artwork),
+            items = listOf(
+                SwitchSettingsItem(
+                    title = stringResource(R.string.apple_music_artwork_title),
+                    description = stringResource(R.string.apple_music_artwork_description),
+                    checked = Settings.shared.enableAppleMusicArtwork,
+                    onCheckedChange = { Settings.shared.enableAppleMusicArtwork = it },
+                ),
+            ),
+        )
     }
 }
 

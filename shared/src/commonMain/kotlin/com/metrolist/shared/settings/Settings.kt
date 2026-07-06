@@ -213,6 +213,10 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
 
+    // --- Apple Music Artwork ---
+    var enableAppleMusicArtwork by preference(false)
+    var appleMusicArtworkCacheJson by preference("{}")
+
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
     var librarySortMode by preference(LibrarySortMode.RECENTS)

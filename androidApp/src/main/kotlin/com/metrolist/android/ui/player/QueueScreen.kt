@@ -939,7 +939,7 @@ fun QueueScreen(
                     NowPlaying(
                         title = song.title,
                         artist = song.artists.joinToString(", ") { it.name },
-                        thumbnailUrl = song.thumbnail,
+                        thumbnailUrl = song.displayThumbnail,
                         isExplicit = song.isExplicit,
                         isPlaying = uiState.isPlaying,
                     )

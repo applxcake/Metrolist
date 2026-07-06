@@ -180,7 +180,7 @@ object YouTubeMusicParser {
                     ?.content
 
             // Enhance thumbnail quality by removing size constraints (e.g., =w120-h120-l90-rj)
-            thumbnail = thumbnail?.replace(Regex("""=w\d+-h\d+.*$"""), "=w1000-h1000")
+            thumbnail = thumbnail?.replace(Regex("""=w\d+-h\d+.*$"""), "=s0")
 
             when {
                 videoId != null -> {
@@ -305,7 +305,7 @@ object YouTubeMusicParser {
                     ?.get("url")
                     ?.jsonPrimitive
                     ?.content
-            thumbnail = thumbnail?.replace(Regex("""=w\d+-h\d+.*$"""), "=w1000-h1000")
+            thumbnail = thumbnail?.replace(Regex("""=w\d+-h\d+.*$"""), "=s0")
 
             // Extract duration from playbackProgress
             val durationText =

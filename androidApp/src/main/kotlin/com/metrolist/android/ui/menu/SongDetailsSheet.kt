@@ -194,7 +194,7 @@ fun SongDetailsSheet(
                 SongDetailsHeader(
                     title = song.title,
                     subtitle = artistText,
-                    thumbnail = song.thumbnail,
+                    thumbnail = song.displayThumbnail,
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }

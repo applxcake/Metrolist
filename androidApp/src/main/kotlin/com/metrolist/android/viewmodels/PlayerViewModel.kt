@@ -19,6 +19,7 @@ import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.api.artwork.AppleMusicArtworkService
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
@@ -28,6 +29,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +43,7 @@ class PlayerViewModel(
     private val imageLoader: ImageLoader,
     private val context: Context,
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
+    private val appleMusicArtworkService: AppleMusicArtworkService,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -48,12 +51,26 @@ class PlayerViewModel(
     val progress: StateFlow<Float> = playerConnection.progress
 
     private val gradientColorsCache = mutableMapOf<String, List<Color>>()
+    private var lastProcessedSongId: String? = null
+    private var originalThumbnailUrl: String? = null
+    private var artworkFetchJob: Job? = null
 
     init {
         // Collect current song
         playerConnection.currentSong
             .onEach { song ->
+                val isNewSong = song?.id != lastProcessedSongId
+                if (isNewSong) {
+                    lastProcessedSongId = song?.id
+                    originalThumbnailUrl = song?.thumbnail
+                }
+
                 val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toSet()
+                val previousAppleMusicUrl = if (Settings.shared.enableAppleMusicArtwork && !isNewSong) {
+                    _uiState.value.currentSong?.appleMusicArtworkUrl
+                } else {
+                    null
+                }
                 _uiState.value =
                     _uiState.value.copy(
                         currentSong =
@@ -62,17 +79,22 @@ class PlayerViewModel(
                                     id = it.id,
                                     title = it.title,
                                     artists = it.artists,
-                                    thumbnail = it.thumbnail,
+                                    thumbnail = originalThumbnailUrl,
                                     duration = it.duration.toDurationMillis(),
                                     albumId = it.album?.id,
                                     album = it.album?.name,
                                     isExplicit = it.isExplicit,
                                     isLiked = it.id in likedIds,
+                                    appleMusicArtworkUrl = previousAppleMusicUrl,
                                 )
                             },
                     )
-                // Extract colors when song changes
-                song?.let { extractColors(it.id, it.thumbnail) }
+                if (isNewSong) {
+                    song?.let { extractColors(it.id, it.thumbnail) }
+                    song?.let { fetchAppleMusicArtwork(it) }
+                } else if (Settings.shared.enableAppleMusicArtwork && previousAppleMusicUrl == null && song != null) {
+                    fetchAppleMusicArtwork(song)
+                }
             }.launchIn(viewModelScope)
 
         // Collect playback state
@@ -120,8 +142,54 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isShuffleOn = isShuffleOn)
             }.launchIn(viewModelScope)
 
+        androidx.compose.runtime.snapshotFlow { Settings.shared.enableAppleMusicArtwork }
+            .onEach { enabled ->
+                if (enabled) {
+                    val current = _uiState.value.currentSong ?: return@onEach
+                    if (current.appleMusicArtworkUrl == null) {
+                        playerConnection.currentSong.value?.let { fetchAppleMusicArtwork(it) }
+                    }
+                } else {
+                    artworkFetchJob?.cancel()
+                    val current = _uiState.value.currentSong ?: return@onEach
+                    if (current.appleMusicArtworkUrl != null) {
+                        _uiState.value = _uiState.value.copy(
+                            currentSong = current.copy(appleMusicArtworkUrl = null),
+                        )
+                        playerConnection.clearEffectiveArtworkUrl()
+                    }
+                }
+            }.launchIn(viewModelScope)
+
         // TODO: Collect lyrics from lyrics providers
         // TODO: Collect like status from database
+    }
+
+    private fun fetchAppleMusicArtwork(song: SongItem) {
+        if (!Settings.shared.enableAppleMusicArtwork) return
+        val artist = song.artists.joinToString(", ") { it.name }
+        if (artist.isEmpty()) return
+        val title = song.title
+        val album = song.album?.name
+        val songId = song.id
+
+        artworkFetchJob?.cancel()
+        artworkFetchJob = viewModelScope.launch {
+            val artworkUrl = appleMusicArtworkService.fetchArtwork(
+                title = title,
+                artist = artist,
+                album = album,
+            )
+            if (artworkUrl != null && _uiState.value.currentSong?.id == songId) {
+                _uiState.value = _uiState.value.copy(
+                    currentSong = _uiState.value.currentSong?.copy(
+                        appleMusicArtworkUrl = artworkUrl,
+                    ),
+                )
+                playerConnection.setEffectiveArtworkUrl(songId, artworkUrl)
+                extractColors(songId, artworkUrl)
+            }
+        }
     }
 
     private fun extractColors(songId: String, thumbnailUrl: String?) {
@@ -432,7 +500,10 @@ class PlayerViewModel(
         val album: String? = null,
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
-    )
+        val appleMusicArtworkUrl: String? = null,
+    ) {
+        val displayThumbnail: String? get() = appleMusicArtworkUrl ?: thumbnail
+    }
 
     data class LyricLineUiModel(
         val timeMs: Long,

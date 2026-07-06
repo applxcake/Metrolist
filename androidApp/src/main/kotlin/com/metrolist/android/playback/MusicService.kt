@@ -887,7 +887,7 @@ class MusicService :
         widgetManager.updateWidgets(
             title = song?.title ?: getString(R.string.not_playing),
             artist = artist,
-            artworkUri = song?.thumbnail,
+            artworkUri = player.effectiveArtworkUrl.value ?: song?.thumbnail,
             isPlaying = player.isPlaying.value,
             isLiked = song?.id?.let { SongLikeState.isLiked(it) } == true,
             duration = duration,
@@ -1357,6 +1357,29 @@ class MusicService :
             }
         }
 
+        serviceScope.launch {
+            player.effectiveArtworkUrl.collect { url ->
+                val currentIndex = exoPlayer.currentMediaItemIndex
+                if (currentIndex < 0 || currentIndex >= exoPlayer.mediaItemCount) return@collect
+                val currentSongId = player.currentSong.value?.id
+                val artworkSongId = player.effectiveArtworkSongId
+                if (url != null && (currentSongId == null || artworkSongId != currentSongId)) return@collect
+                val artworkUri = if (url != null) {
+                    url
+                } else {
+                    player.currentSong.value?.thumbnail
+                }
+                val currentItem = exoPlayer.getMediaItemAt(currentIndex)
+                val updatedMetadata = currentItem.mediaMetadata.buildUpon()
+                    .setArtworkUri(artworkUri?.toUri())
+                    .build()
+                val updatedItem = currentItem.buildUpon()
+                    .setMediaMetadata(updatedMetadata)
+                    .build()
+                exoPlayer.replaceMediaItem(currentIndex, updatedItem)
+            }
+        }
+
         exoPlayer.addListener(
             object : Player.Listener {
                 override fun onMediaItemTransition(
@@ -1735,7 +1758,7 @@ class MusicService :
                     .setTitle(song.title)
                     .setArtist(song.artists.joinToString(", ") { it.name })
                     .setAlbumTitle(song.album?.name)
-                    .setArtworkUri(song.thumbnail?.toUri())
+                    .setArtworkUri((player.effectiveArtworkUrl.value ?: song.thumbnail)?.toUri())
                     .build(),
             ).build()
 

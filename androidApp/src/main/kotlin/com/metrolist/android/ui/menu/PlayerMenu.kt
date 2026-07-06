@@ -98,7 +98,7 @@ fun PlayerMenu(
     val currentSong = uiState.currentSong
     val songTitle = currentSong?.title ?: "Unknown"
     val artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist"
-    val thumbnail = currentSong?.thumbnail
+    val thumbnail = currentSong?.displayThumbnail
     val firstArtistId = currentSong?.artists?.firstOrNull()?.id
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()

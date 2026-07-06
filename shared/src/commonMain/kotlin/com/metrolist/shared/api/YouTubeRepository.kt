@@ -502,7 +502,7 @@ class YouTubeRepository(
             .asObject()
             ?.get("url")
             .primitiveText()
-            ?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+            ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
 
     private fun parseDurationSeconds(text: String?): Long? {
         val parts = text?.split(":")?.mapNotNull { it.trim().toLongOrNull() } ?: return null
@@ -1925,7 +1925,7 @@ class YouTubeRepository(
                     ?.get("url")
                     ?.jsonPrimitive
                     ?.contentOrNull
-                    ?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+                    ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
 
             val description =
                 header?.get("description")?.jsonObject
@@ -4228,7 +4228,7 @@ class YouTubeRepository(
                         ?.get("url")
                         ?.jsonPrimitive
                         ?.content
-                thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+                thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
 
                 // Extract duration from playbackProgress
                 val durationText =
@@ -4361,7 +4361,7 @@ class YouTubeRepository(
                         ?.get("url")
                         ?.jsonPrimitive
                         ?.contentOrNull
-                thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+                thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
 
                 return when {
                     videoId != null -> {
@@ -4485,7 +4485,7 @@ class YouTubeRepository(
                         ?.get("url")
                         ?.jsonPrimitive
                         ?.contentOrNull
-                thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+                thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
 
                 val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
                 val (artists, album, duration) = extractMetadata(subtitleRuns)

@@ -104,6 +104,7 @@ fun MiniPlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
 
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val effectiveArtworkUrl by playerConnection.effectiveArtworkUrl.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
     val progress by playerConnection.progress.collectAsState(initial = 0f)
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
@@ -163,6 +164,7 @@ fun MiniPlayer(
     ) {
         MiniPlayerCard(
             currentSong = song,
+            effectiveArtworkUrl = effectiveArtworkUrl,
             isPlaying = isPlaying,
             progress = progress,
             arcAlpha = arcAlpha,
@@ -368,6 +370,7 @@ private fun onHorizontalDragEnd(
 @Composable
 private fun MiniPlayerCard(
     currentSong: SongItem,
+    effectiveArtworkUrl: String?,
     isPlaying: Boolean,
     progress: Float,
     arcAlpha: Float,
@@ -380,8 +383,9 @@ private fun MiniPlayerCard(
     onSubscribe: (channelId: String) -> Unit,
     onLike: (songId: String) -> Unit,
 ) {
+    val artworkUrl = effectiveArtworkUrl ?: currentSong.thumbnail
     val useBlurMiniPlayer =
-        !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong.thumbnail != null
+        !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
     val nativeBlur = supportsNativeBlur(reduceVisualEffects)
     val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
 
@@ -412,7 +416,7 @@ private fun MiniPlayerCard(
         Box(modifier = Modifier.fillMaxSize()) {
             if (useBlurMiniPlayer) {
                 AsyncImage(
-                    url = currentSong.thumbnail ?: "",
+                    url = artworkUrl,
                     contentDescription = null,
                     modifier = Modifier
                         .matchParentSize()
@@ -430,6 +434,7 @@ private fun MiniPlayerCard(
 
             MiniPlayerContent(
                 currentSong = currentSong,
+                artworkUrl = artworkUrl,
                 isPlaying = isPlaying,
                 progress = progress,
                 arcAlpha = arcAlpha,
@@ -444,6 +449,7 @@ private fun MiniPlayerCard(
 @Composable
 private fun MiniPlayerContent(
     currentSong: SongItem,
+    artworkUrl: String?,
     isPlaying: Boolean,
     progress: Float,
     arcAlpha: Float,
@@ -467,7 +473,7 @@ private fun MiniPlayerContent(
         PlayButtonWithProgress(
             isPlaying = isPlaying,
             progress = progress,
-            thumbnailUrl = currentSong.thumbnail,
+            thumbnailUrl = artworkUrl,
             primaryColor = primaryColor,
             outlineColor = buttonBorderColor,
             onClick = onTogglePlayPause,
