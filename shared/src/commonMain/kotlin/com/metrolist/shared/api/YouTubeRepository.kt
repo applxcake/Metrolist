@@ -2473,8 +2473,7 @@ class YouTubeRepository(
             }
 
         val response =
-            tryPlayer(YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER)
-                ?: tryPlayer(YouTubeClient.ANDROID_VR_1_61_48)
+            tryPlayer(YouTubeClient.ANDROID_VR_1_61_48)
                 ?: tryPlayer(YouTubeClient.ANDROID_VR_1_65_10)
                 ?: tryPlayer(YouTubeClient.VISIONOS)
                 ?: tryPlayer(YouTubeClient.WEB_REMIX)
