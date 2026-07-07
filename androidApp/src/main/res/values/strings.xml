@@ -479,6 +479,10 @@
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_description">Your Metrolist is up to date</string>
     <string name="settings_about_title">About Metrolist</string>
+    <string name="settings_search_placeholder">Search settings</string>
+    <string name="settings_search_results">Search results</string>
+    <string name="settings_search_no_results">No settings found</string>
+    <string name="settings_search_no_results_desc">No matches for "%s"</string>
     <string name="back">Back</string>
 
     <!-- Appearance Settings -->

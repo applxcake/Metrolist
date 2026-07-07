@@ -6,6 +6,7 @@
 package com.metrolist.android.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -45,7 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalShowIconContainer
+import com.metrolist.android.ui.screens.SettingsSearchHighlightState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.delay
 
 /**
  * Settings sub-screen container that follows Material 3 Expressive design.
@@ -194,6 +200,7 @@ fun SettingsSubScreenGroup(
  * Individual settings item row without icons
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 internal fun SettingsSubScreenItemRow(
     item: SettingsSubScreenItem,
     isFirst: Boolean = false,
@@ -213,9 +220,24 @@ internal fun SettingsSubScreenItemRow(
     val showIconContainer = LocalShowIconContainer.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val highlightTarget = SettingsSearchHighlightState.target
+    val isSearchHighlighted = SettingsSearchHighlightState.matches(item.title, item.description)
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(highlightTarget, isSearchHighlighted) {
+        if (isSearchHighlighted && highlightTarget != null) {
+            delay(120)
+            bringIntoViewRequester.bringIntoView()
+            delay(2_200)
+            SettingsSearchHighlightState.clearIf(highlightTarget)
+        }
+    }
+
     val backgroundColor by animateColorAsState(
         targetValue =
-            if (isPressed) {
+            if (isSearchHighlighted) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else if (isPressed) {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
                 MaterialTheme.colorScheme.surfaceContainer
@@ -227,6 +249,7 @@ internal fun SettingsSubScreenItemRow(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .bringIntoViewRequester(bringIntoViewRequester)
                 .padding(horizontal = 16.dp)
                 .background(
                     color = backgroundColor,

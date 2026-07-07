@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +32,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
@@ -40,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,8 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
+import com.metrolist.android.ui.screens.SettingsSearchHighlightState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import kotlinx.coroutines.delay
 import timber.log.Timber
 
 /**
@@ -120,6 +126,7 @@ fun Material3SettingsGroup(
  * Individual settings item row with grouped card rounding
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun Material3SettingsItemRow(
     item: Material3SettingsItem,
     isFirst: Boolean = false,
@@ -149,10 +156,26 @@ private fun Material3SettingsItemRow(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
     val hapticManager = rememberHapticManager()
+    val highlightTarget = SettingsSearchHighlightState.target
+    val isSearchHighlighted = item.searchTitle?.let { title ->
+        SettingsSearchHighlightState.matches(title, item.searchDescription)
+    } == true
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(highlightTarget, isSearchHighlighted) {
+        if (isSearchHighlighted && highlightTarget != null) {
+            delay(120)
+            bringIntoViewRequester.bringIntoView()
+            delay(2_200)
+            SettingsSearchHighlightState.clearIf(highlightTarget)
+        }
+    }
 
     val backgroundColor by animateColorAsState(
         targetValue =
-            if (isPressed) {
+            if (isSearchHighlighted) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else if (isPressed) {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
                 MaterialTheme.colorScheme.surfaceContainer
@@ -164,6 +187,7 @@ private fun Material3SettingsItemRow(
         modifier =
             item.modifier
                 .fillMaxWidth()
+                .bringIntoViewRequester(bringIntoViewRequester)
                 .padding(horizontal = 16.dp)
                 .clip(shape)
                 .background(color = backgroundColor)
@@ -322,6 +346,8 @@ data class Material3SettingsItem(
     val enabled: Boolean = true,
     val iconContainerColor: Color? = null,
     val iconTint: Color? = null,
+    val searchTitle: String? = null,
+    val searchDescription: String? = null,
     val modifier: Modifier = Modifier,
     val onClick: (() -> Unit)? = null,
 )

@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,6 +69,16 @@ fun SettingsScreen(
     onNavigateToBackupRestore: () -> Unit,
     onNavigateToUpdates: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    onNavigateToIntegrations: () -> Unit,
+    onNavigateToDiscord: () -> Unit,
+    onNavigateToLastFm: () -> Unit,
+    onNavigateToListenTogether: () -> Unit,
+    onNavigateToStyle: () -> Unit,
+    onNavigateToPlayerStyle: () -> Unit,
+    onNavigateToHiddenPlaylists: () -> Unit,
+    onNavigateToLyricsSource: () -> Unit,
+    onNavigateToLyricsAiTranslation: () -> Unit,
+    onNavigateToLyricsRomanization: () -> Unit,
 ) {
     val context = LocalContext.current
     val audioCacheManager: AudioCacheManager = koinInject()
@@ -107,6 +118,44 @@ fun SettingsScreen(
     }
 
     val showChangelog = com.metrolist.android.LocalChangelogState.current
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searchEntries = rememberSettingsSearchEntries(hasAndroidAuto)
+    val searchResults = remember(searchEntries, searchQuery) { searchEntries.searchSettings(searchQuery) }
+
+    fun openSupportedLinks() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+        }
+        context.startActivity(intent)
+    }
+
+    fun openSearchEntry(entry: SettingsSearchEntry) {
+        SettingsSearchHighlightState.highlight(entry)
+        when (entry.destination) {
+            SettingsSearchDestination.Appearance -> onNavigateToAppearance()
+            SettingsSearchDestination.Style -> onNavigateToStyle()
+            SettingsSearchDestination.PlayerStyle -> onNavigateToPlayerStyle()
+            SettingsSearchDestination.AndroidAuto -> onNavigateToAndroidAuto()
+            SettingsSearchDestination.PlayerAudio -> onNavigateToPlayerAudio()
+            SettingsSearchDestination.ContentFilters -> onNavigateToContentFilters()
+            SettingsSearchDestination.Lyrics -> onNavigateToLyrics()
+            SettingsSearchDestination.LyricsSource -> onNavigateToLyricsSource()
+            SettingsSearchDestination.LyricsAiTranslation -> onNavigateToLyricsAiTranslation()
+            SettingsSearchDestination.LyricsRomanization -> onNavigateToLyricsRomanization()
+            SettingsSearchDestination.Privacy -> onNavigateToPrivacy()
+            SettingsSearchDestination.HiddenPlaylists -> onNavigateToHiddenPlaylists()
+            SettingsSearchDestination.Storage -> onNavigateToStorage()
+            SettingsSearchDestination.BackupRestore -> onNavigateToBackupRestore()
+            SettingsSearchDestination.Updates -> onNavigateToUpdates()
+            SettingsSearchDestination.About -> onNavigateToAbout()
+            SettingsSearchDestination.Integrations -> onNavigateToIntegrations()
+            SettingsSearchDestination.Discord -> onNavigateToDiscord()
+            SettingsSearchDestination.LastFm -> onNavigateToLastFm()
+            SettingsSearchDestination.ListenTogether -> onNavigateToListenTogether()
+            SettingsSearchDestination.OpenSupportedLinks -> openSupportedLinks()
+            SettingsSearchDestination.Changelog -> showChangelog.value = true
+        }
+    }
 
     fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 
@@ -142,6 +191,16 @@ fun SettingsScreen(
             contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp + miniPlayerInset),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item {
+                SettingsSearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onClear = { searchQuery = "" },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+
+            if (searchQuery.isBlank()) {
             item {
                 Material3SettingsGroup(
                     title = "Interface",
@@ -281,12 +340,7 @@ fun SettingsScreen(
                                 description = { Text("Allow the application to open supported links") },
                                 iconContainerColor = tone("blue").second,
                                 iconTint = tone("blue").first,
-                                onClick = {
-                                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                        data = Uri.fromParts("package", context.packageName, null)
-                                    }
-                                    context.startActivity(intent)
-                                },
+                                onClick = ::openSupportedLinks,
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Update,
@@ -313,6 +367,15 @@ fun SettingsScreen(
                             ),
                         ),
                 )
+            }
+            } else {
+                item {
+                    SettingsSearchResults(
+                        query = searchQuery,
+                        results = searchResults,
+                        onEntryClick = ::openSearchEntry,
+                    )
+                }
             }
         }
     }

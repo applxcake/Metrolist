@@ -1055,21 +1055,31 @@ fun getEntryProvider(
         }
 
         // Settings sub-screens
-         entry<Screen.Settings>(metadata = navTabMetadata) {
-             SettingsScreen(
-                 onNavigateBack = { navigator.goBack() },
-                 onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
-                 onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
-                 onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },
-                 onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
-                 onNavigateToLyrics = { navigator.navigate(Screen.Lyrics) },
-                 onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
-                  onNavigateToStorage = { navigator.navigate(Screen.Storage) },
-                 onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
-                 onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
-                 onNavigateToAbout = { navigator.navigate(Screen.About) },
-             )
-         }
+        entry<Screen.Settings>(metadata = navTabMetadata) {
+            SettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
+                onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
+                onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },
+                onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
+                onNavigateToLyrics = { navigator.navigate(Screen.Lyrics) },
+                onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
+                onNavigateToStorage = { navigator.navigate(Screen.Storage) },
+                onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
+                onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
+                onNavigateToAbout = { navigator.navigate(Screen.About) },
+                onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
+                onNavigateToLastFm = { navigator.navigate(Screen.LastFm) },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
+                onNavigateToStyle = { navigator.navigate(Screen.Style) },
+                onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
+                onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
+                onNavigateToLyricsSource = { navigator.navigate(Screen.LyricsSource) },
+                onNavigateToLyricsAiTranslation = { navigator.navigate(Screen.LyricsAiTranslation) },
+                onNavigateToLyricsRomanization = { navigator.navigate(Screen.LyricsRomanization) },
+            )
+        }
 
         entry<Screen.Account>(
             metadata = DialogSceneStrategy.dialog(

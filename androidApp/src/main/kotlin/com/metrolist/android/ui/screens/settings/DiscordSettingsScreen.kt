@@ -450,6 +450,8 @@ fun DiscordSettingsScreen(
                             Material3SettingsItem(
                                 title = { Text(stringResource(R.string.discord_login)) },
                                 description = { Text(stringResource(R.string.discord_login_description)) },
+                                searchTitle = stringResource(R.string.discord_login),
+                                searchDescription = stringResource(R.string.discord_login_description),
                                 trailingContent = {
                                     Icon(
                                         painter = painterResource(R.drawable.discord),
@@ -560,6 +562,7 @@ fun DiscordSettingsScreen(
                     items = listOf(
                         Material3SettingsItem(
                             title = { Text(stringResource(R.string.discord_advanced_mode)) },
+                            searchTitle = stringResource(R.string.discord_advanced_mode),
                             trailingContent = {
                                 ExpressiveSwitch(
                                     checked = advancedMode,
@@ -594,6 +597,7 @@ fun DiscordSettingsScreen(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_activity_type)) },
                                     description = { Text(activityTypeLabel) },
+                                    searchTitle = stringResource(R.string.discord_activity_type),
                                     onClick = { showActivityTypeDialog = true },
                                 ),
                             )
@@ -601,6 +605,7 @@ fun DiscordSettingsScreen(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_activity_name_label)) },
                                     description = { Text(activityName.ifEmpty { stringResource(R.string.discord_activity_name_placeholder) }) },
+                                    searchTitle = stringResource(R.string.discord_activity_name_label),
                                     onClick = { showActivityNameDialog = true },
                                 ),
                             )
@@ -608,6 +613,7 @@ fun DiscordSettingsScreen(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_state)) },
                                     description = { Text(stateTemplate) },
+                                    searchTitle = stringResource(R.string.discord_state),
                                     onClick = { showStateDialog = true },
                                 ),
                             )
@@ -615,6 +621,7 @@ fun DiscordSettingsScreen(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_details)) },
                                     description = { Text(detailsTemplate) },
+                                    searchTitle = stringResource(R.string.discord_details),
                                     onClick = { showDetailsDialog = true },
                                 ),
                             )
@@ -634,6 +641,7 @@ fun DiscordSettingsScreen(
                             add(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_1)) },
+                                    searchTitle = stringResource(R.string.discord_button_1),
                                     trailingContent = {
                                         ExpressiveSwitch(
                                             checked = btn1Enabled,
@@ -652,6 +660,7 @@ fun DiscordSettingsScreen(
                                     Material3SettingsItem(
                                         title = { Text(stringResource(R.string.discord_button1_label)) },
                                         description = { Text(btn1Label) },
+                                        searchTitle = stringResource(R.string.discord_button1_label),
                                         onClick = { showBtn1LabelDialog = true },
                                     ),
                                 )
@@ -659,6 +668,7 @@ fun DiscordSettingsScreen(
                                     Material3SettingsItem(
                                         title = { Text(stringResource(R.string.discord_button1_url)) },
                                         description = { Text(btn1Url) },
+                                        searchTitle = stringResource(R.string.discord_button1_url),
                                         onClick = { showBtn1UrlDialog = true },
                                     ),
                                 )
@@ -679,6 +689,7 @@ fun DiscordSettingsScreen(
                             add(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_2)) },
+                                    searchTitle = stringResource(R.string.discord_button_2),
                                     trailingContent = {
                                         ExpressiveSwitch(
                                             checked = btn2Enabled,
@@ -697,6 +708,7 @@ fun DiscordSettingsScreen(
                                     Material3SettingsItem(
                                         title = { Text(stringResource(R.string.discord_button2_label)) },
                                         description = { Text(btn2Label) },
+                                        searchTitle = stringResource(R.string.discord_button2_label),
                                         onClick = { showBtn2LabelDialog = true },
                                     ),
                                 )
@@ -704,6 +716,7 @@ fun DiscordSettingsScreen(
                                     Material3SettingsItem(
                                         title = { Text(stringResource(R.string.discord_button2_url)) },
                                         description = { Text(btn2Url) },
+                                        searchTitle = stringResource(R.string.discord_button2_url),
                                         onClick = { showBtn2UrlDialog = true },
                                     ),
                                 )
@@ -727,6 +740,8 @@ fun DiscordSettingsScreen(
                             Material3SettingsItem(
                                 title = { Text(stringResource(R.string.discord_refresh_rpc)) },
                                 description = { Text(stringResource(R.string.discord_refresh_rpc_description)) },
+                                searchTitle = stringResource(R.string.discord_refresh_rpc),
+                                searchDescription = stringResource(R.string.discord_refresh_rpc_description),
                                 onClick = {
                                     if (currentSong == null) {
                                         coroutineScope.launch {
