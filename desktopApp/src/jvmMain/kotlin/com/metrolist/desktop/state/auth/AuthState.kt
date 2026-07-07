@@ -12,6 +12,7 @@ import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.sanitizeAuthUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,15 +32,18 @@ object AuthState {
         cookie: String,
         visitorData: String,
         dataSyncId: String,
+        authUser: String = Settings.shared.innerTubeAuthUser,
     ) {
         val sanitizedCookie = sanitizeCookieString(cookie)
         Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
+        Settings.shared.innerTubeAuthUser = sanitizeAuthUser(authUser)
 
         GlobalYouTubeRepository.instance.setCookie(sanitizedCookie)
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
+        GlobalInnerTube.instance.authUser = Settings.shared.innerTubeAuthUser
 
         isSignedIn = true
         callbacks?.onSignInRequested(false)
@@ -53,9 +57,11 @@ object AuthState {
         val cookies = Settings.shared.innerTubeCookie
         val visitorData = Settings.shared.visitorData
         val dataSyncId = Settings.shared.dataSyncId
+        val authUser = Settings.shared.innerTubeAuthUser
 
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
+        GlobalInnerTube.instance.authUser = authUser
 
         if (cookies.isNotEmpty()) {
             GlobalYouTubeRepository.instance.setCookie(cookies)
@@ -87,10 +93,12 @@ object AuthState {
         Settings.shared.visitorData = ""
         Settings.shared.accountThumbnail = ""
         Settings.shared.dataSyncId = ""
+        Settings.shared.innerTubeAuthUser = "0"
         isSignedIn = false
         GlobalYouTubeRepository.instance.setCookie(null)
         GlobalInnerTube.instance.visitorData = null
         GlobalInnerTube.instance.dataSyncId = null
+        GlobalInnerTube.instance.authUser = "0"
         profilePicUrl = null
         callbacks?.onSignOut()
     }

@@ -8,8 +8,6 @@ import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -160,37 +158,21 @@ class InnerTubeExtractor(
                 hints
             }
 
-        return coroutineScope {
-            val ejsWarmup =
-                if (fetchHints.isExplicit == true) {
-                    async {
-                        val warmupStartMs = Clock.System.now().toEpochMilliseconds()
-                        cipherService.prewarmEjs()
-                        YtLogger.d(TAG, "EJS warmup done videoId=$videoId elapsed=${Clock.System.now().toEpochMilliseconds() - warmupStartMs}ms")
-                    }
-                } else {
-                    null
-                }
-
-            val configStart = Clock.System.now().toEpochMilliseconds()
-            val freshConfig = configParser.fetchConfig(videoId, useLoginCookies)
-            YtLogger.d(
-                TAG,
-                "watch page fetch videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
-            )
-            cachePlayerConfig(useLoginCookies, freshConfig)
-            val stream =
-                extractWithConfig(
-                    videoId = videoId,
-                    hints = fetchHints,
-                    excludedClients = excludedClients,
-                    playerConfig = freshConfig,
-                    totalStartMs = totalStartMs,
-                    audioQuality = audioQuality,
-                )
-            ejsWarmup?.await()
-            stream
-        }
+        val configStart = Clock.System.now().toEpochMilliseconds()
+        val freshConfig = configParser.fetchConfig(videoId, useLoginCookies)
+        YtLogger.d(
+            TAG,
+            "watch page fetch videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
+        )
+        cachePlayerConfig(useLoginCookies, freshConfig)
+        return extractWithConfig(
+            videoId = videoId,
+            hints = fetchHints,
+            excludedClients = excludedClients,
+            playerConfig = freshConfig,
+            totalStartMs = totalStartMs,
+            audioQuality = audioQuality,
+        )
     }
 
     private fun getCachedPlayerConfig(
@@ -322,10 +304,7 @@ class InnerTubeExtractor(
                     val totalElapsed = Clock.System.now().toEpochMilliseconds() - totalStartMs
                     YtLogger.d(
                         TAG,
-                        "extract success fastPath videoId=$videoId client=${result.clientName} itag=${directFastPathCandidate.itag} bitrate=${directFastPathCandidate.bitrate} mime=${directFastPathCandidate.mimeType} selectedDirectUrl=true profile=${buildProfileId(
-                            result.clientName,
-                            result.usedPoToken,
-                        )} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
+                        "extract success fastPath videoId=$videoId client=${result.clientName} itag=${directFastPathCandidate.itag} bitrate=${directFastPathCandidate.bitrate} mime=${directFastPathCandidate.mimeType} selectedDirectUrl=true profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
                     )
 
                     return ExtractedStream(
@@ -345,7 +324,7 @@ class InnerTubeExtractor(
                         bitrate = directFastPathCandidate.bitrate,
                         sampleRate = directFastPathCandidate.audioSampleRate,
                         clientName = result.clientName,
-                        profileId = buildProfileId(result.clientName, result.usedPoToken),
+                        profileId = result.profileId,
                         requireBoundedRange = requireBoundedRange,
                         rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
                         playbackTrackingUrl = playbackTrackingUrl,
@@ -433,10 +412,7 @@ class InnerTubeExtractor(
             val selectedDirectUrl = audioFormat.itag in directAudioItags
             YtLogger.d(
                 TAG,
-                "extract success videoId=$videoId client=${result.clientName} itag=${audioFormat.itag} bitrate=${audioFormat.bitrate} mime=${audioFormat.mimeType} selectedDirectUrl=$selectedDirectUrl profile=${buildProfileId(
-                    result.clientName,
-                    result.usedPoToken,
-                )} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
+                "extract success videoId=$videoId client=${result.clientName} itag=${audioFormat.itag} bitrate=${audioFormat.bitrate} mime=${audioFormat.mimeType} selectedDirectUrl=$selectedDirectUrl profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
             )
 
             return ExtractedStream(
@@ -456,7 +432,7 @@ class InnerTubeExtractor(
                 bitrate = audioFormat.bitrate,
                 sampleRate = audioFormat.audioSampleRate,
                 clientName = result.clientName,
-                profileId = buildProfileId(result.clientName, result.usedPoToken),
+                profileId = result.profileId,
                 requireBoundedRange = requireBoundedRange,
                 rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
                 playbackTrackingUrl = playbackTrackingUrl,
@@ -515,11 +491,6 @@ class InnerTubeExtractor(
         }
         return headers
     }
-
-    private fun buildProfileId(
-        clientName: String,
-        usedPoToken: Boolean,
-    ): String = "${clientName}_${if (usedPoToken) "po" else "nopo"}"
 
     private fun shouldUseBoundedRange(clientName: String): Boolean = clientName == "IOS"
 

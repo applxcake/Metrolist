@@ -52,6 +52,18 @@ val VISITOR_DATA_REGEX =
     Regex("""\*\*\*VISITOR DATA\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 val DATASYNC_ID_REGEX =
     Regex("""\*\*\*DATASYNC ID\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+val AUTH_USER_REGEX =
+    Regex(
+        """(?:\*\*\*AUTH USER\*\*\*|x-goog-authuser|X-Goog-AuthUser|SESSION_INDEX)["']?\s*[:=]?\s*["']?([0-9]+)""",
+        setOf(RegexOption.IGNORE_CASE),
+    )
+
+data class ParsedToken(
+    val cookie: String,
+    val visitorData: String,
+    val dataSyncId: String,
+    val authUser: String,
+)
 
 fun sanitizeCookie(cookie: String): String {
     val withoutPrefix =
@@ -73,6 +85,8 @@ fun sanitizeDataSyncId(dataSyncId: String): String =
 
 fun sanitizeVisitorData(visitorData: String): String = visitorData.trim().removePrefix("=").trim()
 
+fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }
+
 fun hasAuthCookie(cookie: String): Boolean {
     val cookieMap = parseCookieString(cookie)
     return cookieMap.containsKey("SAPISID") ||
@@ -81,7 +95,7 @@ fun hasAuthCookie(cookie: String): Boolean {
         cookieMap.containsKey("__Secure-1PAPISID")
 }
 
-fun parseToken(token: String): Triple<String, String, String> {
+fun parseToken(token: String): ParsedToken {
     val cookie =
         COOKIE_REGEX
             .find(token)
@@ -100,13 +114,20 @@ fun parseToken(token: String): Triple<String, String, String> {
             ?.groupValues
             ?.get(1)
             ?.let(::sanitizeDataSyncId) ?: ""
-    return Triple(cookie, visitorData, dataSyncId)
+    val authUser =
+        AUTH_USER_REGEX
+            .find(token)
+            ?.groupValues
+            ?.get(1)
+            ?.let(::sanitizeAuthUser) ?: "0"
+    return ParsedToken(cookie, visitorData, dataSyncId, authUser)
 }
 
 fun buildTokenText(
     cookie: String,
     visitorData: String,
     dataSyncId: String,
+    authUser: String = "0",
     accountName: String = "",
     accountEmail: String = "",
     accountChannelHandle: String = "",
@@ -125,6 +146,10 @@ fun buildTokenText(
         if (sanitizedDataSyncId.isNotBlank()) {
             add("***DATASYNC ID*** =$sanitizedDataSyncId")
         }
+        val sanitizedAuthUser = sanitizeAuthUser(authUser)
+        if (sanitizedAuthUser != "0") {
+            add("***AUTH USER*** =$sanitizedAuthUser")
+        }
         add("***ACCOUNT NAME*** =$accountName")
         add("***ACCOUNT EMAIL*** =$accountEmail")
         add("***ACCOUNT CHANNEL HANDLE*** =$accountChannelHandle")
@@ -142,6 +167,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
     var cookie by remember { mutableStateOf("") }
     var visitorData by remember { mutableStateOf("") }
     var dataSyncId by remember { mutableStateOf("") }
+    var authUser by remember { mutableStateOf("0") }
     var showToken by remember { mutableStateOf(false) }
     var showSensitiveWarning by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -150,6 +176,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
         val savedCookie = authManager.innerTubeCookie
         var savedVisitorData = authManager.visitorData
         val savedDataSyncId = authManager.dataSyncId
+        val savedAuthUser = authManager.authUser
 
         if (savedVisitorData.isBlank()) {
             try {
@@ -164,11 +191,13 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
         cookie = savedCookie
         visitorData = savedVisitorData
         dataSyncId = savedDataSyncId
+        authUser = savedAuthUser
         rawToken =
             buildTokenText(
                 savedCookie,
                 savedVisitorData,
                 savedDataSyncId,
+                savedAuthUser,
                 accountName = authManager.accountName,
                 accountEmail = authManager.accountEmail,
                 accountChannelHandle = authManager.accountChannelHandle,
@@ -221,10 +250,12 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                 onRawTokenChange = { newValue ->
                     rawToken = newValue
                     errorMessage = null
-                    val (parsedCookie, parsedVisitorData, parsedDataSyncId) = parseToken(newValue)
+                    val parsedToken = parseToken(newValue)
+                    val parsedCookie = parsedToken.cookie
                     cookie = parsedCookie
-                    visitorData = parsedVisitorData
-                    dataSyncId = parsedDataSyncId
+                    visitorData = parsedToken.visitorData
+                    dataSyncId = parsedToken.dataSyncId
+                    authUser = parsedToken.authUser
 
                     if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
                         errorMessage = Strings.token_login_error_parsed_missing_auth
@@ -254,6 +285,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                                 visitorData = sanitizeVisitorData(visitorData),
                                 dataSyncId = sanitizeDataSyncId(dataSyncId),
                                 accountInfo = AccountInfo("Loading...", null, null, null),
+                                authUser = sanitizeAuthUser(authUser),
                             )
 
                             authManager.fetchAndSaveAccountInfo()

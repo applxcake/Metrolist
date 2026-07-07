@@ -94,16 +94,17 @@ class DefaultStreamResolver(
         videoId: String,
         clientName: String?,
         responseCode: Int?,
+        profileId: String?,
     ) {
         resourceCacheByVideo.remove(videoId)
-        if (clientName.isNullOrBlank()) return
+        val failureKey = profileId?.takeIf { it.isNotBlank() } ?: clientName?.takeIf { it.isNotBlank() } ?: return
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val expiresAt = nowMs + FAILED_PROFILE_TTL_MS
         val failures = failedProfilesByVideo.getOrPut(videoId) { mutableMapOf() }
-        failures[clientName] = expiresAt
+        failures[failureKey] = expiresAt
         YtLogger.w(
             TAG,
-            "profile failure recorded videoId=$videoId client=$clientName http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
+            "profile failure recorded videoId=$videoId client=$clientName profile=$failureKey http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
         )
     }
 

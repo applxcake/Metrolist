@@ -163,8 +163,8 @@ fun WindowScope.App(
             if (UiState.showSignIn) {
                 com.metrolist.desktop.ui.screens.LoginDialog(
                     onDismissRequest = { UiState.showSignIn = false },
-                    onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
-                        AuthState.updateAuth(cookie, visitorData, dataSyncId)
+                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                        AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
                         UiState.showSignIn = false
                     }
                 )

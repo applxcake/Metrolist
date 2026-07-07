@@ -151,6 +151,7 @@ object PlayerState {
                             videoId = videoId,
                             clientName = currentResource.clientName,
                             responseCode = null,
+                            profileId = currentResource.profileId,
                         )
                     }
 

@@ -48,6 +48,7 @@ class YtConfigParserImpl(
                 }.bodyAsText()
 
         val playerUrl = extractPlayerUrl(html)
+            ?: error("Unable to parse YouTube player JS URL from watch page for videoId=$videoId")
         val sts = extractSignatureTimestamp(html)
         val visitorData = extractVisitorData(html)
         val resolvedSts = sts ?: remoteSignatureTimestamp(playerUrl)
@@ -67,7 +68,6 @@ class YtConfigParserImpl(
     }
 
     private suspend fun remoteSignatureTimestamp(playerUrl: String): Int? {
-        remotePlayerConfigStore.refreshIfStale()
         val remote = remotePlayerConfigStore.getSignatureTimestamp(playerUrl)
         if (remote != null) {
             YtLogger.d(TAG, "fetchConfig resolved signatureTimestamp from remote player config: $remote")
@@ -75,7 +75,7 @@ class YtConfigParserImpl(
         return remote
     }
 
-    private fun extractPlayerUrl(html: String): String {
+    private fun extractPlayerUrl(html: String): String? {
         val patterns =
             listOf(
                 Regex("\"PLAYER_JS_URL\":\"([^\"]+)\""),
@@ -87,8 +87,7 @@ class YtConfigParserImpl(
                 return if (path.startsWith("http")) path else "https://www.youtube.com$path"
             }
         }
-        YtLogger.w(TAG, "extractPlayerUrl fallback to default player URL")
-        return "https://www.youtube.com/s/player/default/player_ias.vflset/en_US/base.js"
+        return null
     }
 
     private fun extractSignatureTimestamp(html: String): Int? {

@@ -21,5 +21,6 @@ interface StreamResolver {
         videoId: String,
         clientName: String?,
         responseCode: Int?,
+        profileId: String? = null,
     ) {}
 }

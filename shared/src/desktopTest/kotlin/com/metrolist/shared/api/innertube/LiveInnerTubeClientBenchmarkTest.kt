@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.innertube
 
+import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import java.io.File
 import kotlin.math.roundToLong
 import kotlin.test.Test
@@ -19,6 +20,7 @@ class LiveInnerTubeClientBenchmarkTest {
             )
             LiveInnerTubeSuite.log("Fetching player config from ${firstStream.url}")
             val playerConfig = LiveInnerTubeSuite.fetchPlayerConfig(httpClient, innerTube, firstStream.videoId)
+            val cipherService = YouTubeCipherService(httpClient)
             LiveInnerTubeSuite.log(
                 "Player config ready: sts=${playerConfig.signatureTimestamp ?: "none"} " +
                     "visitorData=${!playerConfig.visitorData.isNullOrBlank()}",
@@ -62,6 +64,7 @@ class LiveInnerTubeClientBenchmarkTest {
                                     case = case,
                                     playerConfig = playerConfig,
                                     stream = stream,
+                                    cipherService = cipherService,
                                     iteration = iteration,
                                 )
                             }.getOrElse { error ->

@@ -10,6 +10,7 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -43,7 +44,7 @@ class PlayerClientDirector(
         val clients =
             fallbackStrategy
                 .resolveClients(hints)
-                .filterNot { it.clientName in excludedClients }
+                .filterNot { !it.useWebPoTokens && it.profileId(usedPoToken = false) in excludedClients }
                 .let { resolvedClients ->
                     if (directAudioOnlyClients) resolvedClients.filterNot { it.useWebPoTokens } else resolvedClients
                 }
@@ -72,11 +73,16 @@ class PlayerClientDirector(
             if (attempt != null) {
                 val result =
                     ClientResult(
-                        client.clientName,
-                        client.userAgent,
-                        attempt.response,
+                        clientName = client.clientName,
+                        profileId = client.profileId(attempt.usedPoToken),
+                        userAgent = client.userAgent,
+                        response = attempt.response,
                         usedPoToken = attempt.usedPoToken,
                     )
+                if (result.profileId in excludedClients) {
+                    YtLogger.d(TAG, "client=${client.clientName} profile=${result.profileId} skipped; recently failed")
+                    continue
+                }
                 playableResults += result
 
                 if (hasDirectAudioUrl(attempt.response) || acceptCipherOnlyResponse) {
@@ -96,7 +102,7 @@ class PlayerClientDirector(
                 YtLogger.d(TAG, "client=${client.clientName} playable via cipher payload, trying next direct-url fallback")
             } else {
                 YtLogger.d(TAG, "client=${client.clientName} returned no playable response")
-                if (client.clientName == YouTubeClient.ANDROID_VR_1_43_32.clientName &&
+                if (client == YouTubeClient.ANDROID_VR_1_43_32 &&
                     attemptResult.playabilityStatus == "UNPLAYABLE"
                 ) {
                     forceTokenizedTvHtml5 = true
@@ -183,6 +189,8 @@ class PlayerClientDirector(
             }
 
             tryTokenizedPlayer(client, videoId, playerConfig, fallbackStatus = initialStatus)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "client=${client.clientName} request failed: ${e.message}", e)
             ClientAttemptResult(null, null)
@@ -308,6 +316,17 @@ class PlayerClientDirector(
         val streamingData = response.streamingData ?: return false
         val allFormats = (streamingData.formats ?: emptyList()) + streamingData.adaptiveFormats
         return allFormats.any { it.isAudio && !it.url.isNullOrBlank() }
+    }
+
+    private fun YouTubeClient.profileId(usedPoToken: Boolean): String {
+        val base = buildString {
+            append(clientName)
+            append('_')
+            append(friendlyName ?: clientVersion)
+            if (isEmbedded) append("_embedded")
+        }
+        val safeBase = base.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+        return "${safeBase}_${if (usedPoToken) "po" else "nopo"}"
     }
 
     private data class ClientAttempt(

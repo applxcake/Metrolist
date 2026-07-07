@@ -1,6 +1,7 @@
 package com.metrolist.shared.api.innertube
 
 import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
+import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.innertube.utils.parseCookieString
@@ -9,7 +10,12 @@ import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
@@ -38,6 +44,7 @@ internal object LiveInnerTubeSuite {
     private const val METROLIST_TOKEN_ENV = "METROLIST_INNERTUBE_TOKEN_BASE64"
     private const val MIN_STREAM_DELAY_SECONDS = 10L
     private const val MIN_GROUP_DELAY_SECONDS = 20L
+    private const val FINAL_STREAM_PROBE_TIMEOUT_MS = 15_000L
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -59,6 +66,7 @@ internal object LiveInnerTubeSuite {
         val cookie: String,
         val visitorData: String,
         val dataSyncId: String,
+        val authUser: String,
     )
 
     data class ContentTypeCase(
@@ -89,10 +97,13 @@ internal object LiveInnerTubeSuite {
         val audioFormatCount: Int,
         val directAudioUrlCount: Int,
         val cipherAudioCount: Int,
+        val processedAudioUrlCount: Int,
+        val finalStreamHttpStatus: Int? = null,
         val videoTitle: String?,
         val iteration: Int? = null,
         val requestError: String? = null,
         val decodeError: String? = null,
+        val finalStreamError: String? = null,
         val bodyPrefix: String? = null,
     ) {
         val targetLabel: String = buildString {
@@ -112,9 +123,17 @@ internal object LiveInnerTubeSuite {
             !hasStreamingData -> "$targetLabel: missing streamingData"
             audioFormatCount == 0 -> "$targetLabel: no audio formats in $formatCount formats"
             directAudioUrlCount == 0 && cipherAudioCount == 0 -> "$targetLabel: audio formats have neither direct URLs nor cipher payloads"
+            processedAudioUrlCount == 0 -> "$targetLabel: audio formats did not produce any final URLs after cipher processing"
+            finalStreamError != null -> "$targetLabel: final stream probe failed: $finalStreamError"
+            finalStreamHttpStatus !in 200..299 -> "$targetLabel: final stream HTTP ${finalStreamHttpStatus ?: 0}"
             else -> null
         }
     }
+
+    private data class FinalStreamProbe(
+        val httpStatus: Int?,
+        val error: String?,
+    )
 
     val contentTypes: List<ContentTypeCase> =
         listOf(
@@ -211,6 +230,7 @@ internal object LiveInnerTubeSuite {
         innerTube.cookie = token.cookie
         innerTube.visitorData = token.visitorData.takeIf { it.isNotBlank() }
         innerTube.dataSyncId = token.dataSyncId.takeIf { it.isNotBlank() }
+        innerTube.authUser = token.authUser
         innerTube.useLoginForBrowse = true
     }
 
@@ -254,6 +274,7 @@ internal object LiveInnerTubeSuite {
         case: ClientCase,
         playerConfig: PlayerConfig,
         stream: StreamCase,
+        cipherService: YouTubeCipherService,
         iteration: Int? = null,
         timeoutMs: Long = 45_000L,
     ): PlayerProbeResult = withTimeout(timeoutMs) {
@@ -283,6 +304,7 @@ internal object LiveInnerTubeSuite {
                 audioFormatCount = 0,
                 directAudioUrlCount = 0,
                 cipherAudioCount = 0,
+                processedAudioUrlCount = 0,
                 videoTitle = null,
                 iteration = iteration,
                 requestError = error.message ?: error::class.simpleName,
@@ -305,6 +327,7 @@ internal object LiveInnerTubeSuite {
                 audioFormatCount = 0,
                 directAudioUrlCount = 0,
                 cipherAudioCount = 0,
+                processedAudioUrlCount = 0,
                 videoTitle = null,
                 iteration = iteration,
                 bodyPrefix = body.take(180),
@@ -325,6 +348,7 @@ internal object LiveInnerTubeSuite {
                 audioFormatCount = 0,
                 directAudioUrlCount = 0,
                 cipherAudioCount = 0,
+                processedAudioUrlCount = 0,
                 videoTitle = null,
                 iteration = iteration,
                 decodeError = error.message ?: error::class.simpleName,
@@ -335,6 +359,20 @@ internal object LiveInnerTubeSuite {
         }
         val formats = (response.streamingData?.formats ?: emptyList()) + response.streamingData?.adaptiveFormats.orEmpty()
         val audioFormats = formats.filter { it.isAudio }
+        val processedAudioFormats =
+            try {
+                cipherService.processFormats(playerConfig.playerUrl, audioFormats)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                emptyList()
+            }
+        val processedAudioUrlCount = processedAudioFormats.count { !it.url.isNullOrBlank() }
+        val finalProbe =
+            if (response.playabilityStatus.status == "OK" && processedAudioUrlCount > 0) {
+                probeFinalStreamUrl(innerTube.httpClient, case.client, processedAudioFormats)
+            } else {
+                FinalStreamProbe(httpStatus = null, error = null)
+            }
         val result = PlayerProbeResult(
             case = case,
             stream = stream,
@@ -347,8 +385,11 @@ internal object LiveInnerTubeSuite {
             audioFormatCount = audioFormats.size,
             directAudioUrlCount = audioFormats.count { !it.url.isNullOrBlank() },
             cipherAudioCount = audioFormats.count { !it.signatureCipher.isNullOrBlank() || !it.cipher.isNullOrBlank() },
+            processedAudioUrlCount = processedAudioUrlCount,
+            finalStreamHttpStatus = finalProbe.httpStatus,
             videoTitle = response.videoDetails?.title,
             iteration = iteration,
+            finalStreamError = finalProbe.error,
         )
         logProbeResult(result)
         result
@@ -372,6 +413,7 @@ internal object LiveInnerTubeSuite {
             audioFormatCount = 0,
             directAudioUrlCount = 0,
             cipherAudioCount = 0,
+            processedAudioUrlCount = 0,
             videoTitle = null,
             iteration = iteration,
             requestError = error.message ?: error::class.simpleName,
@@ -391,13 +433,13 @@ internal object LiveInnerTubeSuite {
     }
 
     fun probeTable(results: List<PlayerProbeResult>): String = buildString {
-        appendLine("| Type | Stream | Video | Client | Iteration | HTTP | Status | Audio | Direct | Cipher | Time | Title | Failure |")
-        appendLine("|---|---:|---|---|---:|---:|---|---:|---:|---:|---:|---|---|")
+        appendLine("| Type | Stream | Video | Client | Iteration | HTTP | Status | Audio | Direct | Cipher | Final URLs | GVS | Time | Title | Failure |")
+        appendLine("|---|---:|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---|---|")
         results.forEach { result ->
             appendLine(
                 "| ${result.stream.typeName} | ${result.stream.ordinal} | ${result.stream.videoId} | ${result.case.propertyName} | " +
                     "${result.iteration ?: 1} | ${result.httpStatus} | ${result.playabilityStatus ?: result.decodeError ?: result.requestError.orEmpty()} | " +
-                    "${result.audioFormatCount} | ${result.directAudioUrlCount} | ${result.cipherAudioCount} | ${result.elapsedMs}ms | " +
+                    "${result.audioFormatCount} | ${result.directAudioUrlCount} | ${result.cipherAudioCount} | ${result.processedAudioUrlCount} | ${result.finalStreamHttpStatus ?: 0} | ${result.elapsedMs}ms | " +
                     "${escapeTableCell(result.videoTitle.orEmpty())} | ${escapeTableCell(result.validationFailure().orEmpty())} |",
             )
         }
@@ -446,7 +488,7 @@ internal object LiveInnerTubeSuite {
         log(
             "DONE client=${result.case.propertyName} type=${result.stream.typeName} stream=${result.stream.ordinal}/2 " +
                 "videoId=${result.stream.videoId} http=${result.httpStatus} status=${result.playabilityStatus ?: result.decodeError ?: result.requestError} " +
-                "audio=${result.audioFormatCount} direct=${result.directAudioUrlCount} cipher=${result.cipherAudioCount} " +
+                "audio=${result.audioFormatCount} direct=${result.directAudioUrlCount} cipher=${result.cipherAudioCount} finalUrls=${result.processedAudioUrlCount} gvs=${result.finalStreamHttpStatus ?: result.finalStreamError ?: "none"} " +
                 "elapsed=${result.elapsedMs}ms result=${if (failure == null) "usable" else "failed"}",
         )
         if (failure != null) log("FAILURE $failure")
@@ -476,6 +518,55 @@ internal object LiveInnerTubeSuite {
                 ?.contentOrNull
         }.getOrNull()
 
+    private suspend fun probeFinalStreamUrl(
+        httpClient: HttpClient,
+        client: YouTubeClient,
+        formats: List<PlayerResponse.StreamingData.Format>,
+    ): FinalStreamProbe {
+        val url = formats.firstOrNull { !it.url.isNullOrBlank() }?.url
+            ?: return FinalStreamProbe(httpStatus = null, error = "missing final URL")
+        return try {
+            val response = httpClient.get(url) {
+                header(HttpHeaders.UserAgent, client.userAgent)
+                header(HttpHeaders.Accept, "*/*")
+                header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.9")
+                header("Range", "bytes=0-0")
+                applyPlaybackOriginHeaders(client.clientName)
+                timeout {
+                    requestTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
+                    connectTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
+                    socketTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
+                }
+            }
+            response.bodyAsChannel().cancel(CancellationException("final stream probe complete"))
+            FinalStreamProbe(httpStatus = response.status.value, error = null)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            FinalStreamProbe(httpStatus = null, error = error.message ?: error::class.simpleName)
+        }
+    }
+
+    private fun io.ktor.client.request.HttpRequestBuilder.applyPlaybackOriginHeaders(clientName: String) {
+        when (clientName) {
+            "WEB_REMIX" -> {
+                header("Referer", "https://music.youtube.com/")
+                header("Origin", "https://music.youtube.com")
+            }
+            "MWEB" -> {
+                header("Referer", "https://m.youtube.com/")
+                header("Origin", "https://m.youtube.com")
+            }
+            "WEB_CREATOR" -> {
+                header("Referer", "https://studio.youtube.com/")
+                header("Origin", "https://studio.youtube.com")
+            }
+            else -> {
+                header("Referer", "https://www.youtube.com/")
+                header("Origin", "https://www.youtube.com")
+            }
+        }
+    }
+
     private fun escapeTableCell(value: String): String = value.replace("|", "\\|").replace("\n", " ")
 
     private fun readTokenBase64(): String? =
@@ -498,6 +589,7 @@ internal object LiveInnerTubeSuite {
             cookie = cookie,
             visitorData = section(decoded, "VISITOR DATA").trim().removePrefix("=").trim(),
             dataSyncId = sanitizeDataSyncId(section(decoded, "DATASYNC ID")),
+            authUser = sanitizeAuthUser(section(decoded, "AUTH USER").ifBlank { section(decoded, "SESSION INDEX") }),
         )
     }
 
@@ -525,6 +617,8 @@ internal object LiveInnerTubeSuite {
             .trim()
             .substringBefore("||")
             .ifBlank { dataSyncId.trim().substringAfter("||", "").trim() }
+
+    private fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }
 
     private fun decodeBase64(value: String): String {
         val compact = value.filterNot { it.isWhitespace() }

@@ -30,13 +30,14 @@ class YouTubeCipherService(
     companion object {
         private const val TAG = "YouTubeCipherService"
         private const val OKHTTP_USER_AGENT = "okhttp/5.4.0"
+        private const val MAX_PLAYER_CACHE_ENTRIES = 4
     }
 
     private val engine = QuickJsEngine()
     private val ejs = EjsChallengeSolver(engine)
     private val githubPreprocessedPlayer = GitHubPlayerConfigClient(httpClient, ejs)
-    private val cache = mutableMapOf<String, CachedSolver>()
-    private val playerCodeCache = mutableMapOf<String, String>()
+    private val cache = LinkedHashMap<String, CachedSolver>()
+    private val playerCodeCache = LinkedHashMap<String, String>()
     private val playerCodeDownloads = mutableMapOf<String, CompletableDeferred<String>>()
     private val cacheMutex = Mutex()
 
@@ -45,10 +46,11 @@ class YouTubeCipherService(
         val source: String,
     )
 
-    data class CachedSolver(
+    private data class CachedSolver(
         val playerUrl: String,
         /** Full player JS; used for EJS preprocessed-player cache and fallbacks. */
         val playerCode: String,
+        val engine: QuickJsEngine,
         val nSolver: suspend (String) -> String?,
         val sigSolver: suspend (String) -> String?,
     )
@@ -95,7 +97,7 @@ class YouTubeCipherService(
             initialize()
             if (formats.isEmpty()) return@withContext formats
 
-            val cached = cacheMutex.withLock { cache[playerUrl] }
+            val cached = cacheMutex.withLock { solverCacheHitLocked(playerUrl) }
             val cipherFormats = formats.count { !it.signatureCipher.isNullOrBlank() || !it.cipher.isNullOrBlank() }
             val nFormats = formats.count { it.url?.let { url -> url.contains("&n=") || url.contains("?n=") } == true }
             YtLogger.d(
@@ -175,6 +177,7 @@ class YouTubeCipherService(
                 }
 
             var solvedNFromSignaturePass = remoteSolved.nByChallenge
+            val preferLocalPreprocessed = remoteSolved.sigByChallenge.isEmpty() && remoteSolved.nByChallenge.isEmpty()
             if (sigTasks.isNotEmpty()) {
                 val solvedSig = remoteSolved.sigByChallenge.toMutableMap()
                 val missingSigChallenges = sigChallenges.filterNot { it in solvedSig }
@@ -185,7 +188,7 @@ class YouTubeCipherService(
                             playerUrl = playerUrl,
                             fullPlayerJs = requirePlayerCode(),
                             requestOrder = listOf("sig" to missingSigChallenges),
-                            preferPreprocessed = false,
+                            preferPreprocessed = preferLocalPreprocessed,
                         )
                     solvedSig += ejsSig.sigByChallenge
                     solvedNFromSignaturePass += ejsSig.nByChallenge
@@ -270,7 +273,7 @@ class YouTubeCipherService(
                             playerUrl = playerUrl,
                             fullPlayerJs = requirePlayerCode(),
                             requestOrder = listOf("n" to missingNChallenges),
-                            preferPreprocessed = false,
+                            preferPreprocessed = preferLocalPreprocessed,
                         )
                     solvedN += ejsN.nByChallenge
                     YtLogger.d(
@@ -423,7 +426,7 @@ class YouTubeCipherService(
                                     playerUrl,
                                     pc,
                                     listOf("sig" to listOf(signature)),
-                                    preferPreprocessed = false,
+                                    preferPreprocessed = true,
                                 )
                             r.sigByChallenge[signature]
                         }
@@ -472,7 +475,7 @@ class YouTubeCipherService(
                                     playerUrl,
                                     solver.playerCode,
                                     listOf("n" to listOf(nValue)),
-                                    preferPreprocessed = false,
+                                    preferPreprocessed = true,
                                 )
                             r.nByChallenge[nValue]
                         }
@@ -489,10 +492,8 @@ class YouTubeCipherService(
         }
 
     private suspend fun getOrCreateSolver(playerUrl: String): CachedSolver {
-        cacheMutex.withLock {
-            cache[playerUrl]?.let { return it }
-        }
-        val playerCode = downloadPlayerScript(playerUrl)
+        cacheMutex.withLock { solverCacheHitLocked(playerUrl) }?.let { return it }
+        val playerCode = getOrDownloadPlayerCode(playerUrl, cached = null).code
         return getOrCreateSolver(playerUrl, playerCode)
     }
 
@@ -500,14 +501,15 @@ class YouTubeCipherService(
         playerUrl: String,
         playerCode: String,
     ): CachedSolver {
-        cacheMutex.withLock {
-            cache[playerUrl]?.let { return it }
+        var evicted = emptyList<CachedSolver>()
+        val solver = cacheMutex.withLock {
+            solverCacheHitLocked(playerUrl) ?: createSolver(playerUrl, playerCode).also { created ->
+                cache[playerUrl] = created
+                playerCodeCache.remove(playerUrl)
+                evicted = trimSolverCacheLocked()
+            }
         }
-        val solver = createSolver(playerUrl, playerCode)
-        cacheMutex.withLock {
-            cache[playerUrl] = solver
-            playerCodeCache.remove(playerUrl)
-        }
+        evicted.forEach { it.engine.dispose() }
         return solver
     }
 
@@ -521,7 +523,7 @@ class YouTubeCipherService(
         var download: CompletableDeferred<String>? = null
         var ownsDownload = false
         cacheMutex.withLock {
-            cachedCode = playerCodeCache[playerUrl]
+            cachedCode = playerCodeCache.remove(playerUrl)?.also { playerCodeCache[playerUrl] = it }
             if (cachedCode == null) {
                 download = playerCodeDownloads[playerUrl]
                 if (download == null) {
@@ -543,6 +545,7 @@ class YouTubeCipherService(
             val playerCode = downloadPlayerScript(playerUrl)
             cacheMutex.withLock {
                 playerCodeCache[playerUrl] = playerCode
+                trimPlayerCodeCacheLocked()
                 if (playerCodeDownloads[playerUrl] === activeDownload) {
                     playerCodeDownloads.remove(playerUrl)
                 }
@@ -589,16 +592,17 @@ class YouTubeCipherService(
         val parseResult = PlayerScriptParser.parse(playerCode)
         val solverScript = PlayerScriptParser.generateSolverScript(parseResult)
 
-        engine.initialize()
-        engine.setupYoutubeGlobals()
+        val solverEngine = QuickJsEngine()
+        solverEngine.initialize()
+        solverEngine.setupYoutubeGlobals()
         if (solverScript.isNotBlank()) {
-            engine.execute(solverScript)
+            solverEngine.execute(solverScript)
         }
 
         val nSolver: suspend (String) -> String? = { input ->
             if (parseResult.nFunctionCode != null) {
                 try {
-                    val result = engine.callFunction("_solveN", input)
+                    val result = solverEngine.callFunction("_solveN", input)
                     result?.toString()
                 } catch (e: CancellationException) {
                     throw e
@@ -613,7 +617,7 @@ class YouTubeCipherService(
         val sigSolver: suspend (String) -> String? = { input ->
             if (parseResult.sigFunctionCode != null) {
                 try {
-                    val result = engine.callFunction("_solveSig", input)
+                    val result = solverEngine.callFunction("_solveSig", input)
                     result?.toString()
                 } catch (e: CancellationException) {
                     throw e
@@ -625,7 +629,26 @@ class YouTubeCipherService(
             }
         }
 
-        return CachedSolver(playerUrl, playerCode, nSolver, sigSolver)
+        return CachedSolver(playerUrl, playerCode, solverEngine, nSolver, sigSolver)
+    }
+
+    private fun solverCacheHitLocked(playerUrl: String): CachedSolver? =
+        cache.remove(playerUrl)?.also { cache[playerUrl] = it }
+
+    private fun trimSolverCacheLocked(): List<CachedSolver> {
+        val evicted = mutableListOf<CachedSolver>()
+        while (cache.size > MAX_PLAYER_CACHE_ENTRIES) {
+            val oldestKey = cache.keys.firstOrNull() ?: break
+            cache.remove(oldestKey)?.let(evicted::add)
+        }
+        return evicted
+    }
+
+    private fun trimPlayerCodeCacheLocked() {
+        while (playerCodeCache.size > MAX_PLAYER_CACHE_ENTRIES) {
+            val oldestKey = playerCodeCache.keys.firstOrNull() ?: break
+            playerCodeCache.remove(oldestKey)
+        }
     }
 
     /**
@@ -652,10 +675,13 @@ class YouTubeCipherService(
      */
     suspend fun dispose() {
         engine.dispose()
-        cacheMutex.withLock {
+        val cachedSolvers = cacheMutex.withLock {
+            val solvers = cache.values.toList()
             cache.clear()
             playerCodeCache.clear()
             playerCodeDownloads.clear()
+            solvers
         }
+        cachedSolvers.forEach { it.engine.dispose() }
     }
 }

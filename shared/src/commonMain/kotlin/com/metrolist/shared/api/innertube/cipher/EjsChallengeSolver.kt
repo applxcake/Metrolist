@@ -28,6 +28,7 @@ internal class EjsChallengeSolver(
 ) {
     companion object {
         private const val TAG = "EjsChallengeSolver"
+        private const val MAX_PREPROCESSED_PLAYERS = 4
         private val payloadJson = Json { encodeDefaults = false }
     }
 
@@ -41,7 +42,7 @@ internal class EjsChallengeSolver(
     private var bootstrapped = false
 
     private val preprocessedMutex = Mutex()
-    private val preprocessedByPlayerUrl = mutableMapOf<String, String>()
+    private val preprocessedByPlayerUrl = LinkedHashMap<String, String>()
 
     /** Ensures EJS lib/core are evaluated once (safe to call before loading parser _solve* scripts). */
     suspend fun ensureLoaded() {
@@ -54,7 +55,7 @@ internal class EjsChallengeSolver(
     ) {
         if (preprocessedPlayer.isBlank()) return
         preprocessedMutex.withLock {
-            preprocessedByPlayerUrl[playerUrl] = preprocessedPlayer
+            putPreprocessedPlayerLocked(playerUrl, preprocessedPlayer)
         }
     }
 
@@ -91,7 +92,9 @@ internal class EjsChallengeSolver(
             ensureBootstrapped()
             val preprocessed =
                 if (preferPreprocessed) {
-                    preprocessedMutex.withLock { preprocessedByPlayerUrl[playerUrl] }
+                    preprocessedMutex.withLock {
+                        preprocessedByPlayerUrl.remove(playerUrl)?.also { preprocessedByPlayerUrl[playerUrl] = it }
+                    }
                 } else {
                     null
                 }
@@ -209,7 +212,7 @@ internal class EjsChallengeSolver(
         val preprocessed =
             root["preprocessed_player"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         if (preprocessed != null) {
-            preprocessedMutex.withLock { preprocessedByPlayerUrl[playerUrl] = preprocessed }
+            preprocessedMutex.withLock { putPreprocessedPlayerLocked(playerUrl, preprocessed) }
         }
 
         val responses = root["responses"]?.jsonArray ?: JsonArray(emptyList())
@@ -247,5 +250,17 @@ internal class EjsChallengeSolver(
         }
 
         return SolveResult(sigMap, nMap, preprocessed)
+    }
+
+    private fun putPreprocessedPlayerLocked(
+        playerUrl: String,
+        preprocessedPlayer: String,
+    ) {
+        preprocessedByPlayerUrl.remove(playerUrl)
+        preprocessedByPlayerUrl[playerUrl] = preprocessedPlayer
+        while (preprocessedByPlayerUrl.size > MAX_PREPROCESSED_PLAYERS) {
+            val oldestKey = preprocessedByPlayerUrl.keys.firstOrNull() ?: break
+            preprocessedByPlayerUrl.remove(oldestKey)
+        }
     }
 }

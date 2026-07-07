@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 @Composable
 fun LoginDialog(
     onDismissRequest: () -> Unit,
-    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit
 ) {
     DialogWindow(
         onCloseRequest = onDismissRequest,
@@ -48,7 +48,7 @@ fun LoginDialog(
 }
 
 @Composable
-private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit) {
+private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit) {
     val userAgent = remember { buildBrowserUserAgent() }
     val webViewState =
         rememberWebViewState(
@@ -139,6 +139,13 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
                             "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
                         ),
                     ).substringBefore("||")
+                val authUser =
+                    normalizeJsValue(
+                        evaluateJs(
+                            navigator,
+                            "(window.yt && window.yt.config_ && window.yt.config_.SESSION_INDEX) || '0'",
+                        ),
+                    ).ifBlank { "0" }
 
                 val hasAuth =
                     cookieString.contains("SAPISID=") &&
@@ -159,6 +166,7 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
                         cookieString,
                         visitorData,
                         dataSyncId,
+                        authUser,
                     )
                 }
             }

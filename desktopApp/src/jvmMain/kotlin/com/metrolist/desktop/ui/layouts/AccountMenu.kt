@@ -58,6 +58,7 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.sanitizeAuthUser
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -467,6 +468,8 @@ fun AccountMenu(
                         Regex("""VISITOR[_ ]?DATA\s*[:=]\s*["']?([^"'\s;]+)""", RegexOption.IGNORE_CASE)
                     val dataSyncIdRegex =
                         Regex("""DATASYNC[_ ]?ID\s*[:=]\s*["']?([^"'\s;]+)""", RegexOption.IGNORE_CASE)
+                    val authUserRegex =
+                        Regex("""(?:AUTH[_ ]?USER|x-goog-authuser|SESSION_INDEX)["']?\s*[:=]\s*["']?([0-9]+)""", RegexOption.IGNORE_CASE)
 
                     val visitorData =
                         visitorDataRegex
@@ -481,8 +484,14 @@ fun AccountMenu(
                             ?.get(1)
                             ?.trim()
                             ?.substringBefore("||") ?: ""
+                    val authUser =
+                        authUserRegex
+                            .find(cookieString)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.let(::sanitizeAuthUser) ?: "0"
 
-                    AuthState.updateAuth(cookieString, visitorData, dataSyncId)
+                    AuthState.updateAuth(cookieString, visitorData, dataSyncId, authUser)
                     showLoginDialog = false
                     onDismiss()
                 }) { Text("Login") }

@@ -34,13 +34,12 @@ object YouTubeUrlParser {
     private val PLAYLIST_URL_PATTERN =
         Regex("""(?:https?://)?(?:www\.)?(?:music\.)?youtube\.com/playlist\?.*list=([a-zA-Z0-9_-]+)""")
 
-    private val ALBUM_URL_PATTERN =
-        Regex("""(?:https?://)?(?:www\.)?music\.youtube\.com/playlist\?.*list=([a-zA-Z0-9_-]+)""")
+    private val ALBUM_BROWSE_URL_PATTERN =
+        Regex("""(?:https?://)?(?:www\.)?music\.youtube\.com/browse/(MPRE[a-zA-Z0-9_-]+)""")
 
     private val ARTIST_URL_PATTERNS =
         listOf(
             Regex("""(?:https?://)?(?:www\.)?music\.youtube\.com/channel/([a-zA-Z0-9_-]+)"""),
-            Regex("""(?:https?://)?(?:www\.)?music\.youtube\.com/browse/(MPRE[a-zA-Z0-9_-]+)"""),
         )
 
     fun isYouTubeUrl(text: String): Boolean = parse(text) != null
@@ -56,18 +55,20 @@ object YouTubeUrlParser {
             }
         }
 
-        if (!trimmedUrl.contains("music.youtube.com")) {
-            PLAYLIST_URL_PATTERN.find(trimmedUrl)?.let { matchResult ->
-                matchResult.groupValues.getOrNull(1)?.let { playlistId ->
-                    return ParsedUrl.Playlist(playlistId)
+        PLAYLIST_URL_PATTERN.find(trimmedUrl)?.let { matchResult ->
+            matchResult.groupValues.getOrNull(1)?.let { playlistId ->
+                return if (trimmedUrl.contains("music.youtube.com") && playlistId.isAlbumLikeId()) {
+                    ParsedUrl.Album(playlistId)
+                } else {
+                    ParsedUrl.Playlist(playlistId)
                 }
             }
         }
 
         if (trimmedUrl.contains("music.youtube.com")) {
-            ALBUM_URL_PATTERN.find(trimmedUrl)?.let { matchResult ->
-                matchResult.groupValues.getOrNull(1)?.let { playlistId ->
-                    return ParsedUrl.Album(playlistId)
+            ALBUM_BROWSE_URL_PATTERN.find(trimmedUrl)?.let { matchResult ->
+                matchResult.groupValues.getOrNull(1)?.let { albumId ->
+                    return ParsedUrl.Album(albumId)
                 }
             }
 
@@ -97,4 +98,6 @@ object YouTubeUrlParser {
         extractVideoId(url)?.let { videoId ->
             WatchEndpoint(videoId = videoId)
         }
+
+    private fun String.isAlbumLikeId(): Boolean = startsWith("OLAK5uy_") || startsWith("MPRE")
 }

@@ -26,24 +26,27 @@ class AuthManager {
     val innerTubeCookie = Settings.shared.innerTubeCookie
     val visitorData = Settings.shared.visitorData
     val dataSyncId = Settings.shared.dataSyncId
+    val authUser = Settings.shared.innerTubeAuthUser
 
     fun saveCredentials(
         cookie: String,
         visitorData: String,
         dataSyncId: String,
         accountInfo: AccountInfo,
+        authUser: String = Settings.shared.innerTubeAuthUser,
     ) {
         val sanitizedCookie = sanitizeCookieString(cookie)
         Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
+        Settings.shared.innerTubeAuthUser = sanitizeAuthUser(authUser)
         Settings.shared.accountName = accountInfo.name
         Settings.shared.accountEmail = accountInfo.email ?: ""
         Settings.shared.accountChannelHandle = accountInfo.channelHandle ?: ""
         Settings.shared.accountThumbnail = accountInfo.thumbnailUrl ?: ""
         Settings.shared.useLoginForBrowse = true
 
-        syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, useLoginForBrowse = true)
+        syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, Settings.shared.innerTubeAuthUser, useLoginForBrowse = true)
     }
 
     fun setUseLoginForBrowse(enabled: Boolean) {
@@ -56,6 +59,7 @@ class AuthManager {
         Settings.shared.innerTubeCookie = ""
         Settings.shared.visitorData = ""
         Settings.shared.dataSyncId = ""
+        Settings.shared.innerTubeAuthUser = "0"
         Settings.shared.accountName = ""
         Settings.shared.accountEmail = ""
         Settings.shared.accountChannelHandle = ""
@@ -84,6 +88,7 @@ class AuthManager {
             val cookie = Settings.shared.innerTubeCookie
             var vData = Settings.shared.visitorData
             val dSyncId = Settings.shared.dataSyncId
+            val authUser = Settings.shared.innerTubeAuthUser
             val useLoginForBrowse = Settings.shared.useLoginForBrowse
 
             if (vData.isBlank()) {
@@ -102,6 +107,7 @@ class AuthManager {
                 cookie = cookie,
                 visitorData = vData,
                 dataSyncId = dSyncId,
+                authUser = authUser,
                 useLoginForBrowse = useLoginForBrowse,
             )
 
@@ -115,6 +121,7 @@ class AuthManager {
         cookie: String,
         visitorData: String,
         dataSyncId: String,
+        authUser: String,
         useLoginForBrowse: Boolean,
     ) {
         val innerTube = GlobalInnerTube.instance
@@ -122,6 +129,7 @@ class AuthManager {
         repository.setCookie(cookie)
         innerTube.visitorData = visitorData.takeIf { it.isNotEmpty() }
         innerTube.dataSyncId = dataSyncId.takeIf { it.isNotEmpty() }
+        innerTube.authUser = authUser
         innerTube.useLoginForBrowse = useLoginForBrowse
     }
 
@@ -131,6 +139,9 @@ class AuthManager {
         repository.setCookie(null)
         innerTube.visitorData = null
         innerTube.dataSyncId = null
+        innerTube.authUser = "0"
         innerTube.useLoginForBrowse = false
     }
+
+    private fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }
 }

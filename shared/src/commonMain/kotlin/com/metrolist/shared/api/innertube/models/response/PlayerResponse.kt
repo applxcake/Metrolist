@@ -27,10 +27,10 @@ data class PlayerResponse(
     ) {
         @Serializable
         data class Format(
-            val itag: Int,
+            val itag: Int = -1,
             val url: String? = null,
-            val mimeType: String,
-            val bitrate: Int,
+            val mimeType: String = "",
+            val bitrate: Int = 0,
             val width: Int? = null,
             val height: Int? = null,
             val contentLength: Long? = null,

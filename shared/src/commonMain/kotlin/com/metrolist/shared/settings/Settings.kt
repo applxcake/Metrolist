@@ -25,6 +25,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Account & Session ---
     var visitorData by preference("")
     var dataSyncId by preference("")
+    var innerTubeAuthUser by preference("0")
     var accountName by preference("")
     var accountEmail by preference("")
     var accountChannelHandle by preference("")

@@ -32,13 +32,14 @@ internal class GitHubPlayerConfigClient(
         private const val TAG = "GitHubPlayerConfigClient"
         private const val REQUEST_TIMEOUT_MS = 2_000L
         private const val CONFIG_TTL_MS = 24 * 60 * 60 * 1000L
+        private const val MAX_CONFIG_CACHE_ENTRIES = 8
         private const val PREPROCESSED_TYPE = "yt-dlp-ejs-preprocessed-player"
         private const val OKHTTP_USER_AGENT = "okhttp/5.4.0"
     }
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val cacheMutex = Mutex()
-    private val cachedConfigs = mutableMapOf<String, CachedConfig>()
+    private val cachedConfigs = LinkedHashMap<String, CachedConfig>()
 
     @Serializable
     private data class PlayerConfig(
@@ -139,17 +140,28 @@ internal class GitHubPlayerConfigClient(
     ): PlayerConfig? {
         val now = Clock.System.now().toEpochMilliseconds()
         cacheMutex.withLock {
-            cachedConfigs[configUrl]
+            cachedConfigs.remove(configUrl)
                 ?.takeIf { now - it.fetchedAtMs < CONFIG_TTL_MS }
                 ?.takeIf { it.config.hasConfigFor(playerHash) }
-                ?.let { return it.config }
+                ?.let {
+                    cachedConfigs[configUrl] = it
+                    return it.config
+                }
         }
 
         val fetched = fetchConfig(configUrl) ?: return null
         cacheMutex.withLock {
-            cachedConfigs[configUrl] = CachedConfig(configUrl, fetched, now)
+            cachedConfigs[configUrl] = CachedConfig(configUrl, fetched, Clock.System.now().toEpochMilliseconds())
+            trimConfigCacheLocked()
         }
         return fetched
+    }
+
+    private fun trimConfigCacheLocked() {
+        while (cachedConfigs.size > MAX_CONFIG_CACHE_ENTRIES) {
+            val oldestKey = cachedConfigs.keys.firstOrNull() ?: break
+            cachedConfigs.remove(oldestKey)
+        }
     }
 
     private fun configUrls(configUrl: String): List<String> =

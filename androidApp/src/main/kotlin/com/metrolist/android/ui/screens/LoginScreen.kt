@@ -113,6 +113,7 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
 
                                         val visitorDataDeferred = CompletableDeferred<String?>()
                                         val dataSyncIdDeferred = CompletableDeferred<String?>()
+                                        val authUserDeferred = CompletableDeferred<String?>()
 
                                         jsInterface.onVisitorDataReceived = { vData ->
                                             if (!visitorDataDeferred.isCompleted) {
@@ -124,13 +125,20 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                                                 dataSyncIdDeferred.complete(dSyncId)
                                             }
                                         }
+                                        jsInterface.onAuthUserReceived = { authUser ->
+                                            if (!authUserDeferred.isCompleted) {
+                                                authUserDeferred.complete(authUser)
+                                            }
+                                        }
 
                                         loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
                                         loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
+                                        loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
 
                                         coroutineScope.launch {
                                             val visitorData = visitorDataDeferred.await() ?: ""
                                             val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
+                                            val authUser = authUserDeferred.await() ?: "0"
 
                                             if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
                                                 errorMessage = "Failed to extract authentication data. Please try again."
@@ -144,6 +152,7 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                                                     visitorData = visitorData,
                                                     dataSyncId = dataSyncId,
                                                     accountInfo = AccountInfo("Loading...", null, null, null),
+                                                    authUser = authUser,
                                                 )
 
                                                 authManager.fetchAndSaveAccountInfo()
@@ -242,6 +251,7 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
 class LoginJsInterface {
     var onVisitorDataReceived: ((String?) -> Unit)? = null
     var onDataSyncIdReceived: ((String?) -> Unit)? = null
+    var onAuthUserReceived: ((String?) -> Unit)? = null
 
     @JavascriptInterface
     fun onRetrieveVisitorData(newVisitorData: String?) {
@@ -251,5 +261,10 @@ class LoginJsInterface {
     @JavascriptInterface
     fun onRetrieveDataSyncId(newDataSyncId: String?) {
         onDataSyncIdReceived?.invoke(newDataSyncId)
+    }
+
+    @JavascriptInterface
+    fun onRetrieveAuthUser(newAuthUser: String?) {
+        onAuthUserReceived?.invoke(newAuthUser)
     }
 }

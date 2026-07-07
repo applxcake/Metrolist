@@ -233,6 +233,7 @@ class MusicService :
                         videoId = failure.videoId,
                         clientName = failure.clientName,
                         responseCode = failure.responseCode,
+                        profileId = failure.profileId,
                     )
                     Timber.tag(TAG).w(
                         "stream expired, refreshing videoId=%s songId=%s client=%s profile=%s host=%s httpCode=%d",

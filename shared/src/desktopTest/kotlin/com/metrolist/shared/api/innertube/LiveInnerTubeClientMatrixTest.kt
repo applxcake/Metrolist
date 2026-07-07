@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.innertube
 
+import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -19,6 +20,7 @@ class LiveInnerTubeClientMatrixTest {
             )
             LiveInnerTubeSuite.log("Fetching player config from ${firstStream.url}")
             val playerConfig = LiveInnerTubeSuite.fetchPlayerConfig(httpClient, innerTube, firstStream.videoId)
+            val cipherService = YouTubeCipherService(httpClient)
             LiveInnerTubeSuite.log(
                 "Player config ready: sts=${playerConfig.signatureTimestamp ?: "none"} " +
                     "visitorData=${!playerConfig.visitorData.isNullOrBlank()}",
@@ -50,7 +52,7 @@ class LiveInnerTubeClientMatrixTest {
                     contentType.streams.forEach { stream ->
                         delayBeforeProbe("${case.propertyName} ${stream.displayName} ${stream.videoId}")
                         val result = runCatching {
-                            LiveInnerTubeSuite.probePlayer(innerTube, case, playerConfig, stream)
+                            LiveInnerTubeSuite.probePlayer(innerTube, case, playerConfig, stream, cipherService)
                         }.getOrElse { error ->
                             LiveInnerTubeSuite.failedProbeResult(case, stream, error)
                         }

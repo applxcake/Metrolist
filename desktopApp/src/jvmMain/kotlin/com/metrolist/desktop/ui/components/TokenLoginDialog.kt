@@ -25,6 +25,7 @@ import com.metrolist.shared.ui.TokenLoginBody
 import com.metrolist.shared.ui.buildTokenText
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.ui.parseToken
+import com.metrolist.shared.ui.sanitizeAuthUser
 import com.metrolist.shared.ui.sanitizeCookie
 import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.ui.sanitizeVisitorData
@@ -41,6 +42,7 @@ fun TokenLoginDialog(
     var cookie by remember { mutableStateOf("") }
     var visitorData by remember { mutableStateOf("") }
     var dataSyncId by remember { mutableStateOf("") }
+    var authUser by remember { mutableStateOf("0") }
     var showToken by remember { mutableStateOf(false) }
     var showSensitiveWarning by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -50,6 +52,7 @@ fun TokenLoginDialog(
         val savedCookie = Settings.shared.innerTubeCookie
         var savedVisitorData = Settings.shared.visitorData
         val savedDataSyncId = Settings.shared.dataSyncId
+        val savedAuthUser = Settings.shared.innerTubeAuthUser
 
         if (savedVisitorData.isBlank()) {
             try {
@@ -64,11 +67,13 @@ fun TokenLoginDialog(
         cookie = savedCookie
         visitorData = savedVisitorData
         dataSyncId = savedDataSyncId
+        authUser = savedAuthUser
         rawToken =
             buildTokenText(
                 savedCookie,
                 savedVisitorData,
                 savedDataSyncId,
+                savedAuthUser,
             )
         showToken = false
         showSensitiveWarning = savedCookie.isNotBlank()
@@ -95,10 +100,12 @@ fun TokenLoginDialog(
                     onRawTokenChange = { newValue ->
                         rawToken = newValue
                         errorMessage = null
-                        val (parsedCookie, parsedVisitorData, parsedDataSyncId) = parseToken(newValue)
+                        val parsedToken = parseToken(newValue)
+                        val parsedCookie = parsedToken.cookie
                         cookie = parsedCookie
-                        visitorData = parsedVisitorData
-                        dataSyncId = parsedDataSyncId
+                        visitorData = parsedToken.visitorData
+                        dataSyncId = parsedToken.dataSyncId
+                        authUser = parsedToken.authUser
 
                         if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
                             errorMessage = Strings.token_login_error_parsed_missing_auth
@@ -128,6 +135,7 @@ fun TokenLoginDialog(
                                     cookie = normalizedCookie,
                                     visitorData = sanitizeVisitorData(visitorData),
                                     dataSyncId = sanitizeDataSyncId(dataSyncId),
+                                    authUser = sanitizeAuthUser(authUser),
                                 )
                                 onDismiss()
                             } catch (e: Exception) {
