@@ -219,26 +219,6 @@ data class YouTubeClient(
                 includeUserAgentInContext = true,
             )
 
-        /**
-         * Mirrors yt-dlp tv_simply profile.
-         * Normal and kids content; explicit fails.
-         */
-        val TVHTML5_SIMPLY =
-            YouTubeClient(
-                clientName = "TVHTML5_SIMPLY",
-                clientVersion = "1.0",
-                clientId = "75",
-                userAgent = TVHTML5.userAgent,
-                useSignatureTimestamp = true,
-                useWebPoTokens = true,
-            )
-
-        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
-            TVHTML5_SIMPLY.copy(
-                isEmbedded = true,
-                friendlyName = "TVHTML5 Simply Embedded",
-            )
-
         // -------------------------------------------------------------------------
         // Other (non-playback / API-only)
         // -------------------------------------------------------------------------
@@ -310,6 +290,24 @@ data class YouTubeClient(
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
                 includeUserAgentInContext = true,
+            )
+        */
+
+        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
+        val TVHTML5_SIMPLY =
+            YouTubeClient(
+                clientName = "TVHTML5_SIMPLY",
+                clientVersion = "1.0",
+                clientId = "75",
+                userAgent = TVHTML5.userAgent,
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
+            )
+
+        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
+            TVHTML5_SIMPLY.copy(
+                isEmbedded = true,
+                friendlyName = "TVHTML5 Simply Embedded",
             )
         */
 

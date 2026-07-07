@@ -45,8 +45,6 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
             YouTubeClient.WEB_CREATOR,
-            YouTubeClient.TVHTML5_SIMPLY,
-            YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
         )
 
     // Live probes are still sparse; prefer stable auth clients, then TV Simply and MWEB fallbacks.
@@ -55,7 +53,5 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
             YouTubeClient.WEB_CREATOR,
-            YouTubeClient.TVHTML5_SIMPLY,
-            YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
         )
 }
