@@ -100,12 +100,6 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                     checked = Settings.shared.useRoundedRectPlayButton,
                     onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
                 ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.immersive_player),
-                    description = stringResource(R.string.immersive_player_description),
-                    checked = Settings.shared.immersivePlayer,
-                    onCheckedChange = { Settings.shared.immersivePlayer = it },
-                ),
             ),
         )
 

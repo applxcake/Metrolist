@@ -628,8 +628,6 @@
     <string name="slider_style">Slider style</string>
     <string name="button_style">Button style</string>
     <string name="use_rounded_rect_play_button">Use rounded rectangle play button</string>
-    <string name="immersive_player">Immersive mode</string>
-    <string name="immersive_player_description">Hide album art and use blurred artwork as background</string>
     <string name="artwork">Artwork</string>
     <string name="apple_music_artwork_title">Apple Music artwork</string>
     <string name="apple_music_artwork_description">Use Apple Music\'s high-resolution artwork as the primary source. Falls back to default artwork when a match isn\'t found.</string>
