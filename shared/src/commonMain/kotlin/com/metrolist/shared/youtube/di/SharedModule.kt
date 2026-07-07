@@ -3,7 +3,11 @@ package com.metrolist.shared.youtube.di
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
 import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
+import com.metrolist.shared.api.lyrics.LyricsClient
+import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.youtube.extraction.*
+import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
 import com.metrolist.shared.youtube.playback.*
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
@@ -40,8 +44,11 @@ val sharedModule =
         single<StreamResolver> { DefaultStreamResolver(get(), get()) }
 
         single { com.metrolist.shared.state.GlobalYouTube.repository }
+        single<YouTubeLyricsApi> { InnerTubeLyricsApi(get()) }
+        single { LyricsClient(get(), get()) }
+        single { LyricsTranslationClient(get()) }
         single {
             com.metrolist.shared.repository
-                .LyricsRepository(get(), getOrNull())
+                .LyricsRepository(get(), get(), getOrNull())
         }
     }

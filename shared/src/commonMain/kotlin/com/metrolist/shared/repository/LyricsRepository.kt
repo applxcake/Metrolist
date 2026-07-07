@@ -1,6 +1,7 @@
 package com.metrolist.shared.repository
 
-import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.lyrics.LyricsClient
+import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsRomanizer
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.daos.DatabaseDao
@@ -22,7 +23,8 @@ import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
  * Centralized repository for fetching and caching lyrics.
  */
 class LyricsRepository(
-    private val youtubeRepository: YouTubeRepository,
+    private val lyricsClient: LyricsClient,
+    private val lyricsTranslationClient: LyricsTranslationClient,
     private val databaseDao: DatabaseDao? = null,
 ) {
     private val translationLocksGuard = Mutex()
@@ -56,7 +58,7 @@ class LyricsRepository(
         suspend fun tryProvider(provider: LyricsProvider) {
             try {
                 val result =
-                    youtubeRepository.getLyrics(
+                    lyricsClient.getLyrics(
                         title = title,
                         artist = artist,
                         duration = duration,
@@ -64,7 +66,7 @@ class LyricsRepository(
                         videoId = videoId,
                         provider = provider,
                     )
-                if (result.lyrics != null) {
+                if (result != null) {
                     val parsed = LyricsUtils.parseLyrics(result.lyrics)
                     val hasWordSync = parsed.any { it.words != null }
                     val model = LyricsWithProviderModel(result.lyrics, result.provider)
@@ -204,7 +206,7 @@ class LyricsRepository(
         skipLanguageDetection: Boolean,
     ): List<String>? {
         val shouldTranslate = skipLanguageDetection ||
-            youtubeRepository.shouldTranslateLyrics(
+            lyricsTranslationClient.shouldTranslateLyrics(
                 lines = sourceLines,
                 provider = Settings.shared.lyricsAiProvider,
                 targetLanguage = targetLanguage,
@@ -219,7 +221,7 @@ class LyricsRepository(
             return null
         }
 
-        val translated = youtubeRepository.translateLyricsLines(
+        val translated = lyricsTranslationClient.translateLyricsLines(
             lines = sourceLines,
             provider = Settings.shared.lyricsAiProvider,
             targetLanguage = targetLanguage,

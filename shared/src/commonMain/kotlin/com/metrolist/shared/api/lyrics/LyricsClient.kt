@@ -1,0 +1,89 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsWithProvider
+import io.ktor.client.HttpClient
+
+class LyricsClient(
+    httpClient: HttpClient,
+    youtubeLyricsApi: YouTubeLyricsApi,
+) {
+    private val betterLyricsProvider = BetterLyricsProvider(httpClient)
+    private val unisonLyricsProvider = UnisonProvider(httpClient)
+    private val lrcLibProvider = LrcLibLyricsProvider(httpClient)
+    private val lyricsPlusProvider = LyricsPlusProvider(httpClient)
+    private val simpMusicProvider = SimpMusicLyricsProvider(httpClient)
+    private val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
+    private val paxsenixLyricsProvider = PaxsenixLyricsProvider(httpClient)
+    private val youtubeLyricsProvider = YouTubeLyricsProvider(youtubeLyricsApi)
+    private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(youtubeLyricsApi)
+
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        videoId: String? = null,
+        provider: LyricsProvider = LyricsProvider.AUTO,
+    ): LyricsWithProvider? {
+        val durationMs = duration ?: 0L
+        val durationSec = durationMs / 1000
+        return when (provider) {
+            LyricsProvider.BETTERLYRICS ->
+                result("BetterLyrics") { betterLyricsProvider.getLyrics(title, artist, duration, album) }
+
+            LyricsProvider.UNISON ->
+                result("Unison") { unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId) }
+
+            LyricsProvider.SIMPMUSIC ->
+                result("SimpMusic") { videoId?.let { simpMusicProvider.getLyrics(it, duration) } }
+
+            LyricsProvider.LRCLIB ->
+                result("LrcLib") { lrcLibProvider.getLyrics(title, artist, duration, album) }
+
+            LyricsProvider.KUGOU ->
+                result("KuGou") { kuGouLyricsProvider.getLyrics(title, artist, durationSec.toInt(), album) }
+
+            LyricsProvider.PAXSENIX ->
+                result("Paxsenix") { paxsenixLyricsProvider.getLyrics(title, artist, duration, album) }
+
+            LyricsProvider.YOUTUBESUBTITLE ->
+                result("YouTube Subtitle") { videoId?.let { youtubeSubtitleLyricsProvider.getLyrics(it).getOrNull() } }
+
+            LyricsProvider.LYRICSPLUS ->
+                result("LyricsPlus") { lyricsPlusProvider.getLyrics(title, artist, duration, videoId) }
+
+            LyricsProvider.YOUTUBE ->
+                result("YouTube Music") { videoId?.let { youtubeLyricsProvider.getLyrics(it) } }
+
+            LyricsProvider.AUTO -> defaultProviderOrder.firstNotNullOfOrNull { candidate ->
+                getLyrics(
+                    title = title,
+                    artist = artist,
+                    duration = duration,
+                    album = album,
+                    videoId = videoId,
+                    provider = candidate,
+                )
+            }
+        }
+    }
+
+    private suspend fun result(
+        provider: String,
+        fetch: suspend () -> String?,
+    ): LyricsWithProvider? = fetch()?.let { LyricsWithProvider(it, provider) }
+
+    private companion object {
+        val defaultProviderOrder = listOf(
+            LyricsProvider.BETTERLYRICS,
+            LyricsProvider.UNISON,
+            LyricsProvider.LRCLIB,
+            LyricsProvider.KUGOU,
+            LyricsProvider.PAXSENIX,
+            LyricsProvider.LYRICSPLUS,
+            LyricsProvider.YOUTUBESUBTITLE,
+            LyricsProvider.YOUTUBE,
+        )
+    }
+}

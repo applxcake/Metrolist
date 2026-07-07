@@ -4,6 +4,7 @@ import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -33,6 +34,7 @@ class LiveLyricsProviderParserTest {
 
         createHttpClient().use { httpClient ->
             val innerTube = InnerTube(httpClient)
+            val youtubeLyricsApi = InnerTubeLyricsApi(innerTube)
             val betterLyricsProvider = BetterLyricsProvider(httpClient)
             val unisonLyricsProvider = UnisonProvider(httpClient)
             val simpMusicLyricsProvider = SimpMusicLyricsProvider(httpClient)
@@ -40,8 +42,8 @@ class LiveLyricsProviderParserTest {
             val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
             val paxsenixLyricsProvider = PaxsenixLyricsProvider(httpClient)
             val lyricsPlusProvider = LyricsPlusProvider(httpClient)
-            val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(innerTube)
-            val youtubeLyricsProvider = YouTubeLyricsProvider(innerTube)
+            val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(youtubeLyricsApi)
+            val youtubeLyricsProvider = YouTubeLyricsProvider(youtubeLyricsApi)
 
             val providerCases = listOf(
                 ProviderCase(

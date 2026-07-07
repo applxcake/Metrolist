@@ -1,5 +1,6 @@
 package com.metrolist.shared.api
 
+import com.metrolist.shared.api.innertube.models.YouTubeClient
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
@@ -10,6 +11,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.userAgent
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
@@ -22,8 +24,7 @@ class YouTubeMusicApi(
     private val httpClient: HttpClient,
 ) {
     private val baseUrl = "https://music.youtube.com/youtubei/v1"
-    private val clientName = "WEB_REMIX"
-    private val clientVersion = "1.20240101.01.00"
+    private val client = YouTubeClient.WEB_REMIX
 
     var cookieString: String? = null
 
@@ -35,8 +36,8 @@ class YouTubeMusicApi(
                     put(
                         "client",
                         buildJsonObject {
-                            put("clientName", clientName)
-                            put("clientVersion", clientVersion)
+                            put("clientName", client.clientName)
+                            put("clientVersion", client.clientVersion)
                             // Set language and region to US to avoid localized recommendations
                             put("hl", "en")
                             put("gl", "US")
@@ -47,6 +48,13 @@ class YouTubeMusicApi(
         }
 
     private fun HttpRequestBuilder.applyAuth() {
+        userAgent(client.userAgent)
+        header("X-Goog-Api-Format-Version", "1")
+        header("X-YouTube-Client-Name", client.clientId)
+        header("X-YouTube-Client-Version", client.clientVersion)
+        header("Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
+        header("X-Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
+        header("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
         cookieString?.let { header(HttpHeaders.Cookie, it) }
     }
 

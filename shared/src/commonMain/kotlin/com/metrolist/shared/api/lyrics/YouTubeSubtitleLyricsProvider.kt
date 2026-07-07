@@ -1,11 +1,5 @@
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.models.YouTubeClient
-import com.metrolist.shared.api.innertube.models.response.GetTranscriptResponse
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -15,7 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * Provider for fetching lyrics from YouTube subtitles/captions.
  */
 class YouTubeSubtitleLyricsProvider(
-    private val innerTube: InnerTube,
+    private val youtubeLyricsApi: YouTubeLyricsApi,
 ) {
     val name: String = "YouTube Subtitle"
 
@@ -29,35 +23,18 @@ class YouTubeSubtitleLyricsProvider(
     }
 
     private suspend fun getInnertubeTranscriptLyrics(videoId: String): String? = runCatching {
-        val response = innerTube.getTranscript(YouTubeClient.WEB, videoId).body<GetTranscriptResponse>()
-        val cueGroups = response.actions
-            ?.firstOrNull()
-            ?.updateEngagementPanelAction
-            ?.content
-            ?.transcriptRenderer
-            ?.body
-            ?.transcriptBodyRenderer
-            ?.cueGroups
-            .orEmpty()
+        val cues = youtubeLyricsApi.transcript(videoId)
 
         val builder = MlxBuilder()
             .meta(source = name)
             .song(youtubeId = videoId)
 
         var hasLyrics = false
-        cueGroups.forEach { group ->
-            val cue = group.transcriptCueGroupRenderer?.cues?.firstOrNull()?.transcriptCueRenderer ?: return@forEach
-            val text = cue.cue?.simpleText
-                ?.trim('♪')
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?: return@forEach
-            val startMs = cue.startOffsetMs ?: return@forEach
-            val durationMs = cue.durationMs ?: 0L
-            if (durationMs > 0L) {
-                builder.line(startMs, startMs + durationMs, text)
+        cues.forEach { cue ->
+            if (cue.durationMs > 0L) {
+                builder.line(cue.startMs, cue.startMs + cue.durationMs, cue.text)
             } else {
-                builder.line(startMs, text)
+                builder.line(cue.startMs, cue.text)
             }
             hasLyrics = true
         }
@@ -66,7 +43,7 @@ class YouTubeSubtitleLyricsProvider(
     }.getOrNull()
 
     private suspend fun getCaptionTrackLyrics(videoId: String): String? = runCatching {
-        val playerResponse = innerTube.player(YouTubeClient.WEB, videoId).body<kotlinx.serialization.json.JsonObject>()
+        val playerResponse = youtubeLyricsApi.player(videoId)
         val captionTracks = playerResponse["captions"]
             ?.jsonObject?.get("playerCaptionsTracklistRenderer")
             ?.jsonObject?.get("captionTracks")
@@ -85,7 +62,7 @@ class YouTubeSubtitleLyricsProvider(
         } else {
             "$baseUrl&fmt=json3"
         }
-        val captions = innerTube.httpClient.get(captionUrl).bodyAsText()
+        val captions = youtubeLyricsApi.getText(captionUrl)
         val response = kotlinx.serialization.json.Json.parseToJsonElement(captions).jsonObject
         val events = response["events"]?.jsonArray.orEmpty()
         val builder = MlxBuilder()

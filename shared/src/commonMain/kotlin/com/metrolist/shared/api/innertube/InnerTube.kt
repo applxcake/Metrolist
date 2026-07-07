@@ -36,6 +36,7 @@ import io.ktor.http.contentType
 import io.ktor.http.encodedPath
 import io.ktor.http.formUrlEncode
 import io.ktor.http.userAgent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -49,6 +50,10 @@ class InnerTube(
         private const val ORIGIN_WWW = "https://www.youtube.com"
         private const val REFERER_WWW = "$ORIGIN_WWW/"
         private const val API_BASE_WWW = "$ORIGIN_WWW/youtubei/v1"
+
+        private const val ORIGIN_MWEB = "https://m.youtube.com"
+        private const val REFERER_MWEB = "$ORIGIN_MWEB/"
+        private const val API_BASE_MWEB = "$ORIGIN_MWEB/youtubei/v1"
 
         private const val ORIGIN_MUSIC = "https://music.youtube.com"
         private const val REFERER_MUSIC = "$ORIGIN_MUSIC/"
@@ -112,6 +117,7 @@ class InnerTube(
             when (client.clientName) {
                 "WEB_REMIX" -> Triple(API_BASE_MUSIC, ORIGIN_MUSIC, REFERER_MUSIC)
                 "WEB_CREATOR" -> Triple(API_BASE_STUDIO, ORIGIN_STUDIO, REFERER_STUDIO)
+                "MWEB" -> Triple(API_BASE_MWEB, ORIGIN_MWEB, REFERER_MWEB)
                 else -> Triple(API_BASE_WWW, ORIGIN_WWW, REFERER_WWW)
             }
 
@@ -120,6 +126,7 @@ class InnerTube(
             append("X-Goog-Api-Format-Version", "1")
             append("X-YouTube-Client-Name", client.clientId)
             append("X-YouTube-Client-Version", client.clientVersion)
+            append("Origin", origin)
             append("X-Origin", origin)
             append("Referer", referer)
             append(
@@ -129,7 +136,7 @@ class InnerTube(
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
             if (setLogin && client.loginSupported) {
                 cookie?.let { cookieValue ->
-                    append("cookie", cookieValue)
+                    append(HttpHeaders.Cookie, cookieValue)
                     val sapisid = resolveSapisidValue()
                     if (!sapisid.isNullOrBlank()) {
                         val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
@@ -162,6 +169,8 @@ class InnerTube(
                     YtLogger.w(TAG, "$operation succeeded on retry ${attempt + 1}/$maxAttempts")
                 }
                 return result
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 attempt++
                 if (attempt >= maxAttempts) {
@@ -228,13 +237,17 @@ class InnerTube(
                         videoId = videoId,
                         playlistId = playlistId,
                         playbackContext =
-                            if (client.useSignatureTimestamp && signatureTimestamp != null) {
-                                PlayerBody.PlaybackContext(
-                                    PlayerBody.PlaybackContext.ContentPlaybackContext(signatureTimestamp),
-                                )
-                            } else {
-                                null
-                            },
+                            PlayerBody.PlaybackContext(
+                                PlayerBody.PlaybackContext.ContentPlaybackContext(
+                                    html5Preference = "HTML5_PREF_WANTS",
+                                    signatureTimestamp =
+                                        if (client.useSignatureTimestamp) {
+                                            signatureTimestamp
+                                        } else {
+                                            null
+                                        },
+                                ),
+                            ),
                         thirdParty =
                             if (client.isEmbedded) {
                                 PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com/embed/$videoId")
@@ -247,6 +260,8 @@ class InnerTube(
                             } else {
                                 null
                             },
+                        contentCheckOk = true,
+                        racyCheckOk = true,
                     ),
                 )
                 userAgent(client.userAgent)
@@ -294,6 +309,7 @@ class InnerTube(
                 append("X-Goog-Api-Format-Version", "1")
                 append("X-YouTube-Client-Name", client.clientId)
                 append("X-YouTube-Client-Version", client.clientVersion)
+                append("Origin", origin)
                 append("X-Origin", origin)
                 append("Referer", if (client.clientName == "WEB_REMIX") REFERER_MUSIC else REFERER_WWW)
                 append(

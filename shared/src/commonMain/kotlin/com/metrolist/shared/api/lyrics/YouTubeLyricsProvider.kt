@@ -1,20 +1,17 @@
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.models.YouTubeClient
-import io.ktor.client.call.body
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class YouTubeLyricsProvider(private val innerTube: InnerTube) {
+class YouTubeLyricsProvider(private val youtubeLyricsApi: YouTubeLyricsApi) {
     suspend fun getLyrics(videoId: String): String? {
         return try {
-            val nextResponse     = innerTube.next(YouTubeClient.WEB_REMIX, videoId = videoId).body<JsonObject>()
+            val nextResponse     = youtubeLyricsApi.watchNext(videoId)
             val lyricsEndpointId = extractLyricsEndpointId(nextResponse) ?: return null
-            val browseResponse   = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = lyricsEndpointId).body<JsonObject>()
+            val browseResponse   = youtubeLyricsApi.browse(lyricsEndpointId)
             val text             = extractLyricsText(browseResponse) ?: return null
 
             MlxBuilder()

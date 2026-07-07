@@ -22,16 +22,19 @@ data class YouTubeClient(
     val useSignatureTimestamp: Boolean = false,
     val isEmbedded: Boolean = false,
     val useWebPoTokens: Boolean = false,
+    val includeUserAgentInContext: Boolean = false,
 ) {
     fun toContext(
         locale: YouTubeLocale,
         visitorData: String?,
         dataSyncId: String?,
     ) = Context(
+        thirdParty = if (isEmbedded) Context.ThirdParty(embedUrl = "https://www.reddit.com/") else null,
         client =
             Context.Client(
                 clientName = clientName,
                 clientVersion = clientVersion,
+                userAgent = if (includeUserAgentInContext) userAgent else null,
                 osName = osName,
                 osVersion = osVersion,
                 deviceMake = deviceMake,
@@ -54,17 +57,24 @@ data class YouTubeClient(
         const val REFERER_YOUTUBE_MUSIC = "$ORIGIN_YOUTUBE_MUSIC/"
         const val API_URL_YOUTUBE_MUSIC = "$ORIGIN_YOUTUBE_MUSIC/youtubei/v1/"
 
+        /**
+         * In general:
+         * - Authenticated clients are slower than signed-out clients
+         * - Signed-out clients can't play explicit tracks most of the time
+         * - Authenticated clients need to be tokenized in order to play songs for kids (unauthed clients will fail)
+         */
+
         val WEB =
             YouTubeClient(
                 clientName = "WEB",
-                clientVersion = "2.20260213.00.00",
+                clientVersion = "2.20260114.08.00",
                 clientId = "1",
                 userAgent = USER_AGENT_WEB,
             )
 
         /**
          * Mirrors yt-dlp web_safari profile.
-         * Often returns pre-merged formats and works better as a fallback than WEB_REMIX.
+         * Useful as a normal-content web fallback; do not move it ahead of proven direct-audio clients casually.
          */
         val WEB_SAFARI =
             YouTubeClient(
@@ -74,12 +84,13 @@ data class YouTubeClient(
                 userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
                 loginSupported = true,
                 useSignatureTimestamp = true,
+                includeUserAgentInContext = true,
             )
 
         val WEB_REMIX =
             YouTubeClient(
                 clientName = "WEB_REMIX",
-                clientVersion = "1.20260213.01.00",
+                clientVersion = "1.20260114.03.00",
                 clientId = "67",
                 userAgent = USER_AGENT_WEB,
                 loginSupported = true,
@@ -90,7 +101,7 @@ data class YouTubeClient(
         val WEB_CREATOR =
             YouTubeClient(
                 clientName = "WEB_CREATOR",
-                clientVersion = "1.20260213.00.00",
+                clientVersion = "1.20260114.05.00",
                 clientId = "62",
                 userAgent = USER_AGENT_WEB,
                 loginSupported = true,
@@ -99,16 +110,44 @@ data class YouTubeClient(
                 useWebPoTokens = true,
             )
 
+        val WEB_EMBEDDED_PLAYER =
+            YouTubeClient(
+                clientName = "WEB_EMBEDDED_PLAYER",
+                clientVersion = "1.20260115.01.00",
+                clientId = "56",
+                userAgent = USER_AGENT_WEB,
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                isEmbedded = true,
+                useWebPoTokens = true,
+            )
+
+        val MWEB =
+            YouTubeClient(
+                clientName = "MWEB",
+                clientVersion = "2.20260115.01.00",
+                clientId = "2",
+                userAgent = "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)",
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
+                includeUserAgentInContext = true,
+            )
+
+        /**
+         * General TV client. Can work well for authenticated and explicit music, but may be affected by
+         * TV-specific DRM/auth experiments, so it is not the only normal-content fallback.
+         */
         val TVHTML5 =
             YouTubeClient(
                 clientName = "TVHTML5",
-                clientVersion = "7.20260213.00.00",
+                clientVersion = "7.20260114.12.00",
                 clientId = "7",
-                userAgent = "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15",
+                userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)",
                 loginSupported = true,
-                loginRequired = true,
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
+                includeUserAgentInContext = true,
             )
 
         /**
@@ -124,51 +163,54 @@ data class YouTubeClient(
                 loginSupported = true,
                 loginRequired = true,
                 useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
             )
 
         /**
-         * Embedded player that can bypass age-restriction.
-         * Does not require login for age-restricted content.
+         * Mirrors yt-dlp tv_simply profile.
          */
-        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
+        val TVHTML5_SIMPLY =
             YouTubeClient(
-                clientName = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-                clientVersion = "2.0",
-                clientId = "85",
-                userAgent = "Mozilla/5.0 (PlayStation; PlayStation 4/12.02) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15",
-                loginSupported = true,
-                loginRequired = false,
+                clientName = "TVHTML5_SIMPLY",
+                clientVersion = "1.0",
+                clientId = "75",
+                userAgent = TVHTML5.userAgent,
                 useSignatureTimestamp = true,
+                useWebPoTokens = true,
+            )
+
+        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
+            TVHTML5_SIMPLY.copy(
                 isEmbedded = true,
+                friendlyName = "TVHTML5 Simply Embedded",
             )
 
         val IOS =
             YouTubeClient(
                 clientName = "IOS",
-                clientVersion = "21.03.1",
+                clientVersion = "21.02.3",
                 clientId = "5",
-                userAgent = "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
-                osVersion = "18.2.22C152",
-                useSignatureTimestamp = true,
+                userAgent = "com.google.ios.youtube/21.02.3 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                osName = "iPhone",
+                osVersion = "18.3.2.22D82",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2",
+                useSignatureTimestamp = false,
                 useWebPoTokens = true,
+                includeUserAgentInContext = true,
             )
 
         val MOBILE =
             YouTubeClient(
                 clientName = "ANDROID",
-                clientVersion = "21.03.38",
+                clientVersion = "21.02.35",
                 clientId = "3",
-                userAgent = "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
+                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
                 osName = "Android",
-                osVersion = "14",
-                deviceMake = "Google",
-                deviceModel = "Pixel 8",
-                androidSdkVersion = "34",
-                buildId = "AP3A.241005.015.A2",
-                cronetVersion = "132.0.6834.0",
-                packageName = "com.google.android.youtube",
-                loginSupported = true,
-                useSignatureTimestamp = true,
+                osVersion = "11",
+                androidSdkVersion = "30",
+                useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
             )
 
         /**
@@ -179,12 +221,34 @@ data class YouTubeClient(
         val ANDROID_NO_SDK =
             YouTubeClient(
                 clientName = "ANDROID",
-                clientVersion = "21.03.38",
+                clientVersion = "21.02.35",
                 clientId = "3",
-                userAgent = "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
+                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
                 friendlyName = "Android No SDK",
                 loginSupported = false,
                 useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
+            )
+
+        /**
+         * Mirrors yt-dlp android_vr profile. Versions above 1.65 may return SABR-only streams.
+         * Keep older Android VR profiles around because they have different format/stability behavior.
+         */
+        val ANDROID_VR_1_65_10 =
+            YouTubeClient(
+                clientName = "ANDROID_VR",
+                clientVersion = "1.65.10",
+                clientId = "28",
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                osName = "Android",
+                osVersion = "12L",
+                deviceMake = "Oculus",
+                deviceModel = "Quest 3",
+                androidSdkVersion = "32",
+                friendlyName = "Android VR 1.65",
+                loginSupported = false,
+                useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
             )
 
         val ANDROID_VR_NO_AUTH =
@@ -195,6 +259,7 @@ data class YouTubeClient(
                 userAgent = "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12; en_US; Oculus Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)",
                 loginSupported = false,
                 useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
             )
 
         /**
@@ -218,11 +283,13 @@ data class YouTubeClient(
                 friendlyName = "Android VR 1.61",
                 loginSupported = false,
                 useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
             )
 
         /**
          * Uses non adaptive bitrate, which fixes audio stuttering with YT Music.
          * Does not use AV1.
+         * Keep as a fallback candidate even though yt-dlp currently defaults to 1.65.10.
          */
         val ANDROID_VR_1_43_32 =
             YouTubeClient(
@@ -241,6 +308,7 @@ data class YouTubeClient(
                 friendlyName = "Android VR 1.43",
                 loginSupported = false,
                 useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
             )
 
         /**
@@ -263,10 +331,12 @@ data class YouTubeClient(
                 friendlyName = "Android Studio",
                 loginSupported = true,
                 useSignatureTimestamp = true,
+                includeUserAgentInContext = true,
             )
 
         /**
          * Internal YT client for an unreleased YT client. May stop working at any time.
+         * Currently kept first in normal playback because it returns direct audio URLs quickly.
          */
         val VISIONOS =
             YouTubeClient(

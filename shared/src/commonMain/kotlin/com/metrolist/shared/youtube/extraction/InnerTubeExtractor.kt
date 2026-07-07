@@ -488,18 +488,26 @@ class InnerTubeExtractor(
                 headers["Origin"] = "https://music.youtube.com"
             }
 
+            "MWEB" -> {
+                headers["Referer"] = "https://m.youtube.com/"
+                headers["Origin"] = "https://m.youtube.com"
+            }
+
             "WEB_CREATOR" -> {
                 headers["Referer"] = "https://studio.youtube.com/"
                 headers["Origin"] = "https://studio.youtube.com"
             }
 
             "WEB",
-            "WEB_SAFARI",
+            "WEB_EMBEDDED_PLAYER",
             "TVHTML5",
+            "TVHTML5_SIMPLY",
             "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
             "IOS",
             "ANDROID",
+            "ANDROID_CREATOR",
             "ANDROID_VR",
+            "VISIONOS",
             -> {
                 headers["Referer"] = "https://www.youtube.com/"
                 headers["Origin"] = "https://www.youtube.com"

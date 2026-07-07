@@ -11,8 +11,8 @@ data class PlayerBody(
     val playbackContext: PlaybackContext? = null,
     val thirdParty: ThirdParty? = null,
     val serviceIntegrityDimensions: ServiceIntegrityDimensions? = null,
-    val contentCheckOk: Boolean = true,
-    val racyCheckOk: Boolean = true,
+    val contentCheckOk: Boolean,
+    val racyCheckOk: Boolean,
 ) {
     @Serializable
     data class PlaybackContext(
@@ -20,7 +20,8 @@ data class PlayerBody(
     ) {
         @Serializable
         data class ContentPlaybackContext(
-            val signatureTimestamp: Int,
+            val html5Preference: String,
+            val signatureTimestamp: Int? = null,
         )
     }
 
