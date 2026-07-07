@@ -15,7 +15,9 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
 
     private fun uploadedClients(): List<YouTubeClient> =
         listOf(
+            YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
+            YouTubeClient.WEB_CREATOR,
         )
 
     private fun defaultClients(): List<YouTubeClient> =
@@ -35,22 +37,19 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
 
     private fun kidsClients(): List<YouTubeClient> =
         listOf(
-            YouTubeClient.IOS,
-            YouTubeClient.ANDROID_CREATOR,
+            YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
-            YouTubeClient.MOBILE,
-            YouTubeClient.WEB_SAFARI,
+            YouTubeClient.ANDROID_CREATOR,
             YouTubeClient.TVHTML5_DOWNGRADED,
             YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+            YouTubeClient.MOBILE,
         )
 
     private fun liveClients(): List<YouTubeClient> =
         listOf(
-            YouTubeClient.IOS,
-            YouTubeClient.MOBILE,
-            YouTubeClient.WEB_SAFARI,
-            YouTubeClient.TVHTML5_DOWNGRADED,
-            YouTubeClient.WEB_REMIX,
             YouTubeClient.TVHTML5,
+            YouTubeClient.WEB_REMIX,
+            YouTubeClient.MOBILE,
+            YouTubeClient.TVHTML5_DOWNGRADED,
         )
 }
