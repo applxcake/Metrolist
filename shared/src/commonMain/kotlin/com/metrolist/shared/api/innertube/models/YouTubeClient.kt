@@ -55,7 +55,6 @@ data class YouTubeClient(
 
         const val ORIGIN_YOUTUBE_MUSIC = "https://music.youtube.com"
         const val REFERER_YOUTUBE_MUSIC = "$ORIGIN_YOUTUBE_MUSIC/"
-        const val API_URL_YOUTUBE_MUSIC = "$ORIGIN_YOUTUBE_MUSIC/youtubei/v1/"
 
         /**
          * In general:
@@ -64,40 +63,28 @@ data class YouTubeClient(
          * - Authenticated clients need to be tokenized in order to play songs for kids (unauthed clients will fail)
          */
 
-        val WEB =
-            YouTubeClient(
-                clientName = "WEB",
-                clientVersion = "2.20260114.08.00",
-                clientId = "1",
-                userAgent = USER_AGENT_WEB,
-            )
+        // -------------------------------------------------------------------------
+        // Authenticated playback (loginSupported = true)
+        // -------------------------------------------------------------------------
 
         /**
-         * Mirrors yt-dlp web_safari profile.
-         * Useful as a normal-content web fallback; do not move it ahead of proven direct-audio clients casually.
+         * Primary YouTube Music client. Also used for browse, search, and account APIs.
+         * Works for normal, explicit, and kids content when signed in.
          */
-        val WEB_SAFARI =
-            YouTubeClient(
-                clientName = "WEB",
-                clientVersion = "2.20260114.08.00",
-                clientId = "1",
-                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
-                loginSupported = true,
-                useSignatureTimestamp = true,
-                includeUserAgentInContext = true,
-            )
-
         val WEB_REMIX =
             YouTubeClient(
                 clientName = "WEB_REMIX",
                 clientVersion = "1.20260114.03.00",
-                clientId = "67",
+                clientId = "67", // lol
                 userAgent = USER_AGENT_WEB,
                 loginSupported = true,
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
             )
 
+        /**
+         * Login-required creator client. Works for normal, explicit, and kids content.
+         */
         val WEB_CREATOR =
             YouTubeClient(
                 clientName = "WEB_CREATOR",
@@ -110,18 +97,9 @@ data class YouTubeClient(
                 useWebPoTokens = true,
             )
 
-        val WEB_EMBEDDED_PLAYER =
-            YouTubeClient(
-                clientName = "WEB_EMBEDDED_PLAYER",
-                clientVersion = "1.20260115.01.00",
-                clientId = "56",
-                userAgent = USER_AGENT_WEB,
-                loginSupported = true,
-                useSignatureTimestamp = true,
-                isEmbedded = true,
-                useWebPoTokens = true,
-            )
-
+        /**
+         * Mobile web client. Works for normal, explicit, and kids content when signed in.
+         */
         val MWEB =
             YouTubeClient(
                 clientName = "MWEB",
@@ -135,8 +113,8 @@ data class YouTubeClient(
             )
 
         /**
-         * General TV client. Can work well for authenticated and explicit music, but may be affected by
-         * TV-specific DRM/auth experiments, so it is not the only normal-content fallback.
+         * Super reliable client, works faster than WEB_REMIX as of July 2026.
+         * Works for normal, explicit, and kids content when signed in.
          */
         val TVHTML5 =
             YouTubeClient(
@@ -150,89 +128,34 @@ data class YouTubeClient(
                 includeUserAgentInContext = true,
             )
 
-        /**
-         * Mirrors yt-dlp tv_downgraded profile.
-         * Useful authenticated fallback when modern mobile clients fail.
-         */
-        val TVHTML5_DOWNGRADED =
-            YouTubeClient(
-                clientName = "TVHTML5",
-                clientVersion = "5.20260114",
-                clientId = "7",
-                userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
-                loginSupported = true,
-                loginRequired = true,
-                useSignatureTimestamp = false,
-                includeUserAgentInContext = true,
-            )
+        // -------------------------------------------------------------------------
+        // Unauthenticated playback (loginSupported = false)
+        // -------------------------------------------------------------------------
 
         /**
-         * Mirrors yt-dlp tv_simply profile.
+         * Internal YT client for an unreleased YT client. May stop working at any time.
+         * Currently, kept first in normal playback because it returns direct audio URLs quickly.
+         * Normal content only; explicit and kids fail.
          */
-        val TVHTML5_SIMPLY =
+        val VISIONOS =
             YouTubeClient(
-                clientName = "TVHTML5_SIMPLY",
-                clientVersion = "1.0",
-                clientId = "75",
-                userAgent = TVHTML5.userAgent,
-                useSignatureTimestamp = true,
-                useWebPoTokens = true,
-            )
-
-        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
-            TVHTML5_SIMPLY.copy(
-                isEmbedded = true,
-                friendlyName = "TVHTML5 Simply Embedded",
-            )
-
-        val IOS =
-            YouTubeClient(
-                clientName = "IOS",
-                clientVersion = "21.02.3",
-                clientId = "5",
-                userAgent = "com.google.ios.youtube/21.02.3 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
-                osName = "iPhone",
-                osVersion = "18.3.2.22D82",
+                clientName = "VISIONOS",
+                clientVersion = "0.1",
+                clientId = "101",
+                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+                osName = "visionOS",
+                osVersion = "1.3.21O771",
                 deviceMake = "Apple",
-                deviceModel = "iPhone16,2",
-                useSignatureTimestamp = false,
-                useWebPoTokens = true,
-                includeUserAgentInContext = true,
-            )
-
-        val MOBILE =
-            YouTubeClient(
-                clientName = "ANDROID",
-                clientVersion = "21.02.35",
-                clientId = "3",
-                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
-                osName = "Android",
-                osVersion = "11",
-                androidSdkVersion = "30",
-                useSignatureTimestamp = false,
-                includeUserAgentInContext = true,
-            )
-
-        /**
-         * Video not playable: Paid / Movie / Private / Age-restricted.
-         * Note: The 'Authorization' key must be excluded from the header.
-         * For some reason, PoToken is not required.
-         */
-        val ANDROID_NO_SDK =
-            YouTubeClient(
-                clientName = "ANDROID",
-                clientVersion = "21.02.35",
-                clientId = "3",
-                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
-                friendlyName = "Android No SDK",
+                deviceModel = "RealityDevice14,1",
+                friendlyName = "visionOS",
                 loginSupported = false,
                 useSignatureTimestamp = false,
-                includeUserAgentInContext = true,
             )
 
         /**
          * Mirrors yt-dlp android_vr profile. Versions above 1.65 may return SABR-only streams.
          * Keep older Android VR profiles around because they have different format/stability behavior.
+         * Normal content only; explicit and kids fail.
          */
         val ANDROID_VR_1_65_10 =
             YouTubeClient(
@@ -287,7 +210,7 @@ data class YouTubeClient(
             )
 
         /**
-         * Uses non adaptive bitrate, which fixes audio stuttering with YT Music.
+         * Uses non-adaptive bitrate, which fixes audio stuttering with YT Music.
          * Does not use AV1.
          * Keep as a fallback candidate even though yt-dlp currently defaults to 1.65.10.
          */
@@ -312,8 +235,115 @@ data class YouTubeClient(
             )
 
         /**
-         * Cannot play livestreams and lacks HDR, but can play videos with music and labeled "for children".
+         * Mirrors yt-dlp tv_simply profile.
+         * Normal and kids content; explicit fails.
          */
+        val TVHTML5_SIMPLY =
+            YouTubeClient(
+                clientName = "TVHTML5_SIMPLY",
+                clientVersion = "1.0",
+                clientId = "75",
+                userAgent = TVHTML5.userAgent,
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
+            )
+
+        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
+            TVHTML5_SIMPLY.copy(
+                isEmbedded = true,
+                friendlyName = "TVHTML5 Simply Embedded",
+            )
+
+        // -------------------------------------------------------------------------
+        // Other (non-playback / API-only)
+        // -------------------------------------------------------------------------
+
+        /**
+         * API-only client for non-playback InnerTube calls. Do not use for stream extraction.
+         *
+         * Call sites: [com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi] (player, transcript),
+         * [com.metrolist.shared.api.YouTubeRepository.getSongPlayerInformation],
+         * [com.metrolist.shared.api.YouTubeRepository.getSongWatchInformation].
+         *
+         * Player requests return UNPLAYABLE for normal and kids content.
+         */
+        val WEB =
+            YouTubeClient(
+                clientName = "WEB",
+                clientVersion = "2.20260114.08.00",
+                clientId = "1",
+                userAgent = USER_AGENT_WEB,
+            )
+
+        // -------------------------------------------------------------------------
+        // Disabled (commented out - do not use for playback or API)
+        // -------------------------------------------------------------------------
+
+        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
+        val IOS =
+            YouTubeClient(
+                clientName = "IOS",
+                clientVersion = "21.02.3",
+                clientId = "5",
+                userAgent = "com.google.ios.youtube/21.02.3 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                osName = "iPhone",
+                osVersion = "18.3.2.22D82",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2",
+                useSignatureTimestamp = false,
+                useWebPoTokens = true,
+                includeUserAgentInContext = true,
+            )
+        */
+
+        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
+        val IPADOS =
+            YouTubeClient(
+                clientName = "IOS",
+                clientVersion = "21.03.3",
+                clientId = "5",
+                userAgent = "com.google.ios.youtube/21.03.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
+                osName = "iPadOS",
+                osVersion = "17.7.10.21H450",
+                deviceMake = "Apple",
+                deviceModel = "iPad7,6",
+                friendlyName = "iPadOS",
+                loginSupported = false,
+                useSignatureTimestamp = false,
+                packageName = "com.google.ios.youtube",
+            )
+        */
+
+        /** !!DISABLED!! Returns audio formats without direct URLs or cipher payloads.
+        val MOBILE =
+            YouTubeClient(
+                clientName = "ANDROID",
+                clientVersion = "21.02.35",
+                clientId = "3",
+                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
+                osName = "Android",
+                osVersion = "11",
+                androidSdkVersion = "30",
+                useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
+            )
+        */
+
+        /** !!DISABLED!! Returns audio formats without direct URLs or cipher payloads.
+        val ANDROID_NO_SDK =
+            YouTubeClient(
+                clientName = "ANDROID",
+                clientVersion = "21.02.35",
+                clientId = "3",
+                userAgent = "com.google.android.youtube/21.02.35 (Linux; U; Android 11) gzip",
+                friendlyName = "Android No SDK",
+                loginSupported = false,
+                useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
+            )
+        */
+
+        /** !!DISABLED!! Live probes reject player requests with HTTP 400.
         val ANDROID_CREATOR =
             YouTubeClient(
                 clientName = "ANDROID_CREATOR",
@@ -333,44 +363,47 @@ data class YouTubeClient(
                 useSignatureTimestamp = true,
                 includeUserAgentInContext = true,
             )
+        */
 
-        /**
-         * Internal YT client for an unreleased YT client. May stop working at any time.
-         * Currently kept first in normal playback because it returns direct audio URLs quickly.
-         */
-        val VISIONOS =
+        /** !!DISABLED!! Returns formats without playable audio URLs.
+        val WEB_SAFARI =
             YouTubeClient(
-                clientName = "VISIONOS",
-                clientVersion = "0.1",
-                clientId = "101",
-                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-                osName = "visionOS",
-                osVersion = "1.3.21O771",
-                deviceMake = "Apple",
-                deviceModel = "RealityDevice14,1",
-                friendlyName = "visionOS",
-                loginSupported = false,
-                useSignatureTimestamp = false,
+                clientName = "WEB",
+                clientVersion = "2.20260114.08.00",
+                clientId = "1",
+                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                includeUserAgentInContext = true,
             )
+        */
 
-        /**
-         * The device machine id for the iPad 6th Gen (iPad7,6).
-         * AV1 hardware decoding is not supported.
-         */
-        val IPADOS =
+        /** !!DISABLED!! Player requests return ERROR.
+        val WEB_EMBEDDED_PLAYER =
             YouTubeClient(
-                clientName = "IOS",
-                clientVersion = "21.03.3",
-                clientId = "5",
-                userAgent = "com.google.ios.youtube/21.03.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
-                osName = "iPadOS",
-                osVersion = "17.7.10.21H450",
-                deviceMake = "Apple",
-                deviceModel = "iPad7,6",
-                friendlyName = "iPadOS",
-                loginSupported = false,
-                useSignatureTimestamp = false,
-                packageName = "com.google.ios.youtube",
+                clientName = "WEB_EMBEDDED_PLAYER",
+                clientVersion = "1.20260115.01.00",
+                clientId = "56",
+                userAgent = USER_AGENT_WEB,
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                isEmbedded = true,
+                useWebPoTokens = true,
             )
+        */
+
+        /** !!DISABLED!! Player requests return UNPLAYABLE.
+        val TVHTML5_DOWNGRADED =
+            YouTubeClient(
+                clientName = "TVHTML5",
+                clientVersion = "5.20260114",
+                clientId = "7",
+                userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+                loginSupported = true,
+                loginRequired = true,
+                useSignatureTimestamp = false,
+                includeUserAgentInContext = true,
+            )
+        */
     }
 }

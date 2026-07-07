@@ -66,7 +66,7 @@ kotlin {
 
         getByName("jvmMain") {
             dependencies {
-                implementation(dependencies.project(":shared"))
+                implementation(project(":shared"))
                 implementation(compose.desktop.currentOs)
                 api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
 

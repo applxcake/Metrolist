@@ -93,10 +93,7 @@ class PlayerClientDirector(
                     return listOf(result)
                 }
 
-                YtLogger.d(
-                    TAG,
-                    "client=${client.clientName} playable but no direct audio URL, trying next fallback",
-                )
+                YtLogger.d(TAG, "client=${client.clientName} playable via cipher payload, trying next direct-url fallback")
             } else {
                 YtLogger.d(TAG, "client=${client.clientName} returned no playable response")
                 if (client.clientName == YouTubeClient.ANDROID_VR_1_43_32.clientName &&
@@ -292,12 +289,25 @@ class PlayerClientDirector(
         return response
     }
 
-    private fun isPlayable(response: PlayerResponse): Boolean = response.playabilityStatus.status == "OK" && response.streamingData != null
+    private fun isPlayable(response: PlayerResponse): Boolean =
+        response.playabilityStatus.status == "OK" && hasUsableAudioFormat(response)
+
+    private fun hasUsableAudioFormat(response: PlayerResponse): Boolean {
+        val streamingData = response.streamingData ?: return false
+        val allFormats = (streamingData.formats ?: emptyList()) + streamingData.adaptiveFormats
+        return allFormats.any { format ->
+            format.isAudio && (
+                !format.url.isNullOrBlank() ||
+                    !format.signatureCipher.isNullOrBlank() ||
+                    !format.cipher.isNullOrBlank()
+            )
+        }
+    }
 
     private fun hasDirectAudioUrl(response: PlayerResponse): Boolean {
         val streamingData = response.streamingData ?: return false
         val allFormats = (streamingData.formats ?: emptyList()) + streamingData.adaptiveFormats
-        return allFormats.any { it.width == null && !it.url.isNullOrBlank() }
+        return allFormats.any { it.isAudio && !it.url.isNullOrBlank() }
     }
 
     private data class ClientAttempt(

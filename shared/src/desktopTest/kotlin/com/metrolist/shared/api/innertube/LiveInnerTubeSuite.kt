@@ -1,0 +1,559 @@
+package com.metrolist.shared.api.innertube
+
+import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
+import com.metrolist.shared.api.innertube.models.YouTubeClient
+import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.shared.api.innertube.utils.parseCookieString
+import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
+import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import io.ktor.client.HttpClient
+import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.lang.reflect.Modifier
+import java.util.Base64
+import java.util.Properties
+import kotlin.test.fail
+import kotlin.time.Clock
+
+internal object LiveInnerTubeSuite {
+    const val NORMAL_VIDEO_ID = "6LEs1yKXnb8"
+    const val SEARCH_QUERY = "Never Gonna Give You Up"
+
+    private const val CLIENT_TEST_FLAG = "runLiveInnerTubeClientTests"
+    private const val CLIENT_TEST_ENV = "RUN_LIVE_INNERTUBE_CLIENT_TESTS"
+    private const val BENCHMARK_FLAG = "runLiveInnerTubeClientBenchmarks"
+    private const val BENCHMARK_ENV = "RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS"
+    private const val TOKEN_PROPERTY = "innerTubeTokenBase64"
+    private const val TOKEN_ENV = "INNERTUBE_TOKEN_BASE64"
+    private const val METROLIST_TOKEN_ENV = "METROLIST_INNERTUBE_TOKEN_BASE64"
+    private const val MIN_STREAM_DELAY_SECONDS = 10L
+    private const val MIN_GROUP_DELAY_SECONDS = 20L
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    data class ClientCase(
+        val propertyName: String,
+        val client: YouTubeClient,
+    ) {
+        val displayName: String = buildString {
+            append(propertyName)
+            append(" (")
+            append(client.friendlyName ?: client.clientName)
+            append(' ')
+            append(client.clientVersion)
+            append(')')
+        }
+    }
+
+    data class DecodedInnerTubeToken(
+        val cookie: String,
+        val visitorData: String,
+        val dataSyncId: String,
+    )
+
+    data class ContentTypeCase(
+        val name: String,
+        val hints: ContentHints,
+        val streams: List<StreamCase>,
+    )
+
+    data class StreamCase(
+        val typeName: String,
+        val ordinal: Int,
+        val videoId: String,
+        val url: String,
+        val hints: ContentHints,
+    ) {
+        val displayName: String = "$typeName#$ordinal"
+    }
+
+    data class PlayerProbeResult(
+        val case: ClientCase,
+        val stream: StreamCase,
+        val httpStatus: Int,
+        val elapsedMs: Long,
+        val playabilityStatus: String?,
+        val playabilityReason: String?,
+        val hasStreamingData: Boolean,
+        val formatCount: Int,
+        val audioFormatCount: Int,
+        val directAudioUrlCount: Int,
+        val cipherAudioCount: Int,
+        val videoTitle: String?,
+        val iteration: Int? = null,
+        val requestError: String? = null,
+        val decodeError: String? = null,
+        val bodyPrefix: String? = null,
+    ) {
+        val targetLabel: String = buildString {
+            append(case.propertyName)
+            append(' ')
+            append(stream.displayName)
+            append(' ')
+            append(stream.videoId)
+            iteration?.let { append(" iteration=$it") }
+        }
+
+        fun validationFailure(): String? = when {
+            requestError != null -> "$targetLabel: request failed: $requestError"
+            httpStatus !in 200..299 -> "$targetLabel: HTTP $httpStatus ${bodyPrefix.orEmpty()}"
+            decodeError != null -> "$targetLabel: failed to decode PlayerResponse: $decodeError ${bodyPrefix.orEmpty()}"
+            playabilityStatus != "OK" -> "$targetLabel: playability=$playabilityStatus reason=${playabilityReason.orEmpty()}"
+            !hasStreamingData -> "$targetLabel: missing streamingData"
+            audioFormatCount == 0 -> "$targetLabel: no audio formats in $formatCount formats"
+            directAudioUrlCount == 0 && cipherAudioCount == 0 -> "$targetLabel: audio formats have neither direct URLs nor cipher payloads"
+            else -> null
+        }
+    }
+
+    val contentTypes: List<ContentTypeCase> =
+        listOf(
+            contentType(
+                name = "normal",
+                hints = ContentHints(),
+                urls =
+                    listOf(
+                        "https://music.youtube.com/watch?v=6LEs1yKXnb8",
+                        "https://music.youtube.com/watch?v=PeOutAG5wwE",
+                    ),
+            ),
+            contentType(
+                name = "explicit",
+                hints = ContentHints(isExplicit = true),
+                urls =
+                    listOf(
+                        "https://music.youtube.com/watch?v=5QBLlknVo7E",
+                        "https://music.youtube.com/watch?v=lENt7-t8I-I",
+                    ),
+            ),
+            contentType(
+                name = "kids",
+                hints = ContentHints(isKidsContent = true),
+                urls =
+                    listOf(
+                        "https://music.youtube.com/watch?v=1-iKwZKc7Ok",
+                        "https://music.youtube.com/watch?v=zySaOMmL34Y",
+                    ),
+            ),
+        )
+
+    val streamCases: List<StreamCase> = contentTypes.flatMap { it.streams }
+
+    fun liveClientTestsEnabled(): Boolean = flagEnabled(CLIENT_TEST_FLAG, CLIENT_TEST_ENV)
+
+    fun liveBenchmarksEnabled(): Boolean = flagEnabled(BENCHMARK_FLAG, BENCHMARK_ENV)
+
+    fun failOnClientFailures(): Boolean = flagEnabled("failLiveInnerTubeClientFailures", "FAIL_LIVE_INNERTUBE_CLIENT_FAILURES")
+
+    fun streamDelayMs(): Long = configuredDelayMs(
+        propertyName = "innerTubeStreamDelaySeconds",
+        envName = "INNERTUBE_STREAM_DELAY_SECONDS",
+        minSeconds = MIN_STREAM_DELAY_SECONDS,
+    )
+
+    fun groupDelayMs(): Long = configuredDelayMs(
+        propertyName = "innerTubeGroupDelaySeconds",
+        envName = "INNERTUBE_GROUP_DELAY_SECONDS",
+        minSeconds = MIN_GROUP_DELAY_SECONDS,
+    )
+
+    fun benchmarkIterations(): Int =
+        firstNonBlank(
+            System.getProperty("innerTubeBenchmarkIterations"),
+            System.getenv("INNERTUBE_BENCHMARK_ITERATIONS"),
+            readLocalProperty("innerTubeBenchmarkIterations"),
+            readLocalProperty("INNERTUBE_BENCHMARK_ITERATIONS"),
+        )?.toIntOrNull()?.coerceIn(1, 20) ?: 3
+
+    fun benchmarkReportDir(): File =
+        firstNonBlank(
+            System.getProperty("liveInnerTubeBenchmarkReportDir"),
+            readLocalProperty("liveInnerTubeBenchmarkReportDir"),
+        )?.let(::File) ?: File("build/reports/live-innertube")
+
+    fun allYouTubeClients(): List<ClientCase> {
+        val companion = YouTubeClient.Companion
+        return companion::class.java.methods
+            .asSequence()
+            .filter { method ->
+                Modifier.isPublic(method.modifiers) &&
+                    method.parameterCount == 0 &&
+                    method.returnType == YouTubeClient::class.java &&
+                    method.name.startsWith("get")
+            }
+            .map { method ->
+                val propertyName = method.name.removePrefix("get")
+                ClientCase(propertyName, method.invoke(companion) as YouTubeClient)
+            }
+            .sortedBy { it.propertyName }
+            .toList()
+    }
+
+    fun createConfiguredInnerTube(httpClient: HttpClient): InnerTube {
+        val token = requireToken()
+        return InnerTube(httpClient).also { applyToken(it, token) }
+    }
+
+    fun applyToken(
+        innerTube: InnerTube,
+        token: DecodedInnerTubeToken,
+    ) {
+        innerTube.cookie = token.cookie
+        innerTube.visitorData = token.visitorData.takeIf { it.isNotBlank() }
+        innerTube.dataSyncId = token.dataSyncId.takeIf { it.isNotBlank() }
+        innerTube.useLoginForBrowse = true
+    }
+
+    fun requireToken(): DecodedInnerTubeToken {
+        val encoded = readTokenBase64()
+            ?: fail(
+                "Live InnerTube client tests require a base64 app token. Set $TOKEN_ENV in the environment " +
+                    "or in local.properties.",
+            )
+        val decoded = decodeBase64(encoded)
+        val token = parseDecodedToken(decoded)
+        if (token.cookie.isBlank()) {
+            fail("Decoded InnerTube token did not contain an INNERTUBE COOKIE section.")
+        }
+        val cookieMap = parseCookieString(token.cookie)
+        val hasSapisid =
+            cookieMap.containsKey("SAPISID") ||
+                cookieMap.containsKey("__Secure-3PAPISID") ||
+                cookieMap.containsKey("__Secure-1PAPISID")
+        if (!hasSapisid) {
+            fail("InnerTube token cookie must include SAPISID or a __Secure-*PAPISID cookie for authenticated client tests.")
+        }
+        return token
+    }
+
+    suspend fun fetchPlayerConfig(
+        httpClient: HttpClient,
+        innerTube: InnerTube,
+        videoId: String = NORMAL_VIDEO_ID,
+    ): PlayerConfig {
+        val configParser = YtConfigParserImpl(httpClient, innerTube, RemotePlayerConfigStore(httpClient))
+        val config = configParser.fetchConfig(videoId, useLoginCookies = true)
+        if (!config.visitorData.isNullOrBlank()) {
+            innerTube.visitorData = config.visitorData
+        }
+        return config
+    }
+
+    suspend fun probePlayer(
+        innerTube: InnerTube,
+        case: ClientCase,
+        playerConfig: PlayerConfig,
+        stream: StreamCase,
+        iteration: Int? = null,
+        timeoutMs: Long = 45_000L,
+    ): PlayerProbeResult = withTimeout(timeoutMs) {
+        log(
+            "START client=${case.displayName} type=${stream.typeName} stream=${stream.ordinal}/2 " +
+                "videoId=${stream.videoId} hints=${stream.hints} iteration=${iteration ?: 1}",
+        )
+        val start = Clock.System.now().toEpochMilliseconds()
+        val httpResponse = try {
+            innerTube.player(
+                client = case.client,
+                videoId = stream.videoId,
+                signatureTimestamp = playerConfig.signatureTimestamp,
+            )
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            val elapsed = Clock.System.now().toEpochMilliseconds() - start
+            val result = PlayerProbeResult(
+                case = case,
+                stream = stream,
+                httpStatus = 0,
+                elapsedMs = elapsed,
+                playabilityStatus = null,
+                playabilityReason = null,
+                hasStreamingData = false,
+                formatCount = 0,
+                audioFormatCount = 0,
+                directAudioUrlCount = 0,
+                cipherAudioCount = 0,
+                videoTitle = null,
+                iteration = iteration,
+                requestError = error.message ?: error::class.simpleName,
+            )
+            logProbeResult(result)
+            return@withTimeout result
+        }
+        val body = httpResponse.bodyAsText()
+        val elapsed = Clock.System.now().toEpochMilliseconds() - start
+        if (httpResponse.status.value !in 200..299) {
+            val result = PlayerProbeResult(
+                case = case,
+                stream = stream,
+                httpStatus = httpResponse.status.value,
+                elapsedMs = elapsed,
+                playabilityStatus = "HTTP_${httpResponse.status.value}",
+                playabilityReason = parseErrorMessage(body),
+                hasStreamingData = false,
+                formatCount = 0,
+                audioFormatCount = 0,
+                directAudioUrlCount = 0,
+                cipherAudioCount = 0,
+                videoTitle = null,
+                iteration = iteration,
+                bodyPrefix = body.take(180),
+            )
+            logProbeResult(result)
+            return@withTimeout result
+        }
+        val response = runCatching { json.decodeFromString<PlayerResponse>(body) }.getOrElse { error ->
+            val result = PlayerProbeResult(
+                case = case,
+                stream = stream,
+                httpStatus = httpResponse.status.value,
+                elapsedMs = elapsed,
+                playabilityStatus = null,
+                playabilityReason = null,
+                hasStreamingData = false,
+                formatCount = 0,
+                audioFormatCount = 0,
+                directAudioUrlCount = 0,
+                cipherAudioCount = 0,
+                videoTitle = null,
+                iteration = iteration,
+                decodeError = error.message ?: error::class.simpleName,
+                bodyPrefix = body.take(180),
+            )
+            logProbeResult(result)
+            return@withTimeout result
+        }
+        val formats = (response.streamingData?.formats ?: emptyList()) + response.streamingData?.adaptiveFormats.orEmpty()
+        val audioFormats = formats.filter { it.isAudio }
+        val result = PlayerProbeResult(
+            case = case,
+            stream = stream,
+            httpStatus = httpResponse.status.value,
+            elapsedMs = elapsed,
+            playabilityStatus = response.playabilityStatus.status,
+            playabilityReason = response.playabilityStatus.reason,
+            hasStreamingData = response.streamingData != null,
+            formatCount = formats.size,
+            audioFormatCount = audioFormats.size,
+            directAudioUrlCount = audioFormats.count { !it.url.isNullOrBlank() },
+            cipherAudioCount = audioFormats.count { !it.signatureCipher.isNullOrBlank() || !it.cipher.isNullOrBlank() },
+            videoTitle = response.videoDetails?.title,
+            iteration = iteration,
+        )
+        logProbeResult(result)
+        result
+    }
+
+    fun failedProbeResult(
+        case: ClientCase,
+        stream: StreamCase,
+        error: Throwable,
+        iteration: Int? = null,
+    ): PlayerProbeResult =
+        PlayerProbeResult(
+            case = case,
+            stream = stream,
+            httpStatus = 0,
+            elapsedMs = 0,
+            playabilityStatus = null,
+            playabilityReason = null,
+            hasStreamingData = false,
+            formatCount = 0,
+            audioFormatCount = 0,
+            directAudioUrlCount = 0,
+            cipherAudioCount = 0,
+            videoTitle = null,
+            iteration = iteration,
+            requestError = error.message ?: error::class.simpleName,
+        ).also(::logProbeResult)
+
+    fun log(message: String) {
+        println("[${Clock.System.now()}] [live-innertube] $message")
+        System.out.flush()
+    }
+
+    suspend fun pauseBetweenStreams(reason: String) {
+        pause("stream", streamDelayMs(), reason)
+    }
+
+    suspend fun pauseBetweenGroups(reason: String) {
+        pause("group", groupDelayMs(), reason)
+    }
+
+    fun probeTable(results: List<PlayerProbeResult>): String = buildString {
+        appendLine("| Type | Stream | Video | Client | Iteration | HTTP | Status | Audio | Direct | Cipher | Time | Title | Failure |")
+        appendLine("|---|---:|---|---|---:|---:|---|---:|---:|---:|---:|---|---|")
+        results.forEach { result ->
+            appendLine(
+                "| ${result.stream.typeName} | ${result.stream.ordinal} | ${result.stream.videoId} | ${result.case.propertyName} | " +
+                    "${result.iteration ?: 1} | ${result.httpStatus} | ${result.playabilityStatus ?: result.decodeError ?: result.requestError.orEmpty()} | " +
+                    "${result.audioFormatCount} | ${result.directAudioUrlCount} | ${result.cipherAudioCount} | ${result.elapsedMs}ms | " +
+                    "${escapeTableCell(result.videoTitle.orEmpty())} | ${escapeTableCell(result.validationFailure().orEmpty())} |",
+            )
+        }
+    }
+
+    fun resultsMissingAnyUsableClient(results: List<PlayerProbeResult>): List<StreamCase> =
+        streamCases.filter { stream ->
+            results.none { it.stream == stream && it.validationFailure() == null }
+        }
+
+    private fun flagEnabled(
+        propertyName: String,
+        envName: String,
+    ): Boolean = System.getProperty(propertyName) == "true" || System.getenv(envName) == "true"
+
+    private fun contentType(
+        name: String,
+        hints: ContentHints,
+        urls: List<String>,
+    ): ContentTypeCase =
+        ContentTypeCase(
+            name = name,
+            hints = hints,
+            streams = urls.mapIndexed { index, url ->
+                StreamCase(
+                    typeName = name,
+                    ordinal = index + 1,
+                    videoId = url.substringAfter("watch?v=").substringBefore('&'),
+                    url = url,
+                    hints = hints,
+                )
+            },
+        )
+
+    private suspend fun pause(
+        kind: String,
+        delayMs: Long,
+        reason: String,
+    ) {
+        log("PAUSE ${delayMs / 1000}s between $kind probes before $reason")
+        delay(delayMs)
+    }
+
+    private fun logProbeResult(result: PlayerProbeResult) {
+        val failure = result.validationFailure()
+        log(
+            "DONE client=${result.case.propertyName} type=${result.stream.typeName} stream=${result.stream.ordinal}/2 " +
+                "videoId=${result.stream.videoId} http=${result.httpStatus} status=${result.playabilityStatus ?: result.decodeError ?: result.requestError} " +
+                "audio=${result.audioFormatCount} direct=${result.directAudioUrlCount} cipher=${result.cipherAudioCount} " +
+                "elapsed=${result.elapsedMs}ms result=${if (failure == null) "usable" else "failed"}",
+        )
+        if (failure != null) log("FAILURE $failure")
+    }
+
+    private fun configuredDelayMs(
+        propertyName: String,
+        envName: String,
+        minSeconds: Long,
+    ): Long {
+        val seconds = firstNonBlank(
+            System.getProperty(propertyName),
+            System.getenv(envName),
+            readLocalProperty(propertyName),
+            readLocalProperty(envName),
+        )?.toLongOrNull()?.coerceAtLeast(minSeconds) ?: minSeconds
+        return seconds * 1000L
+    }
+
+    private fun parseErrorMessage(body: String): String? =
+        runCatching {
+            json.parseToJsonElement(body)
+                .jsonObject["error"]
+                ?.jsonObject
+                ?.get("message")
+                ?.jsonPrimitive
+                ?.contentOrNull
+        }.getOrNull()
+
+    private fun escapeTableCell(value: String): String = value.replace("|", "\\|").replace("\n", " ")
+
+    private fun readTokenBase64(): String? =
+        firstNonBlank(
+            System.getProperty(TOKEN_PROPERTY),
+            System.getenv(TOKEN_ENV),
+            System.getenv(METROLIST_TOKEN_ENV),
+            readLocalProperty(TOKEN_PROPERTY),
+            readLocalProperty(TOKEN_ENV),
+            readLocalProperty(METROLIST_TOKEN_ENV),
+        )
+
+    private fun parseDecodedToken(decoded: String): DecodedInnerTubeToken {
+        val cookie = section(decoded, "INNERTUBE COOKIE").ifBlank {
+            decoded.takeIf { it.contains("SAPISID=") || it.contains("__Secure-3PAPISID=") }
+                ?.let(::sanitizeCookie)
+                .orEmpty()
+        }
+        return DecodedInnerTubeToken(
+            cookie = cookie,
+            visitorData = section(decoded, "VISITOR DATA").trim().removePrefix("=").trim(),
+            dataSyncId = sanitizeDataSyncId(section(decoded, "DATASYNC ID")),
+        )
+    }
+
+    private fun section(
+        token: String,
+        label: String,
+    ): String =
+        Regex(
+            """\*\*\*${Regex.escape(label)}\*\*\*\s*=?\s*(.*?)(?=\r?\n\*\*\*|$)""",
+            setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+        ).find(token)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+
+    private fun sanitizeCookie(cookie: String): String =
+        cookie
+            .filterNot { it.isISOControl() }
+            .trim()
+            .removePrefix("Cookie:")
+            .removePrefix("cookie:")
+            .trim()
+            .removeSuffix(";")
+            .trim()
+
+    private fun sanitizeDataSyncId(dataSyncId: String): String =
+        dataSyncId
+            .trim()
+            .substringBefore("||")
+            .ifBlank { dataSyncId.trim().substringAfter("||", "").trim() }
+
+    private fun decodeBase64(value: String): String {
+        val compact = value.filterNot { it.isWhitespace() }
+        val bytes = listOf(
+            Base64.getDecoder(),
+            Base64.getUrlDecoder(),
+            Base64.getMimeDecoder(),
+        ).firstNotNullOfOrNull { decoder ->
+            runCatching { decoder.decode(compact) }.getOrNull()
+        } ?: fail("$TOKEN_ENV is not valid base64.")
+        return bytes.toString(Charsets.UTF_8)
+    }
+
+    private fun readLocalProperty(name: String): String? {
+        val files = listOf(File("local.properties"), File("../local.properties"))
+        for (file in files) {
+            if (!file.exists()) continue
+            val properties = Properties()
+            file.inputStream().use(properties::load)
+            properties.getProperty(name)?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return null
+    }
+
+    private fun firstNonBlank(vararg values: String?): String? = values.firstOrNull { !it.isNullOrBlank() }?.trim()
+}
+
+internal suspend fun withLiveInnerTubeClient(block: suspend (HttpClient, InnerTube) -> Unit) {
+    createHttpClient().use { httpClient ->
+        block(httpClient, LiveInnerTubeSuite.createConfiguredInnerTube(httpClient))
+    }
+}

@@ -113,6 +113,30 @@ chmod +x gradlew scripts/build_appimage.sh && ./scripts/build_appimage.sh
 ./gradlew check
 ```
 
+### Optional Live InnerTube Client Tests
+
+The shared module includes opt-in desktop tests that exercise every declared `YouTubeClient` profile against live InnerTube responses. These tests are skipped during normal builds unless explicitly enabled.
+
+Provide the same token text exported by the app's token login screen, base64-encoded, through `INNERTUBE_TOKEN_BASE64` in the environment or in `local.properties`.
+
+The client matrix and benchmark test two normal, two explicit, and two kids music URLs. Live runs print the current client, content type, stream URL/video ID, iteration, response status, audio format counts, and timing as they progress. They wait at least 10 seconds between stream probes and at least 20 seconds between client/type groups; higher values can be set with `-DinnerTubeStreamDelaySeconds=<seconds>` and `-DinnerTubeGroupDelaySeconds=<seconds>`.
+
+```bash
+# Per-client player response matrix; fails only when a stream has no usable client by default
+./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubeClientMatrixTest -DrunLiveInnerTubeClientTests=true
+
+# Optional strict mode: fail on every individual client/stream incompatibility too
+./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubeClientMatrixTest -DrunLiveInnerTubeClientTests=true -DfailLiveInnerTubeClientFailures=true
+
+# Signed-in read-only repository parser smoke suite
+./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveYouTubeRepositorySmokeTest -DrunLiveInnerTubeClientTests=true
+
+# Per-client player request benchmark; failed first probes are reported once and skip remaining iterations
+./gradlew :shared:desktopTest --tests com.metrolist.shared.api.innertube.LiveInnerTubeClientBenchmarkTest -DrunLiveInnerTubeClientBenchmarks=true -DinnerTubeBenchmarkIterations=5
+```
+
+Benchmark reports are written under `shared/build/reports/live-innertube/`.
+
 ## Project Structure
 
 ### Source Set Organization

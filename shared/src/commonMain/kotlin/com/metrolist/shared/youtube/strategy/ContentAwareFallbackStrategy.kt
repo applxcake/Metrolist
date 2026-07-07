@@ -13,49 +13,53 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             else -> defaultClients()
         }
 
-    // Authenticated and untokenized clients work fine for uploaded content
+    // Authenticated clients work for uploaded content; MWEB is a slower late fallback.
     private fun uploadedClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
             YouTubeClient.WEB_CREATOR,
+            YouTubeClient.MWEB,
         )
 
-    // Unauthenticated clients are the fastest ones, but if they fail we have to resort to authenticated clients
+    // Unauthenticated clients are the fastest ones, but if they fail we have to resort to authenticated clients.
     private fun defaultClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.VISIONOS,
             YouTubeClient.ANDROID_VR_1_65_10,
+            YouTubeClient.ANDROID_VR_1_43_32,
             YouTubeClient.TVHTML5,
-            YouTubeClient.WEB_SAFARI,
             YouTubeClient.WEB_REMIX,
         )
 
-    // Explicit tracks can ONLY play for authenticated clients (logged in)
+    // Explicit tracks can ONLY play for authenticated clients (logged in).
     private fun explicitClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
             YouTubeClient.WEB_CREATOR,
+            YouTubeClient.MWEB,
         )
 
-    // From what I've observed, kids content needs to use tokenized clients to play properly
+    // Prefer clients that returned usable audio payloads for both sampled kids streams in the live matrix.
     private fun kidsClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
-            YouTubeClient.ANDROID_CREATOR,
-            YouTubeClient.TVHTML5_DOWNGRADED,
+            YouTubeClient.WEB_CREATOR,
+            YouTubeClient.TVHTML5_SIMPLY,
             YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
-            YouTubeClient.MOBILE,
+            YouTubeClient.MWEB,
         )
 
-    // UNTESTED!!!
+    // Live probes are still sparse; prefer stable auth clients, then TV Simply and MWEB fallbacks.
     private fun liveClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
-            YouTubeClient.MOBILE,
-            YouTubeClient.TVHTML5_DOWNGRADED,
+            YouTubeClient.WEB_CREATOR,
+            YouTubeClient.TVHTML5_SIMPLY,
+            YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+            YouTubeClient.MWEB,
         )
 }

@@ -128,7 +128,7 @@ tasks.named("preBuild") {
 }
 
 dependencies {
-    implementation(dependencies.project(":shared"))
+    implementation(project(":shared"))
     implementation(libs.protobuf.java)
 
     // Core Android / Compose

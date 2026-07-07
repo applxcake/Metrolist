@@ -188,8 +188,73 @@ val runLiveLyricsTests =
         .orElse(providers.environmentVariable("RUN_LIVE_LYRICS_TESTS"))
         .orElse("false")
 
+val runLiveInnerTubeClientTests =
+    providers.systemProperty("runLiveInnerTubeClientTests")
+        .orElse(providers.environmentVariable("RUN_LIVE_INNERTUBE_CLIENT_TESTS"))
+        .orElse("false")
+
+val runLiveInnerTubeClientBenchmarks =
+    providers.systemProperty("runLiveInnerTubeClientBenchmarks")
+        .orElse(providers.environmentVariable("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS"))
+        .orElse("false")
+
+val failLiveInnerTubeClientFailures =
+    providers.systemProperty("failLiveInnerTubeClientFailures")
+        .orElse(providers.environmentVariable("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES"))
+        .orElse("false")
+
+val localInnerTubeBenchmarkIterations =
+    providers.provider { localProperties.getProperty("innerTubeBenchmarkIterations").orEmpty() }
+        .filter { it.isNotBlank() }
+val localInnerTubeBenchmarkIterationsUpper =
+    providers.provider { localProperties.getProperty("INNERTUBE_BENCHMARK_ITERATIONS").orEmpty() }
+        .filter { it.isNotBlank() }
+
+val innerTubeBenchmarkIterations =
+    providers.systemProperty("innerTubeBenchmarkIterations")
+        .filter { it.isNotBlank() }
+        .orElse(providers.gradleProperty("innerTubeBenchmarkIterations").filter { it.isNotBlank() })
+        .orElse(providers.environmentVariable("INNERTUBE_BENCHMARK_ITERATIONS").filter { it.isNotBlank() })
+        .orElse(localInnerTubeBenchmarkIterations)
+        .orElse(localInnerTubeBenchmarkIterationsUpper)
+        .orElse("3")
+
+val innerTubeStreamDelaySeconds =
+    providers.systemProperty("innerTubeStreamDelaySeconds")
+        .filter { it.isNotBlank() }
+        .orElse(providers.environmentVariable("INNERTUBE_STREAM_DELAY_SECONDS").filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("innerTubeStreamDelaySeconds").orEmpty() }.filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("INNERTUBE_STREAM_DELAY_SECONDS").orEmpty() }.filter { it.isNotBlank() })
+        .orElse("10")
+
+val innerTubeGroupDelaySeconds =
+    providers.systemProperty("innerTubeGroupDelaySeconds")
+        .filter { it.isNotBlank() }
+        .orElse(providers.environmentVariable("INNERTUBE_GROUP_DELAY_SECONDS").filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("innerTubeGroupDelaySeconds").orEmpty() }.filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("INNERTUBE_GROUP_DELAY_SECONDS").orEmpty() }.filter { it.isNotBlank() })
+        .orElse("20")
+
 tasks.withType<Test>().configureEach {
     inputs.property("runLiveLyricsTests", runLiveLyricsTests)
+    inputs.property("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests)
+    inputs.property("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks)
+    inputs.property("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures)
+    inputs.property("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds)
+    inputs.property("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds)
     systemProperty("runLiveLyricsTests", runLiveLyricsTests.get())
+    systemProperty("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests.get())
+    systemProperty("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks.get())
+    systemProperty("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures.get())
+    systemProperty("innerTubeBenchmarkIterations", innerTubeBenchmarkIterations.get())
+    systemProperty("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds.get())
+    systemProperty("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds.get())
+    systemProperty("liveInnerTubeBenchmarkReportDir", layout.buildDirectory.dir("reports/live-innertube").get().asFile.absolutePath)
     environment("RUN_LIVE_LYRICS_TESTS", runLiveLyricsTests.get())
+    environment("RUN_LIVE_INNERTUBE_CLIENT_TESTS", runLiveInnerTubeClientTests.get())
+    environment("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS", runLiveInnerTubeClientBenchmarks.get())
+    environment("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES", failLiveInnerTubeClientFailures.get())
+    if (runLiveInnerTubeClientTests.get() == "true" || runLiveInnerTubeClientBenchmarks.get() == "true") {
+        testLogging.showStandardStreams = true
+    }
 }

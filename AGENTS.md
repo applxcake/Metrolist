@@ -28,6 +28,8 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 ./gradlew :desktopApp:run             # Run desktop app
 ```
 
+Optional live InnerTube client tests/benchmarks live in `shared/src/desktopTest/kotlin/com/metrolist/shared/api/innertube/`; they require a local `INNERTUBE_TOKEN_BASE64` value and only run with `-DrunLiveInnerTubeClientTests=true` or `-DrunLiveInnerTubeClientBenchmarks=true`. The live client matrix uses normal/explicit/kids stream samples, prints progress, waits at least 10s between stream probes and 20s between client/type groups, and strict per-client failure is opt-in with `-DfailLiveInnerTubeClientFailures=true`.
+
 Fix compile errors before finishing. Ask a human for device/emulator testing help.
 
 ## Gotchas
