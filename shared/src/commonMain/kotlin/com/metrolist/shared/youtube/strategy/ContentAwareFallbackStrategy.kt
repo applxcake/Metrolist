@@ -19,7 +19,6 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
             YouTubeClient.WEB_CREATOR,
-            YouTubeClient.MWEB,
         )
 
     // Unauthenticated clients are the fastest ones, but if they fail we have to resort to authenticated clients.
@@ -38,7 +37,6 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
             YouTubeClient.WEB_CREATOR,
-            YouTubeClient.MWEB,
         )
 
     // Prefer clients that returned usable audio payloads for both sampled kids streams in the live matrix.
@@ -49,7 +47,6 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.WEB_CREATOR,
             YouTubeClient.TVHTML5_SIMPLY,
             YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
-            YouTubeClient.MWEB,
         )
 
     // Live probes are still sparse; prefer stable auth clients, then TV Simply and MWEB fallbacks.
@@ -60,6 +57,5 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.WEB_CREATOR,
             YouTubeClient.TVHTML5_SIMPLY,
             YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
-            YouTubeClient.MWEB,
         )
 }

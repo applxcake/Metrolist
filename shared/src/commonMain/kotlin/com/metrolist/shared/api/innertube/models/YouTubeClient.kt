@@ -98,21 +98,6 @@ data class YouTubeClient(
             )
 
         /**
-         * Mobile web client. Works for normal, explicit, and kids content when signed in.
-         */
-        val MWEB =
-            YouTubeClient(
-                clientName = "MWEB",
-                clientVersion = "2.20260115.01.00",
-                clientId = "2",
-                userAgent = "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)",
-                loginSupported = true,
-                useSignatureTimestamp = true,
-                useWebPoTokens = true,
-                includeUserAgentInContext = true,
-            )
-
-        /**
          * Super reliable client, works faster than WEB_REMIX as of July 2026.
          * Works for normal, explicit, and kids content when signed in.
          */
@@ -311,6 +296,20 @@ data class YouTubeClient(
                 loginSupported = false,
                 useSignatureTimestamp = false,
                 packageName = "com.google.ios.youtube",
+            )
+        */
+
+        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
+        val MWEB =
+            YouTubeClient(
+                clientName = "MWEB",
+                clientVersion = "2.20260115.01.00",
+                clientId = "2",
+                userAgent = "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)",
+                loginSupported = true,
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
+                includeUserAgentInContext = true,
             )
         */
 
