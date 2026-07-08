@@ -62,6 +62,7 @@ import java.text.DecimalFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongDetailsSheet(

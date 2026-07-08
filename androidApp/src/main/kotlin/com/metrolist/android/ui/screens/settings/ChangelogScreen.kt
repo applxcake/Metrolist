@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,9 +54,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,6 +77,7 @@ data class ReleaseInfo(
     val releaseDate: String,
 )
 
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChangelogScreen(onDismiss: () -> Unit) {
@@ -290,6 +293,7 @@ private fun MarkdownText(text: String) {
                     }
                     append(contentText.substring(lastIndex))
                 }
+                var textLayoutResult by remember(annotatedString) { mutableStateOf<TextLayoutResult?>(null) }
 
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -300,20 +304,24 @@ private fun MarkdownText(text: String) {
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
-                        ClickableText(
+                        Text(
                             text = annotatedString,
+                            modifier = Modifier.pointerInput(annotatedString) {
+                                detectTapGestures { position ->
+                                    val offset = textLayoutResult?.getOffsetForPosition(position) ?: return@detectTapGestures
+                                    annotatedString.getStringAnnotations(
+                                        tag = "URL",
+                                        start = offset,
+                                        end = offset,
+                                    ).firstOrNull()?.let { annotation ->
+                                        uriHandler.openUri(annotation.item)
+                                    }
+                                }
+                            },
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 color = MaterialTheme.colorScheme.onSurface
                             ),
-                            onClick = { offset ->
-                                annotatedString.getStringAnnotations(
-                                    tag = "URL",
-                                    start = offset,
-                                    end = offset
-                                ).firstOrNull()?.let { annotation ->
-                                    uriHandler.openUri(annotation.item)
-                                }
-                            }
+                            onTextLayout = { textLayoutResult = it },
                         )
                     }
 

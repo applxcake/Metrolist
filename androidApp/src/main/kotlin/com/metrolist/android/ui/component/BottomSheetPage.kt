@@ -51,6 +51,7 @@ class BottomSheetPageState(
     }
 }
 
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BottomSheetPage(

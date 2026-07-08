@@ -8,9 +8,9 @@
 package com.metrolist.android.utils
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.os.Build
 import android.os.VibrationEffect
+import android.os.VibrationAttributes
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.compose.runtime.Composable
@@ -46,15 +46,6 @@ enum class HapticType {
 class HapticFeedbackManager(
     private val vibrator: Vibrator?,
 ) {
-    companion object {
-        private val hapticAudioAttributes =
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-    }
-
-
     private val isEnabled: Boolean
         get() = Settings.shared.enableHapticFeedback
 
@@ -95,7 +86,7 @@ class HapticFeedbackManager(
             -> createWaveformEffect(timings = longArrayOf(0L, 20L, 12L, 28L), amplitudes = intArrayOf(0, 180, 0, 220))
         }
 
-        vibrate(activeVibrator, effect, type)
+        vibrate(activeVibrator, effect)
     }
 
     private fun createWaveformEffect(
@@ -106,10 +97,10 @@ class HapticFeedbackManager(
     private fun vibrate(
         vibrator: Vibrator,
         effect: VibrationEffect,
-        type: HapticType,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            vibrator.vibrate(effect, hapticAudioAttributes)
+            val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
+            vibrator.vibrate(effect, attributes)
         } else {
             @Suppress("DEPRECATION")
             vibrator.vibrate(effect)

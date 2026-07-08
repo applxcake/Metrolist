@@ -7,6 +7,8 @@ import java.io.InputStreamReader
 import java.io.PrintWriter
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 data class AuthCodeResult(val code: String, val state: String)
@@ -27,7 +29,8 @@ class LoopbackAuthServer(private val expectedState: String) {
     @Volatile
     private var error: Throwable? = null
 
-    private val lock = Object()
+    private val lock = Any()
+    private val completion = CountDownLatch(1)
 
     private fun findAvailablePort(): Int {
         val socket = ServerSocket(0)
@@ -117,7 +120,7 @@ class LoopbackAuthServer(private val expectedState: String) {
             Timber.tag(TAG).w("loopback: callback error=%s", errorParam)
             synchronized(lock) {
                 error = CancellationException("Authorization denied: $errorParam")
-                lock.notifyAll()
+                completion.countDown()
             }
             return "<html><body><h1>Authorization Denied</h1><p>Discord returned: $errorParam</p></body></html>"
         }
@@ -126,7 +129,7 @@ class LoopbackAuthServer(private val expectedState: String) {
             Timber.tag(TAG).w("loopback: callback missing code")
             synchronized(lock) {
                 error = DiscordAuthException.InvalidGrant("Missing authorization code")
-                lock.notifyAll()
+                completion.countDown()
             }
             return "<html><body><h1>Authorization Failed</h1><p>Missing authorization code.</p></body></html>"
         }
@@ -136,7 +139,7 @@ class LoopbackAuthServer(private val expectedState: String) {
                 expectedState.take(8), state?.take(8))
             synchronized(lock) {
                 error = DiscordAuthException.StateMismatch()
-                lock.notifyAll()
+                completion.countDown()
             }
             return "<html><body><h1>Authorization Failed</h1><p>State validation failed.</p></body></html>"
         }
@@ -144,7 +147,7 @@ class LoopbackAuthServer(private val expectedState: String) {
         Timber.tag(TAG).i("loopback: callback valid code (length=%d)", code.length)
         synchronized(lock) {
             result = AuthCodeResult(code = code, state = state)
-            lock.notifyAll()
+            completion.countDown()
         }
         return "<html><body><h1>Authorization Complete</h1><p>You can close this tab and return to Metrolist.</p></body></html>"
     }
@@ -165,18 +168,11 @@ class LoopbackAuthServer(private val expectedState: String) {
     }
 
     fun awaitCode(timeoutMs: Long = 120_000L): AuthCodeResult {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        synchronized(lock) {
-            while (result == null && error == null) {
-                val remaining = deadline - System.currentTimeMillis()
-                if (remaining <= 0) {
-                    throw CancellationException("Auth callback timed out")
-                }
-                lock.wait(remaining)
-            }
-            error?.let { throw it }
-            return result!!
+        if (!completion.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+            throw CancellationException("Auth callback timed out")
         }
+        error?.let { throw it }
+        return result ?: throw CancellationException("Authorization did not return a code")
     }
 
     fun cancel() {
@@ -184,7 +180,7 @@ class LoopbackAuthServer(private val expectedState: String) {
             if (result == null && error == null) {
                 Timber.tag(TAG).i("loopback: cancelling authorization")
                 error = CancellationException("Authorization cancelled by user")
-                lock.notifyAll()
+                completion.countDown()
             }
         }
     }

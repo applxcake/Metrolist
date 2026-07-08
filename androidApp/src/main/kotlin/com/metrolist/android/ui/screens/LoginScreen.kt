@@ -193,7 +193,6 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
-                            databaseEnabled = true
                             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             setSupportZoom(true)
                             builtInZoomControls = true

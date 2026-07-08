@@ -236,7 +236,8 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         // Prefer album name match when available
         if (cleanAlbum != null) {
             val albumMatch = artistMatches.firstOrNull { (r, _) ->
-                r.collectionName != null && albumNamesMatch(r.collectionName!!, cleanAlbum)
+                val collectionName = r.collectionName
+                collectionName != null && albumNamesMatch(collectionName, cleanAlbum)
             }
             if (albumMatch != null) {
                 YtLogger.d(TAG, "Resolved via album: \"${albumMatch.first.trackName}\" [${albumMatch.first.collectionName}] → ${albumMatch.first.collectionId}")
@@ -526,7 +527,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
             YtLogger.d(TAG, "editorialVideo keys: ${ev.keys}")
             for ((key, value) in ev) {
-                val videoUrl = value.jsonObject?.get("video")?.jsonPrimitive?.content
+                val videoUrl = value.jsonObject["video"]?.jsonPrimitive?.content
                 if (!videoUrl.isNullOrBlank()) {
                     YtLogger.d(TAG, "Found motion video: $key → $videoUrl")
                     return videoUrl

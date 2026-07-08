@@ -288,10 +288,6 @@ class BottomSheetState(
                 in l2..l3 -> {
                     expand()
                 }
-
-                else -> {
-                    Unit
-                }
             }
         }
     }
