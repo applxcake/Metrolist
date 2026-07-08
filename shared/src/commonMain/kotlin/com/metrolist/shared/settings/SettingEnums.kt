@@ -69,3 +69,10 @@ enum class FontOption {
     GOOGLE_SANS,
     MAPLE_MONO,
 }
+
+enum class AnimatedCoverResolution {
+    LOW_360,
+    MEDIUM_720,
+    HIGH_1080,
+    ORIGINAL,
+}

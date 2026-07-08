@@ -54,6 +54,7 @@ import coil3.imageLoader
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.ui.utils.formatFileSize
+import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
@@ -80,12 +81,15 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     // Pre-compute strings for use in non-composable callbacks
     val songCacheTypeString = stringResource(R.string.song_cache).lowercase()
     val imageCacheTypeString = stringResource(R.string.image_cache).lowercase()
+    val animatedCoverCacheTypeString = stringResource(R.string.animated_cover_cache).lowercase()
 
     var clearSongCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
     var clearDownloadsDialog by remember { mutableStateOf(false) }
+    var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
     var cacheLocationDialog by remember { mutableStateOf(false) }
     var downloadLocationDialog by remember { mutableStateOf(false) }
+    var animatedCoverResolutionDialog by remember { mutableStateOf(false) }
     var showCacheWarningDialog by remember { mutableStateOf(false) }
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
@@ -94,6 +98,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     // Cache directories - legacy compatible paths
     val exoplayerDir = remember { context.filesDir.resolve("exoplayer") }
     val coilDir = remember { context.cacheDir.resolve("coil") }
+    val animatedCoverDir = remember { context.filesDir.resolve("animated_covers") }
     val imageDiskCache = context.imageLoader.diskCache
     var audioCacheLocation by remember { mutableStateOf(Settings.shared.audioCacheLocation) }
     var downloadLocation by remember { mutableStateOf(Settings.shared.downloadLocation) }
@@ -102,13 +107,15 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var imageCacheSize by remember { mutableLongStateOf(0L) }
     var isCalculatingSizes by remember { mutableStateOf(true) }
     var downloadSize by remember { mutableLongStateOf(0L) }
+    var animatedCoverCacheSize by remember { mutableLongStateOf(0L) }
 
-    val totalCacheSize = songCacheSize + imageCacheSize + downloadSize
+    val totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
     val totalLimitBytes =
         if (Settings.shared.maxSongCacheSize == -1) {
             0L
         } else {
-            (Settings.shared.maxSongCacheSize + Settings.shared.maxImageCacheSize) * 1024 * 1024L
+            (Settings.shared.maxSongCacheSize + Settings.shared.maxImageCacheSize +
+                Settings.shared.animatedCoverCacheSize) * 1024 * 1024L
         }
     val totalLimitLabel =
         if (Settings.shared.maxSongCacheSize == -1) {
@@ -181,6 +188,23 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         label = "imageCacheProgress",
     )
 
+    val animatedCoverCacheSizeText =
+        if (isCalculatingSizes) {
+            stringResource(R.string.calculating)
+        } else {
+            formatFileSize(animatedCoverCacheSize)
+        }
+
+    val animatedCoverProgress by animateFloatAsState(
+        targetValue =
+            if (Settings.shared.animatedCoverCacheSize > 0 && animatedCoverCacheSize > 0) {
+                (animatedCoverCacheSize.toFloat() / (Settings.shared.animatedCoverCacheSize * 1024 * 1024L)).coerceIn(0f, 1f)
+            } else {
+                0f
+            },
+        label = "animatedCoverProgress",
+    )
+
     // Poll cache sizes every 500ms
     LaunchedEffect(Unit) {
         isCalculatingSizes = true
@@ -190,6 +214,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             }
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
+            animatedCoverCacheSize = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
             isCalculatingSizes = false
             delay(500)
         }
@@ -288,6 +313,36 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         )
     }
 
+    if (clearAnimatedCoverCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { clearAnimatedCoverCacheDialog = false },
+            title = { Text(stringResource(R.string.clear_animated_cover_cache)) },
+            text = { Text(stringResource(R.string.clear_image_cache_dialog)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            animatedCoverDir.deleteRecursively()
+                            animatedCoverDir.mkdirs()
+                        }
+                        clearAnimatedCoverCacheDialog = false
+                    },
+                ) {
+                    Text(
+                        stringResource(R.string.clear_animated_cover_cache),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearAnimatedCoverCacheDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+    }
+
     if (showCacheWarningDialog) {
         AlertDialog(
             onDismissRequest = { showCacheWarningDialog = false },
@@ -316,6 +371,42 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { showCacheWarningDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+    }
+
+    if (animatedCoverResolutionDialog) {
+        val currentRes = Settings.shared.animatedCoverResolution
+        AlertDialog(
+            onDismissRequest = { animatedCoverResolutionDialog = false },
+            title = { Text(stringResource(R.string.animated_cover_resolution)) },
+            text = {
+                Column {
+                    for (res in AnimatedCoverResolution.entries) {
+                        TextButton(
+                            onClick = {
+                                Settings.shared.animatedCoverResolution = res
+                                animatedCoverResolutionDialog = false
+                            },
+                        ) {
+                            Text(
+                                when (res) {
+                                    AnimatedCoverResolution.LOW_360 -> stringResource(R.string.animated_cover_resolution_low)
+                                    AnimatedCoverResolution.MEDIUM_720 -> stringResource(R.string.animated_cover_resolution_medium)
+                                    AnimatedCoverResolution.HIGH_1080 -> stringResource(R.string.animated_cover_resolution_high)
+                                    AnimatedCoverResolution.ORIGINAL -> stringResource(R.string.animated_cover_resolution_original)
+                                },
+                                fontWeight = if (res == currentRes) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { animatedCoverResolutionDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
@@ -481,6 +572,12 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     label = stringResource(R.string.image_cache),
                     sizeText = imageCacheSizeText,
                     progress = imageCacheProgress,
+                )
+                CacheInfoCard(
+                    icon = MetrolistIcons.Outlined.Equalizer,
+                    label = stringResource(R.string.animated_cover_cache),
+                    sizeText = animatedCoverCacheSizeText,
+                    progress = animatedCoverProgress,
                     isLast = true,
                 )
             }
@@ -658,6 +755,74 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             SettingsSubScreenItem(
                                 title = stringResource(R.string.clear_image_cache),
                                 onClick = { clearImageCacheDialog = true },
+                            ),
+                        isFirst = false,
+                        isLast = true,
+                    )
+                }
+            }
+
+            // ===== ANIMATED COVER CACHE SECTION =====
+            SettingsSubScreenGroup(
+                title = stringResource(R.string.animated_cover_cache),
+            ) {
+                val animatedCoverCacheValues = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CacheSliderCard(
+                        title = stringResource(R.string.max_animated_cover_cache_size),
+                        subtitle =
+                            when (Settings.shared.animatedCoverCacheSize) {
+                                0 -> "${animatedCoverCacheSizeText}/${stringResource(R.string.disable)}"
+                                else -> "${animatedCoverCacheSizeText}/${formatFileSize(Settings.shared.animatedCoverCacheSize * 1024 * 1024L)}"
+                            },
+                        value =
+                            animatedCoverCacheValues
+                                .indexOf(Settings.shared.animatedCoverCacheSize)
+                                .toFloat()
+                                .coerceIn(0f, (animatedCoverCacheValues.size - 1).toFloat()),
+                        onValueChange = {
+                            val newValue = animatedCoverCacheValues[it.roundToInt()]
+                            val newLimitInBytes = newValue * 1024 * 1024L
+
+                            if (newLimitInBytes < animatedCoverCacheSize) {
+                                cacheWarningUsage = animatedCoverCacheSize
+                                cacheWarningType = animatedCoverCacheTypeString
+                                onCacheWarningConfirm = { Settings.shared.animatedCoverCacheSize = newValue }
+                                showCacheWarningDialog = true
+                            } else {
+                                Settings.shared.animatedCoverCacheSize = newValue
+                            }
+                        },
+                        steps = animatedCoverCacheValues.size - 1,
+                        isFirst = true,
+                        isLast = false,
+                    )
+
+                    SettingsSubScreenItemRow(
+                        item =
+                            SettingsSubScreenItem(
+                                title = stringResource(R.string.animated_cover_resolution),
+                                description =
+                                    when (Settings.shared.animatedCoverResolution) {
+                                        AnimatedCoverResolution.LOW_360 -> stringResource(R.string.animated_cover_resolution_low)
+                                        AnimatedCoverResolution.MEDIUM_720 -> stringResource(R.string.animated_cover_resolution_medium)
+                                        AnimatedCoverResolution.HIGH_1080 -> stringResource(R.string.animated_cover_resolution_high)
+                                        AnimatedCoverResolution.ORIGINAL -> stringResource(R.string.animated_cover_resolution_original)
+                                    },
+                                onClick = { animatedCoverResolutionDialog = true },
+                            ),
+                        isFirst = false,
+                        isLast = false,
+                    )
+
+                    SettingsSubScreenItemRow(
+                        item =
+                            SettingsSubScreenItem(
+                                title = stringResource(R.string.clear_animated_cover_cache),
+                                onClick = { clearAnimatedCoverCacheDialog = true },
                             ),
                         isFirst = false,
                         isLast = true,

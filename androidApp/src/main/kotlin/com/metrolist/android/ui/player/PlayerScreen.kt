@@ -468,6 +468,7 @@ fun PlayerScreen(
                     transitionBounds = fullscreenTransitionBounds,
                     reduceVisualEffects = reduceVisualEffects,
                     isLandscape = isLandscape,
+                    animatedCoverUrl = currentSong.displayAnimatedCover,
                 )
             } else if (isImmersive && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
@@ -695,6 +696,22 @@ fun PlayerScreen(
                                                             scaleY = scale
                                                         },
                                                 contentScale = ContentScale.Crop,
+                                            )
+                                        }
+
+                                        if (!uiState.isLyricsVisible) {
+                                            AnimatedCoverBackground(
+                                                coverUrl = currentSong.displayAnimatedCover,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .widthIn(max = 364.dp)
+                                                    .aspectRatio(1f)
+                                                    .clip(albumArtShape)
+                                                    .graphicsLayer {
+                                                        val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                        scaleX = scale
+                                                        scaleY = scale
+                                                    },
                                             )
                                         }
                                     }
@@ -1905,6 +1922,7 @@ private fun FullscreenThumbnailBackground(
     transitionBounds: FullscreenTransitionBounds?,
     reduceVisualEffects: Boolean,
     isLandscape: Boolean,
+    animatedCoverUrl: String? = null,
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -1932,6 +1950,14 @@ private fun FullscreenThumbnailBackground(
             (fadeStart - 0.03f).coerceAtLeast(0f) to Color.Black,
             fadeStart to Color.Black,
             mirrorSeam to Color.Transparent,
+            1.0f to Color.Transparent,
+        ),
+    )
+    val animatedCoverFadeMask = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to Color.Black,
+            ((fadeStart - 0.03f).coerceAtLeast(0f) / mirrorSeam) to Color.Black,
+            (fadeStart / mirrorSeam) to Color.Black,
             1.0f to Color.Transparent,
         ),
     )
@@ -1976,20 +2002,26 @@ private fun FullscreenThumbnailBackground(
                 )
             }
 
-            if (
-                playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-                playerBackground == PlayerBackgroundStyle.GRADIENT
-            ) {
-                FullscreenMirroredBlurCanvas(
-                    artwork = artworkBitmap,
-                    mirrorSeamFraction = mirrorSeam,
-                    mirrorRevealMask = mirrorRevealMask,
-                    scrimAlpha = if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                        BlurredArtworkScrimAlpha
-                    } else {
-                        0f
-                    },
-                    reduceVisualEffects = reduceVisualEffects,
+            FullscreenSharpArtworkCanvas(
+                artwork = artworkBitmap,
+                mirrorSeamFraction = mirrorSeam,
+                alphaMask = artworkFadeMask,
+            )
+
+            if (animatedCoverUrl != null) {
+                AnimatedCoverBackground(
+                    coverUrl = animatedCoverUrl,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(mirrorSeam)
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = animatedCoverFadeMask,
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
                 )
             }
 
@@ -2012,11 +2044,22 @@ private fun FullscreenThumbnailBackground(
                 )
             }
 
-            FullscreenSharpArtworkCanvas(
-                artwork = artworkBitmap,
-                mirrorSeamFraction = mirrorSeam,
-                alphaMask = artworkFadeMask,
-            )
+            if (
+                playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                playerBackground == PlayerBackgroundStyle.GRADIENT
+            ) {
+                FullscreenMirroredBlurCanvas(
+                    artwork = artworkBitmap,
+                    mirrorSeamFraction = mirrorSeam,
+                    mirrorRevealMask = mirrorRevealMask,
+                    scrimAlpha = if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                        BlurredArtworkScrimAlpha
+                    } else {
+                        0f
+                    },
+                    reduceVisualEffects = reduceVisualEffects,
+                )
+            }
         }
 
         Box(
@@ -2151,10 +2194,9 @@ private fun rememberFullscreenArtworkBitmap(
     reduceVisualEffects: Boolean,
 ): ImageBitmap? {
     val context = LocalContext.current
-    var artwork by remember(thumbnailUrl, reduceVisualEffects) { mutableStateOf<ImageBitmap?>(null) }
+    var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(thumbnailUrl, reduceVisualEffects) {
-        artwork = null
         val targetSize = if (reduceVisualEffects) 480 else 720
         val loaded =
             withContext(Dispatchers.IO) {
@@ -2166,7 +2208,9 @@ private fun rememberFullscreenArtworkBitmap(
                 val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
                 (result as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
             }
-        artwork = loaded
+        if (loaded != null) {
+            artwork = loaded
+        }
     }
 
     return artwork
@@ -2347,14 +2391,14 @@ private fun FullscreenSharpArtworkCanvas(
         val density = LocalDensity.current
         val fullWidthPx = with(density) { maxWidth.toPx() }
         val fullHeightPx = with(density) { maxHeight.toPx() }
-        val seamPx = fullHeightPx * mirrorSeamFraction
+        val zoneHeightPx = fullHeightPx * mirrorSeamFraction
         val artworkTransform =
-            remember(artwork, fullWidthPx, seamPx) {
-                calculateFullscreenFillHeightTransform(
+            remember(artwork, fullWidthPx, zoneHeightPx) {
+                calculateFullscreenCropTransform(
                     imageWidth = artwork.width.toFloat(),
                     imageHeight = artwork.height.toFloat(),
                     dstWidth = fullWidthPx,
-                    zoneHeight = seamPx,
+                    dstHeight = zoneHeightPx,
                 )
             }
 

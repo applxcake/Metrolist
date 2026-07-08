@@ -19,6 +19,7 @@ import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
@@ -26,6 +27,7 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +45,7 @@ class PlayerViewModel(
     private val context: Context,
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
     private val appleMusicArtworkService: AppleMusicArtworkService,
+    private val animatedArtworkService: AnimatedArtworkService,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -54,6 +57,7 @@ class PlayerViewModel(
     private var originalThumbnailUrl: String? = null
     private var artworkFetchJob: Job? = null
     private var lyricsFetchJob: Job? = null
+    private var animatedCoverFetchJob: Job? = null
 
     init {
         // Collect current song
@@ -72,6 +76,11 @@ class PlayerViewModel(
                 } else {
                     null
                 }
+                val previousAnimatedCoverUrl = if (Settings.shared.enableAnimatedCovers && !isNewSong) {
+                    _uiState.value.currentSong?.animatedCoverUrl
+                } else {
+                    null
+                }
                 _uiState.value =
                     _uiState.value.copy(
                         currentSong =
@@ -87,6 +96,7 @@ class PlayerViewModel(
                                     isExplicit = it.isExplicit,
                                     isLiked = it.id in likedIds,
                                     appleMusicArtworkUrl = previousAppleMusicUrl,
+                                    animatedCoverUrl = previousAnimatedCoverUrl,
                                 )
                             },
                         lyrics = if (isNewSong) emptyList() else _uiState.value.lyrics,
@@ -98,8 +108,11 @@ class PlayerViewModel(
                 if (isNewSong) {
                     song?.let { extractColors(it.id, it.thumbnail) }
                     song?.let { fetchAppleMusicArtwork(it) }
+                    song?.let { fetchAnimatedCover(it) }
                 } else if (Settings.shared.enableAppleMusicArtwork && previousAppleMusicUrl == null && song != null) {
                     fetchAppleMusicArtwork(song)
+                } else if (Settings.shared.enableAnimatedCovers && previousAnimatedCoverUrl == null && song != null) {
+                    fetchAnimatedCover(song)
                 }
             }.launchIn(viewModelScope)
 
@@ -167,8 +180,55 @@ class PlayerViewModel(
                 }
             }.launchIn(viewModelScope)
 
+        androidx.compose.runtime.snapshotFlow { Settings.shared.enableAnimatedCovers }
+            .onEach { enabled ->
+                if (enabled) {
+                    val current = _uiState.value.currentSong ?: return@onEach
+                    if (current.animatedCoverUrl == null) {
+                        playerConnection.currentSong.value?.let { fetchAnimatedCover(it) }
+                    }
+                } else {
+                    animatedCoverFetchJob?.cancel()
+                    val current = _uiState.value.currentSong ?: return@onEach
+                    if (current.animatedCoverUrl != null) {
+                        _uiState.value = _uiState.value.copy(
+                            currentSong = current.copy(animatedCoverUrl = null),
+                        )
+                    }
+                }
+            }.launchIn(viewModelScope)
+
         // TODO: Collect lyrics from lyrics providers
         // TODO: Collect like status from database
+    }
+
+    private fun fetchAnimatedCover(song: SongItem) {
+        if (!Settings.shared.enableAnimatedCovers) return
+        val artist = song.artists.joinToString(", ") { it.name }
+        if (artist.isEmpty()) return
+        val title = song.title
+        val album = song.album?.name
+        val songId = song.id
+
+        YtLogger.d("PlayerVM", "Fetching animated cover: \"$title\" — $artist (album=$album)")
+        animatedCoverFetchJob?.cancel()
+        animatedCoverFetchJob = viewModelScope.launch {
+            val result = animatedArtworkService.fetchAnimatedCover(
+                title = title,
+                artist = artist,
+                album = album,
+            )
+            if (result != null && _uiState.value.currentSong?.id == songId) {
+                YtLogger.d("PlayerVM", "Animated cover ready: ${result.url}")
+                _uiState.value = _uiState.value.copy(
+                    currentSong = _uiState.value.currentSong?.copy(
+                        animatedCoverUrl = result.url,
+                    ),
+                )
+            } else {
+                YtLogger.d("PlayerVM", "No animated cover available for $songId")
+            }
+        }
     }
 
     private fun fetchAppleMusicArtwork(song: SongItem) {
@@ -510,8 +570,10 @@ class PlayerViewModel(
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
         val appleMusicArtworkUrl: String? = null,
+        val animatedCoverUrl: String? = null,
     ) {
         val displayThumbnail: String? get() = appleMusicArtworkUrl ?: thumbnail
+        val displayAnimatedCover: String? get() = animatedCoverUrl
     }
 
     data class LyricLineUiModel(

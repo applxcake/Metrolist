@@ -332,6 +332,18 @@
     <string name="storage_in_total">%s in total</string>
     <string name="downloads">Downloads</string>
     <string name="download_location">Download location</string>
+    <string name="animated_covers">Animated Covers</string>
+    <string name="animated_cover_cache">Animated Cover Cache</string>
+    <string name="max_animated_cover_cache_size">Max animated cover cache size</string>
+    <string name="clear_animated_cover_cache">Clear animated cover cache</string>
+    <string name="animated_cover_resolution">Animated cover resolution</string>
+    <string name="animated_cover_resolution_low">Low (360p)</string>
+    <string name="animated_cover_resolution_medium">Medium (720p)</string>
+    <string name="animated_cover_resolution_high">High (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="active">Active</string>
+    <string name="enable_animated_covers">Enable animated covers</string>
+    <string name="enable_animated_covers_desc">Display animated album artwork from Apple Music when available. Uses more storage and mobile data.</string>
 
     <string name="privacy">Privacy</string>
     <string name="listen_history">Listen history</string>

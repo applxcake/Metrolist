@@ -230,6 +230,12 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var enableAppleMusicArtwork by preference(false)
     var appleMusicArtworkCacheJson by preference("{}")
 
+    // --- Animated Covers ---
+    var enableAnimatedCovers by preference(false)
+    var animatedCoverResolution by preference(AnimatedCoverResolution.MEDIUM_720)
+    var animatedCoverCacheSize by preference(1024)
+    var animatedCoverCacheJson by preference("{}")
+
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
     var librarySortMode by preference(LibrarySortMode.RECENTS)

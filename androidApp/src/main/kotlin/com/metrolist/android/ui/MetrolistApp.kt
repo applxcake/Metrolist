@@ -638,6 +638,7 @@ fun MetrolistApp(
                     collapsedContentAlpha = { progress -> 1f - progress },
                     isCollapsedContentClickable = false,
                     isExpandable = !playerBottomSheetState.isCollapsed,
+                    preserveContentWhenCollapsed = true,
                     collapsedContent = {
                         if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
                             Box(

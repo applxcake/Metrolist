@@ -64,6 +64,7 @@ fun BottomSheet(
     isCollapsedContentClickable: Boolean = true,
     collapsedContent: @Composable BoxScope.() -> Unit,
     isExpandable: Boolean = true,
+    preserveContentWhenCollapsed: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     LocalDensity.current
@@ -124,7 +125,11 @@ fun BottomSheet(
         }
 
         // main content
-        if (!state.isCollapsed) {
+        // When preserveContentWhenCollapsed is true, always compose the content
+        // to preserve remember state across collapse/expand cycles (e.g., for
+        // animated covers that need to keep ExoPlayer instances alive).
+        // Otherwise, only compose when not collapsed to save memory.
+        if (preserveContentWhenCollapsed || !state.isCollapsed) {
             BoxWithConstraints(
                 modifier =
                     Modifier

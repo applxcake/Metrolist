@@ -112,6 +112,12 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                     checked = Settings.shared.enableAppleMusicArtwork,
                     onCheckedChange = { Settings.shared.enableAppleMusicArtwork = it },
                 ),
+                SwitchSettingsItem(
+                    title = stringResource(R.string.enable_animated_covers),
+                    description = stringResource(R.string.enable_animated_covers_desc),
+                    checked = Settings.shared.enableAnimatedCovers,
+                    onCheckedChange = { Settings.shared.enableAnimatedCovers = it },
+                ),
             ),
         )
     }

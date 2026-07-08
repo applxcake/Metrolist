@@ -14,6 +14,7 @@ import com.metrolist.android.viewmodels.PrivacyViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.android.viewmodels.SettingsViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
@@ -24,6 +25,7 @@ import org.koin.dsl.module
 val viewModelsModule =
     module {
         singleOf(::PlayHistoryRepository)
+        singleOf(::AnimatedArtworkService)
         singleOf(::AppleMusicArtworkService)
 
         viewModelOf(::StatsViewModel)
@@ -74,6 +76,7 @@ val viewModelsModule =
                 get(),
                 get(),
                 androidContext(),
+                get(),
                 get(),
                 get(),
             )
