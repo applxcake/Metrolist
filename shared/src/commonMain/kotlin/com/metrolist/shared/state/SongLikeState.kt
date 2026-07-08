@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,9 @@ object SongLikeState {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     var likedSongs by mutableStateOf(loadLikedSongs())
+        private set
+
+    var dislikedSongIds by mutableStateOf(loadDislikedSongIds())
         private set
 
     private fun loadLikedSongs(): List<SongItem> {
@@ -42,7 +46,20 @@ object SongLikeState {
         }
     }
 
+    private fun loadDislikedSongIds(): Set<String> =
+        Settings.shared.dislikedSongIds
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    private fun saveDislikedSongIds() {
+        Settings.shared.dislikedSongIds = dislikedSongIds.joinToString(",")
+    }
+
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
+
+    fun isDisliked(songId: String): Boolean = songId.isNotBlank() && songId in dislikedSongIds
 
     fun replaceLikesFromRemote(songs: List<SongItem>) {
         likedSongs = songs.distinctBy { it.id }
@@ -56,6 +73,7 @@ object SongLikeState {
 
         if (liked) {
             currentList.add(0, song)
+            removeDislike(song.id, sync = false)
         } else {
             currentList.removeAt(index)
         }
@@ -71,6 +89,7 @@ object SongLikeState {
             val currentList = likedSongs.toMutableList()
             currentList.add(0, song)
             likedSongs = currentList
+            removeDislike(song.id, sync = false)
             saveLikedSongs()
             syncLike(song.id, liked = true)
             return true
@@ -89,6 +108,40 @@ object SongLikeState {
         return removed
     }
 
+    fun dislike(song: SongItem): Boolean {
+        if (song.id.isBlank()) return false
+        if (isDisliked(song.id)) return false
+
+        likedSongs = likedSongs.filterNot { it.id == song.id }
+        saveLikedSongs()
+
+        dislikedSongIds = dislikedSongIds + song.id
+        saveDislikedSongIds()
+        BlockedContent.rememberDislikedSong(song)
+        syncDislike(song.id, disliked = true)
+        return true
+    }
+
+    fun toggleDislike(song: SongItem): Boolean {
+        if (isDisliked(song.id)) {
+            removeDislike(song.id)
+            return false
+        }
+        return dislike(song)
+    }
+
+    fun removeDislike(
+        songId: String,
+        sync: Boolean = true,
+    ): Boolean {
+        if (songId.isBlank() || !isDisliked(songId)) return false
+        dislikedSongIds = dislikedSongIds - songId
+        saveDislikedSongIds()
+        BlockedContent.unblockSong(songId)
+        if (sync) syncDislike(songId, disliked = false)
+        return true
+    }
+
     private fun syncLike(
         songId: String,
         liked: Boolean,
@@ -96,6 +149,19 @@ object SongLikeState {
         scope.launch {
             if (liked) {
                 GlobalYouTubeRepository.instance.likeVideo(songId)
+            } else {
+                GlobalYouTubeRepository.instance.unlikeVideo(songId)
+            }
+        }
+    }
+
+    private fun syncDislike(
+        songId: String,
+        disliked: Boolean,
+    ) {
+        scope.launch {
+            if (disliked) {
+                GlobalYouTubeRepository.instance.dislikeVideo(songId)
             } else {
                 GlobalYouTubeRepository.instance.unlikeVideo(songId)
             }

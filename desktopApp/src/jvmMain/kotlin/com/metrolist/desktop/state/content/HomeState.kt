@@ -15,9 +15,11 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -31,6 +33,14 @@ object HomeState {
     // Scroll state cache for HomeScreen sections to prevent reset on scroll
     private val homeLazyListStates = mutableMapOf<String, LazyListState>()
     private val homeLazyGridStates = mutableMapOf<String, LazyGridState>()
+
+    init {
+        AppState.scope.launch {
+            BlockedContent.version.drop(1).collect {
+                applyBlockedContentFilter()
+            }
+        }
+    }
 
     fun getLazyListState(key: String): LazyListState = homeLazyListStates.getOrPut(key) { LazyListState() }
 
@@ -84,7 +94,7 @@ object HomeState {
                         }
                     }
 
-                homePageData = updatedHomePageData
+                homePageData = updatedHomePageData.withoutBlockedContent()
                 if (params == null) {
                     YtLogger.d("HomeState", "homePageData updated with ${updatedHomePageData.sections.size} total sections")
                 } else {
@@ -118,9 +128,18 @@ object HomeState {
         AppState.scope.launch {
             try {
                 val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibrary() }
-                librarySections = mapOf("Library" to page.items)
+                librarySections = mapOf("Library" to BlockedContent.filterItems(page.items))
             } catch (_: Exception) {
             }
         }
     }
+
+    private fun applyBlockedContentFilter() {
+        homePageData = homePageData.withoutBlockedContent()
+        previousHomePageData = previousHomePageData?.withoutBlockedContent()
+        librarySections = librarySections.mapValues { (_, items) -> BlockedContent.filterItems(items) }
+    }
+
+    private fun HomePageData.withoutBlockedContent(): HomePageData =
+        copy(sections = BlockedContent.filterSections(sections))
 }

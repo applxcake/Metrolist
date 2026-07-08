@@ -14,6 +14,7 @@ import com.metrolist.shared.model.ArtistPhoto
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -21,6 +22,7 @@ import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
@@ -88,6 +90,14 @@ object ArtistState {
     var recentlySelectedPhotoUrl by mutableStateOf<String?>(null)
     private var checkmarkHideJob: Job? = null
 
+    init {
+        AppState.scope.launch {
+            BlockedContent.version.drop(1).collect {
+                applyBlockedContentFilter()
+            }
+        }
+    }
+
     // Artist section "See all" view
     var artistSectionTitle by mutableStateOf<String?>(null)
     var artistSectionItems by mutableStateOf<List<YTItem>>(emptyList())
@@ -104,7 +114,7 @@ object ArtistState {
         AppState.scope.launch {
             try {
                 artistSectionItems = withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.getBrowseItems(browseId, params)
+                    BlockedContent.filterItems(GlobalYouTubeRepository.instance.getBrowseItems(browseId, params))
                 }
             } finally {
                 isArtistSectionLoading = false
@@ -115,6 +125,11 @@ object ArtistState {
     fun clearArtistSection() {
         artistSectionTitle = null
         artistSectionItems = emptyList()
+    }
+
+    private fun applyBlockedContentFilter() {
+        artistData = BlockedContent.filterItemSections(artistData)
+        artistSectionItems = BlockedContent.filterItems(artistSectionItems)
     }
 
     fun fetchArtistData(id: String) {
@@ -133,9 +148,9 @@ object ArtistState {
         AppState.scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getArtist(id) }
-                artistData = result.sections
+                artistData = BlockedContent.filterItemSections(result.sections)
                 artistSectionBrowseIds = result.sectionBrowseIds
-                val header = (result.sections["header"]?.firstOrNull() as? ArtistItem)
+                val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
                 artistIsSubscribed = header?.isSubscribed ?: false
 
                 header?.title?.let { name ->

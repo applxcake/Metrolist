@@ -34,11 +34,20 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 
 @Composable
 fun PrivacySettingsScreen(colorScheme: ColorScheme) {
     var showClearSearchConfirm by remember { mutableStateOf(false) }
+    var blocklistVersion by remember { mutableStateOf(0) }
+    val dislikedSongs = remember(blocklistVersion, Settings.shared.blockedSongsJson, Settings.shared.blockedSongIds, Settings.shared.dislikedSongIds) {
+        BlockedContent.songs()
+    }
+    val blockedArtists = remember(blocklistVersion, Settings.shared.blockedArtistsJson, Settings.shared.blockedArtistIds) {
+        BlockedContent.artists()
+    }
 
     if (showClearSearchConfirm) {
         androidx.compose.material3.AlertDialog(
@@ -189,6 +198,99 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                         }
                     },
                 )
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "Blocklists",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("blocked", "blocklist", "songs", "artists", "recommendations", "queue", "stats"),
+            ) {
+                var dislikedSongsExpanded by remember { mutableStateOf(false) }
+                SettingsExpandableActionRow(
+                    title = "Disliked songs",
+                    subtitle = "${dislikedSongs.size} songs disliked",
+                    colorScheme = colorScheme,
+                    expanded = dislikedSongsExpanded,
+                    onToggle = { dislikedSongsExpanded = !dislikedSongsExpanded },
+                ) {
+                    BlocklistItems(
+                        emptyTitle = "No disliked songs",
+                        items = dislikedSongs.map { song -> song.title to song.artistNames.joinToString(", ").ifBlank { song.id } },
+                        onRemove = { index ->
+                            if (!SongLikeState.removeDislike(dislikedSongs[index].id)) {
+                                BlockedContent.unblockSong(dislikedSongs[index].id)
+                            }
+                            blocklistVersion++
+                        },
+                        colorScheme = colorScheme,
+                    )
+                }
+
+                var blockedArtistsExpanded by remember { mutableStateOf(false) }
+                SettingsExpandableActionRow(
+                    title = "Blocked artists",
+                    subtitle = "${blockedArtists.size} artists blocked",
+                    colorScheme = colorScheme,
+                    expanded = blockedArtistsExpanded,
+                    onToggle = { blockedArtistsExpanded = !blockedArtistsExpanded },
+                ) {
+                    BlocklistItems(
+                        emptyTitle = "No blocked artists",
+                        items = blockedArtists.map { artist -> artist.name to artist.id },
+                        onRemove = { index ->
+                            BlockedContent.unblockArtist(blockedArtists[index].id)
+                            blocklistVersion++
+                        },
+                        colorScheme = colorScheme,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlocklistItems(
+    emptyTitle: String,
+    items: List<Pair<String, String>>,
+    onRemove: (Int) -> Unit,
+    colorScheme: ColorScheme,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (items.isEmpty()) {
+            Text(
+                emptyTitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+            )
+        } else {
+            items.forEachIndexed { index, (title, subtitle) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurface,
+                        )
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = { onRemove(index) }) {
+                        Text("Unblock")
+                    }
+                }
             }
         }
     }

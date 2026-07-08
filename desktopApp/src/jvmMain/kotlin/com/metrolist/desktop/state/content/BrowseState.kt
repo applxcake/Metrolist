@@ -9,10 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.BrowsePageData
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -22,6 +24,14 @@ object BrowseState {
     var selectedBrowseTitle by mutableStateOf<String?>(null)
     var browsePageData by mutableStateOf(BrowsePageData())
     var isBrowseLoading by mutableStateOf(false)
+
+    init {
+        AppState.scope.launch {
+            BlockedContent.version.drop(1).collect {
+                browsePageData = browsePageData.withoutBlockedContent()
+            }
+        }
+    }
 
     fun fetchBrowseData(
         browseId: String,
@@ -58,7 +68,7 @@ object BrowseState {
                     }
                     result.copy(sections = allSections, continuation = null)
                 }
-                browsePageData = pageData
+                browsePageData = pageData.withoutBlockedContent()
                 selectedBrowseTitle = browsePageData.title ?: title
             } catch (e: Exception) {
                 YtLogger.e("BrowseState", "fetchBrowseData failed for $browseId: ${e.message}", e)
@@ -75,4 +85,7 @@ object BrowseState {
         browsePageData = BrowsePageData()
         isBrowseLoading = false
     }
+
+    private fun BrowsePageData.withoutBlockedContent(): BrowsePageData =
+        copy(sections = BlockedContent.filterSections(sections))
 }

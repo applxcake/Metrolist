@@ -76,6 +76,8 @@ fun SettingsScreen(
     onNavigateToStyle: () -> Unit,
     onNavigateToPlayerStyle: () -> Unit,
     onNavigateToHiddenPlaylists: () -> Unit,
+    onNavigateToBlockedSongs: () -> Unit,
+    onNavigateToBlockedArtists: () -> Unit,
     onNavigateToLyricsSource: () -> Unit,
     onNavigateToLyricsAiTranslation: () -> Unit,
     onNavigateToLyricsRomanization: () -> Unit,
@@ -144,6 +146,8 @@ fun SettingsScreen(
             SettingsSearchDestination.LyricsRomanization -> onNavigateToLyricsRomanization()
             SettingsSearchDestination.Privacy -> onNavigateToPrivacy()
             SettingsSearchDestination.HiddenPlaylists -> onNavigateToHiddenPlaylists()
+            SettingsSearchDestination.BlockedSongs -> onNavigateToBlockedSongs()
+            SettingsSearchDestination.BlockedArtists -> onNavigateToBlockedArtists()
             SettingsSearchDestination.Storage -> onNavigateToStorage()
             SettingsSearchDestination.BackupRestore -> onNavigateToBackupRestore()
             SettingsSearchDestination.Updates -> onNavigateToUpdates()

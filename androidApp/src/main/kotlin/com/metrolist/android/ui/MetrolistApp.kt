@@ -102,6 +102,8 @@ import com.metrolist.android.ui.screens.SettingsScreen
 import com.metrolist.android.ui.screens.settings.AboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.AppearanceSettingsScreen
+import com.metrolist.android.ui.screens.settings.BlockedArtistsSettingsScreen
+import com.metrolist.android.ui.screens.settings.BlockedSongsSettingsScreen
 import com.metrolist.android.ui.screens.settings.ChangelogScreen
 import com.metrolist.android.ui.screens.settings.PlayerStyleScreen
 import com.metrolist.android.ui.screens.settings.StyleScreen
@@ -1076,6 +1078,8 @@ fun getEntryProvider(
                 onNavigateToStyle = { navigator.navigate(Screen.Style) },
                 onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
                 onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
+                onNavigateToBlockedSongs = { navigator.navigate(Screen.BlockedSongs) },
+                onNavigateToBlockedArtists = { navigator.navigate(Screen.BlockedArtists) },
                 onNavigateToLyricsSource = { navigator.navigate(Screen.LyricsSource) },
                 onNavigateToLyricsAiTranslation = { navigator.navigate(Screen.LyricsAiTranslation) },
                 onNavigateToLyricsRomanization = { navigator.navigate(Screen.LyricsRomanization) },
@@ -1152,11 +1156,21 @@ fun getEntryProvider(
             PrivacySettingsScreen(
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
+                onNavigateToBlockedSongs = { navigator.navigate(Screen.BlockedSongs) },
+                onNavigateToBlockedArtists = { navigator.navigate(Screen.BlockedArtists) },
             )
         }
 
         entry<Screen.HiddenPlaylists>(metadata = navTabMetadata) {
             HiddenPlaylistsSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.BlockedSongs>(metadata = navTabMetadata) {
+            BlockedSongsSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.BlockedArtists>(metadata = navTabMetadata) {
+            BlockedArtistsSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Storage>(metadata = navTabMetadata) {

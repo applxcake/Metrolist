@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -20,6 +22,11 @@ class ArtistViewModel(
     val uiState: StateFlow<ArtistUiState> = _uiState.asStateFlow()
 
     init {
+        scope.launch {
+            BlockedContent.version.drop(1).collect {
+                applyBlockedContentFilter()
+            }
+        }
         loadArtist()
     }
 
@@ -30,11 +37,12 @@ class ArtistViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 val artistPage = GlobalYouTubeRepository.instance.getArtist(artistId)
+                val filteredSections = BlockedContent.filterItemSections(artistPage.sections)
                 _uiState.update { state ->
                     state.copy(
-                        sections = artistPage.sections,
+                        sections = filteredSections,
                         sectionBrowseIds = artistPage.sectionBrowseIds,
-                        artistInfo = artistPage.sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
+                        artistInfo = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
                         isLoading = false
                     )
                 }
@@ -62,6 +70,16 @@ class ArtistViewModel(
             loadArtist()
         } finally {
             onComplete()
+        }
+    }
+
+    private fun applyBlockedContentFilter() {
+        _uiState.update { state ->
+            val sections = BlockedContent.filterItemSections(state.sections)
+            state.copy(
+                sections = sections,
+                artistInfo = sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
+            )
         }
     }
 

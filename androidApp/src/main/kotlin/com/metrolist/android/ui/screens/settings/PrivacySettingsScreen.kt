@@ -13,16 +13,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryPlaylists
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun PrivacySettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToHiddenPlaylists: () -> Unit,
+    onNavigateToBlockedSongs: () -> Unit,
+    onNavigateToBlockedArtists: () -> Unit,
 ) {
     val hiddenPlaylistCount = HiddenLibraryPlaylists.all().size
+    val blockedSongCount = BlockedContent.songs().size
+    val blockedArtistCount = BlockedContent.artists().size
     SettingsSubScreen(
         title = stringResource(R.string.privacy_settings_title),
         onNavigateBack = onNavigateBack,
@@ -69,6 +75,24 @@ fun PrivacySettingsScreen(
                     ),
                 ),
         )
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.privacy_blocklists),
+            items =
+                listOf(
+                    NavigationSettingsItem(
+                        title = stringResource(R.string.blocked_songs),
+                        description = stringResource(R.string.blocked_songs_desc),
+                        currentValue = stringResource(R.string.blocked_songs_count, blockedSongCount),
+                        onClick = onNavigateToBlockedSongs,
+                    ),
+                    NavigationSettingsItem(
+                        title = stringResource(R.string.blocked_artists),
+                        description = stringResource(R.string.blocked_artists_desc),
+                        currentValue = stringResource(R.string.blocked_artists_count, blockedArtistCount),
+                        onClick = onNavigateToBlockedArtists,
+                    ),
+                ),
+        )
     }
 }
 
@@ -104,6 +128,94 @@ fun HiddenPlaylistsSettingsScreen(onNavigateBack: () -> Unit) {
                         },
                         onClick = {
                             HiddenLibraryPlaylists.restore(playlist.id)
+                            version++
+                        },
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun BlockedSongsSettingsScreen(onNavigateBack: () -> Unit) {
+    var version by remember { mutableStateOf(0) }
+    val songs = remember(version, Settings.shared.blockedSongsJson, Settings.shared.blockedSongIds, Settings.shared.dislikedSongIds) {
+        BlockedContent.songs()
+    }
+
+    SettingsSubScreen(
+        title = stringResource(R.string.blocked_songs),
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.blocked_songs),
+            items = if (songs.isEmpty()) {
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.blocked_songs_empty),
+                        description = stringResource(R.string.blocked_songs_empty_desc),
+                        enabled = false,
+                    ),
+                )
+            } else {
+                songs.map { song ->
+                    SettingsSubScreenItem(
+                        title = song.title,
+                        description = song.artistNames.joinToString(", ").ifBlank { song.id },
+                        trailingContent = {
+                            Icon(
+                                imageVector = MetrolistIcons.Filled.Remove,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            if (!SongLikeState.removeDislike(song.id)) {
+                                BlockedContent.unblockSong(song.id)
+                            }
+                            version++
+                        },
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun BlockedArtistsSettingsScreen(onNavigateBack: () -> Unit) {
+    var version by remember { mutableStateOf(0) }
+    val artists = remember(version, Settings.shared.blockedArtistsJson, Settings.shared.blockedArtistIds) {
+        BlockedContent.artists()
+    }
+
+    SettingsSubScreen(
+        title = stringResource(R.string.blocked_artists),
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.blocked_artists),
+            items = if (artists.isEmpty()) {
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.blocked_artists_empty),
+                        description = stringResource(R.string.blocked_artists_empty_desc),
+                        enabled = false,
+                    ),
+                )
+            } else {
+                artists.map { artist ->
+                    SettingsSubScreenItem(
+                        title = artist.name,
+                        description = artist.id,
+                        trailingContent = {
+                            Icon(
+                                imageVector = MetrolistIcons.Filled.Remove,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            BlockedContent.unblockArtist(artist.id)
                             version++
                         },
                     )

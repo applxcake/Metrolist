@@ -55,6 +55,8 @@ internal enum class SettingsSearchDestination {
     LyricsRomanization,
     Privacy,
     HiddenPlaylists,
+    BlockedSongs,
+    BlockedArtists,
     Storage,
     BackupRestore,
     Updates,
@@ -176,6 +178,8 @@ private val SettingsSearchPageEntryIds = setOf(
     "lyrics-ai",
     "lyrics-romanization",
     "privacy-hidden-playlists",
+    "privacy-blocked-songs",
+    "privacy-blocked-artists",
     "integration-discord",
     "integration-lastfm",
     "integration-listen-together",
@@ -512,7 +516,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(entry("root-player", playerAudio, SettingsSearchDestination.PlayerAudio, settings, playbackSection, stringResource(R.string.settings_player_audio_description), keywords = "audio crossfade queue playback", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
         add(entry("root-content", content, SettingsSearchDestination.ContentFilters, settings, playbackSection, stringResource(R.string.settings_content_description), keywords = "language feed discovery filters artist display", icon = MetrolistIcons.Outlined.Language, toneName = "rose"))
         add(entry("root-lyrics", lyrics, SettingsSearchDestination.Lyrics, settings, playbackSection, stringResource(R.string.settings_lyrics_description), keywords = "lyrics translation romanization source providers", icon = MetrolistIcons.Outlined.Lyrics, toneName = "rose"))
-        add(entry("root-privacy", privacy, SettingsSearchDestination.Privacy, settings, privacySection, stringResource(R.string.settings_privacy_description), keywords = "history screenshots hidden playlists", icon = MetrolistIcons.Outlined.Security, toneName = "cyan"))
+        add(entry("root-privacy", privacy, SettingsSearchDestination.Privacy, settings, privacySection, stringResource(R.string.settings_privacy_description), keywords = "history screenshots hidden playlists disliked songs blocked artists", icon = MetrolistIcons.Outlined.Security, toneName = "cyan"))
         add(entry("root-storage", storage, SettingsSearchDestination.Storage, settings, storageSection, stringResource(R.string.settings_storage_description), keywords = "cache downloads data", icon = MetrolistIcons.Outlined.Storage, toneName = "gold"))
         add(entry("root-backup", stringResource(R.string.settings_backup_restore_title), SettingsSearchDestination.BackupRestore, settings, storageSection, stringResource(R.string.settings_backup_restore_description), keywords = "backup restore import export", icon = MetrolistIcons.Outlined.SettingsBackupRestore, toneName = "gold"))
         add(entry("root-integrations", integrations, SettingsSearchDestination.Integrations, settings, appSection, "Discord, Last.fm, Listen Together", keywords = "scrobble rich presence room friends", icon = MetrolistIcons.Outlined.PeopleOutline, toneName = "blue"))
@@ -624,6 +628,8 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(entry("privacy-pause-search", stringResource(R.string.pause_search_history), SettingsSearchDestination.Privacy, privacy, stringResource(R.string.privacy_history), keywords = "search history", icon = MetrolistIcons.Outlined.Security, toneName = "cyan"))
         add(entry("privacy-block-screenshots", stringResource(R.string.block_screenshots), SettingsSearchDestination.Privacy, privacy, stringResource(R.string.privacy_history), stringResource(R.string.block_screenshots_desc), keywords = "screen recording recents secure", icon = MetrolistIcons.Outlined.Security, toneName = "cyan"))
         add(entry("privacy-hidden-playlists", stringResource(R.string.hidden_playlists), SettingsSearchDestination.HiddenPlaylists, privacy, stringResource(R.string.privacy_history), stringResource(R.string.hidden_playlists_desc), keywords = "restore library hide playlists", icon = MetrolistIcons.Outlined.Security, toneName = "cyan"))
+        add(entry("privacy-blocked-songs", stringResource(R.string.blocked_songs), SettingsSearchDestination.BlockedSongs, privacy, stringResource(R.string.privacy_blocklists), stringResource(R.string.blocked_songs_desc), keywords = "disliked songs block recommendations queue stats", icon = MetrolistIcons.Outlined.Security, toneName = "cyan"))
+        add(entry("privacy-blocked-artists", stringResource(R.string.blocked_artists), SettingsSearchDestination.BlockedArtists, privacy, stringResource(R.string.privacy_blocklists), stringResource(R.string.blocked_artists_desc), keywords = "blocked artists recommendations queue stats", icon = MetrolistIcons.Outlined.Security, toneName = "cyan"))
 
         add(entry("storage-downloads", stringResource(R.string.downloads), SettingsSearchDestination.Storage, storage, stringResource(R.string.downloads), keywords = "offline downloaded songs", icon = MetrolistIcons.Outlined.Storage, toneName = "gold"))
         add(entry("storage-downloaded-songs", stringResource(R.string.downloaded_songs), SettingsSearchDestination.Storage, storage, stringResource(R.string.downloads), keywords = "manual downloads directory", icon = MetrolistIcons.Outlined.Storage, toneName = "gold"))

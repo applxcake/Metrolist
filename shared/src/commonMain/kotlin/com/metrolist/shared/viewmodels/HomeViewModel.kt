@@ -12,6 +12,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.getCurrentTimeMillis
@@ -22,6 +23,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -74,6 +77,12 @@ class HomeViewModel(
     private val json = Json { ignoreUnknownKeys = true }
 
     init {
+        scope.launch {
+            BlockedContent.version.drop(1).collect {
+                applyBlockedContentFilters()
+            }
+        }
+
         val restoredState = loadLastHomePage()
         if (restoredState != null) {
             _uiState.value = restoredState.copy(isLoading = false, isRefreshing = true, isLoadingMore = false, error = null)
@@ -84,6 +93,12 @@ class HomeViewModel(
         } else {
             loadHomeData()
         }
+    }
+
+    private fun applyBlockedContentFilters() {
+        cachedAllContent = cachedAllContent?.withoutBlockedContent()
+        _uiState.update { state -> state.withoutBlockedContent() }
+        saveLastHomePage(_uiState.value)
     }
 
     private fun loadHomeData(
@@ -127,23 +142,23 @@ class HomeViewModel(
                 val homePageData = homePageDataDeferred.await()
                 val userPlaylists = userPlaylistsDeferred.await()
                 val accountInfo = accountInfoDeferred.await()
-                val localQuickPicks = quickPicksDeferred.await()
-                val localForgottenFavorites = forgottenFavoritesDeferred.await()
-                val localKeepListening = keepListeningDeferred.await()
+                val localQuickPicks = BlockedContent.filterSongs(quickPicksDeferred.await().map { it.toSongItem() })
+                val localForgottenFavorites = BlockedContent.filterSongs(forgottenFavoritesDeferred.await().map { it.toSongItem() })
+                val localKeepListening = BlockedContent.filterSongs(keepListeningDeferred.await().map { it.toSongItem() })
                 val localSpeedDial = speedDialDeferred.await()
 
                 // Map sections to specific categories based on browseId (reliable across locales)
-                val sections = homePageData.sections
+                val sections = BlockedContent.filterSections(homePageData.sections)
 
                 // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                 val apiQuickPicks = findSectionSongs(sections, listOf("Quick picks", "quickpick", "for you", "made for you"))
                 val apiKeepListening = findSectionSongs(sections, listOf("Listen again", "listen again", "Recently played"))
                 val apiForgottenFavorites = findSectionSongs(sections, listOf("Forgotten favorites", "favorites"))
 
-                val quickPicks = apiQuickPicks.takeIf { it.isNotEmpty() } ?: localQuickPicks.map { it.toSongItem() }
-                val keepListening = apiKeepListening.takeIf { it.isNotEmpty() } ?: localKeepListening.map { it.toSongItem() }
+                val quickPicks = apiQuickPicks.takeIf { it.isNotEmpty() } ?: localQuickPicks
+                val keepListening = apiKeepListening.takeIf { it.isNotEmpty() } ?: localKeepListening
                 val forgottenFavorites =
-                    apiForgottenFavorites.takeIf { it.isNotEmpty() } ?: localForgottenFavorites.map { it.toSongItem() }
+                    apiForgottenFavorites.takeIf { it.isNotEmpty() } ?: localForgottenFavorites
 
                 // Fallback: collect ALL songs from ALL API sections as a last resort for speed dial
                 val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
@@ -153,8 +168,8 @@ class HomeViewModel(
                 val speedDialItems =
                     buildSpeedDialItems(
                         pinned = localSpeedDial,
-                        keepListening = localKeepListening.map { it.toSongItem() },
-                        quickPicks = localQuickPicks.map { it.toSongItem() },
+                        keepListening = localKeepListening,
+                        quickPicks = localQuickPicks,
                         apiQuickPicks = apiQuickPicks,
                         allApiSongs = allApiSongs,
                         allApiItems = allApiItems,
@@ -231,23 +246,24 @@ class HomeViewModel(
                 val (newSections, nextContinuation) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
 
                 _uiState.update { state ->
-                    val allSections = state.sections + newSections
+                    val filteredNewSections = BlockedContent.filterSections(newSections)
+                    val allSections = state.sections + filteredNewSections
                     state.copy(
-                        data = (state.data ?: emptyList()) + newSections,
+                        data = (state.data ?: emptyList()) + filteredNewSections,
                         isLoadingMore = false,
                         continuation = nextContinuation,
                         sections = allSections.filter { !isSectionCategorizedByBrowseId(it) },
                         // Also check if any new sections match our sticky categories
-                        similarRecommendations = state.similarRecommendations + findSimilarRecommendations(newSections),
+                        similarRecommendations = state.similarRecommendations + findSimilarRecommendations(filteredNewSections),
                         communityPlaylist =
                             state.communityPlaylist +
-                                findSectionsByBrowseId(newSections, "FEmusic_community")
+                                findSectionsByBrowseId(filteredNewSections, "FEmusic_community")
                                     .flatMap { it.items.filterIsInstance<PlaylistItem>() },
                         trending =
                             state.trending +
-                                findSectionsByBrowseId(newSections, "FEmusic_charts")
+                                findSectionsByBrowseId(filteredNewSections, "FEmusic_charts")
                                     .flatMap { it.items.filterIsInstance<SongItem>() },
-                        moodsAndGenres = state.moodsAndGenres + findMoodsAndGenresByBrowseId(newSections),
+                        moodsAndGenres = state.moodsAndGenres + findMoodsAndGenresByBrowseId(filteredNewSections),
                     )
                 }
             } catch (e: Exception) {
@@ -396,18 +412,22 @@ class HomeViewModel(
             _uiState.update { it.copy(isContentLoading = true, error = null, isLoadingMore = false) }
             try {
                 val homePageData = GlobalYouTubeRepository.instance.getHomePageData(params)
-                val sections = homePageData.sections
+                val sections = BlockedContent.filterSections(homePageData.sections)
 
                 // Fetch local data for personalized sections
-                val localQuickPicks = database.dao().quickPicks().first()
-                val localForgottenFavorites = database.dao().forgottenFavorites().first()
+                val localQuickPicks = BlockedContent.filterSongs(database.dao().quickPicks().first().map { it.toSongItem() })
+                val localForgottenFavorites =
+                    BlockedContent.filterSongs(database.dao().forgottenFavorites().first().map { it.toSongItem() })
                 val localKeepListening =
-                    database
-                        .dao()
-                        .mostPlayedSongs(
-                            fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
-                            limit = 20,
-                        ).first()
+                    BlockedContent.filterSongs(
+                        database
+                            .dao()
+                            .mostPlayedSongs(
+                                fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
+                                limit = 20,
+                            ).first()
+                            .map { it.toSongItem() },
+                    )
                 val localSpeedDial = database.speedDialDao().getAll().first()
 
                 // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
@@ -415,10 +435,10 @@ class HomeViewModel(
                 val apiKeepListening = findSectionSongs(sections, listOf("Listen again", "listen again", "Recently played"))
                 val apiForgottenFavorites = findSectionSongs(sections, listOf("Forgotten favorites", "favorites"))
 
-                val quickPicks = apiQuickPicks.takeIf { it.isNotEmpty() } ?: localQuickPicks.map { it.toSongItem() }
-                val keepListening = apiKeepListening.takeIf { it.isNotEmpty() } ?: localKeepListening.map { it.toSongItem() }
+                val quickPicks = apiQuickPicks.takeIf { it.isNotEmpty() } ?: localQuickPicks
+                val keepListening = apiKeepListening.takeIf { it.isNotEmpty() } ?: localKeepListening
                 val forgottenFavorites =
-                    apiForgottenFavorites.takeIf { it.isNotEmpty() } ?: localForgottenFavorites.map { it.toSongItem() }
+                    apiForgottenFavorites.takeIf { it.isNotEmpty() } ?: localForgottenFavorites
 
                 // Fallback: collect ALL songs from ALL API sections as a last resort for speed dial
                 val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
@@ -428,8 +448,8 @@ class HomeViewModel(
                 val speedDialItems =
                     buildSpeedDialItems(
                         pinned = localSpeedDial,
-                        keepListening = localKeepListening.map { it.toSongItem() },
-                        quickPicks = localQuickPicks.map { it.toSongItem() },
+                        keepListening = localKeepListening,
+                        quickPicks = localQuickPicks,
                         apiQuickPicks = apiQuickPicks,
                         allApiSongs = allApiSongs,
                         allApiItems = allApiItems,
@@ -481,11 +501,31 @@ class HomeViewModel(
         val saved = Settings.shared.lastHomePageJson
         if (saved.isBlank()) return null
         return try {
-            json.decodeFromString<HomeUiState>(saved)
+            json.decodeFromString<HomeUiState>(saved).withoutBlockedContent()
         } catch (_: Exception) {
             null
         }
     }
+
+    private fun HomeUiState.withoutBlockedContent(): HomeUiState =
+        copy(
+            data = data?.let(BlockedContent::filterSections),
+            trending = BlockedContent.filterSongs(trending),
+            quickPicks = BlockedContent.filterSongs(quickPicks),
+            speedDialItems = BlockedContent.filterItems(speedDialItems),
+            newReleases = BlockedContent.filterItems(newReleases).filterIsInstance<AlbumItem>(),
+            keepListening = BlockedContent.filterSongs(keepListening),
+            forgottenFavorites = BlockedContent.filterSongs(forgottenFavorites),
+            similarRecommendations = similarRecommendations.mapNotNull { recommendation ->
+                val items = BlockedContent.filterItems(recommendation.items)
+                if (BlockedContent.isBlocked(recommendation.artist) || items.isEmpty()) {
+                    null
+                } else {
+                    recommendation.copy(items = items)
+                }
+            },
+            sections = BlockedContent.filterSections(sections),
+        )
 
     private fun saveLastHomePage(state: HomeUiState) {
         if (state.hasNoHomeContent()) return
@@ -513,7 +553,7 @@ class HomeViewModel(
         allApiItems: List<YTItem> = emptyList(),
     ): List<YTItem> {
         val targetSize = 27
-        val filled = pinned.map { it.toYTItem() }.toMutableList()
+        val filled = pinned.map { it.toYTItem() }.filterNot(BlockedContent::isBlocked).toMutableList()
 
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size

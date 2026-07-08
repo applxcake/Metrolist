@@ -6,11 +6,13 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.api.YouTubeHistoryEntry
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.model.SongItem
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
+import java.sql.PreparedStatement
 
 data class HistoryEntry(
     val id: Long,
@@ -48,6 +50,11 @@ data class AlbumStat(
 )
 
 object HistoryRepository {
+    private data class SqlFilter(
+        val sql: String,
+        val args: List<Any?> = emptyList(),
+    )
+
     private val dbFile: File by lazy {
         val oldDir = File(System.getProperty("user.home"), ".metrolist")
         val oldFile = File(oldDir, "history.db")
@@ -124,6 +131,39 @@ object HistoryRepository {
         }
     }
 
+    private fun visibleHistoryFilter(): SqlFilter {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<Any?>()
+
+        val songIds = BlockedContent.songIds().toList()
+        if (songIds.isNotEmpty()) {
+            clauses += "song_id NOT IN (${List(songIds.size) { "?" }.joinToString(",")})"
+            args.addAll(songIds)
+        }
+
+        BlockedContent.artists().map { it.name }.filter { it.isNotBlank() }.forEach { artistName ->
+            clauses += "artists NOT LIKE ?"
+            args += "%$artistName%"
+        }
+
+        return SqlFilter(
+            sql = clauses.takeIf { it.isNotEmpty() }?.joinToString(prefix = " AND ", separator = " AND ").orEmpty(),
+            args = args,
+        )
+    }
+
+    private fun PreparedStatement.bindArgs(
+        args: List<Any?>,
+        startIndex: Int = 1,
+    ): Int {
+        var index = startIndex
+        args.forEach { arg ->
+            setObject(index, arg)
+            index++
+        }
+        return index
+    }
+
     fun recordPlay(
         song: SongItem,
         playedAt: Long = System.currentTimeMillis(),
@@ -160,11 +200,13 @@ object HistoryRepository {
 
     fun getRecentHistory(limit: Int = 50): List<HistoryEntry> =
         try {
+            val filter = visibleHistoryFilter()
             connection
                 .prepareStatement(
-                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token FROM play_history ORDER BY played_at DESC LIMIT ?",
+                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token FROM play_history WHERE 1 = 1 ${filter.sql} ORDER BY played_at DESC LIMIT ?",
                 ).use { stmt ->
-                    stmt.setInt(1, limit)
+                    val nextIndex = stmt.bindArgs(filter.args)
+                    stmt.setInt(nextIndex, limit)
                     val rs = stmt.executeQuery()
                     buildList {
                         while (rs.next()) {
@@ -195,13 +237,14 @@ object HistoryRepository {
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryStat> =
         try {
+            val filter = visibleHistoryFilter()
             connection
                 .prepareStatement(
                     """
                     SELECT song_id, title, artists, album, thumbnail_url,
                            COUNT(*) AS play_count, MAX(played_at) AS last_played
                     FROM play_history
-                    WHERE played_at >= ? AND played_at <= ?
+                    WHERE played_at >= ? AND played_at <= ? ${filter.sql}
                     GROUP BY song_id
                     ORDER BY play_count DESC, last_played DESC
                     LIMIT ?
@@ -209,7 +252,8 @@ object HistoryRepository {
                 ).use { stmt ->
                     stmt.setLong(1, sinceMs)
                     stmt.setLong(2, untilMs)
-                    stmt.setInt(3, limit)
+                    val nextIndex = stmt.bindArgs(filter.args, 3)
+                    stmt.setInt(nextIndex, limit)
                     val rs = stmt.executeQuery()
                     buildList {
                         while (rs.next()) {
@@ -237,13 +281,15 @@ object HistoryRepository {
         untilMs: Long = Long.MAX_VALUE,
     ): List<ArtistStat> =
         try {
+            val filter = visibleHistoryFilter()
             val rows =
                 connection
                     .prepareStatement(
-                        "SELECT artists FROM play_history WHERE played_at >= ? AND played_at <= ? ORDER BY played_at DESC LIMIT 2000",
+                        "SELECT artists FROM play_history WHERE played_at >= ? AND played_at <= ? ${filter.sql} ORDER BY played_at DESC LIMIT 2000",
                     ).use { stmt ->
                         stmt.setLong(1, sinceMs)
                         stmt.setLong(2, untilMs)
+                        stmt.bindArgs(filter.args, 3)
                         val rs = stmt.executeQuery()
                         buildList { while (rs.next()) add(rs.getString("artists")) }
                     }
@@ -265,13 +311,15 @@ object HistoryRepository {
         limit: Int = 2000,
     ): List<HistoryEntry> =
         try {
+            val filter = visibleHistoryFilter()
             connection
                 .prepareStatement(
-                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token FROM play_history WHERE played_at >= ? AND played_at <= ? ORDER BY played_at DESC LIMIT ?",
+                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token FROM play_history WHERE played_at >= ? AND played_at <= ? ${filter.sql} ORDER BY played_at DESC LIMIT ?",
                 ).use { stmt ->
                     stmt.setLong(1, sinceMs)
                     stmt.setLong(2, untilMs)
-                    stmt.setInt(3, limit)
+                    val nextIndex = stmt.bindArgs(filter.args, 3)
+                    stmt.setInt(nextIndex, limit)
                     val rs = stmt.executeQuery()
                     buildList {
                         while (rs.next()) {
@@ -314,12 +362,13 @@ object HistoryRepository {
         untilMs: Long = Long.MAX_VALUE,
     ): List<AlbumStat> =
         try {
+            val filter = visibleHistoryFilter()
             connection
                 .prepareStatement(
                     """
                     SELECT album, artists, thumbnail_url, COUNT(*) AS play_count
                     FROM play_history
-                    WHERE played_at >= ? AND played_at <= ? AND album IS NOT NULL AND album != ''
+                    WHERE played_at >= ? AND played_at <= ? ${filter.sql} AND album IS NOT NULL AND album != ''
                     GROUP BY album, artists
                     ORDER BY play_count DESC
                     LIMIT ?
@@ -327,7 +376,8 @@ object HistoryRepository {
                 ).use { stmt ->
                     stmt.setLong(1, sinceMs)
                     stmt.setLong(2, untilMs)
-                    stmt.setInt(3, limit)
+                    val nextIndex = stmt.bindArgs(filter.args, 3)
+                    stmt.setInt(nextIndex, limit)
                     val rs = stmt.executeQuery()
                     buildList {
                         while (rs.next()) {
@@ -500,18 +550,20 @@ object HistoryRepository {
 
     fun getScrobblesPerDay(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<String, Int> =
         try {
+            val filter = visibleHistoryFilter()
             connection
                 .prepareStatement(
                     """
                     SELECT strftime('%Y-%m-%d', played_at / 1000, 'unixepoch', 'localtime') AS day, COUNT(*) AS count
                     FROM play_history
-                    WHERE played_at >= ? AND played_at <= ?
+                    WHERE played_at >= ? AND played_at <= ? ${filter.sql}
                     GROUP BY day
                     ORDER BY day ASC
                     """.trimIndent(),
                 ).use { stmt ->
                     stmt.setLong(1, sinceMs)
                     stmt.setLong(2, untilMs)
+                    stmt.bindArgs(filter.args, 3)
                     val rs = stmt.executeQuery()
                     buildMap {
                         while (rs.next()) {
@@ -525,18 +577,20 @@ object HistoryRepository {
 
     fun getScrobblesPerHour(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<Int, Int> =
         try {
+            val filter = visibleHistoryFilter()
             connection
                 .prepareStatement(
                     """
                     SELECT CAST(strftime('%H', played_at / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour, COUNT(*) AS count
                     FROM play_history
-                    WHERE played_at >= ? AND played_at <= ?
+                    WHERE played_at >= ? AND played_at <= ? ${filter.sql}
                     GROUP BY hour
                     ORDER BY hour ASC
                     """.trimIndent(),
                 ).use { stmt ->
                     stmt.setLong(1, sinceMs)
                     stmt.setLong(2, untilMs)
+                    stmt.bindArgs(filter.args, 3)
                     val rs = stmt.executeQuery()
                     buildMap {
                         while (rs.next()) {

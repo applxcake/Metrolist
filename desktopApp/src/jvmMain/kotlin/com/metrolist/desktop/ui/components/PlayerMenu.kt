@@ -194,25 +194,27 @@ fun PlayerMenuPanel(
                                 }
                             }
 
-                            val isLiked = PlayerState.isLiked(track.id)
+                            val isDisliked = PlayerState.isDisliked(track.id)
                             MenuActionRow(
-                                icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                                title = if (isLiked) "Remove from Library" else "Add to Library",
-                                subtitle = if (isLiked) "Remove from your liked songs" else "Add to your liked songs",
+                                icon = MetrolistIcons.Filled.Remove,
+                                title = if (isDisliked) "Remove dislike" else "Dislike song",
+                                subtitle = if (isDisliked) "Allow this song to be liked again" else "Dislike this song on YouTube Music",
                                 colorScheme = colorScheme,
                             ) {
-                                PlayerState.toggleLike(track)
+                                PlayerState.toggleDislike(track)
                                 onDismiss()
                             }
 
-                            MenuActionRow(
-                                icon = MetrolistIcons.Outlined.Block,
-                                title = "Block song",
-                                subtitle = "Auto-skip this song and dislike it on YouTube Music",
-                                colorScheme = colorScheme,
-                            ) {
-                                PlayerState.blockSong(track)
-                                onDismiss()
+                            track.artists.firstOrNull { it.id != null }?.let { artist ->
+                                MenuActionRow(
+                                    icon = MetrolistIcons.Outlined.Block,
+                                    title = "Block artist",
+                                    subtitle = artist.name,
+                                    colorScheme = colorScheme,
+                                ) {
+                                    PlayerState.blockArtist(artist)
+                                    onDismiss()
+                                }
                             }
                         }
                     }

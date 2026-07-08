@@ -216,7 +216,12 @@ class ExoMusicPlayer {
                                     if (cause != null &&
                                         (cause.responseCode == 403 || cause.responseCode == 410 || cause.responseCode == 416)
                                     ) {
-                                        currentResource?.let { resource ->
+                                        val mediaId = exoPlayer?.currentMediaItem?.mediaId
+                                        val activeResource =
+                                            mediaId?.let { resourcesByVideoId[it] }
+                                                ?: currentResource?.takeIf { it.videoId == mediaId }
+                                                ?: currentResource
+                                        activeResource?.let { resource ->
                                             if (cause.responseCode == 416 && resource.requireBoundedRange) {
                                                 val recoveryKey = "${resource.videoId}:${resource.profileId}:${_currentPosition.value}"
                                                 if (lastRangeRecoveryKey != recoveryKey) {
@@ -579,6 +584,7 @@ class ExoMusicPlayer {
             exoPlayer?.removeMediaItem(index)
             mutableSongs.removeAt(index)
             _songQueue.value = mutableSongs
+            syncCurrentSongFromPlayer()
         }
     }
 
@@ -592,7 +598,17 @@ class ExoMusicPlayer {
             val item = mutableSongs.removeAt(fromIndex)
             mutableSongs.add(toIndex, item)
             _songQueue.value = mutableSongs
+            syncCurrentSongFromPlayer()
         }
+    }
+
+    private fun syncCurrentSongFromPlayer() {
+        val index = currentMediaItemIndex
+        val mediaId = exoPlayer?.currentMediaItem?.mediaId
+        currentResource =
+            mediaId?.let { resourcesByVideoId[it] }
+                ?: currentResource?.takeIf { it.videoId == mediaId }
+        _currentSong.value = _songQueue.value.getOrNull(index)
     }
 
     val exoPlayerInstance: ExoPlayer?

@@ -594,6 +594,17 @@
     <string name="sync_history_to_youtube">Sync history to YouTube</string>
     <string name="sync_history_to_youtube_desc">Send played songs to your YouTube Music history</string>
     <string name="history_duration_desc">Minimum playback time before saving to history</string>
+    <string name="privacy_blocklists">Blocklists</string>
+    <string name="blocked_songs">Disliked songs</string>
+    <string name="blocked_songs_desc">Songs skipped and hidden from queues, recommendations, and stats</string>
+    <string name="blocked_artists">Blocked artists</string>
+    <string name="blocked_artists_desc">Artists blocked from queues, recommendations, and stats</string>
+    <string name="blocked_songs_empty">No disliked songs</string>
+    <string name="blocked_songs_empty_desc">Dislike a song from the player menu to keep it out of playback and recommendations.</string>
+    <string name="blocked_artists_empty">No blocked artists</string>
+    <string name="blocked_artists_empty_desc">Block an artist from the player menu to keep them out of playback and recommendations.</string>
+    <string name="blocked_songs_count">%d songs disliked</string>
+    <string name="blocked_artists_count">%d artists blocked</string>
 
     <!-- Settings: Android Auto -->
     <string name="android_auto_title">Android Auto</string>

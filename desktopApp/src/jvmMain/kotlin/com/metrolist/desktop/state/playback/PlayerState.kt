@@ -6,6 +6,7 @@
 package com.metrolist.desktop.state
 
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.BlockedContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,13 +19,14 @@ import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.state.GlobalInnerTube
-import com.metrolist.shared.api.innertube.models.YouTubeClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -221,7 +223,7 @@ object PlayerState {
                 if (song?.id != lastBlockedAutoSkipSongId) {
                     lastBlockedAutoSkipSongId = null
                 }
-                if (song != null && isSongBlocked(song.id)) {
+                if (song != null && isSongBlocked(song)) {
                     autoSkipBlockedSong(song.id)
                     return@collectLatest
                 }
@@ -405,11 +407,19 @@ object PlayerState {
         startIndex: Int = 0,
         resetRecommendations: Boolean = true,
     ) {
+        val startSongId = songs.getOrNull(startIndex)?.id
+        val filteredSongs = BlockedContent.filterSongs(songs)
+        if (filteredSongs.isEmpty()) return
+        val adjustedStartIndex =
+            startSongId
+                ?.let { id -> filteredSongs.indexOfFirst { it.id == id }.takeIf { it >= 0 } }
+                ?: startIndex.coerceIn(0, filteredSongs.lastIndex)
+
         if (resetRecommendations) {
             resetRecommendationTracking()
         }
-        queue.setQueue(songs, startIndex)
-        rebuildQueuedSongIds(songs)
+        queue.setQueue(filteredSongs, adjustedStartIndex)
+        rebuildQueuedSongIds(filteredSongs)
     }
     private fun loadLikedSongs(): List<SongItem> {
         /* TODO: use room for this */
@@ -446,6 +456,23 @@ object PlayerState {
     }
 
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
+
+    fun isDisliked(songId: String): Boolean = SongLikeState.isDisliked(songId)
+
+    fun toggleDislike(song: SongItem) {
+        val disliked = SongLikeState.toggleDislike(song)
+        if (disliked) {
+            likedSongs = likedSongs.filterNot { it.id == song.id }
+            saveLikedSongs()
+            relatedSongs = relatedSongs.filterNot { it.id == song.id }
+            queue.removeSongs(setOf(song.id), keepCurrent = true)
+            queuedSongIds.remove(song.id)
+            rebuildQueuedSongIds()
+            if (currentTrack?.id == song.id) {
+                autoSkipBlockedSong(song.id)
+            }
+        }
+    }
 
     // Sleep timer
     var sleepTimerEnabled by mutableStateOf(false)
@@ -587,33 +614,42 @@ object PlayerState {
         list: List<SongItem>? = null,
     ) {
         scope.launch {
+            val playableTrack: SongItem
             // Set up queue if list is provided (like Android app)
             if (!list.isNullOrEmpty()) {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                 replaceQueue(list, startIndex)
+                playableTrack = queue.currentItem()
+                    ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
+                    ?: return@launch
                 println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex")
             } else if (list == null) {
+                if (isSongBlocked(track)) return@launch
                 // Playing a single song - set up a queue with just that song
                 replaceQueue(listOf(track), 0)
+                playableTrack = queue.currentItem()?.takeIf { !isSongBlocked(it) } ?: return@launch
                 println("[PlayerState] Set up single-song queue for: ${track.title}")
+            } else {
+                if (isSongBlocked(track)) return@launch
+                playableTrack = track
             }
 
-            val localPath = DownloadManager.getLocalAudioPath(track.id)
-            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
+            val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
+            val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
             if (localPath != null) {
-                player.play(track, localPath)
-                println("[PlayerState] Started playing local file: ${track.title}")
+                player.play(playableTrack, localPath)
+                println("[PlayerState] Started playing local file: ${playableTrack.title}")
             } else if (cachedPath != null) {
-                player.play(track, cachedPath)
-                println("[PlayerState] Started playing cached file: ${track.title}")
+                player.play(playableTrack, cachedPath)
+                println("[PlayerState] Started playing cached file: ${playableTrack.title}")
             } else {
-                val resource = fetchPlaybackResource(track)
+                val resource = fetchPlaybackResource(playableTrack)
                 if (resource != null) {
-                    player.play(track, resource)
-                    println("[PlayerState] Started playing: ${track.title}")
+                    player.play(playableTrack, resource)
+                    println("[PlayerState] Started playing: ${playableTrack.title}")
 
                     if (Settings.shared.songCacheEnabled) {
-                        SongCacheManager.cacheSong(track)
+                        SongCacheManager.cacheSong(playableTrack)
                     }
                 }
             }
@@ -630,6 +666,7 @@ object PlayerState {
         list: List<SongItem>? = null,
     ) {
         withContext(Dispatchers.IO) {
+            val playableTrack: SongItem
             // Set up queue if list is provided (like Android app)
             if (!list.isNullOrEmpty()) {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
@@ -637,35 +674,43 @@ object PlayerState {
                     replaceQueue(list, startIndex)
                     println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
                 }
+                playableTrack = queue.currentItem()
+                    ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
+                    ?: return@withContext
             } else if (list == null) {
+                if (isSongBlocked(track)) return@withContext
                 // Playing a single song - set up a queue with just that song
                 withContext(Dispatchers.Main) {
                     replaceQueue(listOf(track), 0)
                     println("[PlayerState] Set up single-song queue for: ${track.title} (suspend)")
                 }
+                playableTrack = queue.currentItem()?.takeIf { !isSongBlocked(it) } ?: return@withContext
+            } else {
+                if (isSongBlocked(track)) return@withContext
+                playableTrack = track
             }
 
-            val localPath = DownloadManager.getLocalAudioPath(track.id)
-            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
+            val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
+            val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
             if (localPath != null) {
                 withContext(Dispatchers.Main) {
-                    player.play(track, localPath)
-                    println("[PlayerState] Started playing local file: ${track.title} (suspend)")
+                    player.play(playableTrack, localPath)
+                    println("[PlayerState] Started playing local file: ${playableTrack.title} (suspend)")
                 }
             } else if (cachedPath != null) {
                 withContext(Dispatchers.Main) {
-                    player.play(track, cachedPath)
-                    println("[PlayerState] Started playing cached file: ${track.title} (suspend)")
+                    player.play(playableTrack, cachedPath)
+                    println("[PlayerState] Started playing cached file: ${playableTrack.title} (suspend)")
                 }
             } else {
-                val resource = fetchPlaybackResource(track)
+                val resource = fetchPlaybackResource(playableTrack)
                 if (resource != null) {
                     withContext(Dispatchers.Main) {
-                        player.play(track, resource)
-                        println("[PlayerState] Started playing: ${track.title} (suspend)")
+                        player.play(playableTrack, resource)
+                        println("[PlayerState] Started playing: ${playableTrack.title} (suspend)")
 
                         if (Settings.shared.songCacheEnabled) {
-                            SongCacheManager.cacheSong(track)
+                            SongCacheManager.cacheSong(playableTrack)
                         }
                     }
                 }
@@ -673,7 +718,7 @@ object PlayerState {
 
             // Wait for the player to actually report the track as current
             var waited = 0L
-            while (currentTrack?.id != track.id && waited < 5000L) {
+            while (currentTrack?.id != playableTrack.id && waited < 5000L) {
                 delay(50)
                 waited += 50
             }
@@ -785,7 +830,7 @@ object PlayerState {
                     radioSongs
                         .asSequence()
                         .filter { it.id.isNotBlank() }
-                        .filterNot { isSongQueued(it.id) }
+                        .filterNot { isSongQueued(it.id) || isSongBlocked(it) }
                         .distinctBy { it.id }
                         .take(candidateLimit)
                         .toList()
@@ -851,34 +896,30 @@ object PlayerState {
         // Guests in Listen Together cannot modify queue
         if (isListenTogetherGuest()) return
 
-        queue.addToQueue(songs)
+        val filteredSongs = BlockedContent.filterSongs(songs)
+        if (filteredSongs.isEmpty()) return
+
+        queue.addToQueue(filteredSongs)
         rebuildQueuedSongIds()
     }
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
 
-    fun setSongBlocked(
-        song: SongItem,
-        blocked: Boolean,
-    ) {
-        if (song.id.isBlank()) return
-
-        Settings.shared.setSongBlocked(song.id, blocked)
-
-        if (blocked) {
-            scope.launch(Dispatchers.IO) {
-                GlobalInnerTube.instance.dislikeVideo(YouTubeClient.WEB_REMIX, song.id)
-            }
-
-            if (currentTrack?.id == song.id) {
-                autoSkipBlockedSong(song.id)
-            }
+    fun blockArtist(artist: ArtistTiny) {
+        val artistId = artist.id ?: return
+        BlockedContent.blockArtist(artist)
+        relatedSongs = relatedSongs.filterNot { song -> song.artists.any { it.id == artistId } }
+        queue.removeSongs(
+            queue.items.value
+                .filter { song -> song.artists.any { it.id == artistId } }
+                .mapTo(mutableSetOf()) { it.id },
+            keepCurrent = true,
+        )
+        rebuildQueuedSongIds()
+        currentTrack?.takeIf { song -> song.artists.any { it.id == artistId } }?.let { song ->
+            autoSkipBlockedSong(song.id)
         }
     }
-
-    fun blockSong(song: SongItem) = setSongBlocked(song, true)
-
-    fun unblockSong(song: SongItem) = setSongBlocked(song, false)
 
     fun startSleepTimer(
         minutes: Int,
@@ -939,7 +980,7 @@ object PlayerState {
         lastRelatedFetchId = videoId
         scope.launch {
             try {
-                val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
+                val songs = BlockedContent.filterSongs(GlobalYouTubeRepository.instance.startRadio(videoId))
                 relatedSongs = songs.drop(1).take(25) // skip current song itself
             } catch (_: Exception) {
                 relatedSongs = emptyList()
@@ -953,7 +994,10 @@ object PlayerState {
         // Guests in Listen Together cannot modify queue
         if (isListenTogetherGuest()) return
 
-        queue.playNext(songs)
+        val filteredSongs = BlockedContent.filterSongs(songs)
+        if (filteredSongs.isEmpty()) return
+
+        queue.playNext(filteredSongs)
         rebuildQueuedSongIds()
     }
 
@@ -976,6 +1020,7 @@ object PlayerState {
                 newLikedSongs.removeAll { it.id == song.id }
             } else {
                 newLikedSongs.add(song)
+                SongLikeState.removeDislike(song.id, sync = false)
             }
             likedSongs = newLikedSongs
 
@@ -1097,14 +1142,19 @@ object PlayerState {
     }
 
     private fun isSongBlocked(songId: String): Boolean =
-        songId.isNotBlank() && Settings.shared.isSongBlocked(songId)
+        BlockedContent.isSongBlocked(songId)
+
+    private fun isSongBlocked(song: SongItem): Boolean = BlockedContent.isBlocked(song)
 
     private fun autoSkipBlockedSong(songId: String) {
-        if (!isSongBlocked(songId)) return
+        val currentIsBlocked = currentTrack?.id == songId && currentTrack?.let(::isSongBlocked) == true
+        if (!currentIsBlocked && !isSongBlocked(songId)) return
         if (lastBlockedAutoSkipSongId == songId) return
         lastBlockedAutoSkipSongId = songId
 
         scope.launch {
+            queue.removeSongs(setOf(songId), keepCurrent = false)
+            rebuildQueuedSongIds()
             skipNext(fromEOF = true)
         }
     }

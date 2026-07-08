@@ -9,6 +9,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -77,7 +78,37 @@ class PlayHistoryRepository(
 ) {
     private fun db(): SupportSQLiteDatabase = database.openHelper.writableDatabase
 
+    private data class SqlFilter(
+        val sql: String,
+        val args: List<Any?> = emptyList(),
+    )
+
+    private fun visibleHistoryFilter(songColumn: String = "e.songId"): SqlFilter {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<Any?>()
+
+        val songIds = BlockedContent.songIds().toList()
+        if (songIds.isNotEmpty()) {
+            clauses += "$songColumn NOT IN (${placeholders(songIds.size)})"
+            args.addAll(songIds)
+        }
+
+        val artistIds = BlockedContent.artistIds().toList()
+        if (artistIds.isNotEmpty()) {
+            clauses += "NOT EXISTS (SELECT 1 FROM song_artist_map blocked_sam WHERE blocked_sam.songId = $songColumn AND blocked_sam.artistId IN (${placeholders(artistIds.size)}))"
+            args.addAll(artistIds)
+        }
+
+        return SqlFilter(
+            sql = clauses.takeIf { it.isNotEmpty() }?.joinToString(prefix = " AND ", separator = " AND ").orEmpty(),
+            args = args,
+        )
+    }
+
+    private fun placeholders(count: Int): String = List(count) { "?" }.joinToString(",")
+
     suspend fun getRecentHistory(limit: Int = 500): List<HistoryEntry> = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         query(
             """SELECT e.id, e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
@@ -85,8 +116,9 @@ class PlayHistoryRepository(
                e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken
                FROM event e LEFT JOIN song s ON e.songId = s.id
+               WHERE 1 = 1 ${filter.sql}
                ORDER BY e.timestamp DESC LIMIT ?""",
-            arrayOf<Any?>(limit),
+            (filter.args + limit).toTypedArray(),
         ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
     }
 
@@ -95,15 +127,16 @@ class PlayHistoryRepository(
         sinceMs: Long = 0L,
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistorySongStat> = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         query(
             """SELECT e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
                COUNT(*) AS play_count, COALESCE(SUM(e.playTime), 0) AS total_play_time,
                MAX(e.timestamp) AS last_played
                FROM event e LEFT JOIN song s ON e.songId = s.id
-               WHERE e.timestamp >= ? AND e.timestamp <= ?
+               WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
                GROUP BY e.songId ORDER BY play_count DESC, last_played DESC LIMIT ?""",
-            arrayOf<Any?>(sinceMs, untilMs, limit),
+            (listOf<Any?>(sinceMs, untilMs) + filter.args + limit).toTypedArray(),
         ) { c -> buildList { while (c.moveToNext()) add(cursorToSongStat(c)) } }
     }
 
@@ -112,6 +145,7 @@ class PlayHistoryRepository(
         sinceMs: Long = 0L,
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryArtistStat> = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         query(
             """SELECT a.name, COUNT(*) AS play_count, COALESCE(SUM(e.playTime), 0) AS total_play_time,
                COALESCE(NULLIF(MAX(a.thumbnailUrl), ''), MAX(s.thumbnailUrl), '') AS thumbnail_url
@@ -119,9 +153,9 @@ class PlayHistoryRepository(
                JOIN song_artist_map sam ON e.songId = sam.songId
                JOIN artist a ON sam.artistId = a.id
                LEFT JOIN song s ON e.songId = s.id
-               WHERE e.timestamp >= ? AND e.timestamp <= ?
+               WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
                GROUP BY a.id ORDER BY play_count DESC LIMIT ?""",
-            arrayOf<Any?>(sinceMs, untilMs, limit),
+            (listOf<Any?>(sinceMs, untilMs) + filter.args + limit).toTypedArray(),
         ) { c -> buildList { while (c.moveToNext()) add(HistoryArtistStat(c.getString(0), c.getInt(1), c.getLong(2), c.getString(3))) } }
     }
 
@@ -130,6 +164,7 @@ class PlayHistoryRepository(
         sinceMs: Long = 0L,
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryAlbumStat> = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         query(
             """SELECT s.albumName, GROUP_CONCAT(DISTINCT a.name) AS artists,
                COALESCE(s.thumbnailUrl, '') AS thumbnail_url, COUNT(*) AS play_count,
@@ -138,17 +173,18 @@ class PlayHistoryRepository(
                JOIN song s ON e.songId = s.id
                LEFT JOIN song_artist_map sam ON s.id = sam.songId
                LEFT JOIN artist a ON sam.artistId = a.id
-               WHERE e.timestamp >= ? AND e.timestamp <= ? AND s.albumName IS NOT NULL AND s.albumName != ''
+               WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql} AND s.albumName IS NOT NULL AND s.albumName != ''
                GROUP BY s.albumName ORDER BY play_count DESC LIMIT ?""",
-            arrayOf<Any?>(sinceMs, untilMs, limit),
+            (listOf<Any?>(sinceMs, untilMs) + filter.args + limit).toTypedArray(),
         ) { c -> buildList { while (c.moveToNext()) add(cursorToAlbumStat(c)) } }
     }
 
     suspend fun getAccountOverview(): AccountOverview = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         AccountOverview(
             totalSongs = queryInt("SELECT COUNT(*) FROM song WHERE inLibrary IS NOT NULL"),
             totalPlaylists = queryInt("SELECT COUNT(*) FROM playlist WHERE bookmarkedAt IS NOT NULL OR isLocal = 1"),
-            totalPlayTimeMs = queryLong("SELECT COALESCE(SUM(playTime), 0) FROM event"),
+            totalPlayTimeMs = queryLong("SELECT COALESCE(SUM(e.playTime), 0) FROM event e WHERE 1 = 1 ${filter.sql}", filter.args.toTypedArray()) ?: 0L,
         )
     }
 
@@ -164,6 +200,7 @@ class PlayHistoryRepository(
         untilMs: Long = Long.MAX_VALUE,
         limit: Int = 2000,
     ): List<HistoryEntry> = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         query(
             """SELECT e.id, e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
@@ -171,18 +208,19 @@ class PlayHistoryRepository(
                e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken
                FROM event e LEFT JOIN song s ON e.songId = s.id
-               WHERE e.timestamp >= ? AND e.timestamp <= ?
+               WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
                ORDER BY e.timestamp DESC LIMIT ?""",
-            arrayOf<Any?>(sinceMs, untilMs, limit),
+            (listOf<Any?>(sinceMs, untilMs) + filter.args + limit).toTypedArray(),
         ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
     }
 
     suspend fun getScrobblesPerDay(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<String, Int> = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         query(
             """SELECT (e.timestamp / 86400000) AS day, COUNT(*) AS count
-               FROM event e WHERE e.timestamp >= ? AND e.timestamp <= ?
+               FROM event e WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
                GROUP BY day ORDER BY day ASC""",
-            arrayOf<Any?>(sinceMs, untilMs),
+            (listOf<Any?>(sinceMs, untilMs) + filter.args).toTypedArray(),
         ) { c ->
             buildMap {
                 while (c.moveToNext()) {
@@ -196,12 +234,13 @@ class PlayHistoryRepository(
     }
 
     suspend fun getScrobblesPerHour(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<Int, Int> = withContext(Dispatchers.IO) {
+        val filter = visibleHistoryFilter()
         query(
             """SELECT CAST((e.timestamp % 86400000) / 3600000 AS INTEGER) AS hour,
                COUNT(*) AS count
-               FROM event e WHERE e.timestamp >= ? AND e.timestamp <= ?
+               FROM event e WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
                GROUP BY hour ORDER BY hour ASC""",
-            arrayOf<Any?>(sinceMs, untilMs),
+            (listOf<Any?>(sinceMs, untilMs) + filter.args).toTypedArray(),
         ) { c -> buildMap { while (c.moveToNext()) put(c.getInt(0), c.getInt(1)) } }
     }
 

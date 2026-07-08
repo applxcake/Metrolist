@@ -308,12 +308,12 @@ class PlayerConnection(
         service?.addToQueue(song, playNext)
     }
 
-    fun blockSong(songId: String) {
-        service?.blockSong(songId)
+    fun onSongDisliked(songId: String) {
+        service?.onSongDisliked(songId)
     }
 
-    fun unblockSong(songId: String) {
-        service?.unblockSong(songId)
+    fun blockArtist(artistId: String) {
+        service?.blockArtist(artistId)
     }
 
     fun release() {

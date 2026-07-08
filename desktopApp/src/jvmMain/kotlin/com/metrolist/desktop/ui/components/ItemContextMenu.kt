@@ -45,7 +45,7 @@ fun SongContextMenu(
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         val isLiked = PlayerState.isLiked(song.id)
-        val isBlocked = com.metrolist.shared.settings.Settings.shared.isSongBlocked(song.id)
+        val isDisliked = PlayerState.isDisliked(song.id)
 
         val isDownloaded = LibraryState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED
         val isDownloading = LibraryState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING
@@ -71,14 +71,10 @@ fun SongContextMenu(
             onDismiss()
         }
         MenuItem(
-            if (isBlocked) "Unblock song" else "Block song",
-            leadingIcon = MetrolistIcons.Outlined.Block,
+            if (isDisliked) "Remove dislike" else "Dislike song",
+            leadingIcon = MetrolistIcons.Filled.Remove,
         ) {
-            if (isBlocked) {
-                PlayerState.unblockSong(song)
-            } else {
-                PlayerState.blockSong(song)
-            }
+            PlayerState.toggleDislike(song)
             onDismiss()
         }
         if (isDownloading) {

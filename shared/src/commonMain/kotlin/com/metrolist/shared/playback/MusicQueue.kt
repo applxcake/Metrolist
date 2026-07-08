@@ -75,6 +75,24 @@ class MusicQueue {
 
     fun playNext(song: SongItem) = playNext(listOf(song))
 
+    fun removeSongs(
+        songIds: Set<String>,
+        keepCurrent: Boolean = true,
+    ) {
+        if (songIds.isEmpty()) return
+
+        val currentIndex = _currentIndex.value
+        val current = currentItem()
+        val updated = _items.value.filterIndexed { index, song ->
+            song.id !in songIds || (keepCurrent && index == currentIndex)
+        }
+        if (updated.size == _items.value.size) return
+
+        _items.value = updated
+        _currentIndex.value = current?.let { updated.indexOfFirst { song -> song.id == it.id } } ?: -1
+        originalItems = originalItems.filterNot { it.id in songIds }
+    }
+
     fun toggleShuffle() {
         isShuffled = !isShuffled
         if (isShuffled) {

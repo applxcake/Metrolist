@@ -1,0 +1,182 @@
+package com.metrolist.shared.settings
+
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistPageResult
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+object BlockedContent {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val _version = MutableStateFlow(0)
+    val version: StateFlow<Int> = _version.asStateFlow()
+
+    private fun csvSet(value: String): Set<String> =
+        value
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    private fun storedSongs(): List<BlockedSong> =
+        try {
+            json.decodeFromString<List<BlockedSong>>(Settings.shared.blockedSongsJson)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    private fun storedArtists(): List<BlockedArtist> =
+        try {
+            json.decodeFromString<List<BlockedArtist>>(Settings.shared.blockedArtistsJson)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    fun songs(): List<BlockedSong> {
+        val stored = storedSongs()
+        val knownIds = stored.mapTo(mutableSetOf()) { it.id }
+        val legacy = (Settings.shared.getBlockedSongIdSet() + csvSet(Settings.shared.dislikedSongIds))
+            .filterNot { it in knownIds }
+            .map { id -> BlockedSong(id = id, title = id) }
+        return stored + legacy
+    }
+
+    fun artists(): List<BlockedArtist> {
+        val stored = storedArtists()
+        val knownIds = stored.mapTo(mutableSetOf()) { it.id }
+        val legacy = csvSet(Settings.shared.blockedArtistIds)
+            .filterNot { it in knownIds }
+            .map { id -> BlockedArtist(id = id, name = id) }
+        return stored + legacy
+    }
+
+    fun songIds(): Set<String> =
+        Settings.shared.getBlockedSongIdSet() + csvSet(Settings.shared.dislikedSongIds) + storedSongs().map { it.id }
+
+    fun artistIds(): Set<String> = csvSet(Settings.shared.blockedArtistIds) + storedArtists().map { it.id }
+
+    fun isSongBlocked(songId: String?): Boolean = !songId.isNullOrBlank() && songId in songIds()
+
+    fun isArtistBlocked(artistId: String?): Boolean = !artistId.isNullOrBlank() && artistId in artistIds()
+
+    fun isBlocked(song: SongItem): Boolean =
+        isSongBlocked(song.id) || song.artists.any { artist -> isArtistBlocked(artist.id) }
+
+    fun isBlocked(item: YTItem): Boolean =
+        when (item) {
+            is SongItem -> isBlocked(item)
+            is ArtistItem -> isArtistBlocked(item.id)
+            is AlbumItem -> item.artists.any { artist -> isArtistBlocked(artist.id) }
+            else -> false
+        }
+
+    fun filterSongs(songs: List<SongItem>): List<SongItem> = songs.filterNot(::isBlocked)
+
+    fun filterItems(items: List<YTItem>): List<YTItem> = items.filterNot(::isBlocked)
+
+    fun filterItemSections(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> =
+        sections
+            .mapNotNull { (title, items) ->
+                if (title == "header") {
+                    title to items
+                } else {
+                    val filteredItems = filterItems(items)
+                    if (filteredItems.isEmpty()) null else title to filteredItems
+                }
+            }.toMap()
+
+    fun filterSections(sections: List<HomeSection>): List<HomeSection> =
+        sections
+            .mapNotNull { section ->
+                val items = filterItems(section.items)
+                if (items.isEmpty()) null else section.copy(items = items)
+            }
+
+    fun filterAlbumPage(page: AlbumPage): AlbumPage =
+        page.copy(
+            songs = filterSongs(page.songs),
+            otherVersions = filterItems(page.otherVersions).filterIsInstance<AlbumItem>(),
+            artistAlbums = filterItems(page.artistAlbums).filterIsInstance<AlbumItem>(),
+        )
+
+    fun filterArtistPage(page: ArtistPageResult): ArtistPageResult =
+        page.copy(sections = filterItemSections(page.sections))
+
+    fun rememberDislikedSong(song: SongItem) {
+        if (song.id.isBlank()) return
+        val blockedSong = BlockedSong(
+            id = song.id,
+            title = song.title.ifBlank { song.id },
+            artistNames = song.artists.map { it.name }.filter { it.isNotBlank() },
+            thumbnail = song.thumbnail,
+        )
+        saveSongs(listOf(blockedSong) + songs().filterNot { it.id == song.id })
+    }
+
+    fun unblockSong(songId: String) {
+        if (songId.isBlank()) return
+        saveSongs(storedSongs().filterNot { it.id == songId })
+        Settings.shared.setSongBlocked(songId, false)
+    }
+
+    fun blockArtist(artist: ArtistTiny) {
+        val id = artist.id ?: return
+        blockArtist(id = id, name = artist.name, thumbnail = artist.thumbnail)
+    }
+
+    fun blockArtist(
+        id: String,
+        name: String,
+        thumbnail: String? = null,
+    ) {
+        if (id.isBlank()) return
+        val blockedArtist = BlockedArtist(
+            id = id,
+            name = name.ifBlank { id },
+            thumbnail = thumbnail,
+        )
+        saveArtists(listOf(blockedArtist) + artists().filterNot { it.id == id })
+    }
+
+    fun unblockArtist(artistId: String) {
+        if (artistId.isBlank()) return
+        saveArtists(artists().filterNot { it.id == artistId })
+    }
+
+    private fun saveSongs(songs: List<BlockedSong>) {
+        val distinct = songs.distinctBy { it.id }
+        Settings.shared.blockedSongsJson = json.encodeToString(distinct)
+        Settings.shared.blockedSongIds = distinct.joinToString(",") { it.id }
+        _version.value += 1
+    }
+
+    private fun saveArtists(artists: List<BlockedArtist>) {
+        val distinct = artists.distinctBy { it.id }
+        Settings.shared.blockedArtistsJson = json.encodeToString(distinct)
+        Settings.shared.blockedArtistIds = distinct.joinToString(",") { it.id }
+        _version.value += 1
+    }
+}
+
+@Serializable
+data class BlockedSong(
+    val id: String,
+    val title: String,
+    val artistNames: List<String> = emptyList(),
+    val thumbnail: String? = null,
+)
+
+@Serializable
+data class BlockedArtist(
+    val id: String,
+    val name: String,
+    val thumbnail: String? = null,
+)

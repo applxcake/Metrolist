@@ -5,10 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class AlbumViewModel(
@@ -33,6 +35,11 @@ class AlbumViewModel(
     val errorMessage: State<String?> = _errorMessage
 
     init {
+        scope.launch {
+            BlockedContent.version.drop(1).collect {
+                applyBlockedContentFilter()
+            }
+        }
         loadAlbum()
     }
 
@@ -44,9 +51,7 @@ class AlbumViewModel(
             _errorMessage.value = null
             try {
                 val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
-                _albumPage.value = albumPage
-                _albumInfo.value = albumPage?.album
-                _songs.value = albumPage?.songs ?: emptyList()
+                setAlbumPage(albumPage)
             } catch (t: Throwable) {
                 _errorMessage.value = t.message ?: "Unknown error"
             } finally {
@@ -57,5 +62,16 @@ class AlbumViewModel(
 
     fun refresh() {
         loadAlbum()
+    }
+
+    private fun setAlbumPage(albumPage: AlbumPage?) {
+        val filteredPage = albumPage?.let(BlockedContent::filterAlbumPage)
+        _albumPage.value = filteredPage
+        _albumInfo.value = filteredPage?.album
+        _songs.value = filteredPage?.songs ?: emptyList()
+    }
+
+    private fun applyBlockedContentFilter() {
+        setAlbumPage(_albumPage.value)
     }
 }

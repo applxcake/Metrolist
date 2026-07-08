@@ -167,6 +167,12 @@ sealed class Screen(
     data object HiddenPlaylists : Screen()
 
     @Serializable
+    data object BlockedSongs : Screen()
+
+    @Serializable
+    data object BlockedArtists : Screen()
+
+    @Serializable
     data object Storage : Screen()
 
     @Serializable

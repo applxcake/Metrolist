@@ -29,6 +29,7 @@ import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.call.body
@@ -716,7 +717,7 @@ class YouTubeRepository(
 
             val continuationToken = sectionList?.continuationToken()
 
-            HomePageData(chips = chips, sections = sections, continuation = continuationToken)
+            HomePageData(chips = chips, sections = BlockedContent.filterSections(sections), continuation = continuationToken)
         } catch (e: Exception) {
             e.printStackTrace()
             HomePageData()
@@ -743,7 +744,7 @@ class YouTubeRepository(
 
             BrowsePageData(
                 title = title ?: response.pageTitle(),
-                sections = sections,
+                sections = BlockedContent.filterSections(sections),
                 continuation = sectionList?.continuationToken(),
             )
         } catch (e: Exception) {
@@ -771,7 +772,7 @@ class YouTubeRepository(
                     ?.get("continuation")
                     ?.jsonPrimitive
                     ?.contentOrNull
-            sections to next
+            BlockedContent.filterSections(sections) to next
         } catch (_: Exception) {
             emptyList<HomeSection>() to null
         }
@@ -1182,7 +1183,7 @@ class YouTubeRepository(
                         }
                     }
             }
-            ArtistPageResult(sections, sectionBrowseIds)
+            BlockedContent.filterArtistPage(ArtistPageResult(sections, sectionBrowseIds))
         } catch (_: Exception) {
             ArtistPageResult(emptyMap())
         }
@@ -1485,7 +1486,7 @@ class YouTubeRepository(
                 continuation = contParsed.continuation
             }
 
-            sections
+            BlockedContent.filterItemSections(sections)
         } catch (_: Exception) {
             emptyMap()
         }
@@ -1719,7 +1720,7 @@ class YouTubeRepository(
                         params = params,
                         setLogin = true,
                     ).body<BrowseResponse>()
-            parseBrowseResponse(response).sections.values.flatten()
+            BlockedContent.filterItems(parseBrowseResponse(response).sections.values.flatten())
         } catch (_: Exception) {
             emptyList()
         }
@@ -1977,12 +1978,14 @@ class YouTubeRepository(
                 }
             }
 
-            AlbumPage(
-                album = albumItem,
-                songs = songs,
-                otherVersions = otherVersions,
-                artistAlbums = artistAlbums,
-                description = description,
+            BlockedContent.filterAlbumPage(
+                AlbumPage(
+                    album = albumItem,
+                    songs = songs,
+                    otherVersions = otherVersions,
+                    artistAlbums = artistAlbums,
+                    description = description,
+                ),
             )
         } catch (_: Exception) {
             null
@@ -2087,7 +2090,7 @@ class YouTubeRepository(
     suspend fun search(query: String): List<YTItem> =
         try {
             val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
-            parseSearchResponse(response)
+            BlockedContent.filterItems(parseSearchResponse(response))
         } catch (_: Exception) {
             emptyList()
         }
@@ -2254,10 +2257,11 @@ class YouTubeRepository(
         title: String,
         items: List<YTItem>,
     ) {
-        if (items.isEmpty()) return
+        val visibleItems = BlockedContent.filterItems(items)
+        if (visibleItems.isEmpty()) return
         val bucket = summaries.getOrPut(title) { mutableListOf() }
-        val seen = HashSet<String>(bucket.size + items.size).apply { addAll(bucket.map { it.id }) }
-        for (item in items) {
+        val seen = HashSet<String>(bucket.size + visibleItems.size).apply { addAll(bucket.map { it.id }) }
+        for (item in visibleItems) {
             if (seen.add(item.id)) bucket.add(item)
         }
     }
@@ -2324,7 +2328,7 @@ class YouTubeRepository(
                     parseItem(content.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
                 }.orEmpty()
 
-            SearchSuggestions(queries = queries, recommendedItems = items)
+            SearchSuggestions(queries = queries, recommendedItems = BlockedContent.filterItems(items))
         } catch (_: Exception) {
             SearchSuggestions(queries = emptyList(), recommendedItems = emptyList())
         }
@@ -2425,7 +2429,7 @@ class YouTubeRepository(
                     ?.jsonPrimitive
                     ?.contentOrNull
 
-            SearchResultPage(items, nextContinuation)
+            SearchResultPage(BlockedContent.filterItems(items), nextContinuation)
         } catch (_: Exception) {
             SearchResultPage(emptyList(), null)
         }
@@ -2782,7 +2786,7 @@ class YouTubeRepository(
                         videoId = videoId,
                         playlistId = "RDAMVM$videoId",
                     ).body<JsonObject>()
-            parseRadioResponse(response)
+            BlockedContent.filterSongs(parseRadioResponse(response))
         } catch (_: Exception) {
             emptyList()
         }
@@ -2795,7 +2799,7 @@ class YouTubeRepository(
                         YouTubeClient.WEB_REMIX,
                         playlistId = "RDAMCH$channelId",
                     ).body<JsonObject>()
-            parseRadioResponse(response)
+            BlockedContent.filterSongs(parseRadioResponse(response))
         } catch (_: Exception) {
             emptyList()
         }

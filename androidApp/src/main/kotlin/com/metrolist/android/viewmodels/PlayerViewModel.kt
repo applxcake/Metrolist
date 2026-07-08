@@ -25,6 +25,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -443,10 +444,41 @@ class PlayerViewModel(
         playerConnection.playNext(index)
     }
 
-    fun blockCurrentSong() {
-        val song = _uiState.value.currentSong ?: return
-        playerConnection.blockSong(song.id)
-        _uiState.value = _uiState.value.copy(isLiked = false)
+    fun blockCurrentArtist() {
+        val song = playerConnection.currentSong.value ?: return
+        val artist = song.artists.firstOrNull { it.id != null } ?: return
+        BlockedContent.blockArtist(artist)
+        artist.id?.let(playerConnection::blockArtist)
+        val blockedArtistName = artist.name
+        _uiState.value = _uiState.value.copy(
+            queueItems = _uiState.value.queueItems.filterNot { item ->
+                item.artists
+                    .split(",")
+                    .map { it.trim() }
+                    .any { it.equals(blockedArtistName, ignoreCase = true) }
+            },
+        )
+    }
+
+    fun toggleDislikeCurrentSong() {
+        val song = playerConnection.currentSong.value ?: return
+        val disliked = SongLikeState.toggleDislike(song)
+        val isLiked = if (disliked) false else _uiState.value.isLiked
+        if (disliked) {
+            playerConnection.onSongDisliked(song.id)
+        }
+        _uiState.value = _uiState.value.copy(
+            isLiked = isLiked,
+            currentSong = _uiState.value.currentSong?.copy(isLiked = isLiked),
+            queueItems =
+                if (disliked) {
+                    _uiState.value.queueItems.filterNot { it.id == song.id }
+                } else {
+                    _uiState.value.queueItems.map { item ->
+                        if (item.id == song.id) item.copy(isLiked = isLiked) else item
+                    }
+                },
+        )
     }
 
     fun getQueueSongAt(index: Int): SongItem? = playerConnection.queueSongs.value.getOrNull(index)

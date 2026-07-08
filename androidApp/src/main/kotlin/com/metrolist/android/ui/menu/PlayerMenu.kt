@@ -26,9 +26,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -39,7 +36,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,6 +70,7 @@ import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +97,7 @@ fun PlayerMenu(
     val artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist"
     val thumbnail = currentSong?.displayThumbnail
     val firstArtistId = currentSong?.artists?.firstOrNull()?.id
+    val isDisliked = currentSong?.id?.let(SongLikeState::isDisliked) == true
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
@@ -176,10 +174,6 @@ fun PlayerMenu(
                         songTitle = songTitle,
                         artistName = artistName,
                         thumbnail = thumbnail,
-                        isLiked = uiState.isLiked,
-                        isPlaying = uiState.isPlaying,
-                        onLike = playerViewModel::toggleLike,
-                        onTogglePlayPause = playerViewModel::togglePlayPause,
                         onArtistClick = firstArtistId?.let { artistId ->
                             {
                                 onNavigateToArtist(artistId)
@@ -289,8 +283,8 @@ fun PlayerMenu(
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     Material3MenuGroup(
-                        items = listOf(
-                            Material3MenuItemData(
+                        items = buildList {
+                            add(Material3MenuItemData(
                                 icon = {
                                     Icon(
                                         imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
@@ -301,8 +295,8 @@ fun PlayerMenu(
                                 title = { Text("Add to playlist") },
                                 description = containingPlaylistName?.let { { Text(it) } },
                                 onClick = { showPlaylistChooser = true },
-                            ),
-                            Material3MenuItemData(
+                            ))
+                            add(Material3MenuItemData(
                                 icon = {
                                     Icon(
                                         imageVector = if (isDownloaded) MetrolistIcons.Outlined.LibraryAddCheck else MetrolistIcons.Outlined.Download,
@@ -341,22 +335,44 @@ fun PlayerMenu(
                                         }
                                     }
                                 },
-                            ),
-                            Material3MenuItemData(
+                            ))
+                            add(Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = MetrolistIcons.Outlined.Block,
+                                        imageVector = MetrolistIcons.Filled.Remove,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
                                 },
-                                title = { Text("Block song") },
+                                title = { Text(if (isDisliked) "Remove dislike" else "Dislike song") },
                                 onClick = {
-                                    playerViewModel.blockCurrentSong()
+                                    playerViewModel.toggleDislikeCurrentSong()
+                                    Toast.makeText(
+                                        context,
+                                        if (isDisliked) "Removed dislike" else "Disliked song",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                     onDismiss()
                                 },
-                            ),
-                        ),
+                            ))
+                            if (firstArtistId != null) {
+                                add(Material3MenuItemData(
+                                    icon = {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Outlined.Block,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    },
+                                    title = { Text("Block artist") },
+                                    description = { Text(artistName) },
+                                    onClick = {
+                                        playerViewModel.blockCurrentArtist()
+                                        onDismiss()
+                                    },
+                                ))
+                            }
+                        },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -426,10 +442,6 @@ private fun PlayerMenuHeader(
     songTitle: String,
     artistName: String,
     thumbnail: String?,
-    isLiked: Boolean,
-    isPlaying: Boolean,
-    onLike: () -> Unit,
-    onTogglePlayPause: () -> Unit,
     onArtistClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -478,92 +490,6 @@ private fun PlayerMenuHeader(
                     .clickable(enabled = onArtistClick != null) { onArtistClick?.invoke() },
             )
         }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        PlayerMenuHeaderButtonGroup(
-            isLiked = isLiked,
-            isPlaying = isPlaying,
-            onLike = onLike,
-            onTogglePlayPause = onTogglePlayPause,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PlayerMenuHeaderButtonGroup(
-    isLiked: Boolean,
-    isPlaying: Boolean,
-    onLike: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ButtonGroup(
-        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
-        modifier = modifier,
-        expandedRatio = 1f,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        customItem(
-            buttonGroupContent = {
-                ToggleButton(
-                    checked = isLiked,
-                    onCheckedChange = { onLike() },
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Filled.FavoriteBorder,
-                        contentDescription = "Like",
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
-            },
-            menuContent = {
-                DropdownMenuItem(
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Filled.FavoriteBorder,
-                            contentDescription = null,
-                        )
-                    },
-                    text = { Text("Like") },
-                    onClick = onLike,
-                )
-            },
-        )
-
-        customItem(
-            buttonGroupContent = {
-                ToggleButton(
-                    checked = isPlaying,
-                    onCheckedChange = { onTogglePlayPause() },
-                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            },
-            menuContent = {
-                DropdownMenuItem(
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                            contentDescription = null,
-                        )
-                    },
-                    text = { Text(if (isPlaying) "Pause" else "Play") },
-                    onClick = onTogglePlayPause,
-                )
-            },
-        )
     }
 }
 

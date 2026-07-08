@@ -10,9 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,6 +35,14 @@ object PlaylistAlbumState {
     var isAlbumLoading by mutableStateOf(false)
     var selectedAlbumIdSetter: String? = null
 
+    init {
+        AppState.scope.launch {
+            BlockedContent.version.drop(1).collect {
+                applyBlockedContentFilter()
+            }
+        }
+    }
+
     fun fetchPlaylistData(
         id: String,
         thumbnailHint: String? = null,
@@ -46,7 +56,7 @@ object PlaylistAlbumState {
         isPlaylistLoading = true
         AppState.scope.launch(Dispatchers.IO) {
             try {
-                playlistData = GlobalYouTubeRepository.instance.getPlaylist(id)
+                playlistData = GlobalYouTubeRepository.instance.getPlaylist(id).withoutBlockedContent()
             } catch (_: Exception) {
             } finally {
                 isPlaylistLoading = false
@@ -63,7 +73,7 @@ object PlaylistAlbumState {
         isAlbumLoading = true
         AppState.scope.launch(Dispatchers.IO) {
             try {
-                albumPageData = GlobalYouTubeRepository.instance.getAlbum(id)
+                albumPageData = GlobalYouTubeRepository.instance.getAlbum(id)?.let(BlockedContent::filterAlbumPage)
             } catch (_: Exception) {
             } finally {
                 isAlbumLoading = false
@@ -86,4 +96,12 @@ object PlaylistAlbumState {
             }
         }
     }
+
+    private fun applyBlockedContentFilter() {
+        playlistData = playlistData.withoutBlockedContent()
+        albumPageData = albumPageData?.let(BlockedContent::filterAlbumPage)
+    }
+
+    private fun Map<String, List<YTItem>>.withoutBlockedContent(): Map<String, List<YTItem>> =
+        mapValues { (title, items) -> if (title == "header") items else BlockedContent.filterItems(items) }
 }
