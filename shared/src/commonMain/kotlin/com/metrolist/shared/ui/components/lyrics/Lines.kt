@@ -969,45 +969,53 @@ internal fun WordLevelLyricsImpl(
 
         val animState = remember { LyricAnimationState() }
 
-        val targetGX = remember(currentPosition, alignedSyllables, totalWidth, lineStartTime, lineEndTime) {
-            var gx = 0f; var found = false; var lastEnd = 0f; var lastEndTime = lineStartTime
-            if (currentPosition < lastEndTime) { gx = 0f; found = true }
-            if (!found) {
-                for (s in alignedSyllables) {
-                    val ssMs = (s.syllable.startTime * 1000).toLong()
-                    val seMs = (s.syllable.endTime * 1000).toLong()
-                    val sgStart = globalX(s.startOffset)
-                    val sgEnd = globalX(s.endOffset)
-                    if (currentPosition < ssMs) {
-                        gx = lastEnd
-                        found = true; break
-                    } else if (currentPosition in ssMs..seMs) {
-                        val r = ((currentPosition - ssMs).toFloat() / maxOf(1, seMs - ssMs)).coerceIn(0f, 1f)
-                        gx = sgStart + (sgEnd - sgStart) * r
-                        found = true; break
-                    }
-                    lastEndTime = seMs; lastEnd = sgEnd
+        // Cheap O(log n) lookup — safe to run synchronously every tick, no background dispatch needed.
+        val activeSylIdx = remember(currentPosition, alignedSyllables) {
+            var lo = 0; var hi = alignedSyllables.size - 1; var ans = -1
+            while (lo <= hi) {
+                val mid = (lo + hi) / 2
+                val ss = (alignedSyllables[mid].syllable.startTime * 1000).toLong()
+                if (ss <= currentPosition) { ans = mid; lo = mid + 1 } else hi = mid - 1
+            }
+            ans
+        }
+
+        // Edge-triggered like elevation: this only relaunches when the active syllable index
+        // changes (once per syllable), not on every currentPosition tick. Inside, a single tween
+        // matched to that syllable's own duration carries the sweep smoothly via Compose's
+        // animation clock, instead of re-deriving position from currentPosition every frame.
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
+            if (activeSylIdx == -1) {
+                if (animState.isFirstRun) {
+                    animState.globalX.snapTo(0f)
+                } else {
+                    animState.globalX.animateTo(0f, spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy))
+                }
+            } else {
+                val s = alignedSyllables[activeSylIdx]
+                val ssMs = (s.syllable.startTime * 1000).toLong()
+                val seMs = (s.syllable.endTime * 1000).toLong()
+                val sgStart = globalX(s.startOffset)
+                val sgEnd = globalX(s.endOffset)
+                val dur = maxOf(1L, seMs - ssMs)
+                val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
+                val progress = elapsed.toFloat() / dur.toFloat()
+                val startValue = sgStart + (sgEnd - sgStart) * progress
+
+                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                if (animState.isFirstRun || jumpedFar) {
+                    animState.globalX.snapTo(startValue)
+                }
+
+                val remainingMs = (dur - elapsed).toInt()
+                if (remainingMs > 0) {
+                    animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
                 }
             }
-            if (!found) gx = totalWidth + gradientWidth * 2.5f
-            gx
         }
 
         val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
         val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
-
-        LaunchedEffect(targetGX) {
-            if (animState.isFirstRun) {
-                animState.globalX.snapTo(targetGX)
-            } else if (kotlin.math.abs(animState.globalX.value - targetGX) > totalWidth * 0.3f) {
-                animState.globalX.snapTo(targetGX)
-            } else {
-                animState.globalX.animateTo(
-                    targetGX,
-                    spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy)
-                )
-            }
-        }
 
         LaunchedEffect(targetCS) {
             if (animState.isFirstRun) {
