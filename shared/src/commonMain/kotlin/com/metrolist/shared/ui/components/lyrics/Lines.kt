@@ -135,8 +135,7 @@ internal fun InlineLyricsLine(
         tween(scaleStaggerDurationMs, easing = FastOutSlowInEasing),
         label = "lyricsLineScale"
     )
-
-        = textColor.copy(alpha = animatedAlpha)
+    val lineColor = textColor.copy(alpha = animatedAlpha)
 
     val isRtlContent = remember(entry.text) { isRtlText(entry.text) }
     val hasJoiningScript = remember(entry.text) { containsJoiningScript(entry.text) }
