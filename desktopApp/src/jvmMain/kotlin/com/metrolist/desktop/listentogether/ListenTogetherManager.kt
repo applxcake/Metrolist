@@ -65,9 +65,11 @@ class ListenTogetherManager(
         private const val KEY_AUTO_APPROVE_SUGGESTIONS = "auto_approve_suggestions"
         private const val KEY_SYNC_VOLUME = "sync_volume"
         private const val KEY_SERVER_URL = "server_url"
+        private const val KEY_CUSTOM_SERVERS = "custom_servers"
         private const val KEY_BLOCKED_USERS = "blocked_users"
         private const val KEY_PAIRED_ROOM_CODE = "paired_room_code"
         private const val KEY_AUTO_JOIN_PAIRED_ROOM = "auto_join_paired_room"
+        private const val LIST_SEPARATOR = "\n"
 
         // Latency tracking constants
         private const val LATENCY_WINDOW_SIZE = 10
@@ -137,6 +139,21 @@ class ListenTogetherManager(
     val autoApproveSuggestions = MutableStateFlow(prefs.getProperty(KEY_AUTO_APPROVE_SUGGESTIONS, false.toString()).toBoolean())
     val syncHostVolumeEnabled = MutableStateFlow(prefs.getProperty(KEY_SYNC_VOLUME, true.toString()).toBoolean())
     val serverUrl = MutableStateFlow(prefs.getProperty(KEY_SERVER_URL, ListenTogetherServers.defaultServerUrl))
+    val customServerUrls = MutableStateFlow(loadCustomServerUrls())
+    val servers: StateFlow<List<ListenTogetherServer>> =
+        customServerUrls
+            .map { customServers ->
+                ListenTogetherServers.servers +
+                    customServers.map { url ->
+                        ListenTogetherServer(
+                            name = "Custom server",
+                            url = url,
+                            location = "Custom",
+                            operator = "User",
+                            isCustom = true,
+                        )
+                    }
+            }.stateIn(scope, SharingStarted.Eagerly, ListenTogetherServers.servers)
     val pairedRoomCode = MutableStateFlow(prefs.getProperty(KEY_PAIRED_ROOM_CODE, ""))
     val autoJoinPairedRoom = MutableStateFlow(prefs.getProperty(KEY_AUTO_JOIN_PAIRED_ROOM, false.toString()).toBoolean())
 
@@ -166,6 +183,19 @@ class ListenTogetherManager(
         }
 
         loadBlockedUsers()
+        client.setServerUrl(serverUrl.value.ifBlank { ListenTogetherServers.defaultServerUrl })
+    }
+
+    private fun loadCustomServerUrls(): List<String> =
+        prefs.getProperty(KEY_CUSTOM_SERVERS, "")
+            .split(LIST_SEPARATOR)
+            .map { it.trim() }
+            .filter { it.startsWith("ws://") || it.startsWith("wss://") }
+            .distinct()
+
+    private fun saveCustomServers() {
+        prefs.setProperty(KEY_CUSTOM_SERVERS, customServerUrls.value.joinToString(LIST_SEPARATOR))
+        flushPrefs()
     }
 
     private fun loadBlockedUsers() {
@@ -1134,8 +1164,32 @@ class ListenTogetherManager(
     }
 
     fun setServerUrl(url: String) {
-        serverUrl.value = url
-        client.setServerUrl(url)
+        val normalizedUrl = url.trim().ifBlank { ListenTogetherServers.defaultServerUrl }
+        serverUrl.value = normalizedUrl
+        client.setServerUrl(normalizedUrl)
+    }
+
+    fun addCustomServer(url: String) {
+        val normalizedUrl = url.trim()
+        if (!isValidServerUrl(normalizedUrl)) return
+        if (customServerUrls.value.none { it == normalizedUrl } && ListenTogetherServers.findByUrl(normalizedUrl) == null) {
+            customServerUrls.value = customServerUrls.value + normalizedUrl
+            saveCustomServers()
+        }
+        setServerUrl(normalizedUrl)
+    }
+
+    fun removeCustomServer(url: String) {
+        customServerUrls.value = customServerUrls.value.filterNot { it == url }
+        saveCustomServers()
+        if (serverUrl.value == url) {
+            setServerUrl(ListenTogetherServers.defaultServerUrl)
+        }
+    }
+
+    fun isValidServerUrl(url: String): Boolean {
+        val normalizedUrl = url.trim()
+        return normalizedUrl.startsWith("ws://") || normalizedUrl.startsWith("wss://")
     }
 
     fun setUsername(name: String) {

@@ -61,8 +61,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -126,8 +128,10 @@ import coil3.toBitmap
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
+import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
@@ -187,6 +191,10 @@ fun PlayerScreen(
     val isQueueLoading = uiState.isQueueLoading
     val isLiked = uiState.isLiked
     val gradientUiColors = uiState.gradientColors
+    val listenTogetherManager = LocalListenTogetherManager.current
+    val listenTogetherRole by listenTogetherManager?.role?.collectAsState() ?: remember { mutableStateOf(RoomRole.NONE) }
+    val isListenTogetherRoomActive by listenTogetherManager?.isInRoom?.collectAsState() ?: remember { mutableStateOf(false) }
+    val isListenTogetherGuest = isListenTogetherRoomActive && listenTogetherRole == RoomRole.GUEST
 
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSongDetails by remember { mutableStateOf(false) }
@@ -605,6 +613,7 @@ fun PlayerScreen(
                         onShareSong = viewModel::shareSong,
                         onToggleLike = viewModel::toggleLike,
                         onToggleLyricsExpanded = { viewModel.setLyricsExpanded(!uiState.isLyricsExpanded) },
+                        isListenTogetherGuest = isListenTogetherGuest,
                         playPauseFocusRequester = playPauseFocusRequester,
                     )
                 } else {
@@ -952,6 +961,7 @@ fun PlayerScreen(
                         playerBackground = playerBackground,
                         textBackgroundColor = textBackgroundColor,
                         reduceVisualEffects = reduceVisualEffects,
+                        canSeek = !isListenTogetherGuest,
                     )
 
                     AnimatedVisibility(
@@ -960,36 +970,38 @@ fun PlayerScreen(
                         exit = shrinkVertically() + fadeOut(),
                     ) {
                         Column {
-                            Spacer(modifier = Modifier.height(24.dp))
+                            if (!isListenTogetherGuest) {
+                                Spacer(modifier = Modifier.height(24.dp))
 
-                            PlayerPrimaryControls(
-                                isPlaying = isPlaying,
-                                onSkipPrevious = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                    viewModel.previous()
-                                },
-                                onTogglePlay = {
-                                    Timber.tag("Haptics")
-                                        .d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
-                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                    viewModel.togglePlayPause()
-                                },
-                                onSkipNext = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen next click")
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                    viewModel.next()
-                                },
-                                showLabels = true,
-                                sideButtonContainerColor = sideButtonContainerColor,
-                                sideButtonContentColor = sideButtonContentColor,
-                                useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                                modifier = Modifier.fillMaxWidth(),
-                                buttonHeight = 67.dp,
-                                playPauseFocusRequester = playPauseFocusRequester,
-                            )
+                                PlayerPrimaryControls(
+                                    isPlaying = isPlaying,
+                                    onSkipPrevious = {
+                                        Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        viewModel.previous()
+                                    },
+                                    onTogglePlay = {
+                                        Timber.tag("Haptics")
+                                            .d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
+                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                        viewModel.togglePlayPause()
+                                    },
+                                    onSkipNext = {
+                                        Timber.tag("Haptics").d("Trigger PlayerScreen next click")
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        viewModel.next()
+                                    },
+                                    showLabels = true,
+                                    sideButtonContainerColor = sideButtonContainerColor,
+                                    sideButtonContentColor = sideButtonContentColor,
+                                    useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    buttonHeight = 67.dp,
+                                    playPauseFocusRequester = playPauseFocusRequester,
+                                )
 
-                            Spacer(modifier = Modifier.height(32.dp))
+                                Spacer(modifier = Modifier.height(32.dp))
+                            }
                         }
                     }
 
@@ -1033,6 +1045,7 @@ fun PlayerScreen(
                                 onShowPlayerMenu = { showPlayerMenu = true },
                                 isLyricsVisible = uiState.isLyricsVisible,
                                 onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                                isListenTogetherGuest = isListenTogetherGuest,
                             )
                         }
                     },
@@ -1156,6 +1169,7 @@ private fun LandscapePlayerContent(
     onShareSong: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleLyricsExpanded: () -> Unit,
+    isListenTogetherGuest: Boolean,
     playPauseFocusRequester: FocusRequester? = null,
 ) {
     val hapticManager = rememberHapticManager()
@@ -1274,6 +1288,7 @@ private fun LandscapePlayerContent(
                 playerBackground = playerBackground,
                 textBackgroundColor = textBackgroundColor,
                 reduceVisualEffects = reduceVisualEffects,
+                canSeek = !isListenTogetherGuest,
             )
 
             AnimatedVisibility(
@@ -1283,33 +1298,35 @@ private fun LandscapePlayerContent(
             ) {
                 Column {
                     Spacer(modifier = Modifier.height(28.dp))
-                    PlayerPrimaryControls(
-                        isPlaying = isPlaying,
-                        onSkipPrevious = {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            viewModel.previous()
-                        },
-                        onTogglePlay = {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
-                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                            viewModel.togglePlayPause()
-                        },
-                        onSkipNext = {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen next click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            viewModel.next()
-                        },
-                        showLabels = true,
-                        sideButtonContainerColor = sideButtonContainerColor,
-                        sideButtonContentColor = sideButtonContentColor,
-                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                        modifier = Modifier.fillMaxWidth(),
-                        buttonHeight = 72.dp,
-                        playPauseFocusRequester = playPauseFocusRequester,
-                    )
+                    if (!isListenTogetherGuest) {
+                        PlayerPrimaryControls(
+                            isPlaying = isPlaying,
+                            onSkipPrevious = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                viewModel.previous()
+                            },
+                            onTogglePlay = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
+                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                viewModel.togglePlayPause()
+                            },
+                            onSkipNext = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen next click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                viewModel.next()
+                            },
+                            showLabels = true,
+                            sideButtonContainerColor = sideButtonContainerColor,
+                            sideButtonContentColor = sideButtonContentColor,
+                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                            modifier = Modifier.fillMaxWidth(),
+                            buttonHeight = 72.dp,
+                            playPauseFocusRequester = playPauseFocusRequester,
+                        )
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
+                    }
 
                     BottomControlButtons(
                         showSleepTimer = showSleepTimer,
@@ -1324,6 +1341,7 @@ private fun LandscapePlayerContent(
                         isLyricsVisible = uiState.isLyricsVisible,
                         onIsLyricsVisibleChange = onIsLyricsVisibleChange,
                         modifier = Modifier.fillMaxWidth(),
+                        isListenTogetherGuest = isListenTogetherGuest,
                     )
                 }
             }
@@ -1434,10 +1452,18 @@ private fun BottomControlButtons(
     isLyricsVisible: Boolean,
     onIsLyricsVisibleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    isListenTogetherGuest: Boolean = false,
 ) {
     val hapticManager = rememberHapticManager()
+    val playerConnection = LocalPlayerConnection.current
+    val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
+    var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val btnSize = 42.dp
     val groupHeight = 40.dp
+
+    LaunchedEffect(volume) {
+        if (volume > 0.01f) lastAudibleVolume = volume
+    }
 
     Box(
         modifier =
@@ -1491,67 +1517,69 @@ private fun BottomControlButtons(
                     },
                 )
 
-                customItem(
-                    buttonGroupContent = {
-                        ToggleButton(
-                            checked = showSleepTimer,
-                            onCheckedChange = {
-                                Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                onShowSleepTimerChange(true)
-                            },
-                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier
-                                .size(width = btnSize, height = groupHeight)
-                                .focusedPlayerBorder(RoundedCornerShape(12.dp)),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Default.Bedtime,
-                                contentDescription = "Sleep Timer",
-                                modifier = Modifier.size(22.dp),
+                if (!isListenTogetherGuest) {
+                    customItem(
+                        buttonGroupContent = {
+                            ToggleButton(
+                                checked = showSleepTimer,
+                                onCheckedChange = {
+                                    Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    onShowSleepTimerChange(true)
+                                },
+                                shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier
+                                    .size(width = btnSize, height = groupHeight)
+                                    .focusedPlayerBorder(RoundedCornerShape(12.dp)),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.Bedtime,
+                                    contentDescription = "Sleep Timer",
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        },
+                        menuContent = {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(MetrolistIcons.Default.Bedtime, contentDescription = null) },
+                                text = { Text("Sleep Timer") },
+                                onClick = { onShowSleepTimerChange(true) },
                             )
-                        }
-                    },
-                    menuContent = {
-                        DropdownMenuItem(
-                            leadingIcon = { Icon(MetrolistIcons.Default.Bedtime, contentDescription = null) },
-                            text = { Text("Sleep Timer") },
-                            onClick = { onShowSleepTimerChange(true) },
-                        )
-                    },
-                )
+                        },
+                    )
 
-                customItem(
-                    buttonGroupContent = {
-                        ToggleButton(
-                            checked = isShuffleOn,
-                            onCheckedChange = {
-                                Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                onToggleShuffle()
-                            },
-                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier
-                                .size(width = btnSize, height = groupHeight)
-                                .focusedPlayerBorder(RoundedCornerShape(12.dp)),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Default.Shuffle,
-                                contentDescription = "Shuffle",
-                                modifier = Modifier.size(22.dp),
+                    customItem(
+                        buttonGroupContent = {
+                            ToggleButton(
+                                checked = isShuffleOn,
+                                onCheckedChange = {
+                                    Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    onToggleShuffle()
+                                },
+                                shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier
+                                    .size(width = btnSize, height = groupHeight)
+                                    .focusedPlayerBorder(RoundedCornerShape(12.dp)),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.Shuffle,
+                                    contentDescription = "Shuffle",
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        },
+                        menuContent = {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(MetrolistIcons.Default.Shuffle, contentDescription = null) },
+                                text = { Text("Shuffle") },
+                                onClick = onToggleShuffle,
                             )
-                        }
-                    },
-                    menuContent = {
-                        DropdownMenuItem(
-                            leadingIcon = { Icon(MetrolistIcons.Default.Shuffle, contentDescription = null) },
-                            text = { Text("Shuffle") },
-                            onClick = onToggleShuffle,
-                        )
-                    },
-                )
+                        },
+                    )
+                }
 
                 customItem(
                     buttonGroupContent = {
@@ -1621,6 +1649,37 @@ private fun BottomControlButtons(
                 )
             }
 
+            if (isListenTogetherGuest) {
+                Button(
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger PlayerScreen guest mute click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        if (volume > 0.01f) {
+                            playerConnection?.setVolume(0f)
+                        } else {
+                            playerConnection?.setVolume(lastAudibleVolume.coerceAtLeast(0.25f))
+                        }
+                    },
+                    shape = RoundedCornerShape(100.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier
+                        .height(groupHeight)
+                        .focusedPlayerBorder(RoundedCornerShape(100.dp)),
+                ) {
+                    Icon(
+                        imageVector = if (volume > 0.01f) MetrolistIcons.AutoMirrored.Filled.VolumeOff else MetrolistIcons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (volume > 0.01f) "Mute" else "Unmute")
+                }
+            }
+
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -1677,6 +1736,7 @@ private fun PlayerProgressSlider(
     playerBackground: PlayerBackgroundStyle,
     textBackgroundColor: Color,
     reduceVisualEffects: Boolean,
+    canSeek: Boolean,
 ) {
     val progress by viewModel.progress.collectAsState()
     var sliderValue by remember { mutableFloatStateOf(0f) }
@@ -1702,14 +1762,18 @@ private fun PlayerProgressSlider(
         inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
     )
     val onValueChange: (Float) -> Unit = { newValue ->
-        if (!isDraggingSlider) isDraggingSlider = true
-        sliderValue = newValue
+        if (canSeek) {
+            if (!isDraggingSlider) isDraggingSlider = true
+            sliderValue = newValue
+        }
     }
     val onValueChangeFinished = {
-        Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
-        hapticManager.performHapticFeedback(HapticType.SELECTION)
-        viewModel.seekTo(sliderValue)
-        isDraggingSlider = false
+        if (canSeek) {
+            Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+            hapticManager.performHapticFeedback(HapticType.SELECTION)
+            viewModel.seekTo(sliderValue)
+            isDraggingSlider = false
+        }
     }
 
     when (sliderStyle) {
@@ -1718,6 +1782,7 @@ private fun PlayerProgressSlider(
                 value = sliderValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
+                enabled = canSeek,
                 modifier = Modifier.fillMaxWidth(),
                 colors = sliderColors,
                 thumb = { Spacer(modifier = Modifier.size(0.dp)) },
@@ -1736,6 +1801,7 @@ private fun PlayerProgressSlider(
                 value = sliderValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
+                enabled = canSeek,
                 colors = sliderColors,
                 modifier = Modifier.fillMaxWidth(),
                 isPlaying = isPlaying,
@@ -1747,6 +1813,7 @@ private fun PlayerProgressSlider(
                 value = sliderValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
+                enabled = canSeek,
                 isPlaying = isPlaying,
                 colors = sliderColors,
                 modifier = Modifier.fillMaxWidth(),
@@ -1758,6 +1825,7 @@ private fun PlayerProgressSlider(
                 value = sliderValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
+                enabled = canSeek,
                 modifier = Modifier.fillMaxWidth(),
                 colors = sliderColors,
             )

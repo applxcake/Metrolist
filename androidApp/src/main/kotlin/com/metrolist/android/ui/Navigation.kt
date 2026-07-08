@@ -140,6 +140,18 @@ sealed class Screen(
     data object ListenTogether : Screen()
 
     @Serializable
+    data object ListenTogetherSettings : Screen()
+
+    @Serializable
+    data object ListenTogetherServer : Screen()
+
+    @Serializable
+    data object ListenTogetherBlockedUsers : Screen()
+
+    @Serializable
+    data object ListenTogetherLogs : Screen()
+
+    @Serializable
     data object History : Screen()
 
     @Serializable

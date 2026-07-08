@@ -26,7 +26,9 @@ import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.state.GlobalInnerTube
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -571,12 +573,16 @@ object PlayerState {
         playTrackInternal(track, list)
     }
 
-    internal suspend fun fetchPlaybackResource(song: SongItem): com.metrolist.shared.youtube.playback.PlaybackResource? =
-        fetchPlaybackResource(song.id, song.toContentHints())
+    internal suspend fun fetchPlaybackResource(
+        song: SongItem,
+        showError: Boolean = false,
+    ): com.metrolist.shared.youtube.playback.PlaybackResource? =
+        fetchPlaybackResource(song.id, song.toContentHints(), showError)
 
     internal suspend fun fetchPlaybackResource(
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
+        showError: Boolean = false,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? =
         try {
             val resolver = GlobalYouTubeRepository.streamResolver
@@ -601,8 +607,41 @@ object PlayerState {
                     )
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (showError) {
+                withContext(Dispatchers.Main) {
+                    showPlaybackFetchError(e)
+                }
+            }
             null
+        }
+
+    private fun showPlaybackFetchError(error: Throwable) {
+        playerErrorMessage = playbackFetchErrorMessage(error)
+        showPlayerError = true
+    }
+
+    private fun playbackFetchErrorMessage(error: Throwable): String =
+        when (error) {
+            is StreamResolveException ->
+                when (error.reason) {
+                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED ->
+                        if (AuthState.isSignedIn) {
+                            "This explicit track is not playable with the current YouTube session."
+                        } else {
+                            "Sign in to YouTube Music to play this explicit track."
+                        }
+                    StreamResolveException.Reason.NO_PLAYABLE_STREAM ->
+                        "No playable audio stream was found."
+                    StreamResolveException.Reason.NETWORK ->
+                        "Could not reach YouTube to fetch stream data."
+                    StreamResolveException.Reason.UNKNOWN ->
+                        "Unknown stream resolution error."
+                }
+
+            else -> error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
         }
 
     /**
@@ -643,7 +682,7 @@ object PlayerState {
                 player.play(playableTrack, cachedPath)
                 println("[PlayerState] Started playing cached file: ${playableTrack.title}")
             } else {
-                val resource = fetchPlaybackResource(playableTrack)
+                val resource = fetchPlaybackResource(playableTrack, showError = true)
                 if (resource != null) {
                     player.play(playableTrack, resource)
                     println("[PlayerState] Started playing: ${playableTrack.title}")
@@ -703,7 +742,7 @@ object PlayerState {
                     println("[PlayerState] Started playing cached file: ${playableTrack.title} (suspend)")
                 }
             } else {
-                val resource = fetchPlaybackResource(playableTrack)
+                val resource = fetchPlaybackResource(playableTrack, showError = true)
                 if (resource != null) {
                     withContext(Dispatchers.Main) {
                         player.play(playableTrack, resource)

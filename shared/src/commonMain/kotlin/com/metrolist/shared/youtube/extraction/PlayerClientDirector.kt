@@ -64,8 +64,7 @@ class PlayerClientDirector(
                     videoId = videoId,
                     playerConfig = playerConfig,
                     allowUntokenizedWebPoClient =
-                        hints.isExplicit == true ||
-                            (client.useWebPoTokens && innerTube.hasSapCookieAuth()),
+                        client.useWebPoTokens && innerTube.hasSapCookieAuth(),
                     forcePoToken =
                         forceTokenizedTvHtml5 &&
                             client.clientName == YouTubeClient.TVHTML5.clientName,
@@ -166,7 +165,7 @@ class PlayerClientDirector(
                     if (client.useWebPoTokens) {
                         YtLogger.d(
                             TAG,
-                            "client=${client.clientName} allowing untokenized playable response (explicit or SAPISID session)",
+                            "client=${client.clientName} allowing untokenized playable response with SAPISID session",
                         )
                     }
                     return ClientAttemptResult(ClientAttempt(initialResponse, usedPoToken = false), initialStatus)

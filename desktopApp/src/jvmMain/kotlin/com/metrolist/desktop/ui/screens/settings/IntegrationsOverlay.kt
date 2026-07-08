@@ -88,6 +88,7 @@ private enum class IntegrationSection(
 ) {
     DISCORD("Discord", "Rich presence and status", MetrolistIcons.Outlined.Forum, { cs -> DiscordSettingsScreen(cs) }),
     LASTFM("Last.fm", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs -> LastFmSettingsScreen(cs) }),
+    LISTEN_TOGETHER("Listen together", "Rooms, servers, and sync", MetrolistIcons.Outlined.Group, { cs -> ListenTogetherSettingsScreen(cs) }),
     UPDATES("Updates", "App update settings", MetrolistIcons.Outlined.Update, { cs -> UpdatesSettingsScreen(cs) }),
 }
 

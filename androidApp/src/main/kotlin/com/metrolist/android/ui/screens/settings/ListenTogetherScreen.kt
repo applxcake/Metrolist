@@ -1,19 +1,50 @@
 package com.metrolist.android.ui.screens.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,50 +54,995 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.listentogether.AndroidListenTogetherManager.ListenTogetherServer
+import com.metrolist.android.listentogether.AndroidListenTogetherManager.LogEntry
+import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
+import com.metrolist.shared.listentogether.network.RoomState
+import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.listentogether.network.UserInfo
+import com.metrolist.shared.ui.icons.MetrolistIcons
+
+private val ButtonRadius = RoundedCornerShape(100.dp)
+private val RoomCodeCardRadius = RoundedCornerShape(20.dp)
+private val TextFieldRadius = RoundedCornerShape(4.dp)
+private val PendingButtonInnerRadius = 5.dp
+private val PendingButtonOuterRadius = 20.dp
+private val ListenTogetherScreenPadding = 16.dp
 
 @Composable
-fun ListenTogetherScreen(onNavigateBack: () -> Unit) {
-    val context = LocalContext.current
+fun ListenTogetherScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+) {
     val manager = LocalListenTogetherManager.current
+    val context = LocalContext.current
 
     if (manager == null) {
-        SettingsSubScreen(
-            title = stringResource(R.string.listen_together_title),
-            onNavigateBack = onNavigateBack,
-        ) {
-            SettingsSubScreenGroup {
-                Text(
-                    text = stringResource(R.string.listen_together_not_configured),
-                    modifier = Modifier.padding(24.dp),
-                )
-            }
-        }
+        ListenTogetherUnavailable(onNavigateBack)
         return
     }
 
-    val connectionState by manager.connectionState.collectAsState()
+    val isInRoom by manager.isInRoom.collectAsState()
     val roomState by manager.roomState.collectAsState()
     val role by manager.role.collectAsState()
-    val usernameState by manager.username.collectAsState()
-    val serverUrlState by manager.serverUrl.collectAsState()
-    val isInRoom by manager.isInRoom.collectAsState()
-    val pairedRoomCode by manager.pairedRoomCode.collectAsState()
-    val autoJoinPairedRoom by manager.autoJoinPairedRoom.collectAsState()
-
-    var username by remember(usernameState) { mutableStateOf(usernameState) }
-    var serverUrl by remember(serverUrlState) { mutableStateOf(serverUrlState) }
+    val username by manager.username.collectAsState()
+    val connectionState by manager.connectionState.collectAsState()
+    val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
+    val pendingSuggestions by manager.pendingSuggestions.collectAsState()
     var roomCode by remember { mutableStateOf("") }
-    val usernameEmptyMessage = stringResource(R.string.error_username_empty)
+    val usernameRequired = stringResource(R.string.listen_together_username_required)
 
-    LaunchedEffect(Unit) {
+    ListenTogetherEvents(manager)
+
+    if (isInRoom && roomState != null) {
+        ListenTogetherRoomScreen(
+            manager = manager,
+            roomState = roomState!!,
+            role = role,
+            pendingJoinRequests = pendingJoinRequests,
+            pendingSuggestions = pendingSuggestions,
+            onNavigateBack = onNavigateBack,
+            onNavigateToSettings = onNavigateToSettings,
+        )
+    } else {
+        ListenTogetherCreateJoinScreen(
+            username = username,
+            roomCode = roomCode,
+            connectionState = connectionState,
+            onUsernameChange = manager::setUsername,
+            onRoomCodeChange = { roomCode = it.filter { char -> char.isLetterOrDigit() }.take(8).uppercase() },
+            onCreateRoom = {
+                if (username.isBlank()) {
+                    Toast.makeText(context, usernameRequired, Toast.LENGTH_SHORT).show()
+                } else {
+                    manager.createRoom()
+                }
+            },
+            onJoinRoom = {
+                if (username.isBlank()) {
+                    Toast.makeText(context, usernameRequired, Toast.LENGTH_SHORT).show()
+                } else if (roomCode.length == 8) {
+                    manager.joinRoom(roomCode)
+                }
+            },
+            onNavigateBack = onNavigateBack,
+            onNavigateToSettings = onNavigateToSettings,
+        )
+    }
+}
+
+@Composable
+fun ListenTogetherSettingsScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToServer: () -> Unit,
+    onNavigateToBlockedUsers: () -> Unit,
+    onNavigateToLogs: () -> Unit,
+) {
+    val manager = LocalListenTogetherManager.current
+    if (manager == null) {
+        ListenTogetherUnavailable(onNavigateBack)
+        return
+    }
+
+    val username by manager.username.collectAsState()
+    val serverUrl by manager.serverUrl.collectAsState()
+    val servers by manager.servers.collectAsState()
+    val blockedUsers by manager.blockedUsernames.collectAsState()
+    val autoApproveJoinRequests by manager.autoApproveJoinRequests.collectAsState()
+    val autoApproveSongSuggestions by manager.autoApproveSongSuggestions.collectAsState()
+    val syncHostVolume by manager.syncHostVolume.collectAsState()
+    var showUsernameDialog by remember { mutableStateOf(false) }
+
+    SettingsSubScreen(
+        title = "Listen together",
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup(
+            title = "Account",
+            items = listOf(
+                SettingsSubScreenItem(
+                    title = "Username",
+                    description = username.ifBlank { "Not set" },
+                    onClick = { showUsernameDialog = true },
+                ),
+                SettingsSubScreenItem(
+                    title = "Blocked users",
+                    description = blockedUsers.size.takeIf { it > 0 }?.let { "$it blocked" },
+                    onClick = onNavigateToBlockedUsers,
+                ),
+            ),
+        )
+
+        SettingsSubScreenGroup(
+            title = "General",
+            items = listOf(
+                SettingsSubScreenItem(
+                    title = "Server",
+                    description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
+                    onClick = onNavigateToServer,
+                ),
+                SwitchSettingsItem(
+                    title = "Auto-approve join requests",
+                    description = "Automatically approve join requests without reviewing them manually",
+                    checked = autoApproveJoinRequests,
+                    onCheckedChange = manager::setAutoApproveJoinRequests,
+                ),
+                SwitchSettingsItem(
+                    title = "Auto-approve song suggestions",
+                    description = "Automatically approve and queue song suggestions from guests",
+                    checked = autoApproveSongSuggestions,
+                    onCheckedChange = manager::setAutoApproveSongSuggestions,
+                ),
+                SwitchSettingsItem(
+                    title = "Sync host volume",
+                    description = "Guests will match the host's volume level",
+                    checked = syncHostVolume,
+                    onCheckedChange = manager::setSyncHostVolume,
+                ),
+            ),
+        )
+
+        SettingsSubScreenGroup(
+            title = "Logs",
+            items = listOf(
+                SettingsSubScreenItem(
+                    title = "Server",
+                    description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
+                    onClick = onNavigateToLogs,
+                ),
+            ),
+        )
+    }
+
+    if (showUsernameDialog) {
+        ListenTogetherTextDialog(
+            title = "Username",
+            label = "Username",
+            value = username,
+            confirmText = "OK",
+            onDismiss = { showUsernameDialog = false },
+            onConfirm = {
+                manager.setUsername(it)
+                showUsernameDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+fun ListenTogetherServerScreen(onNavigateBack: () -> Unit) {
+    val manager = LocalListenTogetherManager.current
+    if (manager == null) {
+        ListenTogetherUnavailable(onNavigateBack)
+        return
+    }
+
+    val servers by manager.servers.collectAsState()
+    val selectedServerUrl by manager.serverUrl.collectAsState()
+    var showCustomServerDialog by remember { mutableStateOf(false) }
+
+    SettingsSubScreen(
+        title = "Server",
+        onNavigateBack = onNavigateBack,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showCustomServerDialog = true },
+                shape = ButtonRadius,
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                text = { Text("Add a custom server") },
+            )
+        },
+    ) {
+        SettingsSubScreenGroup(title = "Servers") {
+            servers.forEach { server ->
+                ServerRow(
+                    server = server,
+                    selected = server.url == selectedServerUrl,
+                    onClick = { manager.setServerUrl(server.url) },
+                )
+            }
+        }
+    }
+
+    if (showCustomServerDialog) {
+        ListenTogetherTextDialog(
+            title = "Add a custom server",
+            label = "Server URL",
+            value = "",
+            confirmText = "Save",
+            onDismiss = { showCustomServerDialog = false },
+            onConfirm = {
+                manager.addCustomServer(it)
+                showCustomServerDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+fun ListenTogetherBlockedUsersScreen(onNavigateBack: () -> Unit) {
+    val manager = LocalListenTogetherManager.current
+    if (manager == null) {
+        ListenTogetherUnavailable(onNavigateBack)
+        return
+    }
+
+    val blockedUsers by manager.blockedUsernames.collectAsState()
+
+    SettingsSubScreen(
+        title = "Blocked users",
+        onNavigateBack = onNavigateBack,
+    ) {
+        if (blockedUsers.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 96.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(136.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.Block,
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = "No blocked users",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        } else {
+            SettingsSubScreenGroup(
+                title = "Users",
+                items = blockedUsers.sorted().map { username ->
+                    SettingsSubScreenItem(
+                        title = username,
+                        trailingContent = {
+                            IconButton(onClick = { manager.unblockUser(username) }) {
+                                Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = "Unblock")
+                            }
+                        },
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
+    val manager = LocalListenTogetherManager.current
+    if (manager == null) {
+        ListenTogetherUnavailable(onNavigateBack)
+        return
+    }
+
+    val context = LocalContext.current
+    val logs by manager.logs.collectAsState()
+    val logText = remember(logs) { logs.toShareText() }
+
+    SettingsSubScreen(
+        title = "Logs",
+        onNavigateBack = onNavigateBack,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { manager.clearLogs() },
+                shape = ButtonRadius,
+                icon = { Icon(MetrolistIcons.Filled.Close, contentDescription = null) },
+                text = { Text("Clear") },
+            )
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = {
+                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, logText)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(shareIntent, "Share logs"))
+                },
+                modifier = Modifier.weight(1f).height(64.dp),
+                shape = ButtonRadius,
+            ) {
+                Icon(MetrolistIcons.Outlined.Share, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Share logs")
+            }
+            IconButton(
+                onClick = { context.copyToClipboard("Listen Together Logs", logText) },
+                modifier = Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Icon(MetrolistIcons.Default.ContentCopy, contentDescription = "Copy logs")
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(560.dp),
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+        ) {
+            Text(
+                text = logText.ifBlank { "No logs yet" },
+                modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState()),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListenTogetherCreateJoinScreen(
+    username: String,
+    roomCode: String,
+    connectionState: AndroidListenTogetherManager.ConnectionState,
+    onUsernameChange: (String) -> Unit,
+    onRoomCodeChange: (String) -> Unit,
+    onCreateRoom: () -> Unit,
+    onJoinRoom: () -> Unit,
+    onNavigateBack: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+) {
+    val isConnecting = connectionState == AndroidListenTogetherManager.ConnectionState.CONNECTING ||
+        connectionState == AndroidListenTogetherManager.ConnectionState.RECONNECTING
+
+    ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentPadding = PaddingValues(
+                start = ListenTogetherScreenPadding,
+                end = ListenTogetherScreenPadding,
+                top = 88.dp,
+                bottom = 24.dp + LocalMiniPlayerBottomInset.current,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                ListenTogetherHero(
+                    title = stringResource(R.string.listen_together_title),
+                    subtitle = stringResource(R.string.listen_together_entry_subtitle),
+                )
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ListenTogetherTextField(
+                        value = username,
+                        onValueChange = onUsernameChange,
+                        label = stringResource(R.string.listen_together_username),
+                        onClear = { onUsernameChange("") },
+                    )
+                    ListenTogetherTextField(
+                        value = roomCode,
+                        onValueChange = onRoomCodeChange,
+                        label = stringResource(R.string.listen_together_lobby_code),
+                        onClear = { onRoomCodeChange("") },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Button(
+                            onClick = onJoinRoom,
+                            enabled = roomCode.length == 8 && !isConnecting,
+                            modifier = Modifier.weight(1f).height(60.dp),
+                            shape = ButtonRadius,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.listen_together_join_room_title),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Button(
+                            onClick = onCreateRoom,
+                            enabled = !isConnecting,
+                            modifier = Modifier.weight(1f).height(60.dp),
+                            shape = ButtonRadius,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.listen_together_create_room_title),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (isConnecting) {
+                        Text(
+                            text = stringResource(
+                                if (connectionState == AndroidListenTogetherManager.ConnectionState.RECONNECTING) {
+                                    R.string.listen_together_reconnecting
+                                } else {
+                                    R.string.listen_together_connecting
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                    }
+                }
+            }
+            item {
+                SettingsNavigationCard(onClick = onNavigateToSettings)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListenTogetherHero(
+    title: String,
+    subtitle: String,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Icon(
+            imageVector = MetrolistIcons.Outlined.Info,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ListenTogetherTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    onClear: () -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = TextFieldRadius,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        ),
+        trailingIcon = {
+            if (value.isNotBlank()) {
+                IconButton(onClick = onClear) {
+                    Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(R.string.listen_together_clear))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ListenTogetherRoomScreen(
+    manager: AndroidListenTogetherManager,
+    roomState: RoomState,
+    role: RoomRole,
+    pendingJoinRequests: List<AndroidListenTogetherManager.JoinRequest>,
+    pendingSuggestions: List<AndroidListenTogetherManager.SongSuggestion>,
+    onNavigateBack: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+) {
+    val context = LocalContext.current
+    val isHost = role == RoomRole.HOST
+
+    ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentPadding = PaddingValues(
+                start = ListenTogetherScreenPadding,
+                end = ListenTogetherScreenPadding,
+                top = 88.dp,
+                bottom = 24.dp + LocalMiniPlayerBottomInset.current,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.listen_together_title),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            item {
+                RoomCodeCard(
+                    roomCode = roomState.roomCode,
+                    onCopyLink = { manager.roomLink()?.let { context.copyToClipboard("Listen Together Link", it) } },
+                    onCopyCode = { context.copyToClipboard("Listen Together Code", roomState.roomCode) },
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.listen_together_connected_users),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            item {
+                ConnectedUsersCard(
+                    users = roomState.users.ifEmpty { listOf(UserInfo(roomState.hostId, "Host", true)) },
+                    hostId = roomState.hostId,
+                    isHost = isHost,
+                    currentUserId = manager.userId.collectAsState().value,
+                    onKick = manager::kickUser,
+                    onBlock = manager::blockUser,
+                )
+            }
+            if (isHost && pendingJoinRequests.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.listen_together_pending_users),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                items(pendingJoinRequests, key = { it.userId }) { request ->
+                    PendingJoinRequestRow(
+                        request = request,
+                        onApprove = { manager.approveJoin(request.userId) },
+                        onReject = { manager.rejectJoin(request.userId) },
+                    )
+                }
+            }
+            if (isHost && pendingSuggestions.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.listen_together_pending_suggestions),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                items(pendingSuggestions, key = { it.id }) { suggestion ->
+                    PendingSuggestionRow(
+                        suggestion = suggestion,
+                        onApprove = { manager.approveSuggestion(suggestion.id) },
+                        onReject = { manager.rejectSuggestion(suggestion.id) },
+                    )
+                }
+            }
+            item {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Button(
+                        onClick = manager::leaveRoom,
+                        modifier = Modifier.fillMaxWidth(0.58f).height(100.dp).padding(top = 8.dp),
+                        shape = ButtonRadius,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                    ) {
+                        Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(if (isHost) R.string.listen_together_end_session else R.string.listen_together_leave),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            item {
+                SettingsNavigationCard(onClick = onNavigateToSettings)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ListenTogetherScaffold(
+    onNavigateBack: () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+            )
+        },
+        content = content,
+    )
+}
+
+@Composable
+private fun SettingsNavigationCard(onClick: () -> Unit) {
+    ElevatedCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoomCodeCardRadius,
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.listen_together_settings_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoomCodeCard(
+    roomCode: String,
+    onCopyLink: () -> Unit,
+    onCopyCode: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoomCodeCardRadius,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.listen_together_room_code), style = MaterialTheme.typography.titleMedium)
+                Text(roomCode.chunked(2).joinToString(""), style = MaterialTheme.typography.headlineMedium, letterSpacing = MaterialTheme.typography.headlineMedium.letterSpacing)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onCopyLink,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = ButtonRadius,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    Icon(MetrolistIcons.Default.Link, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.listen_together_copy_link), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Button(
+                    onClick = onCopyCode,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = ButtonRadius,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.listen_together_copy_code), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectedUsersCard(
+    users: List<UserInfo>,
+    hostId: String,
+    isHost: Boolean,
+    currentUserId: String?,
+    onKick: (String) -> Unit,
+    onBlock: (UserInfo) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoomCodeCardRadius,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            users.forEach { user ->
+                ConnectedUserAvatar(
+                    user = user,
+                    isHost = user.userId == hostId,
+                    showKick = isHost && user.userId != currentUserId,
+                    onKick = { onKick(user.userId) },
+                    onBlock = { onBlock(user) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectedUserAvatar(
+    user: UserInfo,
+    isHost: Boolean,
+    showKick: Boolean,
+    onKick: () -> Unit,
+    onBlock: () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.width(72.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(65.dp)
+                .clip(CircleShape)
+                .background(if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { menuExpanded = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(user.username.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                Text(user.username, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+                if (showKick) {
+                    DropdownMenuItem(
+                        text = { Text("Kick") },
+                        leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onKick()
+                        },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Block") },
+                    leadingIcon = { Icon(MetrolistIcons.Outlined.Block, contentDescription = null) },
+                    onClick = {
+                        menuExpanded = false
+                        onBlock()
+                    },
+                )
+            }
+        }
+        Text(user.username, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+        if (isHost) Text(stringResource(R.string.listen_together_host), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun PendingJoinRequestRow(
+    request: AndroidListenTogetherManager.JoinRequest,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
+    PendingActionRow(
+        leading = { AvatarLetter(request.username) },
+        title = request.username,
+        subtitle = null,
+        onApprove = onApprove,
+        onReject = onReject,
+    )
+}
+
+@Composable
+private fun PendingSuggestionRow(
+    suggestion: AndroidListenTogetherManager.SongSuggestion,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
+    PendingActionRow(
+        leading = { TrackThumb(suggestion.trackInfo) },
+        title = suggestion.trackInfo.title,
+        subtitle = suggestion.trackInfo.artist,
+        onApprove = onApprove,
+        onReject = onReject,
+    )
+}
+
+@Composable
+private fun PendingActionRow(
+    leading: @Composable () -> Unit,
+    title: String,
+    subtitle: String?,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(63.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = PendingButtonInnerRadius, bottomEnd = PendingButtonInnerRadius)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            leading()
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+        PendingButton(
+            onClick = onApprove,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            shape = RoundedCornerShape(PendingButtonInnerRadius),
+        ) {
+            Icon(MetrolistIcons.Filled.Check, contentDescription = "Approve")
+        }
+        PendingButton(
+            onClick = onReject,
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+            shape = RoundedCornerShape(topStart = PendingButtonInnerRadius, bottomStart = PendingButtonInnerRadius, topEnd = PendingButtonOuterRadius, bottomEnd = PendingButtonOuterRadius),
+        ) {
+            Icon(MetrolistIcons.Filled.Close, contentDescription = "Reject")
+        }
+    }
+}
+
+@Composable
+private fun PendingButton(
+    onClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
+    shape: RoundedCornerShape,
+    content: @Composable () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.width(48.dp).height(63.dp),
+        shape = shape,
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun AvatarLetter(text: String) {
+    Box(
+        modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun TrackThumb(trackInfo: TrackInfo) {
+    Box(
+        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(trackInfo.title.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ServerRow(
+    server: ListenTogetherServer,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(server.name, style = MaterialTheme.typography.titleMedium)
+            Text("${server.location} - ${server.operator}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(server.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ListenTogetherTextDialog(
+    title: String,
+    label: String,
+    value: String,
+    confirmText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember(value) { mutableStateOf(value) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(modifier = Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(label) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = TextFieldRadius,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss, shape = ButtonRadius) { Text("Cancel") }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onConfirm(text) }, shape = ButtonRadius) { Text(confirmText) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListenTogetherUnavailable(onNavigateBack: () -> Unit) {
+    SettingsSubScreen(
+        title = "Listen together",
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup {
+            Text("Listen Together is not configured.", modifier = Modifier.padding(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun ListenTogetherEvents(manager: AndroidListenTogetherManager) {
+    val context = LocalContext.current
+    LaunchedEffect(manager) {
         manager.events.collect { event ->
             when (event) {
                 is AndroidListenTogetherManager.Event.ToastMessage -> Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
@@ -74,193 +1050,22 @@ fun ListenTogetherScreen(onNavigateBack: () -> Unit) {
             }
         }
     }
+}
 
-    SettingsSubScreen(
-        title = stringResource(R.string.listen_together_title),
-        onNavigateBack = onNavigateBack,
-    ) {
-        SettingsSubScreenGroup {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.listen_together_description),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+private fun Context.copyToClipboard(label: String, text: String) {
+    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+}
 
-                Spacer(modifier = Modifier.height(24.dp))
-
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = {
-                        username = it
-                        manager.setUsername(it)
-                    },
-                    label = { Text(stringResource(R.string.enter_username)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = !isInRoom,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = {
-                        serverUrl = it
-                        manager.setServerUrl(it)
-                    },
-                    label = { Text(stringResource(R.string.listen_together_server_url)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = !isInRoom,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (pairedRoomCode.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Paired room: $pairedRoomCode", style = MaterialTheme.typography.bodyMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Auto-join paired room")
-                        ExpressiveSwitch(
-                            checked = autoJoinPairedRoom,
-                            onCheckedChange = { manager.setAutoJoinPairedRoom(it) },
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            roomCode = pairedRoomCode
-                            if (username.isNotBlank() && pairedRoomCode.length == 8) manager.joinRoom(pairedRoomCode)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Join paired room")
-                    }
-                }
-
-                if (!isInRoom) {
-                    OutlinedTextField(
-                        value = roomCode,
-                        onValueChange = { roomCode = it.filter { ch -> ch.isLetterOrDigit() }.take(8).uppercase() },
-                        label = { Text(stringResource(R.string.enter_room_code)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Button(
-                            onClick = {
-                                if (username.isBlank()) {
-                                    Toast.makeText(context, usernameEmptyMessage, Toast.LENGTH_SHORT).show()
-                                } else {
-                                    manager.createRoom()
-                                }
-                            },
-                            modifier = Modifier.weight(1f).height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.listen_together_create_room),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                if (username.isBlank()) {
-                                    Toast.makeText(context, usernameEmptyMessage, Toast.LENGTH_SHORT).show()
-                                } else if (roomCode.length == 8) {
-                                    manager.joinRoom(roomCode)
-                                }
-                            },
-                            modifier = Modifier.weight(1f).height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.listen_together_join_room),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            )
-                        }
-                    }
-                } else {
-                    Text(
-                        text = "${stringResource(R.string.listen_together_connected)} · ${role.name.lowercase().replaceFirstChar { it.uppercase() }}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    roomState?.let { room ->
-                        Text("Room code: ${room.roomCode}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { manager.pairCurrentRoom() },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(if (pairedRoomCode == room.roomCode) "Paired room saved" else "Pair this room")
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("Users: ${room.users.size}")
-                        Text("Host: ${room.users.firstOrNull { it.userId == room.hostId }?.username ?: room.hostId}")
-                        Text("Now playing: ${room.currentTrack?.title ?: "Nothing yet"}")
-                        if (room.queue.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text("Queue (${room.queue.size})", fontWeight = FontWeight.SemiBold)
-                            room.queue.take(5).forEach { track ->
-                                Text("• ${track.title}")
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { manager.requestSync() },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.resync))
-                        }
-                        Button(
-                            onClick = { manager.leaveRoom() },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("Leave room")
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Text(
-                    text = when (connectionState) {
-                        AndroidListenTogetherManager.ConnectionState.CONNECTED -> stringResource(R.string.listen_together_connected)
-                        AndroidListenTogetherManager.ConnectionState.CONNECTING -> "Connecting…"
-                        AndroidListenTogetherManager.ConnectionState.RECONNECTING -> stringResource(R.string.listen_together_reconnecting)
-                        AndroidListenTogetherManager.ConnectionState.ERROR -> "Connection error"
-                        AndroidListenTogetherManager.ConnectionState.DISCONNECTED -> stringResource(R.string.listen_together_disconnected)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+private fun List<LogEntry>.toShareText(): String =
+    joinToString(separator = "\n") { entry ->
+        buildString {
+            append(entry.timestamp)
+            append(" - ")
+            append(entry.level.name)
+            append(": ")
+            append(entry.message)
+            entry.details?.let { append(" - ").append(it) }
         }
     }
-}

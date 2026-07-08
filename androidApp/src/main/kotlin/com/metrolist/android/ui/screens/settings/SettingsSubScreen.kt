@@ -67,6 +67,7 @@ fun SettingsSubScreen(
     title: String,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    floatingActionButton: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     // Use exit-until-collapsed scroll behavior for a collapsing large top app bar
@@ -94,6 +95,7 @@ fun SettingsSubScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
+        floatingActionButton = floatingActionButton,
     ) { paddingValues ->
         Column(
             modifier =

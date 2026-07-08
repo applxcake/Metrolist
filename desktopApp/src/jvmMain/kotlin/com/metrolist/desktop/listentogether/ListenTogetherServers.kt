@@ -14,6 +14,7 @@ data class ListenTogetherServer(
     val url: String,
     val location: String,
     val operator: String,
+    val isCustom: Boolean = false,
 )
 
 object ListenTogetherServers {

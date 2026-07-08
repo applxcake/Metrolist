@@ -148,6 +148,7 @@ fun TextInputDialog(
                 placeholder = placeholder?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = RoundedCornerShape(4.dp),
                 colors =
                     OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -187,14 +188,14 @@ fun TextInputDialog(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(100.dp),
                 ) {
                     Text("Cancel")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = { onConfirm(textValue) },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(100.dp),
                 ) {
                     Text("Save")
                 }

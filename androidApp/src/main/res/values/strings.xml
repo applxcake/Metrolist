@@ -648,6 +648,21 @@
     <string name="listen_together_title">Listen Together</string>
     <string name="listen_together_create_room">Create room</string>
     <string name="listen_together_join_room">Join room</string>
+    <string name="listen_together_entry_subtitle">Listen to music with friends in real-time.</string>
+    <string name="listen_together_create_room_title">Create a room</string>
+    <string name="listen_together_join_room_title">Join a room</string>
+    <string name="listen_together_username_required">Username is required</string>
+    <string name="listen_together_lobby_code">Lobby code</string>
+    <string name="listen_together_clear">Clear</string>
+    <string name="listen_together_settings_description">Configure server, username, and more</string>
+    <string name="listen_together_copy_link">Copy link</string>
+    <string name="listen_together_copy_code">Copy code</string>
+    <string name="listen_together_connected_users">Connected users</string>
+    <string name="listen_together_pending_users">Pending users</string>
+    <string name="listen_together_pending_suggestions">Pending suggestions</string>
+    <string name="listen_together_end_session">End session</string>
+    <string name="listen_together_leave">Leave</string>
+    <string name="listen_together_host">Host</string>
 
     <!-- Settings: Player Style -->
     <string name="player_thumbnail_style">Player thumbnail style</string>

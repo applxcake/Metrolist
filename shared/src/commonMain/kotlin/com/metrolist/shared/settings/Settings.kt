@@ -208,6 +208,13 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var systemInDarkTheme by preference(false)
     var enableGoogleCast by preference(false)
     var listenTogetherDesktopSession by preference("")
+    var listenTogetherUsername by preference("")
+    var listenTogetherServerUrl by preference("wss://metroserverx.meowery.eu/ws")
+    var listenTogetherCustomServers by preference("")
+    var listenTogetherAutoApproveJoinRequests by preference(false)
+    var listenTogetherAutoApproveSongSuggestions by preference(false)
+    var listenTogetherSyncHostVolume by preference(true)
+    var listenTogetherBlockedUsers by preference("")
     var listenTogetherPairedRoomCode by preference("")
     var listenTogetherAutoJoinPairedRoom by preference(false)
 

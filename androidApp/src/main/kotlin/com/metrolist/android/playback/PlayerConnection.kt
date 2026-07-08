@@ -11,6 +11,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -207,10 +208,13 @@ class PlayerConnection(
     }
 
     // Playback controls
+    private fun isGuestPlaybackLocked(): Boolean = AndroidListenTogetherManager.isGuestPlaybackLocked
+
     fun playSong(
         song: SongItem,
         resource: PlaybackResource,
     ) {
+        if (isGuestPlaybackLocked()) return
         service?.playSong(song, resource)
     }
 
@@ -218,6 +222,7 @@ class PlayerConnection(
         song: SongItem,
         url: String,
     ) {
+        if (isGuestPlaybackLocked()) return
         service?.playSong(song, url)
     }
 
@@ -227,10 +232,12 @@ class PlayerConnection(
         queueTitle: String? = null,
         finite: Boolean = false,
     ) {
+        if (isGuestPlaybackLocked()) return
         service?.playQueue(songs, startIndex, queueTitle, finite)
     }
 
     fun togglePlayPause() {
+        if (isGuestPlaybackLocked()) return
         val player = service?.player ?: return
         if (player.isPlaying.value) {
             player.pause()
@@ -239,27 +246,48 @@ class PlayerConnection(
         }
     }
 
+    fun setPlayingFromRemote(playing: Boolean) {
+        val player = service?.player ?: return
+        if (playing) {
+            player.resume()
+        } else {
+            player.pause()
+        }
+        _isPlaying.value = playing
+    }
+
     fun stop() {
+        if (isGuestPlaybackLocked()) return
         service?.stopPlayback()
     }
 
     fun seekTo(position: Long) {
+        if (isGuestPlaybackLocked()) return
         service?.player?.seekTo(position)
     }
 
+    fun seekToFromRemote(position: Long) {
+        service?.player?.seekTo(position)
+        _currentPosition.value = position.coerceAtLeast(0L)
+    }
+
     fun skipToNext() {
+        if (isGuestPlaybackLocked()) return
         service?.skipToNext()
     }
 
     fun skipToPrevious() {
+        if (isGuestPlaybackLocked()) return
         service?.skipToPrevious()
     }
 
     fun skipToQueueItem(index: Int) {
+        if (isGuestPlaybackLocked()) return
         service?.skipToQueueItem(index)
     }
 
     fun setRepeatMode(mode: Int) {
+        if (isGuestPlaybackLocked()) return
         service?.player?.setRepeatMode(mode)
     }
 
@@ -275,6 +303,7 @@ class PlayerConnection(
     }
 
     fun toggleShuffle() {
+        if (isGuestPlaybackLocked()) return
         val player = service?.player ?: return
         player.setShuffleModeEnabled(!shuffleModeEnabled.value)
     }
@@ -287,6 +316,7 @@ class PlayerConnection(
     fun getCurrentPlaybackResource(): PlaybackResource? = service?.player?.currentPlaybackResource
 
     fun removeQueueItem(index: Int) {
+        if (isGuestPlaybackLocked()) return
         service?.player?.removeQueueItem(index)
     }
 
@@ -294,10 +324,12 @@ class PlayerConnection(
         fromIndex: Int,
         toIndex: Int,
     ) {
+        if (isGuestPlaybackLocked()) return
         service?.player?.moveQueueItem(fromIndex, toIndex)
     }
 
     fun playNext(index: Int) {
+        if (isGuestPlaybackLocked()) return
         service?.playNext(index)
     }
 
@@ -305,14 +337,17 @@ class PlayerConnection(
         song: SongItem,
         playNext: Boolean = false,
     ) {
+        if (isGuestPlaybackLocked()) return
         service?.addToQueue(song, playNext)
     }
 
     fun onSongDisliked(songId: String) {
+        if (isGuestPlaybackLocked()) return
         service?.onSongDisliked(songId)
     }
 
     fun blockArtist(artistId: String) {
+        if (isGuestPlaybackLocked()) return
         service?.blockArtist(artistId)
     }
 

@@ -6,6 +6,7 @@
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.listentogether.ListenTogetherManager
-import com.metrolist.desktop.listentogether.ListenTogetherServers
+import com.metrolist.desktop.listentogether.ListenTogetherServer
 import com.metrolist.desktop.listentogether.LogEntry
 import com.metrolist.desktop.listentogether.LogLevel
 import com.metrolist.desktop.state.ListenTogetherState
@@ -67,11 +68,13 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
     val autoApproveSuggestions by manager.autoApproveSuggestions.collectAsState()
     val syncVolume by manager.syncHostVolumeEnabled.collectAsState()
     val serverUrl by manager.serverUrl.collectAsState()
+    val servers by manager.servers.collectAsState()
     val blockedUsers by manager.blockedUsernames.collectAsState()
     val savedUsername by manager.username.collectAsState()
     val pairedRoomCode by manager.pairedRoomCode.collectAsState()
     val autoJoinPairedRoom by manager.autoJoinPairedRoom.collectAsState()
 
+    var showUsernameDialog by remember { mutableStateOf(false) }
     var showLogsDialog by remember { mutableStateOf(false) }
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var showServerUrlDialog by remember { mutableStateOf(false) }
@@ -95,87 +98,77 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             SettingsGroup(
-                title = "General",
+                title = "Account",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("username", "account", "profile"),
+                searchKeywords = listOf("username", "account", "profile", "blocked", "users", "privacy"),
             ) {
                 SettingsActionRow(
                     title = "Username",
                     subtitle = savedUsername.ifBlank { "Not set" },
                     colorScheme = colorScheme,
-                    onClick = { /* Could add username change dialog here if needed */ },
+                    onClick = { showUsernameDialog = true },
+                )
+                SettingsActionRow(
+                    title = "Blocked users",
+                    subtitle = blockedUsers.size.takeIf { it > 0 }?.let { "$it blocked" } ?: "No blocked users",
+                    colorScheme = colorScheme,
+                    onClick = { showBlockedUsersDialog = true },
                 )
             }
         }
 
         item {
             SettingsGroup(
-                title = "Server",
+                title = "General",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("server", "url", "websocket", "connection"),
+                searchKeywords = listOf("server", "url", "websocket", "connection", "host", "approve", "join", "suggestions", "sync", "volume"),
             ) {
                 SettingsActionRow(
-                    title = "Server URL",
-                    subtitle = serverUrl,
+                    title = "Server",
+                    subtitle = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
                     colorScheme = colorScheme,
                     onClick = { showServerUrlDialog = true },
                 )
-            }
-        }
-
-        item {
-            SettingsGroup(
-                title = "Host Options",
-                colorScheme = colorScheme,
-                searchKeywords = listOf("host", "approve", "join", "suggestions"),
-            ) {
                 SettingsToggle(
-                    title = "Auto-approve Join Requests",
-                    subtitle = "Automatically allow users to join your room",
+                    title = "Auto-approve join requests",
+                    subtitle = "Automatically allow users to join your room without manual approval",
                     checked = autoApproveJoins,
                     onCheckedChange = { manager.setAutoApproveJoins(it) },
                     colorScheme = colorScheme,
                 )
-
                 SettingsToggle(
-                    title = "Auto-approve Suggestions",
+                    title = "Auto-approve song suggestions",
                     subtitle = "Automatically add suggested tracks to the queue",
                     checked = autoApproveSuggestions,
                     onCheckedChange = { manager.setAutoApproveSuggestions(it) },
                     colorScheme = colorScheme,
                 )
+                SettingsToggle(
+                    title = "Sync host volume",
+                    subtitle = "Guests match the host's volume level when the host syncs volume",
+                    checked = syncVolume,
+                    onCheckedChange = { manager.setSyncVolume(it) },
+                    colorScheme = colorScheme,
+                )
             }
         }
 
         item {
             SettingsGroup(
-                title = "Guest Options",
+                title = "Paired devices",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("guest", "sync", "volume", "pair", "paired", "devices"),
+                searchKeywords = listOf("pair", "paired", "devices", "room", "auto join"),
             ) {
-                SettingsToggle(
-                    title = "Sync Volume with Host",
-                    subtitle = "Match your volume level to the host's volume",
-                    checked = syncVolume,
-                    onCheckedChange = { manager.setSyncVolume(it) },
-                    colorScheme = colorScheme,
-                )
-
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Paired devices",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        "Save a shared room code so your devices can quickly join the same Listen Together session.",
+                        "Save a shared room code so this device can quickly join the same Listen Together session.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
                         value = pairedRoomCode,
                         onValueChange = { manager.setPairedRoomCode(it) },
-                        label = { Text("Shared Room Code") },
+                        label = { Text("Shared room code") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -187,7 +180,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Auto-join paired room")
                             Text(
-                                "When active, this device joins the saved room code on startup if possible.",
+                                "Join the saved room code on startup when a username is set.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant,
                             )
@@ -203,19 +196,12 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
 
         item {
             SettingsGroup(
-                title = "Privacy & Maintenance",
+                title = "Logs",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("blocked", "users", "privacy", "logs", "debug"),
+                searchKeywords = listOf("logs", "debug", "server", "connection"),
             ) {
                 SettingsActionRow(
-                    title = "Blocked Users",
-                    subtitle = "${blockedUsers.size} users blocked",
-                    colorScheme = colorScheme,
-                    onClick = { showBlockedUsersDialog = true },
-                )
-
-                SettingsActionRow(
-                    title = "View Logs",
+                    title = "Server logs",
                     subtitle = "Debug and connection logs",
                     colorScheme = colorScheme,
                     onClick = { showLogsDialog = true },
@@ -286,15 +272,24 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
+    if (showUsernameDialog) {
+        UsernameDialog(
+            currentUsername = savedUsername,
+            onDismiss = { showUsernameDialog = false },
+            onSave = { username ->
+                manager.setUsername(username)
+                showUsernameDialog = false
+            },
+        )
+    }
+
     if (showServerUrlDialog) {
-        ServerUrlDialog(
-            currentUrl = serverUrl,
+        ServerDialog(
+            manager = manager,
+            selectedUrl = serverUrl,
+            servers = servers,
             colorScheme = colorScheme,
             onDismiss = { showServerUrlDialog = false },
-            onSave = { newUrl ->
-                manager.setServerUrl(newUrl)
-                showServerUrlDialog = false
-            },
         )
     }
 }
@@ -571,45 +566,29 @@ private fun BlockedUsersDialog(
 }
 
 @Composable
-private fun ServerUrlDialog(
-    currentUrl: String,
-    colorScheme: ColorScheme,
+private fun UsernameDialog(
+    currentUsername: String,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    var url by remember { mutableStateOf(currentUrl) }
+    var username by remember(currentUsername) { mutableStateOf(currentUsername) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Server URL") },
+        title = { Text("Username") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text("WebSocket URL") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Text(
-                    "Use the default server or enter a custom WebSocket URL",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant,
-                )
-
-                TextButton(
-                    onClick = { url = ListenTogetherServers.defaultServerUrl },
-                    modifier = Modifier.align(Alignment.Start),
-                ) {
-                    Text("Reset to Default")
-                }
-            }
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text("Display name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
         confirmButton = {
             Button(
-                onClick = { onSave(url) },
-                enabled = url.isNotBlank() && (url.startsWith("ws://") || url.startsWith("wss://")),
+                onClick = { onSave(username.trim()) },
+                enabled = username.isNotBlank(),
             ) {
                 Text("Save")
             }
@@ -620,4 +599,127 @@ private fun ServerUrlDialog(
             }
         },
     )
+}
+
+@Composable
+private fun ServerDialog(
+    manager: ListenTogetherManager,
+    selectedUrl: String,
+    servers: List<ListenTogetherServer>,
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+) {
+    var customUrl by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Listen Together server") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Choose a public server or add a custom WebSocket endpoint.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    servers.forEach { server ->
+                        ServerRow(
+                            server = server,
+                            selected = selectedUrl == server.url,
+                            colorScheme = colorScheme,
+                            onSelect = {
+                                manager.setServerUrl(server.url)
+                                onDismiss()
+                            },
+                            onRemove = if (server.isCustom) ({ manager.removeCustomServer(server.url) }) else null,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = colorScheme.outlineVariant)
+
+                OutlinedTextField(
+                    value = customUrl,
+                    onValueChange = { customUrl = it },
+                    label = { Text("Custom WebSocket URL") },
+                    placeholder = { Text("wss://example.com/ws") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Button(
+                    onClick = {
+                        manager.addCustomServer(customUrl)
+                        customUrl = ""
+                    },
+                    enabled = manager.isValidServerUrl(customUrl),
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text("Add custom server")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        },
+    )
+}
+
+@Composable
+private fun ServerRow(
+    server: ListenTogetherServer,
+    selected: Boolean,
+    colorScheme: ColorScheme,
+    onSelect: () -> Unit,
+    onRemove: (() -> Unit)?,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (selected) colorScheme.secondaryContainer else colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    server.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurface,
+                )
+                Text(
+                    "${server.location} • ${server.url}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (selected) {
+                Text(
+                    "Selected",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            if (onRemove != null) {
+                IconButton(onClick = onRemove) {
+                    Icon(
+                        MetrolistIcons.Default.Close,
+                        contentDescription = "Remove server",
+                        tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
 }

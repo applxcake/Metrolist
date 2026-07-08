@@ -112,7 +112,11 @@ import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.android.ui.screens.settings.LastFmSettingsScreen
 import com.metrolist.android.ui.screens.settings.HiddenPlaylistsSettingsScreen
+import com.metrolist.android.ui.screens.settings.ListenTogetherBlockedUsersScreen
+import com.metrolist.android.ui.screens.settings.ListenTogetherLogsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
+import com.metrolist.android.ui.screens.settings.ListenTogetherServerScreen
+import com.metrolist.android.ui.screens.settings.ListenTogetherSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsAiTranslationSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsRomanizationSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsSettingsScreen
@@ -992,7 +996,7 @@ fun getEntryProvider(
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToLastFM = { navigator.navigate(Screen.LastFm) },
                 onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
-                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
             )
         }
 
@@ -1034,7 +1038,31 @@ fun getEntryProvider(
         }
 
         entry<Screen.ListenTogether>(metadata = navTabMetadata) {
-            ListenTogetherScreen(onNavigateBack = { navigator.goBack() })
+            ListenTogetherScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToSettings = { navigator.navigate(Screen.ListenTogetherSettings) },
+            )
+        }
+
+        entry<Screen.ListenTogetherSettings>(metadata = navTabMetadata) {
+            ListenTogetherSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToServer = { navigator.navigate(Screen.ListenTogetherServer) },
+                onNavigateToBlockedUsers = { navigator.navigate(Screen.ListenTogetherBlockedUsers) },
+                onNavigateToLogs = { navigator.navigate(Screen.ListenTogetherLogs) },
+            )
+        }
+
+        entry<Screen.ListenTogetherServer>(metadata = navTabMetadata) {
+            ListenTogetherServerScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.ListenTogetherBlockedUsers>(metadata = navTabMetadata) {
+            ListenTogetherBlockedUsersScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.ListenTogetherLogs>(metadata = navTabMetadata) {
+            ListenTogetherLogsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.ContentFilters>(metadata = navTabMetadata) {
@@ -1074,7 +1102,7 @@ fun getEntryProvider(
                 onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                 onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
                 onNavigateToLastFm = { navigator.navigate(Screen.LastFm) },
-                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
                 onNavigateToStyle = { navigator.navigate(Screen.Style) },
                 onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
                 onNavigateToHiddenPlaylists = { navigator.navigate(Screen.HiddenPlaylists) },
