@@ -271,7 +271,7 @@ fun MetrolistApp(
 
         val miniPlayerContentInset =
             if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
-                MiniPlayerHeight + MiniPlayerBottomSpacing
+                miniPlayerCollapsedBound
             } else {
                 0.dp
             }

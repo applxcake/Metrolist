@@ -17,8 +17,8 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 val LocalPlayerConnection: ProvidableCompositionLocal<PlayerConnection?> = compositionLocalOf { null }
 
 /**
- * Extra space to reserve at the bottom of scrollable content when the floating mini player is visible
- * (it is drawn above the navigation host and does not affect [androidx.compose.material3.Scaffold] padding).
+ * Full bottom space occupied by the floating mini player and the area below it.
+ * It is drawn above the navigation host and does not affect [androidx.compose.material3.Scaffold] padding.
  */
 val LocalMiniPlayerBottomInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 
@@ -63,4 +63,3 @@ val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLoc
  */
 val LocalChangelogState: ProvidableCompositionLocal<MutableState<Boolean>> = 
     compositionLocalOf { error("No LocalChangelogState provided") }
-

@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
@@ -120,7 +119,7 @@ fun HomeSectionScreen(
                 top = paddingValues.calculateTopPadding() + if (showSongActions) 16.dp else 0.dp,
                 start = 16.dp,
                 end = 16.dp,
-                bottom = NavigationBarHeight + miniPlayerInset + 16.dp,
+                bottom = miniPlayerInset + 16.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -42,6 +42,7 @@ internal object LiveInnerTubeSuite {
     private const val TOKEN_PROPERTY = "innerTubeTokenBase64"
     private const val TOKEN_ENV = "INNERTUBE_TOKEN_BASE64"
     private const val METROLIST_TOKEN_ENV = "METROLIST_INNERTUBE_TOKEN_BASE64"
+    private const val TOKEN_FILE = "innertube_cookie.txt"
     private const val MIN_STREAM_DELAY_SECONDS = 10L
     private const val MIN_GROUP_DELAY_SECONDS = 20L
     private const val FINAL_STREAM_PROBE_TIMEOUT_MS = 15_000L
@@ -237,12 +238,12 @@ internal object LiveInnerTubeSuite {
     }
 
     fun requireToken(): DecodedInnerTubeToken {
-        val encoded = readTokenBase64()
+        val tokenText = readTokenText()
             ?: fail(
-                "Live InnerTube client tests require a base64 app token. Set $TOKEN_ENV in the environment " +
-                    "or in local.properties.",
+                "Live InnerTube client tests require a base64 app token. Set $TOKEN_ENV in the environment, " +
+                    "local.properties, or $TOKEN_FILE.",
             )
-        val decoded = decodeBase64(encoded)
+        val decoded = decodeTokenText(tokenText)
         val token = parseDecodedToken(decoded)
         if (token.cookie.isBlank()) {
             fail("Decoded InnerTube token did not contain an INNERTUBE COOKIE section.")
@@ -577,6 +578,10 @@ internal object LiveInnerTubeSuite {
                 header("Referer", "https://m.youtube.com/")
                 header("Origin", "https://m.youtube.com")
             }
+            "WEB_EMBEDDED_PLAYER" -> {
+                header("Referer", "https://www.youtube-nocookie.com/")
+                header("Origin", "https://www.youtube-nocookie.com")
+            }
             "WEB_CREATOR" -> {
                 header("Referer", "https://studio.youtube.com/")
                 header("Origin", "https://studio.youtube.com")
@@ -590,7 +595,7 @@ internal object LiveInnerTubeSuite {
 
     private fun escapeTableCell(value: String): String = value.replace("|", "\\|").replace("\n", " ")
 
-    private fun readTokenBase64(): String? =
+    private fun readTokenText(): String? =
         firstNonBlank(
             System.getProperty(TOKEN_PROPERTY),
             System.getenv(TOKEN_ENV),
@@ -598,6 +603,7 @@ internal object LiveInnerTubeSuite {
             readLocalProperty(TOKEN_PROPERTY),
             readLocalProperty(TOKEN_ENV),
             readLocalProperty(METROLIST_TOKEN_ENV),
+            readLocalTokenFile(),
         )
 
     private fun parseDecodedToken(decoded: String): DecodedInnerTubeToken {
@@ -641,7 +647,14 @@ internal object LiveInnerTubeSuite {
 
     private fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }
 
-    private fun decodeBase64(value: String): String {
+    private fun decodeTokenText(value: String): String {
+        decodeBase64OrNull(value)?.let { return it }
+        val raw = value.trim()
+        if (raw.contains("PAPISID=") || raw.contains("***INNERTUBE COOKIE***", ignoreCase = true)) return raw
+        fail("$TOKEN_ENV is not valid base64 and $TOKEN_FILE did not contain a recognizable InnerTube token.")
+    }
+
+    private fun decodeBase64OrNull(value: String): String? {
         val compact = value.filterNot { it.isWhitespace() }
         val bytes = listOf(
             Base64.getDecoder(),
@@ -649,9 +662,15 @@ internal object LiveInnerTubeSuite {
             Base64.getMimeDecoder(),
         ).firstNotNullOfOrNull { decoder ->
             runCatching { decoder.decode(compact) }.getOrNull()
-        } ?: fail("$TOKEN_ENV is not valid base64.")
+        } ?: return null
         return bytes.toString(Charsets.UTF_8)
     }
+
+    private fun readLocalTokenFile(): String? =
+        listOf(File(TOKEN_FILE), File("../$TOKEN_FILE"))
+            .firstOrNull { it.exists() && it.isFile }
+            ?.readText()
+            ?.takeIf { it.isNotBlank() }
 
     private fun readLocalProperty(name: String): String? {
         val files = listOf(File("local.properties"), File("../local.properties"))

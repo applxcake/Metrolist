@@ -129,7 +129,7 @@ fun HomeScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val enablePullToRefresh = !isLandscape
-    val navigationBottomPadding = if (isLandscape) 0.dp else NavigationBarHeight
+    val navigationBottomPadding = if (isLandscape || miniPlayerInset > 0.dp) 0.dp else NavigationBarHeight
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topAppBarHeight = 64.dp
     val topPadding = statusBarPadding + topAppBarHeight

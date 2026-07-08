@@ -387,17 +387,22 @@ data class YouTubeClient(
             )
         */
 
-        /** !!DISABLED!! Player requests return ERROR.
+        /** !!DISABLED!! Discord/Android WebView can play with full runtime embed context,
+         * but raw player requests return ERROR.
         val WEB_EMBEDDED_PLAYER =
             YouTubeClient(
                 clientName = "WEB_EMBEDDED_PLAYER",
-                clientVersion = "1.20260115.01.00",
+                clientVersion = "2.20260630.09.00",
                 clientId = "56",
-                userAgent = USER_AGENT_WEB,
-                loginSupported = true,
+                userAgent = "Mozilla/5.0 (Linux; Android 16; Pixel 9 Pro XL Build/BP4A.251205.006; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/149.0.7827.114 Mobile Safari/537.36",
+                osName = "Android",
+                osVersion = "16",
+                deviceMake = "Google",
+                deviceModel = "Pixel 9 Pro XL",
                 useSignatureTimestamp = true,
                 isEmbedded = true,
                 useWebPoTokens = true,
+                includeUserAgentInContext = true,
             )
         */
 

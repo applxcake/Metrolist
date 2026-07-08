@@ -187,6 +187,7 @@ fun QueueScreen(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     nestedScrollConnection: NestedScrollConnection? = null,
+    backHandlerEnabled: Boolean = true,
 ) {
     val lazyListState = rememberLazyListState()
     val isAtEnd by remember {
@@ -210,13 +211,15 @@ fun QueueScreen(
     val hasSelection = state.selectedIndices.isNotEmpty()
     val isUnlocked = !state.isQueueLocked
 
-    BackHandler {
-        if (hasSelection) {
-            onEvent(QueueEvent.ClearSelection)
-        } else if (state.toolbarExpanded) {
-            onEvent(QueueEvent.CollapseToolbar)
-        } else {
-            onDismiss()
+    if (backHandlerEnabled) {
+        BackHandler {
+            if (hasSelection) {
+                onEvent(QueueEvent.ClearSelection)
+            } else if (state.toolbarExpanded) {
+                onEvent(QueueEvent.CollapseToolbar)
+            } else {
+                onDismiss()
+            }
         }
     }
 
@@ -847,6 +850,7 @@ fun QueueScreen(
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel(),
     nestedScrollConnection: NestedScrollConnection? = null,
+    backHandlerEnabled: Boolean = true,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var isQueueLocked by remember { mutableStateOf(Settings.shared.isQueueLocked) }
@@ -1084,6 +1088,7 @@ fun QueueScreen(
         onDismiss = onClose,
         modifier = modifier,
         nestedScrollConnection = nestedScrollConnection,
+        backHandlerEnabled = backHandlerEnabled,
     )
 
     val menuIndex = trackMenuIndex

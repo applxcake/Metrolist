@@ -167,6 +167,7 @@ fun SearchScreen(
     var showPlaylistMenu by remember { mutableStateOf<PlaylistItem?>(null) }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val bottomOverlayInset = if (miniPlayerInset > 0.dp) miniPlayerInset else NavigationBarHeight
     val focusRequester = remember { FocusRequester() }
     val predictivePreviewFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -227,7 +228,7 @@ fun SearchScreen(
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .padding(
                             PaddingValues(
-                                bottom = NavigationBarHeight + miniPlayerInset,
+                                bottom = bottomOverlayInset,
                             ),
                         )
                         .graphicsLayer {
@@ -284,7 +285,7 @@ fun SearchScreen(
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(
                         PaddingValues(
-                            bottom = NavigationBarHeight + miniPlayerInset,
+                            bottom = bottomOverlayInset,
                         ),
                     )
                     .graphicsLayer {

@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
+import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ChipsRow
 import com.metrolist.android.ui.components.YtGridItem
@@ -169,6 +170,7 @@ fun LibraryScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val bottomContentInset = if (isLandscape || miniPlayerInset > 0.dp) miniPlayerInset else NavigationBarHeight
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topAppBarHeight = 64.dp
     val topPadding = statusBarPadding + topAppBarHeight
@@ -216,7 +218,7 @@ fun LibraryScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = miniPlayerInset),
+                .padding(bottom = bottomContentInset),
         ) {
             libraryContent()
         }
@@ -237,7 +239,7 @@ fun LibraryScreen(
             },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = miniPlayerInset),
+                .padding(bottom = bottomContentInset),
         ) {
             libraryContent()
         }

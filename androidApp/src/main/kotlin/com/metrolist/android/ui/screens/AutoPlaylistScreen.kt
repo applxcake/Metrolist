@@ -277,7 +277,7 @@ fun AutoPlaylistScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = miniPlayerInset + 80.dp),
+                        contentPadding = PaddingValues(bottom = miniPlayerInset + 16.dp),
                     ) {
                         item {
                             Spacer(Modifier.height(paddingValues.calculateTopPadding()))

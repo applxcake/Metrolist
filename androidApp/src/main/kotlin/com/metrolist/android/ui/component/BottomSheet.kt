@@ -120,7 +120,7 @@ fun BottomSheet(
                     clip = true
                 },
     ) {
-        if (!state.isCollapsed && !state.isDismissed) {
+        if (state.progress > 0.2f && !state.isDismissed) {
             BackHandler(onBack = state::collapseSoft)
         }
 

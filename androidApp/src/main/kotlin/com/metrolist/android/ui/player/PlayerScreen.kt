@@ -193,9 +193,12 @@ fun PlayerScreen(
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
+    val isPlayerBackHandlerEnabled = bottomSheetState.progress > 0.2f && !bottomSheetState.isDismissed
 
-    BackHandler {
-        onClose()
+    if (isPlayerBackHandlerEnabled) {
+        BackHandler {
+            onClose()
+        }
     }
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -1040,6 +1043,7 @@ fun PlayerScreen(
                         onNavigateToArtist = onNavigateToArtist,
                         modifier = Modifier.fillMaxSize(),
                         nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
+                        backHandlerEnabled = isPlayerBackHandlerEnabled && queueSheetState.progress > 0.2f,
                     )
                 }
             }
