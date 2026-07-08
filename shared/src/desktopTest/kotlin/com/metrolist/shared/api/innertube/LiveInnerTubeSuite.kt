@@ -45,6 +45,8 @@ internal object LiveInnerTubeSuite {
     private const val MIN_STREAM_DELAY_SECONDS = 10L
     private const val MIN_GROUP_DELAY_SECONDS = 20L
     private const val FINAL_STREAM_PROBE_TIMEOUT_MS = 15_000L
+    private const val FINAL_STREAM_PROBE_CHUNK_BYTES = 262_144L
+    private const val FINAL_STREAM_PROBE_TARGET_BYTES = 2_097_152L
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -523,23 +525,42 @@ internal object LiveInnerTubeSuite {
         client: YouTubeClient,
         formats: List<PlayerResponse.StreamingData.Format>,
     ): FinalStreamProbe {
-        val url = formats.firstOrNull { !it.url.isNullOrBlank() }?.url
+        val format = formats.firstOrNull { !it.url.isNullOrBlank() }
             ?: return FinalStreamProbe(httpStatus = null, error = "missing final URL")
+        val url = format.url
+            ?: return FinalStreamProbe(httpStatus = null, error = "missing final URL")
+        val targetBytes = format.contentLength
+            ?.takeIf { it > 0L }
+            ?.coerceAtMost(FINAL_STREAM_PROBE_TARGET_BYTES)
+            ?: FINAL_STREAM_PROBE_TARGET_BYTES
+        var start = 0L
+        var lastStatus: Int? = null
         return try {
-            val response = httpClient.get(url) {
-                header(HttpHeaders.UserAgent, client.userAgent)
-                header(HttpHeaders.Accept, "*/*")
-                header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.9")
-                header("Range", "bytes=0-0")
-                applyPlaybackOriginHeaders(client.clientName)
-                timeout {
-                    requestTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
-                    connectTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
-                    socketTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
+            while (start < targetBytes) {
+                val end = minOf(start + FINAL_STREAM_PROBE_CHUNK_BYTES - 1L, targetBytes - 1L)
+                val response = httpClient.get(url) {
+                    header(HttpHeaders.UserAgent, client.userAgent)
+                    header(HttpHeaders.Accept, "*/*")
+                    header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.9")
+                    header("Range", "bytes=$start-$end")
+                    applyPlaybackOriginHeaders(client.clientName)
+                    timeout {
+                        requestTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
+                        connectTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
+                        socketTimeoutMillis = FINAL_STREAM_PROBE_TIMEOUT_MS
+                    }
                 }
+                response.bodyAsChannel().cancel(CancellationException("final stream probe complete"))
+                lastStatus = response.status.value
+                if (response.status.value !in 200..299) {
+                    return FinalStreamProbe(
+                        httpStatus = response.status.value,
+                        error = "range bytes=$start-$end HTTP ${response.status.value}",
+                    )
+                }
+                start = end + 1L
             }
-            response.bodyAsChannel().cancel(CancellationException("final stream probe complete"))
-            FinalStreamProbe(httpStatus = response.status.value, error = null)
+            FinalStreamProbe(httpStatus = lastStatus, error = null)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             FinalStreamProbe(httpStatus = null, error = error.message ?: error::class.simpleName)

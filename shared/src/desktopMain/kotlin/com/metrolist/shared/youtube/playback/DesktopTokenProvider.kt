@@ -35,7 +35,7 @@ class DesktopTokenProvider : TokenProvider {
         }
 
     override suspend fun getPoToken(
-        videoId: String,
+        identifier: String,
         cookie: String?,
     ): String? =
         withContext(Dispatchers.IO) {
@@ -49,7 +49,7 @@ class DesktopTokenProvider : TokenProvider {
                     client
                         .post("http://127.0.0.1:4416/get_pot") {
                             contentType(ContentType.Application.Json)
-                            setBody(PotRequestBody(videoId))
+                            setBody(PotRequestBody(identifier))
                         }.body()
                 val token =
                     response["poToken"]?.jsonPrimitive?.content
@@ -57,16 +57,19 @@ class DesktopTokenProvider : TokenProvider {
                         ?: response["token"]?.jsonPrimitive?.content
                 YtLogger.d(
                     TAG,
-                    "getPoToken videoId=$videoId tokenAvailable=${!token.isNullOrBlank()} elapsed=${kotlin.time.Clock.System
+                    "getPoToken target=${identifier.poTokenTargetLabel()} tokenAvailable=${!token.isNullOrBlank()} elapsed=${kotlin.time.Clock.System
                         .now()
                         .toEpochMilliseconds() - startTime}ms",
                 )
                 token
             } catch (e: Exception) {
-                YtLogger.e(TAG, "getPoToken failed videoId=$videoId", e)
+                YtLogger.e(TAG, "getPoToken failed target=${identifier.poTokenTargetLabel()}", e)
                 null
             }
         }
+
+    private fun String.poTokenTargetLabel(): String =
+        if (matches(Regex("^[A-Za-z0-9_-]{11}$"))) "video" else "visitorData"
 
     override suspend fun prewarm(cookie: String?) {
         withContext(Dispatchers.IO) {

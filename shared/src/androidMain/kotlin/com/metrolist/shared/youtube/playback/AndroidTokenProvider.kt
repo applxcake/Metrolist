@@ -21,32 +21,32 @@ class AndroidTokenProvider(
     private val context: Context,
 ) : TokenProvider {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var lastToken: Pair<String, Long>? = null
+    private val tokenCache = mutableMapOf<String, Pair<String, Long>>()
 
     override suspend fun getPoToken(
-        videoId: String,
+        identifier: String,
         cookie: String?,
     ): String? {
         val startTime = android.os.SystemClock.elapsedRealtime()
-        lastToken?.let { (token, ts) ->
+        tokenCache[identifier]?.let { (token, ts) ->
             if (System.currentTimeMillis() - ts < TOKEN_CACHE_TTL_MS) {
-                YtLogger.d(TAG, "getPoToken cache hit videoId=$videoId")
+                YtLogger.d(TAG, "getPoToken cache hit target=${identifier.poTokenTargetLabel()}")
                 return token
             }
         }
 
-        YtLogger.d(TAG, "getPoToken cache miss videoId=$videoId")
-        val token = extractViaHiddenWebView(videoId, cookie)
+        YtLogger.d(TAG, "getPoToken cache miss target=${identifier.poTokenTargetLabel()}")
+        val token = extractViaHiddenWebView(identifier, cookie)
         if (token != null) {
-            lastToken = token to System.currentTimeMillis()
+            tokenCache[identifier] = token to System.currentTimeMillis()
             YtLogger.d(
                 TAG,
-                "getPoToken success videoId=$videoId elapsed=${android.os.SystemClock.elapsedRealtime() - startTime}ms",
+                "getPoToken success target=${identifier.poTokenTargetLabel()} elapsed=${android.os.SystemClock.elapsedRealtime() - startTime}ms",
             )
         } else {
             YtLogger.w(
                 TAG,
-                "getPoToken returned null videoId=$videoId elapsed=${android.os.SystemClock.elapsedRealtime() - startTime}ms",
+                "getPoToken returned null target=${identifier.poTokenTargetLabel()} elapsed=${android.os.SystemClock.elapsedRealtime() - startTime}ms",
             )
         }
         return token
@@ -68,11 +68,18 @@ class AndroidTokenProvider(
 
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun extractViaHiddenWebView(
-        videoId: String,
+        identifier: String,
         cookieHeader: String?,
     ): String? =
         withContext(Dispatchers.Main) {
             val startTime = android.os.SystemClock.elapsedRealtime()
+            val targetLabel = identifier.poTokenTargetLabel()
+            val pageUrl =
+                if (targetLabel == "video") {
+                    "https://www.youtube.com/watch?v=$identifier"
+                } else {
+                    "https://www.youtube.com/watch?v=$SESSION_TOKEN_VIDEO_ID"
+                }
             val deferred = CompletableDeferred<String?>()
             var webView: WebView? = null
 
@@ -114,28 +121,28 @@ class AndroidTokenProvider(
                                     view?.evaluateJavascript(EXTRACT_YTCFG_TOKEN_JS) { result ->
                                         val cleaned = result?.trim('"')?.takeIf { it.isNotBlank() && it != "null" }
                                         if (cleaned != null && deferred.isActive) {
-                                            YtLogger.d(TAG, "extractViaHiddenWebView token extracted from ytcfg videoId=$videoId")
+                                            YtLogger.d(TAG, "extractViaHiddenWebView token extracted from ytcfg target=$targetLabel")
                                             deferred.complete(cleaned)
                                         }
                                     }
                                 }
                             }
-                        loadUrl("https://www.youtube.com/watch?v=$videoId")
+                        loadUrl(pageUrl)
                     }
 
                 withTimeout(WEBVIEW_TIMEOUT_MS) {
                     deferred.await()
                 }
             } catch (_: TimeoutCancellationException) {
-                YtLogger.w(TAG, "extractViaHiddenWebView timeout videoId=$videoId")
+                YtLogger.w(TAG, "extractViaHiddenWebView timeout target=$targetLabel")
                 null
             } catch (e: Exception) {
-                YtLogger.e(TAG, "extractViaHiddenWebView failed videoId=$videoId", e)
+                YtLogger.e(TAG, "extractViaHiddenWebView failed target=$targetLabel", e)
                 null
             } finally {
                 YtLogger.d(
                     TAG,
-                    "extractViaHiddenWebView cleanup videoId=$videoId elapsed=${android.os.SystemClock.elapsedRealtime() - startTime}ms",
+                    "extractViaHiddenWebView cleanup target=$targetLabel elapsed=${android.os.SystemClock.elapsedRealtime() - startTime}ms",
                 )
                 mainHandler.post {
                     try {
@@ -151,10 +158,14 @@ class AndroidTokenProvider(
             }
         }
 
+    private fun String.poTokenTargetLabel(): String =
+        if (matches(Regex("^[A-Za-z0-9_-]{11}$"))) "video" else "visitorData"
+
     companion object {
         private const val TAG = "AndroidTokenProvider"
         private const val TOKEN_CACHE_TTL_MS = 10L * 60 * 1000 // 10 minutes
         private const val WEBVIEW_TIMEOUT_MS = 15_000L
+        private const val SESSION_TOKEN_VIDEO_ID = "dQw4w9WgXcQ"
 
         private const val MONKEY_PATCH_JS = """
             (function(){

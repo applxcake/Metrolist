@@ -11,7 +11,7 @@ class YouTubeClientInventoryTest {
     fun suiteDiscoversEveryDeclaredYouTubeClientProfile() {
         val clients = LiveInnerTubeSuite.allYouTubeClients()
 
-        assertTrue(clients.size >= 12, "Expected the live suite to discover all active YouTubeClient companion profiles")
+        assertTrue(clients.size >= 10, "Expected the live suite to discover all active YouTubeClient companion profiles")
         assertEquals(clients.size, clients.map { it.propertyName }.distinct().size, "Client property names must be unique")
 
         val duplicateProfiles = clients

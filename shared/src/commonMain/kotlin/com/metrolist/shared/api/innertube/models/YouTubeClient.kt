@@ -3,6 +3,12 @@ package com.metrolist.shared.api.innertube.models
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class PoTokenBinding {
+    VIDEO_ID,
+    VISITOR_DATA,
+}
+
+@Serializable
 data class YouTubeClient(
     val clientName: String,
     val clientVersion: String,
@@ -22,6 +28,8 @@ data class YouTubeClient(
     val useSignatureTimestamp: Boolean = false,
     val isEmbedded: Boolean = false,
     val useWebPoTokens: Boolean = false,
+    val requirePoToken: Boolean = false,
+    val poTokenBinding: PoTokenBinding = PoTokenBinding.VIDEO_ID,
     val includeUserAgentInContext: Boolean = false,
 ) {
     fun toContext(
@@ -219,6 +227,28 @@ data class YouTubeClient(
                 includeUserAgentInContext = true,
             )
 
+        /**
+         * Normal and kids content only. Requires a session/visitorData-bound PO token in the /player request;
+         * untokenized or videoId-tokenized requests return streams that fail after the first MiB.
+         */
+        val TVHTML5_SIMPLY =
+            YouTubeClient(
+                clientName = "TVHTML5_SIMPLY",
+                clientVersion = "1.0",
+                clientId = "75",
+                userAgent = TVHTML5.userAgent,
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
+                requirePoToken = true,
+                poTokenBinding = PoTokenBinding.VISITOR_DATA,
+            )
+
+        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
+            TVHTML5_SIMPLY.copy(
+                isEmbedded = true,
+                friendlyName = "TVHTML5 Simply Embedded",
+            )
+
         // -------------------------------------------------------------------------
         // Other (non-playback / API-only)
         // -------------------------------------------------------------------------
@@ -244,7 +274,7 @@ data class YouTubeClient(
         // Disabled (commented out - do not use for playback or API)
         // -------------------------------------------------------------------------
 
-        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
+        /** !!DISABLED!! Player responses look OK, but sequential GVS ranges fail around 1 MiB.
         val IOS =
             YouTubeClient(
                 clientName = "IOS",
@@ -261,7 +291,7 @@ data class YouTubeClient(
             )
         */
 
-        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
+        /** !!DISABLED!! Player responses look OK, but sequential GVS ranges fail around 1 MiB.
         val IPADOS =
             YouTubeClient(
                 clientName = "IOS",
@@ -279,7 +309,7 @@ data class YouTubeClient(
             )
         */
 
-        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
+        /** !!DISABLED!! Player responses look OK, but sequential GVS ranges fail around 1 MiB.
         val MWEB =
             YouTubeClient(
                 clientName = "MWEB",
@@ -293,25 +323,7 @@ data class YouTubeClient(
             )
         */
 
-        /** !!DISABLED!! Player responses look OK in probes but return malformed stream outputs.
-        val TVHTML5_SIMPLY =
-            YouTubeClient(
-                clientName = "TVHTML5_SIMPLY",
-                clientVersion = "1.0",
-                clientId = "75",
-                userAgent = TVHTML5.userAgent,
-                useSignatureTimestamp = true,
-                useWebPoTokens = true,
-            )
-
-        val TVHTML5_SIMPLY_EMBEDDED_PLAYER =
-            TVHTML5_SIMPLY.copy(
-                isEmbedded = true,
-                friendlyName = "TVHTML5 Simply Embedded",
-            )
-        */
-
-        /** !!DISABLED!! Returns audio formats without direct URLs or cipher payloads.
+        /** !!DISABLED!! Returns SABR-style audio formats without direct URLs or cipher payloads.
         val MOBILE =
             YouTubeClient(
                 clientName = "ANDROID",
@@ -326,7 +338,7 @@ data class YouTubeClient(
             )
         */
 
-        /** !!DISABLED!! Returns audio formats without direct URLs or cipher payloads.
+        /** !!DISABLED!! Returns SABR-style audio formats without direct URLs or cipher payloads.
         val ANDROID_NO_SDK =
             YouTubeClient(
                 clientName = "ANDROID",

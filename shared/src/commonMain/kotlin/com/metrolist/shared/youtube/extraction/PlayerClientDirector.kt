@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.api.innertube.models.PoTokenBinding
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.youtube.extraction.models.ClientResult
@@ -146,7 +147,7 @@ class PlayerClientDirector(
         forcePoToken: Boolean,
     ): ClientAttemptResult =
         try {
-            if (forcePoToken && client.useWebPoTokens) {
+            if ((forcePoToken || client.requirePoToken) && client.useWebPoTokens) {
                 YtLogger.d(
                     TAG,
                     "client=${client.clientName} skipping untokenized request; poToken required by fallback policy",
@@ -203,14 +204,19 @@ class PlayerClientDirector(
         fallbackStatus: String?,
     ): ClientAttemptResult {
         val tokenStart = Clock.System.now().toEpochMilliseconds()
+        val tokenIdentifier = client.poTokenIdentifier(videoId)
+        if (tokenIdentifier.isNullOrBlank()) {
+            YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true tokenBinding=${client.poTokenBinding} tokenAvailable=false")
+            return ClientAttemptResult(null, fallbackStatus)
+        }
         val token =
             withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS) {
-                tokenProvider.getPoToken(videoId, innerTube.cookie)
+                tokenProvider.getPoToken(tokenIdentifier, innerTube.cookie)
             }
         val tokenElapsed = Clock.System.now().toEpochMilliseconds() - tokenStart
         YtLogger.d(
             TAG,
-            "client=${client.clientName} poTokenRequired=true tokenAvailable=${!token.isNullOrBlank()} tokenFetchElapsed=${tokenElapsed}ms",
+            "client=${client.clientName} poTokenRequired=true tokenBinding=${client.poTokenBinding} tokenAvailable=${!token.isNullOrBlank()} tokenFetchElapsed=${tokenElapsed}ms",
         )
         if (token.isNullOrBlank()) return ClientAttemptResult(null, fallbackStatus)
 
@@ -317,6 +323,12 @@ class PlayerClientDirector(
         val allFormats = (streamingData.formats ?: emptyList()) + streamingData.adaptiveFormats
         return allFormats.any { it.isAudio && !it.url.isNullOrBlank() }
     }
+
+    private fun YouTubeClient.poTokenIdentifier(videoId: String): String? =
+        when (poTokenBinding) {
+            PoTokenBinding.VIDEO_ID -> videoId
+            PoTokenBinding.VISITOR_DATA -> innerTube.visitorData?.takeIf { it.isNotBlank() }
+        }
 
     private fun YouTubeClient.profileId(usedPoToken: Boolean): String {
         val base = buildString {

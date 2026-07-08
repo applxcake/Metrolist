@@ -13,7 +13,7 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             else -> defaultClients()
         }
 
-    // Authenticated clients work for uploaded content; MWEB is a slower late fallback.
+    // TVHTML5 is typically the fastest authenticated playback client; web clients remain fallback.
     private fun uploadedClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.TVHTML5,
@@ -29,6 +29,7 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.ANDROID_VR_1_43_32,
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
+            YouTubeClient.TVHTML5_SIMPLY,
         )
 
     // Explicit tracks can ONLY play for authenticated clients (logged in).
@@ -44,14 +45,16 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
         listOf(
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
+            YouTubeClient.TVHTML5_SIMPLY,
             YouTubeClient.WEB_CREATOR,
         )
 
-    // Live probes are still sparse; prefer stable auth clients, then TV Simply and MWEB fallbacks.
+    // Live probes are still sparse; prefer fast/stable auth clients, then the recovered TV Simply fallback.
     private fun liveClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
             YouTubeClient.WEB_CREATOR,
+            YouTubeClient.TVHTML5_SIMPLY,
         )
 }
