@@ -230,7 +230,7 @@ internal fun InlineLyricsLine(
 
             //  Background/harmony vocal
             if (hasBg && bgText.isNotBlank()) {
-                val targetBgAlpha = (0.35f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.15f)
+                val targetBgAlpha = (0.55f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.15f)
                 AnimatedVisibility(
                     visible = isActive || isSelectionMode,
                     enter = fadeIn(tween(250, easing = FastOutSlowInEasing)) +
@@ -980,7 +980,6 @@ internal fun WordLevelLyricsImpl(
 
         val animState = remember { LyricAnimationState() }
 
-        // Cheap O(log n) lookup — safe to run synchronously every tick, no background dispatch needed.
         val activeSylIdx = remember(currentPosition, alignedSyllables) {
             var lo = 0; var hi = alignedSyllables.size - 1; var ans = -1
             while (lo <= hi) {
@@ -991,10 +990,6 @@ internal fun WordLevelLyricsImpl(
             ans
         }
 
-        // Edge-triggered like elevation: this only relaunches when the active syllable index
-        // changes (once per syllable), not on every currentPosition tick. Inside, a single tween
-        // matched to that syllable's own duration carries the sweep smoothly via Compose's
-        // animation clock, instead of re-deriving position from currentPosition every frame.
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
             if (activeSylIdx == -1) {
                 if (animState.isFirstRun) {
@@ -1052,10 +1047,25 @@ internal fun WordLevelLyricsImpl(
 
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
-        alignedSyllables.forEachIndexed { sylIdx, as_ ->
-            val sylStartMs = (as_.syllable.startTime * 1000).toLong()
-            val targetElev = if (isActiveLine && currentPosition >= sylStartMs) -elevationAmount else 0f
-            val elevAnim = remember(sylIdx) { animState.elevationFor(sylIdx) }
+        val elevationGroups = remember(clusters, alignedSyllables) {
+            val groups = linkedSetOf<Pair<Boolean, Long>>() // (isWordGroup, key)
+            for (vc in clusters) {
+                if (vc.isHeavy) groups.add(true to vc.wordStartMs)
+            }
+            for (sIdx in alignedSyllables.indices) {
+                groups.add(false to sIdx.toLong())
+            }
+            groups.toList()
+        }
+
+        elevationGroups.forEach { key ->
+            val startMs = if (key.first) {
+                key.second
+            } else {
+                (alignedSyllables.getOrNull(key.second.toInt())?.syllable?.startTime?.times(1000))?.toLong() ?: 0L
+            }
+            val targetElev = if (isActiveLine && currentPosition >= startMs) -elevationAmount else 0f
+            val elevAnim = remember(key) { animState.elevationFor(key.hashCode()) }
             LaunchedEffect(targetElev) {
                 elevAnim.animateTo(
                     targetElev,
@@ -1077,15 +1087,11 @@ internal fun WordLevelLyricsImpl(
         val clusterGrowStates: List<State<Float>> = clusters.mapIndexed { idx, vc ->
             val growDuration = maxOf(1L, ((vc.wordEndMs - vc.wordStartMs) * 1.2f).toLong())
             val charDelayMs = vc.charDelayMs.coerceIn(0L, growDuration - 1)
-            val growFraction = if (!isActiveLine || !vc.isHeavy) {
-                0f
-            } else {
-                if (currentPosition >= vc.wordStartMs) 1f else 0f
-            }
+            val wordActive = isActiveLine && vc.isHeavy && currentPosition >= vc.wordStartMs
             val growAnim = animState.growAnimFor(idx)
 
-            LaunchedEffect(growFraction, seekGeneration.value) {
-                if (growFraction == 0f) {
+            LaunchedEffect(wordActive, seekGeneration.value) {
+                if (!wordActive) {
                     if (growAnim.value < 0.05f) {
                         growAnim.snapTo(0f)
                     } else {
@@ -1093,7 +1099,8 @@ internal fun WordLevelLyricsImpl(
                         growAnim.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
                     }
                 } else {
-                    val elapsedSinceOwnStart = (currentPosition - vc.wordStartMs - charDelayMs)
+                    val elapsedSinceWordStart = currentPosition - vc.wordStartMs
+                    val elapsedSinceOwnStart = elapsedSinceWordStart - charDelayMs
                     if (elapsedSinceOwnStart < 0L) {
                         growAnim.snapTo(0f)
                         growAnim.animateTo(
@@ -1164,7 +1171,8 @@ internal fun WordLevelLyricsImpl(
             for (idx in 0 until n) {
                 val vc = clusters[idx]
                 val growFraction = clusterGrowStates[idx].value
-                val elevValue = animState.elevationFor(vc.syllableIndex.coerceAtLeast(0)).value
+                val elevKey = if (vc.isHeavy) true to vc.wordStartMs else false to vc.syllableIndex.coerceAtLeast(0).toLong()
+                val elevValue = animState.elevationFor(elevKey.hashCode()).value
 
                 var scale = 1.0f; var shift = 0f; var glowAlpha = 0f; var translateY = 0f
 
