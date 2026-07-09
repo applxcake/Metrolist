@@ -1,17 +1,19 @@
 package com.metrolist.shared.ui.components.lyrics
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,16 +30,6 @@ internal fun IntervalIndicator(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val animAlpha = remember { Animatable(0f) }
-
-    LaunchedEffect(visible) {
-        if (visible) {
-            animAlpha.animateTo(1f, tween(200))
-        } else {
-            animAlpha.animateTo(0f, tween(200))
-        }
-    }
-
     val targetHeightDp = 72.dp
 
     val progress =
@@ -53,25 +45,25 @@ internal fun IntervalIndicator(
         label = "intervalProgress",
     )
 
-    Box(
-        modifier =
-            modifier
-                .height(targetHeightDp)
-                .padding(top = 16.dp)
-                .graphicsLayer {
-                    this.alpha = animAlpha.value
-                    this.clip = true
-                },
-        contentAlignment = Alignment.Center,
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = expandVertically(tween(200)) + fadeIn(tween(200, delayMillis = 200)),
+        exit = fadeOut(tween(200)) + shrinkVertically(tween(200, delayMillis = 200)),
     ) {
-        WavyCircularProgressIndicator(
-            progress = { animatedProgress },
+        Box(
             modifier =
                 Modifier
-                    .size(36.dp)
-                    .graphicsLayer { this.alpha = animAlpha.value },
-            color = color,
-            trackColor = color.copy(alpha = 0.2f),
-        )
+                    .height(targetHeightDp)
+                    .padding(top = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            WavyCircularProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier.size(36.dp),
+                color = color,
+                trackColor = color.copy(alpha = 0.2f),
+            )
+        }
     }
 }

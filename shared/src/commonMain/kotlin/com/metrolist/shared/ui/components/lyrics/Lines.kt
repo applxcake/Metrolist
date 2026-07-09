@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components.lyrics
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8,6 +9,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -225,34 +230,40 @@ internal fun InlineLyricsLine(
 
             //  Background/harmony vocal
             if (hasBg && bgText.isNotBlank()) {
-                val bgColor = textColor.copy(
-                    alpha = (0.5f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.2f)
-                )
-                Box(
-                    modifier = Modifier
-                        .graphicsLayer { alpha = visibilityFactor; clip = true }
-                        .padding(top = 4.dp),
+                val targetBgAlpha = (0.35f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.15f)
+                AnimatedVisibility(
+                    visible = isActive || isSelectionMode,
+                    enter = fadeIn(tween(250, easing = FastOutSlowInEasing)) +
+                        expandVertically(tween(250, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(250, easing = FastOutSlowInEasing)) +
+                        shrinkVertically(tween(250, easing = FastOutSlowInEasing)),
                 ) {
-                    if (isLrcSynced && isActive && bgWords.isNotEmpty() && !isSelectionMode) {
-                        WordLevelLyrics(
-                            mainText        = bgText,
-                            words           = bgWords,
-                            isActiveLine    = isActive,
-                            currentPosition = currentPosition,
-                            adjustedEndTimeMs = adjustedEndTimeMs,
-                            lyricStyle      = bgStyle,
-                            lineColor       = bgColor,
-                            expressiveAccent = textColor,
-                            isBackground    = true,
-                            focusedAlpha    = 0.5f,
-                            alignment       = alignment,
-                        )
-                    } else if (bgText.isNotBlank()) {
-                        Text(
-                            text     = bgText,
-                            style    = bgStyle.copy(color = bgColor),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .graphicsLayer { alpha = targetBgAlpha },
+                    ) {
+                        if (isLrcSynced && isActive && bgWords.isNotEmpty() && !isSelectionMode) {
+                            WordLevelLyrics(
+                                mainText        = bgText,
+                                words           = bgWords,
+                                isActiveLine    = isActive,
+                                currentPosition = currentPosition,
+                                adjustedEndTimeMs = adjustedEndTimeMs,
+                                lyricStyle      = bgStyle,
+                                lineColor       = textColor,
+                                expressiveAccent = textColor,
+                                isBackground    = true,
+                                focusedAlpha    = 1.0f,
+                                alignment       = alignment,
+                            )
+                        } else if (bgText.isNotBlank()) {
+                            Text(
+                                text     = bgText,
+                                style    = bgStyle.copy(color = textColor),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -727,7 +738,7 @@ internal fun WordLevelLyricsImpl(
             )
         }
 
-        val clusters = remember(mainText, textLayoutResult, reconstructedWords, alignedSyllables, lyricStyle) {
+        val clusters = remember(mainText, textLayoutResult, reconstructedWords, alignedSyllables, lyricStyle, isBackground) {
             val metaList = mutableListOf<ClusterMeta>()
             run {
                 var i = 0
@@ -794,7 +805,7 @@ internal fun WordLevelLyricsImpl(
                     minMs = 400f; msRange = 400f
                 }
 
-                if (eligible) {
+                if (eligible && !isBackground) {
                     val msPerLetter = (word.wordEndTimeMs - word.wordStartTimeMs).toFloat()
 
                     if (msPerLetter > wordMinMs) {
