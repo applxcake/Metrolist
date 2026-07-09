@@ -68,20 +68,28 @@ class SpringPlacementModifierNode(
                     lookaheadScopeCoordinates.localLookaheadPositionOf(coordinates).round()
                 }
 
-                val animatedOffset = offsetAnimation.updateTarget(
-                    target,
-                    coroutineScope,
-                    if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness)
-                )
+                if (isFirstFrame) {
+                    // updateTarget() launches the anim asynchronosly. its return value
+                    // hasn't converged to `target` yet even with snap(), so trusting it here
+                    // would fly the item in from a bogus near-zero offset. Seed the animation
+                    // but place with zero delta insted.
+                    offsetAnimation.updateTarget(target, coroutineScope, snap())
+                    isFirstFrame = false
+                    placeable.place(0, 0)
+                } else {
+                    val animatedOffset = offsetAnimation.updateTarget(
+                        target,
+                        coroutineScope,
+                        if (isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness)
+                    )
 
-                isFirstFrame = false
+                    val placementOffset = with(lookaheadScope) {
+                        lookaheadScopeCoordinates.localPositionOf(coordinates, Offset.Zero).round()
+                    }
 
-                val placementOffset = with(lookaheadScope) {
-                    lookaheadScopeCoordinates.localPositionOf(coordinates, Offset.Zero).round()
+                    val delta = animatedOffset - placementOffset
+                    placeable.place(delta.x, delta.y)
                 }
-
-                val delta = animatedOffset - placementOffset
-                placeable.place(delta.x, delta.y)
             } else {
                 placeable.place(0, 0)
             }
