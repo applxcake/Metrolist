@@ -59,7 +59,7 @@ private data class TtmlLine(
 
 private data class AgentEntry(val mlxId: String, val type: AgentType)
 
-private fun parseTtmlToMlx(ttml: String, title: String, artist: String, source: String): String {
+internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source: String): String {
     val lines = mutableListOf<TtmlLine>()
     val agentTypes = mutableMapOf<String, String>()
 

@@ -310,18 +310,13 @@ private data class AppleMusicSongAttributes(
 private val paxsenixLineRegex = Regex("""^\[(\d{1,2}:\d{2}[.:]\d{2,3})](?:(v\d+):\s*)?(.*)$""")
 private val paxsenixBgRegex = Regex("""^\[bg:\s*(.*)]$""")
 private val paxsenixPackedWordRegex = Regex("""<([^:|<>]+):([0-9.]+):([0-9.]+)>""")
-private val ttmlPRegex = Regex("""<p\s([^>]*)>(.*?)</p>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val ttmlSpanRegex = Regex("""<span\s([^>]*)[^>]*>(.*?)</span>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val ttmlOpenSpanRegex = Regex("""<span\b([^>]*)>""", RegexOption.IGNORE_CASE)
-private val ttmlSpanTagRegex = Regex("""</?span\b[^>]*>""", RegexOption.IGNORE_CASE)
-private val tagRegex = Regex("""<[^>]+>""")
 private val appleJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 internal fun paxsenixLyricsJsonToMlx(jsonText: String, title: String, artist: String): String? {
     val response = appleJson.decodeFromString<PaxsenixLyricsResponse>(jsonText)
 
     response.ttmlContent?.takeIf { it.isNotBlank() }?.let { ttml ->
-        ttmlToMlx(ttml, title, artist)?.let { return it }
+        parseTtmlToMlx(ttml, title, artist, "Paxsenix").takeIf { it.isNotBlank() }?.let { return it }
     }
     response.elrcMultiPerson?.takeIf { it.isNotBlank() }?.let { elrc ->
         paxsenixElrcToMlx(elrc, title, artist)?.let { return it }
@@ -466,109 +461,4 @@ private fun stripWordMarkers(content: String): String =
     content.replace(Regex("""<\d{1,2}:\d{2}[.:]\d{2,3}>"""), "")
         .replace(Regex("""<[^:|<>]+:[0-9.]+:[0-9.]+>"""), "")
 
-private fun ttmlToMlx(ttml: String, title: String, artist: String): String? {
-    val builder = MlxBuilder().meta("Paxsenix").song(title = title, artist = artist)
-    var hasLyrics = false
-    ttmlPRegex.findAll(ttml).forEach { p ->
-        val attrs = p.groupValues[1]
-        val content = p.groupValues[2]
-        val start = attr(attrs, "begin")?.let { parseTtmlTime(it) } ?: return@forEach
-        val end = attr(attrs, "end")?.let { parseTtmlTime(it) }
-        val (mainContent, backgroundBlocks) = splitTtmlBackgroundBlocks(content)
-        val spans = parseTtmlWords(mainContent)
-        val backgroundSpans = backgroundBlocks.flatMap { parseTtmlWords(it) }
-        val plain = mainContent.replace(tagRegex, "").trim()
-        val lineEnd = maxOf(end ?: start, backgroundSpans.maxOfOrNull { it.endMs } ?: (end ?: start))
-        when {
-            spans.isNotEmpty() && end != null -> builder.line(
-                start,
-                lineEnd,
-                attr(attrs, "agent"),
-                spans,
-                backgroundSpans.takeIf { it.isNotEmpty() },
-            )
-            plain.isNotBlank() && end != null -> builder.line(start, lineEnd, plain, attr(attrs, "agent"))
-            plain.isNotBlank() -> builder.line(start, plain)
-        }
-        hasLyrics = hasLyrics || plain.isNotBlank() || spans.isNotEmpty() || backgroundSpans.isNotEmpty()
-    }
-    return builder.build().takeIf { hasLyrics }
-}
 
-private fun parseTtmlWords(content: String): List<MlxWord> {
-    val spanMatches = ttmlSpanRegex.findAll(content).toList()
-    return spanMatches.mapIndexedNotNull { index, span ->
-        val spanAttrs = span.groupValues[1]
-        val role = attr(spanAttrs, "role")
-        if (role == "x-translation" || role == "x-roman" || role == "x-bg") return@mapIndexedNotNull null
-
-        val rawText = span.groupValues[2].replace(tagRegex, "")
-        val text = rawText.trimEnd()
-        val wordStart = attr(spanAttrs, "begin")?.let { parseTtmlTime(it) } ?: return@mapIndexedNotNull null
-        val wordEnd = attr(spanAttrs, "end")?.let { parseTtmlTime(it) } ?: return@mapIndexedNotNull null
-        val nextSpanStart = spanMatches.getOrNull(index + 1)?.range?.first ?: content.length
-        val betweenSpans = content.substring(span.range.last + 1, nextSpanStart)
-        if (text.isBlank()) {
-            null
-        } else {
-            MlxWord(text, wordStart, wordEnd, rawText.endsWith(' ') || betweenSpans.any { it.isWhitespace() })
-        }
-    }
-}
-
-private fun splitTtmlBackgroundBlocks(content: String): Pair<String, List<String>> {
-    val main = StringBuilder()
-    val backgroundBlocks = mutableListOf<String>()
-    var position = 0
-
-    while (position < content.length) {
-        val open = ttmlOpenSpanRegex.find(content, position) ?: break
-        val attrs = open.groupValues[1]
-        if (attr(attrs, "role") != "x-bg") {
-            main.append(content.substring(position, open.range.last + 1))
-            position = open.range.last + 1
-            continue
-        }
-
-        main.append(content.substring(position, open.range.first))
-        val close = findMatchingSpanClose(content, open.range.first)
-        if (close == null) {
-            position = open.range.last + 1
-            continue
-        }
-        backgroundBlocks += content.substring(open.range.last + 1, close.range.first)
-        position = close.range.last + 1
-    }
-
-    if (position < content.length) main.append(content.substring(position))
-    return main.toString() to backgroundBlocks
-}
-
-private fun findMatchingSpanClose(content: String, openStart: Int): MatchResult? {
-    var depth = 0
-    ttmlSpanTagRegex.findAll(content, openStart).forEach { tag ->
-        if (tag.value.startsWith("</", ignoreCase = true)) {
-            depth--
-            if (depth == 0) return tag
-        } else {
-            depth++
-        }
-    }
-    return null
-}
-
-private fun attr(attrs: String, name: String): String? =
-    Regex("""(?:^|\s)$name="([^"]+)""", RegexOption.IGNORE_CASE).find(attrs)?.groupValues?.get(1)
-        ?: Regex("""(?:^|\s)ttm:$name="([^"]+)""", RegexOption.IGNORE_CASE).find(attrs)?.groupValues?.get(1)
-
-private fun parseTtmlTime(value: String): Long {
-    val normalized = value.removeSuffix("s")
-    if (":" !in normalized) return ((normalized.toDoubleOrNull() ?: 0.0) * 1000).toLong()
-    val parts = normalized.split(":")
-    val seconds = when (parts.size) {
-        3 -> (parts[0].toDoubleOrNull() ?: 0.0) * 3600 + (parts[1].toDoubleOrNull() ?: 0.0) * 60 + (parts[2].toDoubleOrNull() ?: 0.0)
-        2 -> (parts[0].toDoubleOrNull() ?: 0.0) * 60 + (parts[1].toDoubleOrNull() ?: 0.0)
-        else -> 0.0
-    }
-    return (seconds * 1000).toLong()
-}
