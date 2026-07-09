@@ -8,6 +8,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -551,7 +554,25 @@ fun LyricsView(
                         color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
                 }
-                else -> {
+                else -> if (!isLrcSynced) {
+                    val plainScrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(plainScrollState)
+                            .padding(horizontal = 24.dp, vertical = 32.dp),
+                    ) {
+                        Text(
+                            text = lyrics.joinToString("\n") { it.text },
+                            color = textColor,
+                            textAlign = when (Settings.shared.lyricsTextPosition.uppercase()) {
+                                "LEFT" -> TextAlign.Start
+                                "RIGHT" -> TextAlign.End
+                                else -> TextAlign.Center
+                            },
+                        )
+                    }
+                } else {
                   LookaheadScope {
                     LazyColumn(
                         state = lazyListState,
@@ -666,32 +687,32 @@ fun LyricsView(
                         }
                     }
                   }
-
-                    AnimatedVisibility(
-                        visible = Settings.shared.lyricsAutoScroll && !isAutoScrollEnabled && isLrcSynced,
-                        enter = slideInVertically { it } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut(),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 32.dp),
-                    ) {
-                        FilledTonalButton(
-                            onClick = { isAutoScrollEnabled = true },
-                            shape = RoundedCornerShape(24.dp),
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Sync,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = autoScrollText,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    }
                 }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = Settings.shared.lyricsAutoScroll && !isAutoScrollEnabled && isLrcSynced,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 32.dp),
+        ) {
+            FilledTonalButton(
+                onClick = { isAutoScrollEnabled = true },
+                shape = RoundedCornerShape(24.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Default.Sync,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = autoScrollText,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }
