@@ -53,6 +53,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 @Composable
 fun LyricsMenu(
     lyrics: List<LyricsEntry>,
+    rawLyrics: String? = null,
     songTitle: String,
     artistName: String,
     manualAiTranslationEnabled: Boolean = false,
@@ -69,7 +70,7 @@ fun LyricsMenu(
     var searchArtistField by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = artistName)) }
 
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
-    var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = lyrics.joinToString("\n") { it.text })) }
+    var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
 
     // Toggle states
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
@@ -87,7 +88,7 @@ fun LyricsMenu(
                 OutlinedTextField(
                     value = editText,
                     onValueChange = { editText = it },
-                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                    modifier = Modifier.fillMaxWidth().height(360.dp),
                     singleLine = false,
                     label = { Text("Edit lyrics") },
                 )
@@ -177,7 +178,7 @@ fun LyricsMenu(
                             },
                             text = "Edit",
                             onClick = {
-                                editText = TextFieldValue(lyrics.joinToString("\n") { it.text })
+                                editText = TextFieldValue(rawLyrics.orEmpty())
                                 showEditDialog = true
                             },
                         ),

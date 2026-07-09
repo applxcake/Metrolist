@@ -1100,6 +1100,7 @@ fun PlayerScreen(
             if (showLyricsMenu) {
                 LyricsMenu(
                     lyrics = uiState.lyrics,
+                    rawLyrics = uiState.rawLyrics,
                     songTitle = currentSong?.title ?: "Unknown",
                     artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown",
                     manualAiTranslationEnabled = uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
@@ -1134,8 +1135,15 @@ fun PlayerScreen(
                             )
                         }
                     },
+                    onEditLyrics = { editedText ->
+                        currentSong?.let { song ->
+                            viewModel.saveCustomLyrics(song.id, editedText)
+                        }
+                        showLyricsMenu = false
+                    },
                 )
             }
+
         }
     }
 }

@@ -518,8 +518,9 @@ class PlayerViewModel(
 
             if (_uiState.value.currentSong?.id != songId) return@launch
 
+            val rawLyrics = result?.lyrics
             val parsedLyrics =
-                result?.lyrics?.let {
+                rawLyrics?.let {
                     com.metrolist.shared.api.lyrics.LyricsUtils
                         .parseLyrics(it)
                 } ?: emptyList()
@@ -527,6 +528,7 @@ class PlayerViewModel(
             _uiState.value =
                 _uiState.value.copy(
                     lyrics = parsedLyrics,
+                    rawLyrics = rawLyrics,
                     isLyricsLoading = false,
                     currentLyricLine = 0,
                     lyricsProvider = result?.provider,
@@ -544,6 +546,24 @@ class PlayerViewModel(
                         manualAiTranslationEnabled = forceAiTranslation,
                     )
             }
+        }
+    }
+
+    /**
+     * Persists user-edited lyrics text directly to the Room database and immediately
+     * updates [uiState] so the player reflects the changes without a network re-fetch.
+     */
+    fun saveCustomLyrics(songId: String, lyricsText: String) {
+        viewModelScope.launch {
+            lyricsRepository.saveCustomLyrics(songId, lyricsText)
+            if (_uiState.value.currentSong?.id != songId) return@launch
+            val parsed = com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(lyricsText)
+            _uiState.value = _uiState.value.copy(
+                lyrics = parsed,
+                rawLyrics = lyricsText,
+                lyricsProvider = "Local",
+                currentLyricLine = 0,
+            )
         }
     }
 
@@ -566,6 +586,8 @@ class PlayerViewModel(
         val duration: Long = 0L,
         val error: String? = null,
         val lyrics: List<LyricsEntry> = emptyList(),
+        /** Raw lyrics string exactly as stored in the database (LRC/MLX/plain). Used for the edit dialog. */
+        val rawLyrics: String? = null,
         val isLyricsLoading: Boolean = false,
         val lyricsProvider: String? = null,
         val currentLyricLine: Int = 0,

@@ -282,6 +282,29 @@ class LyricsRepository(
             else -> value.split("\n")
         }
 
+    /**
+     * Persists a user-edited lyrics string directly to the database, overwriting any
+     * previously cached or fetched lyrics for [videoId]. Translation fields are reset
+     * because the edited text may differ from what was originally translated.
+     */
+    suspend fun saveCustomLyrics(videoId: String, lyricsText: String) {
+        databaseDao?.upsert(
+            LyricsEntity(
+                id = videoId,
+                lyrics = lyricsText,
+                provider = "Local",
+                // Clear stale translation cache so it is re-evaluated if the user later
+                // re-enables AI translation.
+                translatedLyrics = "",
+                translationLanguage = "",
+                translationMode = "",
+                translationSourceHash = "",
+                translationConfigKey = "",
+                translationNotNeeded = false,
+            ),
+        )
+    }
+
     private companion object {
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
     }
