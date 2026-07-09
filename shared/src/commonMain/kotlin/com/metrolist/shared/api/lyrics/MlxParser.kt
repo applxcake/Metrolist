@@ -161,7 +161,24 @@ object MlxParser {
             )
         }
 
-        return result.sortedBy { it.time }
+        val sorted = result.sortedBy { it.time }
+        val isDocSynced = sorted.any { it.time > 0L }
+
+        return sorted.mapIndexed { index, entry ->
+            if (entry.endTime == null && (entry.time > 0L || (entry.time == 0L && isDocSynced))) {
+                var nextTime: Long? = null
+                for (i in (index + 1)..sorted.lastIndex) {
+                    if (sorted[i].time > entry.time) {
+                        nextTime = sorted[i].time
+                        break
+                    }
+                }
+                val calculatedEndTime = nextTime ?: (entry.time + 10_000L)
+                entry.copy(endTime = calculatedEndTime)
+            } else {
+                entry
+            }
+        }
     }
 
     /**
