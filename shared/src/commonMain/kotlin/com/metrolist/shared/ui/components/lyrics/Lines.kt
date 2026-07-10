@@ -87,7 +87,12 @@ internal fun InlineLyricsLine(
 ) {
     val allWords  = entry.words
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
-    val bgWords   = remember(allWords) { allWords?.filter {  it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+    val bgWords   = remember(allWords) {
+        allWords
+            ?.filter { it.isBackground }
+            ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
+            .takeIf { !it.isNullOrEmpty() }
+    }
     val hasBg     = bgWords != null
 
     val colorScheme       = MaterialTheme.colorScheme
@@ -173,7 +178,7 @@ internal fun InlineLyricsLine(
     val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
     val bgText   = remember(bgWords) {
-        bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim()?.replace("(", "")?.replace(")", "") ?: ""
+        bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
     }
 
     val hAlign = when (alignment) {
@@ -630,6 +635,10 @@ internal fun WordLevelLyricsImpl(
             BooleanArray(lineCount) { i -> textLayoutResult.getParagraphDirection(i) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl }
         }
 
+        val lineBaselines = remember(textLayoutResult) {
+            FloatArray(lineCount) { i -> textLayoutResult.getLineBaseline(i) }
+        }
+
         val charXMap = remember(textLayoutResult, lineStarts) {
             FloatArray(mainText.length + 1) { i ->
                 val idx = minOf(i, mainText.length - 1)
@@ -876,12 +885,13 @@ internal fun WordLevelLyricsImpl(
                 val m = metaList[idx]
                 if (m.isHeavy && !m.isJoiningScript) {
                     val subLayout = measureRun(mainText.substring(m.start, m.end))
+                    val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                     list.add(VisualCluster(
                         start = m.start,
                         end = m.end,
                         lineIdx = m.lineIdx,
                         x = m.x,
-                        y = m.y,
+                        y = clusterY,
                         width = m.width,
                         isHeavy = true,
                         disableScale = m.disableScale,
@@ -916,12 +926,13 @@ internal fun WordLevelLyricsImpl(
                     val runRight = runMetas.maxOf { it.x + it.width }
                     val last = metaList[j]
                     val subLayout = measureRun(mainText.substring(m.start, last.end))
+                    val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                     list.add(VisualCluster(
                         start = m.start,
                         end = last.end,
                         lineIdx = m.lineIdx,
                         x = runLeft,
-                        y = m.y,
+                        y = clusterY,
                         width = runRight - runLeft,
                         isHeavy = true,
                         disableScale = m.disableScale,
@@ -955,12 +966,13 @@ internal fun WordLevelLyricsImpl(
                     val runRight = runMetas.maxOf { it.x + it.width }
                     val last = metaList[j]
                     val subLayout = measureRun(mainText.substring(m.start, last.end))
+                    val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
                     list.add(VisualCluster(
                         start = m.start,
                         end = last.end,
                         lineIdx = m.lineIdx,
                         x = runLeft,
-                        y = m.y,
+                        y = clusterY,
                         width = runRight - runLeft,
                         isHeavy = false,
                         isRtl = m.isRtl,
