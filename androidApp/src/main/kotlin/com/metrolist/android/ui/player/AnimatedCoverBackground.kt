@@ -16,7 +16,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
@@ -37,8 +40,20 @@ fun AnimatedCoverBackground(
 
     val player = remember(coverUrl) {
         coverUrl?.let {
+            val cacheDataSourceFactory = AnimatedCoverCache.createDataSourceFactory(context)
+            val mediaSourceFactory = if (cacheDataSourceFactory != null) {
+                ProgressiveMediaSource.Factory(cacheDataSourceFactory)
+            } else {
+                DefaultMediaSourceFactory(
+                    DefaultHttpDataSource.Factory()
+                        .setConnectTimeoutMs(30_000)
+                        .setReadTimeoutMs(60_000),
+                )
+            }
+
             ExoPlayer.Builder(context)
                 .setLooper(android.os.Looper.getMainLooper())
+                .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .apply {
                     repeatMode = Player.REPEAT_MODE_ONE

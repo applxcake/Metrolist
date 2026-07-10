@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.api.sanitizeUrl
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -116,7 +117,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             if (cacheKey in cache) {
                 val url = cache[cacheKey]
                 if (url != null) {
-                    YtLogger.d(TAG, "Cache hit: $cacheKey → $url")
+                    YtLogger.d(TAG, "Cache hit: $cacheKey → ${sanitizeUrl(url)}")
                     return AnimatedCoverResult(url = url)
                 }
                 return null
@@ -149,7 +150,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
             val mp4Url = resolveBestVariant(motionVideo)
             if (mp4Url != null) {
-                YtLogger.d(TAG, "[OK] Resolved animated cover: $mp4Url")
+                YtLogger.d(TAG, "[OK] Resolved animated cover: ${sanitizeUrl(mp4Url)}")
                 cacheAndSave(cacheKey, mp4Url)
                 return AnimatedCoverResult(url = mp4Url)
             }
@@ -171,6 +172,18 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             delay(2000)
             saveCacheToDisk()
         }
+    }
+
+    /**
+     * Clears all cached animated cover URLs (in-memory and on disk).
+     * Does NOT clear the ExoPlayer disk cache — that is managed separately.
+     */
+    suspend fun clearCache() {
+        cacheMutex.withLock { cache.clear() }
+        albumCacheMutex.withLock { albumCache.clear() }
+        saveJob?.cancel()
+        Settings.shared.animatedCoverCacheJson = "{}"
+        YtLogger.d(TAG, "Animated cover URL cache cleared")
     }
 
     private fun buildCacheKey(title: String, artist: String, album: String?): String {
@@ -513,7 +526,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                 YtLogger.e(TAG, "AMP API 401 - token rejected")
             }
             if (!response.status.value.toString().startsWith("2")) {
-                YtLogger.e(TAG, "AMP API returned ${response.status.value}: ${body.take(200)}")
+                YtLogger.e(TAG, "AMP API returned ${response.status.value} (body omitted)")
                 return null
             }
 
@@ -532,7 +545,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             for ((key, value) in ev) {
                 val videoUrl = value.jsonObject["video"]?.jsonPrimitive?.content
                 if (!videoUrl.isNullOrBlank()) {
-                    YtLogger.d(TAG, "Found motion video: $key → $videoUrl")
+                    YtLogger.d(TAG, "Found motion video: $key → ${sanitizeUrl(videoUrl)}")
                     return videoUrl
                 }
             }

@@ -53,7 +53,9 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.utils.formatFileSize
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -77,6 +79,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val audioCacheManager: AudioCacheManager = koinInject()
+    val animatedArtworkService: AnimatedArtworkService = koinInject()
 
     // Pre-compute strings for use in non-composable callbacks
     val songCacheTypeString = stringResource(R.string.song_cache).lowercase()
@@ -98,7 +101,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     // Cache directories - legacy compatible paths
     val exoplayerDir = remember { context.filesDir.resolve("exoplayer") }
     val coilDir = remember { context.cacheDir.resolve("coil") }
-    val animatedCoverDir = remember { context.filesDir.resolve("animated_covers") }
+    val animatedCoverDir = remember { context.filesDir.resolve("animated_cover_video_cache") }
     val imageDiskCache = context.imageLoader.diskCache
     var audioCacheLocation by remember { mutableStateOf(Settings.shared.audioCacheLocation) }
     var downloadLocation by remember { mutableStateOf(Settings.shared.downloadLocation) }
@@ -317,13 +320,15 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { clearAnimatedCoverCacheDialog = false },
             title = { Text(stringResource(R.string.clear_animated_cover_cache)) },
-            text = { Text(stringResource(R.string.clear_image_cache_dialog)) },
+            text = { Text(stringResource(R.string.clear_animated_cover_cache_dialog)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         coroutineScope.launch(Dispatchers.IO) {
+                            AnimatedCoverCache.release()
                             animatedCoverDir.deleteRecursively()
                             animatedCoverDir.mkdirs()
+                            animatedArtworkService.clearCache()
                         }
                         clearAnimatedCoverCacheDialog = false
                     },
@@ -379,38 +384,23 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     }
 
     if (animatedCoverResolutionDialog) {
-        val currentRes = Settings.shared.animatedCoverResolution
-        AlertDialog(
-            onDismissRequest = { animatedCoverResolutionDialog = false },
-            title = { Text(stringResource(R.string.animated_cover_resolution)) },
-            text = {
-                Column {
-                    for (res in AnimatedCoverResolution.entries) {
-                        TextButton(
-                            onClick = {
-                                Settings.shared.animatedCoverResolution = res
-                                animatedCoverResolutionDialog = false
-                            },
-                        ) {
-                            Text(
-                                when (res) {
-                                    AnimatedCoverResolution.LOW_360 -> stringResource(R.string.animated_cover_resolution_low)
-                                    AnimatedCoverResolution.MEDIUM_720 -> stringResource(R.string.animated_cover_resolution_medium)
-                                    AnimatedCoverResolution.HIGH_1080 -> stringResource(R.string.animated_cover_resolution_high)
-                                    AnimatedCoverResolution.ORIGINAL -> stringResource(R.string.animated_cover_resolution_original)
-                                },
-                                fontWeight = if (res == currentRes) FontWeight.Bold else FontWeight.Normal,
-                            )
-                        }
-                    }
+        ListChooserDialog(
+            title = stringResource(R.string.animated_cover_resolution),
+            options = AnimatedCoverResolution.entries,
+            selectedOption = Settings.shared.animatedCoverResolution,
+            optionToString = { res ->
+                when (res) {
+                    AnimatedCoverResolution.LOW_360 -> stringResource(R.string.animated_cover_resolution_low)
+                    AnimatedCoverResolution.MEDIUM_720 -> stringResource(R.string.animated_cover_resolution_medium)
+                    AnimatedCoverResolution.HIGH_1080 -> stringResource(R.string.animated_cover_resolution_high)
+                    AnimatedCoverResolution.ORIGINAL -> stringResource(R.string.animated_cover_resolution_original)
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { animatedCoverResolutionDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+            onDismiss = { animatedCoverResolutionDialog = false },
+            onOptionSelected = { res ->
+                Settings.shared.animatedCoverResolution = res
+                animatedCoverResolutionDialog = false
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
 

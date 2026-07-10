@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.api.sanitizeUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
@@ -123,7 +124,7 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         val cacheKey = "$artist|$title|${album.orEmpty()}"
         cacheMutex.withLock {
             if (cacheKey in cache) {
-                YtLogger.d(TAG, "Cache hit: $artist — $title → ${cache[cacheKey]}")
+                YtLogger.d(TAG, "Cache hit: $artist — $title → ${sanitizeUrl(cache[cacheKey] ?: "")}")
                 return cache[cacheKey]
             }
         }
@@ -141,7 +142,7 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
                         Regex("""/\d+x\d+bb\.\w+$"""),
                         "/${ARTWORK_SIZE}x${ARTWORK_SIZE}bb.jpg",
                     )
-                    YtLogger.d(TAG, "Match: \"${match.trackName}\" by ${match.artistName} album=\"${match.collectionName}\" → $upscaled")
+                    YtLogger.d(TAG, "Match: \"${match.trackName}\" by ${match.artistName} album=\"${match.collectionName}\" → ${sanitizeUrl(upscaled)}")
                     upscaled
                 } else {
                     YtLogger.d(TAG, "No match for \"$title\" — $artist (${allResults.size} results inspected)")

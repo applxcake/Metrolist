@@ -26,6 +26,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -200,6 +201,27 @@ class PlayerViewModel(
                             currentSong = current.copy(animatedCoverUrl = null),
                         )
                     }
+                }
+            }.launchIn(viewModelScope)
+
+        // When the user changes animated cover resolution, invalidate all cached URLs
+        // so the new resolution is picked up on the next fetch.
+        var previousResolution: AnimatedCoverResolution? = null
+        androidx.compose.runtime.snapshotFlow { Settings.shared.animatedCoverResolution }
+            .onEach { resolution ->
+                val prev = previousResolution
+                previousResolution = resolution
+                if (prev != null && prev != resolution) {
+                    YtLogger.d("PlayerVM", "Animated cover resolution changed: $prev -> $resolution, clearing cache and re-fetching")
+                    animatedCoverFetchJob?.cancel()
+                    animatedArtworkService.clearCache()
+                    val current = _uiState.value.currentSong ?: return@onEach
+                    if (current.animatedCoverUrl != null) {
+                        _uiState.value = _uiState.value.copy(
+                            currentSong = current.copy(animatedCoverUrl = null),
+                        )
+                    }
+                    playerConnection.currentSong.value?.let { fetchAnimatedCover(it) }
                 }
             }.launchIn(viewModelScope)
 
