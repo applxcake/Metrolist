@@ -9,6 +9,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -44,12 +45,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalShowIconContainer
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.ui.screens.SettingsSearchHighlightState
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 
@@ -103,6 +107,7 @@ fun SettingsSubScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
+                    .focusGroup()
                     .padding(PaddingValues(top = 16.dp, bottom = 16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -128,7 +133,7 @@ fun SettingsSubScreenGroup(
     content: @Composable () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusGroup(),
     ) {
         title?.let {
             Text(
@@ -220,6 +225,7 @@ internal fun SettingsSubScreenItemRow(
         )
 
     val showIconContainer = LocalShowIconContainer.current
+    val isTv = LocalIsTv.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val highlightTarget = SettingsSearchHighlightState.target
@@ -252,11 +258,13 @@ internal fun SettingsSubScreenItemRow(
             Modifier
                 .fillMaxWidth()
                 .bringIntoViewRequester(bringIntoViewRequester)
+                .focusProperties { canFocus = item.enabled && item.onClick != null }
                 .padding(horizontal = 16.dp)
                 .background(
                     color = backgroundColor,
                     shape = shape,
-                ).clickable(
+                ).tvFocusHighlight(shape)
+                .clickable(
                     enabled = item.enabled && item.onClick != null,
                     onClick = { item.onClick?.invoke() },
                 ).padding(
@@ -343,10 +351,12 @@ internal fun SettingsSubScreenItemRow(
 
         item.trailingContent?.let { trailing ->
             Spacer(modifier = Modifier.width(8.dp))
-            trailing()
+            androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRowIsTv provides isTv) { trailing() }
         }
     }
 }
+
+internal val LocalSettingsRowIsTv = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /**
  * Data class for settings sub-screen items (no icons)

@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
@@ -79,11 +82,11 @@ fun PodcastScreen(
             error != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = ::load) { Text("Retry") }
+                Button(onClick = ::load, modifier = Modifier.tvFocusHighlight()) { Text("Retry") }
             }
             page != null -> {
                 val currentPage = page!!
-                LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         PodcastHeader(
                             page = currentPage,
@@ -132,8 +135,8 @@ private fun PodcastHeader(page: PodcastPage, onToggleSaved: () -> Unit, onPlay: 
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty()) { Text("Play latest") }
-            FilledTonalButton(onClick = onToggleSaved) { Text(if (page.saved) "Saved" else "Save") }
+            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), modifier = Modifier.tvFocusHighlight()) { Text("Play latest") }
+            FilledTonalButton(onClick = onToggleSaved, modifier = Modifier.tvFocusHighlight()) { Text(if (page.saved) "Saved" else "Save") }
         }
     }
 }
@@ -141,7 +144,7 @@ private fun PodcastHeader(page: PodcastPage, onToggleSaved: () -> Unit, onPlay: 
 @Composable
 private fun EpisodeRow(episode: EpisodeItem, onClick: () -> Unit, onSave: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).tvFocusHighlight(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = RoundedCornerShape(20.dp),
     ) {
@@ -158,7 +161,7 @@ private fun EpisodeRow(episode: EpisodeItem, onClick: () -> Unit, onSave: () -> 
                 if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 episode.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
-            IconButton(onClick = onSave) { Icon(MetrolistIcons.Outlined.LibraryAdd, contentDescription = "Save episode") }
+            IconButton(onClick = onSave, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50))) { Icon(MetrolistIcons.Outlined.LibraryAdd, contentDescription = "Save episode") }
         }
     }
 }

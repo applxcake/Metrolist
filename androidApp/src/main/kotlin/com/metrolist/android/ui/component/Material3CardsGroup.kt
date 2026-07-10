@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
 /**
@@ -130,6 +131,7 @@ private fun Material3CardItemRow(item: Material3CardItem) {
         modifier =
             Modifier
                 .fillMaxWidth()
+                .tvFocusHighlight(RoundedCornerShape(16.dp))
                 .clickable(
                     enabled = item.enabled && item.onClick != null,
                     onClick = {

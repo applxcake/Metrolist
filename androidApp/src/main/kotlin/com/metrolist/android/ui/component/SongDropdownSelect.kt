@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.android.R
 import com.metrolist.shared.db.entities.SongWithStats
+import com.metrolist.android.ui.tv.tvFocusHighlight
 
 @Composable
 fun SongSelectDropdown(
@@ -77,7 +78,7 @@ fun SongSelectDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.width(with(density) { textFieldWidthPx.toDp() }),
-            properties = PopupProperties(focusable = false),
+            properties = PopupProperties(focusable = true),
         ) {
             Column(
                 modifier =
@@ -111,7 +112,7 @@ fun SongSelectDropdown(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().tvFocusHighlight(),
                     )
                 }
 

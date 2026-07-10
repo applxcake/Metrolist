@@ -7,6 +7,7 @@ package com.metrolist.android.ui.screens
 
 import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -42,9 +44,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
@@ -64,9 +69,12 @@ import com.metrolist.android.ui.components.TiledTrackGrid
 import com.metrolist.android.ui.components.TrackItemCarousel
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.model.HomeSection
@@ -104,6 +112,7 @@ fun HomeScreen(
     val isLoggedIn = authManager.isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
     val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
+    val isTv = LocalIsTv.current
 
     val selectedChip = uiState.selectedChip
 
@@ -135,6 +144,8 @@ fun HomeScreen(
     val topPadding = statusBarPadding + topAppBarHeight
 
     val tiledSectionFocusRequester = remember { FocusRequester() }
+    val initialTvFocusRequester = remember { FocusRequester() }
+    RequestTvFocus(initialTvFocusRequester, uiState.isLoading)
     val homeContent: @Composable () -> Unit = {
         LazyColumn(
             state = listState,
@@ -142,8 +153,25 @@ fun HomeScreen(
                 top = topPadding,
                 bottom = navigationBottomPadding + miniPlayerInset + 16.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().focusGroup().focusRestorer()
         ) {
+            if (isTv) {
+                item(key = "tv_refresh") {
+                    Button(
+                        onClick = {
+                            isRefreshing = true
+                            viewModel.refresh { isRefreshing = false }
+                        },
+                        enabled = !showTopRefreshIndicator,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .focusRequester(initialTvFocusRequester)
+                            .tvFocusHighlight(),
+                    ) {
+                        Text(if (showTopRefreshIndicator) "Refreshing" else "Refresh")
+                    }
+                }
+            }
             when {
                 uiState.isLoading -> {
                     item {
@@ -249,7 +277,7 @@ fun HomeScreen(
                 }
                 val chooser = android.content.Intent.createChooser(shareIntent, "Share Song")
                 chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                contextForShare.startActivity(chooser)
+                contextForShare.startActivitySafely(chooser)
                 selectedMenuSong = null
             },
             onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },

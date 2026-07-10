@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,8 +17,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +34,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.RequestTvFocus
+import com.metrolist.android.ui.tv.tvFocusHighlight
+import kotlinx.coroutines.launch
 
 data class DetailGalleryItem(
     val id: String,
@@ -40,6 +53,10 @@ fun DetailArtGallery(
     onItemSelected: (DetailGalleryItem) -> Unit = {},
 ) {
     val pagerState = rememberPagerState(pageCount = { items.size.coerceAtLeast(1) })
+    val isTv = LocalIsTv.current
+    val focusRequester = androidx.compose.runtime.remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    RequestTvFocus(focusRequester, items.isNotEmpty())
 
     LaunchedEffect(selectedId, items) {
         val selectedIndex = items.indexOfFirst { it.id == selectedId }
@@ -65,14 +82,33 @@ fun DetailArtGallery(
             state = pagerState,
             contentPadding = PaddingValues(horizontal = 36.dp),
             pageSpacing = 10.dp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .tvFocusHighlight(RoundedCornerShape(22.dp), bringIntoView = false)
+                .onPreviewKeyEvent { event ->
+                    if (!isTv || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val target = when (event.key) {
+                        Key.DirectionLeft -> pagerState.currentPage - 1
+                        Key.DirectionRight -> pagerState.currentPage + 1
+                        Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> {
+                            items.getOrNull(pagerState.currentPage)?.let(onItemSelected)
+                            return@onPreviewKeyEvent true
+                        }
+                        else -> return@onPreviewKeyEvent false
+                    }.coerceIn(0, items.lastIndex.coerceAtLeast(0))
+                    if (target == pagerState.currentPage) return@onPreviewKeyEvent false
+                    scope.launch { pagerState.animateScrollToPage(target) }
+                    true
+                }
+                .focusable(enabled = isTv),
         ) { page ->
             val item = items.getOrNull(page)
             val itemModifier = Modifier
                 .width(pageWidth)
                 .height(pageWidth)
                 .clip(RoundedCornerShape(22.dp))
-                .clickable(enabled = item != null && item.id != selectedId) {
+                .clickable(enabled = !isTv && item != null && item.id != selectedId) {
                     item?.let(onItemSelected)
                 }
 

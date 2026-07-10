@@ -1,7 +1,7 @@
+import com.metrolist.buildlogic.GenerateSidecarChecksums
+import com.metrolist.buildlogic.SetupGStreamerPlugins
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import java.net.URI
 import java.nio.file.Files
-import java.security.MessageDigest
 import java.util.Properties
 
 val platformClassifier =
@@ -199,188 +199,77 @@ tasks.getByName("compileKotlinJvm") {
 
 // GStreamer resources extracted from system for self-contained Linux distribution
 val gstreamerResourcesDir = layout.buildDirectory.dir("gstreamer-resources")
+val sidecarChecksumResourcesDir = layout.buildDirectory.dir("sidecar-checksum-resources")
+val nativeResourcesDir = layout.buildDirectory.dir("native-resources")
 
-val setupGStreamerPlugins = tasks.register("setupGStreamerPlugins") {
-    notCompatibleWithConfigurationCache("Downloads native GStreamer .so files at build time — relies on koji.mageia.org mirrors")
+val gstreamerCandidatePluginDirectories =
+    listOf(
+        "/usr/lib64/gstreamer-1.0",
+        "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
+        "/usr/lib/gstreamer-1.0",
+        "/usr/lib/i386-linux-gnu/gstreamer-1.0",
+    )
+val gstreamerCandidateLibraryDirectories = listOf("/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib")
+val gstreamerCandidateGioModuleDirectories =
+    listOf("/usr/lib64/gio/modules", "/usr/lib/x86_64-linux-gnu/gio/modules", "/usr/lib/gio/modules")
+val gstreamerCandidateScannerDirectories =
+    listOf("/usr/libexec/gstreamer-1.0", "/usr/lib/gstreamer-1.0", "/usr/lib/x86_64-linux-gnu/gstreamer-1.0")
+val defaultGStreamerPackageVersions =
+    mapOf(
+        "gstreamer1" to "1.28.4",
+        "gstreamer1-plugins-base" to "1.28.4",
+        "gstreamer1-plugins-good" to "1.28.4",
+        "libsoup3" to "3.6.6",
+        "glib-networking" to "2.80.1",
+    )
+val gstreamerPackageVersionOverrides =
+    providers.gradleProperty("fedoraPkgVer").orElse("").map { raw ->
+        raw.split(",")
+            .mapNotNull { entry ->
+                entry.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0].trim() to it[1].trim() }
+            }
+            .toMap()
+    }
+
+val setupGStreamerPlugins = tasks.register<SetupGStreamerPlugins>("setupGStreamerPlugins") {
     group = "build"
     description = "Bundles GStreamer plugins, shared libraries, and GIO TLS modules into build/gstreamer-resources/ for self-contained Linux execution."
     enabled = platform == "linux"
-    outputs.dir(gstreamerResourcesDir)
+    outputDirectory.set(gstreamerResourcesDir)
+    candidatePluginDirectories.set(gstreamerCandidatePluginDirectories)
+    candidateLibraryDirectories.set(gstreamerCandidateLibraryDirectories)
+    candidateGioModuleDirectories.set(gstreamerCandidateGioModuleDirectories)
+    candidateScannerDirectories.set(gstreamerCandidateScannerDirectories)
+    fedoraArch.set(providers.gradleProperty("fedoraArch").orElse("x86_64"))
+    fedoraRelease.set(providers.gradleProperty("fedoraRelease").orElse("44"))
+    fedoraPackageVersions.set(defaultGStreamerPackageVersions)
+    fedoraPackageVersions.putAll(gstreamerPackageVersionOverrides)
+    systemFiles.from(
+        providers.provider {
+            SetupGStreamerPlugins.collectSystemFiles(
+                gstreamerCandidatePluginDirectories,
+                gstreamerCandidateLibraryDirectories,
+                gstreamerCandidateGioModuleDirectories,
+                gstreamerCandidateScannerDirectories,
+            )
+        },
+    )
+}
 
-    doLast {
-        val out = gstreamerResourcesDir.get().asFile
-        val pluginsDir = File(out, "plugins").also { it.mkdirs() }
-        val libDir = File(out, "lib").also { it.mkdirs() }
-        val gioModulesDir = File(out, "gio-modules").also { it.mkdirs() }
-        val scannerDir = File(out, "scanner").also { it.mkdirs() }
-
-        val essentialPlugins = listOf(
-            "libgstcoreelements.so", "libgstcoretracers.so",
-            "libgstplayback.so", "libgsttypefindfunctions.so", "libgstapp.so",
-            "libgstaudioconvert.so", "libgstaudioresample.so", "libgstvolume.so",
-            "libgstsoup.so", "libgstisomp4.so", "libgstautodetect.so",
-            "libgstaudioparsers.so", "libgstrawparse.so",
-            "libgstvideoconvertscale.so", "libgstvideorate.so",
-            "libgstadder.so", "libgstgio.so", "libgstadaptivedemux2.so",
-            "libgstmatroska.so", "libgstaudiomixer.so", "libgstaudiorate.so",
-        )
-        val essentialLibs = listOf(
-            "libgstreamer-1.0.so.0", "libgstbase-1.0.so.0",
-            "libgstcontroller-1.0.so.0", "libgstnet-1.0.so.0",
-            "libgsttag-1.0.so.0", "libgstvideo-1.0.so.0", "libgstaudio-1.0.so.0",
-            "libgstpbutils-1.0.so.0", "libgstallocators-1.0.so.0",
-            "libgstriff-1.0.so.0", "libgstrtp-1.0.so.0", "libsoup-3.0.so.0",
-        )
-        val gioModules = listOf("libgiognutls.so", "libgiognomeproxy.so", "libgiolibproxy.so")
-        val scannerName = "gst-plugin-scanner"
-
-        fun copyFromDir(srcDir: File, dstDir: File, names: List<String>, followSymlinks: Boolean = false) {
-            for (name in names) {
-                val src = File(srcDir, name)
-                if (!src.exists()) continue
-                if (followSymlinks) {
-                    val real = src.canonicalFile
-                    if (real != src) real.copyTo(File(dstDir, real.name), overwrite = true)
-                }
-                src.copyTo(File(dstDir, name), overwrite = true)
-            }
-        }
-        fun copyScanner(scannerDir: File, srcDir: File): Boolean {
-            val s = File(srcDir, scannerName)
-            if (!s.exists()) return false
-            s.copyTo(File(scannerDir, scannerName), overwrite = true)
-            File(scannerDir, scannerName).setExecutable(true, false)
-            return true
-        }
-
-        val candidatePluginDirs = listOf(
-            "/usr/lib64/gstreamer-1.0", "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
-            "/usr/lib/gstreamer-1.0", "/usr/lib/i386-linux-gnu/gstreamer-1.0",
-        )
-        val candidateLibDirs = listOf("/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib")
-        val candidateGioModuleDirs = listOf(
-            "/usr/lib64/gio/modules", "/usr/lib/x86_64-linux-gnu/gio/modules", "/usr/lib/gio/modules",
-        )
-        val candidateScannerDirs = listOf(
-            "/usr/libexec/gstreamer-1.0", "/usr/lib/gstreamer-1.0",
-            "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
-        )
-
-        val sysPluginsDir = candidatePluginDirs.firstOrNull { File(it).isDirectory }
-        val sysLibDir = candidateLibDirs.firstOrNull { File(it).isDirectory }
-
-        if (sysPluginsDir != null && sysLibDir != null) {
-            logger.lifecycle("GStreamer: using system installation at $sysPluginsDir")
-            copyFromDir(File(sysPluginsDir), pluginsDir, essentialPlugins)
-            for (lib in essentialLibs) { copyFromDir(File(sysLibDir), libDir, listOf(lib), followSymlinks = true) }
-
-            val sysGioDir = candidateGioModuleDirs.firstOrNull { File(it).isDirectory }
-            if (sysGioDir != null) copyFromDir(File(sysGioDir), gioModulesDir, gioModules)
-
-            val sysScannerDir = candidateScannerDirs.firstOrNull { File(it).isDirectory }
-            if (sysScannerDir != null) copyScanner(scannerDir, File(sysScannerDir))
-
-            logger.lifecycle("GStreamer: system copy done — plugins:${pluginsDir.listFiles()?.size} libs:${libDir.listFiles()?.size}")
-            return@doLast
-        }
-
-        logger.lifecycle("GStreamer: no system installation found, downloading from Fedora Koji…")
-
-        val arch = providers.gradleProperty("fedoraArch").orElse("x86_64").get()
-        val release = providers.gradleProperty("fedoraRelease").orElse("44").get()
-        val prefix = "1.fc$release"
-
-        // Package definitions (name → version), customisable via -PfedoraPkgVer=name=ver,…
-        val pkgVerDefaults = mapOf(
-            "gstreamer1" to "1.28.4",
-            "gstreamer1-plugins-base" to "1.28.4",
-            "gstreamer1-plugins-good" to "1.28.4",
-            "libsoup3" to "3.6.6",
-            "glib-networking" to "2.80.1",
-        )
-        val pkgVerOverride = providers.gradleProperty("fedoraPkgVer").orElse("").get()
-            .split(",").filter { it.contains("=") }
-            .associate { kv -> kv.split("=").let { it[0].trim() to it[1].trim() } }
-        val pkgVer = pkgVerDefaults + pkgVerOverride
-
-        data class Pkg(val name: String, val version: String, val release: String, val arch: String)
-        val pkgs = listOf(
-            Pkg("gstreamer1", pkgVer["gstreamer1"]!!, prefix, arch),
-            Pkg("gstreamer1-plugins-base", pkgVer["gstreamer1-plugins-base"]!!, prefix, arch),
-            Pkg("gstreamer1-plugins-good", pkgVer["gstreamer1-plugins-good"]!!, prefix, arch),
-            Pkg("libsoup3", pkgVer["libsoup3"]!!, prefix, arch),
-            Pkg("glib-networking", pkgVer["glib-networking"]!!, prefix, arch),
-        )
-
-        val tmp = File(out, "rpm-extract").also { it.mkdirs() }
-        val downloadDir = File(tmp, "downloads").also { it.mkdirs() }
-
-        fun extractRpm(rpm: File, into: File) {
-            into.mkdirs()
-            var ok = false
-            for (cmd in listOf(
-                listOf("bsdtar", "xf", rpm.absolutePath, "-C", into.absolutePath),
-                listOf("tar", "--zstd", "-xf", rpm.absolutePath, "-C", into.absolutePath),
-            )) {
-                ok = ProcessBuilder(cmd).redirectErrorStream(true).start().let { it.waitFor(); it.exitValue() == 0 }
-                if (ok) break
-            }
-            if (!ok) {
-                val rp = ProcessBuilder("rpm2cpio", rpm.absolutePath).redirectErrorStream(true).start()
-                val cp = ProcessBuilder("cpio", "-idmv").directory(into).redirectErrorStream(true).start()
-                rp.inputStream.copyTo(cp.outputStream); rp.waitFor(); cp.waitFor()
-                ok = cp.exitValue() == 0
-            }
-            if (!ok) throw GradleException("Cannot extract RPM — install bsdtar, tar (zstd), or rpm2cpio+cpio")
-        }
-
-        for (pkg in pkgs) {
-            val url = "https://kojipkgs.fedoraproject.org/packages/${pkg.name}/${pkg.version}/${pkg.release}/${pkg.arch}/${pkg.name}-${pkg.version}-${pkg.release}.${pkg.arch}.rpm"
-            val rpmFile = File(downloadDir, "${pkg.name}.rpm")
-            if (!rpmFile.exists()) {
-                logger.lifecycle("  downloading ${pkg.name}…")
-                URI(url).toURL().openStream().use { inp: java.io.InputStream ->
-                    rpmFile.outputStream().use { out: java.io.OutputStream ->
-                        inp.copyTo(out)
-                    }
-                }
-            }
-            logger.lifecycle("  extracting ${pkg.name}…")
-            val extractDir = File(tmp, pkg.name)
-            extractRpm(rpmFile, extractDir)
-
-            val libRelPath = listOf("usr/lib64", "usr/lib").firstOrNull { File(extractDir, it).isDirectory } ?: continue
-
-            val pdir = File(extractDir, "$libRelPath/gstreamer-1.0")
-            if (pdir.isDirectory) copyFromDir(pdir, pluginsDir, essentialPlugins)
-
-            val gdir = File(extractDir, "$libRelPath/gio/modules")
-            if (gdir.isDirectory) copyFromDir(gdir, gioModulesDir, gioModules)
-
-            for (srel in listOf("usr/libexec/gstreamer-1.0", "$libRelPath/gstreamer-1.0")) {
-                val sdir = File(extractDir, srel)
-                if (sdir.isDirectory) copyScanner(scannerDir, sdir)
-            }
-
-            val ldir = File(extractDir, libRelPath)
-            if (ldir.isDirectory) {
-                for (lib in essentialLibs) copyFromDir(ldir, libDir, listOf(lib), followSymlinks = true)
-            }
-        }
-
-        if (pluginsDir.listFiles().isNullOrEmpty()) {
-            throw GradleException("setupGStreamerPlugins: failed to obtain any GStreamer plugins. " +
-                "Either install GStreamer on this system, or check -PfedoraRelease / -PfedoraPkgVer settings.")
-        }
-
-        logger.lifecycle("GStreamer: download complete — plugins:${pluginsDir.listFiles()?.size} libs:${libDir.listFiles()?.size}")
-    }
+val generateSidecarChecksums = tasks.register<GenerateSidecarChecksums>("generateSidecarChecksums") {
+    val externalResourcesDirectory = rootProject.layout.projectDirectory.dir("external")
+    externalDirectory.set(externalResourcesDirectory)
+    sidecarFiles.from(
+        rootProject.fileTree(externalResourcesDirectory) {
+            include("bgutil-ytdlp-pot-provider-rs", "bgutil-ytdlp-pot-provider-rs.exe")
+        },
+    )
+    outputDirectory.set(sidecarChecksumResourcesDir)
 }
 
 val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
-    dependsOn(setupGStreamerPlugins)
-    val destination = layout.buildDirectory.dir("native-resources")
-    into(destination)
+    dependsOn(setupGStreamerPlugins, generateSidecarChecksums)
+    into(nativeResourcesDir)
 
     from(rootProject.file("external")) {
         include("*.dll")
@@ -415,22 +304,7 @@ val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
             into("gstreamer")
         }
     }
-
-    doLast {
-        val binaries =
-            listOf(
-                file("$destinationDir/linux/bgutil-ytdlp-pot-provider-rs"),
-                file("$destinationDir/macos/bgutil-ytdlp-pot-provider-rs"),
-                file("$destinationDir/windows/bgutil-ytdlp-pot-provider-rs.exe"),
-            )
-        binaries
-            .filter { it.isFile }
-            .forEach { binary ->
-                val digest = MessageDigest.getInstance("SHA-256").digest(binary.readBytes())
-                val hex = digest.joinToString("") { "%02x".format(it) }
-                file("${binary.absolutePath}.sha256").writeText(hex)
-            }
-    }
+    from(sidecarChecksumResourcesDir)
 }
 
 tasks.withType<JavaExec>().configureEach {
@@ -521,11 +395,7 @@ compose.desktop {
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
                 )
 
-            appResourcesRootDir.set(
-                syncExternalResources.map {
-                    project.layout.projectDirectory.dir(it.destinationDir.absolutePath)
-                },
-            )
+            appResourcesRootDir.set(nativeResourcesDir)
 
             windows {
                 menu = true
@@ -543,6 +413,10 @@ compose.desktop {
             }
         }
     }
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach {
+    dependsOn(syncExternalResources)
 }
 
 tasks.register<Sync>("copyKotlinToDesktop") {

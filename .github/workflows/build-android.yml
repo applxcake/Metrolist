@@ -12,6 +12,7 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
+      - 'buildSrc/**'
       - 'shared/**'
       - 'androidApp/**'
   pull_request:
@@ -25,6 +26,7 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
+      - 'buildSrc/**'
       - 'shared/**'
       - 'androidApp/**'
 
@@ -48,7 +50,7 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
-          cache-read-only: 'true'
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4

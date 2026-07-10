@@ -8,6 +8,7 @@ package com.metrolist.android.ui.screens
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.Intent
 import android.os.Bundle
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -42,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.metrolist.android.R
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.tvHorizontalScrollFocus
+import com.metrolist.android.ui.tv.tvVerticalScrollFocus
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.utils.CrashHandler
 import java.io.File
@@ -59,11 +64,15 @@ class CrashActivity : ComponentActivity() {
         setContent {
             val darkTheme = isSystemInDarkTheme()
             MetrolistTheme(darkTheme = darkTheme) {
-                CrashScreen(
-                    crashLog = crashLog,
-                    onClose = { finishAffinity() },
-                    onShare = { shareCrashLog(crashLog) },
-                )
+                CompositionLocalProvider(
+                    LocalIsTv provides (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION),
+                ) {
+                    CrashScreen(
+                        crashLog = crashLog,
+                        onClose = { finishAffinity() },
+                        onShare = { shareCrashLog(crashLog) },
+                    )
+                }
             }
         }
     }
@@ -114,6 +123,8 @@ fun CrashScreen(
     onClose: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val verticalScrollState = rememberScrollState()
+    val horizontalScrollState = rememberScrollState()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -159,7 +170,8 @@ fun CrashScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .padding(horizontal = 16.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(verticalScrollState)
+                    .tvVerticalScrollFocus(verticalScrollState),
         ) {
             Text(
                 text = stringResource(R.string.crash_description),
@@ -187,7 +199,7 @@ fun CrashScreen(
                             lineHeight = 16.sp,
                         ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.horizontalScroll(horizontalScrollState).tvHorizontalScrollFocus(horizontalScrollState),
                 )
             }
 

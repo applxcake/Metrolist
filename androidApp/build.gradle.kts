@@ -178,5 +178,9 @@ dependencies {
     implementation(libs.browser)
     implementation(libs.splashscreen)
 
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
     coreLibraryDesugaring(libs.desugaring)
 }

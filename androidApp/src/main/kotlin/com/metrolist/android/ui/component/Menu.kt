@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
 @Composable
@@ -73,6 +74,7 @@ private fun Material3MenuItemRow(item: Material3MenuItemData) {
         modifier =
             Modifier
                 .fillMaxWidth()
+                .tvFocusHighlight(RoundedCornerShape(12.dp))
                 .clickable(
                     enabled = item.onClick != null,
                     onClick = {

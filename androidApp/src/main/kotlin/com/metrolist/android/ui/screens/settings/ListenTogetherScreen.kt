@@ -64,7 +64,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.ui.tv.tvVerticalScrollFocus
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.listentogether.AndroidListenTogetherManager.ListenTogetherServer
@@ -358,6 +361,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val logs by manager.logs.collectAsState()
     val logText = remember(logs) { logs.toShareText() }
+    val logScrollState = rememberScrollState()
 
     SettingsSubScreen(
         title = "Logs",
@@ -382,7 +386,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
                         type = "text/plain"
                         putExtra(android.content.Intent.EXTRA_TEXT, logText)
                     }
-                    context.startActivity(android.content.Intent.createChooser(shareIntent, "Share logs"))
+                    context.startActivitySafely(android.content.Intent.createChooser(shareIntent, "Share logs"))
                 },
                 modifier = Modifier.weight(1f).height(64.dp),
                 shape = ButtonRadius,
@@ -406,7 +410,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
         ) {
             Text(
                 text = logText.ifBlank { "No logs yet" },
-                modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(logScrollState).tvVerticalScrollFocus(logScrollState),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -553,7 +557,7 @@ private fun ListenTogetherTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().tvFocusHighlight(TextFieldRadius),
         singleLine = true,
         shape = TextFieldRadius,
         colors = OutlinedTextFieldDefaults.colors(
@@ -824,6 +828,7 @@ private fun ConnectedUserAvatar(
                 .size(65.dp)
                 .clip(CircleShape)
                 .background(if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                .tvFocusHighlight(CircleShape)
                 .clickable { menuExpanded = true },
             contentAlignment = Alignment.Center,
         ) {
@@ -973,7 +978,7 @@ private fun ServerRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 18.dp),
+        modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -1008,7 +1013,7 @@ private fun ListenTogetherTextDialog(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text(label) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().tvFocusHighlight(TextFieldRadius),
                     singleLine = true,
                     shape = TextFieldRadius,
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary),

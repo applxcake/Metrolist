@@ -47,6 +47,8 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
+import com.metrolist.android.ui.tv.RequestTvFocus
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -83,9 +85,8 @@ fun AccountPanel(
     var showToken by remember { mutableStateOf(false) }
     val firstActionFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) {
-        firstActionFocusRequester.requestFocus()
-    }
+    RequestTvFocus(firstActionFocusRequester, showLogoutDialog)
+    val panelScrollState = rememberScrollState()
 
     Box(
             modifier = Modifier
@@ -108,7 +109,7 @@ fun AccountPanel(
                     modifier = Modifier
                         .padding(vertical = 12.dp)
                         .focusGroup()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(panelScrollState),
                 ) {
                     // Header
                     Row(
@@ -124,7 +125,7 @@ fun AccountPanel(
                             modifier = Modifier.padding(start = 16.dp)
                         )
                         Spacer(modifier = Modifier.weight(1f))
-                        IconButton(onClick = onDismiss) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) {
                             Icon(
                                 imageVector = MetrolistIcons.Filled.Close,
                                 contentDescription = stringResource(R.string.close),

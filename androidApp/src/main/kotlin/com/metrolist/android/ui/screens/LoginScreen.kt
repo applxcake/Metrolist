@@ -12,9 +12,12 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -37,6 +40,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.utils.startActivitySafely
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CompletableDeferred
@@ -46,7 +53,10 @@ import kotlinx.coroutines.launch
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LoginScreen(onNavigateBack: () -> Unit) {
+fun LoginScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToTokenLogin: () -> Unit,
+) {
     BlockScreenshots()
 
     val context = LocalContext.current
@@ -55,6 +65,8 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
     var hasCompletedLogin by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val isTv = LocalIsTv.current
+    var tvWarningAccepted by remember { mutableStateOf(!isTv) }
 
     val jsInterface = remember { LoginJsInterface() }
 
@@ -82,7 +94,7 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
-            AndroidView(
+            if (tvWarningAccepted) AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { webViewContext ->
                     WebView(webViewContext).apply {
@@ -166,11 +178,9 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                                                     clearFormData()
                                                 }
 
-                                                context.startActivity(
-                                                    context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                                                context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
                                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                                    }
-                                                )
+                                                    }?.let(context::startActivitySafely)
                                             } catch (e: Exception) {
                                                 errorMessage = "Login failed: ${e.message}"
                                                 hasCompletedLogin = false
@@ -208,7 +218,30 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                 },
             )
 
-            if (isLoading) {
+            if (!tvWarningAccepted) {
+                AlertDialog(
+                    onDismissRequest = onNavigateBack,
+                    title = { Text("Sign in on TV") },
+                    text = { Text("Google sign-in pages may be difficult to use with a remote. Connect a keyboard or mouse if D-pad navigation does not reach a field.") },
+                    dismissButton = {
+                        Row {
+                            TextButton(
+                                onClick = onNavigateToTokenLogin,
+                                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                            ) { Text("Token login") }
+                            TextButton(
+                                onClick = onNavigateBack,
+                                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                            ) { Text("Cancel") }
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = { tvWarningAccepted = true }, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text("Continue") }
+                    },
+                )
+            }
+
+            if (tvWarningAccepted && isLoading) {
                 ContainedLoadingIndicator(
                     modifier = Modifier.align(Alignment.Center),
                 )

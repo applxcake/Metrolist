@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.screens
 
 import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -44,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.metrolist.android.recognition.MusicRecognitionService
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.recognition.RecognitionResult
 import com.metrolist.android.recognition.RecognitionStatus
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -67,6 +70,10 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
+    val isTv = LocalIsTv.current
+    val hasMicrophone = remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
+    }
     val status by MusicRecognitionService.status.collectAsState()
     var hasPermission by remember { mutableStateOf(MusicRecognitionService.hasRecordPermission(context)) }
 
@@ -76,6 +83,7 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
     }
 
     fun startRecognition() {
+        if (!hasMicrophone) return
         if (hasPermission) {
             scope.launch { MusicRecognitionService.recognize(context) }
         } else {
@@ -84,7 +92,7 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        if (status is RecognitionStatus.Ready) startRecognition()
+        if (!isTv && hasMicrophone && status is RecognitionStatus.Ready) startRecognition()
     }
 
     LaunchedEffect(status) {
@@ -122,7 +130,11 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
         ) {
             AnimatedContent(status, label = "recognition_status") { current ->
                 when (current) {
-                    RecognitionStatus.Ready -> ReadyRecognition(::startRecognition)
+                    RecognitionStatus.Ready -> if (hasMicrophone) {
+                        ReadyRecognition(::startRecognition)
+                    } else {
+                        MessageRecognition("Microphone unavailable", "This device does not provide a microphone.", null)
+                    }
                     RecognitionStatus.Listening -> BusyRecognition("Listening", "Keep the microphone close to the music.")
                     RecognitionStatus.Processing -> BusyRecognition("Matching", "Generating a fingerprint and checking Shazam.")
                     is RecognitionStatus.NoMatch -> MessageRecognition("No match", current.message, ::startRecognition)
@@ -156,7 +168,7 @@ private fun ReadyRecognition(onStart: () -> Unit) {
         Icon(MetrolistIcons.Outlined.Equalizer, null, modifier = Modifier.size(80.dp), tint = MaterialTheme.colorScheme.primary)
         Text("Recognize nearby music", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Metrolist records a short local sample, fingerprints it on-device, then sends only the fingerprint for matching.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onStart) { Text("Start listening") }
+        Button(onClick = onStart, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text("Start listening") }
     }
 }
 
@@ -171,11 +183,11 @@ private fun BusyRecognition(title: String, description: String) {
 }
 
 @Composable
-private fun MessageRecognition(title: String, message: String, onRetry: () -> Unit) {
+private fun MessageRecognition(title: String, message: String, onRetry: (() -> Unit)?) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onRetry) { Text("Try again") }
+        if (onRetry != null) Button(onClick = onRetry, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text("Try again") }
     }
 }
 

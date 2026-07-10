@@ -8,6 +8,7 @@ package com.metrolist.android.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -228,7 +230,7 @@ fun AlbumScreen(
 
                 else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
                             top = 0.dp,
                             bottom = 16.dp
@@ -311,6 +313,7 @@ fun AlbumScreen(
                                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                                     )
                                     LazyRow(
+                                        modifier = Modifier.focusGroup().focusRestorer(),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {

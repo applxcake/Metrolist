@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.ui.tv.tvFocusHighlight
 
 @Composable
 fun ChipsRow(
@@ -93,7 +94,7 @@ fun AnimatedChip(
         onClick = onClick,
         shape = RoundedCornerShape(50.dp),
         color = backgroundColor,
-        modifier = Modifier.height(36.dp),
+        modifier = Modifier.height(36.dp).tvFocusHighlight(RoundedCornerShape(50.dp)),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 16.dp),

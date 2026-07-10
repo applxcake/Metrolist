@@ -30,6 +30,8 @@ jobs:
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -83,6 +85,8 @@ jobs:
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
@@ -125,6 +129,8 @@ jobs:
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Prepare external libraries (Linux)
         run: |

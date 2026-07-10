@@ -184,19 +184,19 @@ private fun DeveloperSocials(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         FilledTonalButton(
-            onClick = { uriHandler.openUri("https://metrolist.cc") },
+            onClick = { runCatching { uriHandler.openUri("https://metrolist.cc") } },
             modifier = Modifier.weight(1f).height(48.dp)
         ) {
             Icon(MetrolistIcons.Outlined.Language, contentDescription = null)
         }
         FilledTonalButton(
-            onClick = { uriHandler.openUri("https://github.com/mostafaalagamy") },
+            onClick = { runCatching { uriHandler.openUri("https://github.com/mostafaalagamy") } },
             modifier = Modifier.weight(1f).height(48.dp)
         ) {
             Icon(MetrolistIconsBrand.Github, contentDescription = null)
         }
         FilledTonalButton(
-            onClick = { uriHandler.openUri("https://www.instagram.com/mostafaalagamy") },
+            onClick = { runCatching { uriHandler.openUri("https://www.instagram.com/mostafaalagamy") } },
             modifier = Modifier.weight(1f).height(48.dp)
         ) {
             Icon(MetrolistIconsBrand.Instagram, contentDescription = null)
@@ -409,7 +409,7 @@ fun AboutScreen(
                     Spacer(Modifier.height(16.dp))
                     
                     Button(
-                        onClick = { uriHandler.openUri("https://buymeacoffee.com/mostafaalagamy") },
+                        onClick = { runCatching { uriHandler.openUri("https://buymeacoffee.com/mostafaalagamy") } },
                         modifier = Modifier.fillMaxWidth(),
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
@@ -461,7 +461,7 @@ fun AboutScreen(
                             ) {
                                 if (contributor.sponsorUrl != null) {
                                     Surface(
-                                        onClick = { uriHandler.openUri(contributor.sponsorUrl) },
+                                        onClick = { runCatching { uriHandler.openUri(contributor.sponsorUrl) } },
                                         shape = CircleShape,
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                                         modifier = Modifier.size(36.dp)
@@ -484,7 +484,7 @@ fun AboutScreen(
                                 )
                             }
                         },
-                        onClick = { uriHandler.openUri(contributor.githubUrl) }
+                        onClick = { runCatching { uriHandler.openUri(contributor.githubUrl) } }
                     )
                 }
             )
@@ -501,7 +501,7 @@ fun AboutScreen(
                         description = if (link.labelRes == R.string.credits_license_name) {
                             { Text(stringResource(R.string.credits_license_desc)) }
                         } else null,
-                        onClick = { uriHandler.openUri(link.url) }
+                        onClick = { runCatching { uriHandler.openUri(link.url) } }
                     )
                 }
             )

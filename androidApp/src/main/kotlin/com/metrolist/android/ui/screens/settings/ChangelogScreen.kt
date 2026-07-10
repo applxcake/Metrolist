@@ -35,10 +35,11 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import kotlin.math.sin
 
@@ -81,6 +84,7 @@ data class ReleaseInfo(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChangelogScreen(onDismiss: () -> Unit) {
+    val isTv = LocalIsTv.current
     var releases by remember { mutableStateOf(listOf(
         ReleaseInfo(
             tagName = "v1.0.0",
@@ -104,7 +108,7 @@ fun ChangelogScreen(onDismiss: () -> Unit) {
         derivedStateOf { sheetState.targetValue != SheetValue.Hidden }
     }
 
-    ModalBottomSheet(
+    AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -169,7 +173,7 @@ fun ChangelogScreen(onDismiss: () -> Unit) {
             }
 
             androidx.compose.animation.AnimatedVisibility(
-                visible = showFab,
+                visible = isTv || showFab,
                 enter = fadeIn() + slideInVertically { it },
                 exit = fadeOut() + slideOutVertically { it },
                 modifier = Modifier
@@ -178,7 +182,7 @@ fun ChangelogScreen(onDismiss: () -> Unit) {
             ) {
                 val githubReleasesUrl = stringResource(R.string.github_releases_url)
                 ExtendedFloatingActionButton(
-                    onClick = { uriHandler.openUri(githubReleasesUrl) },
+                    onClick = { runCatching { uriHandler.openUri(githubReleasesUrl) } },
                     icon = { Icon(MetrolistIconsBrand.Github, contentDescription = null, modifier = Modifier.size(24.dp)) },
                     text = { Text(stringResource(R.string.view_on_github)) },
                     containerColor = MaterialTheme.colorScheme.onPrimary,
@@ -237,6 +241,7 @@ private fun ReleaseItem(release: ReleaseInfo) {
 private fun MarkdownText(text: String) {
     val lines = text.split("\n")
     val uriHandler = LocalUriHandler.current
+    val isTv = LocalIsTv.current
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         lines.filter { it.isNotBlank() }.forEach { line ->
@@ -314,7 +319,7 @@ private fun MarkdownText(text: String) {
                                         start = offset,
                                         end = offset,
                                     ).firstOrNull()?.let { annotation ->
-                                        uriHandler.openUri(annotation.item)
+                                        runCatching { uriHandler.openUri(annotation.item) }
                                     }
                                 }
                             },
@@ -323,6 +328,24 @@ private fun MarkdownText(text: String) {
                             ),
                             onTextLayout = { textLayoutResult = it },
                         )
+                    }
+
+                    if (isTv) {
+                        markdownLinkRegex.findAll(contentText)
+                            .map { match ->
+                                val label = match.value
+                                val url = if (label.startsWith("@")) "https://github.com/${label.substring(1)}" else label
+                                label to url
+                            }
+                            .distinct()
+                            .forEach { (label, url) ->
+                                TextButton(
+                                    onClick = { runCatching { uriHandler.openUri(url) } },
+                                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                                ) {
+                                    Text(label)
+                                }
+                            }
                     }
 
                     if (isListItem) {

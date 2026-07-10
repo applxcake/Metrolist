@@ -9,6 +9,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.android.ui.tv.tvFocusHighlight
 
 // Enhanced Action Button - Material 3 Expressive Design
 @Composable
@@ -75,6 +77,7 @@ fun NewActionButton(
     Card(
         modifier =
             modifier
+                .tvFocusHighlight(RoundedCornerShape(16.dp), scale = 1.02f)
                 .clickable(enabled = enabled) { performAction = true },
         colors =
             CardDefaults.cardColors(
@@ -132,6 +135,7 @@ fun NewMenuItem(
         supportingContent = supportingContent,
         modifier =
             modifier
+                .tvFocusHighlight(RoundedCornerShape(12.dp))
                 .clickable(enabled = enabled) { onClick?.invoke() }
                 .padding(horizontal = 4.dp),
         tonalElevation = 0.dp,
@@ -166,7 +170,7 @@ fun NewActionGrid(
     val rows = actions.chunked(columns)
 
     Column(
-        modifier = modifier,
+        modifier = modifier.focusGroup(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         rows.forEach { row ->
@@ -274,6 +278,7 @@ fun NewIconButton(
     Card(
         modifier =
             modifier
+                .tvFocusHighlight(CircleShape, scale = 1.05f)
                 .clickable(enabled = enabled) { onClick() },
         colors =
             CardDefaults.cardColors(

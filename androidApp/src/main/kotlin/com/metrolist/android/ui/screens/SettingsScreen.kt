@@ -48,6 +48,8 @@ import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
 import com.metrolist.android.ui.utils.formatFileSize
+import com.metrolist.android.ui.tv.tvFocusHighlight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -128,7 +130,9 @@ fun SettingsScreen(
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.fromParts("package", context.packageName, null)
         }
-        context.startActivity(intent)
+        if (intent.resolveActivity(context.packageManager) != null) {
+            context.startActivity(intent)
+        }
     }
 
     fun openSearchEntry(entry: SettingsSearchEntry) {
@@ -200,7 +204,7 @@ fun SettingsScreen(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     onClear = { searchQuery = "" },
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp).tvFocusHighlight(RoundedCornerShape(12.dp)),
                 )
             }
 

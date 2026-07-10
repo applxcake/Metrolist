@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,9 +28,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
@@ -53,6 +58,7 @@ private fun lyricsUpstreamDisplayLabel(canonicalName: String): String {
 fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
     val orderKey = Settings.shared.lyricsProviderOrder
     val enabledKey = Settings.shared.lyricsEnabledProviders
+    val isTv = LocalIsTv.current
 
     var providerOrder by remember { mutableStateOf(LyricsProviderRegistry.normalizedProviderOrder(orderKey)) }
     var enabledProviders by remember {
@@ -99,12 +105,17 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { _, providerName, isDragging ->
+            ) { index, providerName, isDragging ->
                 ReorderableItem {
                     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, tween(200))
                     val checked = providerName in enabledProviders
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth()
+                            .tvFocusHighlight(RoundedCornerShape(12.dp)),
+                        onClick = {
+                            enabledProviders = if (checked) enabledProviders - providerName else enabledProviders + providerName
+                            Settings.shared.lyricsEnabledProviders = enabledProviders.joinToString(",")
+                        },
                         shape = RoundedCornerShape(12.dp),
                         shadowElevation = elevation,
                         color =
@@ -133,6 +144,33 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.weight(1f),
                             )
+                            if (isTv) {
+                                IconButton(
+                                    onClick = {
+                                        providerOrder = providerOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                                        Settings.shared.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(providerOrder)
+                                    },
+                                    enabled = index > 0,
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Outlined.KeyboardArrowDown,
+                                        contentDescription = "Move up",
+                                        modifier = Modifier.graphicsLayer { rotationZ = 180f },
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        providerOrder = providerOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                                        Settings.shared.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(providerOrder)
+                                    },
+                                    enabled = index < providerOrder.lastIndex,
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Outlined.KeyboardArrowDown,
+                                        contentDescription = "Move down",
+                                    )
+                                }
+                            }
                             ExpressiveSwitch(
                                 checked = checked,
                                 onCheckedChange = { isChecked ->
@@ -144,6 +182,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                                     }
                                     Settings.shared.lyricsEnabledProviders = enabledProviders.joinToString(",")
                                 },
+                                modifier = Modifier.focusProperties { canFocus = !isTv },
                             )
                         }
                     }

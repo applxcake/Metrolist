@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.focusGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -26,6 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -235,7 +240,7 @@ class Navigator(
         }
     }
 
-    fun goBack() {
+    fun goBack(): Boolean {
         val currentStack =
             state.backStacks[state.topLevelRoute]
                 ?: error("Stack for ${state.topLevelRoute} not found")
@@ -243,10 +248,12 @@ class Navigator(
 
         // If we're at the base of the current route, go back to the start route stack.
         if (currentRoute == state.topLevelRoute) {
+            if (state.topLevelRoute == state.startRoute) return false
             state.topLevelRoute = state.startRoute
         } else {
             currentStack.removeLastOrNull()
         }
+        return true
     }
 }
 
@@ -342,6 +349,8 @@ fun BottomBar(
 fun SideNavigationRail(
     navigator: Navigator,
     navigationState: NavigationState,
+    selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
+    bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(Screen.Home, Screen.Search, Screen.Library)
@@ -365,10 +374,10 @@ fun SideNavigationRail(
     }
 
     WideNavigationRail(
-        modifier = modifier,
+        modifier = modifier.focusGroup().focusRestorer(selectedItemFocusRequester),
         arrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
     ) {
-        items.forEach { screen ->
+        items.forEachIndexed { index, screen ->
             val isSelected = navigationState.topLevelRoute == screen
             WideNavigationRailItem(
                 selected = isSelected,
@@ -380,7 +389,16 @@ fun SideNavigationRail(
                 icon = { ItemIcon(screen, isSelected) },
                 label = { screen.label?.let { Text(it) } },
                 railExpanded = false,
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .then(
+                        if (index == items.lastIndex) {
+                            Modifier.focusProperties { down = bottomExitFocusRequester }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .then(if (isSelected) Modifier.focusRequester(selectedItemFocusRequester) else Modifier),
             )
         }
     }

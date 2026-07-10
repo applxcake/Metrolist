@@ -98,6 +98,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.android.utils.startActivitySafely
 import org.koin.compose.koinInject
 
 import kotlinx.coroutines.Dispatchers
@@ -1396,7 +1397,7 @@ fun RichPresencePreview(
                                 songTitle, artistName, albumName, songId,
                             )
                             try {
-                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
+                                ctx.startActivitySafely(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
                             } catch (_: Exception) {}
                         },
                     )
@@ -1413,7 +1414,7 @@ fun RichPresencePreview(
                                 songTitle, artistName, albumName, songId,
                             )
                             try {
-                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
+                                ctx.startActivitySafely(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
                             } catch (_: Exception) {}
                         },
                     )

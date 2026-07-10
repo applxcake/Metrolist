@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -211,7 +212,7 @@ private fun AnimatedChip(
         onClick = onClick,
         shape = RoundedCornerShape(50.dp),
         color = backgroundColor,
-        modifier = Modifier.height(36.dp),
+        modifier = Modifier.height(36.dp).tvFocusHighlight(RoundedCornerShape(50.dp)),
     ) {
         Box(
             modifier =
@@ -247,7 +248,13 @@ fun SectionTitle(
             Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clickable(enabled = onClick != null, onClick = onClick ?: {}),
+                .then(
+                    if (onClick != null) {
+                        Modifier.tvFocusHighlight(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (thumbnailUrl != null) {
@@ -292,7 +299,6 @@ fun SectionTitle(
 
         if (onClick != null) {
             Surface(
-                onClick = onClick,
                 modifier = Modifier.size(34.dp, 26.dp),
                 shape = RoundedCornerShape(100.dp),
                 color = MaterialTheme.colorScheme.primary,
@@ -825,9 +831,6 @@ fun QuickPickSongItem(
             )
         }
 
-        IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }, modifier = Modifier.size(32.dp)) {
-            Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More options")
-        }
     }
 }
 
@@ -1042,7 +1045,7 @@ fun KeepListeningStyleGrid(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(itemCount) { index ->
+        items(itemCount, key = { index -> "keep-listening-$index-${title(index)}" }) { index ->
             KeepListeningStyleGridItem(
                 title = title(index),
                 subtitle = subtitle(index),
@@ -1172,6 +1175,7 @@ fun SquareImageStyleCarousel(
     isExplicit: (Int) -> Boolean = { false },
     useMultiBrowseCarousel: Boolean = true,
     onItemClick: (Int) -> Unit = {},
+    enabled: Boolean = true,
 ) {
     if (!useMultiBrowseCarousel) {
         LazyRow(
@@ -1179,7 +1183,7 @@ fun SquareImageStyleCarousel(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             contentPadding = PaddingValues(horizontal = 0.dp),
         ) {
-            items(itemCount) { index ->
+            items(itemCount, key = { index -> "square-$index-${title(index)}" }) { index ->
                 SquareImageStyleItem(
                     title = title(index),
                     subtitle = subtitle(index),
@@ -1188,6 +1192,7 @@ fun SquareImageStyleCarousel(
                     isExplicit = isExplicit(index),
                     modifier = Modifier.width(TwoRowItemSize),
                     onClick = { onItemClick(index) },
+                    enabled = enabled,
                 )
             }
         }
@@ -1212,6 +1217,7 @@ fun SquareImageStyleCarousel(
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 },
             onClick = { onItemClick(index) },
+            enabled = enabled,
         )
     }
 }
@@ -1225,11 +1231,12 @@ private fun SquareImageStyleItem(
     isExplicit: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
+    enabled: Boolean = true,
 ) {
     Column(
         modifier = modifier
             .focusedItemBorder(imageShape)
-            .clickable { onClick() },
+            .clickable(enabled = enabled) { onClick() },
     ) {
         AsyncImage(
             url = thumbnailUrl,
@@ -1474,9 +1481,6 @@ fun QuickPickVerticalItem(
             )
         }
 
-        IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }) {
-            Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More options")
-        }
     }
 }
 
@@ -1813,13 +1817,6 @@ fun NewReleaseItem(
                     text = album.artists.joinToString { it.name } + " · Album",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            IconButton(onClick = { /* TODO: like album */ }) {
-                Icon(
-                    imageVector = MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = "Like",
                 )
             }
 

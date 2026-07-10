@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,11 +70,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.R
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.QueueMenu
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -264,7 +268,7 @@ fun QueueScreen(
 
                 LazyColumn(
                     state = lazyListState,
-                    modifier = listModifier,
+                    modifier = listModifier.focusGroup().focusRestorer(),
                     contentPadding = PaddingValues(bottom = if (hasSelection) 180.dp else 120.dp),
                 ) {
                     state.nowPlaying?.let { nowPlaying ->
@@ -315,6 +319,22 @@ fun QueueScreen(
                                         }
                                     },
                                     dragHandleModifier = dragModifier,
+                                    onMoveUp = if (index > 0) {
+                                        {
+                                            onEvent(QueueEvent.ReorderTrack(index, index - 1))
+                                            onEvent(QueueEvent.CommitReorder)
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onMoveDown = if (index < state.tracks.lastIndex) {
+                                        {
+                                            onEvent(QueueEvent.ReorderTrack(index, index + 1))
+                                            onEvent(QueueEvent.CommitReorder)
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
                         } else {
@@ -628,8 +648,11 @@ private fun TrackItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val hapticManager = rememberHapticManager()
+    val isTv = LocalIsTv.current
     val cornerRadius = 20.dp
     val reducedRadius = 5.dp
     val shape =
@@ -661,6 +684,7 @@ private fun TrackItem(
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 2.dp)
+                .tvFocusHighlight(shape)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -724,13 +748,29 @@ private fun TrackItem(
             }
 
             if (isUnlocked) {
-                Icon(
-                    imageVector = MetrolistIcons.Outlined.DragHandle,
-                    contentDescription = "Drag to reorder",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp).then(dragHandleModifier),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
+                if (isTv) {
+                    IconButton(onClick = { onMoveUp?.invoke() }, enabled = onMoveUp != null) {
+                        Icon(
+                            imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Move up",
+                            modifier = Modifier.graphicsLayer { rotationZ = 180f },
+                        )
+                    }
+                    IconButton(onClick = { onMoveDown?.invoke() }, enabled = onMoveDown != null) {
+                        Icon(
+                            imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Move down",
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.DragHandle,
+                        contentDescription = "Drag to reorder",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp).then(dragHandleModifier),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
             }
 
             if (isSelected && isUnlocked) {

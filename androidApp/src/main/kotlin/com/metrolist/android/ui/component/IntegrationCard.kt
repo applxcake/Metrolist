@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.ui.tv.tvFocusHighlight
 
 /**
  * A Material 3 Expressive style settings group component
@@ -117,6 +118,7 @@ private fun IntegrationCardItemRow(item: IntegrationCardItem) {
         modifier =
             Modifier
                 .fillMaxWidth()
+                .tvFocusHighlight(RoundedCornerShape(16.dp))
                 .clickable(
                     enabled = item.onClick != null,
                     onClick = { item.onClick?.invoke() },

@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -134,6 +135,7 @@ fun BottomSheet(
                 modifier =
                     Modifier
                         .fillMaxSize()
+                        .focusProperties { canFocus = state.isExpanded }
                         .graphicsLayer {
                             alpha = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
                         },
@@ -144,6 +146,7 @@ fun BottomSheet(
         if (!state.isExpanded && (onDismiss == null || !state.isDismissed)) {
             val collapsedModifier =
                 Modifier
+                    .focusProperties { canFocus = !state.isExpanded }
                     .graphicsLayer {
                         alpha = collapsedContentAlpha(state.progress).coerceIn(0f, 1f)
                     }.then(

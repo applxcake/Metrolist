@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -44,9 +46,11 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -114,6 +118,7 @@ fun BrowseScreen(
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = onBackClick,
+                        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50)),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
@@ -132,7 +137,7 @@ fun BrowseScreen(
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
             contentPadding = PaddingValues(
                 top = paddingValues.calculateTopPadding() + 16.dp,
                 start = 16.dp,
@@ -198,7 +203,7 @@ fun BrowseScreen(
                                     onNavigateToBrowse,
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().tvFocusHighlight(),
                             imageShape = RoundedCornerShape(12.dp),
                             fillWidth = true,
                             onShowMenu = { selectedMenuSong = it },
@@ -241,7 +246,7 @@ fun BrowseScreen(
                 }
                 val chooser = Intent.createChooser(shareIntent, "Share Song")
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(chooser)
+                context.startActivitySafely(chooser)
                 selectedMenuSong = null
             },
             onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },

@@ -27,7 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -75,7 +75,7 @@ fun SongDetailsSheet(
     val song = uiState.currentSong
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -86,7 +86,7 @@ fun SongDetailsSheet(
                 modifier = Modifier.padding(24.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            return@ModalBottomSheet
+            return@AdaptiveModalBottomSheet
         }
 
         val historyRepository: PlayHistoryRepository = koinInject()

@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,25 +60,33 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.ui.component.ExpandableText
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.tv.RequestTvFocus
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.viewmodels.ArtistViewModel
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
@@ -106,6 +115,7 @@ fun ArtistScreen(
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val isTv = LocalIsTv.current
     val lazyListState = rememberLazyListState()
     val info by viewModel.artistInfo
     val sections by viewModel.sections
@@ -147,7 +157,9 @@ fun ArtistScreen(
                         state = lazyListState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = LocalMiniPlayerBottomInset.current),
+                            .padding(bottom = LocalMiniPlayerBottomInset.current)
+                            .focusGroup()
+                            .focusRestorer(),
                     ) {
                         item {
                             ArtistBanner(info)
@@ -254,7 +266,15 @@ fun ArtistScreen(
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("Artist Link", "https://music.youtube.com/channel/$artistId"))
                 Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
-            }
+            },
+            onRefreshClick = if (isTv) {
+                {
+                    isRefreshing = true
+                    viewModel.refresh { isRefreshing = false }
+                }
+            } else {
+                null
+            },
         )
 
         selectedMenuSong?.let { song ->
@@ -272,7 +292,7 @@ fun ArtistScreen(
                     }
                     val chooser = Intent.createChooser(shareIntent, "Share Song")
                     chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(chooser)
+                    context.startActivitySafely(chooser)
                 },
                 onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it, emptyList()) } },
                 onGoToArtist = { song.artists.firstOrNull()?.id?.let(onNavigateToArtist) },
@@ -312,12 +332,16 @@ private fun ArtistBanner(info: ArtistItem?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ArtistTopBar(
+internal fun ArtistTopBar(
     title: String,
     transparent: Boolean,
     onBackClick: () -> Unit,
     onShareClick: () -> Unit,
+    onRefreshClick: (() -> Unit)?,
 ) {
+    val backFocusRequester = remember { FocusRequester() }
+    RequestTvFocus(backFocusRequester)
+
     TopAppBar(
         title = {
             if (!transparent) {
@@ -339,6 +363,9 @@ private fun ArtistTopBar(
                         if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
                         CircleShape
                     )
+                    .focusRequester(backFocusRequester)
+                    .testTag("artist_back")
+                    .tvFocusHighlight(CircleShape, scale = 1.08f)
             ) {
                 Icon(
                     MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -348,6 +375,18 @@ private fun ArtistTopBar(
             }
         },
         actions = {
+            if (onRefreshClick != null) {
+                IconButton(
+                    onClick = onRefreshClick,
+                    modifier = Modifier.tvFocusHighlight(CircleShape, scale = 1.08f),
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.Refresh,
+                        contentDescription = "Refresh artist",
+                        tint = Color.White,
+                    )
+                }
+            }
             IconButton(
                 onClick = onShareClick,
                 modifier = Modifier
@@ -357,6 +396,7 @@ private fun ArtistTopBar(
                         if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
                         CircleShape
                     )
+                    .tvFocusHighlight(CircleShape, scale = 1.08f)
             ) {
                 Icon(
                     MetrolistIcons.Default.Share,
@@ -423,35 +463,6 @@ private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
                 )
             }
 
-            Surface(
-                onClick = { /* Radio */ },
-                shape = RoundedCornerShape(100.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(MetrolistIcons.Default.Radio, null, modifier = Modifier.size(18.dp))
-                    Text("Radio", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            Surface(
-                onClick = { /* Shuffle */ },
-                shape = RoundedCornerShape(100.dp),
-                color = MaterialTheme.colorScheme.primary,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                    Text("Shuffle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -629,6 +640,7 @@ private fun ArtistCarouselSection(
         ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
 
         LazyRow(
+            modifier = Modifier.focusGroup().focusRestorer(),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -709,6 +721,7 @@ private fun SimilarArtistsSection(
         ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
 
         LazyRow(
+            modifier = Modifier.focusGroup().focusRestorer(),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {

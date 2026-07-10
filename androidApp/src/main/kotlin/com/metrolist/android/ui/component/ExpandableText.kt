@@ -10,8 +10,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.tvFocusHighlight
 
 data class LinkSegment(
     val text: String,
@@ -45,6 +49,7 @@ fun ExpandableText(
     var hasOverflow by rememberSaveable { mutableStateOf(false) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val uriHandler = LocalUriHandler.current
+    val isTv = LocalIsTv.current
     val linkColor = MaterialTheme.colorScheme.primary
     val bodyColor = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -73,16 +78,20 @@ fun ExpandableText(
     ) {
         Text(
             text = annotatedText,
-            modifier = Modifier.pointerInput(annotatedText, hasOverflow) {
-                detectTapGestures { position ->
-                    val offset = textLayoutResult?.getOffsetForPosition(position) ?: return@detectTapGestures
-                    annotatedText.getStringAnnotations(tag = "URL", start = offset, end = offset)
-                        .firstOrNull()?.let { annotation ->
-                            uriHandler.openUri(annotation.item)
-                            return@detectTapGestures
+            modifier = if (isTv) {
+                Modifier
+            } else {
+                Modifier.pointerInput(annotatedText, hasOverflow) {
+                    detectTapGestures { position ->
+                        val offset = textLayoutResult?.getOffsetForPosition(position) ?: return@detectTapGestures
+                        annotatedText.getStringAnnotations(tag = "URL", start = offset, end = offset)
+                            .firstOrNull()?.let { annotation ->
+                                runCatching { uriHandler.openUri(annotation.item) }
+                                return@detectTapGestures
+                            }
+                        if (hasOverflow) {
+                            isExpanded = !isExpanded
                         }
-                    if (hasOverflow) {
-                        isExpanded = !isExpanded
                     }
                 }
             },
@@ -104,6 +113,17 @@ fun ExpandableText(
                     .padding(top = 4.dp)
                     .clickable { isExpanded = !isExpanded }
             )
+        }
+
+        if (isTv) {
+            runs.orEmpty().filter { it.url != null }.distinctBy { it.url }.forEach { segment ->
+                TextButton(
+                    onClick = { runCatching { uriHandler.openUri(segment.url!!) } },
+                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                ) {
+                    Text(segment.text)
+                }
+            }
         }
     }
 }

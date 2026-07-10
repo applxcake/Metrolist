@@ -16,6 +16,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,8 +65,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,10 +85,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.R
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ChipsRow
+import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.shared.model.ArtistItem
@@ -148,6 +154,7 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current
+    val isTv = LocalIsTv.current
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
     var selectedChip by remember { mutableStateOf<Chip?>(null) }
@@ -211,6 +218,8 @@ fun LibraryScreen(
                 hiddenPlaylistVersion++
             },
             onAutoPlaylistClick = onNavigateToAutoPlaylist,
+            onRefresh = viewModel::refresh,
+            showTvRefresh = isTv,
         )
     }
 
@@ -417,18 +426,33 @@ private fun LibraryMixView(
     onItemClick: (YTItem) -> Unit,
     onHidePlaylist: (PlaylistItem) -> Unit,
     onAutoPlaylistClick: ((String) -> Unit)? = null,
+    onRefresh: () -> Unit,
+    showTvRefresh: Boolean,
 ) {
     val filtered = libraryItems.filterNot { item ->
         item is PlaylistItem && (item.isHiddenLibraryPlaylist() || item.id in hiddenPlaylistIds)
     }
+    val initialFocusRequester = remember { FocusRequester() }
+    RequestTvFocus(initialFocusRequester, autoPlaylists.isNotEmpty(), filtered.isNotEmpty(), isGridView)
 
     LazyVerticalGrid(
         columns = if (isLandscape) GridCells.Adaptive(168.dp) else GridCells.Fixed(3),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
         contentPadding = PaddingValues(top = topPadding, start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (isGridView) 16.dp else 0.dp),
     ) {
+        if (showTvRefresh) {
+            item(key = "tv_refresh", span = { GridItemSpan(maxLineSpan) }) {
+                androidx.compose.material3.Button(
+                    onClick = onRefresh,
+                    enabled = !isLoading,
+                    modifier = Modifier.focusRequester(initialFocusRequester),
+                ) {
+                    Text(if (isLoading) "Refreshing" else "Refresh library")
+                }
+            }
+        }
         item(span = { GridItemSpan(maxLineSpan) }) {
             LibraryHeader(
                 filterChips = filterChips,
@@ -443,13 +467,16 @@ private fun LibraryMixView(
         }
 
         items(
-            items = autoPlaylists,
+            count = autoPlaylists.size,
+            key = { index -> "auto_${autoPlaylists[index].type}" },
             span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
-        ) { playlist ->
+        ) { index ->
+            val playlist = autoPlaylists[index]
             LibraryAutoPlaylistItem(
                 playlist = playlist,
                 isGridView = isGridView,
                 onClick = { onAutoPlaylistClick?.invoke(playlist.type) },
+                modifier = if (!showTvRefresh && index == 0) Modifier.focusRequester(initialFocusRequester) else Modifier,
             )
         }
 
@@ -459,14 +486,17 @@ private fun LibraryMixView(
             }
         } else {
             items(
-                items = filtered,
+                count = filtered.size,
+                key = { index -> "library_${filtered[index].id}_${filtered[index].title}" },
                 span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
-            ) { item ->
+            ) { index ->
+                val item = filtered[index]
                 LibraryItem(
                     item = item,
                     isGridView = isGridView,
                     onClick = { onItemClick(item) },
                     onHidePlaylist = onHidePlaylist,
+                    modifier = if (!showTvRefresh && autoPlaylists.isEmpty() && index == 0) Modifier.focusRequester(initialFocusRequester) else Modifier,
                 )
             }
         }
@@ -480,6 +510,7 @@ private fun LibraryAutoPlaylistItem(
     playlist: AutoPlaylist,
     isGridView: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     AnimatedContent(
         targetState = isGridView,
@@ -487,9 +518,9 @@ private fun LibraryAutoPlaylistItem(
         label = "Library auto playlist item transition",
     ) { gridView ->
         if (gridView) {
-            AutoPlaylistGridCard(playlist = playlist, onClick = onClick)
+            AutoPlaylistGridCard(playlist = playlist, onClick = onClick, modifier = modifier)
         } else {
-            AutoPlaylistListItem(playlist = playlist, onClick = onClick)
+            AutoPlaylistListItem(playlist = playlist, onClick = onClick, modifier = modifier)
         }
     }
 }
@@ -500,6 +531,7 @@ private fun LibraryItem(
     isGridView: Boolean,
     onClick: () -> Unit,
     onHidePlaylist: (PlaylistItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     AnimatedContent(
         targetState = isGridView,
@@ -511,7 +543,7 @@ private fun LibraryItem(
                 YtGridItem(
                     item = item,
                     onClick = onClick,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = modifier.fillMaxWidth(),
                     imageSize = 120.dp,
                     imageShape = RoundedCornerShape(12.dp),
                     fillWidth = false,
@@ -524,7 +556,7 @@ private fun LibraryItem(
                 }
             }
         } else {
-            LibraryListItem(item = item, onClick = onClick, onHidePlaylist = onHidePlaylist)
+            LibraryListItem(item = item, onClick = onClick, onHidePlaylist = onHidePlaylist, modifier = modifier)
         }
     }
 }
@@ -566,10 +598,10 @@ private fun LibraryHeader(
 }
 
 @Composable
-private fun AutoPlaylistGridCard(playlist: AutoPlaylist, onClick: () -> Unit = {}) {
+private fun AutoPlaylistGridCard(playlist: AutoPlaylist, onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .focusedItemBorder(shape)
             .clickable(onClick = onClick),
@@ -612,10 +644,10 @@ private fun AutoPlaylistGridCard(playlist: AutoPlaylist, onClick: () -> Unit = {
 }
 
 @Composable
-private fun AutoPlaylistListItem(playlist: AutoPlaylist, onClick: () -> Unit = {}) {
+private fun AutoPlaylistListItem(playlist: AutoPlaylist, onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .focusedItemBorder(shape)
@@ -663,10 +695,11 @@ private fun LibraryListItem(
     item: YTItem,
     onClick: () -> Unit,
     onHidePlaylist: (PlaylistItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .focusedItemBorder(shape)

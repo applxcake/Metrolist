@@ -26,6 +26,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -63,7 +64,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -86,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -105,12 +107,15 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.Navigator
 import com.metrolist.android.ui.Screen
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.primitives.ArtworkImage
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.artistArtworkShape
 import com.metrolist.android.ui.utils.playSong
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchMode
 import com.metrolist.android.viewmodels.SearchViewModel
@@ -172,6 +177,7 @@ fun SearchScreen(
     var showPlaylistMenu by remember { mutableStateOf<PlaylistItem?>(null) }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val isTv = LocalIsTv.current
     val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val bottomOverlayInset = if (isKeyboardVisible) {
         0.dp
@@ -212,11 +218,17 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
+        if (isTv) keyboardController?.hide()
     }
 
     LaunchedEffect(isQuerySubmitted) {
         if (isQuerySubmitted) {
-            focusManager.clearFocus()
+            if (isTv) {
+                focusRequester.requestFocus()
+                keyboardController?.hide()
+            } else {
+                focusManager.clearFocus()
+            }
         } else {
             predictiveBackProgress = 0f
             predictiveBackInProgress = false
@@ -467,7 +479,7 @@ fun SearchScreen(
                 }
                 val chooser = Intent.createChooser(shareIntent, "Share Song")
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(chooser)
+                context.startActivitySafely(chooser)
             },
             onGoToAlbum = { song.album?.id?.let { navigator.navigate(Screen.Album(it)) } },
             onGoToArtist = { song.artists.firstOrNull()?.id?.let { navigator.navigate(Screen.Artist(it)) } },
@@ -550,7 +562,7 @@ private fun SearchModeTabs(
     val modes = listOf("YouTube Music", "Library")
 
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().focusGroup().focusRestorer(),
         contentAlignment = Alignment.Center,
     ) {
         ButtonGroup(
@@ -815,6 +827,7 @@ private fun SearchEmptyState(
                 )
                 Spacer(Modifier.height(12.dp))
                 LazyRow(
+                    modifier = Modifier.focusGroup().focusRestorer(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                 ) {
@@ -1004,7 +1017,7 @@ private fun SearchSuggestionsList(
     val recommendedItems = suggestions.recommendedItems.take(6)
 
     LazyColumn(
-        modifier = modifier.fillMaxWidth().imePadding(),
+        modifier = modifier.fillMaxWidth().imePadding().focusGroup().focusRestorer(),
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -1071,6 +1084,7 @@ private fun SearchSuggestionRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
+                .tvFocusHighlight(shape)
                 .border(
                     width = if (isFocused) 2.dp else 0.dp,
                     color = if (isFocused) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
@@ -1154,6 +1168,7 @@ private fun SearchRecommendationRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(72.dp)
+                .tvFocusHighlight(shape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1210,7 +1225,7 @@ private fun SearchFilterChips(
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
-        modifier = modifier,
+        modifier = modifier.focusGroup().focusRestorer(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
@@ -1220,7 +1235,7 @@ private fun SearchFilterChips(
                 shape = RoundedCornerShape(100.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.height(40.dp),
+                modifier = Modifier.height(40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
             ) {
                 Row(
                     modifier = Modifier
@@ -1244,7 +1259,7 @@ private fun SearchFilterChips(
                 shape = RoundedCornerShape(100.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.height(40.dp),
+                modifier = Modifier.height(40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
             ) {
                 Row(
                     modifier = Modifier
@@ -1298,7 +1313,7 @@ private fun SearchResultsList(
     val showNoResults = hasSearched && !isSearching && if (showingFilteredResults) filteredItems.isEmpty() else allResultsEmpty
 
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.focusGroup().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "search_mode_tabs") {
@@ -1725,7 +1740,7 @@ private fun SongContextMenu(
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = song.title,
@@ -1753,7 +1768,7 @@ private fun AlbumContextMenu(
     onPlayAlbum: () -> Unit,
     onAddToQueue: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = album.title,
@@ -1780,7 +1795,7 @@ private fun ArtistContextMenu(
     onPlayArtistRadio: () -> Unit,
     onShuffleArtist: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = artist.title,
@@ -1807,7 +1822,7 @@ private fun PlaylistContextMenu(
     onPlayPlaylist: () -> Unit,
     onShufflePlaylist: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = playlist.title,

@@ -11,7 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -151,7 +151,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
         var username by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
 
-        ModalBottomSheet(
+        AdaptiveModalBottomSheet(
             onDismissRequest = {
                 if (!isLoading) showLoginSheet = false
             },

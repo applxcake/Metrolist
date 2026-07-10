@@ -45,11 +45,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.metrolist.android.ui.tv.RequestTvFocus
+import com.metrolist.android.ui.tv.tvFocusHighlight
 
 /**
  * Text input dialog item that opens a dialog with a text field.
@@ -123,6 +128,8 @@ fun TextInputDialog(
     onConfirm: (String) -> Unit,
 ) {
     var textValue by remember { mutableStateOf(currentValue) }
+    val fieldFocusRequester = remember { FocusRequester() }
+    RequestTvFocus(fieldFocusRequester)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -146,7 +153,7 @@ fun TextInputDialog(
                 onValueChange = { textValue = it },
                 label = { Text(label) },
                 placeholder = placeholder?.let { { Text(it) } },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(fieldFocusRequester).tvFocusHighlight(RoundedCornerShape(4.dp)),
                 singleLine = true,
                 shape = RoundedCornerShape(4.dp),
                 colors =
@@ -189,6 +196,7 @@ fun TextInputDialog(
                 OutlinedButton(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(100.dp),
+                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
                 ) {
                     Text("Cancel")
                 }
@@ -196,6 +204,7 @@ fun TextInputDialog(
                 Button(
                     onClick = { onConfirm(textValue) },
                     shape = RoundedCornerShape(100.dp),
+                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
                 ) {
                     Text("Save")
                 }
@@ -300,10 +309,11 @@ internal fun ExpressiveSwitch(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val isTvRow = LocalSettingsRowIsTv.current
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        modifier = modifier,
+        modifier = modifier.focusProperties { canFocus = !isTvRow },
         enabled = enabled,
         colors =
             SwitchDefaults.colors(
@@ -412,6 +422,8 @@ private fun IntegerChooserDialog(
     onConfirm: (Int) -> Unit,
 ) {
     var sliderValue by remember { mutableFloatStateOf(currentValue.toFloat()) }
+    val sliderFocusRequester = remember { FocusRequester() }
+    RequestTvFocus(sliderFocusRequester)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -458,7 +470,9 @@ private fun IntegerChooserDialog(
                 onValueChange = { sliderValue = it },
                 valueRange = valueRange,
                 steps = steps,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .focusRequester(sliderFocusRequester)
+                    .tvFocusHighlight(RoundedCornerShape(12.dp)),
                 colors =
                     SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
@@ -552,6 +566,8 @@ fun <T> ListChooserDialog(
     onDismiss: () -> Unit,
     onOptionSelected: (T) -> Unit,
 ) {
+    val selectedFocusRequester = remember { FocusRequester() }
+    RequestTvFocus(selectedFocusRequester, selectedOption)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -570,6 +586,8 @@ fun <T> ListChooserDialog(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .then(if (option == selectedOption) Modifier.focusRequester(selectedFocusRequester) else Modifier)
+                                .tvFocusHighlight(RoundedCornerShape(12.dp))
                                 .clickable { onOptionSelected(option) },
                         shape = RoundedCornerShape(12.dp),
                         color = if (option == selectedOption) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,

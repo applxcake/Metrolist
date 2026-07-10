@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
 /**
@@ -117,7 +118,8 @@ private fun ExpressiveSettingsItemRow(
                 .background(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = shape,
-                ).clickable(
+                ).tvFocusHighlight(shape)
+                .clickable(
                     enabled = item.enabled && item.onClick != null,
                     onClick = {
                         Timber.tag("Haptics").d("Trigger ExpressiveSettingsGroup item click")

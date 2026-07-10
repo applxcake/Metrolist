@@ -12,6 +12,7 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
+      - 'buildSrc/**'
       - 'shared/**'
       - 'desktopApp/**'
       - 'metroproto'
@@ -28,6 +29,7 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'settings.gradle.kts'
+      - 'buildSrc/**'
       - 'shared/**'
       - 'desktopApp/**'
       - 'metroproto'
@@ -51,7 +53,7 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
-          cache-read-only: 'true'
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
@@ -79,7 +81,7 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
-          cache-read-only: 'true'
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Prepare external libraries (Linux)
         run: |

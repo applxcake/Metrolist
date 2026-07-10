@@ -99,13 +99,13 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     title = stringResource(R.string.action_backup),
                     description = if (isBusy) stringResource(R.string.backup_restore_busy) else stringResource(R.string.backup_restore_export_desc),
                     enabled = !isBusy,
-                    onClick = { createBackupLauncher.launch("metrolist-backup.zip") },
+                    onClick = { runCatching { createBackupLauncher.launch("metrolist-backup.zip") } },
                 ),
                 SettingsSubScreenItem(
                     title = stringResource(R.string.action_restore),
                     description = if (isBusy) stringResource(R.string.backup_restore_busy) else stringResource(R.string.backup_restore_import_desc),
                     enabled = !isBusy,
-                    onClick = { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    onClick = { runCatching { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) } },
                 ),
             ),
         )

@@ -171,6 +171,10 @@ private fun Material3SettingsItemRow(
         }
     }
 
+    LaunchedEffect(isFocused) {
+        if (isFocused) bringIntoViewRequester.bringIntoView()
+    }
+
     val backgroundColor by animateColorAsState(
         targetValue =
             if (isSearchHighlighted) {

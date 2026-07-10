@@ -584,7 +584,6 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             SettingsSubScreenItem(
                                 title = stringResource(R.string.downloaded_songs),
                                 description = audioCacheManager.downloadDirectoryLabel(),
-                                onClick = { /* Downloads not implemented yet */ },
                             ),
                         isFirst = true,
                         isLast = false,
@@ -681,7 +680,6 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             SettingsSubScreenItem(
                                 title = stringResource(R.string.song_cache_directory),
                                 description = audioCacheManager.cacheDirectoryLabel(),
-                                onClick = {},
                             ),
                         isFirst = false,
                         isLast = false,

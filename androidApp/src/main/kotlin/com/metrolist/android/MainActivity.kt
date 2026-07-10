@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
             }
             MetrolistApp(
                 incomingIntent = incomingIntentState.value,
+                onExitApp = ::finish,
                 onIncomingIntentConsumed = { consumed ->
                     if (incomingIntentState.value === consumed) {
                         incomingIntentState.value = null

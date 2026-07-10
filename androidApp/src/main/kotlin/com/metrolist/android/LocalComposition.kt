@@ -58,6 +58,9 @@ val LocalMenuState: ProvidableCompositionLocal<MenuState?> = compositionLocalOf 
  */
 val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
+/** Whether the current device should use Android TV focus and input behavior. */
+val LocalIsTv: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
 /**
  * CompositionLocal for Changelog visibility state
  */

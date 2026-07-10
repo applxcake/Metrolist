@@ -6,6 +6,10 @@ inputs:
     description: Whether Gradle cache should be read-only
     required: false
     default: 'false'
+  cache-encryption-key:
+    description: Encryption key used when storing Gradle configuration-cache entries
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -20,6 +24,7 @@ runs:
       uses: gradle/actions/setup-gradle@v6
       with:
         cache-read-only: ${{ inputs.cache-read-only }}
+        cache-encryption-key: ${{ inputs.cache-encryption-key }}
 
     - name: Use CI JDK
       shell: bash

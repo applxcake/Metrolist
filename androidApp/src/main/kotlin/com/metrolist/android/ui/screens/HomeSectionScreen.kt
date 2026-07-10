@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -49,8 +51,10 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -97,6 +101,7 @@ fun HomeSectionScreen(
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = onBackClick,
+                        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50)),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
@@ -114,7 +119,7 @@ fun HomeSectionScreen(
     ) { paddingValues ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
             contentPadding = PaddingValues(
                 top = paddingValues.calculateTopPadding() + if (showSongActions) 16.dp else 0.dp,
                 start = 16.dp,
@@ -183,7 +188,7 @@ fun HomeSectionScreen(
                                     onNavigateToBrowse,
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().tvFocusHighlight(),
                             imageShape = RoundedCornerShape(12.dp),
                             fillWidth = true,
                             onShowMenu = { selectedMenuSong = it },
@@ -215,7 +220,7 @@ fun HomeSectionScreen(
                 }
                 val chooser = Intent.createChooser(shareIntent, "Share Song")
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(chooser)
+                context.startActivitySafely(chooser)
                 selectedMenuSong = null
             },
             onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },
@@ -236,7 +241,7 @@ private fun HomeSectionActions(
         ) {
             Button(
                 onClick = onPlayAll,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).tvFocusHighlight(),
             ) {
                 Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -244,7 +249,7 @@ private fun HomeSectionActions(
             }
             FilledTonalButton(
                 onClick = onShuffle,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).tvFocusHighlight(),
             ) {
                 Icon(MetrolistIcons.Default.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))

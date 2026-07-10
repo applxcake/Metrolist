@@ -14,6 +14,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -65,7 +68,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -77,6 +83,7 @@ import androidx.media3.common.util.UnstableApi
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticFeedbackManager
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
@@ -106,6 +113,7 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
     bottomOffset: Dp = 0.dp,
+    cardFocusRequester: FocusRequester? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
 
@@ -200,6 +208,7 @@ fun MiniPlayer(
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 SongLikeState.toggleLike(song)
             },
+            focusRequester = cardFocusRequester,
         )
     }
 }
@@ -371,7 +380,7 @@ private fun onHorizontalDragEnd(
 
 @UnstableApi
 @Composable
-private fun MiniPlayerCard(
+internal fun MiniPlayerCard(
     currentSong: SongItem,
     effectiveArtworkUrl: String?,
     isPlaying: Boolean,
@@ -386,12 +395,15 @@ private fun MiniPlayerCard(
     onTogglePlayPause: () -> Unit,
     onSubscribe: (channelId: String) -> Unit,
     onLike: (songId: String) -> Unit,
+    focusRequester: FocusRequester?,
 ) {
     val artworkUrl = effectiveArtworkUrl ?: currentSong.thumbnail
     val useBlurMiniPlayer =
         !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
     val nativeBlur = supportsNativeBlur(reduceVisualEffects)
     val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
 
     Card(
         modifier = Modifier
@@ -402,8 +414,11 @@ private fun MiniPlayerCard(
                 alpha = (1f - (offsetYAnimatable.value / dismissDistancePx)).coerceIn(0f, 1f)
             }
             .clip(RoundedCornerShape(32.dp))
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .testTag("mini_player_card")
+            .semantics { selected = isFocused }
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                if (isFocused && event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
                     onDpadExpand()
                     true
                 } else {
@@ -411,7 +426,7 @@ private fun MiniPlayerCard(
                 }
             }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onExpand,
             ),
@@ -421,8 +436,8 @@ private fun MiniPlayerCard(
             containerColor = if (useBlurMiniPlayer) Color.Transparent else backgroundColor,
         ),
         border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+            width = if (isFocused) 4.dp else 1.dp,
+            color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
         ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -524,10 +539,13 @@ private fun MiniPlayerContent(
             .size(40.dp)
             .clip(CircleShape)
             .border(1.dp, buttonBorderColor, CircleShape)
+            .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
 
         if (channelId != null) {
             Box(
-                modifier = btnModifier.clickable { onSubscribe(channelId) },
+                modifier = btnModifier
+                    .testTag("mini_player_subscribe")
+                    .clickable { onSubscribe(channelId) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -542,7 +560,9 @@ private fun MiniPlayerContent(
         }
 
         Box(
-            modifier = btnModifier.clickable { onLike(currentSong.id) },
+            modifier = btnModifier
+                .testTag("mini_player_like")
+                .clickable { onLike(currentSong.id) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -603,6 +623,8 @@ private fun PlayButtonWithProgress(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
+                .testTag("mini_player_play")
+                .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
                 .clickable(onClick = onClick),
         ) {
             AsyncImage(

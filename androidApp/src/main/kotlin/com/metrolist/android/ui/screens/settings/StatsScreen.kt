@@ -54,16 +54,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalIsTv
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
 import com.metrolist.android.data.HistorySongStat
@@ -162,6 +170,7 @@ private fun MainStatsContent(
     bottomInset: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
 ) {
+    val isTv = LocalIsTv.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -174,6 +183,13 @@ private fun MainStatsContent(
                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
+            actions = {
+                if (isTv) {
+                    IconButton(onClick = onRefresh, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) {
+                        Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh statistics")
+                    }
+                }
+            },
         )
 
         PrimaryTabRow(selectedTabIndex = selectedTab) {
@@ -182,6 +198,7 @@ private fun MainStatsContent(
                     selected = selectedTab == index,
                     onClick = { onTabSelected(index) },
                     text = { Text(tab.label) },
+                    modifier = Modifier.tvFocusHighlight(RoundedCornerShape(12.dp)),
                 )
             }
         }
@@ -416,6 +433,7 @@ private fun TrackStatsCarousel(items: List<HistorySongStat>) {
         subtitle = { index -> "${sectionItems[index].playCount} times · ${formatDuration(sectionItems[index].totalPlayTimeMs)}" },
         thumbnailUrl = { index -> sectionItems[index].thumbnailUrl },
         useMultiBrowseCarousel = false,
+        enabled = false,
     )
 }
 
@@ -428,6 +446,7 @@ private fun AlbumStatsCarousel(items: List<HistoryAlbumStat>) {
         subtitle = { index -> "${sectionItems[index].artists} · ${formatDuration(sectionItems[index].totalPlayTimeMs)}" },
         thumbnailUrl = { index -> sectionItems[index].thumbnailUrl },
         useMultiBrowseCarousel = false,
+        enabled = false,
     )
 }
 
@@ -441,6 +460,7 @@ private fun ArtistStatsCarousel(items: List<HistoryArtistStat>) {
         thumbnailUrl = { index -> sectionItems[index].thumbnailUrl },
         imageShape = { index -> artistArtworkShape(index, sectionItems[index].name) },
         useMultiBrowseCarousel = false,
+        enabled = false,
     )
 }
 
@@ -524,7 +544,7 @@ private fun DetailDrillDown(
             YtGridItem(
                 item = gridItem.item,
                 onClick = {},
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false },
                 imageShape = gridItem.imageShape,
                 subtitleOverride = gridItem.subtitle,
                 fillWidth = true,
@@ -679,6 +699,16 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .tvFocusHighlight(RoundedCornerShape(8.dp))
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionLeft -> selectedHour = (selectedHour - 1).coerceAtLeast(0)
+                            Key.DirectionRight -> selectedHour = (selectedHour + 1).coerceAtMost(23)
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        true
+                    }
                     .pointerInput(hourlyStats) {
                         fun updateSelectedHour(x: Float) {
                             selectedHour = ((x / size.width) * 24f).toInt().coerceIn(0, 23)

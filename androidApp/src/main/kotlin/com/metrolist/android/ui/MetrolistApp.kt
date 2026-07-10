@@ -3,7 +3,6 @@ package com.metrolist.android.ui
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
@@ -16,6 +15,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,9 +45,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -78,6 +84,7 @@ import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.constants.SlimNavBarHeight
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.LocalChangelogState
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -127,6 +134,8 @@ import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
+import com.metrolist.android.utils.isAndroidTv
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
@@ -140,14 +149,16 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MetrolistApp(
     incomingIntent: Intent? = null,
+    onExitApp: () -> Unit = {},
     onIncomingIntentConsumed: (Intent) -> Unit = {},
 ) {
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -227,7 +238,7 @@ fun MetrolistApp(
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
         val configuration = LocalConfiguration.current
         val isAndroidTv = remember(configuration.uiMode) { context.isAndroidTv() }
-        val useNavigationRail = shouldShowNavigationBar && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val useNavigationRail = shouldShowNavigationBar && (isAndroidTv || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
@@ -236,6 +247,7 @@ fun MetrolistApp(
             navigationState.topLevelRoute in topLevelScreens && (currentRoute in topLevelScreens || currentRoute == Screen.Account)
 
         val topAppBarScrollBehavior = appBarScrollBehavior()
+        val selectedRailFocusRequester = remember { FocusRequester() }
 
         // Uncollapse the header when switching tabs
         LaunchedEffect(navigationState.topLevelRoute) {
@@ -295,6 +307,7 @@ fun MetrolistApp(
             LocalPlayerConnection provides playerConnection,
             LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,
+            LocalIsTv provides isAndroidTv,
             LocalShowIconContainer provides !dynamicThemeEnabled,
             LocalChangelogState provides showChangelog,
         ) {
@@ -309,9 +322,9 @@ fun MetrolistApp(
                         initialAnchor = dismissedAnchor,
                     )
                 var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
+                val miniPlayerFocusRequester = remember { FocusRequester() }
 
                 LaunchedEffect(Unit) {
-                    navigationState.topLevelRoute = Screen.Home
                     playerBottomSheetState.snapTo(0.dp)
                 }
 
@@ -509,6 +522,23 @@ fun MetrolistApp(
                                 .fillMaxSize()
                                 .padding(start = navigationRailWidth)
                                 .padding(bottom = paddingValues.calculateBottomPadding())
+                                .focusGroup()
+                                .focusRestorer()
+                                .then(
+                                    if (useNavigationRail) {
+                                        Modifier.focusProperties {
+                                            exit = { direction ->
+                                                if (direction == FocusDirection.Left) {
+                                                    selectedRailFocusRequester
+                                                } else {
+                                                    FocusRequester.Default
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                         ) {
                             NavDisplay(
                                 entries =
@@ -521,7 +551,7 @@ fun MetrolistApp(
                                             pendingSearchQuery,
                                         ),
                                     ),
-                                onBack = { navigator.goBack() },
+                                onBack = { if (!navigator.goBack()) onExitApp() },
                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
                                 modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                                 transitionSpec = {
@@ -612,6 +642,12 @@ fun MetrolistApp(
                             SideNavigationRail(
                                 navigator = navigator,
                                 navigationState = navigationState,
+                                selectedItemFocusRequester = selectedRailFocusRequester,
+                                bottomExitFocusRequester = if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
+                                    miniPlayerFocusRequester
+                                } else {
+                                    FocusRequester.Default
+                                },
                                 modifier = Modifier.align(Alignment.CenterStart),
                             )
                         } else {
@@ -667,6 +703,7 @@ fun MetrolistApp(
                                     modifier = Modifier.align(Alignment.TopCenter),
                                     bottomSheetState = playerBottomSheetState,
                                     bottomOffset = miniPlayerBottomOffset,
+                                    cardFocusRequester = miniPlayerFocusRequester,
                                 )
                             }
                         }
@@ -676,7 +713,15 @@ fun MetrolistApp(
                         bottomSheetState = playerBottomSheetState,
                         requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
                         onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
-                        onClose = { playerBottomSheetState.collapseSoft() },
+                        onClose = {
+                            playerBottomSheetState.collapseSoft()
+                            if (isAndroidTv) {
+                                coroutineScope.launch {
+                                    delay(250)
+                                    runCatching { miniPlayerFocusRequester.requestFocus() }
+                                }
+                            }
+                        },
                         onNavigateToAlbum = { albumId ->
                             playerBottomSheetState.collapseSoft()
                             navigator.navigate(Screen.Album(albumId))
@@ -791,12 +836,6 @@ private fun Intent.toIncomingDestination(): IncomingDestination? {
             null
         }
     }
-}
-
-private fun Context.isAndroidTv(): Boolean {
-    val uiModeType = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
-    return uiModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
-        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 }
 
 private fun Intent.widgetTargetDestination(): IncomingDestination? {
@@ -943,7 +982,10 @@ fun getEntryProvider(
         }
 
         entry<Screen.Login>(metadata = navTabMetadata) {
-            LoginScreen(onNavigateBack = { navigator.goBack() })
+            LoginScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+            )
         }
 
         entry<Screen.TokenLogin>(metadata = navTabMetadata) {
@@ -1141,11 +1183,9 @@ fun getEntryProvider(
                 onLogout = {
                     coroutineScope.launch {
                         authManager.clearAllCredentials()
-                        context.startActivity(
-                            context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                        context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                            }
-                        )
+                            }?.let(context::startActivitySafely)
                     }
                 },
             )

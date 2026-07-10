@@ -26,7 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +48,7 @@ import com.metrolist.android.ui.component.NewActionGrid
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.android.utils.startActivitySafely
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,7 +134,7 @@ fun LyricsMenu(
                 TextButton(onClick = {
                     showSearchDialog = false
                     try {
-                        context.startActivity(
+                        context.startActivitySafely(
                             Intent(Intent.ACTION_WEB_SEARCH).apply {
                                 putExtra(
                                     android.app.SearchManager.QUERY,
@@ -151,7 +152,7 @@ fun LyricsMenu(
     }
 
     // --- Main Bottom Sheet ---
-    ModalBottomSheet(
+    AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {

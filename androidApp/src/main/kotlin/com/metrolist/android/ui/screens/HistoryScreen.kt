@@ -2,6 +2,7 @@ package com.metrolist.android.ui.screens
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,11 +43,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
 import kotlinx.coroutines.launch
@@ -72,6 +75,15 @@ fun HistoryScreen(
     var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val isTv = LocalIsTv.current
+
+    val refresh: () -> Unit = {
+        isRefreshing = true
+        scope.launch {
+            viewModel.loadHistory()
+            isRefreshing = false
+        }
+    }
 
     val grouped = remember(uiState.entries) { groupHistoryByDate(uiState.entries) }
 
@@ -84,6 +96,13 @@ fun HistoryScreen(
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = {
+                    if (isTv) {
+                        IconButton(onClick = refresh, enabled = !isRefreshing) {
+                            Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
+                        }
+                    }
+                },
             )
         },
     ) { paddingValues ->
@@ -91,13 +110,7 @@ fun HistoryScreen(
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
-            onRefresh = {
-                isRefreshing = true
-                scope.launch {
-                    viewModel.loadHistory()
-                    isRefreshing = false
-                }
-            },
+            onRefresh = refresh,
             modifier = Modifier.fillMaxSize().padding(paddingValues),
         ) {
             when {
@@ -109,7 +122,7 @@ fun HistoryScreen(
 
                 uiState.entries.isEmpty() -> {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
 @Composable
@@ -51,6 +52,7 @@ fun ResizableIconButton(
         tint = color,
         modifier =
             modifier
+                .tvFocusHighlight(CircleShape, scale = 1.08f)
                 .clickable(
                     indication = ripple(bounded = false),
                     interactionSource = remember { MutableInteractionSource() },
@@ -84,6 +86,7 @@ fun IconButton(
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(CircleShape)
                 .background(color = colors.containerColor)
+                .tvFocusHighlight(CircleShape, scale = 1.08f)
                 .combinedClickable(
                     onClick = {
                         Timber.tag("Haptics").d("Trigger shared IconButton click")

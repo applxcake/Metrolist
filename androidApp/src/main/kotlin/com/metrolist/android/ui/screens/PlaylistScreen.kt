@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SplitButtonDefaults
@@ -59,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -74,6 +76,7 @@ import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalIsTv
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.SwipeGestureHandler
@@ -299,7 +302,7 @@ fun PlaylistScreen(
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
                             top = 0.dp,
                             bottom = 16.dp
@@ -397,6 +400,22 @@ fun PlaylistScreen(
                                         },
                                         canSwipeRemove = canRemoveFromPlaylist && !reorderMode,
                                         onArtistClick = onArtistClick,
+                                        onMoveUp = if (index > 0) {
+                                            {
+                                                viewModel.moveSong(index, index - 1)
+                                                viewModel.commitPendingReorder()
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onMoveDown = if (index < displayedSongs.lastIndex) {
+                                            {
+                                                viewModel.moveSong(index, index + 1)
+                                                viewModel.commitPendingReorder()
+                                            }
+                                        } else {
+                                            null
+                                        },
                                     )
                                 }
                                 if (reorderMode && reorderableState != null) {
@@ -551,7 +570,7 @@ private fun AddSongSheet(
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     val scope = rememberCoroutineScope()
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -767,9 +786,12 @@ private fun TrackListItem(
     onSwipeRemove: () -> Unit,
     canSwipeRemove: Boolean,
     onArtistClick: (String) -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
 ) {
     val swipeToSong = Settings.shared.swipeToSong
     val swipeToRemoveSong = Settings.shared.swipeToRemoveSong && canSwipeRemove
+    val isTv = LocalIsTv.current
     SwipeGestureHandler(
         onSwipeLeft = when {
             swipeToRemoveSong -> onSwipeRemove
@@ -884,16 +906,33 @@ private fun TrackListItem(
             }
 
             if (reorderMode) {
-                IconButton(
-                    onClick = {},
-                    modifier = dragHandleModifier,
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.DragHandle,
-                        contentDescription = "Drag to reorder",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
+                if (isTv) {
+                    IconButton(onClick = { onMoveUp?.invoke() }, enabled = onMoveUp != null) {
+                        Icon(
+                            MetrolistIcons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Move up",
+                            modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = 180f },
+                        )
+                    }
+                    IconButton(onClick = { onMoveDown?.invoke() }, enabled = onMoveDown != null) {
+                        Icon(
+                            MetrolistIcons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Move down",
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.size(48.dp).then(dragHandleModifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            MetrolistIcons.Outlined.DragHandle,
+                            contentDescription = "Drag to reorder",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             } else {
                 IconButton(onClick = onMenuClick) {
