@@ -21,6 +21,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
+import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
@@ -522,15 +523,19 @@ class PlayerViewModel(
             if (_uiState.value.currentSong?.id != songId) return@launch
 
             val rawLyrics = result?.lyrics
-            val parsedLyrics =
+            val lyricsDoc =
                 rawLyrics?.let {
                     com.metrolist.shared.api.lyrics.LyricsUtils
-                        .parseLyrics(it)
-                } ?: emptyList()
+                        .parseMlxDocument(it)
+                }
+            val parsedLyrics = lyricsDoc?.lines ?: rawLyrics?.let {
+                com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(it)
+            } ?: emptyList()
 
             _uiState.value =
                 _uiState.value.copy(
                     lyrics = parsedLyrics,
+                    lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                     rawLyrics = rawLyrics,
                     isLyricsLoading = false,
                     currentLyricLine = 0,
@@ -560,9 +565,11 @@ class PlayerViewModel(
         viewModelScope.launch {
             lyricsRepository.saveCustomLyrics(songId, lyricsText)
             if (_uiState.value.currentSong?.id != songId) return@launch
-            val parsed = com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(lyricsText)
+            val lyricsDoc = com.metrolist.shared.api.lyrics.LyricsUtils.parseMlxDocument(lyricsText)
+            val parsed = lyricsDoc?.lines ?: com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(lyricsText)
             _uiState.value = _uiState.value.copy(
                 lyrics = parsed,
+                lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                 rawLyrics = lyricsText,
                 lyricsProvider = "Local",
                 currentLyricLine = 0,
@@ -589,6 +596,7 @@ class PlayerViewModel(
         val duration: Long = 0L,
         val error: String? = null,
         val lyrics: List<LyricsEntry> = emptyList(),
+        val lyricsAgents: Map<String, AgentInfo> = emptyMap(),
         /** Raw lyrics string exactly as stored in the database (LRC/MLX/plain). Used for the edit dialog. */
         val rawLyrics: String? = null,
         val isLyricsLoading: Boolean = false,

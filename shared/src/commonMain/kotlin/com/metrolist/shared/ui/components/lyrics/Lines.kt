@@ -238,10 +238,14 @@ internal fun InlineLyricsLine(
                 val targetBgAlpha = (0.55f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.15f)
                 AnimatedVisibility(
                     visible = isActive || isSelectionMode,
-                    enter = fadeIn(tween(250, easing = FastOutSlowInEasing)) +
-                        expandVertically(tween(250, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(tween(250, easing = FastOutSlowInEasing)) +
-                        shrinkVertically(tween(250, easing = FastOutSlowInEasing)),
+                    enter = fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                        expandVertically(
+                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                        ),
+                    exit = fadeOut(tween(300, easing = FastOutSlowInEasing)) +
+                        shrinkVertically(
+                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                        ),
                 ) {
                     Box(
                         modifier = Modifier

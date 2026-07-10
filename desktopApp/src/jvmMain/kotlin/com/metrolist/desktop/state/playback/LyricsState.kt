@@ -9,6 +9,8 @@ import com.metrolist.shared.settings.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.launch
@@ -20,6 +22,7 @@ object LyricsState {
             .get()
     }
     var currentLyrics by mutableStateOf<String?>(null)
+    var currentLyricsAgents by mutableStateOf<Map<String, AgentInfo>>(emptyMap())
     var isLyricsLoading by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
 
@@ -39,6 +42,7 @@ object LyricsState {
         skipCache: Boolean = false,
     ) {
         currentLyrics = null
+        currentLyricsAgents = emptyMap()
         currentLyricsProvider = null
         isLyricsLoading = true
         AppState.scope.launch {
@@ -62,6 +66,7 @@ object LyricsState {
                 if (PlayerState.currentTrack?.id != song.id) return@launch
 
                 currentLyrics = result?.lyrics
+                currentLyricsAgents = result?.lyrics?.let { LyricsUtils.parseMlxDocument(it)?.agents } ?: emptyMap()
                 currentLyricsProvider = result?.provider
             } catch (_: Exception) {
                 if (PlayerState.currentTrack?.id == song.id) {

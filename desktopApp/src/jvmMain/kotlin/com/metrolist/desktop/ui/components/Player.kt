@@ -276,12 +276,14 @@ fun LyricsDrawer(
                     Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         val lyricsRaw = LyricsState.currentLyrics ?: ""
                         val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-                        val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                        val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
+                        val lyrics = remember(lyricsDoc) { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) }
                         var isSelectionMode by remember { mutableStateOf(false) }
                         val selectedIndices = remember { mutableStateListOf<Int>() }
 
                         LyricsView(
                             lyrics = lyrics,
+                            agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                             provider = LyricsState.currentLyricsProvider,
                             currentPosition = playerPos,
                             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },

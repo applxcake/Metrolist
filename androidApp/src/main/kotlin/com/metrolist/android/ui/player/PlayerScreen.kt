@@ -638,6 +638,7 @@ fun PlayerScreen(
                             LyricsViewWithPosition(
                                 viewModel = viewModel,
                                 lyrics = uiState.lyrics,
+                                agents = uiState.lyricsAgents,
                                 provider = uiState.lyricsProvider,
                                 onSeek = viewModel::seekToPosition,
                                 isLoading = uiState.isLyricsLoading,
@@ -1719,6 +1720,7 @@ private fun BottomControlButtons(
 private fun LyricsViewWithPosition(
     viewModel: PlayerViewModel,
     lyrics: List<com.metrolist.shared.model.LyricsEntry>,
+    agents: Map<String, com.metrolist.shared.model.AgentInfo> = emptyMap(),
     provider: String?,
     onSeek: (Long) -> Unit,
     isLoading: Boolean,
@@ -1728,6 +1730,7 @@ private fun LyricsViewWithPosition(
 
     LyricsView(
         lyrics = lyrics,
+        agents = agents,
         provider = provider,
         currentPosition = currentPosition,
         onSeek = onSeek,

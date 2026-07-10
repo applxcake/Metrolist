@@ -70,8 +70,7 @@ private const val LYRICS_ANCHOR_RATIO = 0.5f
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
-// Extra off-screen space (both above and below the real viewport)
-private val LYRICS_KEEP_ALIVE_ZONE_DP = 100.dp
+private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 120.dp
 
 private const val RETIMING_OVERLAP_THRESHOLD_MS = 5L
 private const val RETIMING_GAP_THRESHOLD_MS = 1L
@@ -499,10 +498,12 @@ fun LyricsView(
         val viewportHeightPx = constraints.maxHeight.toFloat()
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
-        val keepAliveZonePx = with(density) { LYRICS_KEEP_ALIVE_ZONE_DP.roundToPx() }
-       
-        val topPaddingDp = with(density) { anchorY.toDp() } + LYRICS_KEEP_ALIVE_ZONE_DP
-        val bottomPaddingDp = with(density) { (viewportHeightPx - anchorY).toDp() } + LYRICS_KEEP_ALIVE_ZONE_DP
+        val keepAliveZoneDp = LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
+            ((Settings.shared.lyricsTextSize * textSizeMultiplier) / 36f).coerceAtLeast(1f)
+        val keepAliveZonePx = with(density) { keepAliveZoneDp.roundToPx() }
+
+        val topPaddingDp = with(density) { anchorY.toDp() } + keepAliveZoneDp
+        val bottomPaddingDp = with(density) { (viewportHeightPx - anchorY).toDp() } + keepAliveZoneDp
         val anchorPx = anchorY.toInt()
 
         LaunchedEffect(playbackListIndex, anchorPx, keepAliveZonePx, isAutoScrollEnabled, activeLineIndices) {

@@ -144,7 +144,8 @@ fun FullscreenContentLayout(
                       private fun LyricsSection() {
                           val lyricsRaw = LyricsState.currentLyrics ?: ""
                           val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-                          val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                          val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
+                          val lyrics = remember(lyricsDoc) { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) }
                           val colorScheme = MaterialTheme.colorScheme
                           var isSelectionMode by remember { mutableStateOf(false) }
                           val selectedIndices = remember { mutableStateListOf<Int>() }
@@ -152,6 +153,7 @@ fun FullscreenContentLayout(
                           Box(modifier = Modifier.fillMaxSize()) {
                               LyricsView(
                                   lyrics = lyrics,
+                                  agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                                   provider = LyricsState.currentLyricsProvider,
                                   currentPosition = playerPos,
                                   onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
