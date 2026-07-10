@@ -11,6 +11,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -72,9 +73,7 @@ class DesktopTokenProvider : TokenProvider {
         if (matches(Regex("^[A-Za-z0-9_-]{11}$"))) "video" else "visitorData"
 
     override suspend fun prewarm(cookie: String?) {
-        withContext(Dispatchers.IO) {
-            ensureServerRunning()
-        }
+        YtLogger.d(TAG, "Skipping PO token sidecar prewarm; sidecar starts on token requests only")
     }
 
     private fun ensureServerRunning() {
@@ -97,63 +96,69 @@ class DesktopTokenProvider : TokenProvider {
                 else -> "bgutil-ytdlp-pot-provider-rs"
             }
 
-        val searchPaths = mutableListOf<String>()
-        System.getProperty("compose.application.resources.dir")?.let {
-            searchPaths.add(
-                java.io
-                    .File(it)
-                    .resolve(binaryName)
-                    .absolutePath,
-            )
+        val path = trustedSidecarPath(binaryName)
+        if (path == null) {
+            YtLogger.w(TAG, "Bundled PO token sidecar is unavailable or not executable")
+            return
         }
 
-        val userDir = System.getProperty("user.dir")
-        if (userDir != null) {
-            searchPaths.add(java.io.File(userDir, binaryName).absolutePath)
-
-            val externalDirSuffix =
-                when {
-                    OsUtil.isWindows -> "external/windows"
-                    OsUtil.isMac -> "external/macos"
-                    else -> "external/linux"
+        try {
+            val pb =
+                ProcessBuilder(
+                    path, "server", "--port", "4416",
+                )
+                    .redirectErrorStream(true)
+            val p = pb.start()
+            process = p
+            val deadlineMs = 5_000L
+            val pollIntervalMs = 100L
+            val startMs = System.currentTimeMillis()
+            var started = false
+            while (System.currentTimeMillis() - startMs < deadlineMs) {
+                Thread.sleep(pollIntervalMs)
+                if (isServerRunning()) {
+                    started = true
+                    break
                 }
-            searchPaths.add(java.io.File(userDir, externalDirSuffix).resolve(binaryName).absolutePath)
-            searchPaths.add(java.io.File(userDir, "external").resolve(binaryName).absolutePath)
-        }
-
-        searchPaths.add(binaryName) // PATH lookup
-
-        for (path in searchPaths) {
-            try {
-                val pb =
-                    ProcessBuilder(
-                        path, "server", "--port", "4416",
-                    )
-                        .redirectErrorStream(true)
-                val p = pb.start()
-                process = p
-                val deadlineMs = 5_000L
-                val pollIntervalMs = 100L
-                val startMs = System.currentTimeMillis()
-                var started = false
-                while (System.currentTimeMillis() - startMs < deadlineMs) {
-                    Thread.sleep(pollIntervalMs)
-                    if (isServerRunning()) {
-                        started = true
-                        break
-                    }
-                }
-                if (started) {
-                    YtLogger.d(TAG, "PO token sidecar started from path=$path")
-                    return
-                } else {
-                    p.destroyForcibly()
-                }
-            } catch (_: Exception) {
-                // try next path
             }
+            if (started) {
+                YtLogger.d(TAG, "PO token sidecar started from path=$path")
+                return
+            } else {
+                p.destroyForcibly()
+            }
+        } catch (e: Exception) {
+            YtLogger.w(TAG, "Failed to start bundled PO token sidecar: ${e.message}")
+            return
         }
-        YtLogger.w(TAG, "Failed to start PO token sidecar from all candidate paths")
+        YtLogger.w(TAG, "Bundled PO token sidecar exited before it could accept connections")
+    }
+
+    private fun trustedSidecarPath(binaryName: String): String? {
+        val resourcesDir = System.getProperty("compose.application.resources.dir") ?: return null
+        val resourcesRoot = java.io.File(resourcesDir).canonicalFile
+        val candidate = java.io.File(resourcesRoot, binaryName).canonicalFile
+        val resourcesPath = resourcesRoot.toPath()
+        val candidatePath = candidate.toPath()
+        if (!candidatePath.startsWith(resourcesPath)) return null
+        if (!candidate.isFile || !candidate.canExecute()) return null
+        if (!hasExpectedSha256(candidate)) return null
+        return candidate.absolutePath
+    }
+
+    private fun hasExpectedSha256(candidate: java.io.File): Boolean {
+        val expected =
+            java.io.File("${candidate.absolutePath}.sha256")
+                .takeIf { it.isFile }
+                ?.readText()
+                ?.trim()
+        if (expected.isNullOrBlank()) return false
+        val actual =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(candidate.readBytes())
+                .joinToString("") { "%02x".format(it) }
+        return actual.equals(expected, ignoreCase = true)
     }
 
     fun shutdown() {

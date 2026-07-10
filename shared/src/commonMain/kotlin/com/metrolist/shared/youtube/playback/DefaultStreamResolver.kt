@@ -4,9 +4,6 @@ import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlin.time.Clock
 
 class DefaultStreamResolver(
@@ -18,8 +15,6 @@ class DefaultStreamResolver(
         private const val FAILED_PROFILE_TTL_MS = 120_000L
         private const val FALLBACK_RESOURCE_TTL_MS = 120_000L
         private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
-        private const val EXPLICIT_PREWARM_DELAY_MS = 4_000L
-        private const val EXPLICIT_PREWARM_VIDEO_ID = "5QBLlknVo7E"
     }
 
     private val failedProfilesByVideo = mutableMapOf<String, MutableMap<String, Long>>()
@@ -33,39 +28,12 @@ class DefaultStreamResolver(
     override suspend fun prewarm() {
         val startTime = Clock.System.now().toEpochMilliseconds()
         try {
-            coroutineScope {
-                val cipherWarmup = async { extractor.prewarm() }
-                val tokenWarmup = async { tokenProvider.prewarm() }
-                cipherWarmup.await()
-                tokenWarmup.await()
-            }
-            prewarmExplicitCipher(startTime)
+            extractor.prewarm()
             YtLogger.d(TAG, "prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             YtLogger.d(TAG, "prewarm failed elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms: ${e.message}")
-        }
-    }
-
-    private suspend fun prewarmExplicitCipher(startTime: Long) {
-        delay(EXPLICIT_PREWARM_DELAY_MS)
-        val explicitStart = Clock.System.now().toEpochMilliseconds()
-        try {
-            resolveInternal(
-                videoId = EXPLICIT_PREWARM_VIDEO_ID,
-                hints = ContentHints(isExplicit = true),
-                audioQuality = AudioQuality.AUTO,
-                bypassCache = false,
-            )
-            YtLogger.d(
-                TAG,
-                "explicit prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - explicitStart}ms totalElapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.d(TAG, "explicit prewarm skipped elapsed=${Clock.System.now().toEpochMilliseconds() - explicitStart}ms: ${e.message}")
         }
     }
 

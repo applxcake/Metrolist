@@ -1,6 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.net.URI
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.Properties
 
 val platformClassifier =
@@ -403,12 +404,32 @@ val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
         include("bgutil-ytdlp-pot-provider-rs.exe")
         into("windows")
     }
+    from(rootProject.file("external")) {
+        include("bgutil-ytdlp-pot-provider-rs")
+        into("macos")
+    }
 
     // Include GStreamer bundled plugins/libs/modules for self-contained distribution
     if (platform == "linux") {
         from(gstreamerResourcesDir) {
             into("gstreamer")
         }
+    }
+
+    doLast {
+        val binaries =
+            listOf(
+                file("$destinationDir/linux/bgutil-ytdlp-pot-provider-rs"),
+                file("$destinationDir/macos/bgutil-ytdlp-pot-provider-rs"),
+                file("$destinationDir/windows/bgutil-ytdlp-pot-provider-rs.exe"),
+            )
+        binaries
+            .filter { it.isFile }
+            .forEach { binary ->
+                val digest = MessageDigest.getInstance("SHA-256").digest(binary.readBytes())
+                val hex = digest.joinToString("") { "%02x".format(it) }
+                file("${binary.absolutePath}.sha256").writeText(hex)
+            }
     }
 }
 
