@@ -34,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
@@ -45,7 +44,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,6 +70,7 @@ import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.ui.component.ChipsRow
 import com.metrolist.android.ui.components.SquareImageStyleCarousel
 import com.metrolist.android.ui.components.YtGridItem
+import com.metrolist.android.ui.utils.artistArtworkShape
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsUiState
 import com.metrolist.android.viewmodels.StatsViewModel
@@ -440,7 +439,7 @@ private fun ArtistStatsCarousel(items: List<HistoryArtistStat>) {
         title = { index -> "${index + 1}. ${sectionItems[index].name}" },
         subtitle = { index -> "${sectionItems[index].playCount} times · ${formatDuration(sectionItems[index].totalPlayTimeMs)}" },
         thumbnailUrl = { index -> sectionItems[index].thumbnailUrl },
-        imageShape = { index -> artistShape(index, sectionItems[index].name) },
+        imageShape = { index -> artistArtworkShape(index, sectionItems[index].name) },
         useMultiBrowseCarousel = false,
     )
 }
@@ -507,7 +506,7 @@ private fun DetailDrillDown(
             StatsGridItem(
                 item = item.toArtistItem(index),
                 subtitle = "${item.playCount} times · ${formatDuration(item.totalPlayTimeMs)}",
-                imageShape = artistShape(index, item.name),
+                imageShape = artistArtworkShape(index, item.name),
             )
         }
     }
@@ -771,53 +770,6 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
             Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun artistShape(index: Int, seed: String): Shape {
-    val polygons = remember {
-        listOf(
-            MaterialShapes.Circle,
-            MaterialShapes.Square,
-            MaterialShapes.Slanted,
-            MaterialShapes.Arch,
-            MaterialShapes.Fan,
-            MaterialShapes.Arrow,
-            MaterialShapes.SemiCircle,
-            MaterialShapes.Oval,
-            MaterialShapes.Pill,
-            MaterialShapes.Triangle,
-            MaterialShapes.Diamond,
-            MaterialShapes.ClamShell,
-            MaterialShapes.Pentagon,
-            MaterialShapes.Gem,
-            MaterialShapes.Sunny,
-            MaterialShapes.VerySunny,
-            MaterialShapes.Cookie4Sided,
-            MaterialShapes.Cookie6Sided,
-            MaterialShapes.Cookie7Sided,
-            MaterialShapes.Cookie9Sided,
-            MaterialShapes.Cookie12Sided,
-            MaterialShapes.Ghostish,
-            MaterialShapes.Clover4Leaf,
-            MaterialShapes.Clover8Leaf,
-            MaterialShapes.Burst,
-            MaterialShapes.SoftBurst,
-            MaterialShapes.Boom,
-            MaterialShapes.SoftBoom,
-            MaterialShapes.Flower,
-            MaterialShapes.Puffy,
-            MaterialShapes.PuffyDiamond,
-            MaterialShapes.PixelCircle,
-            MaterialShapes.PixelTriangle,
-            MaterialShapes.Bun,
-            MaterialShapes.Heart,
-        )
-    }
-    val hash = (seed.hashCode() * 31 + index * 1_103_515_245) and Int.MAX_VALUE
-    val startAngle = ((hash / polygons.size) % 8) * 45
-    return polygons[hash % polygons.size].toShape(startAngle = startAngle)
 }
 
 private fun lerp(start: Color, stop: Color, fraction: Float): Color =

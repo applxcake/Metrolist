@@ -7,6 +7,59 @@ package com.metrolist.android.ui.utils
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 fun CornerBasedShape.top(): CornerBasedShape = copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val artistArtworkPolygons =
+    listOf(
+        MaterialShapes.Circle,
+        MaterialShapes.Square,
+        MaterialShapes.Slanted,
+        MaterialShapes.Arch,
+        MaterialShapes.Fan,
+        MaterialShapes.Arrow,
+        MaterialShapes.SemiCircle,
+        MaterialShapes.Oval,
+        MaterialShapes.Pill,
+        MaterialShapes.Triangle,
+        MaterialShapes.Diamond,
+        MaterialShapes.ClamShell,
+        MaterialShapes.Pentagon,
+        MaterialShapes.Gem,
+        MaterialShapes.Sunny,
+        MaterialShapes.VerySunny,
+        MaterialShapes.Cookie4Sided,
+        MaterialShapes.Cookie6Sided,
+        MaterialShapes.Cookie7Sided,
+        MaterialShapes.Cookie9Sided,
+        MaterialShapes.Cookie12Sided,
+        MaterialShapes.Ghostish,
+        MaterialShapes.Clover4Leaf,
+        MaterialShapes.Clover8Leaf,
+        MaterialShapes.Burst,
+        MaterialShapes.SoftBurst,
+        MaterialShapes.Boom,
+        MaterialShapes.SoftBoom,
+        MaterialShapes.Flower,
+        MaterialShapes.Puffy,
+        MaterialShapes.PuffyDiamond,
+        MaterialShapes.PixelCircle,
+        MaterialShapes.PixelTriangle,
+        MaterialShapes.Bun,
+        MaterialShapes.Heart,
+    )
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun artistArtworkShape(index: Int, seed: String): Shape {
+    val hash = (seed.hashCode() * 31 + index * 1_103_515_245) and Int.MAX_VALUE
+    val startAngle = ((hash / artistArtworkPolygons.size) % 8) * 45
+    return artistArtworkPolygons[hash % artistArtworkPolygons.size].toShape(startAngle = startAngle)
+}

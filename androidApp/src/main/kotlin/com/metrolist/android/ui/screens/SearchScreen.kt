@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -47,6 +49,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -91,6 +94,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -105,6 +109,7 @@ import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.primitives.ArtworkImage
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.utils.artistArtworkShape
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchMode
@@ -167,7 +172,14 @@ fun SearchScreen(
     var showPlaylistMenu by remember { mutableStateOf<PlaylistItem?>(null) }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val bottomOverlayInset = if (miniPlayerInset > 0.dp) miniPlayerInset else NavigationBarHeight
+    val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val bottomOverlayInset = if (isKeyboardVisible) {
+        0.dp
+    } else if (miniPlayerInset > 0.dp) {
+        miniPlayerInset
+    } else {
+        NavigationBarHeight
+    }
     val focusRequester = remember { FocusRequester() }
     val predictivePreviewFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -352,11 +364,12 @@ fun SearchScreen(
                     searchSuggestions?.let { suggestions ->
                         SearchSuggestionsList(
                             suggestions = suggestions,
-                            query = query,
                             onSuggestionClick = { searchViewModel.searchQuery(it) },
-                            onHistoryItemClick = searchViewModel::searchFromHistory,
-                            onClearHistory = searchViewModel::clearSearchHistory,
-                            onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
+                            onSuggestionInsert = { suggestion ->
+                                searchViewModel.onQueryChange(suggestion)
+                                focusRequester.requestFocus()
+                                keyboardController?.show()
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -983,52 +996,56 @@ private fun RecentSearchItemCard(
 @Composable
 private fun SearchSuggestionsList(
     suggestions: SearchSuggestions,
-    query: String,
     onSuggestionClick: (String) -> Unit,
-    onHistoryItemClick: (String) -> Unit,
-    onClearHistory: () -> Unit,
-    onRemoveHistoryItem: (String) -> Unit = {},
+    onSuggestionInsert: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val querySuggestions = suggestions.queries.take(5)
+    val recommendedItems = suggestions.recommendedItems.take(6)
+
     LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = modifier.fillMaxWidth().imePadding(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Query suggestions
-        if (suggestions.queries.isNotEmpty()) {
+        if (querySuggestions.isNotEmpty()) {
             item {
                 Text(
                     text = "Suggestions",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
                 )
             }
-            items(suggestions.queries.take(5)) { suggestion ->
+            itemsIndexed(querySuggestions, key = { index, suggestion -> "${suggestion}_$index" }) { index, suggestion ->
                 SearchSuggestionRow(
                     suggestion = suggestion,
+                    shape = searchListItemShape(index, querySuggestions.size),
                     onClick = { onSuggestionClick(suggestion) },
+                    onInsertClick = { onSuggestionInsert(suggestion) },
                 )
             }
         }
 
         // Recommended items
-        if (suggestions.recommendedItems.isNotEmpty()) {
+        if (recommendedItems.isNotEmpty()) {
             item {
-                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Recommended",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
                 )
             }
-            items(suggestions.recommendedItems.take(6)) { item ->
-                com.metrolist.android.ui.components.YtGridItem(
+            itemsIndexed(recommendedItems, key = { index, item -> "${item.id}_$index" }) { index, item ->
+                SearchRecommendationRow(
                     item = item,
+                    index = index,
+                    shape = searchListItemShape(index, recommendedItems.size),
                     onClick = { onSuggestionClick(item.title) },
-                    imageSize = 56.dp,
                 )
             }
         }
@@ -1038,27 +1055,31 @@ private fun SearchSuggestionsList(
 @Composable
 private fun SearchSuggestionRow(
     suggestion: String,
+    shape: RoundedCornerShape,
     onClick: () -> Unit,
+    onInsertClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(56.dp)
                 .border(
                     width = if (isFocused) 2.dp else 0.dp,
                     color = if (isFocused) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
                     shape = shape,
                 )
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                    if (isFocused && event.type == KeyEventType.KeyUp &&
+                        (event.key == Key.Enter || event.key == Key.DirectionCenter)
+                    ) {
                         onClick()
                         true
                     } else {
@@ -1070,24 +1091,117 @@ private fun SearchSuggestionRow(
                     indication = null,
                     onClick = onClick,
                 )
-                .padding(12.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                MetrolistIcons.Outlined.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            Surface(
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        MetrolistIcons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             Text(
                 text = suggestion,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            IconButton(
+                onClick = onInsertClick,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Use suggestion",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp).rotate(45f),
+                )
+            }
         }
     }
 }
+
+@Composable
+private fun SearchRecommendationRow(
+    item: YTItem,
+    index: Int,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+) {
+    val artworkShape = when (item) {
+        is ArtistItem -> artistArtworkShape(index, item.title)
+        is PodcastItem -> RoundedCornerShape(100.dp)
+        else -> RoundedCornerShape(12.dp)
+    }
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ArtworkImage(
+                url = item.thumbnail,
+                modifier = Modifier.size(52.dp),
+                shape = artworkShape,
+                contentScale = ContentScale.Crop,
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = quickSearchItemSubtitle(item),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private fun searchListItemShape(index: Int, itemCount: Int): RoundedCornerShape =
+    when {
+        itemCount == 1 -> RoundedCornerShape(24.dp)
+        index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+        index == itemCount - 1 -> RoundedCornerShape(
+            topStart = 6.dp,
+            topEnd = 6.dp,
+            bottomStart = 24.dp,
+            bottomEnd = 24.dp,
+        )
+        else -> RoundedCornerShape(6.dp)
+    }
 
 @Composable
 private fun SearchFilterChips(
@@ -1530,6 +1644,19 @@ private fun searchItemSubtitle(item: YTItem): String =
         ).joinToString(" · ")
         else -> ""
     }
+
+private fun quickSearchItemSubtitle(item: YTItem): String {
+    val type = when (item) {
+        is SongItem -> "Track"
+        is AlbumItem -> "Album"
+        is ArtistItem -> "Artist"
+        is PlaylistItem -> "Playlist"
+        is PodcastItem -> "Podcast"
+        is EpisodeItem -> "Episode"
+        else -> null
+    }
+    return listOfNotNull(type, searchItemSubtitle(item).takeIf { it.isNotBlank() }).joinToString(" · ")
+}
 
 private fun EpisodeItem.toSearchSongItem(): SongItem =
     SongItem(
