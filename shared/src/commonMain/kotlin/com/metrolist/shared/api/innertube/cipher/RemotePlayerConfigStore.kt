@@ -2,8 +2,8 @@ package com.metrolist.shared.api.innertube.cipher
 
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
-import io.ktor.client.plugins.timeout
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
@@ -11,12 +11,6 @@ import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 
 class RemotePlayerConfigStore(
@@ -25,186 +19,221 @@ class RemotePlayerConfigStore(
     companion object {
         private const val TAG = "RemotePlayerConfigStore"
         private const val REFRESH_TTL_MS = 6 * 60 * 60 * 1000L
-        private const val FARADAY_REQUEST_TIMEOUT_MS = 2_000L
-        private const val MAX_SIGNATURE_TIMESTAMP_CACHE_ENTRIES = 16
-        private const val REMOTE_URL = "https://raw.githubusercontent.com/MetrolistGroup/Metrolist/main/app/src/main/assets/player_configs.json"
+        private const val FAILURE_RETRY_MS = 60 * 1000L
+        private const val REQUEST_TIMEOUT_MS = 5_000L
+        private const val MAX_LEGACY_TIMESTAMP_CACHE_ENTRIES = 16
+        private const val LEGACY_FARADAY_CONFIG_URL =
+            "https://github.com/MetrolistGroup/faraday/releases/download/{playerTag}/{playerHash}.json"
         private const val OKHTTP_USER_AGENT = "okhttp/5.4.0"
     }
 
     private val mutex = Mutex()
-    private val json = Json { ignoreUnknownKeys = true }
+    private val refreshMutex = Mutex()
+    private val legacyTimestampCache = LinkedHashMap<String, CachedLegacyTimestamp>()
 
-    @Volatile
-    private var configs: Map<String, RemotePlayerConfigParser.HardcodedPlayerConfig> = emptyMap()
-
-    private val faradaySignatureTimestamps = LinkedHashMap<String, CachedSignatureTimestamp>()
-
-    private data class CachedSignatureTimestamp(
+    private data class CachedLegacyTimestamp(
         val value: Int?,
         val fetchedAtMs: Long,
     )
 
+    @Volatile
+    private var configs: Map<String, RemotePlayerConfigParser.HardcodedPlayerConfig> = emptyMap()
+
+    @Volatile
+    private var configSourceUrl: String? = null
+
+    @Volatile
+    private var lastRefreshAttemptSourceUrl: String? = null
+
+    @Volatile
+    private var lastRefreshAttemptAtMs: Long = 0L
+
     suspend fun refreshIfStale() {
+        if (!Settings.shared.githubNTransformEnabled) return
         val now = Clock.System.now().toEpochMilliseconds()
-        if (Settings.shared.playerConfigRemoteJson.isNotBlank() && now - Settings.shared.playerConfigRemoteFetchedAt < REFRESH_TTL_MS) {
-            mutex.withLock { ensureLoadedFromCache() }
+        val sourceUrl = configuredUrl() ?: return
+        if (hasFreshCache(sourceUrl, now)) {
+            mutex.withLock { ensureLoadedFromCache(sourceUrl) }
             return
         }
-        refresh()
+        if (hasRecentRefreshAttempt(sourceUrl, now)) {
+            mutex.withLock { ensureLoadedFromCache(sourceUrl) }
+            return
+        }
+        refresh(sourceUrl, force = false)
     }
 
     suspend fun refresh() {
-        val body =
-            try {
-                httpClient.get(REMOTE_URL) {
-                    header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
-                    header(HttpHeaders.Accept, "application/json")
-                }.bodyAsText()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                YtLogger.w(TAG, "Remote player config refresh failed: ${e.message}")
-                null
-            }
+        if (!Settings.shared.githubNTransformEnabled) return
+        refresh(configuredUrl() ?: return, force = true)
+    }
 
-        mutex.withLock {
-            if (body == null) {
-                ensureLoadedFromCache()
-                return
+    private suspend fun refresh(
+        sourceUrl: String,
+        force: Boolean,
+    ) {
+        refreshMutex.withLock refreshLock@{
+            if (configuredUrl() != sourceUrl) return@refreshLock
+            if (!force && hasFreshCache(sourceUrl, Clock.System.now().toEpochMilliseconds())) {
+                mutex.withLock { ensureLoadedFromCache(sourceUrl) }
+                return@refreshLock
             }
-            when (val result = RemotePlayerConfigParser.parse(body)) {
-                is RemotePlayerConfigParser.ParseResult.Success -> {
-                    configs = result.configs
-                    Settings.shared.playerConfigRemoteJson = body
-                    Settings.shared.playerConfigRemoteFetchedAt = Clock.System.now().toEpochMilliseconds()
-                    YtLogger.d(TAG, "Remote player configs applied (${result.configs.size} entries)")
+            if (!force && hasRecentRefreshAttempt(sourceUrl, Clock.System.now().toEpochMilliseconds())) {
+                mutex.withLock { ensureLoadedFromCache(sourceUrl) }
+                return@refreshLock
+            }
+            val body =
+                try {
+                    httpClient.get(sourceUrl) {
+                        header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
+                        header(HttpHeaders.Accept, "application/json")
+                        timeout {
+                            requestTimeoutMillis = REQUEST_TIMEOUT_MS
+                            connectTimeoutMillis = REQUEST_TIMEOUT_MS
+                            socketTimeoutMillis = REQUEST_TIMEOUT_MS
+                        }
+                    }.bodyAsText()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    YtLogger.w(TAG, "Remote player config refresh failed: ${e.message}")
+                    null
                 }
-                is RemotePlayerConfigParser.ParseResult.Failure -> {
-                    YtLogger.w(TAG, "Remote player configs rejected: ${result.reason}")
-                    ensureLoadedFromCache()
+            lastRefreshAttemptSourceUrl = sourceUrl
+            lastRefreshAttemptAtMs = Clock.System.now().toEpochMilliseconds()
+
+            mutex.withLock stateLock@{
+                if (configuredUrl() != sourceUrl) return@stateLock
+                if (body == null) {
+                    ensureLoadedFromCache(sourceUrl)
+                    return@stateLock
+                }
+                when (val result = RemotePlayerConfigParser.parse(body)) {
+                    is RemotePlayerConfigParser.ParseResult.Success -> {
+                        configs = result.configs
+                        configSourceUrl = sourceUrl
+                        Settings.shared.playerConfigRemoteJson = body
+                        Settings.shared.playerConfigRemoteFetchedAt = Clock.System.now().toEpochMilliseconds()
+                        Settings.shared.playerConfigRemoteSourceUrl = sourceUrl
+                        YtLogger.d(TAG, "Remote player configs applied (${result.configs.size} entries)")
+                    }
+                    is RemotePlayerConfigParser.ParseResult.Failure -> {
+                        YtLogger.w(TAG, "Remote player configs rejected: ${result.reason}")
+                        ensureLoadedFromCache(sourceUrl)
+                    }
                 }
             }
         }
     }
 
     suspend fun getSignatureTimestamp(playerUrl: String): Int? {
+        return getConfig(playerUrl)?.signatureTimestamp ?: getLegacySignatureTimestamp(playerUrl)
+    }
+
+    suspend fun getConfig(playerUrl: String): RemotePlayerConfigParser.HardcodedPlayerConfig? {
+        if (!Settings.shared.githubNTransformEnabled) return null
         val hash = RemotePlayerConfigParser.extractPlayerHash(playerUrl) ?: return null
-        val faradayTimestamp = getFaradaySignatureTimestamp(hash)
-        if (faradayTimestamp != null) return faradayTimestamp
+        val sourceUrl = configuredUrl() ?: return null
         refreshIfStale()
-        return configs[hash]?.signatureTimestamp
+        return configs.takeIf { configSourceUrl == sourceUrl }?.get(hash)
     }
 
     fun knownHashes(): Set<String> = configs.keys
 
-    private fun ensureLoadedFromCache() {
-        if (configs.isNotEmpty()) return
+    private fun hasFreshCache(
+        sourceUrl: String,
+        now: Long,
+    ): Boolean =
+        Settings.shared.playerConfigRemoteJson.isNotBlank() &&
+            Settings.shared.playerConfigRemoteSourceUrl == sourceUrl &&
+            now - Settings.shared.playerConfigRemoteFetchedAt < REFRESH_TTL_MS
+
+    private fun hasRecentRefreshAttempt(
+        sourceUrl: String,
+        now: Long,
+    ): Boolean =
+        lastRefreshAttemptSourceUrl == sourceUrl &&
+            now - lastRefreshAttemptAtMs in 0 until FAILURE_RETRY_MS
+
+    private fun ensureLoadedFromCache(sourceUrl: String) {
+        if (configSourceUrl == sourceUrl && configs.isNotEmpty()) return
+        if (Settings.shared.playerConfigRemoteSourceUrl != sourceUrl) return
         val cached = Settings.shared.playerConfigRemoteJson
         if (cached.isBlank()) return
         when (val result = RemotePlayerConfigParser.parse(cached)) {
-            is RemotePlayerConfigParser.ParseResult.Success -> configs = result.configs
+            is RemotePlayerConfigParser.ParseResult.Success -> {
+                configs = result.configs
+                configSourceUrl = sourceUrl
+            }
             is RemotePlayerConfigParser.ParseResult.Failure -> YtLogger.w(TAG, "Cached remote player configs rejected: ${result.reason}")
         }
     }
 
-    private suspend fun getFaradaySignatureTimestamp(playerHash: String): Int? {
+    private suspend fun getLegacySignatureTimestamp(playerUrl: String): Int? {
         if (!Settings.shared.githubNTransformEnabled) return null
+        val playerHash = RemotePlayerConfigParser.extractPlayerHash(playerUrl) ?: return null
+        val url = legacyConfigUrl(playerHash) ?: return null
         val now = Clock.System.now().toEpochMilliseconds()
         mutex.withLock {
-            faradaySignatureTimestamps.remove(playerHash)
+            legacyTimestampCache.remove(url)
                 ?.takeIf { now - it.fetchedAtMs < REFRESH_TTL_MS }
-                ?.let {
-                    faradaySignatureTimestamps[playerHash] = it
-                    return it.value
+                ?.let { cached ->
+                    legacyTimestampCache[url] = cached
+                    return cached.value
                 }
         }
-        val configUrl = Settings.shared.githubNTransformConfigUrl.urlForPlayerHash(playerHash) ?: return null
-        for (url in configUrls(configUrl)) {
-            val value = fetchFaradaySignatureTimestamp(url, playerHash)
-            if (value != null) {
-                mutex.withLock {
-                    putFaradaySignatureTimestampLocked(playerHash, CachedSignatureTimestamp(value, now))
-                }
-                return value
+
+        val value =
+            try {
+                val body = httpClient.get(url) {
+                    header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
+                    header(HttpHeaders.Accept, "application/json")
+                    timeout {
+                        requestTimeoutMillis = REQUEST_TIMEOUT_MS
+                        connectTimeoutMillis = REQUEST_TIMEOUT_MS
+                        socketTimeoutMillis = REQUEST_TIMEOUT_MS
+                    }
+                }.bodyAsText()
+                RemotePlayerConfigParser.parseLegacySignatureTimestamp(body, playerHash)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                YtLogger.d(TAG, "Legacy player config timestamp unavailable hash=$playerHash: ${e.message}")
+                null
             }
-        }
+
         mutex.withLock {
-            putFaradaySignatureTimestampLocked(playerHash, CachedSignatureTimestamp(null, now))
+            legacyTimestampCache[url] = CachedLegacyTimestamp(value, now)
+            while (legacyTimestampCache.size > MAX_LEGACY_TIMESTAMP_CACHE_ENTRIES) {
+                legacyTimestampCache.remove(legacyTimestampCache.keys.firstOrNull() ?: break)
+            }
         }
-        return null
+        return value
     }
 
-    private fun putFaradaySignatureTimestampLocked(
-        playerHash: String,
-        value: CachedSignatureTimestamp,
-    ) {
-        faradaySignatureTimestamps.remove(playerHash)
-        faradaySignatureTimestamps[playerHash] = value
-        while (faradaySignatureTimestamps.size > MAX_SIGNATURE_TIMESTAMP_CACHE_ENTRIES) {
-            val oldestKey = faradaySignatureTimestamps.keys.firstOrNull() ?: break
-            faradaySignatureTimestamps.remove(oldestKey)
+    private fun legacyConfigUrl(playerHash: String): String? {
+        val configured = Settings.shared.githubNTransformConfigUrl.trim()
+        if (
+            configured.isBlank() ||
+            configured == LEGACY_FARADAY_CONFIG_URL ||
+            configured.substringBefore('?').endsWith("/player_configs.json")
+        ) {
+            return null
         }
+        return configured
+            .replace("{playerHash}", playerHash)
+            .replace("{playerTag}", "player-$playerHash")
     }
 
-    private suspend fun fetchFaradaySignatureTimestamp(
-        configUrl: String,
-        playerHash: String,
-    ): Int? =
-        try {
-            val response = httpClient.get(configUrl) {
-                header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
-                header(HttpHeaders.Accept, "application/json")
-                timeout {
-                    requestTimeoutMillis = FARADAY_REQUEST_TIMEOUT_MS
-                    connectTimeoutMillis = FARADAY_REQUEST_TIMEOUT_MS
-                    socketTimeoutMillis = FARADAY_REQUEST_TIMEOUT_MS
+    private fun configuredUrl(): String? =
+        Settings.shared.githubNTransformConfigUrl
+            .trim()
+            .takeIf { it.isNotBlank() }
+            ?.let { configured ->
+                when {
+                    configured == LEGACY_FARADAY_CONFIG_URL -> Settings.DEFAULT_FARADAY_PLAYER_CONFIG_URL
+                    configured.substringBefore('?').endsWith("/player_configs.json") -> configured
+                    else -> null
                 }
             }
-            parseFaradaySignatureTimestamp(response.bodyAsText(), playerHash)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.d(TAG, "Faraday player config timestamp unavailable hash=$playerHash url=$configUrl: ${e.message}")
-            null
-        }
-
-    private fun parseFaradaySignatureTimestamp(
-        body: String,
-        playerHash: String,
-    ): Int? {
-        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
-        val hash = root["playerHash"]?.jsonPrimitive?.contentOrNull
-        if (hash != null && hash != playerHash) return null
-        return root.intField("signatureTimestamp") ?: root.intField("sts") ?: root.objField("player")?.let { player ->
-            player.intField("signatureTimestamp") ?: player.intField("sts")
-        }
-    }
-
-    private fun JsonObject.objField(name: String): JsonObject? = runCatching { get(name)?.jsonObject }.getOrNull()
-
-    private fun JsonObject.intField(name: String): Int? =
-        (get(name) as? JsonPrimitive)?.contentOrNull?.toIntOrNull()?.takeIf { it > 0 }
-
-    private fun configUrls(configUrl: String): List<String> =
-        buildList {
-            add(configUrl)
-            configUrl.jsdelivrRawGitHubFallback()?.let { fallback ->
-                if (fallback !in this) add(fallback)
-            }
-        }
-
-    private fun String.jsdelivrRawGitHubFallback(): String? {
-        val match = Regex("^https://cdn\\.jsdelivr\\.net/gh/([^/]+)/([^@/]+)@([^/]+)/(.+)$").find(this) ?: return null
-        val owner = match.groupValues[1]
-        val repo = match.groupValues[2]
-        val ref = match.groupValues[3]
-        val path = match.groupValues[4]
-        return "https://raw.githubusercontent.com/$owner/$repo/$ref/$path"
-    }
-
-    private fun String.urlForPlayerHash(playerHash: String): String? =
-        trim()
-            .takeIf { it.isNotBlank() }
-            ?.replace("{playerHash}", playerHash)
-            ?.replace("{playerTag}", "player-$playerHash")
 }

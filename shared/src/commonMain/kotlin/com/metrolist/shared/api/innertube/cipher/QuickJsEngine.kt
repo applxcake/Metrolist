@@ -160,6 +160,28 @@ class QuickJsEngine {
                 if (typeof globalThis.window === "undefined") {
                     globalThis.window = globalThis;
                 }
+                if (typeof globalThis.Intl === "undefined") {
+                    const NumberFormat = function(locale, options) {
+                        this.options = options || {};
+                    };
+                    NumberFormat.supportedLocalesOf = function(locales) {
+                        return Array.isArray(locales) ? locales : [locales];
+                    };
+                    NumberFormat.prototype.format = function(value) {
+                        let formatted = String(value);
+                        const minimumDigits = this.options.minimumIntegerDigits || 0;
+                        while (formatted.length < minimumDigits) formatted = "0" + formatted;
+                        return formatted;
+                    };
+                    const DateTimeFormat = function() {};
+                    DateTimeFormat.prototype.resolvedOptions = function() {
+                        return { timeZone: "UTC" };
+                    };
+                    DateTimeFormat.prototype.format = function(value) {
+                        return String(value);
+                    };
+                    globalThis.Intl = { NumberFormat, DateTimeFormat };
+                }
                 """.trimIndent()
 
             execute(setupCode)

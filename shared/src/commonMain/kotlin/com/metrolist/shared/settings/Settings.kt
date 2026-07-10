@@ -10,6 +10,7 @@ import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
+import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SlimNavBarKey
@@ -95,7 +96,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var githubNTransformEnabled by preference(GitHubNTransformEnabledKey.name, true)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey.name,
-        "https://github.com/MetrolistGroup/faraday/releases/download/{playerTag}/{playerHash}.json",
+        DEFAULT_FARADAY_PLAYER_CONFIG_URL,
     )
 
     // --- Lyrics ---
@@ -232,6 +233,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var isQueueLocked by preference(true)
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
+    var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey.name, "")
 
     // --- Apple Music Artwork ---
     var enableAppleMusicArtwork by preference(false)
@@ -348,6 +350,9 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     }
 
     companion object {
+        const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =
+            "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
+
         val shared by lazy { Settings(defaultKmpSettings()) }
     }
 }

@@ -235,6 +235,14 @@ val innerTubeGroupDelaySeconds =
         .orElse(providers.provider { localProperties.getProperty("INNERTUBE_GROUP_DELAY_SECONDS").orEmpty() }.filter { it.isNotBlank() })
         .orElse("20")
 
+val innerTubeClientFilter =
+    providers.systemProperty("innerTubeClientFilter")
+        .filter { it.isNotBlank() }
+        .orElse(providers.environmentVariable("INNERTUBE_CLIENT_FILTER").filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("innerTubeClientFilter").orEmpty() }.filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("INNERTUBE_CLIENT_FILTER").orEmpty() }.filter { it.isNotBlank() })
+        .orElse("")
+
 tasks.withType<Test>().configureEach {
     inputs.property("runLiveLyricsTests", runLiveLyricsTests)
     inputs.property("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests)
@@ -242,6 +250,7 @@ tasks.withType<Test>().configureEach {
     inputs.property("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures)
     inputs.property("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds)
     inputs.property("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds)
+    inputs.property("innerTubeClientFilter", innerTubeClientFilter)
     systemProperty("runLiveLyricsTests", runLiveLyricsTests.get())
     systemProperty("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests.get())
     systemProperty("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks.get())
@@ -249,11 +258,13 @@ tasks.withType<Test>().configureEach {
     systemProperty("innerTubeBenchmarkIterations", innerTubeBenchmarkIterations.get())
     systemProperty("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds.get())
     systemProperty("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds.get())
+    systemProperty("innerTubeClientFilter", innerTubeClientFilter.get())
     systemProperty("liveInnerTubeBenchmarkReportDir", layout.buildDirectory.dir("reports/live-innertube").get().asFile.absolutePath)
     environment("RUN_LIVE_LYRICS_TESTS", runLiveLyricsTests.get())
     environment("RUN_LIVE_INNERTUBE_CLIENT_TESTS", runLiveInnerTubeClientTests.get())
     environment("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS", runLiveInnerTubeClientBenchmarks.get())
     environment("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES", failLiveInnerTubeClientFailures.get())
+    environment("INNERTUBE_CLIENT_FILTER", innerTubeClientFilter.get())
     if (runLiveInnerTubeClientTests.get() == "true" || runLiveInnerTubeClientBenchmarks.get() == "true") {
         testLogging.showStandardStreams = true
     }

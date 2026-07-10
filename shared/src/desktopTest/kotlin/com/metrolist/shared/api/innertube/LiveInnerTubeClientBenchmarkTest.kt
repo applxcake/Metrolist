@@ -11,7 +11,7 @@ class LiveInnerTubeClientBenchmarkTest {
         if (!LiveInnerTubeSuite.liveBenchmarksEnabled()) return@runBlocking
 
         withLiveInnerTubeClient { httpClient, innerTube ->
-            val clients = LiveInnerTubeSuite.allYouTubeClients()
+            val clients = LiveInnerTubeSuite.liveYouTubeClients()
             val firstStream = LiveInnerTubeSuite.streamCases.first()
             LiveInnerTubeSuite.log(
                 "Starting InnerTube client benchmark: clients=${clients.size} " +

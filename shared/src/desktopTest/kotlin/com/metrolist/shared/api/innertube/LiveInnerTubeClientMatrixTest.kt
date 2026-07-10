@@ -10,7 +10,7 @@ class LiveInnerTubeClientMatrixTest {
         if (!LiveInnerTubeSuite.liveClientTestsEnabled()) return@runBlocking
 
         withLiveInnerTubeClient { httpClient, innerTube ->
-            val clients = LiveInnerTubeSuite.allYouTubeClients()
+            val clients = LiveInnerTubeSuite.liveYouTubeClients()
             val firstStream = LiveInnerTubeSuite.streamCases.first()
             LiveInnerTubeSuite.log(
                 "Starting InnerTube client matrix: clients=${clients.size} " +

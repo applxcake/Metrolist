@@ -21,11 +21,12 @@ import kotlin.time.Clock
  * - N-parameter challenges (throttling prevention)
  * - Signature cipher challenges (URL decryption)
  *
- * Uses yt-dlp EJS (meriyah + embedded solver) when available, with regex-based
- * [PlayerScriptParser] as fallback for individual streams that EJS does not fix.
+ * Uses Faraday's validated zemer-style player configs first, then yt-dlp EJS
+ * and regex-based [PlayerScriptParser] fallbacks.
  */
 class YouTubeCipherService(
     private val httpClient: HttpClient,
+    private val remotePlayerConfigStore: RemotePlayerConfigStore = RemotePlayerConfigStore(httpClient),
 ) {
     companion object {
         private const val TAG = "YouTubeCipherService"
@@ -37,6 +38,7 @@ class YouTubeCipherService(
     private val ejs = EjsChallengeSolver(engine)
     private val githubPreprocessedPlayer = GitHubPlayerConfigClient(httpClient, ejs)
     private val cache = LinkedHashMap<String, CachedSolver>()
+    private val zemerCache = LinkedHashMap<String, CachedZemerSolver>()
     private val playerCodeCache = LinkedHashMap<String, String>()
     private val playerCodeDownloads = mutableMapOf<String, CompletableDeferred<String>>()
     private val cacheMutex = Mutex()
@@ -53,6 +55,16 @@ class YouTubeCipherService(
         val engine: QuickJsEngine,
         val nSolver: suspend (String) -> String?,
         val sigSolver: suspend (String) -> String?,
+    )
+
+    private data class CachedZemerSolver(
+        val config: RemotePlayerConfigParser.HardcodedPlayerConfig,
+        val solver: ZemerCipherSolver,
+    )
+
+    private data class RemoteSolveResult(
+        val sigByChallenge: Map<String, String>,
+        val nByChallenge: Map<String, String>,
     )
 
     /**
@@ -157,10 +169,10 @@ class YouTubeCipherService(
             val directNChallenges = working.mapNotNull { it.url?.extractNParameter() }.distinct()
             val initialNChallenges = (nChallengesFromCipherUrls + directNChallenges).distinct()
             var remoteNRequested = initialNChallenges.toSet()
-            val remoteSolved =
+            val zemerSolved =
                 if (sigChallenges.isNotEmpty() || initialNChallenges.isNotEmpty()) {
-                    val githubStartMs = Clock.System.now().toEpochMilliseconds()
-                    githubPreprocessedPlayer.solve(
+                    val faradayStartMs = Clock.System.now().toEpochMilliseconds()
+                    solveWithZemerConfig(
                         playerUrl = playerUrl,
                         sigValues = sigChallenges,
                         nValues = initialNChallenges,
@@ -168,13 +180,25 @@ class YouTubeCipherService(
                         if (solved.sigByChallenge.isNotEmpty() || solved.nByChallenge.isNotEmpty()) {
                             YtLogger.d(
                                 TAG,
-                                "GitHub preprocessed player done sigRequested=${sigChallenges.size} sigSolved=${solved.sigByChallenge.size} nRequested=${initialNChallenges.size} nSolved=${solved.nByChallenge.size} elapsed=${Clock.System.now().toEpochMilliseconds() - githubStartMs}ms playerUrl=$playerUrl",
+                                "Faraday zemer config done sigRequested=${sigChallenges.size} sigSolved=${solved.sigByChallenge.size} nRequested=${initialNChallenges.size} nSolved=${solved.nByChallenge.size} elapsed=${Clock.System.now().toEpochMilliseconds() - faradayStartMs}ms playerUrl=$playerUrl",
                             )
                         }
                     }
                 } else {
-                    GitHubPlayerConfigClient.SolveResult(emptyMap(), emptyMap())
+                    RemoteSolveResult(emptyMap(), emptyMap())
                 }
+
+            val legacyRemoteSolved =
+                githubPreprocessedPlayer.solve(
+                    playerUrl = playerUrl,
+                    sigValues = sigChallenges.filterNot { it in zemerSolved.sigByChallenge },
+                    nValues = initialNChallenges.filterNot { it in zemerSolved.nByChallenge },
+                )
+            val remoteSolved =
+                RemoteSolveResult(
+                    sigByChallenge = zemerSolved.sigByChallenge + legacyRemoteSolved.sigByChallenge,
+                    nByChallenge = zemerSolved.nByChallenge + legacyRemoteSolved.nByChallenge,
+                )
 
             var solvedNFromSignaturePass = remoteSolved.nByChallenge
             val preferLocalPreprocessed = remoteSolved.sigByChallenge.isEmpty() && remoteSolved.nByChallenge.isEmpty()
@@ -199,7 +223,7 @@ class YouTubeCipherService(
                 } else {
                     YtLogger.d(
                         TAG,
-                        "signature GitHub preprocessed player reused tasks=${sigTasks.size} unique=${sigChallenges.size} solved=${solvedSig.size} playerUrl=$playerUrl",
+                        "signature remote player config reused tasks=${sigTasks.size} unique=${sigChallenges.size} solved=${solvedSig.size} playerUrl=$playerUrl",
                     )
                 }
 
@@ -249,18 +273,26 @@ class YouTubeCipherService(
                 val solvedN = solvedNFromSignaturePass.toMutableMap()
                 val missingRemoteChallenges = nChallenges.filterNot { it in solvedN || it in remoteNRequested }
                 if (missingRemoteChallenges.isNotEmpty()) {
-                    val githubStartMs = Clock.System.now().toEpochMilliseconds()
-                    val remoteSolvedN = githubPreprocessedPlayer.solve(
-                        playerUrl = playerUrl,
-                        sigValues = emptyList(),
-                        nValues = missingRemoteChallenges,
-                    ).nByChallenge
+                    val faradayStartMs = Clock.System.now().toEpochMilliseconds()
+                    val zemerSolvedN =
+                        solveWithZemerConfig(
+                            playerUrl = playerUrl,
+                            sigValues = emptyList(),
+                            nValues = missingRemoteChallenges,
+                        ).nByChallenge
+                    val legacySolvedN =
+                        githubPreprocessedPlayer.solve(
+                            playerUrl = playerUrl,
+                            sigValues = emptyList(),
+                            nValues = missingRemoteChallenges.filterNot { it in zemerSolvedN },
+                        ).nByChallenge
+                    val remoteSolvedN = zemerSolvedN + legacySolvedN
                     remoteNRequested += missingRemoteChallenges
                     solvedN += remoteSolvedN
                     if (remoteSolvedN.isNotEmpty()) {
                         YtLogger.d(
                             TAG,
-                            "n GitHub done tasks=${nTasks.size} requested=${missingRemoteChallenges.size} solved=${remoteSolvedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - githubStartMs}ms playerUrl=$playerUrl",
+                            "n remote config done tasks=${nTasks.size} requested=${missingRemoteChallenges.size} solved=${remoteSolvedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - faradayStartMs}ms playerUrl=$playerUrl",
                         )
                     }
                 }
@@ -283,7 +315,7 @@ class YouTubeCipherService(
                 } else {
                     YtLogger.d(
                         TAG,
-                        "n EJS reused tasks=${nTasks.size} unique=${nChallenges.size} solved=${solvedNFromSignaturePass.size} playerUrl=$playerUrl",
+                        "n prior cipher pass reused tasks=${nTasks.size} unique=${nChallenges.size} solved=${solvedNFromSignaturePass.size} playerUrl=$playerUrl",
                     )
                 }
 
@@ -407,6 +439,15 @@ class YouTubeCipherService(
                 val params = parseCipherParams(cipher)
                 val url = params["url"] ?: return@withContext null
                 val signature = params["s"] ?: return@withContext null
+                solveWithZemerConfig(
+                    playerUrl = playerUrl,
+                    sigValues = listOf(signature),
+                    nValues = emptyList(),
+                ).sigByChallenge[signature]?.let { solvedSig ->
+                    val sigParam = params["sp"] ?: "signature"
+                    val joiner = if ('?' in url) "&" else "?"
+                    return@withContext "$url$joiner$sigParam=$solvedSig"
+                }
                 githubPreprocessedPlayer.solve(
                     playerUrl = playerUrl,
                     sigValues = listOf(signature),
@@ -459,6 +500,13 @@ class YouTubeCipherService(
             try {
                 val nMatch = Regex("[&?]n=([^&]+)").find(url)
                 val nValue = nMatch?.groupValues?.get(1) ?: return@withContext null
+                solveWithZemerConfig(
+                    playerUrl = playerUrl,
+                    sigValues = emptyList(),
+                    nValues = listOf(nValue),
+                ).nByChallenge[nValue]?.let { solvedN ->
+                    return@withContext url.replace("n=$nValue", "n=$solvedN")
+                }
                 githubPreprocessedPlayer.solve(
                     playerUrl = playerUrl,
                     sigValues = emptyList(),
@@ -490,6 +538,62 @@ class YouTubeCipherService(
                 null
             }
         }
+
+    private suspend fun solveWithZemerConfig(
+        playerUrl: String,
+        sigValues: List<String>,
+        nValues: List<String>,
+    ): RemoteSolveResult {
+        if (sigValues.isEmpty() && nValues.isEmpty()) return RemoteSolveResult(emptyMap(), emptyMap())
+        val config = remotePlayerConfigStore.getConfig(playerUrl) ?: return RemoteSolveResult(emptyMap(), emptyMap())
+        val faradayPlayerUrl = faradayCipherPlayerUrl(playerUrl) ?: return RemoteSolveResult(emptyMap(), emptyMap())
+
+        return try {
+            val playerCode = getOrDownloadPlayerCode(faradayPlayerUrl, cached = null).code
+            val solver = getOrCreateZemerSolver(faradayPlayerUrl, playerCode, config)
+            RemoteSolveResult(
+                sigByChallenge =
+                    sigValues.distinct().mapNotNull { challenge ->
+                        solver.solveSignature(challenge)?.let { challenge to it }
+                    }.toMap(),
+                nByChallenge =
+                    nValues.distinct().mapNotNull { challenge ->
+                        solver.solveN(challenge)?.let { challenge to it }
+                    }.toMap(),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.d(TAG, "Faraday zemer config failed playerUrl=$playerUrl: ${e.message}")
+            RemoteSolveResult(emptyMap(), emptyMap())
+        }
+    }
+
+    private suspend fun getOrCreateZemerSolver(
+        playerUrl: String,
+        playerCode: String,
+        config: RemotePlayerConfigParser.HardcodedPlayerConfig,
+    ): ZemerCipherSolver {
+        var evicted = emptyList<CachedZemerSolver>()
+        var replaced: CachedZemerSolver? = null
+        val solver = cacheMutex.withLock {
+            zemerCache[playerUrl]?.let { cached ->
+                if (cached.config == config) {
+                    zemerCache.remove(playerUrl)
+                    zemerCache[playerUrl] = cached
+                    return@withLock cached.solver
+                }
+            }
+            ZemerCipherSolver.create(playerCode, config).also { created ->
+                replaced = zemerCache.remove(playerUrl)
+                zemerCache[playerUrl] = CachedZemerSolver(config, created)
+                evicted = trimZemerCacheLocked()
+            }
+        }
+        replaced?.solver?.dispose()
+        evicted.forEach { it.solver.dispose() }
+        return solver
+    }
 
     private suspend fun getOrCreateSolver(playerUrl: String): CachedSolver {
         cacheMutex.withLock { solverCacheHitLocked(playerUrl) }?.let { return it }
@@ -644,6 +748,15 @@ class YouTubeCipherService(
         return evicted
     }
 
+    private fun trimZemerCacheLocked(): List<CachedZemerSolver> {
+        val evicted = mutableListOf<CachedZemerSolver>()
+        while (zemerCache.size > MAX_PLAYER_CACHE_ENTRIES) {
+            val oldestKey = zemerCache.keys.firstOrNull() ?: break
+            zemerCache.remove(oldestKey)?.let(evicted::add)
+        }
+        return evicted
+    }
+
     private fun trimPlayerCodeCacheLocked() {
         while (playerCodeCache.size > MAX_PLAYER_CACHE_ENTRIES) {
             val oldestKey = playerCodeCache.keys.firstOrNull() ?: break
@@ -675,13 +788,16 @@ class YouTubeCipherService(
      */
     suspend fun dispose() {
         engine.dispose()
-        val cachedSolvers = cacheMutex.withLock {
+        val (cachedSolvers, cachedZemerSolvers) = cacheMutex.withLock {
             val solvers = cache.values.toList()
+            val zemerSolvers = zemerCache.values.toList()
             cache.clear()
+            zemerCache.clear()
             playerCodeCache.clear()
             playerCodeDownloads.clear()
-            solvers
+            solvers to zemerSolvers
         }
         cachedSolvers.forEach { it.engine.dispose() }
+        cachedZemerSolvers.forEach { it.solver.dispose() }
     }
 }

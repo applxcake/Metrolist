@@ -304,9 +304,9 @@
     <string name="auto_skip_next_on_error">Auto skip to next song when error occurs</string>
     <string name="auto_skip_next_on_error_desc">Ensure your continuous playback experience</string>
     <string name="github_n_transform">Use Faraday player configs</string>
-    <string name="github_n_transform_desc">Fetch validated YouTube player configs from immutable GitHub releases before falling back to the built-in solver.</string>
-    <string name="github_n_transform_config_url">Faraday config URL template</string>
-    <string name="github_n_transform_config_url_dialog_desc">Enter the GitHub release or raw URL template for player config JSON. Use {playerHash} and {playerTag} placeholders.</string>
+    <string name="github_n_transform_desc">Fetch the validated Faraday cipher config table before falling back to the built-in solver.</string>
+    <string name="github_n_transform_config_url">Faraday config URL</string>
+    <string name="github_n_transform_config_url_dialog_desc">Enter the URL of a zemer-style player_configs.json file.</string>
     <string name="stop_music_on_task_clear">Stop music on task clear</string>
     <string name="equalizer">Equalizer</string>
 

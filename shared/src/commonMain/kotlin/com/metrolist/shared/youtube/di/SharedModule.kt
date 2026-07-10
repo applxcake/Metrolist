@@ -28,7 +28,7 @@ val sharedModule =
             )
         }
 
-        single { YouTubeCipherService(get()) }
+        single { YouTubeCipherService(get(), get()) }
 
         single<TokenProvider> { PlatformTokenProvider() }
 

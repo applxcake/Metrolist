@@ -18,7 +18,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
 
 /**
- * GitHub-hosted preprocessed-player config fast path.
+ * Legacy GitHub-hosted preprocessed-player config fallback.
  *
  * The config provides a validated yt-dlp EJS preprocessed player for known
  * YouTube player hashes. The app still computes each per-stream challenge
@@ -35,6 +35,10 @@ internal class GitHubPlayerConfigClient(
         private const val MAX_CONFIG_CACHE_ENTRIES = 8
         private const val PREPROCESSED_TYPE = "yt-dlp-ejs-preprocessed-player"
         private const val OKHTTP_USER_AGENT = "okhttp/5.4.0"
+        private const val LEGACY_DEFAULT_CONFIG_URL =
+            "https://cdn.jsdelivr.net/gh/MetrolistGroup/faraday@{playerTag}/registry/players/{playerHash}.json"
+        private const val LEGACY_RELEASE_CONFIG_URL =
+            "https://github.com/MetrolistGroup/faraday/releases/download/{playerTag}/{playerHash}.json"
     }
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -78,7 +82,14 @@ internal class GitHubPlayerConfigClient(
         }
 
         val playerHash = playerUrl.extractPlayerHash() ?: return SolveResult(emptyMap(), emptyMap())
-        val configUrl = Settings.shared.githubNTransformConfigUrl.urlForPlayerHash(playerHash)
+        val configuredUrl = Settings.shared.githubNTransformConfigUrl.trim()
+        val configTemplate =
+            if (configuredUrl.isZemerTableUrl() || configuredUrl == LEGACY_RELEASE_CONFIG_URL) {
+                LEGACY_DEFAULT_CONFIG_URL
+            } else {
+                configuredUrl
+            }
+        val configUrl = configTemplate.urlForPlayerHash(playerHash)
         if (configUrl.isNullOrBlank()) {
             YtLogger.d(TAG, "GitHub preprocessed-player skipped; config URL template is blank")
             return SolveResult(emptyMap(), emptyMap())
@@ -231,4 +242,6 @@ internal class GitHubPlayerConfigClient(
 
     private fun String.extractPlayerHash(): String? =
         Regex("/s/player/([^/]+)/").find(this)?.groupValues?.getOrNull(1)
+
+    private fun String.isZemerTableUrl(): Boolean = substringBefore('?').endsWith("/player_configs.json")
 }

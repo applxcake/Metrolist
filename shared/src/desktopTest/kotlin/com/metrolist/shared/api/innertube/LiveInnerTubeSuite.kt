@@ -221,6 +221,27 @@ internal object LiveInnerTubeSuite {
             .toList()
     }
 
+    fun liveYouTubeClients(): List<ClientCase> {
+        val clients = allYouTubeClients()
+        val filter =
+            firstNonBlank(
+                System.getProperty("innerTubeClientFilter"),
+                System.getenv("INNERTUBE_CLIENT_FILTER"),
+                readLocalProperty("innerTubeClientFilter"),
+                readLocalProperty("INNERTUBE_CLIENT_FILTER"),
+            )?.split(',')
+                ?.map { it.trim().uppercase() }
+                ?.filter { it.isNotEmpty() }
+                ?.toSet()
+                .orEmpty()
+        if (filter.isEmpty()) return clients
+
+        val knownNames = clients.map { it.propertyName.uppercase() }.toSet()
+        val unknownNames = filter - knownNames
+        require(unknownNames.isEmpty()) { "Unknown InnerTube client filter: ${unknownNames.sorted().joinToString()}" }
+        return clients.filter { it.propertyName.uppercase() in filter }
+    }
+
     fun createConfiguredInnerTube(httpClient: HttpClient): InnerTube {
         val token = requireToken()
         return InnerTube(httpClient).also { applyToken(it, token) }

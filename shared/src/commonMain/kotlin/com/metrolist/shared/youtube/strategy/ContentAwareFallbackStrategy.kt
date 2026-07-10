@@ -27,8 +27,8 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.VISIONOS,
             YouTubeClient.ANDROID_VR_1_65_10,
             YouTubeClient.ANDROID_VR_1_43_32,
-            YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
+            YouTubeClient.TVHTML5,
             YouTubeClient.TVHTML5_SIMPLY,
         )
 

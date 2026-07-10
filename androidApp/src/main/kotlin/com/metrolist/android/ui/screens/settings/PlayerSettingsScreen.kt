@@ -104,7 +104,7 @@ fun PlayerSettingsScreen(
                         dialogDescription = stringResource(R.string.github_n_transform_config_url_dialog_desc),
                         label = stringResource(R.string.github_n_transform_config_url),
                         currentValue = Settings.shared.githubNTransformConfigUrl,
-                        placeholder = "https://github.com/MetrolistGroup/faraday/releases/download/{playerTag}/{playerHash}.json",
+                        placeholder = Settings.DEFAULT_FARADAY_PLAYER_CONFIG_URL,
                         enabled = Settings.shared.githubNTransformEnabled,
                         onValueChange = { Settings.shared.githubNTransformConfigUrl = it.trim() },
                     ),
