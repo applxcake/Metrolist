@@ -390,7 +390,7 @@ private fun List<PaxsenixLyricText>.toMlxWords(): List<MlxWord> =
             text = text.trimEnd(),
             startMs = word.timestamp,
             endMs = word.endtime,
-            hasTrailingSpace = text.endsWith(' ') || (!word.part && index < lastIndex),
+            hasTrailingSpace = text.endsWith(' '),
         )
     }
 
