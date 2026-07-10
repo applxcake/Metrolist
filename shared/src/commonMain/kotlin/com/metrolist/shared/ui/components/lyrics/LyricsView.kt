@@ -434,21 +434,18 @@ fun LyricsView(
     }
 
     val activeLinePosition = if (autoScrollRequested) currentPosition else Long.MIN_VALUE
-    val activeLineIndices = remember(activeLinePosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, autoScrollRequested) {
-        if (!autoScrollRequested || !isLrcSynced || retimedLyrics.isEmpty()) emptySet()
-        else {
-            val indices = findActiveRetimedLineIndices(
-                retimedLyrics, adjustedEndMaxByIndex, activeLinePosition + HIGHLIGHT_LOOK_AHEAD_MS
-            )
-            when (indices.size) {
-                0 -> emptySet()
-                1 -> setOf(indices.first())
-                else -> indices.toSet()
-            }
-        }
+    val activeIndicesList = remember(activeLinePosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, autoScrollRequested) {
+        if (!autoScrollRequested || !isLrcSynced || retimedLyrics.isEmpty()) emptyList()
+        else findActiveRetimedLineIndices(
+            retimedLyrics, adjustedEndMaxByIndex, activeLinePosition + HIGHLIGHT_LOOK_AHEAD_MS
+        )
     }
+    val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
     var lastActiveLineIndex by remember(lyrics) { mutableIntStateOf(0) }
+
+    val activeBlockStart = activeIndicesList.firstOrNull() ?: lastActiveLineIndex
+    val activeBlockEnd = activeIndicesList.lastOrNull() ?: lastActiveLineIndex
 
     val scrollLookAheadMs: Long = remember(currentPosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, lastActiveLineIndex) {
         if (!isLrcSynced || retimedLyrics.isEmpty()) return@remember SCROLL_LOOK_AHEAD_MIN_MS
@@ -606,6 +603,19 @@ fun LyricsView(
                                 is LyricsListItem.Indicator -> "ind_${listItem.gapStartMs}"
                                 is LyricsListItem.Provider -> "prov_${listItem.name}"
                             }
+                            val itemStiffness = when (listItem) {
+                                is LyricsListItem.Line -> {
+                                    val distanceWeight = max(
+                                        0,
+                                        max(
+                                            activeBlockStart - listItem.index,
+                                            listItem.index - activeBlockEnd,
+                                        ),
+                                    )
+                                    (120f - distanceWeight * 20f).coerceAtLeast(20f)
+                                }
+                                else -> 120f
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -613,7 +623,7 @@ fun LyricsView(
                                         lookaheadScope = this@LookaheadScope,
                                         itemKey = itemKey,
                                         isManualScrolling = isManualScrolling,
-                                        stiffness = 120f,
+                                        stiffness = itemStiffness,
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
