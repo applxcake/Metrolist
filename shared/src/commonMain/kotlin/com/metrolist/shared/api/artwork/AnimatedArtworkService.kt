@@ -174,10 +174,13 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
     }
 
     private fun buildCacheKey(title: String, artist: String, album: String?): String {
-        val cleanTitle = title.lowercase().trim()
         val cleanArtist = artist.lowercase().trim()
-        val cleanAlbum = album?.lowercase()?.trim().orEmpty()
-        return "$cleanArtist|$cleanTitle|$cleanAlbum"
+        val cleanAlbum = album?.lowercase()?.trim()
+        return if (!cleanAlbum.isNullOrBlank()) {
+            "$cleanArtist|$cleanAlbum"
+        } else {
+            "$cleanArtist|${title.lowercase().trim()}"
+        }
     }
 
     private suspend fun resolveCollectionId(

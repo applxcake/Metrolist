@@ -77,7 +77,10 @@ class PlayerViewModel(
                 } else {
                     null
                 }
-                val previousAnimatedCoverUrl = if (Settings.shared.enableAnimatedCovers && !isNewSong) {
+                val previousAlbumId = _uiState.value.currentSong?.albumId
+                val newAlbumId = song?.album?.id
+                val sameAlbum = previousAlbumId != null && newAlbumId != null && previousAlbumId == newAlbumId
+                val previousAnimatedCoverUrl = if (Settings.shared.enableAnimatedCovers && (!isNewSong || sameAlbum)) {
                     _uiState.value.currentSong?.animatedCoverUrl
                 } else {
                     null
