@@ -324,6 +324,7 @@ private fun LyricsSettingsPreview() {
                 lyrics = lyrics,
                 provider = "Preview",
                 currentPosition = positionMs,
+                isPlaying = true,
                 onSeek = { positionMs = it },
                 modifier = Modifier.fillMaxSize(),
                 textSizeMultiplier = 0.42f,

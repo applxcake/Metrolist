@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -348,6 +349,7 @@ fun LyricsView(
     agents: Map<String, AgentInfo> = emptyMap(),
     provider: String? = null,
     currentPosition: Long,
+    isPlaying: Boolean = false,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
@@ -362,6 +364,26 @@ fun LyricsView(
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
     val colorScheme = MaterialTheme.colorScheme
+    
+    var smoothPosition by remember(currentPosition) { mutableStateOf(currentPosition) }
+
+    LaunchedEffect(currentPosition, isPlaying) {
+        if (!isPlaying) {
+            smoothPosition = currentPosition
+            return@LaunchedEffect
+        }
+        var firstFrameTime = -1L
+        while (true) {
+            withFrameMillis { frameTime ->
+                if (firstFrameTime == -1L) {
+                    firstFrameTime = frameTime
+                }
+                val elapsed = frameTime - firstFrameTime
+                val clampedElapsed = elapsed.coerceAtMost(300L)
+                smoothPosition = currentPosition + clampedElapsed
+            }
+        }
+    }
     
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
     val autoScrollRequested = shouldFollowPlayback && isAutoScrollEnabled
@@ -433,7 +455,7 @@ fun LyricsView(
         else -> TextAlign.Center
     }
 
-    val activeLinePosition = if (autoScrollRequested) currentPosition else Long.MIN_VALUE
+    val activeLinePosition = if (autoScrollRequested) smoothPosition else Long.MIN_VALUE
     val activeIndicesList = remember(activeLinePosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, autoScrollRequested) {
         if (!autoScrollRequested || !isLrcSynced || retimedLyrics.isEmpty()) emptyList()
         else findActiveRetimedLineIndices(
@@ -447,10 +469,10 @@ fun LyricsView(
     val activeBlockStart = activeIndicesList.firstOrNull() ?: lastActiveLineIndex
     val activeBlockEnd = activeIndicesList.lastOrNull() ?: lastActiveLineIndex
 
-    val scrollLookAheadMs: Long = remember(currentPosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, lastActiveLineIndex) {
+    val scrollLookAheadMs: Long = remember(smoothPosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, lastActiveLineIndex) {
         if (!isLrcSynced || retimedLyrics.isEmpty()) return@remember SCROLL_LOOK_AHEAD_MIN_MS
-        val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentPosition)
-        val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, currentPosition, lastActiveLineIndex)
+        val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, smoothPosition)
+        val currentIdx = calculatePrimaryRetimedLineIndex(retimedLyrics, currentActiveIndices, smoothPosition, lastActiveLineIndex)
         if (currentIdx != -1 && currentIdx + 1 < retimedLyrics.size) {
             val rawEnd = retimedLyrics[currentIdx].adjustedEndTimeMs
             val gap = retimedLyrics[currentIdx + 1].entry.time - rawEnd
@@ -460,9 +482,9 @@ fun LyricsView(
         }
     }
 
-    val predictiveLineIndex: Int = remember(currentPosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, scrollLookAheadMs, lastActiveLineIndex) {
+    val predictiveLineIndex: Int = remember(smoothPosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, scrollLookAheadMs, lastActiveLineIndex) {
         if (!isLrcSynced || retimedLyrics.isEmpty()) return@remember -1
-        val predictiveTime = currentPosition + scrollLookAheadMs
+        val predictiveTime = smoothPosition + scrollLookAheadMs
         val activeIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, predictiveTime, 50L)
         calculatePrimaryRetimedLineIndex(retimedLyrics, activeIndices, predictiveTime, lastActiveLineIndex)
     }
@@ -471,8 +493,8 @@ fun LyricsView(
         if (predictiveLineIndex >= 0) lastActiveLineIndex = predictiveLineIndex
     }
 
-    val playbackListIndex = remember(predictiveLineIndex, lyricsItemIndex, currentPosition, shouldFollowPlayback) {
-        calculateLyricsPlaybackListIndex(lyricsItemIndex, predictiveLineIndex, currentPosition, shouldFollowPlayback)
+    val playbackListIndex = remember(predictiveLineIndex, lyricsItemIndex, smoothPosition, shouldFollowPlayback) {
+        calculateLyricsPlaybackListIndex(lyricsItemIndex, predictiveLineIndex, smoothPosition, shouldFollowPlayback)
     }
 
     LaunchedEffect(lyrics) {
@@ -629,11 +651,11 @@ fun LyricsView(
                             ) {
                                 when (listItem) {
                                     is LyricsListItem.Indicator -> {
-                                        val visible = isAutoScrollEnabled && currentPosition >= listItem.gapStartMs && currentPosition <= listItem.gapEndMs - 650L
+                                        val visible = isAutoScrollEnabled && smoothPosition >= listItem.gapStartMs && smoothPosition <= listItem.gapEndMs - 650L
                                         IntervalIndicator(
                                             gapStartMs = listItem.gapStartMs,
                                             gapEndMs = listItem.gapEndMs - 650L,
-                                            currentPositionMs = if (isAutoScrollEnabled) currentPosition else listItem.gapStartMs,
+                                            currentPositionMs = if (isAutoScrollEnabled) smoothPosition else listItem.gapStartMs,
                                             visible = visible,
                                             color = textColor,
                                             modifier = Modifier
@@ -650,7 +672,7 @@ fun LyricsView(
                                         val lineDistance = abs(signedDistance)
                                         val staggerDelayMs = (lineDistance * STAGGER_DELAY_INCREMENT_MS).coerceAtMost(200L)
                                         val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
-                                        val lineCurrentPosition = if (renderSyncedHighlights && isActive && !entry.words.isNullOrEmpty() && !isSelectionMode) currentPosition else 0L
+                                        val lineCurrentPosition = if (renderSyncedHighlights && isActive && !entry.words.isNullOrEmpty() && !isSelectionMode) smoothPosition else 0L
                                         
                                         val seekLine = remember(isSelectionMode, idx, entry.time, onSeek, onToggleSelection) {
                                             {

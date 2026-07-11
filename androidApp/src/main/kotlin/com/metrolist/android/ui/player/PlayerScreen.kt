@@ -1727,12 +1727,14 @@ private fun LyricsViewWithPosition(
     textColor: Color,
 ) {
     val currentPosition by viewModel.currentPosition.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
 
     LyricsView(
         lyrics = lyrics,
         agents = agents,
         provider = provider,
         currentPosition = currentPosition,
+        isPlaying = uiState.isPlaying,
         onSeek = onSeek,
         isLoading = isLoading,
         textColor = textColor,

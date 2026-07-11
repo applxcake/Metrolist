@@ -156,6 +156,7 @@ fun FullscreenContentLayout(
                                   agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                                   provider = LyricsState.currentLyricsProvider,
                                   currentPosition = playerPos,
+                                  isPlaying = PlayerState.isPlaying,
                                   onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                                   isLoading = LyricsState.isLyricsLoading,
                                   textSizeMultiplier = 1.2f,
