@@ -634,7 +634,7 @@ fun LyricsView(
                                             listItem.index - activeBlockEnd,
                                         ),
                                     )
-                                    (120f - distanceWeight * 20f).coerceAtLeast(20f)
+                                    (120f - distanceWeight * 40f).coerceAtLeast(40f)
                                 }
                                 else -> 120f
                             }
