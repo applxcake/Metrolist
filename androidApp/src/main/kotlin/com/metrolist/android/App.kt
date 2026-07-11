@@ -15,6 +15,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.android.di.appModule
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.IconUtils
@@ -36,6 +37,15 @@ class App : Application(), SingletonImageLoader.Factory {
         private const val TAG = "App"
         lateinit var instance: App
             private set
+
+        private var startupUpdateCheckClaimed = false
+
+        @Synchronized
+        fun claimStartupUpdateCheck(): Boolean {
+            if (startupUpdateCheckClaimed) return false
+            startupUpdateCheckClaimed = true
+            return true
+        }
     }
 
     override fun onCreate() {
@@ -65,10 +75,12 @@ class App : Application(), SingletonImageLoader.Factory {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel =
                 NotificationChannel(
-                    "updates",
-                    "Updates",
+                    AppUpdateManager.CHANNEL_ID,
+                    getString(R.string.updates_channel_name),
                     NotificationManager.IMPORTANCE_DEFAULT,
-                )
+                ).apply {
+                    description = getString(R.string.updates_channel_description)
+                }
             val downloadChannel =
                 NotificationChannel(
                     SongDownloadManager.CHANNEL_ID,

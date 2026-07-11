@@ -635,7 +635,7 @@ object ComposeToImage {
             }
             FileProvider.getUriForFile(
                 context,
-                "${context.packageName}.FileProvider",
+                "${context.packageName}.fileprovider",
                 imageFile,
             )
         }

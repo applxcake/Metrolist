@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import com.metrolist.android.App
+import com.metrolist.android.BuildConfig
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -20,6 +22,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -92,7 +97,6 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalShowIconContainer
-import com.metrolist.android.LocalChangelogState
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
@@ -117,7 +121,7 @@ import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.android.ui.screens.settings.BlockedArtistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.BlockedSongsSettingsScreen
-import com.metrolist.android.ui.screens.settings.ChangelogScreen
+import com.metrolist.android.ui.screens.settings.ReleaseNotesSheet
 import com.metrolist.android.ui.screens.settings.PlayerStyleScreen
 import com.metrolist.android.ui.screens.settings.StyleScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
@@ -140,6 +144,9 @@ import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
+import com.metrolist.android.update.AppUpdateManager
+import com.metrolist.android.update.AppUpdateState
+import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.ui.theme.MetrolistTheme
@@ -254,7 +261,89 @@ fun MetrolistApp(
         var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
         var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
-        val showChangelog = remember { mutableStateOf(false) }
+        var updatePrompt by remember { mutableStateOf<GitHubRelease?>(null) }
+        var installedReleaseNotes by remember { mutableStateOf<GitHubRelease?>(null) }
+        val updateScope = rememberCoroutineScope()
+        val appUpdateState by AppUpdateManager.state.collectAsState()
+        val hasPendingUpdate = when (val state = appUpdateState) {
+            is AppUpdateState.Available,
+            is AppUpdateState.Downloading,
+            is AppUpdateState.Downloaded -> true
+            is AppUpdateState.Error -> state.release != null
+            else -> false
+        }
+
+        LaunchedEffect(Unit) {
+            if (!App.claimStartupUpdateCheck()) return@LaunchedEffect
+            val previousVersion = Settings.shared.lastRunAppVersion
+            val wasUpdated = previousVersion.isNotBlank() && previousVersion != BuildConfig.VERSION_NAME
+            val available = AppUpdateManager.checkAtStartup(
+                context = context,
+                networkEnabled = Settings.shared.checkForUpdates,
+            )
+            if (available == null) {
+                Settings.shared.updatePromptVersion = ""
+                Settings.shared.launchesSinceUpdatePrompt = 0
+            } else if (Settings.shared.updatePromptVersion != available.version) {
+                Settings.shared.updatePromptVersion = available.version
+                Settings.shared.launchesSinceUpdatePrompt = 0
+                updatePrompt = available
+            } else {
+                val launches = Settings.shared.launchesSinceUpdatePrompt + 1
+                if (launches >= 2) {
+                    updatePrompt = available
+                    Settings.shared.launchesSinceUpdatePrompt = 0
+                } else {
+                    Settings.shared.launchesSinceUpdatePrompt = launches
+                }
+            }
+            if (wasUpdated) {
+                installedReleaseNotes =
+                    AppUpdateManager.pendingReleaseForInstalledVersion()
+                        ?: AppUpdateManager.releaseForInstalledVersion()
+            }
+            if (!wasUpdated || installedReleaseNotes != null || AppUpdateManager.releases.value.isNotEmpty()) {
+                Settings.shared.lastRunAppVersion = BuildConfig.VERSION_NAME
+            }
+        }
+
+        updatePrompt?.let { release ->
+            AlertDialog(
+                onDismissRequest = { updatePrompt = null },
+                title = { Text(stringResource(R.string.updates_available_title, release.version)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.updates_available_message))
+                        Text(
+                            text = stringResource(R.string.updates_changelog_preview),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = release.changelogSnippet(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 7,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            updatePrompt = null
+                            navigator.navigate(Screen.Updates)
+                            updateScope.launch { AppUpdateManager.download(context, release) }
+                        },
+                    ) {
+                        Text(stringResource(R.string.updates_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { updatePrompt = null }) {
+                        Text(stringResource(R.string.updates_not_now))
+                    }
+                },
+            )
+        }
 
         val playerConnection = playbackViewModel.playerConnection
         val listenTogetherManager = remember { com.metrolist.android.listentogether.AndroidListenTogetherManager }
@@ -355,7 +444,6 @@ fun MetrolistApp(
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,
             LocalIsTv provides isAndroidTv,
             LocalShowIconContainer provides !dynamicThemeEnabled,
-            LocalChangelogState provides showChangelog,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val maxHeight = this.maxHeight
@@ -384,6 +472,7 @@ fun MetrolistApp(
                         null -> Unit
                         IncomingDestination.Home -> navigationState.topLevelRoute = Screen.Home
                         IncomingDestination.Library -> navigationState.topLevelRoute = Screen.Library
+                        IncomingDestination.Updates -> navigator.navigate(Screen.Updates)
                         is IncomingDestination.Search -> {
                             pendingSearchQuery = destination.query
                             navigationState.topLevelRoute = Screen.Search
@@ -488,10 +577,9 @@ fun MetrolistApp(
                                                 in 12..17 -> "Good afternoon"
                                                 else -> "Good evening"
                                             }
-                                            Text(
-                                                text = greetingText,
-                                                style = MaterialTheme.typography.titleLarge,
-                                                fontWeight = FontWeight.Bold,
+                                            AppTitleWithUpdateWarning(
+                                                title = greetingText,
+                                                showWarning = hasPendingUpdate,
                                             )
                                             if (accountName.isNotEmpty()) {
                                                 Text(
@@ -502,14 +590,13 @@ fun MetrolistApp(
                                             }
                                         }
                                     } else {
-                                        Text(
-                                            text = when (navigationState.topLevelRoute) {
+                                        AppTitleWithUpdateWarning(
+                                            title = when (navigationState.topLevelRoute) {
                                                 Screen.Home -> "Home"
                                                 Screen.Library -> "Library"
                                                 else -> ""
                                             },
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
+                                            showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
                                         )
                                     }
                                 },
@@ -537,31 +624,52 @@ fun MetrolistApp(
                                     }
                                     IconButton(onClick = { navigator.navigate(Screen.Account) }) {
                                         Box(
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(
-                                                    if (accountName.isNotEmpty()) {
-                                                        MaterialTheme.colorScheme.primaryContainer
-                                                    } else {
-                                                        MaterialTheme.colorScheme.surfaceVariant
-                                                    },
-                                                ),
-                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.size(30.dp),
                                         ) {
-                                            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                                                AsyncImage(
-                                                    url = accountThumbnail,
-                                                    contentDescription = "Profile",
-                                                    modifier = Modifier.fillMaxSize(),
-                                                )
-                                            } else {
-                                                Icon(
-                                                    MetrolistIcons.Outlined.AccountCircle,
-                                                    contentDescription = "Profile",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp),
-                                                )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .align(Alignment.BottomStart)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(
+                                                        if (accountName.isNotEmpty()) {
+                                                            MaterialTheme.colorScheme.primaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.surfaceVariant
+                                                        },
+                                                    ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
+                                                    AsyncImage(
+                                                        url = accountThumbnail,
+                                                        contentDescription = "Profile",
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        MetrolistIcons.Outlined.AccountCircle,
+                                                        contentDescription = "Profile",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(24.dp),
+                                                    )
+                                                }
+                                            }
+                                            if (hasPendingUpdate) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(14.dp)
+                                                        .align(Alignment.TopEnd)
+                                                        .background(MaterialTheme.colorScheme.error, CircleShape),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        text = "!",
+                                                        color = MaterialTheme.colorScheme.onError,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -698,8 +806,14 @@ fun MetrolistApp(
                             )
                         }
 
-                        if (showChangelog.value) {
-                            ChangelogScreen(onDismiss = { showChangelog.value = false })
+                        installedReleaseNotes?.let { release ->
+                            ReleaseNotesSheet(
+                                release = release,
+                                onDismiss = {
+                                    installedReleaseNotes = null
+                                    AppUpdateManager.clearPendingRelease()
+                                },
+                            )
                         }
 
                         if (useNavigationRail) {
@@ -857,11 +971,57 @@ fun MetrolistApp(
     }
 }
 
+@Composable
+private fun AppTitleWithUpdateWarning(title: String, showWarning: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        if (showWarning) {
+            Text(
+                text = stringResource(R.string.updates_pending_parenthetical),
+                modifier = Modifier.padding(start = 8.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+private fun GitHubRelease.changelogSnippet(): String {
+    val lines = body.orEmpty().lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    val versionHeading = lines.indexOfFirst { line ->
+        line.trimStart('#', ' ').startsWith("Version $version", ignoreCase = true)
+    }
+    val firstChangesHeading = lines.indexOfFirst { line ->
+        line.startsWith('#') && !line.contains("maintenance mode", ignoreCase = true)
+    }
+    val startIndex = when {
+        versionHeading >= 0 -> versionHeading + 1
+        firstChangesHeading >= 0 -> firstChangesHeading
+        else -> 0
+    }
+    return lines
+        .drop(startIndex)
+        .map { line ->
+            line.trimStart('#', ' ')
+                .replace(Regex("^[-*]\\s+"), "• ")
+                .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
+        }
+        .take(5)
+        .joinToString("\n")
+        .take(420)
+}
+
 val navTabMetadata = emptyMap<String, Any>()
 
 private sealed interface IncomingDestination {
     data object Home : IncomingDestination
     data object Library : IncomingDestination
+    data object Updates : IncomingDestination
     data class Search(val query: String? = null) : IncomingDestination
     data class PlaySearch(val query: String) : IncomingDestination
     data class Album(val id: String) : IncomingDestination
@@ -877,6 +1037,7 @@ private fun Intent.toIncomingDestination(): IncomingDestination? {
     when (action) {
         MainActivity.ACTION_SEARCH -> return IncomingDestination.Search()
         MainActivity.ACTION_LIBRARY -> return IncomingDestination.Library
+        MainActivity.ACTION_UPDATES -> return IncomingDestination.Updates
         MainActivity.ACTION_OPEN_WIDGET_TARGET -> return widgetTargetDestination()
         "android.media.action.MEDIA_PLAY_FROM_SEARCH" -> {
             getStringExtra(SearchManager.QUERY)

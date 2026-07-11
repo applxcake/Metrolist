@@ -181,6 +181,17 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
 
     // --- System & Integrations ---
     var checkForUpdates by preference(true)
+    var updateNotifications by preference(true)
+    var lastUpdateCheckTimestamp by preference(0L)
+    var lastUpdateCheckAttemptTimestamp by preference(0L)
+    var lastRunAppVersion by preference("")
+    var cachedAvailableUpdateJson by preference("")
+    var cachedUpdateReleasesJson by preference("")
+    var updateCacheSource by preference("")
+    var updatePromptVersion by preference("")
+    var launchesSinceUpdatePrompt by preference(0)
+    var lastNotifiedUpdateVersion by preference("")
+    var pendingUpdateReleaseJson by preference("")
     var enableLogging by preference(false)
     var blockScreenshots by preference(false)
     var keepScreenOn by preference(false)

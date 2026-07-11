@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,8 @@ import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.update.AppUpdateManager
+import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
@@ -112,10 +115,10 @@ fun SettingsScreen(
 
     val palette = MaterialTheme.colorScheme
     val iconTones = rememberSettingsIconTones()
+    val appUpdateState by AppUpdateManager.state.collectAsState()
 
     val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
 
-    val showChangelog = com.metrolist.android.LocalChangelogState.current
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val searchEntries = rememberSettingsSearchEntries(hasAndroidAuto)
     val searchResults = remember(searchEntries, searchQuery) { searchEntries.searchSettings(searchQuery) }
@@ -155,7 +158,6 @@ fun SettingsScreen(
             SettingsSearchDestination.LastFm -> onNavigateToLastFm()
             SettingsSearchDestination.ListenTogether -> onNavigateToListenTogether()
             SettingsSearchDestination.OpenSupportedLinks -> openSupportedLinks()
-            SettingsSearchDestination.Changelog -> showChangelog.value = true
         }
     }
 
@@ -347,18 +349,23 @@ fun SettingsScreen(
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Update,
                                 title = { Text("Updates") },
-                                description = { Text("Your Metrolist is up to date") },
+                                description = {
+                                    Text(
+                                        if (
+                                            appUpdateState is AppUpdateState.Available ||
+                                            appUpdateState is AppUpdateState.Downloading ||
+                                            appUpdateState is AppUpdateState.Downloaded ||
+                                            (appUpdateState as? AppUpdateState.Error)?.release != null
+                                        ) {
+                                            stringResource(R.string.settings_updates_available_description)
+                                        } else {
+                                            stringResource(R.string.settings_updates_description)
+                                        },
+                                    )
+                                },
                                 iconContainerColor = tone("neutral").second,
                                 iconTint = tone("neutral").first,
                                 onClick = onNavigateToUpdates,
-                            ),
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.NewReleases,
-                                title = { Text("Changelog") },
-                                description = { Text("Release history and changes") },
-                                iconContainerColor = tone("neutral").second,
-                                iconTint = tone("neutral").first,
-                                 onClick = { showChangelog.value = true },
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Info,

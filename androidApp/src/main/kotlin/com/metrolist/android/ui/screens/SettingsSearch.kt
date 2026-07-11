@@ -66,7 +66,6 @@ internal enum class SettingsSearchDestination {
     LastFm,
     ListenTogether,
     OpenSupportedLinks,
-    Changelog,
 }
 
 internal data class SettingsSearchEntry(
@@ -187,7 +186,6 @@ private val SettingsSearchPageEntryIds = setOf(
 
 private val SettingsSearchNonHighlightDestinations = setOf(
     SettingsSearchDestination.OpenSupportedLinks,
-    SettingsSearchDestination.Changelog,
 )
 
 private val SettingsSearchEntry.shouldHighlightOnOpen: Boolean
@@ -522,7 +520,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(entry("root-integrations", integrations, SettingsSearchDestination.Integrations, settings, appSection, "Discord, Last.fm, Listen Together", keywords = "scrobble rich presence room friends", icon = MetrolistIcons.Outlined.PeopleOutline, toneName = "blue"))
         add(entry("root-open-links", stringResource(R.string.settings_open_supported_links_title), SettingsSearchDestination.OpenSupportedLinks, settings, appSection, stringResource(R.string.settings_open_supported_links_description), keywords = "android app info defaults links", icon = MetrolistIcons.Outlined.AddLink, toneName = "blue"))
         add(entry("root-updates", updates, SettingsSearchDestination.Updates, settings, appSection, stringResource(R.string.settings_updates_description), keywords = "version check update", icon = MetrolistIcons.Outlined.Update, toneName = "neutral"))
-        add(entry("root-changelog", stringResource(R.string.changelog_title), SettingsSearchDestination.Changelog, settings, appSection, "Release history and changes", keywords = "release notes changes", icon = MetrolistIcons.Outlined.NewReleases, toneName = "neutral"))
         add(entry("root-about", about, SettingsSearchDestination.About, settings, appSection, keywords = "app version credits contributors license github", icon = MetrolistIcons.Outlined.Info, toneName = "neutral"))
 
         add(entry("appearance-style", style, SettingsSearchDestination.Style, appearance, stringResource(R.string.appearance_theme), stringResource(R.string.appearance_style_description), keywords = "theme colors material you palette", icon = MetrolistIcons.Outlined.Palette, toneName = "orange"))

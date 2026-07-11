@@ -1,6 +1,5 @@
 package com.metrolist.android
 
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
@@ -60,9 +59,3 @@ val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLoc
 
 /** Whether the current device should use Android TV focus and input behavior. */
 val LocalIsTv: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
-
-/**
- * CompositionLocal for Changelog visibility state
- */
-val LocalChangelogState: ProvidableCompositionLocal<MutableState<Boolean>> = 
-    compositionLocalOf { error("No LocalChangelogState provided") }

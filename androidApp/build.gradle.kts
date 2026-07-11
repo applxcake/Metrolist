@@ -176,6 +176,9 @@ dependencies {
     implementation(libs.ktor.server.cio)
     implementation(libs.okhttp)
     implementation(libs.browser)
+    implementation(libs.markdown.renderer)
+    implementation(libs.markdown.renderer.m3)
+    implementation(libs.markdown.renderer.coil3)
     implementation(libs.splashscreen)
 
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

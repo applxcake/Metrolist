@@ -82,14 +82,15 @@ class CrashActivity : ComponentActivity() {
             // Create crash log file
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val fileName = "metrolist_crash_$timestamp.txt"
-            val crashFile = File(cacheDir, fileName)
+            val crashDir = File(cacheDir, "crashes").apply { mkdirs() }
+            val crashFile = File(crashDir, fileName)
             crashFile.writeText(crashLog)
 
             // Get URI using FileProvider
             val uri =
                 FileProvider.getUriForFile(
                     this,
-                    "$packageName.FileProvider",
+                    "$packageName.fileprovider",
                     crashFile,
                 )
 
