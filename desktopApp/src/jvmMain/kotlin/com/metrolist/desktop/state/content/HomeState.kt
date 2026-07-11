@@ -19,11 +19,15 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object HomeState {
+    private const val MAX_SCROLL_STATES = 32
+    private var homeLoadJob: Job? = null
+    private var homeRequestId = 0L
     var isHomeLoading by mutableStateOf(false)
     var homePageData by mutableStateOf(HomePageData())
     var selectedChip by mutableStateOf<Chip?>(null)
@@ -31,8 +35,8 @@ object HomeState {
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
 
     // Scroll state cache for HomeScreen sections to prevent reset on scroll
-    private val homeLazyListStates = mutableMapOf<String, LazyListState>()
-    private val homeLazyGridStates = mutableMapOf<String, LazyGridState>()
+    private val homeLazyListStates = boundedStateCache<LazyListState>()
+    private val homeLazyGridStates = boundedStateCache<LazyGridState>()
 
     init {
         AppState.scope.launch {
@@ -46,12 +50,19 @@ object HomeState {
 
     fun getLazyGridState(key: String): LazyGridState = homeLazyGridStates.getOrPut(key) { LazyGridState() }
 
+    private fun <T> boundedStateCache() =
+        object : LinkedHashMap<String, T>(MAX_SCROLL_STATES, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?): Boolean =
+                size > MAX_SCROLL_STATES
+        }
+
     fun fetchHomeData(params: String? = null) {
-        if (isHomeLoading) return
+        val requestId = ++homeRequestId
+        homeLoadJob?.cancel()
         YtLogger.d("HomeState", "fetchHomeData called params=$params")
         isHomeLoading = true
         val existingChips = homePageData.chips
-        AppState.scope.launch {
+        homeLoadJob = AppState.scope.launch {
             try {
                 val updatedHomePageData =
                     withContext(Dispatchers.IO) {
@@ -94,6 +105,7 @@ object HomeState {
                         }
                     }
 
+                if (homeRequestId != requestId) return@launch
                 homePageData = updatedHomePageData.withoutBlockedContent()
                 if (params == null) {
                     YtLogger.d("HomeState", "homePageData updated with ${updatedHomePageData.sections.size} total sections")
@@ -103,7 +115,7 @@ object HomeState {
             } catch (e: Exception) {
                 YtLogger.e("HomeState", "fetchHomeData failed: ${e.message}", e)
             } finally {
-                isHomeLoading = false
+                if (homeRequestId == requestId) isHomeLoading = false
             }
         }
     }

@@ -9,7 +9,9 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,42 +33,48 @@ class SearchViewModel(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
-    private var suggestionsJob: kotlinx.coroutines.Job? = null
+    private var suggestionsJob: Job? = null
+    private var searchJob: Job? = null
+    private var filterJob: Job? = null
 
     init {
-        // Load persisted search history from Settings
         val saved = Settings.shared.searchHistory
-        if (saved.isNotBlank()) {
-            val history = saved.split(",").filter { it.isNotBlank() }
+        val history = SearchHistoryCodec.decode(saved)
+        if (history.isNotEmpty()) {
             _uiState.update { it.copy(searchHistory = history) }
         }
+        if (saved.isNotBlank() && !SearchHistoryCodec.isJson(saved)) persistSearchHistory(history)
         loadRecentPlayedSearchSongs()?.let { items ->
             _uiState.update { it.copy(recentSearchItems = items) }
         }
     }
 
     private fun persistSearchHistory(history: List<String>) {
-        Settings.shared.searchHistory = history.joinToString(",")
+        Settings.shared.searchHistory = SearchHistoryCodec.encode(history)
     }
 
     fun onQueryChange(newQuery: String) {
-        _uiState.update { it.copy(query = newQuery) }
-        if (newQuery.length >= 2 && !_uiState.value.isQuerySubmitted) {
-            suggestionsJob?.cancel()
+        suggestionsJob?.cancel()
+        searchJob?.cancel()
+        filterJob?.cancel()
+        _uiState.update { queryChangeState(it, newQuery) }
+        if (newQuery.length >= 2) {
             suggestionsJob = scope.launch {
                 kotlinx.coroutines.delay(300L)
                 val result = GlobalYouTubeRepository.instance.getSearchSuggestions(newQuery)
-                _uiState.update { it.copy(searchSuggestions = result) }
+                if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
+                    _uiState.update { it.copy(searchSuggestions = result) }
+                }
             }
-        } else if (newQuery.isEmpty()) {
-            suggestionsJob?.cancel()
+        } else {
             _uiState.update { it.copy(searchSuggestions = null) }
         }
     }
 
     fun searchQuery(newQuery: String) {
-        if (newQuery.isNotEmpty() && newQuery.length > 2) {
-            _uiState.update { it.copy(query = newQuery, isQuerySubmitted = true) }
+        if (newQuery.isNotBlank()) {
+            suggestionsJob?.cancel()
+            _uiState.update { it.copy(query = newQuery, isQuerySubmitted = true, searchSuggestions = null) }
             search()
         } else if (newQuery.isEmpty()) {
             clearResults()
@@ -87,18 +95,17 @@ class SearchViewModel(
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
 
-        scope.launch {
+        searchJob?.cancel()
+        filterJob?.cancel()
+        searchJob = scope.launch {
             _uiState.update { it.copy(isSearching = true, hasSearched = true, selectedFilter = null, filteredResults = null) }
 
             try {
                 when (_uiState.value.searchMode) {
                     SearchMode.ONLINE -> {
                         val summary = GlobalYouTubeRepository.instance.getSearchSummary(currentQuery)
-                        _uiState.update { state ->
-                            state.copy(
-                                searchSummary = summary,
-                                isSearching = false
-                            )
+                        if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
+                            _uiState.update { state -> state.copy(searchSummary = summary, isSearching = false) }
                         }
                     }
                     SearchMode.LOCAL -> {
@@ -106,10 +113,14 @@ class SearchViewModel(
                         _uiState.update { it.copy(isSearching = false) }
                     }
                 }
-                addToSearchHistory(currentQuery)
-            } catch (e: Exception) {
-                clearResults()
-                _uiState.update { it.copy(isSearching = false) }
+                if (_uiState.value.query == currentQuery) addSearchHistory(currentQuery)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (_uiState.value.query == currentQuery) {
+                    clearResults()
+                    _uiState.update { it.copy(isSearching = false) }
+                }
             }
         }
     }
@@ -118,19 +129,22 @@ class SearchViewModel(
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
 
-        scope.launch {
+        filterJob?.cancel()
+        searchJob?.cancel()
+        filterJob = scope.launch {
             _uiState.update { it.copy(isSearching = true, selectedFilter = filter) }
 
             try {
                 val result = GlobalYouTubeRepository.instance.searchFiltered(currentQuery, filter)
-                _uiState.update { state ->
-                    state.copy(
-                        filteredResults = result,
-                        isSearching = false
-                    )
+                if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
+                    _uiState.update { state -> state.copy(filteredResults = result, isSearching = false) }
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(filteredResults = SearchResultPage(emptyList(), null), isSearching = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
+                    _uiState.update { it.copy(filteredResults = SearchResultPage(emptyList(), null), isSearching = false) }
+                }
             }
         }
     }
@@ -142,7 +156,8 @@ class SearchViewModel(
         }
     }
 
-    private fun addToSearchHistory(query: String) {
+    fun addSearchHistory(query: String) {
+        if (Settings.shared.pauseSearchHistory) return
         _uiState.update { state ->
             val currentHistory = state.searchHistory.toMutableList()
             currentHistory.remove(query)
@@ -156,7 +171,8 @@ class SearchViewModel(
     }
 
     fun searchFromHistory(query: String) {
-        _uiState.update { it.copy(query = query, isQuerySubmitted = true) }
+        suggestionsJob?.cancel()
+        _uiState.update { it.copy(query = query, isQuerySubmitted = true, searchSuggestions = null) }
         search()
     }
 
@@ -222,6 +238,9 @@ class SearchViewModel(
     )
 
     fun resetSearch() {
+        suggestionsJob?.cancel()
+        searchJob?.cancel()
+        filterJob?.cancel()
         _uiState.update {
             it.copy(
                 query = "",
@@ -245,6 +264,12 @@ class SearchViewModel(
         }
     }
 
+    fun close() {
+        suggestionsJob?.cancel()
+        searchJob?.cancel()
+        filterJob?.cancel()
+    }
+
     data class SearchUiState(
         val query: String = "",
         val searchMode: SearchMode = SearchMode.ONLINE,
@@ -259,3 +284,54 @@ class SearchViewModel(
         val searchSuggestions: SearchSuggestions? = null
     )
 }
+
+object SearchHistoryCodec {
+    private val json = Json
+
+    fun isJson(value: String): Boolean = value.trimStart().startsWith("[")
+
+    fun decode(value: String): List<String> {
+        if (value.isBlank()) return emptyList()
+        if (isJson(value)) {
+            return try {
+                json.decodeFromString<List<String>>(value).filter { it.isNotBlank() }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        val delimiter = if ('|' in value) '|' else ','
+        return value.split(delimiter).map(String::trim).filter(String::isNotBlank)
+    }
+
+    fun encode(history: List<String>): String = json.encodeToString(history)
+}
+
+enum class SearchPresentation {
+    IDLE,
+    SUGGESTIONS,
+    RESULTS,
+}
+
+fun searchPresentation(query: String, isSubmitted: Boolean, hasSuggestions: Boolean): SearchPresentation =
+    when {
+        isSubmitted -> SearchPresentation.RESULTS
+        query.length >= 2 && hasSuggestions -> SearchPresentation.SUGGESTIONS
+        else -> SearchPresentation.IDLE
+    }
+
+fun isCurrentSearchRequest(
+    state: SearchViewModel.SearchUiState,
+    query: String,
+    filter: SearchFilter? = state.selectedFilter,
+    submitted: Boolean = state.isQuerySubmitted,
+): Boolean = state.query == query && state.selectedFilter == filter && state.isQuerySubmitted == submitted
+
+fun queryChangeState(
+    state: SearchViewModel.SearchUiState,
+    query: String,
+): SearchViewModel.SearchUiState = state.copy(
+    query = query,
+    isQuerySubmitted = false,
+    isSearching = false,
+    searchSuggestions = state.searchSuggestions.takeIf { query.length >= 2 },
+)

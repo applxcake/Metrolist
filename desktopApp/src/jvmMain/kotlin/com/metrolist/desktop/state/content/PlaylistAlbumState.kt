@@ -14,11 +14,14 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object PlaylistAlbumState {
+    private var playlistLoadJob: Job? = null
+    private var albumLoadJob: Job? = null
     // Playlist state
     var selectedPlaylistId by mutableStateOf<String?>(null)
     var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
@@ -54,12 +57,16 @@ object PlaylistAlbumState {
         selectedAlbumId = null
         pendingPlaylistThumbnail = thumbnailHint
         isPlaylistLoading = true
-        AppState.scope.launch(Dispatchers.IO) {
+        playlistLoadJob?.cancel()
+        playlistLoadJob = AppState.scope.launch {
             try {
-                playlistData = GlobalYouTubeRepository.instance.getPlaylist(id).withoutBlockedContent()
+                val result = withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.getPlaylist(id).withoutBlockedContent()
+                }
+                if (selectedPlaylistId == id) playlistData = result
             } catch (_: Exception) {
             } finally {
-                isPlaylistLoading = false
+                if (selectedPlaylistId == id) isPlaylistLoading = false
             }
         }
     }
@@ -71,12 +78,16 @@ object PlaylistAlbumState {
         ArtistState.selectedArtistId = null
         selectedPlaylistId = null
         isAlbumLoading = true
-        AppState.scope.launch(Dispatchers.IO) {
+        albumLoadJob?.cancel()
+        albumLoadJob = AppState.scope.launch {
             try {
-                albumPageData = GlobalYouTubeRepository.instance.getAlbum(id)?.let(BlockedContent::filterAlbumPage)
+                val result = withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.getAlbum(id)?.let(BlockedContent::filterAlbumPage)
+                }
+                if (selectedAlbumId == id) albumPageData = result
             } catch (_: Exception) {
             } finally {
-                isAlbumLoading = false
+                if (selectedAlbumId == id) isAlbumLoading = false
             }
         }
     }

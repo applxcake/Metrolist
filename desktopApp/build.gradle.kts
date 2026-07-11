@@ -41,7 +41,8 @@ plugins {
 }
 
 group = "com.metrolist"
-version = "14.0.0-a1"
+val appVersion = "14.0.0-a1"
+version = appVersion
 
 
 
@@ -104,6 +105,12 @@ kotlin {
 
                 // Add proto bytecode for compilation
                 implementation(files(layout.buildDirectory.dir("generated/proto-bytecode")))
+            }
+        }
+
+        getByName("jvmTest") {
+            dependencies {
+                implementation(kotlin("test"))
             }
         }
     }
@@ -364,7 +371,8 @@ compose.desktop {
                 }
             targetFormats(*formats)
             packageName = "Metrolist"
-            packageVersion = "14.0.0"
+            // Native packagers require a numeric version, while runtime artifacts retain the prerelease suffix.
+            packageVersion = appVersion.substringBefore('-')
             description = "Metrolist Music Player"
             copyright = "© 2026 Metrolist"
             vendor = "MetrolistGroup"

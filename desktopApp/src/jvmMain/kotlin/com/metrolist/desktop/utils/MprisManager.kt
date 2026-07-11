@@ -12,6 +12,7 @@ import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.freedesktop.dbus.DBusPath
@@ -23,7 +24,11 @@ import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.types.Variant
 
 object MprisManager {
-    private val scope = CoroutineScope(Dispatchers.IO + Job())
+    private val scopeJob = Job()
+    private val scope = CoroutineScope(Dispatchers.IO + scopeJob)
+    private val lifecycleLock = Any()
+    private var lifecycleGeneration = 0L
+    private var shutdown = false
     private var connection: DBusConnection? = null
     private var mediaPlayer: MprisMediaPlayer? = null
     var onQuit: (() -> Unit)? = null
@@ -31,23 +36,71 @@ object MprisManager {
 
     fun initialize() {
         if (!OsUtil.isLinux) return
+        val generation = synchronized(lifecycleLock) {
+            if (shutdown || connection != null) return
+            ++lifecycleGeneration
+        }
 
         scope.launch {
+            var localConnection: DBusConnection? = null
             try {
                 println("[MPRIS] Initializing (V14)...")
-                connection = DBusConnectionBuilder.forSessionBus().build()
-                connection?.requestBusName("org.mpris.MediaPlayer2.metrolist")
-
-                mediaPlayer = MprisMediaPlayer()
-
-                connection?.exportObject("/org/mpris/MediaPlayer2", mediaPlayer)
+                localConnection = DBusConnectionBuilder.forSessionBus().build()
+                localConnection.requestBusName("org.mpris.MediaPlayer2.metrolist")
+                val localPlayer = MprisMediaPlayer()
+                localConnection.exportObject("/org/mpris/MediaPlayer2", localPlayer)
+                val published = synchronized(lifecycleLock) {
+                    if (shutdown || generation != lifecycleGeneration) {
+                        false
+                    } else {
+                        connection = localConnection
+                        mediaPlayer = localPlayer
+                        true
+                    }
+                }
+                if (!published) {
+                    closeConnection(localConnection)
+                    localConnection = null
+                    return@launch
+                }
                 observePlayerState()
                 println("[MPRIS] Initialization complete")
             } catch (e: Throwable) {
+                localConnection?.let { failedConnection ->
+                    synchronized(lifecycleLock) {
+                        if (connection === failedConnection) {
+                            connection = null
+                            mediaPlayer = null
+                        }
+                    }
+                    closeConnection(failedConnection)
+                }
                 println("[MPRIS] Failed to initialize: ${e.message}")
                 e.printStackTrace()
             }
         }
+    }
+
+    fun shutdown() {
+        val connectionToClose = synchronized(lifecycleLock) {
+            if (shutdown) return
+            shutdown = true
+            lifecycleGeneration++
+            connection.also {
+                connection = null
+                mediaPlayer = null
+                onQuit = null
+                onRaise = null
+            }
+        }
+        scope.cancel()
+        connectionToClose?.let(::closeConnection)
+    }
+
+    private fun closeConnection(connection: DBusConnection) {
+        runCatching { connection.unExportObject("/org/mpris/MediaPlayer2") }
+        runCatching { connection.releaseBusName("org.mpris.MediaPlayer2.metrolist") }
+        runCatching { connection.disconnect() }
     }
 
     private fun observePlayerState() {
@@ -77,7 +130,7 @@ object MprisManager {
     }
 
     private fun emitPropertyChange(interfaceName: String, propertyName: String, variantValue: Variant<*>) {
-        val conn = connection ?: return
+        val conn = synchronized(lifecycleLock) { connection } ?: return
         try {
             val changedProps = java.util.HashMap<String, Variant<*>>()
             changedProps[propertyName] = variantValue
@@ -263,6 +316,8 @@ object MprisManager {
             }
         }
         override fun SetPosition(TrackId: DBusPath, Position: Long) {
+            val currentTrackId = getMetadata()["mpris:trackid"]?.value as? DBusPath
+            if (TrackId != currentTrackId) return
             val dur = PlayerState.player.duration.value
             if (dur > 0) {
                 PlayerState.seekTo((Position / 1000).toFloat() / dur.toFloat())

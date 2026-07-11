@@ -18,6 +18,7 @@ import com.metrolist.desktop.state.UiState
  */
 object ComposeTrayManager {
     private var windowState: WindowState? = null
+    private var onQuit: (() -> Unit)? = null
     private var isWindowVisible = mutableStateOf(true)
     
     // Theme colors from Compose
@@ -29,8 +30,12 @@ object ComposeTrayManager {
     private var themeFgColor: Color? = null
     private var themeBorderColor: Color? = null
     
-    fun initialize(mainWindowState: WindowState) {
+    fun initialize(
+        mainWindowState: WindowState,
+        onQuit: () -> Unit,
+    ) {
         windowState = mainWindowState
+        this.onQuit = onQuit
     }
 
     fun setThemeColors(
@@ -142,7 +147,7 @@ object ComposeTrayManager {
                 Divider()
                 
                 Item(label = "Quit Metrolist") {
-                    cleanup()
+                    onQuit?.invoke()
                 }
             }
         ) {
@@ -151,5 +156,6 @@ object ComposeTrayManager {
     
     fun cleanup() {
         windowState = null
+        onQuit = null
     }
 }

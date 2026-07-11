@@ -13,6 +13,10 @@ import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.PreparedStatement
+import java.sql.SQLException
+import java.nio.file.Files
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.StandardCopyOption
 
 data class HistoryEntry(
     val id: Long,
@@ -64,7 +68,30 @@ object HistoryRepository {
 
         if (oldFile.exists() && !newFile.exists()) {
             newDir.mkdirs()
-            oldFile.renameTo(newFile)
+            val tempFile = File(newDir, ".history.db.migrating")
+            Files.deleteIfExists(tempFile.toPath())
+            DriverManager.getConnection("jdbc:sqlite:${oldFile.absolutePath}").use { legacy ->
+                legacy.createStatement().use { statement ->
+                    statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { result ->
+                        check(result.next() && result.getInt(1) == 0) { "Legacy history WAL checkpoint was busy" }
+                    }
+                    val destination = tempFile.absolutePath.replace("'", "''")
+                    statement.execute("VACUUM INTO '$destination'")
+                }
+            }
+            DriverManager.getConnection("jdbc:sqlite:${tempFile.absolutePath}").use { migrated ->
+                check(migrated.createStatement().use { it.executeQuery("PRAGMA integrity_check").use { result -> result.next() && result.getString(1) == "ok" } }) {
+                    "Legacy history database failed integrity check"
+                }
+            }
+            try {
+                Files.move(tempFile.toPath(), newFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tempFile.toPath(), newFile.toPath())
+            }
+            listOf(oldFile, File(oldFile.path + "-wal"), File(oldFile.path + "-shm")).forEach { legacyFile ->
+                check(!legacyFile.exists() || legacyFile.delete()) { "Migrated history database but could not delete ${legacyFile.absolutePath}" }
+            }
         }
 
         if (!newFile.exists()) {
@@ -73,7 +100,7 @@ object HistoryRepository {
         newFile
     }
 
-    private val connection: Connection by lazy {
+    private val connectionDelegate = lazy {
         Class.forName("org.sqlite.JDBC")
         DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").also { conn ->
             conn.createStatement().use { stmt ->
@@ -91,7 +118,11 @@ object HistoryRepository {
                         source TEXT NOT NULL DEFAULT 'LOCAL',
                         remote_feedback_token TEXT,
                         remote_synced INTEGER NOT NULL DEFAULT 0
-                    );
+                    )
+                    """.trimIndent(),
+                )
+                stmt.execute(
+                    """
                     CREATE TABLE IF NOT EXISTS scrobble_queue (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         track TEXT NOT NULL,
@@ -100,36 +131,24 @@ object HistoryRepository {
                         album_artist TEXT,
                         duration INTEGER,
                         timestamp INTEGER NOT NULL
-                    );
+                    )
                     """.trimIndent(),
                 )
-                // Migration: add album/duration columns if they don't exist
-                try {
-                    stmt.execute("ALTER TABLE play_history ADD COLUMN album TEXT")
-                } catch (_: Exception) {
+                val columns = stmt.executeQuery("PRAGMA table_info(play_history)").use { result ->
+                    buildSet { while (result.next()) add(result.getString("name")) }
                 }
-                try {
-                    stmt.execute("ALTER TABLE play_history ADD COLUMN duration INTEGER")
-                } catch (_: Exception) {
-                }
-                try {
-                    stmt.execute("ALTER TABLE play_history ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'")
-                } catch (_: Exception) {
-                }
-                try {
-                    stmt.execute("ALTER TABLE play_history ADD COLUMN remote_feedback_token TEXT")
-                } catch (_: Exception) {
-                }
-                try {
-                    stmt.execute("ALTER TABLE play_history ADD COLUMN remote_synced INTEGER NOT NULL DEFAULT 0")
-                } catch (_: Exception) {
-                }
+                if ("album" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN album TEXT")
+                if ("duration" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN duration INTEGER")
+                if ("source" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'")
+                if ("remote_feedback_token" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN remote_feedback_token TEXT")
+                if ("remote_synced" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN remote_synced INTEGER NOT NULL DEFAULT 0")
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_played_at ON play_history(played_at)")
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_song_id   ON play_history(song_id)")
                 stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_remote_feedback_token ON play_history(remote_feedback_token)")
             }
         }
     }
+    private val connection: Connection by connectionDelegate
 
     private fun visibleHistoryFilter(): SqlFilter {
         val clauses = mutableListOf<String>()
@@ -164,7 +183,7 @@ object HistoryRepository {
         return index
     }
 
-    fun recordPlay(
+    @Synchronized fun recordPlay(
         song: SongItem,
         playedAt: Long = System.currentTimeMillis(),
         source: String = "LOCAL",
@@ -194,11 +213,12 @@ object HistoryRepository {
                     "DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY played_at DESC LIMIT 5000)",
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to record play", e)
         }
     }
 
-    fun getRecentHistory(limit: Int = 50): List<HistoryEntry> =
+    @Synchronized fun getRecentHistory(limit: Int = 50): List<HistoryEntry> =
         try {
             val filter = visibleHistoryFilter()
             connection
@@ -227,11 +247,11 @@ object HistoryRepository {
                         }
                     }
                 }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read recent history", e)
         }
 
-    fun getMostPlayed(
+    @Synchronized fun getMostPlayed(
         limit: Int = 20,
         sinceMs: Long = 0L,
         untilMs: Long = Long.MAX_VALUE,
@@ -271,11 +291,11 @@ object HistoryRepository {
                         }
                     }
                 }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read most-played history", e)
         }
 
-    fun getArtistStats(
+    @Synchronized fun getArtistStats(
         limit: Int = 20,
         sinceMs: Long = 0L,
         untilMs: Long = Long.MAX_VALUE,
@@ -301,11 +321,11 @@ object HistoryRepository {
                 .sortedByDescending { it.value }
                 .take(limit)
                 .map { ArtistStat(it.key, it.value) }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read artist history", e)
         }
 
-    fun getRecentHistorySince(
+    @Synchronized fun getRecentHistorySince(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
         limit: Int = 2000,
@@ -340,8 +360,8 @@ object HistoryRepository {
                         }
                     }
                 }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read history range", e)
         }
 
     suspend fun syncFromYouTubeHistory() {
@@ -356,7 +376,7 @@ object HistoryRepository {
         }
     }
 
-    fun getAlbumStats(
+    @Synchronized fun getAlbumStats(
         limit: Int = 20,
         sinceMs: Long = 0L,
         untilMs: Long = Long.MAX_VALUE,
@@ -392,11 +412,11 @@ object HistoryRepository {
                         }
                     }
                 }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read album history", e)
         }
 
-    fun updateHistoryEntry(
+    @Synchronized fun updateHistoryEntry(
         id: Long,
         title: String,
         artists: String,
@@ -413,11 +433,12 @@ object HistoryRepository {
                     stmt.setLong(4, id)
                     stmt.executeUpdate()
                 }
-        } catch (_: Exception) {
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to update history entry", e)
         }
     }
 
-    fun deleteHistoryEntry(id: Long) {
+    @Synchronized fun deleteHistoryEntry(id: Long) {
         try {
             connection
                 .prepareStatement(
@@ -426,7 +447,8 @@ object HistoryRepository {
                     stmt.setLong(1, id)
                     stmt.executeUpdate()
                 }
-        } catch (_: Exception) {
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to delete history entry", e)
         }
     }
 
@@ -459,7 +481,7 @@ object HistoryRepository {
         )
     }
 
-    private fun hasImportedEntry(
+    @Synchronized private fun hasImportedEntry(
         songId: String,
         feedbackToken: String?,
         playedAt: Long,
@@ -483,12 +505,12 @@ object HistoryRepository {
                     val rs = stmt.executeQuery()
                     rs.next() && rs.getInt(1) > 0
                 }
-        } catch (_: Exception) {
-            false
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to find imported history entry", e)
         }
     }
 
-    private fun updateImportedEntryIfPresent(
+    @Synchronized private fun updateImportedEntryIfPresent(
         feedbackToken: String?,
         playedAt: Long,
         duration: Long?,
@@ -511,20 +533,20 @@ object HistoryRepository {
                     }
                 true
             }
-        } catch (_: Exception) {
-            false
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to update imported history entry", e)
         }
     }
 
-    private fun remoteFeedbackTokenForEntry(id: Long): String? =
+    @Synchronized private fun remoteFeedbackTokenForEntry(id: Long): String? =
         try {
             connection.prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id = ?").use { stmt ->
                 stmt.setLong(1, id)
                 val rs = stmt.executeQuery()
                 if (rs.next()) rs.getString(1) else null
             }
-        } catch (_: Exception) {
-            null
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read remote feedback token", e)
         }
 
     private fun estimatePlayedAtMs(playedText: String, index: Int): Long {
@@ -548,7 +570,7 @@ object HistoryRepository {
         return base - index * 1000L
     }
 
-    fun getScrobblesPerDay(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<String, Int> =
+    @Synchronized fun getScrobblesPerDay(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<String, Int> =
         try {
             val filter = visibleHistoryFilter()
             connection
@@ -571,11 +593,11 @@ object HistoryRepository {
                         }
                     }
                 }
-        } catch (_: Exception) {
-            emptyMap()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read daily scrobbles", e)
         }
 
-    fun getScrobblesPerHour(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<Int, Int> =
+    @Synchronized fun getScrobblesPerHour(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<Int, Int> =
         try {
             val filter = visibleHistoryFilter()
             connection
@@ -598,11 +620,11 @@ object HistoryRepository {
                         }
                     }
                 }
-        } catch (_: Exception) {
-            emptyMap()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read hourly scrobbles", e)
         }
 
-    fun queueScrobble(
+    @Synchronized fun queueScrobble(
         track: String,
         artist: String,
         album: String?,
@@ -623,7 +645,8 @@ object HistoryRepository {
                     stmt.setLong(6, timestamp)
                     stmt.executeUpdate()
                 }
-        } catch (_: Exception) {
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to queue scrobble", e)
         }
     }
 
@@ -637,7 +660,7 @@ object HistoryRepository {
         val timestamp: Long,
     )
 
-    fun getQueuedScrobbles(): List<QueuedScrobble> =
+    @Synchronized fun getQueuedScrobbles(): List<QueuedScrobble> =
         try {
             connection.createStatement().use { stmt ->
                 val rs = stmt.executeQuery("SELECT id, track, artist, album, album_artist, duration, timestamp FROM scrobble_queue")
@@ -657,18 +680,24 @@ object HistoryRepository {
                     }
                 }
             }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to read queued scrobbles", e)
         }
 
-    fun deleteQueuedScrobble(id: Long) {
+    @Synchronized fun deleteQueuedScrobble(id: Long) {
         try {
             connection.prepareStatement("DELETE FROM scrobble_queue WHERE id = ?").use { stmt ->
                 stmt.setLong(1, id)
                 stmt.executeUpdate()
             }
-        } catch (_: Exception) {
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to delete queued scrobble", e)
         }
+    }
+
+    @Synchronized
+    fun close() {
+        if (connectionDelegate.isInitialized() && !connection.isClosed) connection.close()
     }
 
     private const val DAY_MS = 86_400_000L

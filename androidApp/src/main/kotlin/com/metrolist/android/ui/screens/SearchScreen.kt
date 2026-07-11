@@ -139,6 +139,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.SearchPresentation
+import com.metrolist.shared.viewmodels.searchPresentation
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
@@ -152,17 +154,18 @@ fun SearchScreen(
     searchViewModel: SearchViewModel = koinViewModel(),
     playerViewModel: PlayerViewModel = koinViewModel(),
 ) {
-    val query by searchViewModel.query.collectAsState()
-    val searchMode by searchViewModel.searchMode.collectAsState()
-    val isSearching by searchViewModel.isSearching.collectAsState()
-    val isQuerySubmitted by searchViewModel.isQuerySubmitted.collectAsState()
-    val searchSummary by searchViewModel.searchSummary.collectAsState()
-    val filteredResults by searchViewModel.filteredResults.collectAsState()
-    val selectedFilterState by searchViewModel.selectedFilter.collectAsState()
-    val searchHistory by searchViewModel.searchHistory.collectAsState()
-    val recentSearchItems by searchViewModel.recentSearchItems.collectAsState()
-    val hasSearched by searchViewModel.hasSearched.collectAsState()
-    val searchSuggestions by searchViewModel.searchSuggestions.collectAsState()
+    val searchUiState by searchViewModel.uiState.collectAsState()
+    val query = searchUiState.query
+    val searchMode = searchUiState.searchMode
+    val isSearching = searchUiState.isSearching
+    val isQuerySubmitted = searchUiState.isQuerySubmitted
+    val searchSummary = searchUiState.searchSummary
+    val filteredResults = searchUiState.filteredResults
+    val selectedFilterState = searchUiState.selectedFilter
+    val searchHistory = searchUiState.searchHistory
+    val recentSearchItems = searchUiState.recentSearchItems
+    val hasSearched = searchUiState.hasSearched
+    val searchSuggestions = searchUiState.searchSuggestions
 
     val playerUiState by playerViewModel.uiState.collectAsState()
     val currentSong = playerUiState.currentSong
@@ -399,11 +402,7 @@ fun SearchScreen(
             focusRequester = focusRequester,
         )
 
-        val contentState = when {
-            !isQuerySubmitted && query.length >= 2 && searchSuggestions != null -> SearchContentState.SUGGESTIONS
-            !isQuerySubmitted -> SearchContentState.IDLE
-            else -> SearchContentState.RESULTS
-        }
+        val contentState = searchPresentation(query, isQuerySubmitted, searchSuggestions != null)
 
         AnimatedContent(
             targetState = contentState,
@@ -431,7 +430,7 @@ fun SearchScreen(
             label = "Search content transition",
         ) { state ->
             when (state) {
-                SearchContentState.SUGGESTIONS -> {
+                SearchPresentation.SUGGESTIONS -> {
                     searchSuggestions?.let { suggestions ->
                         SearchSuggestionsList(
                             suggestions = suggestions,
@@ -446,7 +445,7 @@ fun SearchScreen(
                     }
                 }
 
-                SearchContentState.IDLE -> {
+                SearchPresentation.IDLE -> {
                     SearchEmptyState(
                         recentSearchItems = recentSearchItems,
                         searchHistory = searchHistory,
@@ -473,7 +472,7 @@ fun SearchScreen(
                     )
                 }
 
-                SearchContentState.RESULTS -> {
+                SearchPresentation.RESULTS -> {
                     SearchResultsList(
                         searchMode = searchMode,
                         onModeToggle = searchViewModel::toggleSearchMode,
@@ -586,12 +585,6 @@ fun SearchScreen(
             },
         )
     }
-}
-
-private enum class SearchContentState {
-    IDLE,
-    SUGGESTIONS,
-    RESULTS,
 }
 
 @Composable

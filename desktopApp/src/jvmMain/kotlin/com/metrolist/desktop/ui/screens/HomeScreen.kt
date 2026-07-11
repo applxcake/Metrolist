@@ -144,7 +144,7 @@ private fun CarouselSection(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 32.dp),
     ) {
-        itemsIndexed(section.items) { innerIndex, item ->
+        itemsIndexed(section.items, key = { innerIndex, item -> "${item::class.simpleName}_${item.id}_$innerIndex" }) { innerIndex, item ->
             YTGridItem(
                 item = item,
                 colorScheme = colorScheme,
@@ -208,7 +208,7 @@ private fun SongsGridSection(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(items) { item ->
+        items(items.mapIndexed { itemIndex, item -> "${item::class.simpleName}_${item.id}_$itemIndex" to item }, key = { it.first }) { (_, item) ->
             Box(Modifier.width(280.dp)) {
                 YTListItem(item, colorScheme) {
                     if (item is SongItem) {

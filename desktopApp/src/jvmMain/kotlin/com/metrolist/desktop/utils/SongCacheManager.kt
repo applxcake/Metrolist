@@ -2,22 +2,24 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
-
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.XdgUtils
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.toInputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,349 +29,208 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import com.metrolist.shared.utils.XdgUtils
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data class CachedSongEntry(
-    val songId: String,
-    val title: String,
-    val artist: String,
-    val filePath: String,
-    val thumbnailPath: String? = null,
-    val fileSize: Long,
-    val cachedAt: Long,
+    val songId: String, val title: String, val artist: String, val filePath: String,
+    val thumbnailPath: String? = null, val fileSize: Long, val cachedAt: Long,
 ) {
-    fun toSongItem(): SongItem =
-        SongItem(
-            id = songId,
-            title = title,
-            artists =
-                listOf(
-                    com.metrolist.shared.model
-                        .ArtistTiny(id = null, name = artist),
-                ),
-            thumbnail =
-                thumbnailPath?.let {
-                    File(it)
-                        .toURI()
-                        .toString()
-                },
-            duration = null,
-            album = null,
-        )
+    fun toSongItem(): SongItem = SongItem(
+        id = songId, title = title,
+        artists = listOf(com.metrolist.shared.model.ArtistTiny(id = null, name = artist)),
+        thumbnail = thumbnailPath?.let { File(it).toURI().toString() }, duration = null, album = null,
+    )
 }
 
 enum class CacheStatus { IDLE, FETCHING_URL, DOWNLOADING, DONE, ERROR }
 
 object SongCacheManager {
-    private val client =
-        HttpClient(CIO) {
-            install(HttpTimeout) {
-                connectTimeoutMillis = 10_000
-                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-                socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-            }
-            expectSuccess = false
-        }
+    private const val DEFAULT_MAX_CACHE_SIZE_MB = 1024L
+    private const val CACHE_INDEX_FILE_NAME = "cache_index_v1.json"
+    private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
+    private const val MAX_THUMBNAIL_BYTES = 16L * 1024 * 1024
+    private val client = HttpClient(CIO) {
+        install(HttpTimeout) { connectTimeoutMillis = 15_000; requestTimeoutMillis = 10 * 60_000; socketTimeoutMillis = 30_000 }
+        expectSuccess = false
+    }
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val jobs = ConcurrentHashMap<String, Job>()
+    private val indexLock = Any()
+    private val json = Json { ignoreUnknownKeys = true }
 
     private val _cachedSongIds = MutableStateFlow<Set<String>>(emptySet())
     val cachedSongIds: StateFlow<Set<String>> = _cachedSongIds.asStateFlow()
-
+    private val _cachedSongs = MutableStateFlow<List<CachedSongEntry>>(emptyList())
+    val cachedSongs: StateFlow<List<CachedSongEntry>> = _cachedSongs.asStateFlow()
+    private val _cacheSizeBytes = MutableStateFlow(0L)
+    val cacheSizeBytes: StateFlow<Long> = _cacheSizeBytes.asStateFlow()
     private val _cacheStatus = MutableStateFlow(CacheStatus.IDLE)
     val cacheStatus: StateFlow<CacheStatus> = _cacheStatus.asStateFlow()
-
     private val _cacheStatusMessage = MutableStateFlow("")
     val cacheStatusMessage: StateFlow<String> = _cacheStatusMessage.asStateFlow()
 
-    private val settingsDir: File by lazy {
-        val dir = File(XdgUtils.getXdgConfigHome(), "metrolist")
-        if (!dir.exists()) dir.mkdirs()
-        dir
+    private val settingsDir by lazy { File(XdgUtils.getXdgConfigHome(), "metrolist").also { check(it.mkdirs() || it.isDirectory) } }
+    private val cacheSettingsFile by lazy { File(settingsDir, "cache.properties") }
+    val cacheDir: File by lazy { File(XdgUtils.getXdgCacheHome(), "metrolist/cache").also { check(it.mkdirs() || it.isDirectory) } }
+    private val indexFile by lazy { File(cacheDir, CACHE_INDEX_FILE_NAME) }
+
+    init { publishIndex(readIndex()) }
+
+    private fun safeFile(path: String): File? = runCatching {
+        val base = cacheDir.canonicalFile.toPath()
+        File(path).canonicalFile.takeIf { it.toPath().startsWith(base) && it.parentFile?.toPath() == base }
+    }.getOrNull()
+
+    private fun cacheFile(name: String): File {
+        val base = cacheDir.canonicalFile
+        return File(base, name).canonicalFile.also { require(it.parentFile == base) }
     }
 
-    private val cacheSettingsFile: File by lazy { File(settingsDir, "cache.properties") }
-
-     val cacheDir: File by lazy {
-         val dir = File(XdgUtils.getXdgCacheHome(), "metrolist/cache")
-         if (!dir.exists()) dir.mkdirs()
-         dir
-     }
-
-    private val json = Json { ignoreUnknownKeys = true }
-
-    private const val DEFAULT_MAX_CACHE_SIZE_MB = 1024L
-    private const val CACHE_INDEX_FILE_NAME = "cache_index_v1.json"
-
-    init {
-        loadCacheIndex()
+    private fun readIndex(): List<CachedSongEntry> = synchronized(indexLock) {
+        if (!indexFile.isFile) emptyList() else runCatching {
+            json.decodeFromString<List<CachedSongEntry>>(indexFile.readText()).filter {
+                DownloadManager.isValidSongId(it.songId) && safeFile(it.filePath) != null && (it.thumbnailPath == null || safeFile(it.thumbnailPath) != null)
+            }
+        }.getOrDefault(emptyList())
     }
 
-    fun getMaxCacheSizeMB(): Long =
-        cacheSettingsFile
-            .takeIf { it.exists() }
-            ?.readText()
-            ?.trim()
-            ?.toLongOrNull()
-            ?: DEFAULT_MAX_CACHE_SIZE_MB
-
-    fun setMaxCacheSizeMB(sizeMB: Long) {
-        cacheSettingsFile.writeText(sizeMB.toString())
-    }
-
-    fun isSongCached(songId: String): Boolean {
-        val entry = getCacheEntry(songId) ?: return false
-        val file = File(entry.filePath)
-        return file.exists() && file.length() >= 1024
-    }
-
-    fun getCachedFilePath(songId: String): String? {
-        if (!isSongCached(songId)) return null
-        return getCacheEntry(songId)?.filePath
-    }
-
-    fun getCachedSongIds(): Set<String> = getCacheIndex().filter { isSongCached(it.songId) }.map { it.songId }.toSet()
-
-    fun getCacheSizeBytes(): Long =
-        getCacheIndex().sumOf { entry ->
-            val audioSize = File(entry.filePath).let { if (it.exists()) it.length() else 0L }
-            val thumbSize = entry.thumbnailPath?.let { File(it) }?.let { if (it.exists()) it.length() else 0L } ?: 0L
-            audioSize + thumbSize
+    private fun publishIndex(entries: List<CachedSongEntry>) {
+        _cachedSongs.value = entries.sortedByDescending { it.cachedAt }
+        _cachedSongIds.value = entries.filter { safeFile(it.filePath)?.let { file -> file.isFile && file.length() >= 1024 } == true }.mapTo(mutableSetOf()) { it.songId }
+        _cacheSizeBytes.value = entries.sumOf { entry ->
+            (safeFile(entry.filePath)?.takeIf { it.exists() }?.length() ?: 0L) +
+                (entry.thumbnailPath?.let(::safeFile)?.takeIf { it.exists() }?.length() ?: 0L)
         }
+    }
 
+    private fun saveAndPublish(entries: List<CachedSongEntry>) = synchronized(indexLock) {
+        val temp = File(indexFile.parentFile, "$CACHE_INDEX_FILE_NAME.${System.nanoTime()}.tmp")
+        try {
+            temp.writeText(json.encodeToString(entries))
+            check(DownloadManager.promoteTempFile(temp, indexFile, 1)) { "Failed to save cache index" }
+            publishIndex(entries)
+        } finally { temp.delete() }
+    }
+
+    private fun mutateIndex(block: (MutableList<CachedSongEntry>) -> Unit) = synchronized(indexLock) {
+        saveAndPublish(_cachedSongs.value.toMutableList().also(block))
+    }
+
+    fun getMaxCacheSizeMB(): Long = cacheSettingsFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() ?: DEFAULT_MAX_CACHE_SIZE_MB
+    fun setMaxCacheSizeMB(sizeMB: Long) { cacheSettingsFile.writeText(sizeMB.toString()) }
+    fun isSongCached(songId: String): Boolean = songId in _cachedSongIds.value
+    fun getCachedFilePath(songId: String): String? = _cachedSongs.value.find { it.songId == songId }?.takeIf { isSongCached(songId) }?.filePath
+    fun getCachedSongIds(): Set<String> = _cachedSongIds.value
+    fun getCacheSizeBytes(): Long = _cacheSizeBytes.value
     fun getCacheSizeMB(): Long = getCacheSizeBytes() / (1024 * 1024)
+    fun getCachedSongs(): List<CachedSongEntry> = _cachedSongs.value.filter { it.songId in _cachedSongIds.value }
 
-    fun getCachedSongs(): List<CachedSongEntry> =
-        getCacheIndex()
-            .filter { isSongCached(it.songId) }
-            .sortedByDescending { it.cachedAt }
+    private fun extension(contentType: String?, image: Boolean) = when (contentType?.substringBefore(';')?.trim()?.lowercase()) {
+        "audio/webm" -> ".webm"; "audio/mpeg", "audio/mp3" -> ".mp3"; "audio/mp4", "audio/x-m4a", "audio/aac", "audio/mp4a-latm" -> ".m4a"
+        "audio/ogg", "audio/opus" -> ".ogg"; "audio/flac" -> ".flac"; "video/mp4" -> ".mp4"
+        "image/png" -> ".png"; "image/webp" -> ".webp"; "image/avif" -> ".avif"; else -> if (image) ".jpg" else ".audio"
+    }
+
+    private suspend fun fetch(url: String, baseName: String, image: Boolean): File? {
+        var temp: File? = null
+        try {
+            val response = client.get(url) { header("User-Agent", "Mozilla/5.0") }
+            if (!response.status.isSuccess()) return null
+            val limit = if (image) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
+            val expected = response.headers["Content-Length"]?.toLongOrNull()
+            if (expected != null && expected > limit) return null
+            if (cacheDir.usableSpace <= (expected ?: 1024L) + 1024 * 1024) return null
+            val destination = cacheFile(baseName + extension(response.headers["Content-Type"], image))
+            temp = cacheFile("$baseName.${System.nanoTime()}.tmp")
+            var total = 0L
+            response.bodyAsChannel().toInputStream().use { input -> temp.outputStream().use { output ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer); if (count < 0) break
+                    total += count
+                    if (total > limit || cacheDir.usableSpace < count + 1024 * 1024L) throw IOException("Download limit or disk space exceeded")
+                    output.write(buffer, 0, count)
+                }
+                output.flush()
+            } }
+            if (!DownloadManager.promoteTempFile(temp, destination, if (image) 256 else 1024)) return null
+            return destination
+        } catch (e: CancellationException) { throw e } finally { temp?.delete() }
+    }
 
     fun cacheSong(song: SongItem) {
-        scope.launch {
-            _cacheStatus.value = CacheStatus.FETCHING_URL
-            _cacheStatusMessage.value = "Fetching stream URL for ${song.title}..."
-
+        if (!DownloadManager.isValidSongId(song.id) || isSongCached(song.id)) return
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            var audio: File? = null
+            var thumbnail: File? = null
             try {
-                val streamUrl = GlobalYouTubeRepository.instance.getStreamUrl(song.id)
-                if (streamUrl == null) {
-                    _cacheStatus.value = CacheStatus.ERROR
-                    _cacheStatusMessage.value = "Failed to get stream URL for ${song.title}"
-                    return@launch
-                }
-
+                _cacheStatus.value = CacheStatus.FETCHING_URL
+                _cacheStatusMessage.value = "Fetching stream URL for ${song.title}..."
+                val url = GlobalYouTubeRepository.instance.getStreamUrl(song.id) ?: throw IOException("Failed to get stream URL")
                 _cacheStatus.value = CacheStatus.DOWNLOADING
                 _cacheStatusMessage.value = "Downloading ${song.title}..."
-
-                val basePath = File(cacheDir, song.id).absolutePath
-
-                val response =
-                    client.get(streamUrl) {
-                        header("User-Agent", "Mozilla/5.0")
-                    }
-
-                if (!response.status.isSuccess()) {
-                    _cacheStatus.value = CacheStatus.ERROR
-                    _cacheStatusMessage.value = "Download failed: HTTP ${response.status.value}"
-                    return@launch
-                }
-                val tempFile = File("$basePath.tmp")
-                var totalBytes = 0L
-                response.bodyAsChannel().toInputStream().use { input ->
-                    tempFile.outputStream().use { output ->
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-                        while (input.read(buffer).also { bytesRead = it } != -1) {
-                            output.write(buffer, 0, bytesRead)
-                            totalBytes += bytesRead
-                        }
-                    }
-                }
-
-                if (tempFile.length() < 1024) {
-                    tempFile.delete()
-                    _cacheStatus.value = CacheStatus.ERROR
-                    _cacheStatusMessage.value = "Downloaded file too small"
-                    return@launch
-                }
-
-                val contentType = response.headers["Content-Type"]
-                val ext = when (contentType?.split(";")?.firstOrNull()?.trim()?.lowercase()) {
-                    "audio/webm" -> ".webm"
-                    "audio/mpeg", "audio/mp3" -> ".mp3"
-                    "audio/mp4", "audio/x-m4a", "audio/aac", "audio/mp4a-latm" -> ".m4a"
-                    "audio/ogg", "audio/opus" -> ".ogg"
-                    "audio/flac" -> ".flac"
-                    "video/mp4" -> ".mp4"
-                    else -> ".audio"
-                }
-
-                val finalFile = File("$basePath$ext")
-                tempFile.renameTo(finalFile)
-
-                var thumbnailPath: String? = null
-                val songThumbnail = song.thumbnail
-                if (!songThumbnail.isNullOrEmpty()) {
+                audio = fetch(url, song.id, false) ?: throw IOException("Audio download failed")
+                thumbnail = song.thumbnail?.takeIf { it.isNotBlank() }?.let {
                     try {
-                        val thumbBase = File(cacheDir, "${song.id}-thumb").absolutePath
-                        val thumbTemp = File("$thumbBase.tmp")
-                        val thumbResponse =
-                            client.get(songThumbnail) {
-                                header("User-Agent", "Mozilla/5.0")
-                            }
-                        if (thumbResponse.status.isSuccess()) {
-                            thumbResponse.bodyAsChannel().toInputStream().use { input ->
-                                thumbTemp.outputStream().use { output ->
-                                    val buffer = ByteArray(8192)
-                                    var bytesRead: Int
-                                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                                        output.write(buffer, 0, bytesRead)
-                                    }
-                                }
-                            }
-                            if (thumbTemp.length() >= 256) {
-                                val thumbContentType = thumbResponse.headers["Content-Type"]
-                                val thumbExt = when (thumbContentType?.split(";")?.firstOrNull()?.trim()?.lowercase()) {
-                                    "image/jpeg" -> ".jpg"
-                                    "image/png" -> ".png"
-                                    "image/webp" -> ".webp"
-                                    "image/avif" -> ".avif"
-                                    else -> ".jpg"
-                                }
-                                val thumbFile = File("$thumbBase$thumbExt")
-                                thumbTemp.renameTo(thumbFile)
-                                thumbnailPath = thumbFile.absolutePath
-                            } else {
-                                thumbTemp.delete()
-                            }
-                        }
+                        fetch(it, "${song.id}-thumb", true)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
+                        null
                     }
                 }
-
-                val entry =
-                    CachedSongEntry(
-                        songId = song.id,
-                        title = song.title,
-                        artist = song.artists.firstOrNull()?.name ?: "Unknown",
-                        filePath = finalFile.absolutePath,
-                        thumbnailPath = thumbnailPath,
-                        fileSize = finalFile.length(),
-                        cachedAt = System.currentTimeMillis(),
-                    )
-                addCacheEntry(entry)
-                evictIfNeeded()
-                _cachedSongIds.value = getCachedSongIds()
-
-                _cacheStatus.value = CacheStatus.DONE
-                _cacheStatusMessage.value = "Cached: ${song.title} (${formatFileSize(finalFile.length())})"
+                synchronized(indexLock) {
+                    if (jobs[song.id] !== coroutineContext[Job]) throw CancellationException("Cache entry removed")
+                    mutateIndex { entries ->
+                        entries.removeAll { it.songId == song.id }
+                        entries.add(CachedSongEntry(song.id, song.title, song.artists.firstOrNull()?.name ?: "Unknown", audio.absolutePath, thumbnail?.absolutePath, audio.length(), System.currentTimeMillis()))
+                    }
+                    evictIfNeeded()
+                    _cacheStatus.value = CacheStatus.DONE
+                    _cacheStatusMessage.value = "Cached: ${song.title} (${formatFileSize(audio.length())})"
+                }
+            } catch (e: CancellationException) {
+                audio?.delete(); thumbnail?.delete(); throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                audio?.delete(); thumbnail?.delete()
                 _cacheStatus.value = CacheStatus.ERROR
                 _cacheStatusMessage.value = "Error: ${e.message}"
-            }
+            } finally { jobs.remove(song.id, coroutineContext[Job]) }
         }
+        if (jobs.putIfAbsent(song.id, job) == null) job.start() else job.cancel()
     }
 
-    fun clearCacheStatus() {
-        _cacheStatus.value = CacheStatus.IDLE
-        _cacheStatusMessage.value = ""
-    }
-
+    fun clearCacheStatus() { _cacheStatus.value = CacheStatus.IDLE; _cacheStatusMessage.value = "" }
     fun removeSongFromCache(songId: String) {
-        val entry = getCacheEntry(songId)
-        if (entry != null) {
-            File(entry.filePath).delete()
-            entry.thumbnailPath?.let { File(it).delete() }
-            removeCacheEntry(songId)
-            _cachedSongIds.value = getCachedSongIds()
+        synchronized(indexLock) {
+            jobs.remove(songId)?.cancel()
+            _cachedSongs.value.find { it.songId == songId }?.let { entry -> safeFile(entry.filePath)?.delete(); entry.thumbnailPath?.let(::safeFile)?.delete() }
+            mutateIndex { it.removeAll { entry -> entry.songId == songId } }
         }
     }
-
     fun clearCache() {
-        val entries = getCacheIndex()
-        for (entry in entries) {
-            File(entry.filePath).delete()
-            entry.thumbnailPath?.let { File(it).delete() }
+        synchronized(indexLock) {
+            jobs.values.forEach { it.cancel() }; jobs.clear()
+            _cachedSongs.value.forEach { entry -> safeFile(entry.filePath)?.delete(); entry.thumbnailPath?.let(::safeFile)?.delete() }
+            saveAndPublish(emptyList())
         }
-        saveCacheIndex(emptyList())
-        _cachedSongIds.value = emptySet()
     }
-
     private fun evictIfNeeded() {
-        val maxSizeBytes = getMaxCacheSizeMB() * 1024 * 1024
-        if (getMaxCacheSizeMB() <= 0L) return
-
-        var currentSize = getCacheSizeBytes()
-        val entries = getCacheIndex().sortedBy { it.cachedAt }.toMutableList()
-
-        while (currentSize > maxSizeBytes && entries.isNotEmpty()) {
+        val maximum = getMaxCacheSizeMB() * 1024 * 1024
+        if (maximum <= 0) return
+        val entries = _cachedSongs.value.sortedBy { it.cachedAt }.toMutableList()
+        while (_cacheSizeBytes.value > maximum && entries.isNotEmpty()) {
             val oldest = entries.removeFirst()
-            val file = File(oldest.filePath)
-            if (file.exists()) {
-                currentSize -= file.length()
-                file.delete()
-            }
-            oldest.thumbnailPath?.let {
-                val thumb = File(it)
-                if (thumb.exists()) {
-                    currentSize -= thumb.length()
-                    thumb.delete()
-                }
-            }
-            removeCacheEntry(oldest.songId)
+            safeFile(oldest.filePath)?.delete(); oldest.thumbnailPath?.let(::safeFile)?.delete()
+            saveAndPublish(entries)
         }
-        _cachedSongIds.value = getCachedSongIds()
     }
-
-    private fun getCacheIndex(): List<CachedSongEntry> {
-        val indexFile = File(cacheDir, CACHE_INDEX_FILE_NAME)
-        if (indexFile.exists()) {
-            return try {
-                val txt = indexFile.readText()
-                json.decodeFromString<List<CachedSongEntry>>(txt)
-            } catch (_: Exception) {
-                emptyList()
-            }
-        }
-
-        return emptyList()
+    fun release() { jobs.values.forEach { it.cancel() }; jobs.clear(); client.close(); scope.cancel() }
+    fun formatFileSize(bytes: Long): String = when {
+        bytes >= 1_048_576 -> "${"%.1f".format(bytes / 1_048_576.0)} MB"
+        bytes >= 1024 -> "${"%.0f".format(bytes / 1024.0)} KB"
+        else -> "$bytes B"
     }
-
-    private fun saveCacheIndex(entries: List<CachedSongEntry>) {
-        val indexFile = File(cacheDir, CACHE_INDEX_FILE_NAME)
-        val tmp = File(cacheDir, "$CACHE_INDEX_FILE_NAME.tmp")
-        tmp.writeText(json.encodeToString(entries))
-        tmp.renameTo(indexFile)
-    }
-
-    private fun getCacheEntry(songId: String): CachedSongEntry? = getCacheIndex().find { it.songId == songId }
-
-    private fun addCacheEntry(entry: CachedSongEntry) {
-        val entries = getCacheIndex().toMutableList()
-        entries.removeAll { it.songId == entry.songId }
-        entries.add(entry)
-        saveCacheIndex(entries)
-    }
-
-    private fun removeCacheEntry(songId: String) {
-        val entries = getCacheIndex().toMutableList()
-        entries.removeAll { it.songId == songId }
-        saveCacheIndex(entries)
-    }
-
-    private fun loadCacheIndex() {
-        _cachedSongIds.value = getCachedSongIds()
-    }
-
-    fun release() {
-        client.close()
-        scope.cancel()
-    }
-
-    fun formatFileSize(bytes: Long): String =
-        when {
-            bytes >= 1_048_576 -> "${"%.1f".format(bytes / 1_048_576.0)} MB"
-            bytes >= 1024 -> "${"%.0f".format(bytes / 1024.0)} KB"
-            else -> "$bytes B"
-        }
 }

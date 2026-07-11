@@ -6,9 +6,19 @@
 package com.metrolist.android.ui.screens.settings
 
 import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
+import com.metrolist.android.utils.AppIcon
+import com.metrolist.android.utils.IconUtils
 import com.metrolist.shared.settings.Settings
 
 enum class DefaultOpenTab(
@@ -36,6 +46,9 @@ fun AppearanceSettingsScreen(
     onNavigateToPlayerStyle: () -> Unit = {},
     onNavigateToStyle: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val selectedAppIcon = AppIcon.fromPreference(Settings.shared.appIcon)
+
     SettingsSubScreen(
         title = stringResource(R.string.appearance_title),
         onNavigateBack = onNavigateBack,
@@ -60,6 +73,39 @@ fun AppearanceSettingsScreen(
                             } else {
                                 null
                             },
+                    ),
+                ),
+        )
+
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.appearance_app_icon),
+            items =
+                listOf(
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.appearance_app_icon),
+                        description =
+                            stringResource(
+                                R.string.appearance_app_icon_description,
+                                stringResource(selectedAppIcon.labelRes),
+                                stringResource(R.string.appearance_app_icon_credit),
+                            ),
+                        options = AppIcon.entries,
+                        selectedOption = selectedAppIcon,
+                        optionToString = { stringResource(it.labelRes) },
+                        optionIcon = { icon ->
+                            Image(
+                                painter = painterResource(icon.previewRes),
+                                contentDescription = null,
+                                modifier =
+                                    Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
+                            )
+                        },
+                        onOptionSelected = { icon ->
+                            Settings.shared.appIcon = icon.name
+                            IconUtils.setIcon(context, icon)
+                        },
                     ),
                 ),
         )

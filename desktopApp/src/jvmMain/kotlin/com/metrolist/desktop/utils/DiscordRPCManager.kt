@@ -76,6 +76,18 @@ object DiscordRPCManager {
         init()
     }
 
+    @Synchronized
+    fun shutdown() {
+        if (!initialized && currentClientId.isEmpty()) return
+        runCatching { if (initialized && presenceVisible) rpc.updatePresence(null) }
+        runCatching { rpc.shutdown() }
+        initialized = false
+        currentClientId = ""
+        presenceVisible = false
+        lastSongId = null
+        lastIsPlaying = null
+    }
+
     fun update(
         song: SongItem?,
         isPlaying: Boolean,

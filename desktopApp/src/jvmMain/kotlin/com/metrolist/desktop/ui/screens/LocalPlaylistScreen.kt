@@ -62,6 +62,7 @@ fun LocalPlaylistScreen(
         "downloaded" -> DownloadedPlaylistScreen(colorScheme)
         "cached" -> CachedPlaylistScreen(colorScheme)
         "uploaded" -> UploadedPlaylistScreen(colorScheme)
+        else -> TopPlaylistScreen(colorScheme)
     }
 }
 
@@ -182,7 +183,8 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
 
 @Composable
 private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
-    val cachedEntries = remember { getSafeCachedSongs() }
+    val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
+    val cachedEntries = remember(cachedSongIds) { getSafeCachedSongs() }
     val songs = cachedEntries.mapNotNull { it.toSafeSongItem() }
 
     val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB().toDouble())

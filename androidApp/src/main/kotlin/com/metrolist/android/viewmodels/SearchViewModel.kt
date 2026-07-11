@@ -8,73 +8,16 @@ package com.metrolist.android.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.model.SearchFilter
-import com.metrolist.shared.model.SearchResultPage
-import com.metrolist.shared.model.SearchSuggestions
-import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.viewmodels.SearchMode
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import com.metrolist.shared.viewmodels.SearchViewModel as SharedSearchViewModel
 
 typealias SearchMode = SearchMode
 
 class SearchViewModel : ViewModel() {
     private val sharedViewModel = SharedSearchViewModel(viewModelScope)
-
-    private val _query = MutableStateFlow("")
-    val query: StateFlow<String> = _query
-
-    private val _searchMode = MutableStateFlow(SearchMode.ONLINE)
-    val searchMode: StateFlow<SearchMode> = _searchMode
-
-    private val _isSearching = MutableStateFlow(false)
-    val isSearching: StateFlow<Boolean> = _isSearching
-
-    private val _isQuerySubmitted = MutableStateFlow(false)
-    val isQuerySubmitted: StateFlow<Boolean> = _isQuerySubmitted
-
-    private val _searchSummary = MutableStateFlow<SearchSummaryPage?>(null)
-    val searchSummary: StateFlow<SearchSummaryPage?> = _searchSummary
-
-    private val _filteredResults = MutableStateFlow<SearchResultPage?>(null)
-    val filteredResults: StateFlow<SearchResultPage?> = _filteredResults
-
-    private val _selectedFilter = MutableStateFlow<SearchFilter?>(null)
-    val selectedFilter: StateFlow<SearchFilter?> = _selectedFilter
-
-    private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
-    val searchHistory: StateFlow<List<String>> = _searchHistory
-
-    private val _recentSearchItems = MutableStateFlow<List<YTItem>>(emptyList())
-    val recentSearchItems: StateFlow<List<YTItem>> = _recentSearchItems
-
-    private val _hasSearched = MutableStateFlow(false)
-    val hasSearched: StateFlow<Boolean> = _hasSearched
-
-    private val _searchSuggestions = MutableStateFlow<SearchSuggestions?>(null)
-    val searchSuggestions: StateFlow<SearchSuggestions?> = _searchSuggestions
-
-    init {
-        viewModelScope.launch {
-            sharedViewModel.uiState.collectLatest { state ->
-                _query.value = state.query
-                _searchMode.value = state.searchMode
-                _isSearching.value = state.isSearching
-                _isQuerySubmitted.value = state.isQuerySubmitted
-                _searchSummary.value = state.searchSummary
-                _filteredResults.value = state.filteredResults
-                _selectedFilter.value = state.selectedFilter
-                _searchHistory.value = state.searchHistory
-                _recentSearchItems.value = state.recentSearchItems
-                _hasSearched.value = state.hasSearched
-                _searchSuggestions.value = state.searchSuggestions
-            }
-        }
-    }
+    val uiState = sharedViewModel.uiState
 
     fun onQueryChange(newQuery: String) {
         sharedViewModel.onQueryChange(newQuery)

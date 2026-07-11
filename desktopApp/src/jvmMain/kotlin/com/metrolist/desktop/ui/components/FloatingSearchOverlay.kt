@@ -25,6 +25,13 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.SearchState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.BrowseState
+import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.viewmodels.SearchPresentation
+import com.metrolist.shared.viewmodels.searchPresentation
 import kotlinx.coroutines.delay
 
 @Composable
@@ -40,6 +47,8 @@ fun FloatingSearchOverlay(
     var isVisible by remember { mutableStateOf(false) }
     
     val items = SearchState.searchHistory
+    val remoteSuggestions = SearchState.searchSuggestions
+    val presentation = searchPresentation(query, false, remoteSuggestions != null)
     
     // Minimal history: show up to 5 items when empty, or matches when typing
     val historyToDisplay = remember(query, items) {
@@ -50,6 +59,13 @@ fun FloatingSearchOverlay(
                 it.contains(query, ignoreCase = true) && it.lowercase() != query.lowercase() 
             }.take(3)
         }
+    }
+    val querySuggestions = remember(query, historyToDisplay, remoteSuggestions) {
+        val history: List<Pair<String, Boolean>> = historyToDisplay.map { it to true }
+        val remote: List<Pair<String, Boolean>> = if (presentation == SearchPresentation.SUGGESTIONS) remoteSuggestions?.queries.orEmpty()
+            .filterNot { suggestion -> history.any { it.first.equals(suggestion, ignoreCase = true) } }
+            .map { it to false } else emptyList()
+        (history + remote).take(8)
     }
 
     // Trigger entrance animation and focus
@@ -115,8 +131,8 @@ fun FloatingSearchOverlay(
                             when (event.key) {
                                 Key.Escape -> { animateDismiss(); true }
                                 Key.DirectionDown -> {
-                                    if (historyToDisplay.isNotEmpty()) {
-                                        selectedIndex = (selectedIndex + 1).coerceAtMost(historyToDisplay.size - 1)
+                                    if (querySuggestions.isNotEmpty()) {
+                                        selectedIndex = (selectedIndex + 1).coerceAtMost(querySuggestions.size - 1)
                                     }
                                     true
                                 }
@@ -125,7 +141,7 @@ fun FloatingSearchOverlay(
                                     true
                                 }
                                 Key.Enter -> {
-                                    val finalQuery = if (selectedIndex in historyToDisplay.indices) historyToDisplay[selectedIndex] else query
+                                    val finalQuery = if (selectedIndex in querySuggestions.indices) querySuggestions[selectedIndex].first else query
                                     if (finalQuery.isNotBlank()) {
                                         SearchState.addSearchQuery(finalQuery)
                                         SearchState.search(finalQuery)
@@ -161,6 +177,7 @@ fun FloatingSearchOverlay(
                                 value = query,
                                 onValueChange = { 
                                     query = it
+                                    SearchState.onQueryChange(it)
                                     selectedIndex = -1 
                                 },
                                 textStyle = MaterialTheme.typography.titleLarge.copy(
@@ -187,14 +204,16 @@ fun FloatingSearchOverlay(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(28.dp)) {
+                            IconButton(onClick = { query = ""; SearchState.onQueryChange("") }, modifier = Modifier.size(28.dp)) {
                                 Icon(MetrolistIcons.Default.Close, "Clear", Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                             }
                         }
                     }
 
                     // Results / History Section
-                    if (historyToDisplay.isNotEmpty()) {
+                    if (querySuggestions.isNotEmpty() ||
+                        presentation == SearchPresentation.SUGGESTIONS && remoteSuggestions?.recommendedItems?.isNotEmpty() == true
+                    ) {
                         HorizontalDivider(
                             modifier = Modifier.fillMaxWidth(),
                             thickness = 1.dp,
@@ -208,7 +227,8 @@ fun FloatingSearchOverlay(
                                 .verticalScroll(rememberScrollState())
                                 .padding(vertical = 6.dp),
                         ) {
-                            historyToDisplay.forEachIndexed { index, entry ->
+                            querySuggestions.forEachIndexed { index, suggestion ->
+                                val (entry, isHistory) = suggestion
                                 val isSelected = index == selectedIndex
                                 val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
                                 
@@ -227,7 +247,7 @@ fun FloatingSearchOverlay(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Default.History, 
+                                        if (isHistory) MetrolistIcons.Default.History else MetrolistIcons.Default.Search,
                                         null,
                                         Modifier.size(18.dp),
                                         tint = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -240,16 +260,30 @@ fun FloatingSearchOverlay(
                                         modifier = Modifier.weight(1f),
                                         maxLines = 1,
                                     )
-                                    IconButton(
-                                        onClick = { SearchState.removeSearchQuery(entry) },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.Default.Close, 
-                                            "Remove",
-                                            Modifier.size(14.dp),
-                                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                        )
+                                    if (isHistory) {
+                                        IconButton(
+                                            onClick = { SearchState.removeSearchQuery(entry) },
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Icon(
+                                                MetrolistIcons.Default.Close,
+                                                "Remove",
+                                                Modifier.size(14.dp),
+                                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (presentation == SearchPresentation.SUGGESTIONS) remoteSuggestions?.recommendedItems.orEmpty().forEach { item ->
+                                Box(Modifier.padding(horizontal = 12.dp)) {
+                                    YTListItem(item, colorScheme) {
+                                        when (item) {
+                                            is SongItem -> PlayerState.playTrack(item, listOf(item))
+                                            is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
+                                            is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
+                                            else -> Unit // YTListItem handles artists, albums, and playlists.
+                                        }
                                     }
                                 }
                             }

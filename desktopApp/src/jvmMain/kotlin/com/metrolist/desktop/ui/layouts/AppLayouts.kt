@@ -82,6 +82,27 @@ data class LayoutState(
     val onSidebarWidthChange: (Float) -> Unit,
 )
 
+private var searchText by mutableStateOf("")
+private var isSearchFocused by mutableStateOf(false)
+private var selectedNavIndex by mutableIntStateOf(LayoutUtils.getDefaultNavIndex())
+private var isSidebarVisible by mutableStateOf(Settings.shared.desktopSidebarVisible)
+private var sidebarWidth by mutableFloatStateOf(Settings.shared.desktopSidebarWidth)
+private var showAccountPanel by mutableStateOf(false)
+
+private fun updateSidebarWidth(width: Float) {
+    sidebarWidth = width
+}
+
+private fun toggleSidebarVisibility() {
+    isSidebarVisible = !isSidebarVisible
+    Settings.shared.desktopSidebarVisible = isSidebarVisible
+}
+
+fun persistDesktopLayoutState() {
+    Settings.shared.desktopSidebarVisible = isSidebarVisible
+    Settings.shared.desktopSidebarWidth = sidebarWidth
+}
+
 @Composable
 fun WindowScope.ExpressLayout(
     onClose: () -> Unit,
@@ -90,17 +111,6 @@ fun WindowScope.ExpressLayout(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
-
-    var searchText by remember { mutableStateOf("") }
-    var isSearchFocused by remember { mutableStateOf(false) }
-    var selectedNavIndex by remember {
-        mutableIntStateOf(
-            LayoutUtils.getDefaultNavIndex(),
-        )
-    }
-    var isSidebarVisible by remember { mutableStateOf(true) }
-    var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
-    var showAccountPanel by remember { mutableStateOf(false) }
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, selectedNavIndex)
@@ -129,7 +139,7 @@ fun WindowScope.ExpressLayout(
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
             sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = { sidebarWidth = it },
+            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     StandardLayoutWithSidebar(
@@ -142,7 +152,7 @@ fun WindowScope.ExpressLayout(
         currentTitle = currentTitle,
         isSidebarVisible = isSidebarVisible,
         onToggleSidebar = {
-            isSidebarVisible = !isSidebarVisible
+            toggleSidebarVisibility()
             if (!isSidebarVisible) LibraryState.isEditingSidebar = false
             focusManager.clearFocus()
         },
@@ -187,13 +197,6 @@ private fun WindowScope.SidebarPriorityLayout(
 ) {
     val focusManager = LocalFocusManager.current
 
-    var searchText by remember { mutableStateOf("") }
-    var isSearchFocused by remember { mutableStateOf(false) }
-    var selectedNavIndex by remember { mutableIntStateOf(LayoutUtils.getDefaultNavIndex()) }
-    var isSidebarVisible by remember { mutableStateOf(true) }
-    var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
-    var showAccountPanel by remember { mutableStateOf(false) }
-
     // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, selectedNavIndex)
@@ -222,7 +225,7 @@ private fun WindowScope.SidebarPriorityLayout(
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
             sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = { sidebarWidth = it },
+            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     Column(Modifier.fillMaxSize()) {
@@ -257,7 +260,7 @@ private fun WindowScope.SidebarPriorityLayout(
                             // Drag handle on right edge of sidebar
                             SidebarDragHandle(
                                 sidebarWidth = sidebarWidth,
-                                onWidthChange = { sidebarWidth = it },
+                                onWidthChange = ::updateSidebarWidth,
                                 colorScheme = MaterialTheme.colorScheme,
                             )
                         }
@@ -287,7 +290,7 @@ private fun WindowScope.SidebarPriorityLayout(
                     onMaximize = onMaximize,
                     isSidebarExpanded = isSidebarVisible,
                     onToggleSidebar = {
-                        isSidebarVisible = !isSidebarVisible
+                        toggleSidebarVisibility()
                         if (!isSidebarVisible) LibraryState.isEditingSidebar = false
                         focusManager.clearFocus()
                     },
@@ -361,13 +364,6 @@ private fun WindowScope.TopBarPlayerLayout(
     val focusManager = LocalFocusManager.current
 
     // Shared state
-    var searchText by remember { mutableStateOf("") }
-    var isSearchFocused by remember { mutableStateOf(false) }
-    var selectedNavIndex by remember { mutableIntStateOf(LayoutUtils.getDefaultNavIndex()) }
-    var isSidebarVisible by remember { mutableStateOf(true) }
-    var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
-    var showAccountPanel by remember { mutableStateOf(false) }
-
     // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
@@ -395,7 +391,7 @@ private fun WindowScope.TopBarPlayerLayout(
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
             sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = { sidebarWidth = it },
+            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     Column(Modifier.fillMaxSize()) {
@@ -451,7 +447,7 @@ private fun WindowScope.TopBarPlayerLayout(
                             }
                             SidebarDragHandle(
                                 sidebarWidth = sidebarWidth,
-                                onWidthChange = { sidebarWidth = it },
+                                onWidthChange = ::updateSidebarWidth,
                                 colorScheme = MaterialTheme.colorScheme,
                             )
                         }
@@ -521,17 +517,6 @@ private fun WindowScope.SidebarSearchLayout(
     val focusManager = LocalFocusManager.current
 
     // Shared state using utilities
-    var searchText by remember { mutableStateOf("") }
-    var isSearchFocused by remember { mutableStateOf(false) }
-    var selectedNavIndex by remember {
-        mutableIntStateOf(
-            LayoutUtils.getDefaultNavIndex(),
-        )
-    }
-    var isSidebarVisible by remember { mutableStateOf(true) }
-    var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
-    var showAccountPanel by remember { mutableStateOf(false) }
-
     // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, selectedNavIndex)
@@ -560,7 +545,7 @@ private fun WindowScope.SidebarSearchLayout(
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
             sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = { sidebarWidth = it },
+            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     Column(Modifier.fillMaxSize()) {
@@ -576,7 +561,7 @@ private fun WindowScope.SidebarSearchLayout(
             onMaximize = onMaximize,
             isSidebarExpanded = isSidebarVisible,
             onToggleSidebar = {
-                isSidebarVisible = !isSidebarVisible
+                toggleSidebarVisibility()
                 if (!isSidebarVisible) LibraryState.isEditingSidebar = false
                 focusManager.clearFocus()
             },
@@ -711,12 +696,6 @@ private fun ColumnScope.SidebarSearchLayoutContent(
 private fun rememberLayoutState(): LayoutState {
     val focusManager = LocalFocusManager.current
 
-    var searchText by remember { mutableStateOf("") }
-    var isSearchFocused by remember { mutableStateOf(false) }
-    var selectedNavIndex by remember { mutableIntStateOf(LayoutUtils.getDefaultNavIndex()) }
-    var showAccountPanel by remember { mutableStateOf(false) }
-    var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
-
     return LayoutState(
         searchText = searchText,
         onSearchChange = { searchText = it },
@@ -738,7 +717,7 @@ private fun rememberLayoutState(): LayoutState {
         onShowAccountPanel = { showAccountPanel = true },
         onDismissAccountPanel = { showAccountPanel = false },
         sidebarWidth = sidebarWidth,
-        onSidebarWidthChange = { sidebarWidth = it },
+        onSidebarWidthChange = ::updateSidebarWidth,
     )
 }
 

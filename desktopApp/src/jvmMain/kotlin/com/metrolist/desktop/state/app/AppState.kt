@@ -6,9 +6,13 @@
 package com.metrolist.desktop.state
 
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.desktop.utils.DiscordRPCManager
+import com.metrolist.desktop.utils.HistoryRepository
+import com.metrolist.desktop.utils.MprisManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -74,5 +78,13 @@ object AppState {
         try {
             Desktop.getDesktop().browse(URI("https://github.com/MetrolistGroup/Metrolist/releases/latest"))
         } catch (_: Exception) { }
+    }
+
+    suspend fun release() {
+        SearchState.close()
+        scope.coroutineContext[Job]?.cancelAndJoin()
+        MprisManager.shutdown()
+        DiscordRPCManager.shutdown()
+        HistoryRepository.close()
     }
 }

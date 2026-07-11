@@ -340,7 +340,7 @@ private fun LibraryMixContent(
                         EmptySearchItem(searchQuery, colorScheme)
                     }
                 } else {
-                    items(filteredItems) { item ->
+                    items(filteredItems.withStableKeys(), key = { it.first }) { (_, item) ->
                         YTListItem(item, colorScheme) {
                             if (item is SongItem) PlayerState.playTrack(item)
                         }
@@ -378,7 +378,7 @@ private fun LibraryMixContent(
                         EmptySearchItem(searchQuery, colorScheme)
                     }
                 } else {
-                    items(filteredItems) { item ->
+                    items(filteredItems.withStableKeys(), key = { it.first }) { (_, item) ->
                         YTGridItem(item, colorScheme, Modifier.fillMaxWidth()) {
                             if (item is SongItem) PlayerState.playTrack(item)
                         }
@@ -425,7 +425,7 @@ private fun LibraryPlaylistsContent(
                 }
             }
 
-            items(filteredPlaylists) { playlist ->
+            items(filteredPlaylists.withStableKeys(), key = { it.first }) { (_, playlist) ->
                 YTListItem(playlist, colorScheme) {
                     PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                 }
@@ -445,7 +445,7 @@ private fun LibraryPlaylistsContent(
                 }
             }
 
-            items(filteredPlaylists) { playlist ->
+            items(filteredPlaylists.withStableKeys(), key = { it.first }) { (_, playlist) ->
                 YTGridItem(playlist, colorScheme, Modifier.fillMaxWidth()) {
                     PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                 }
@@ -489,7 +489,7 @@ private fun LibrarySongsContent(
             contentPadding = PaddingValues(bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(filteredSongs) { song ->
+            items(filteredSongs.withStableKeys(), key = { it.first }) { (_, song) ->
                 YTListItem(song, colorScheme) { PlayerState.playTrack(song) }
             }
         }
@@ -501,7 +501,7 @@ private fun LibrarySongsContent(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(filteredSongs) { song ->
+            items(filteredSongs.withStableKeys(), key = { it.first }) { (_, song) ->
                 YTGridItem(song, colorScheme, Modifier.fillMaxWidth()) { PlayerState.playTrack(song) }
             }
         }
@@ -531,7 +531,7 @@ private fun LibraryArtistsContent(
             contentPadding = PaddingValues(bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(filteredArtists) { artist ->
+            items(filteredArtists.withStableKeys(), key = { it.first }) { (_, artist) ->
                 YTListItem(artist, colorScheme) {
                     ArtistState.fetchArtistData(artist.id)
                 }
@@ -545,7 +545,7 @@ private fun LibraryArtistsContent(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(filteredArtists) { artist ->
+            items(filteredArtists.withStableKeys(), key = { it.first }) { (_, artist) ->
                 YTGridItem(artist, colorScheme, Modifier.fillMaxWidth()) {
                     ArtistState.fetchArtistData(artist.id)
                 }
@@ -580,7 +580,7 @@ private fun LibraryAlbumsContent(
             contentPadding = PaddingValues(bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(filteredAlbums) { album ->
+            items(filteredAlbums.withStableKeys(), key = { it.first }) { (_, album) ->
                 AlbumListItem(
                     album = album,
                     isLiked = AlbumLikeState.isAlbumLiked(album.id),
@@ -600,7 +600,7 @@ private fun LibraryAlbumsContent(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(filteredAlbums) { album ->
+            items(filteredAlbums.withStableKeys(), key = { it.first }) { (_, album) ->
                 AlbumGridItem(
                     album = album,
                     isLiked = AlbumLikeState.isAlbumLiked(album.id),
@@ -1116,5 +1116,14 @@ private fun EmptySearchItem(
             style = MaterialTheme.typography.bodyLarge,
             color = colorScheme.onSurfaceVariant,
         )
+    }
+}
+private fun <T : YTItem> List<T>.withStableKeys(): List<Pair<String, T>> {
+    val occurrences = mutableMapOf<String, Int>()
+    return map { item ->
+        val identity = "${item::class.simpleName}_${item.id}"
+        val occurrence = occurrences.getOrDefault(identity, 0)
+        occurrences[identity] = occurrence + 1
+        "${identity}_$occurrence" to item
     }
 }

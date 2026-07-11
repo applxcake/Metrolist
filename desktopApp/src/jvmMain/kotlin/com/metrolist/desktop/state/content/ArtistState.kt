@@ -31,6 +31,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 object ArtistState {
+    private var artistLoadJob: Job? = null
+    private var artistSectionLoadJob: Job? = null
+    private var artistPhotosLoadJob: Job? = null
     // Custom banner storage and management
     private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
 
@@ -111,20 +114,26 @@ object ArtistState {
         artistSectionTitle = sectionTitle
         artistSectionItems = emptyList()
         isArtistSectionLoading = true
-        AppState.scope.launch {
+        val requestKey = Triple(sectionTitle, browseId, params)
+        artistSectionLoadJob?.cancel()
+        artistSectionLoadJob = AppState.scope.launch {
             try {
-                artistSectionItems = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     BlockedContent.filterItems(GlobalYouTubeRepository.instance.getBrowseItems(browseId, params))
                 }
+                if (requestKey == Triple(artistSectionTitle, browseId, params)) artistSectionItems = result
             } finally {
-                isArtistSectionLoading = false
+                if (requestKey == Triple(artistSectionTitle, browseId, params)) isArtistSectionLoading = false
             }
         }
     }
 
     fun clearArtistSection() {
+        artistSectionLoadJob?.cancel()
+        artistSectionLoadJob = null
         artistSectionTitle = null
         artistSectionItems = emptyList()
+        isArtistSectionLoading = false
     }
 
     private fun applyBlockedContentFilter() {
@@ -145,9 +154,12 @@ object ArtistState {
         recentlySelectedPhotoUrl = null
         autoCycleJob?.cancel()
         checkmarkHideJob?.cancel()
-        AppState.scope.launch {
+        artistLoadJob?.cancel()
+        artistPhotosLoadJob?.cancel()
+        artistLoadJob = AppState.scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getArtist(id) }
+                if (selectedArtistId != id) return@launch
                 artistData = BlockedContent.filterItemSections(result.sections)
                 artistSectionBrowseIds = result.sectionBrowseIds
                 val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
@@ -158,7 +170,7 @@ object ArtistState {
                 }
             } catch (_: Exception) {
             } finally {
-                isArtistLoading = false
+                if (selectedArtistId == id) isArtistLoading = false
             }
         }
     }
@@ -168,7 +180,8 @@ object ArtistState {
         artistId: String? = null,
     ) {
         isArtistPhotosLoading = true
-        AppState.scope.launch(Dispatchers.IO) {
+        artistPhotosLoadJob?.cancel()
+        artistPhotosLoadJob = AppState.scope.launch(Dispatchers.IO) {
             try {
                 val photos = mutableListOf<ArtistPhoto>()
 
@@ -179,6 +192,7 @@ object ArtistState {
                 }
 
                 withContext(Dispatchers.Main) {
+                    if (artistId != null && selectedArtistId != artistId) return@withContext
                     artistPhotos = photos
                     // Restore saved manual selection or auto-select first Last.fm photo when banner source is LASTFM
                     if (artistBannerSource == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
@@ -226,7 +240,9 @@ object ArtistState {
                 }
             } catch (_: Exception) {
             } finally {
-                isArtistPhotosLoading = false
+                withContext(Dispatchers.Main) {
+                    if (artistId == null || selectedArtistId == artistId) isArtistPhotosLoading = false
+                }
             }
         }
     }

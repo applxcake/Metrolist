@@ -283,10 +283,7 @@ fun WindowScope.CustomTitleBar(
                                             null,
                                             modifier = Modifier.size(16.dp).clickable {
                                                 onSearchChange("")
-                                                SearchState.searchSummaryPage = null
-                                                SearchState.searchResultPage = null
-                                                SearchState.selectedSearchFilter = null
-                                                SearchState.currentSearchQuery = ""
+                                                SearchState.reset()
                                             },
                                             tint = colorScheme.onSurfaceVariant,
                                         )

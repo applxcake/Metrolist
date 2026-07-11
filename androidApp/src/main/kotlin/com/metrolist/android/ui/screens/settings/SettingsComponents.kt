@@ -509,6 +509,7 @@ private fun IntegerChooserDialog(
  * @param description Optional description text
  * @param options List of options to choose from
  * @param selectedOption Currently selected option
+ * @param optionIcon Optional leading content for each option
  * @param enabled Whether the item is interactive
  * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
  * @param onOptionSelected Callback when an option is selected
@@ -520,6 +521,7 @@ fun <T> ListChooserSettingsItem(
     options: List<T>,
     selectedOption: T,
     optionToString: @Composable (T) -> String = { it.toString() },
+    optionIcon: (@Composable (T) -> Unit)? = null,
     enabled: Boolean = true,
     isBeta: Boolean = false,
     onOptionSelected: (T) -> Unit,
@@ -532,6 +534,7 @@ fun <T> ListChooserSettingsItem(
             options = options,
             selectedOption = selectedOption,
             optionToString = optionToString,
+            optionIcon = optionIcon,
             onDismiss = { showDialog = false },
             onOptionSelected = { option ->
                 onOptionSelected(option)
@@ -563,6 +566,7 @@ fun <T> ListChooserDialog(
     options: List<T>,
     selectedOption: T,
     optionToString: @Composable (T) -> String,
+    optionIcon: (@Composable (T) -> Unit)? = null,
     onDismiss: () -> Unit,
     onOptionSelected: (T) -> Unit,
 ) {
@@ -596,6 +600,10 @@ fun <T> ListChooserDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         ) {
+                            if (optionIcon != null) {
+                                optionIcon(option)
+                                Spacer(modifier = Modifier.width(12.dp))
+                            }
                             RadioButton(
                                 selected = option == selectedOption,
                                 onClick = null,

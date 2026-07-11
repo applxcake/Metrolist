@@ -13,6 +13,10 @@ import com.sun.jna.platform.win32.WinCrypt
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
 import java.util.Properties
 import java.util.prefs.Preferences
 
@@ -20,6 +24,7 @@ private const val APP_DIR_NAME = "metrolist"
 private const val SETTINGS_FILE_NAME = "settings.properties"
 private const val SECRETS_FILE_NAME = "secrets.properties"
 private const val WINDOWS_SECRET_ENTROPY = "MetrolistDesktopSecretsV1"
+private const val LEGACY_PREFERENCES_MIGRATED = "desktopLegacyPreferencesMigrated"
 
 private val secretKeys =
     setOf(
@@ -38,21 +43,23 @@ private val secretKeys =
     )
 
 internal actual fun defaultKmpSettings(): KmpSettings {
-    val configDir = File(XdgUtils.getXdgConfigHome(), APP_DIR_NAME).apply { mkdirs() }
-    val stateDir = File(XdgUtils.getXdgStateHome(), APP_DIR_NAME).apply { mkdirs() }
+    val configDir = File(XdgUtils.getXdgConfigHome(), APP_DIR_NAME).apply { mkdirs(); restrictToOwner(this, true) }
+    val stateDir = File(XdgUtils.getXdgStateHome(), APP_DIR_NAME).apply { mkdirs(); restrictToOwner(this, true) }
 
     val settingsFile = File(configDir, SETTINGS_FILE_NAME)
     val secretsFile = File(stateDir, SECRETS_FILE_NAME)
 
     ensureFileExists(settingsFile)
-    ensureFileExists(secretsFile)
 
     val publicProperties = loadProperties(settingsFile)
     val secretStore =
         when {
             OsUtil.isWindows -> WindowsEncryptedSecretStore(secretsFile)
-            OsUtil.isLinux -> LinuxSecretServiceStore(secretsFile)
-            else -> PropertiesSecretStore(secretsFile)
+            OsUtil.isLinux -> runCatching { LinuxSecretServiceStore(secretsFile) }
+                .getOrElse { UnavailableSecretStore(secretsFile, it) }
+            OsUtil.isMac -> runCatching { MacOsKeychainSecretStore(secretsFile) }
+                .getOrElse { UnavailableSecretStore(secretsFile, it) }
+            else -> error("No secure desktop secret store is available on this platform")
         }
 
     migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
@@ -69,24 +76,26 @@ private class DesktopFileSettings(
     private val publicProperties: Properties,
     private val secretStore: SecretStore,
 ) : KmpSettings {
+    @get:Synchronized
     override val keys: Set<String>
         get() = (publicProperties.stringPropertyNames() + secretStore.keys()).toSet()
 
+    @get:Synchronized
     override val size: Int
         get() = keys.size
 
-    override fun clear() {
+    @Synchronized override fun clear() {
         publicProperties.clear()
         secretStore.clear()
         flushPublic()
     }
 
-    override fun remove(key: String) {
+    @Synchronized override fun remove(key: String) {
         targetProperties(key).remove(key)
         flush(key)
     }
 
-    override fun hasKey(key: String): Boolean = targetProperties(key).containsKey(key)
+    @Synchronized override fun hasKey(key: String): Boolean = targetProperties(key).containsKey(key)
 
     override fun putInt(key: String, value: Int) = putString(key, value.toString())
 
@@ -100,14 +109,14 @@ private class DesktopFileSettings(
 
     override fun getLongOrNull(key: String): Long? = getStringOrNull(key)?.toLongOrNull()
 
-    override fun putString(key: String, value: String) {
+    @Synchronized override fun putString(key: String, value: String) {
         targetProperties(key)[key] = value
         flush(key)
     }
 
     override fun getString(key: String, defaultValue: String): String = getStringOrNull(key) ?: defaultValue
 
-    override fun getStringOrNull(key: String): String? = targetProperties(key)[key]
+    @Synchronized override fun getStringOrNull(key: String): String? = targetProperties(key)[key]
 
     override fun putFloat(key: String, value: Float) = putString(key, value.toString())
 
@@ -136,7 +145,7 @@ private class DesktopFileSettings(
     }
 
     private fun flushPublic() {
-        settingsFile.outputStream().use { publicProperties.store(it, "Metrolist desktop settings") }
+        atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
     }
 
     private fun targetProperties(key: String): MutableMap<String, String> =
@@ -152,6 +161,7 @@ private fun migrateLegacyPreferences(
     secretStore: SecretStore,
     settingsFile: File,
 ) {
+    if (publicProperties.getProperty(LEGACY_PREFERENCES_MIGRATED).toBoolean()) return
     val legacyPrefs = Preferences.userRoot()
     val legacyKeys =
         listOf(
@@ -175,7 +185,7 @@ private fun migrateLegacyPreferences(
             "enableHapticFeedback",
         )
 
-    var migrated = false
+    var migratedSecret = false
     for (key in legacyKeys) {
         val alreadyPresent = if (key in secretKeys) secretStore.hasKey(key) else publicProperties.containsKey(key)
         if (alreadyPresent) continue
@@ -184,17 +194,16 @@ private fun migrateLegacyPreferences(
         if (!legacyValue.isNullOrEmpty()) {
             if (key in secretKeys) {
                 secretStore.put(key, legacyValue)
+                migratedSecret = true
             } else {
                 publicProperties.setProperty(key, legacyValue)
             }
-            migrated = true
         }
     }
 
-    if (migrated) {
-        settingsFile.outputStream().use { publicProperties.store(it, "Metrolist desktop settings") }
-        secretStore.flush()
-    }
+    publicProperties.setProperty(LEGACY_PREFERENCES_MIGRATED, true.toString())
+    atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
+    if (migratedSecret) secretStore.flush()
 }
 
 private interface SecretStore {
@@ -208,57 +217,40 @@ private interface SecretStore {
     fun asMutableMap(): MutableMap<String, String>
 }
 
-private class PropertiesSecretStore(
-    private val file: File,
+private class UnavailableSecretStore(
+    legacyFile: File,
+    cause: Throwable,
 ) : SecretStore {
-    private val properties = loadProperties(file)
+    private val properties = loadProperties(legacyFile)
+
+    init {
+        System.err.println("Metrolist secure credential storage is unavailable; secret changes will not persist: ${cause.message}")
+    }
 
     override fun get(key: String): String? = properties.getProperty(key)
-
-    override fun put(key: String, value: String) {
-        properties.setProperty(key, value)
-    }
-
-    override fun remove(key: String) {
-        properties.remove(key)
-    }
-
+    override fun put(key: String, value: String) { properties.setProperty(key, value) }
+    override fun remove(key: String) { properties.remove(key) }
     override fun hasKey(key: String): Boolean = properties.containsKey(key)
-
-    override fun clear() {
-        properties.clear()
-    }
-
+    override fun clear() { properties.clear() }
     override fun keys(): Set<String> = properties.stringPropertyNames()
-
-    override fun flush() {
-        file.outputStream().use { properties.store(it, "Metrolist desktop secrets") }
-    }
-
+    override fun flush() = Unit
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
 }
 
 private class LinuxSecretServiceStore(
-    private val fallbackFile: File,
+    legacyFile: File,
 ) : SecretStore {
     private val properties = Properties()
-    private val secretToolPath: String? by lazy {
-        runCatching {
-            val process = ProcessBuilder("sh", "-lc", "command -v secret-tool || true")
-                .redirectErrorStream(true)
-                .start()
-            val output = process.inputStream.bufferedReader().readText().trim()
-            process.waitFor()
-            output.ifBlank { null }
-        }.getOrNull()
-    }
+    private val secretToolPath = findExecutable("secret-tool")
+        ?: error("Secret Service is unavailable: install secret-tool; refusing to store secrets in plaintext")
 
     init {
-        val loaded = loadFromSecretService()
-        if (!loaded) {
-            if (fallbackFile.exists() && fallbackFile.length() > 0L) {
-                runCatching { fallbackFile.inputStream().use { properties.load(it) } }
-            }
+        loadFromSecretService()
+        if (legacyFile.exists() && legacyFile.length() > 0L) {
+            val legacy = loadProperties(legacyFile)
+            legacy.forEach { key, value -> if (!properties.containsKey(key)) properties[key] = value }
+            flush()
+            check(legacyFile.delete()) { "Migrated secrets but could not delete legacy plaintext file ${legacyFile.absolutePath}" }
         }
     }
 
@@ -286,36 +278,37 @@ private class LinuxSecretServiceStore(
             output.toByteArray().decodeToString()
         }
 
-        val stored = storeToSecretService(payload)
-        if (!stored) {
-            fallbackFile.outputStream().use { properties.store(it, "Metrolist desktop secrets") }
-        } else if (fallbackFile.exists()) {
-            fallbackFile.delete()
-        }
+        check(storeToSecretService(payload)) { "Failed to store secrets in Secret Service" }
     }
 
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
 
-    private fun loadFromSecretService(): Boolean {
-        val tool = secretToolPath ?: return false
-        val text = runCatching {
+    private fun loadFromSecretService() {
+        val tool = secretToolPath
+        val text = try {
             val process = ProcessBuilder(tool, "lookup", "service", "com.metrolist.desktop", "schema", "metrolist-settings", "account", "desktop-secrets")
-                .redirectErrorStream(true)
                 .start()
             val output = process.inputStream.bufferedReader().readText()
-            process.waitFor()
-            if (process.exitValue() == 0) output else null
-        }.getOrNull() ?: return false
+            val error = process.errorStream.bufferedReader().readText()
+            when (val exit = process.waitFor()) {
+                0 -> output
+                1 -> if (error.isBlank()) return else throw IllegalStateException("Secret Service lookup failed: ${error.trim()}")
+                else -> throw IllegalStateException("Secret Service lookup failed ($exit): ${error.trim()}")
+            }
+        } catch (e: IllegalStateException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException("Secret Service lookup failed", e)
+        }
 
-        return runCatching {
+        runCatching {
             properties.clear()
             text.byteInputStream().use { properties.load(it) }
-            true
-        }.getOrDefault(false)
+        }.getOrElse { throw IllegalStateException("Secret Service returned invalid Metrolist secrets", it) }
     }
 
     private fun storeToSecretService(payload: String): Boolean {
-        val tool = secretToolPath ?: return false
+        val tool = secretToolPath
         return runCatching {
             val process = ProcessBuilder(tool, "store", "--label=Metrolist Desktop Secrets", "service", "com.metrolist.desktop", "schema", "metrolist-settings", "account", "desktop-secrets")
                 .redirectErrorStream(true)
@@ -327,6 +320,46 @@ private class LinuxSecretServiceStore(
             process.waitFor()
             process.exitValue() == 0
         }.getOrDefault(false)
+    }
+}
+
+private class MacOsKeychainSecretStore(legacyFile: File) : SecretStore {
+    private val properties = Properties()
+
+    init {
+        val loaded = runSecurity("find-generic-password", "-a", "desktop-secrets", "-s", "com.metrolist.desktop", "-w", allowMissing = true)
+        if (loaded != null) loaded.byteInputStream().use { properties.load(it) }
+        if (legacyFile.exists() && legacyFile.length() > 0L) {
+            val legacy = loadProperties(legacyFile)
+            legacy.forEach { key, value -> if (!properties.containsKey(key)) properties[key] = value }
+            flush()
+            check(legacyFile.delete()) { "Migrated secrets but could not delete legacy plaintext file ${legacyFile.absolutePath}" }
+        }
+    }
+
+    override fun get(key: String): String? = properties.getProperty(key)
+    override fun put(key: String, value: String) { properties.setProperty(key, value) }
+    override fun remove(key: String) { properties.remove(key) }
+    override fun hasKey(key: String): Boolean = properties.containsKey(key)
+    override fun clear() { properties.clear() }
+    override fun keys(): Set<String> = properties.stringPropertyNames()
+    override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
+    override fun flush() {
+        val payload = ByteArrayOutputStream().use { output ->
+            properties.store(output, "Metrolist desktop secrets")
+            output.toString(StandardCharsets.UTF_8)
+        }
+        runSecurity("add-generic-password", "-U", "-a", "desktop-secrets", "-s", "com.metrolist.desktop", "-w", payload)
+    }
+
+    private fun runSecurity(vararg args: String, allowMissing: Boolean = false): String? {
+        val process = ProcessBuilder(listOf("security") + args).start()
+        val output = process.inputStream.bufferedReader().readText()
+        val error = process.errorStream.bufferedReader().readText()
+        val exit = process.waitFor()
+        if (exit == 0) return output.trimEnd()
+        if (allowMissing && exit == 44) return null
+        throw IllegalStateException("macOS Keychain command failed ($exit): ${error.trim()}")
     }
 }
 
@@ -367,7 +400,7 @@ private class WindowsEncryptedSecretStore(
             properties.store(output, "Metrolist desktop secrets")
             output.toByteArray()
         }
-        file.writeBytes(encrypt(payload))
+        atomicWrite(file, encrypt(payload))
     }
 
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
@@ -440,4 +473,44 @@ private fun ensureFileExists(file: File) {
     if (!file.exists()) {
         file.createNewFile()
     }
+    restrictToOwner(file, false)
+}
+
+private fun atomicStore(file: File, properties: Properties, comment: String) {
+    val bytes = ByteArrayOutputStream().use { output -> properties.store(output, comment); output.toByteArray() }
+    atomicWrite(file, bytes)
+}
+
+private fun atomicWrite(file: File, bytes: ByteArray) {
+    file.parentFile?.mkdirs()
+    val temp = Files.createTempFile(file.parentFile.toPath(), ".${file.name}.", ".tmp")
+    try {
+        restrictToOwner(temp.toFile(), false)
+        Files.newOutputStream(temp).use { it.write(bytes) }
+        try {
+            Files.move(temp, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temp, file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        restrictToOwner(file, false)
+    } finally {
+        Files.deleteIfExists(temp)
+    }
+}
+
+private fun restrictToOwner(file: File, directory: Boolean) {
+    if (Files.getFileStore(file.toPath()).supportsFileAttributeView("posix")) {
+        val permissions = if (directory) {
+            setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
+        } else {
+            setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+        }
+        Files.setPosixFilePermissions(file.toPath(), permissions)
+    }
+}
+
+private fun findExecutable(name: String): String? {
+    val process = ProcessBuilder("sh", "-c", "command -v -- \"$name\"").start()
+    val output = process.inputStream.bufferedReader().readText().trim()
+    return if (process.waitFor() == 0) output.ifBlank { null } else null
 }

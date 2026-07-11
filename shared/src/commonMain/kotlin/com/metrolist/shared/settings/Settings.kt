@@ -9,6 +9,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
+import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
@@ -56,7 +57,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var useGoogleSans by preference(false)
     var animatedGradient by preference(true)
     var enableHighRefreshRate by preference(EnableHighRefreshRateKey.name, false)
-    var enableDynamicIcon by preference(false)
+    var appIcon by preference(AppIconKey.name, "ORIGINAL")
     var enableHapticFeedback by preference(true)
 
     // --- Player UI & Design ---
@@ -290,6 +291,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var windowY by preference(100)
     var savedWidth by preference(1200)
     var savedHeight by preference(800)
+    var desktopSidebarVisible by preference(true)
+    var desktopSidebarWidth by preference(240f)
     var sidebarNavItems by preference(
         listOf(
             NavItem("home", "Home"),

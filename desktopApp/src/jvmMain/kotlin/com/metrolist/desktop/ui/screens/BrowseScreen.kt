@@ -104,7 +104,7 @@ private fun BrowseCarouselSection(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 32.dp),
     ) {
-        itemsIndexed(section.items) { _, item ->
+        itemsIndexed(section.items, key = { itemIndex, item -> "${item::class.simpleName}_${item.id}_$itemIndex" }) { _, item ->
             YTGridItem(
                 item = item,
                 colorScheme = colorScheme,
@@ -155,7 +155,7 @@ private fun BrowseListSection(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(items) { item ->
+        items(items.withDuplicateSafeKeys(), key = { it.first }) { (_, item) ->
             Box(Modifier.width(280.dp)) {
                 YTListItem(item, colorScheme) {
                     openBrowseItem(item, songs)
@@ -166,6 +166,9 @@ private fun BrowseListSection(
 
     Spacer(Modifier.height(24.dp))
 }
+
+private fun List<YTItem>.withDuplicateSafeKeys(): List<Pair<String, YTItem>> =
+    mapIndexed { index, item -> "${item::class.simpleName}_${item.id}_$index" to item }
 
 private fun openBrowseItem(
     item: YTItem,

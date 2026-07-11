@@ -95,6 +95,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,8 +133,12 @@ fun PersistentPlayerDrawer(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val drawerWidth = 380.dp
-    val drawerOpen = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val drawerWidth = if (windowWidth < 700.dp) 240.dp else if (windowWidth < 900.dp) 280.dp else 380.dp
+    val drawerOpen =
+        UiState.showPersistentPlayerDrawer &&
+            PlayerState.currentTrack != null &&
+            (windowWidth >= 900.dp || !UiState.showLyricsDrawer)
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -194,7 +200,8 @@ fun LyricsDrawer(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val drawerWidth = 420.dp
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val drawerWidth = if (windowWidth < 700.dp) 260.dp else if (windowWidth < 900.dp) 300.dp else 420.dp
     val drawerOpen = UiState.showLyricsDrawer && PlayerState.currentTrack != null
 
     AnimatedVisibility(

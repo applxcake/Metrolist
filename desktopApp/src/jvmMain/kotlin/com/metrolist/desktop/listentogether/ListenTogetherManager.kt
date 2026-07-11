@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,6 +76,7 @@ class ListenTogetherManager(
         private const val LATENCY_WINDOW_SIZE = 10
         private const val MAX_LATENCY_MS = 500L
         private const val JITTER_FACTOR = 1.5 // Add 50% extra for jitter
+        private const val BUFFER_TIMEOUT_MS = 15_000L
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -89,6 +91,9 @@ class ListenTogetherManager(
     private var eventCollectorJob: Job? = null
     private var heartbeatJob: Job? = null
     private var playerObserverJob: Job? = null
+    private var bufferTimeoutJob: Job? = null
+    private var initialized = false
+    private var closed = false
 
     private var lastSyncedVolume: Float? = null
 
@@ -219,6 +224,8 @@ class ListenTogetherManager(
      * Initialize event collection. Should be called once at app start.
      */
     fun initialize() {
+        if (initialized || closed) return
+        initialized = true
         println("[$TAG] Initializing ListenTogetherManager")
         eventCollectorJob?.cancel()
         eventCollectorJob =
@@ -424,6 +431,8 @@ class ListenTogetherManager(
             is ListenTogetherEvent.BufferComplete -> {
                 println("[$TAG] BufferComplete for track: ${event.trackId}")
                 if (!isHost.value && bufferingTrackId == event.trackId) {
+                    bufferTimeoutJob?.cancel()
+                    bufferTimeoutJob = null
                     bufferCompleteReceivedForTrack = event.trackId
                     applyPendingSyncIfReady()
                 }
@@ -452,6 +461,7 @@ class ListenTogetherManager(
             is ListenTogetherEvent.Reconnected -> {
                 println("[$TAG] Reconnected to room: ${event.roomCode}, isHost: ${event.isHost}")
                 if (event.isHost) {
+                    startHeartbeat()
                     lastSyncedIsPlaying = PlayerState.isPlaying
                     lastSyncedTrackId = PlayerState.currentTrack?.id
 
@@ -503,12 +513,10 @@ class ListenTogetherManager(
 
             is ListenTogetherEvent.HostChanged -> {
                 println("[$TAG] Host changed: new host is ${event.newHostName}")
-                val wasHost = isHost.value
-                val nowIsHost = event.newHostId == userId.value
 
-                if (wasHost && !nowIsHost) {
+                if (event.wasHost && !event.isHost) {
                     stopHeartbeat()
-                } else if (!wasHost && nowIsHost) {
+                } else if (!event.wasHost && event.isHost) {
                     startHeartbeat()
                     PlayerState.currentTrack?.let { track ->
                         sendTrackChangeInternal(track)
@@ -824,7 +832,7 @@ class ListenTogetherManager(
         val generation = ++currentTrackGeneration
         isSyncing = true
 
-        scope.launch {
+        activeSyncJob = scope.launch {
             if (currentTrackGeneration != generation) return@launch
 
             val song = currentTrack.toSongItem()
@@ -840,7 +848,11 @@ class ListenTogetherManager(
                 }
 
                 // Then play the current track
-                PlayerState.playTrackInternalSuspend(song, queueSongs)
+                val loaded = PlayerState.playTrackInternalSuspend(song, queueSongs)
+                if (!loaded || currentTrackGeneration != generation) {
+                    recoverFromBufferFailure(currentTrack.id)
+                    return@launch
+                }
 
                 if (bypassBuffer) {
                     delay(500)
@@ -856,6 +868,8 @@ class ListenTogetherManager(
                     pendingSyncState = null
                     bufferingTrackId = null
                     bufferCompleteReceivedForTrack = null
+                    bufferTimeoutJob?.cancel()
+                    bufferTimeoutJob = null
                 } else {
                     PlayerState.player.pause()
                     pendingSyncState =
@@ -867,6 +881,7 @@ class ListenTogetherManager(
                         )
                     applyPendingSyncIfReady()
                     client.sendBufferReady(currentTrack.id)
+                    startBufferTimeout(currentTrack.id)
                 }
             } catch (e: Exception) {
                 println("[$TAG] Error applying playback state: ${e.message}")
@@ -898,7 +913,11 @@ class ListenTogetherManager(
                     if (currentTrackGeneration != generation) return@withContext
 
                     try {
-                        PlayerState.playTrackInternalSuspend(song)
+                        val loaded = PlayerState.playTrackInternalSuspend(song)
+                        if (!loaded || currentTrackGeneration != generation) {
+                            recoverFromBufferFailure(track.id)
+                            return@withContext
+                        }
                         PlayerState.player.pause()
 
                         pendingSyncState =
@@ -910,6 +929,7 @@ class ListenTogetherManager(
                             )
                         applyPendingSyncIfReady()
                         client.sendBufferReady(track.id)
+                        startBufferTimeout(track.id)
 
                         delay(100)
                         isSyncing = false
@@ -962,6 +982,31 @@ class ListenTogetherManager(
         bufferingTrackId = null
         pendingSyncState = null
         bufferCompleteReceivedForTrack = null
+        bufferTimeoutJob?.cancel()
+        bufferTimeoutJob = null
+    }
+
+    private fun startBufferTimeout(trackId: String) {
+        bufferTimeoutJob?.cancel()
+        bufferTimeoutJob =
+            scope.launch {
+                delay(BUFFER_TIMEOUT_MS)
+                if (bufferingTrackId == trackId) {
+                    println("[$TAG] Buffering timed out for track: $trackId; requesting recovery sync")
+                    recoverFromBufferFailure(trackId)
+                }
+            }
+    }
+
+    private fun recoverFromBufferFailure(trackId: String) {
+        if (bufferingTrackId != trackId) return
+        bufferingTrackId = null
+        pendingSyncState = null
+        bufferCompleteReceivedForTrack = null
+        bufferTimeoutJob?.cancel()
+        bufferTimeoutJob = null
+        isSyncing = false
+        if (isInRoom.value && !isHost.value) client.requestSync()
     }
 
     private fun applyHostVolumeIfNeeded(volume: Float?) {
@@ -975,6 +1020,11 @@ class ListenTogetherManager(
         lastSyncedIsPlaying = null
         lastSyncedTrackId = null
         bufferingTrackId = null
+        pendingSyncState = null
+        activeSyncJob?.cancel()
+        activeSyncJob = null
+        bufferTimeoutJob?.cancel()
+        bufferTimeoutJob = null
         isSyncing = false
         bufferCompleteReceivedForTrack = null
         lastRole = RoomRole.NONE
@@ -1073,6 +1123,18 @@ class ListenTogetherManager(
     ) = client.rejectSuggestion(suggestionId, reason)
 
     fun forceReconnect() = client.forceReconnect()
+
+    fun close() {
+        if (closed) return
+        closed = true
+        cleanup()
+        eventCollectorJob?.cancel()
+        eventCollectorJob = null
+        playerObserverJob?.cancel()
+        playerObserverJob = null
+        client.close()
+        scope.cancel()
+    }
 
     fun getPersistedRoomCode(): String? = client.getPersistedRoomCode()
 

@@ -14,8 +14,11 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.android.di.appModule
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
+import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.createAppImageLoader
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
@@ -51,6 +54,8 @@ class App : Application(), SingletonImageLoader.Factory {
             modules(coreModule, sharedModule, appModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
+
+        IconUtils.setIcon(this, AppIcon.fromPreference(Settings.shared.appIcon))
 
         get<CoroutineScope>().launch {
             get<StreamResolver>().prewarm()

@@ -32,7 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -50,10 +50,22 @@ object PlayerState {
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRetryCount = mutableMapOf<String, Int>()
     private const val MAX_STREAM_RETRIES = 2
+    @Volatile
+    private var playbackTransitionGeneration = 0L
+    private var playbackTransitionJob: Job? = null
 
-    fun release() {
-        scope.cancel()
+    suspend fun release() {
+        ListenTogetherState.listenTogetherManager.close()
+        playbackTransitionJob?.cancel()
+        scope.coroutineContext[Job]?.cancelAndJoin()
     }
+
+    private fun beginPlaybackTransition(): Long {
+        return ++playbackTransitionGeneration
+    }
+
+    private fun isCurrentPlaybackTransition(generation: Long): Boolean =
+        generation == playbackTransitionGeneration
 
     val player = MusicPlayer()
     val queue = MusicQueue()
@@ -159,10 +171,11 @@ object PlayerState {
                         )
                     }
 
+                    val generation = playbackTransitionGeneration
                     val freshResource = fetchPlaybackResource(track)
-                    if (freshResource != null) {
+                    if (freshResource != null && isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
                         player.play(track, freshResource)
-                    } else {
+                    } else if (isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
                         showPlayerError = true
                         playerErrorMessage = "Failed to resolve stream after expiry"
                     }
@@ -652,7 +665,8 @@ object PlayerState {
         track: SongItem,
         list: List<SongItem>? = null,
     ) {
-        scope.launch {
+        val generation = beginPlaybackTransition()
+        playbackTransitionJob = scope.launch {
             val playableTrack: SongItem
             // Set up queue if list is provided (like Android app)
             if (!list.isNullOrEmpty()) {
@@ -675,6 +689,7 @@ object PlayerState {
 
             val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
             val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
+            if (!isCurrentPlaybackTransition(generation)) return@launch
             if (localPath != null) {
                 player.play(playableTrack, localPath)
                 println("[PlayerState] Started playing local file: ${playableTrack.title}")
@@ -683,7 +698,7 @@ object PlayerState {
                 println("[PlayerState] Started playing cached file: ${playableTrack.title}")
             } else {
                 val resource = fetchPlaybackResource(playableTrack, showError = true)
-                if (resource != null) {
+                if (resource != null && isCurrentPlaybackTransition(generation)) {
                     player.play(playableTrack, resource)
                     println("[PlayerState] Started playing: ${playableTrack.title}")
 
@@ -703,48 +718,49 @@ object PlayerState {
     internal suspend fun playTrackInternalSuspend(
         track: SongItem,
         list: List<SongItem>? = null,
-    ) {
-        withContext(Dispatchers.IO) {
-            val playableTrack: SongItem
-            // Set up queue if list is provided (like Android app)
-            if (!list.isNullOrEmpty()) {
-                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
-                withContext(Dispatchers.Main) {
+    ): Boolean {
+        val generation = withContext(Dispatchers.Main) { beginPlaybackTransition() }
+        return withContext(Dispatchers.IO) {
+            val playableTrack = withContext(Dispatchers.Main) {
+                if (!isCurrentPlaybackTransition(generation)) return@withContext null
+                // Set up queue if list is provided (like Android app)
+                if (!list.isNullOrEmpty()) {
+                    val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                     replaceQueue(list, startIndex)
                     println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
-                }
-                playableTrack = queue.currentItem()
-                    ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
-                    ?: return@withContext
-            } else if (list == null) {
-                if (isSongBlocked(track)) return@withContext
-                // Playing a single song - set up a queue with just that song
-                withContext(Dispatchers.Main) {
+                    queue.currentItem()
+                        ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
+                } else if (list == null) {
+                    if (isSongBlocked(track)) return@withContext null
+                    // Playing a single song - set up a queue with just that song
                     replaceQueue(listOf(track), 0)
                     println("[PlayerState] Set up single-song queue for: ${track.title} (suspend)")
+                    queue.currentItem()?.takeIf { !isSongBlocked(it) }
+                } else {
+                    track.takeIf { !isSongBlocked(it) }
                 }
-                playableTrack = queue.currentItem()?.takeIf { !isSongBlocked(it) } ?: return@withContext
-            } else {
-                if (isSongBlocked(track)) return@withContext
-                playableTrack = track
-            }
+            } ?: return@withContext false
 
             val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
             val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
+            if (!isCurrentPlaybackTransition(generation)) return@withContext false
             if (localPath != null) {
                 withContext(Dispatchers.Main) {
+                    if (!isCurrentPlaybackTransition(generation)) return@withContext
                     player.play(playableTrack, localPath)
                     println("[PlayerState] Started playing local file: ${playableTrack.title} (suspend)")
                 }
             } else if (cachedPath != null) {
                 withContext(Dispatchers.Main) {
+                    if (!isCurrentPlaybackTransition(generation)) return@withContext
                     player.play(playableTrack, cachedPath)
                     println("[PlayerState] Started playing cached file: ${playableTrack.title} (suspend)")
                 }
             } else {
                 val resource = fetchPlaybackResource(playableTrack, showError = true)
-                if (resource != null) {
+                if (resource != null && isCurrentPlaybackTransition(generation)) {
                     withContext(Dispatchers.Main) {
+                        if (!isCurrentPlaybackTransition(generation)) return@withContext
                         player.play(playableTrack, resource)
                         println("[PlayerState] Started playing: ${playableTrack.title} (suspend)")
 
@@ -752,15 +768,16 @@ object PlayerState {
                             SongCacheManager.cacheSong(playableTrack)
                         }
                     }
-                }
+                } else return@withContext false
             }
 
             // Wait for the player to actually report the track as current
             var waited = 0L
-            while (currentTrack?.id != playableTrack.id && waited < 5000L) {
+            while (isCurrentPlaybackTransition(generation) && currentTrack?.id != playableTrack.id && waited < 5000L) {
                 delay(50)
                 waited += 50
             }
+            isCurrentPlaybackTransition(generation) && currentTrack?.id == playableTrack.id
         }
     }
 
@@ -781,14 +798,15 @@ object PlayerState {
             crossfadeOutTriggered = false
             player.setVolume((volume * 100).toInt())
         }
-        scope.launch {
+        val generation = beginPlaybackTransition()
+        playbackTransitionJob = scope.launch {
             crossfadeOutTriggered = false // reset for incoming track
 
             // Handle repeat one mode: replay current song when it ends naturally
             val track = currentTrack
             if (repeatMode == RepeatMode.ONE && fromEOF && track != null) {
                 val resource = fetchPlaybackResource(track)
-                if (resource != null) {
+                if (resource != null && isCurrentPlaybackTransition(generation)) {
                     if (crossfadeEnabled) player.setVolume(0)
                     player.play(track, resource)
                     if (crossfadeEnabled) triggerCrossfadeIn()
@@ -799,7 +817,7 @@ object PlayerState {
             val next = queue.getNext()
             if (next != null) {
                 val resource = fetchPlaybackResource(next)
-                if (resource != null) {
+                if (resource != null && isCurrentPlaybackTransition(generation)) {
                     if (crossfadeEnabled && fromEOF) player.setVolume(0)
                     player.play(next, resource)
                     if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
@@ -809,7 +827,7 @@ object PlayerState {
                 val first = queue.currentItem()
                 if (first != null) {
                     val resource = fetchPlaybackResource(first)
-                    if (resource != null) {
+                    if (resource != null && isCurrentPlaybackTransition(generation)) {
                         if (crossfadeEnabled && fromEOF) player.setVolume(0)
                         player.play(first, resource)
                         if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
@@ -913,7 +931,8 @@ object PlayerState {
         crossfadeInJob?.cancel()
         crossfadeOutTriggered = false
         player.setVolume((volume * 100).toInt())
-        scope.launch {
+        val generation = beginPlaybackTransition()
+        playbackTransitionJob = scope.launch {
             val currentPos = player.currentPosition.value
             if (currentPos > 3000) {
                 player.seekTo(0)
@@ -921,7 +940,7 @@ object PlayerState {
                 val prev = queue.getPrevious()
                 if (prev != null) {
                     val resource = fetchPlaybackResource(prev)
-                    if (resource != null) {
+                    if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(prev, resource)
                     }
                 } else {
@@ -1071,24 +1090,26 @@ object PlayerState {
         // Guests in Listen Together cannot start radio
         if (isListenTogetherGuest()) return
 
-        scope.launch {
+        val generation = beginPlaybackTransition()
+        playbackTransitionJob = scope.launch {
             val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
-            if (radioSongs.isNotEmpty()) {
+            if (radioSongs.isNotEmpty() && isCurrentPlaybackTransition(generation)) {
                 replaceQueue(radioSongs, 0)
                 val resource = fetchPlaybackResource(radioSongs[0])
-                if (resource != null) player.play(radioSongs[0], resource)
+                if (resource != null && isCurrentPlaybackTransition(generation)) player.play(radioSongs[0], resource)
             }
         }
     }
 
     fun playFromId(videoId: String) {
-        scope.launch {
+        val generation = beginPlaybackTransition()
+        playbackTransitionJob = scope.launch {
             try {
                 val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
-                if (songs.isNotEmpty()) {
+                if (songs.isNotEmpty() && isCurrentPlaybackTransition(generation)) {
                     replaceQueue(songs, 0)
                     val resource = fetchPlaybackResource(songs[0])
-                    if (resource != null) player.play(songs[0], resource)
+                    if (resource != null && isCurrentPlaybackTransition(generation)) player.play(songs[0], resource)
                 }
             } catch (_: Exception) {
             }

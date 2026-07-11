@@ -14,11 +14,14 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object BrowseState {
+    private var browseLoadJob: Job? = null
+    private var activeBrowseRequest: Triple<String, String?, String?>? = null
     var selectedBrowseId by mutableStateOf<String?>(null)
     var selectedBrowseParams by mutableStateOf<String?>(null)
     var selectedBrowseTitle by mutableStateOf<String?>(null)
@@ -55,7 +58,10 @@ object BrowseState {
             NavigationState.navigateTo(browseId = browseId, browseParams = params, browseTitle = title)
         }
 
-        AppState.scope.launch {
+        val requestKey = Triple(browseId, params, title)
+        activeBrowseRequest = requestKey
+        browseLoadJob?.cancel()
+        browseLoadJob = AppState.scope.launch {
             try {
                 val pageData = withContext(Dispatchers.IO) {
                     val result = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
@@ -68,17 +74,21 @@ object BrowseState {
                     }
                     result.copy(sections = allSections, continuation = null)
                 }
-                browsePageData = pageData.withoutBlockedContent()
-                selectedBrowseTitle = browsePageData.title ?: title
+                if (activeBrowseRequest == requestKey) {
+                    browsePageData = pageData.withoutBlockedContent()
+                    selectedBrowseTitle = browsePageData.title ?: title
+                }
             } catch (e: Exception) {
                 YtLogger.e("BrowseState", "fetchBrowseData failed for $browseId: ${e.message}", e)
             } finally {
-                isBrowseLoading = false
+                if (activeBrowseRequest == requestKey) isBrowseLoading = false
             }
         }
     }
 
     fun clear() {
+        browseLoadJob?.cancel()
+        activeBrowseRequest = null
         selectedBrowseId = null
         selectedBrowseParams = null
         selectedBrowseTitle = null

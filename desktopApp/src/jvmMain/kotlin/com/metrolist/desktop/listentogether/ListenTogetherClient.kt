@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +125,8 @@ sealed class ListenTogetherEvent {
     data class HostChanged(
         val newHostId: String,
         val newHostName: String,
+        val wasHost: Boolean,
+        val isHost: Boolean,
     ) : ListenTogetherEvent()
 
     data class Kicked(
@@ -245,6 +248,8 @@ class ListenTogetherClient {
     private var webSocketSession: DefaultClientWebSocketSession? = null
     private var pingJob: Job? = null
     private var reconnectAttempts = 0
+    @Volatile
+    private var closed = false
 
     private var sessionToken: String? = null
     private var storedUsername: String? = null
@@ -299,6 +304,7 @@ class ListenTogetherClient {
     }
 
     fun connect() {
+        if (closed) return
         if (_connectionState.value == ConnectionState.CONNECTED ||
             _connectionState.value == ConnectionState.CONNECTING
         ) {
@@ -320,7 +326,11 @@ class ListenTogetherClient {
                 _connectionState.value = ConnectionState.CONNECTED
                 reconnectAttempts = 0
                 startPingJob()
-                executePendingAction()
+                if (pendingAction != null) {
+                    executePendingAction()
+                } else {
+                    sessionToken?.let { sendMessage(MessageTypes.RECONNECT, ReconnectPayload(it)) }
+                }
 
                 try {
                     for (frame in session.incoming) {
@@ -351,15 +361,15 @@ class ListenTogetherClient {
                     val closeCode = reason?.code?.toInt() ?: 1000
                     val closeMessage = reason?.message ?: ""
                     log(LogLevel.INFO, "Connection closed", "Code: $closeCode, Reason: $closeMessage")
-                    handleDisconnect()
+                    handleDisconnect(session)
                 } catch (e: Exception) {
                     val reason = runCatching { session.closeReason.await() }.getOrNull()
                     if (reason != null) {
                         log(LogLevel.INFO, "Connection closed", "Code: ${reason.code}, Reason: ${reason.message}")
-                        handleDisconnect()
+                        handleDisconnect(session)
                     } else {
                         log(LogLevel.ERROR, "Connection failure", e.message)
-                        handleConnectionFailure(e)
+                        if (webSocketSession === session) handleConnectionFailure(e)
                     }
                 } finally {
                     if (webSocketSession === session) {
@@ -462,7 +472,8 @@ class ListenTogetherClient {
             }
     }
 
-    private fun handleDisconnect() {
+    private fun handleDisconnect(session: DefaultClientWebSocketSession) {
+        if (webSocketSession !== session) return
         pingJob?.cancel()
         pingJob = null
 
@@ -646,6 +657,7 @@ class ListenTogetherClient {
 
                 MessageTypes.HOST_CHANGED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? HostChangedPayload ?: return
+                    val previousRole = _role.value
                     _roomState.value = _roomState.value?.let { state ->
                         state.copy(
                             hostId = payload.newHostId,
@@ -665,6 +677,8 @@ class ListenTogetherClient {
                             ListenTogetherEvent.HostChanged(
                                 payload.newHostId,
                                 payload.newHostName,
+                                previousRole == RoomRole.HOST,
+                                _role.value == RoomRole.HOST,
                             ),
                         )
                     }
@@ -1032,8 +1046,30 @@ class ListenTogetherClient {
     fun isUserBlocked(username: String): Boolean = _blockedUsernames.value.contains(username)
 
     fun forceReconnect() {
-        disconnect()
-        connect()
+        if (closed) return
+        log(LogLevel.INFO, "Restarting connection transport")
+        pingJob?.cancel()
+        pingJob = null
+        val session = webSocketSession
+        webSocketSession = null
+        _connectionState.value = ConnectionState.DISCONNECTED
+        scope.launch {
+            runCatching { session?.close(CloseReason(CloseReason.Codes.NORMAL, "Transport restart")) }
+            connect()
+        }
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        pingJob?.cancel()
+        pingJob = null
+        val session = webSocketSession
+        webSocketSession = null
+        runCatching { session?.cancel() }
+        client.close()
+        scope.cancel()
+        _connectionState.value = ConnectionState.DISCONNECTED
     }
 
     fun getPersistedRoomCode(): String? = storedRoomCode

@@ -174,8 +174,7 @@ object LayoutUtils {
         PlaylistAlbumState.selectedAlbumId = null
         PlaylistAlbumState.selectedAlbumIdSetter = null
         BrowseState.clear()
-        SearchState.searchSummaryPage = null
-        SearchState.searchResultPage = null
+        SearchState.reset()
         clearSearch()
         clearFocus()
         mainTabIndex?.let { NavigationState.navigateTo(mainTabIndex = it) }

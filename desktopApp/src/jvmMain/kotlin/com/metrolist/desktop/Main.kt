@@ -67,6 +67,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.AuthCallbacks
+import com.metrolist.desktop.state.AppState
 
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.input.DesktopShortcutLayer
@@ -75,6 +76,7 @@ import com.metrolist.desktop.ui.layouts.ComfortableLayout
 import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
+import com.metrolist.desktop.ui.layouts.persistDesktopLayoutState
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
@@ -96,7 +98,10 @@ import java.awt.event.WindowEvent
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
 @Composable
@@ -252,59 +257,89 @@ fun WindowScope.App(
     }
 }
 
-private fun saveWindowState(state: WindowState) {
-    Settings.shared.windowPlacement = state.placement.name
+private fun saveWindowState(
+    state: WindowState,
+    placementBeforeFullscreen: WindowPlacement? = null,
+) {
+    val placement =
+        if (state.placement == WindowPlacement.Fullscreen) {
+            placementBeforeFullscreen ?: WindowPlacement.Maximized
+        } else {
+            state.placement
+        }
+    Settings.shared.windowPlacement = placement.name
 
-    if (state.position is WindowPosition.Absolute) {
+    if (state.placement == WindowPlacement.Floating && state.position is WindowPosition.Absolute) {
         Settings.shared.windowX = state.position.x.value.toInt()
         Settings.shared.windowY = state.position.y.value.toInt()
+        Settings.shared.savedWidth = state.size.width.value.toInt()
+        Settings.shared.savedHeight = state.size.height.value.toInt()
     }
-
-    Settings.shared.savedWidth = state.size.width.value.toInt()
-    Settings.shared.savedHeight = state.size.height.value.toInt()
 }
 
 private fun Color.toAwtColor(): java.awt.Color =
     java.awt.Color(red, green, blue, alpha)
 
-private fun shutdownApp(windowState: WindowState?) {
-    if (windowState != null) saveWindowState(windowState)
-    PlayerState.release()
-    ComposeTrayManager.cleanup()
-    SongCacheManager.release()
-    DownloadManager.release()
-    org.koin.core.context.stopKoin()
-    PlayerState.player.release()
-    MemoryMonitor.shutdown()
-    AppLogger.shutdown()
+private val isShuttingDown = AtomicBoolean(false)
+private val applicationScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+private val shutdownScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+private fun shutdownApp(
+    windowState: WindowState?,
+    placementBeforeFullscreen: WindowPlacement? = null,
+    onComplete: () -> Unit,
+) {
+    if (!isShuttingDown.compareAndSet(false, true)) return
+    if (windowState != null) saveWindowState(windowState, placementBeforeFullscreen)
+    persistDesktopLayoutState()
+    shutdownScope.launch {
+        try {
+            runCatching { PlayerState.release() }
+            runCatching { ComposeTrayManager.cleanup() }
+            runCatching { SongCacheManager.release() }
+            runCatching { DownloadManager.release() }
+            runCatching { AppState.release() }
+            runCatching { org.koin.core.context.stopKoin() }
+            runCatching { PlayerState.player.release() }
+            runCatching { MemoryMonitor.shutdown() }
+            runCatching { AppLogger.shutdown() }
+            applicationScope.cancel()
+        } finally {
+            java.awt.EventQueue.invokeLater(onComplete)
+        }
+    }
 }
 
 fun main() {
+    // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
+    val settings = Settings.shared
     val isLinux = OsUtil.isLinux
 
 
     // Apply Wayland scale detection for Linux
     if (isLinux) {
-        println("[Main] Linux detected, applying Wayland scale and initializing MPRIS")
+        println("[Main] Linux detected, applying Wayland scale")
         WaylandScale.detectAndApply()
+    }
+
+    // Initialize logging only after settings migration to avoid java.util.prefs/JUL class-init deadlocks.
+    AppLogger.initialize(applicationScope)
+    AppLogger.setEnabled(settings.enableLogging)
+
+    if (isLinux) {
         MprisManager.initialize()
         MprisManager.onQuit = {
             AppLogger.info("Main", "MPRIS quit requested, shutting down")
-            shutdownApp(null)
-            java.awt.EventQueue.invokeLater { exitProcess(0) }
+            shutdownApp(null, onComplete = { exitProcess(0) })
         }
     }
 
-    // Initialize logging
-    val appScope = CoroutineScope(Dispatchers.Main)
-    AppLogger.initialize(appScope)
-    AppLogger.setEnabled(Settings.shared.enableLogging)
     AppLogger.info("Main", "Metrolist starting up")
     AppLogger.info("Main", "OS: ${OsUtil.name}")
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
 
-    MemoryMonitor.initialize(appScope)
+    MemoryMonitor.initialize(applicationScope)
 
     org.koin.core.context.startKoin {
         modules(
@@ -323,7 +358,7 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey = Settings.shared.lastFmSession
+    LastFM.sessionKey = settings.lastFmSession
 
     AuthState.callbacks = object : AuthCallbacks {
         override fun onSignInRequested(show: Boolean) {
@@ -481,8 +516,7 @@ fun main() {
 
         Window(
             onCloseRequest = {
-                shutdownApp(windowState)
-                exitApplication()
+                shutdownApp(windowState, placementBeforeFullscreen.value) { exitApplication() }
             },
             title = "Metrolist",
             state = windowState,
@@ -494,10 +528,6 @@ fun main() {
                     window.minimumSize = java.awt.Dimension(640, 480)
                 } catch (_: Exception) {
                 }
-            }
-
-            LaunchedEffect(window) {
-                (window as? java.awt.Frame)?.extendedState = java.awt.Frame.NORMAL
             }
 
             LaunchedEffect(PlayerState.isExpanded) {
@@ -547,7 +577,9 @@ fun main() {
             }
 
             LaunchedEffect(window) {
-                ComposeTrayManager.initialize(windowState)
+                ComposeTrayManager.initialize(windowState) {
+                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitApplication() }
+                }
             }
 
             // Apply native window shape clipping for rounded corners on Windows/Mac
@@ -663,16 +695,14 @@ fun main() {
             LaunchedEffect(UiState.restartRequested) {
                 if (UiState.restartRequested) {
                     AppLogger.info("Main", "Restarting application for setting change")
-                    shutdownApp(windowState)
-                    java.awt.EventQueue.invokeLater { exitProcess(0) }
+                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
                 }
             }
 
             App(
                 onClose = {
                     AppLogger.info("Main", "Application shutting down")
-                    shutdownApp(windowState)
-                    exitApplication()
+                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitApplication() }
                 },
                 onMinimize = { windowState.isMinimized = true },
                 onMaximize = {

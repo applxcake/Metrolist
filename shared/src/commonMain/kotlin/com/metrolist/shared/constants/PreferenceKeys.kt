@@ -13,7 +13,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
-val EnableDynamicIconKey = booleanPreferencesKey("enableDynamicIcon")
+val AppIconKey = stringPreferencesKey("appIcon")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame")

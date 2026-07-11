@@ -10,19 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
-import java.awt.KeyEventDispatcher
+import java.awt.Dialog
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent as AwtKeyEvent
+import javax.swing.text.JTextComponent
 
 @Composable
 fun DesktopShortcutLayer(
@@ -34,45 +27,35 @@ fun DesktopShortcutLayer(
         onDispose { dispatcher.close() }
     }
 
-    Box(
-        modifier = modifier.onPreviewKeyEvent(::handleComposeKeyEvent),
-    ) {
+    Box(modifier = modifier) {
         content()
     }
 }
 
 private fun installGlobalShortcutDispatcher(): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-    val dispatcher = KeyEventDispatcher { event ->
-        handleAwtKeyEvent(event)
+    val dispatcher = java.awt.KeyEventPostProcessor { event ->
+        if (event.isConsumed) false else handleAwtKeyEvent(event)
     }
 
-    keyboardFocusManager.addKeyEventDispatcher(dispatcher)
+    keyboardFocusManager.addKeyEventPostProcessor(dispatcher)
 
     return AutoCloseable {
-        keyboardFocusManager.removeKeyEventDispatcher(dispatcher)
+        keyboardFocusManager.removeKeyEventPostProcessor(dispatcher)
     }
-}
-
-private fun handleComposeKeyEvent(event: KeyEvent): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
-    return handleShortcut(
-        ctrl = event.isCtrlPressed,
-        meta = event.isMetaPressed,
-        shift = event.isShiftPressed,
-        keyCode = event.key,
-        isSearchFocused = UiState.isSearchFocused,
-    )
 }
 
 private fun handleAwtKeyEvent(event: AwtKeyEvent): Boolean {
     if (event.id != AwtKeyEvent.KEY_PRESSED) return false
+    val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+    val editableInputActive = (focusManager.focusOwner as? JTextComponent)?.isEditable == true
+    val modalActive = focusManager.activeWindow is Dialog || isComposeModalActive()
     return handleShortcut(
         ctrl = event.isControlDown,
         meta = event.isMetaDown,
         shift = event.isShiftDown,
         keyCode = event.keyCode,
-        isSearchFocused = UiState.isSearchFocused,
+        suppressUnmodified = UiState.isSearchFocused || editableInputActive || modalActive,
     )
 }
 
@@ -81,7 +64,7 @@ private fun handleShortcut(
     meta: Boolean,
     shift: Boolean,
     keyCode: Any,
-    isSearchFocused: Boolean,
+    suppressUnmodified: Boolean,
 ): Boolean {
     if ((ctrl || meta) && shift && keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L)) {
         UiState.showLogViewer = true
@@ -98,7 +81,7 @@ private fun handleShortcut(
         return true
     }
 
-    if (isSearchFocused) return false
+    if (suppressUnmodified) return false
 
     return when {
         keyCodeMatches(keyCode, Key.Spacebar, AwtKeyEvent.VK_SPACE) -> {
@@ -166,6 +149,16 @@ private fun handleShortcut(
         else -> false
     }
 }
+
+private fun isComposeModalActive(): Boolean =
+    UiState.showSettings ||
+        UiState.showSignIn ||
+        UiState.showIntegrations ||
+        UiState.showLogViewer ||
+        UiState.showTokenLogin ||
+        UiState.showFloatingSearch ||
+        PlayerState.showAddToPlaylistSong != null ||
+        PlayerState.showPlayerError
 
 private fun keyCodeMatches(keyCode: Any, composeKey: Key, awtKeyCode: Int): Boolean =
     when (keyCode) {
