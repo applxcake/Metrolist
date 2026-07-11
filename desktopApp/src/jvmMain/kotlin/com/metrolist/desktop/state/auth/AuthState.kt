@@ -33,6 +33,7 @@ object AuthState {
         visitorData: String,
         dataSyncId: String,
         authUser: String = Settings.shared.innerTubeAuthUser,
+        refreshData: Boolean = true,
     ) {
         val sanitizedCookie = sanitizeCookieString(cookie)
         Settings.shared.innerTubeCookie = sanitizedCookie
@@ -49,8 +50,10 @@ object AuthState {
         callbacks?.onSignInRequested(false)
         fetchAccountInfo()
         PlayerState.refreshHistory()
-        callbacks?.onHomeDataRefreshNeeded()
-        callbacks?.onLibraryDataRefreshNeeded()
+        if (refreshData) {
+            callbacks?.onHomeDataRefreshNeeded()
+            callbacks?.onLibraryDataRefreshNeeded()
+        }
     }
 
     fun loadSession() {

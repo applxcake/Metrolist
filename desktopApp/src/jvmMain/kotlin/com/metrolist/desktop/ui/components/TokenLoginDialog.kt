@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TokenLoginDialog(
     onDismiss: () -> Unit,
+    onSaved: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
 
@@ -116,6 +117,7 @@ fun TokenLoginDialog(
                     showSensitiveWarning = showSensitiveWarning,
                     onDismissSensitiveWarning = { showSensitiveWarning = false },
                     errorMessage = errorMessage,
+                    isSaving = isSaving,
                     onSave = {
                         val normalizedCookie = sanitizeCookie(cookie)
                         if (normalizedCookie.isBlank()) {
@@ -136,8 +138,9 @@ fun TokenLoginDialog(
                                     visitorData = sanitizeVisitorData(visitorData),
                                     dataSyncId = sanitizeDataSyncId(dataSyncId),
                                     authUser = sanitizeAuthUser(authUser),
+                                    refreshData = false,
                                 )
-                                onDismiss()
+                                onSaved()
                             } catch (e: Exception) {
                                 errorMessage = Strings.token_login_error_failed.format(
                                         e.message ?: e.javaClass.simpleName,

@@ -46,6 +46,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.settings.Settings
 
 /**
@@ -131,41 +132,7 @@ fun InteractiveSongItem(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = song.artists.joinToString(", ") { it.name },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                song.duration?.let { duration ->
-                    Text(
-                        text = " • ${formatDuration(duration * 1000)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                if (song.isExplicit) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Box(
-                        modifier = Modifier.size(14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "E",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                        )
-                    }
-                }
-            }
+            SongMetadataRow(song, textStyle = MaterialTheme.typography.labelSmall)
         }
 
         // Menu button

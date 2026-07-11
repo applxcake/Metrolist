@@ -163,6 +163,15 @@ fun WindowScope.App(
             if (UiState.showTokenLogin) {
                 com.metrolist.desktop.ui.components.TokenLoginDialog(
                     onDismiss = { UiState.showTokenLogin = false },
+                    onSaved = {
+                        UiState.showTokenLogin = false
+                        UiState.isRefreshingApp = true
+                        HomeState.fetchLibraryData()
+                        UiState.appRefreshKey++
+                        HomeState.fetchHomeData {
+                            UiState.isRefreshingApp = false
+                        }
+                    },
                 )
             }
             if (UiState.showSignIn) {
@@ -206,17 +215,18 @@ fun WindowScope.App(
                                         RoundedCornerShape(windowCornerRadius),
                                     ),
                         ) {
-                            when (Settings.shared.appLayout) {
-                                com.metrolist.shared.settings.AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
-                                com.metrolist.shared.settings.AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
-                                com.metrolist.shared.settings.AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
-                                else -> ExpressLayout(onClose, onMinimize, onMaximize)
+                            androidx.compose.runtime.key(UiState.appRefreshKey) {
+                                when (Settings.shared.appLayout) {
+                                    com.metrolist.shared.settings.AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
+                                    com.metrolist.shared.settings.AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
+                                    com.metrolist.shared.settings.AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
+                                    else -> ExpressLayout(onClose, onMinimize, onMaximize)
+                                }
                             }
                         }
                     }
                 }
             }
-
             if (PlayerState.currentTrack != null && PlayerState.isExpanded) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     FullscreenPlayerView(
@@ -239,6 +249,14 @@ fun WindowScope.App(
                             }
                         },
                     )
+                }
+            }
+            if (UiState.isRefreshingApp) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = colorScheme.surface.copy(alpha = 0.94f),
+                ) {
+                    com.metrolist.shared.ui.components.LoadingScreen()
                 }
             }
         }

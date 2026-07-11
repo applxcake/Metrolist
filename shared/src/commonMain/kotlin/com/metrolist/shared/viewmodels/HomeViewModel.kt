@@ -555,12 +555,29 @@ class HomeViewModel(
         val targetSize = 27
         val filled = pinned.map { it.toYTItem() }.filterNot(BlockedContent::isBlocked).toMutableList()
 
+        // Keep account-backed recommendations ahead of device-local history so the
+        // same account produces the same unpinned Speed Dial across platforms.
+        if (filled.size < targetSize) {
+            val needed = targetSize - filled.size
+            val available =
+                apiQuickPicks
+                    .filter { song -> filled.none { it.id == song.id } }
+            filled.addAll(available.take(needed))
+        }
+
+        if (filled.size < targetSize) {
+            val needed = targetSize - filled.size
+            val available =
+                allApiSongs
+                    .filter { song -> filled.none { it.id == song.id } }
+            filled.addAll(available.take(needed))
+        }
+
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size
             val available =
                 keepListening
                     .filter { song -> filled.none { it.id == song.id } }
-                    .shuffled()
             filled.addAll(available.take(needed))
         }
 
@@ -569,31 +586,9 @@ class HomeViewModel(
             val available =
                 quickPicks
                     .filter { song -> filled.none { it.id == song.id } }
-                    .shuffled()
             filled.addAll(available.take(needed))
         }
 
-        // Fallback to API quick picks when local DB is empty
-        if (filled.size < targetSize) {
-            val needed = targetSize - filled.size
-            val available =
-                apiQuickPicks
-                    .filter { song -> filled.none { it.id == song.id } }
-                    .shuffled()
-            filled.addAll(available.take(needed))
-        }
-
-        // Fallback: use ALL songs from ALL API sections
-        if (filled.size < targetSize) {
-            val needed = targetSize - filled.size
-            val available =
-                allApiSongs
-                    .filter { song -> filled.none { it.id == song.id } }
-                    .shuffled()
-            filled.addAll(available.take(needed))
-        }
-
-        // Final fallback: use ALL items from ALL API sections (albums, playlists, etc.)
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size
             val available =

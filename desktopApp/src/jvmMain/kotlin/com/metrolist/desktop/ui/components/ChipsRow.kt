@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -35,11 +39,21 @@ fun <E> ChipsRow(
     containerColor: Color = Color.Transparent,
     horizontalPadding: Dp = 32.dp,
 ) {
+    val scrollState = rememberScrollState()
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scrollState)
+                .onPointerEvent(PointerEventType.Scroll) { event ->
+                    val change = event.changes.firstOrNull() ?: return@onPointerEvent
+                    val delta = change.scrollDelta
+                    val horizontalDelta = if (delta.x != 0f) delta.x else delta.y
+                    if (horizontalDelta != 0f) {
+                        scrollState.dispatchRawDelta(horizontalDelta * 48f)
+                        change.consume()
+                    }
+                }
                 .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -100,6 +100,7 @@ fun WindowScope.CustomTitleBar(
     selectedNavIndex: Int = 0,
     onNavSelect: (Int) -> Unit = {},
     hideSearch: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
 ) {
     var isSearchFocused by remember { mutableStateOf(false) }
     var showAccountPanel by remember { mutableStateOf(false) }
@@ -206,6 +207,16 @@ fun WindowScope.CustomTitleBar(
                 } else {
                     navItems()
                     sidebarItems()
+                }
+                onRefresh?.let { refresh ->
+                    IconButton(onClick = refresh, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            MetrolistIcons.Outlined.Refresh,
+                            contentDescription = "Refresh Home",
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
 
@@ -424,6 +435,7 @@ fun WindowScope.TopBarWithPlayer(
     showAccountPanel: Boolean = false,
     onShowAccountPanel: () -> Unit = {},
     onDismissAccountPanel: () -> Unit = {},
+    onRefresh: (() -> Unit)? = null,
 ) {
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
@@ -525,6 +537,16 @@ fun WindowScope.TopBarWithPlayer(
                         )
                     } else {
                         navItems()
+                    }
+                    onRefresh?.let { refresh ->
+                        IconButton(onClick = refresh, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                MetrolistIcons.Outlined.Refresh,
+                                contentDescription = "Refresh Home",
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
 

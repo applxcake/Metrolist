@@ -76,6 +76,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -561,21 +562,28 @@ private fun TrackListItem(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isLiked) {
                         Icon(
-                            MetrolistIcons.Default.Favorite,
-                            contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                            tint = MaterialTheme.colorScheme.error
+                            SongStatusIcons.Liked,
+                            contentDescription = "You liked this song",
+                            modifier = Modifier.size(11.dp, 10.dp),
+                            tint = Color.Unspecified,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    if (song.libraryRemoveToken != null) {
+                        Icon(
+                            SongStatusIcons.Saved,
+                            contentDescription = "Saved to your library",
+                            modifier = Modifier.size(10.dp),
+                            tint = Color.Unspecified,
                         )
                         Spacer(Modifier.width(4.dp))
                     }
                     if (song.isExplicit) {
-                        Text(
-                            text = "E",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                                .padding(horizontal = 2.dp)
+                        Icon(
+                            SongStatusIcons.Explicit,
+                            contentDescription = "Explicit",
+                            modifier = Modifier.size(10.dp),
+                            tint = Color.Unspecified,
                         )
                         Spacer(Modifier.width(4.dp))
                     }
@@ -591,7 +599,7 @@ private fun TrackListItem(
                         }
                         song.duration?.let {
                             Text(
-                                text = " • " + formatDuration(it),
+                                text = " · " + formatDuration(it),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

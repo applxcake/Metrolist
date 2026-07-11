@@ -76,6 +76,7 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.viewmodels.toSongItem
@@ -510,15 +511,7 @@ private fun AutoPlaylistSongItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (song.artists.isNotEmpty()) {
-                Text(
-                    text = song.artists.joinToString(", ") { it.name },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            SongMetadataRow(song)
         }
     }
 }

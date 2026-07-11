@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -83,29 +82,69 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
-    Box(
-        modifier =
-            modifier
-                .size(18.dp)
-                .background(
-                    color = Color.White,
-                    shape = RoundedCornerShape(2.dp),
-                ).border(
-                    width = 1.dp,
-                    color = Color.Gray,
-                    shape = RoundedCornerShape(2.dp),
-                ),
-        contentAlignment = Alignment.Center,
+    Icon(
+        imageVector = SongStatusIcons.Explicit,
+        contentDescription = "Explicit",
+        tint = Color.Unspecified,
+        modifier = modifier.size(10.dp),
+    )
+}
+
+@Composable
+fun SongMetadataRow(
+    song: SongItem,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (PlayerState.isLiked(song.id)) {
+            Icon(
+                imageVector = SongStatusIcons.Liked,
+                contentDescription = "You liked this song",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp, 10.dp),
+            )
+        }
+        if (song.libraryRemoveToken != null) {
+            Icon(
+                imageVector = SongStatusIcons.Saved,
+                contentDescription = "Saved to your library",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(10.dp),
+            )
+        }
+        if (LibraryState.downloadStates[song.id] == DownloadState.DOWNLOADED) {
+            Icon(
+                imageVector = SongStatusIcons.Downloaded,
+                contentDescription = "Downloaded",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp),
+            )
+        }
+        if (song.isExplicit) {
+            ExplicitBadge()
+        }
         Text(
-            text = "E",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.Black,
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
+            text = buildString {
+                append(song.artists.joinToString { it.name })
+                song.duration?.let {
+                    if (isNotEmpty()) append(" · ")
+                    append(formatListDuration(it))
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.basicMarquee(),
         )
     }
 }
@@ -389,55 +428,19 @@ fun YTGridItem(
                     }
                 }
 
-            Text(
-                text = subtitle,
-                style =
-                    MaterialTheme.typography.bodyMedium.copy(
+            if (item is SongItem) {
+                SongMetadataRow(item, colorScheme, Modifier.fillMaxWidth())
+            } else {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium.copy(
                         color = colorScheme.onSurfaceVariant,
                         textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
                     ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().basicMarquee(),
-            )
-
-            if (item is SongItem) {
-                Row(
-                    modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (PlayerState.isLiked(item.id)) {
-                        Icon(
-                            imageVector = MetrolistIcons.Filled.Favorite,
-                            contentDescription = "Liked",
-                            tint = colorScheme.error,
-                            modifier = Modifier.size(14.dp).padding(end = 2.dp),
-                        )
-                    }
-
-                    if (item.isExplicit) {
-                        ExplicitBadge(modifier = Modifier.padding(end = 2.dp))
-                    }
-
-                    if (LibraryState.downloadStates[item.id] == DownloadState.DOWNLOADED) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
-                            contentDescription = "Downloaded",
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(14.dp).padding(end = 2.dp),
-                        )
-                    }
-
-                    if (PlayerState.isLiked(item.id)) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
-                            contentDescription = "In Library",
-                            tint = colorScheme.tertiary,
-                            modifier = Modifier.size(14.dp).padding(end = 2.dp),
-                        )
-                    }
-                }
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().basicMarquee(),
+                )
             }
         }
 
@@ -684,63 +687,16 @@ fun YTListItem(
                         }
                     }
 
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee()
-                )
-
                 if (item is SongItem) {
-                    Row(
-                        modifier = Modifier.padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (PlayerState.isLiked(item.id)) {
-                            Icon(
-                                imageVector = MetrolistIcons.Filled.Favorite,
-                                contentDescription = "Liked",
-                                tint = colorScheme.error,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-
-                        if (item.isExplicit) {
-                            ExplicitBadge()
-                        }
-
-                        if (LibraryState.downloadStates[item.id] == DownloadState.DOWNLOADED) {
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
-                                contentDescription = "Downloaded",
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-
-                        if (PlayerState.isLiked(item.id)) {
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
-                                contentDescription = "In Library",
-                                tint = colorScheme.tertiary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (item is SongItem) {
-                val duration = item.duration
-                if (duration != null) {
-                Text(
-                    text = formatListDuration(duration),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(end = 4.dp).widthIn(min = 36.dp).alpha(1f - iconAlpha),
-                    textAlign = TextAlign.End,
-                )
+                    SongMetadataRow(item, colorScheme)
+                } else {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(),
+                    )
                 }
             }
 

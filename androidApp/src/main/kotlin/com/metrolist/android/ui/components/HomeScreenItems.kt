@@ -91,8 +91,10 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.viewmodels.HomeViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -813,22 +815,7 @@ fun QuickPickSongItem(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Text(
-                text =
-                    buildString {
-                        append(song.artists.joinToString { it.name })
-                        song.duration?.let { duration ->
-                            append(" · ")
-                            val minutes = duration / 60
-                            val secs = duration % 60
-                            append("$minutes:${secs.toString().padStart(2, '0')}")
-                        }
-                    },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            SongMetadataRow(song, textStyle = MaterialTheme.typography.labelSmall)
         }
 
     }
@@ -873,26 +860,65 @@ fun ForgottenFavoritesHorizontalGrid(
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
-    Box(
-        modifier =
-            modifier
-                .size(18.dp)
-                .background(
-                    color = Color.White,
-                    shape = RoundedCornerShape(2.dp),
-                ).border(
-                    width = 1.dp,
-                    color = Color.Gray,
-                    shape = RoundedCornerShape(2.dp),
-                ),
-        contentAlignment = Alignment.Center,
+    Icon(
+        imageVector = SongStatusIcons.Explicit,
+        contentDescription = "Explicit",
+        tint = Color.Unspecified,
+        modifier = modifier.size(10.dp),
+    )
+}
+
+@Composable
+fun SongMetadataRow(
+    song: SongItem,
+    modifier: Modifier = Modifier,
+    textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
+    isDownloaded: Boolean = false,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (SongLikeState.isLiked(song.id)) {
+            Icon(
+                imageVector = SongStatusIcons.Liked,
+                contentDescription = "You liked this song",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp, 10.dp),
+            )
+        }
+        if (song.libraryRemoveToken != null) {
+            Icon(
+                imageVector = SongStatusIcons.Saved,
+                contentDescription = "Saved to your library",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(10.dp),
+            )
+        }
+        if (isDownloaded) {
+            Icon(
+                imageVector = SongStatusIcons.Downloaded,
+                contentDescription = "Downloaded",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp),
+            )
+        }
+        if (song.isExplicit) {
+            ExplicitBadge()
+        }
         Text(
-            text = "E",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.Black,
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
+            text = buildString {
+                append(song.artists.joinToString { it.name })
+                song.duration?.let { duration ->
+                    if (isNotEmpty()) append(" · ")
+                    append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
+                }
+            },
+            style = textStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -981,7 +1007,9 @@ fun YtGridItem(
                     is BrowseItem -> item.subtitle ?: "Browse"
                 }
 
-        if (subtitle.isNotEmpty()) {
+        if (item is SongItem) {
+            SongMetadataRow(item, modifier = Modifier.fillMaxWidth())
+        } else if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -991,10 +1019,6 @@ fun YtGridItem(
             )
         }
 
-        if (item is SongItem && item.isExplicit) {
-            Spacer(Modifier.height(2.dp))
-            ExplicitBadge()
-        }
     }
 }
 
@@ -1558,45 +1582,23 @@ fun TrackItemCard(
             when (item) {
                 is SongItem -> {
                     if (item.isExplicit) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(10.dp)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        shape = RoundedCornerShape(2.dp),
-                                    ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "E",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 6.sp),
-                                color = MaterialTheme.colorScheme.surface,
-                                lineHeight = 8.sp,
-                            )
-                        }
+                        Icon(
+                            SongStatusIcons.Explicit,
+                            contentDescription = "Explicit",
+                            modifier = Modifier.size(10.dp),
+                            tint = Color.Unspecified,
+                        )
                     }
                 }
 
                 is AlbumItem -> {
                     if (item.isExplicit) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(10.dp)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        shape = RoundedCornerShape(2.dp),
-                                    ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "E",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 6.sp),
-                                color = MaterialTheme.colorScheme.surface,
-                                lineHeight = 8.sp,
-                            )
-                        }
+                        Icon(
+                            SongStatusIcons.Explicit,
+                            contentDescription = "Explicit",
+                            modifier = Modifier.size(10.dp),
+                            tint = Color.Unspecified,
+                        )
                     }
                 }
 

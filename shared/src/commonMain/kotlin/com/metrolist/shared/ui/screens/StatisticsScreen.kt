@@ -1,0 +1,408 @@
+package com.metrolist.shared.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
+
+enum class StatisticsPeriod(val label: String) {
+    WEEK("1 week"),
+    MONTH("1 month"),
+    THREE_MONTHS("3 months"),
+    SIX_MONTHS("6 months"),
+    YEAR("1 year"),
+    ALL("Lifetime"),
+}
+
+data class StatisticsItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val thumbnailUrl: String?,
+    val circularArtwork: Boolean = false,
+)
+
+data class StatisticsUiState(
+    val period: StatisticsPeriod = StatisticsPeriod.WEEK,
+    val totalTracks: Int = 0,
+    val totalTimeMs: Long = 0L,
+    val artistCount: Int = 0,
+    val albumCount: Int = 0,
+    val dailyStats: Map<String, Int> = emptyMap(),
+    val hourlyStats: Map<Int, Int> = emptyMap(),
+    val tracks: List<StatisticsItem> = emptyList(),
+    val albums: List<StatisticsItem> = emptyList(),
+    val artists: List<StatisticsItem> = emptyList(),
+    val isLoading: Boolean = false,
+)
+
+@Composable
+fun StatisticsScreen(
+    state: StatisticsUiState,
+    onPeriodSelected: (StatisticsPeriod) -> Unit,
+    onRefresh: () -> Unit,
+    onItemClick: (StatisticsItem) -> Unit = {},
+    onNavigateBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    Column(modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onNavigateBack != null) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            }
+            Text(
+                "Statistics",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            IconButton(onClick = onRefresh) {
+                Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh statistics")
+            }
+        }
+
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val useSplitLayout = maxWidth >= 900.dp
+            if (useSplitLayout) {
+                Row(Modifier.fillMaxSize()) {
+                    OverviewPane(state, Modifier.weight(1f).fillMaxHeight())
+                    VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
+                    DetailedPane(
+                        state = state,
+                        onPeriodSelected = onPeriodSelected,
+                        onItemClick = onItemClick,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    PrimaryTabRow(selectedTabIndex = selectedTab) {
+                        listOf("Overview", "Detailed").forEachIndexed { index, title ->
+                            Tab(
+                                selected = selectedTab == index,
+                                onClick = { selectedTab = index },
+                                text = { Text(title) },
+                            )
+                        }
+                    }
+                    if (selectedTab == 0) {
+                        OverviewPane(state, Modifier.weight(1f))
+                    } else {
+                        DetailedPane(state, onPeriodSelected, onItemClick, Modifier.weight(1f))
+                    }
+                }
+            }
+
+            if (state.isLoading) {
+                LoadingScreen(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewPane(state: StatisticsUiState, modifier: Modifier = Modifier) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            StatisticsCard("Overview") {
+                SummaryGrid(state)
+            }
+        }
+        item {
+            StatisticsCard("Activity") {
+                ActivityHeatmap(state.dailyStats)
+            }
+        }
+        item {
+            StatisticsCard("Listening habits") {
+                HourlyActivityChart(state.hourlyStats)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailedPane(
+    state: StatisticsUiState,
+    onPeriodSelected: (StatisticsPeriod) -> Unit,
+    onItemClick: (StatisticsItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item {
+            PeriodChips(state.period, onPeriodSelected)
+        }
+        item {
+            Text(
+                "In ${state.period.label.lowercase()} you listened through ${state.totalTracks} tracks, ${formatDuration(state.totalTimeMs)}.",
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        item {
+            StatisticsCarousel("${state.totalTracks} tracks", state.tracks, onItemClick)
+        }
+        item {
+            StatisticsCarousel("${state.albumCount} albums", state.albums, onItemClick)
+        }
+        item {
+            StatisticsCarousel("${state.artistCount} artists", state.artists, onItemClick)
+        }
+    }
+}
+
+@Composable
+private fun PeriodChips(selected: StatisticsPeriod, onSelected: (StatisticsPeriod) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(StatisticsPeriod.entries) { period ->
+            FilterChip(
+                selected = selected == period,
+                onClick = { onSelected(period) },
+                label = { Text(period.label) },
+                shape = RoundedCornerShape(50),
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatisticsCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                title,
+                modifier = Modifier.padding(bottom = 10.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SummaryGrid(state: StatisticsUiState) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SummaryCard("Tracks", state.totalTracks.toString(), Modifier.weight(1f))
+            SummaryCard("Time", formatDuration(state.totalTimeMs), Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SummaryCard("Artists", state.artistCount.toString(), Modifier.weight(1f))
+            SummaryCard("Albums", state.albumCount.toString(), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(label: String, value: String, modifier: Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+@Composable
+private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
+    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    val start = remember(today) { today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY) }
+    val maxCount = dailyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Mon", "", "Wed", "", "Fri", "", "").forEach { label ->
+                Box(Modifier.size(width = 28.dp, height = 12.dp), contentAlignment = Alignment.CenterStart) {
+                    if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
+            repeat(15) { week ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(7) { day ->
+                        val date = start.plus(week * 7 + day, DateTimeUnit.DAY).toString()
+                        val count = dailyStats[date] ?: 0
+                        Box(
+                            Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(
+                                if (count == 0) {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                } else {
+                                    lerp(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                        MaterialTheme.colorScheme.primary,
+                                        (count.toFloat() / maxCount).coerceIn(0f, 1f),
+                                    )
+                                },
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
+    val maxCount = hourlyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(124.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            repeat(24) { hour ->
+                val count = hourlyStats[hour] ?: 0
+                Box(
+                    Modifier.weight(1f)
+                        .fillMaxHeight((count.toFloat() / maxCount).coerceIn(0.04f, 1f))
+                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                        .background(
+                            if (count > 0) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        ),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("12 AM", style = MaterialTheme.typography.labelSmall)
+            Text("12 PM", style = MaterialTheme.typography.labelSmall)
+            Text("11 PM", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun StatisticsCarousel(
+    title: String,
+    items: List<StatisticsItem>,
+    onItemClick: (StatisticsItem) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (items.isEmpty()) {
+            Text("No data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(items.take(12), key = { it.id }) { item ->
+                    Column(
+                        Modifier.width(150.dp).clickable { onItemClick(item) },
+                    ) {
+                        val shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(12.dp)
+                        AsyncImage(
+                            url = item.thumbnailUrl,
+                            modifier = Modifier.size(150.dp).clip(shape),
+                            shape = shape,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                        Text(
+                            item.subtitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatDuration(milliseconds: Long): String {
+    val hours = milliseconds / 3_600_000
+    val minutes = (milliseconds % 3_600_000) / 60_000
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+}

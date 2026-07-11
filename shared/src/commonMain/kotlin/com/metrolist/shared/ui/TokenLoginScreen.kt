@@ -2,6 +2,7 @@ package com.metrolist.shared.ui
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.restartApp
 import com.metrolist.shared.api.innertube.models.AccountInfo
@@ -171,6 +174,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
     var showToken by remember { mutableStateOf(false) }
     var showSensitiveWarning by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val savedCookie = authManager.innerTubeCookie
@@ -206,9 +210,10 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
         showSensitiveWarning = savedCookie.isNotBlank()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
+    Box {
+        Scaffold(
+            topBar = {
+                TopAppBar(
                 title = {
                     Text(
                         text = Strings.token_login_title,
@@ -233,19 +238,19 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                         titleContentColor = Color.Unspecified,
                         actionIconContentColor = Color.Unspecified,
                     ),
-            )
-        },
-    ) { paddingValues ->
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            TokenLoginBody(
+                )
+            },
+        ) { paddingValues ->
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                TokenLoginBody(
                 rawToken = rawToken,
                 onRawTokenChange = { newValue ->
                     rawToken = newValue
@@ -266,6 +271,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                 showSensitiveWarning = showSensitiveWarning,
                 onDismissSensitiveWarning = { showSensitiveWarning = false },
                 errorMessage = errorMessage,
+                isSaving = isSaving,
                 onSave = {
                     val normalizedCookie = sanitizeCookie(cookie)
                     if (normalizedCookie.isBlank()) {
@@ -278,6 +284,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                         return@TokenLoginBody
                     }
 
+                    isSaving = true
                     coroutineScope.launch {
                         try {
                             authManager.saveCredentials(
@@ -294,10 +301,20 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                             errorMessage = Strings.token_login_error_failed.format(
                                     e.message ?: e.javaClass.simpleName,
                                 )
+                            isSaving = false
                         }
                     }
                 },
-            )
+                )
+            }
+        }
+        if (isSaving) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            ) {
+                LoadingScreen()
+            }
         }
     }
 }
@@ -312,6 +329,7 @@ fun TokenLoginBody(
     showSensitiveWarning: Boolean,
     onDismissSensitiveWarning: () -> Unit,
     errorMessage: String?,
+    isSaving: Boolean = false,
     onSave: () -> Unit,
 ) {
     Column(
@@ -442,6 +460,7 @@ fun TokenLoginBody(
                 val bottomRadius = 24.dp
                 Button(
                     onClick = onSave,
+                    enabled = !isSaving,
                     modifier = Modifier.fillMaxWidth(),
                     shape =
                         RoundedCornerShape(

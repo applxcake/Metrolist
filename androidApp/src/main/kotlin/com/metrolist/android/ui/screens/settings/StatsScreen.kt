@@ -111,20 +111,49 @@ fun StatsScreen(
     viewModel: StatsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val pullRefreshState = rememberPullToRefreshState()
-    val miniPlayerInset = LocalMiniPlayerBottomInset.current
-
-    MainStatsContent(
-        uiState = uiState,
-        selectedTab = selectedTab,
-        onTabSelected = { selectedTab = it },
-        onPeriodSelected = viewModel::setPeriod,
+    com.metrolist.shared.ui.screens.StatisticsScreen(
+        state =
+            com.metrolist.shared.ui.screens.StatisticsUiState(
+                period = com.metrolist.shared.ui.screens.StatisticsPeriod.valueOf(uiState.period.name),
+                totalTracks = uiState.totalScrobbles,
+                totalTimeMs = uiState.totalTimeMs,
+                artistCount = uiState.artistCount,
+                albumCount = uiState.albumCount,
+                dailyStats = uiState.dailyStats,
+                hourlyStats = uiState.hourlyStats,
+                tracks =
+                    uiState.topSongs.mapIndexed { index, item ->
+                        com.metrolist.shared.ui.screens.StatisticsItem(
+                            id = "track:${item.songId}",
+                            title = "${index + 1}. ${item.title}",
+                            subtitle = "${item.playCount} times · ${formatDuration(item.totalPlayTimeMs)}",
+                            thumbnailUrl = item.thumbnailUrl,
+                        )
+                    },
+                albums =
+                    uiState.topAlbums.mapIndexed { index, item ->
+                        com.metrolist.shared.ui.screens.StatisticsItem(
+                            id = "album:$index:${item.name}",
+                            title = "${index + 1}. ${item.name}",
+                            subtitle = "${item.artists} · ${formatDuration(item.totalPlayTimeMs)}",
+                            thumbnailUrl = item.thumbnailUrl,
+                        )
+                    },
+                artists =
+                    uiState.topArtists.mapIndexed { index, item ->
+                        com.metrolist.shared.ui.screens.StatisticsItem(
+                            id = "artist:$index:${item.name}",
+                            title = "${index + 1}. ${item.name}",
+                            subtitle = "${item.playCount} times · ${formatDuration(item.totalPlayTimeMs)}",
+                            thumbnailUrl = item.thumbnailUrl,
+                            circularArtwork = true,
+                        )
+                    },
+                isLoading = uiState.isLoading,
+            ),
+        onPeriodSelected = { period -> viewModel.setPeriod(StatsPeriod.valueOf(period.name)) },
         onRefresh = viewModel::refreshStats,
-        onOpenDetail = { detail -> onOpenDetail(detail.name, uiState.period.name) },
-        onBack = onNavigateBack,
-        pullRefreshState = pullRefreshState,
-        bottomInset = miniPlayerInset,
+        onNavigateBack = onNavigateBack,
     )
 }
 

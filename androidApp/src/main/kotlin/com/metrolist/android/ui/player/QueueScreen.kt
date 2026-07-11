@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -82,6 +83,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -149,6 +151,7 @@ data class QueueTrack(
     val duration: String,
     val isExplicit: Boolean,
     val isLiked: Boolean,
+    val isSaved: Boolean,
     val isActive: Boolean,
     val isPlaying: Boolean,
     val uniqueKey: String = id,
@@ -812,10 +815,18 @@ private fun MetadataIcons(
     ) {
         if (track.isLiked) {
             Icon(
-                imageVector = MetrolistIcons.Rounded.Favorite,
+                imageVector = SongStatusIcons.Liked,
                 contentDescription = "Liked",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(14.dp),
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp, 10.dp),
+            )
+        }
+        if (track.isSaved) {
+            Icon(
+                imageVector = SongStatusIcons.Saved,
+                contentDescription = "Saved to your library",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(10.dp),
             )
         }
         if (track.isExplicit) {
@@ -826,21 +837,12 @@ private fun MetadataIcons(
 
 @Composable
 private fun ExplicitTag(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.size(14.dp),
-        shape = RoundedCornerShape(3.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = "E",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
-            )
-        }
-    }
+    Icon(
+        imageVector = SongStatusIcons.Explicit,
+        contentDescription = "Explicit",
+        tint = Color.Unspecified,
+        modifier = modifier.size(10.dp),
+    )
 }
 
 @Composable
@@ -919,6 +921,7 @@ fun QueueScreen(
                     duration = formatQueueTime(item.duration),
                     isExplicit = item.isExplicit,
                     isLiked = item.isLiked,
+                    isSaved = item.isSaved,
                     isActive = index == uiState.currentQueueIndex,
                     isPlaying = index == uiState.currentQueueIndex && uiState.isPlaying,
                     uniqueKey = uniqueKey,
@@ -954,6 +957,7 @@ fun QueueScreen(
                         duration = formatQueueTime(item.duration),
                         isExplicit = item.isExplicit,
                         isLiked = item.isLiked,
+                        isSaved = item.isSaved,
                         isActive = false,
                         isPlaying = false,
                         uniqueKey = "suggested_${item.id}_$index",

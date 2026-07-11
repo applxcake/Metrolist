@@ -3,33 +3,56 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
@@ -39,187 +62,363 @@ import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
-import com.metrolist.shared.model.HomeSection
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+
+private enum class HomeShelfStyle {
+    CAROUSEL,
+    SONG_GRID,
+}
+
+private data class HomeShelf(
+    val key: String,
+    val title: String,
+    val items: List<YTItem>,
+    val style: HomeShelfStyle,
+    val browseId: String? = null,
+    val params: String? = null,
+)
 
 @Composable
 fun HomeScreen(colorScheme: ColorScheme) {
-    val homePageData = HomeState.homePageData
-    val isLoading = HomeState.isHomeLoading
-    val selectedChip = HomeState.selectedChip
+    val uiState = HomeState.uiState
+    val lazyListState = rememberLazyListState()
+    val shelves = remember(uiState) { buildHomeShelves(uiState) }
 
-    if (isLoading && homePageData.sections.isEmpty()) {
-        LoadingScreen()
-    } else {
-        val lazyListState = rememberLazyListState()
+    when {
+        uiState.isLoading && uiState.hasNoHomeContent() -> LoadingScreen()
+        uiState.error != null && uiState.hasNoHomeContent() -> HomeError(uiState.error, colorScheme)
+        else -> {
+            PreloadUpcomingArtwork(lazyListState, shelves)
 
-        LaunchedEffect(lazyListState) {
-            snapshotFlow {
-                if (lazyListState.firstVisibleItemIndex > 0) {
-                    Int.MAX_VALUE
-                } else {
-                    lazyListState.firstVisibleItemScrollOffset
-                }
-            }.collect { ArtistState.topBarScrollOffset = it }
-        }
-
-        LazyColumn(
-            state = lazyListState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
-        ) {
-            item {
-                ChipsRow(
-                    chips = homePageData.chips.map { it to it.title },
-                    currentValue = selectedChip,
-                    onValueUpdate = { HomeState.toggleChip(it) },
-                )
+            LaunchedEffect(lazyListState) {
+                snapshotFlow {
+                    if (lazyListState.firstVisibleItemIndex > 0) Int.MAX_VALUE
+                    else lazyListState.firstVisibleItemScrollOffset
+                }.collect { ArtistState.topBarScrollOffset = it }
             }
 
-            homePageData.sections
-                .filter { section -> Settings.shared.shouldShowHomeSection(section.title) }
-                .forEachIndexed { index, section ->
-                    val sectionSongs = section.items.filterIsInstance<SongItem>()
-                    val isSongsOnly = section.items.isNotEmpty() && section.items.all { it is SongItem }
+            LaunchedEffect(lazyListState, uiState.continuation) {
+                snapshotFlow {
+                    val info = lazyListState.layoutInfo
+                    val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+                    lastVisible >= info.totalItemsCount - 3
+                }.distinctUntilChanged().collect { nearEnd ->
+                    if (nearEnd) HomeState.loadMoreSections()
+                }
+            }
 
-                    item(key = "section_${section.title}_$index") {
-                        if (section.isListStyle || isSongsOnly) {
-                            SongsGridSection(section, section.items, sectionSongs, colorScheme, index)
-                        } else {
-                            CarouselSection(section, sectionSongs, colorScheme, index)
+            LazyColumn(
+                state = lazyListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 32.dp),
+            ) {
+                if (uiState.chips.isNotEmpty()) {
+                    item(key = "chips") {
+                        ChipsRow(
+                            chips = uiState.chips.map { it to it.title },
+                            currentValue = uiState.selectedChip,
+                            onValueUpdate = HomeState::toggleChip,
+                        )
+                    }
+                }
+
+                if (uiState.speedDialItems.isNotEmpty()) {
+                    item(key = "speed_dial") {
+                        SpeedDialSection(uiState.speedDialItems, colorScheme)
+                    }
+                }
+
+                itemsIndexed(shelves, key = { _, shelf -> shelf.key }) { index, shelf ->
+                    when (shelf.style) {
+                        HomeShelfStyle.CAROUSEL -> CarouselSection(shelf, colorScheme, index)
+                        HomeShelfStyle.SONG_GRID -> SongsGridSection(shelf, colorScheme, index)
+                    }
+                }
+
+                if (uiState.isLoadingMore) {
+                    item(key = "loading_more") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ContainedLoadingIndicator()
                         }
                     }
                 }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CarouselSection(
-    section: HomeSection,
-    sectionSongs: List<SongItem>,
-    colorScheme: ColorScheme,
-    index: Int,
-) {
-    val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+private fun HomeError(message: String?, colorScheme: ColorScheme) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Home is unavailable", style = MaterialTheme.typography.headlineSmall)
+            Text(message.orEmpty(), color = colorScheme.onSurfaceVariant)
+            FilledTonalButton(onClick = HomeState::refresh) { Text("Try again") }
+        }
+    }
+}
 
-    // Calculate how many items are visible to scroll by a full page
-    val visibleItemCount = remember {
-        // Approximate visible items based on item width and spacing
-        // Item width: 160.dp + 8.dp spacing = 168.dp
-        // Screen width varies, but we can estimate ~4-5 items visible
-        4
+private fun buildHomeShelves(state: com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState): List<HomeShelf> =
+    buildList {
+        fun browse(prefix: String): HomeSection? = state.data?.firstOrNull { it.browseId?.startsWith(prefix) == true }
+        fun addShelf(
+            key: String,
+            title: String,
+            items: List<YTItem>,
+            style: HomeShelfStyle,
+            section: HomeSection? = null,
+        ) {
+            if (items.isNotEmpty()) {
+                add(HomeShelf(key, title, items.distinctBy { it.id }, style, section?.browseId, section?.params))
+            }
+        }
+
+        addShelf("keep_listening", "Keep listening", state.keepListening, HomeShelfStyle.CAROUSEL, browse("FEmusic_listen_again"))
+        addShelf("quick_picks", "Quick picks", state.quickPicks, HomeShelfStyle.SONG_GRID)
+        addShelf(
+            "user_library",
+            "Your YouTube library",
+            state.userPlaylists.map { playlist ->
+                PlaylistItem(
+                    id = playlist.id,
+                    title = playlist.name,
+                    thumbnail = playlist.thumbnailUrl,
+                    author = playlist.author,
+                    songCount = playlist.songCount?.toString(),
+                )
+            },
+            HomeShelfStyle.CAROUSEL,
+            browse("FEmusic_library_landing"),
+        )
+        addShelf("new_releases", "New releases", state.newReleases, HomeShelfStyle.CAROUSEL, browse("FEmusic_new_releases"))
+        addShelf("forgotten_favorites", "Forgotten favorites", state.forgottenFavorites, HomeShelfStyle.SONG_GRID)
+        addShelf("podcasts", "Podcasts for you", state.podcasts, HomeShelfStyle.CAROUSEL, browse("FEmusic_immersive"))
+        addShelf("recap", "Recap", state.recapPlaylists, HomeShelfStyle.CAROUSEL, browse("FEmusic_listening_review"))
+        addShelf(
+            "moods",
+            "Mood and genres",
+            state.moodsAndGenres.map { BrowseItem(it.id, it.name, it.thumbnail, it.params) },
+            HomeShelfStyle.CAROUSEL,
+            browse("FEmusic_moods_and_genres"),
+        )
+        state.similarRecommendations.forEachIndexed { index, recommendation ->
+            addShelf("similar_$index", "Similar to ${recommendation.artist.title}", recommendation.items, HomeShelfStyle.CAROUSEL)
+        }
+        addShelf("trending", "Pop tube of the moment", state.trending, HomeShelfStyle.CAROUSEL, browse("FEmusic_charts"))
+        addShelf("community", "Community playlists", state.communityPlaylist, HomeShelfStyle.CAROUSEL, browse("FEmusic_community"))
+        state.sections
+            .filter { Settings.shared.shouldShowHomeSection(it.title) }
+            .forEachIndexed { index, section ->
+                addShelf(
+                    key = "section_${section.browseId ?: section.title}_$index",
+                    title = section.title,
+                    items = section.items,
+                    style = if (section.isListStyle || section.items.all { it is SongItem }) HomeShelfStyle.SONG_GRID else HomeShelfStyle.CAROUSEL,
+                    section = section,
+                )
+            }
     }
 
+@Composable
+private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
+    val songs = remember(items) { items.filterIsInstance<SongItem>() }
+    val gridState = HomeState.getLazyGridState("speed_dial")
+    NavigationTitle(title = "Speed dial")
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(2),
+        state = gridState,
+        modifier = Modifier.fillMaxWidth().height(328.dp).horizontalWheelScroll(gridState),
+        contentPadding = PaddingValues(horizontal = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        gridItemsIndexed(items, key = { index, item -> "speed_${item.id}_$index" }) { index, item ->
+            if (index == 8) {
+                SpeedDialSurprise(items) { selected -> openHomeItem(selected, songs) }
+            } else {
+                SpeedDialItem(item) { openHomeItem(item, songs) }
+            }
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(156.dp)
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+    ) {
+        AsyncImage(
+            url = item.thumbnail,
+            contentDescription = item.title,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.62f)),
+                ),
+            ),
+        )
+        Text(
+            text = item.title,
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SpeedDialSurprise(items: List<YTItem>, onSelected: (YTItem) -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(156.dp)
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable { items.randomOrNull()?.let(onSelected) },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = MetrolistIcons.Default.Shuffle,
+            contentDescription = "Play something from Speed Dial",
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.size(44.dp),
+        )
+    }
+}
+
+@Composable
+private fun CarouselSection(shelf: HomeShelf, colorScheme: ColorScheme, index: Int) {
+    val scope = rememberCoroutineScope()
+    val state = HomeState.getLazyListState("carousel_${shelf.key}_$index")
+    val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
+
     NavigationTitleWithCarousel(
-        title = section.title,
-        onClick =
-            section.browseId?.let { browseId ->
-                { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
-            },
-        onPrevious = { 
-            scope.launch { 
-                val newIndex = (listState.firstVisibleItemIndex - visibleItemCount).coerceAtLeast(0)
-                listState.animateScrollToItem(newIndex) 
-            } 
+        title = shelf.title,
+        onClick = shelf.browseId?.let { browseId ->
+            { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
         },
-        onNext = { 
-            scope.launch { 
-                val newIndex = (listState.firstVisibleItemIndex + visibleItemCount).coerceAtMost(section.items.size - 1)
-                listState.animateScrollToItem(newIndex) 
-            } 
+        onPrevious = {
+            scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex - 1).coerceAtLeast(0)) }
+        },
+        onNext = {
+            scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex + 1).coerceAtMost(shelf.items.lastIndex)) }
         },
     )
 
     LazyRow(
-        state = listState,
-        modifier = Modifier.fillMaxWidth().height(228.dp),
+        state = state,
+        modifier = Modifier.fillMaxWidth().height(228.dp).horizontalWheelScroll(state),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 32.dp),
     ) {
-        itemsIndexed(section.items, key = { innerIndex, item -> "${item::class.simpleName}_${item.id}_$innerIndex" }) { innerIndex, item ->
+        itemsIndexed(shelf.items, key = { itemIndex, item -> "${shelf.key}_${item.id}_$itemIndex" }) { _, item ->
             YTGridItem(
                 item = item,
                 colorScheme = colorScheme,
                 modifier = Modifier.width(160.dp),
                 imageShape = RoundedCornerShape(12.dp),
-            ) {
-                if (item is SongItem) {
-                    PlayerState.playTrack(item, sectionSongs.ifEmpty { null })
-                } else if (item is BrowseItem) {
-                    BrowseState.fetchBrowseData(item.id, item.params, item.title)
-                }
-            }
+            ) { openHomeItem(item, songs) }
         }
     }
-
     Spacer(Modifier.height(24.dp))
 }
 
 @Composable
-private fun SongsGridSection(
-    section: HomeSection,
-    items: List<YTItem>,
-    songs: List<SongItem>,
-    colorScheme: ColorScheme,
-    index: Int,
-) {
-    val stateKey = "grid_${section.title}_$index"
-    val gridState = HomeState.getLazyGridState(stateKey)
+private fun SongsGridSection(shelf: HomeShelf, colorScheme: ColorScheme, index: Int) {
+    val rows = minOf(4, shelf.items.size).coerceAtLeast(1)
+    val state = HomeState.getLazyGridState("grid_${shelf.key}_$index")
+    val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
 
     NavigationTitle(
-        title = section.title,
-        onClick =
-            section.browseId?.let { browseId ->
-                { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
-            },
+        title = shelf.title,
+        onClick = shelf.browseId?.let { browseId ->
+            { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
+        },
     )
-
     LazyHorizontalGrid(
-        rows =
-            GridCells.Fixed(
-                when {
-                    items.size <= 4 -> 1
-                    items.size <= 8 -> 2
-                    items.size <= 16 -> 4
-                    else -> 5
-                },
-            ),
-        state = gridState,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(
-                    when {
-                        items.size <= 4 -> 68.dp
-                        items.size <= 8 -> 140.dp
-                        items.size <= 16 -> 276.dp
-                        else -> 344.dp
-                    },
-                ),
+        rows = GridCells.Fixed(rows),
+        state = state,
+        modifier = Modifier.fillMaxWidth().height(68.dp * rows).horizontalWheelScroll(state),
         contentPadding = PaddingValues(horizontal = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(items.mapIndexed { itemIndex, item -> "${item::class.simpleName}_${item.id}_$itemIndex" to item }, key = { it.first }) { (_, item) ->
+        items(shelf.items, key = { "${shelf.key}_${it.id}" }) { item ->
             Box(Modifier.width(280.dp)) {
-                YTListItem(item, colorScheme) {
-                    if (item is SongItem) {
-                        PlayerState.playTrack(item, songs.ifEmpty { null })
-                    } else if (item is BrowseItem) {
-                        BrowseState.fetchBrowseData(item.id, item.params, item.title)
-                    }
-                }
+                YTListItem(item, colorScheme) { openHomeItem(item, songs) }
             }
         }
     }
-
     Spacer(Modifier.height(24.dp))
+}
+
+private fun openHomeItem(item: YTItem, songs: List<SongItem>) {
+    when (item) {
+        is SongItem -> PlayerState.playTrack(item, songs.ifEmpty { null })
+        is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
+        else -> Unit
+    }
+}
+
+private fun Modifier.horizontalWheelScroll(state: ScrollableState): Modifier =
+    onPointerEvent(PointerEventType.Scroll) { event ->
+        val change = event.changes.firstOrNull() ?: return@onPointerEvent
+        val delta = change.scrollDelta
+        val horizontalDelta = if (delta.x != 0f) delta.x else delta.y
+        if (horizontalDelta != 0f) {
+            state.dispatchRawDelta(horizontalDelta * 48f)
+            change.consume()
+        }
+    }
+
+@Composable
+private fun PreloadUpcomingArtwork(listState: LazyListState, shelves: List<HomeShelf>) {
+    val context = LocalPlatformContext.current
+    val imageLoader = SingletonImageLoader.get(context)
+    LaunchedEffect(listState, shelves, imageLoader) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .distinctUntilChanged()
+            .collect { firstVisible ->
+                val shelfIndex = (firstVisible - 2).coerceAtLeast(0)
+                shelves.drop(shelfIndex + 1).take(2)
+                    .flatMap { shelf -> shelf.items.mapNotNull(YTItem::thumbnail) }
+                    .distinct()
+                    .forEach { url ->
+                        imageLoader.enqueue(
+                            ImageRequest.Builder(context)
+                                .data(url)
+                                .size(320, 320)
+                                .build(),
+                        )
+                    }
+            }
+    }
 }

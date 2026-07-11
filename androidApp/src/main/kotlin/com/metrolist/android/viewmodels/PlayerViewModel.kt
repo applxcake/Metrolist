@@ -656,6 +656,7 @@ class PlayerViewModel(
         val album: String? = null,
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
+        val isSaved: Boolean = false,
         val appleMusicArtworkUrl: String? = null,
         val animatedCoverUrl: String? = null,
     ) {
@@ -676,6 +677,7 @@ class PlayerViewModel(
         val duration: Long,
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
+        val isSaved: Boolean = false,
     )
 
     private fun SongItem.toQueueItemUiModel(): QueueItemUiModel {
@@ -688,6 +690,7 @@ class PlayerViewModel(
             duration = duration.toDurationMillis(),
             isExplicit = isExplicit,
             isLiked = id in likedIds,
+            isSaved = libraryRemoveToken != null,
         )
     }
 

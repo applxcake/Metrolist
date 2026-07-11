@@ -88,12 +88,14 @@ import com.metrolist.android.viewmodels.PlaylistSongSortType
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -661,13 +663,7 @@ private fun AddSongResultRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown artist" } + (song.duration?.let { " · ${formatDuration(it)}" } ?: ""),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SongMetadataRow(song)
             }
             Icon(MetrolistIcons.Default.Add, contentDescription = "Add")
         }
@@ -857,30 +853,37 @@ private fun TrackListItem(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isLiked) {
                         Icon(
-                            MetrolistIcons.Default.Favorite,
-                            contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                            tint = MaterialTheme.colorScheme.error
+                            SongStatusIcons.Liked,
+                            contentDescription = "You liked this song",
+                            modifier = Modifier.size(11.dp, 10.dp),
+                            tint = Color.Unspecified,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    if (song.libraryRemoveToken != null) {
+                        Icon(
+                            SongStatusIcons.Saved,
+                            contentDescription = "Saved to your library",
+                            modifier = Modifier.size(10.dp),
+                            tint = Color.Unspecified,
                         )
                         Spacer(Modifier.width(4.dp))
                     }
                     if (isDownloaded) {
                         Icon(
-                            MetrolistIcons.Outlined.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                            tint = MaterialTheme.colorScheme.primary,
+                            SongStatusIcons.Downloaded,
+                            contentDescription = "Downloaded",
+                            modifier = Modifier.size(11.dp),
+                            tint = Color.Unspecified,
                         )
                         Spacer(Modifier.width(4.dp))
                     }
                     if (song.isExplicit) {
-                        Text(
-                            text = "E",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                                .padding(horizontal = 2.dp)
+                        Icon(
+                            SongStatusIcons.Explicit,
+                            contentDescription = "Explicit",
+                            modifier = Modifier.size(10.dp),
+                            tint = Color.Unspecified,
                         )
                         Spacer(Modifier.width(4.dp))
                     }
@@ -896,7 +899,7 @@ private fun TrackListItem(
                         }
                         song.duration?.let {
                             Text(
-                                text = " • " + formatDuration(it),
+                                text = " · " + formatDuration(it),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

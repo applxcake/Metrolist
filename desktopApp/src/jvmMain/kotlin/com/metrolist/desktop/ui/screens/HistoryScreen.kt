@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,10 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,13 +64,15 @@ import java.time.format.DateTimeFormatter
 fun HistoryScreen(colorScheme: ColorScheme) {
     var entries by remember { mutableStateOf(PlayerState.historyEntries) }
     var isLoading by remember { mutableStateOf(true) }
+    var refreshKey by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
     var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var isDeleting by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(refreshKey) {
+        isLoading = true
         val fresh = withContext(Dispatchers.IO) {
             HistoryRepository.syncFromYouTubeHistory()
             HistoryRepository.getRecentHistory(500)
@@ -103,6 +106,10 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                         color = colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.titleMedium,
                     )
+                    Spacer(Modifier.height(12.dp))
+                    FilledTonalIconButton(onClick = { refreshKey++ }) {
+                        Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
+                    }
                 }
             }
 
@@ -111,6 +118,22 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 ) {
+                    item(key = "history_header") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "History",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            FilledTonalIconButton(onClick = { refreshKey++ }) {
+                                Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
+                            }
+                        }
+                    }
                     grouped.forEach { (header, sectionEntries) ->
                         item(key = header) {
                             Text(
@@ -220,49 +243,49 @@ private fun HistoryEntryRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { PlayerState.playFromId(entry.songId) }
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        onClick = { PlayerState.playFromId(entry.songId) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainerHigh,
     ) {
-        AsyncImage(
-            url = entry.thumbnailUrl ?: "",
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                entry.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                url = entry.thumbnailUrl ?: "",
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)),
             )
-            Text(
-                "${entry.artists}${if (entry.album != null) " • ${entry.album}" else ""}",
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            historyRelativeTime(entry.playedAt),
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        )
-        Spacer(Modifier.width(8.dp))
-        IconButton(onClick = onEdit) {
-            Icon(MetrolistIcons.Outlined.Edit, "Edit", modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = onDelete) {
-            Icon(MetrolistIcons.Outlined.Delete, "Delete", modifier = Modifier.size(18.dp), tint = colorScheme.error.copy(alpha = 0.7f))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    entry.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${entry.artists}${if (entry.album != null) " · ${entry.album}" else ""}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    historyRelativeTime(entry.playedAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                )
+            }
+            IconButton(onClick = onEdit) {
+                Icon(MetrolistIcons.Outlined.Edit, "Edit", modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onDelete) {
+                Icon(MetrolistIcons.Outlined.Delete, "Delete", modifier = Modifier.size(18.dp), tint = colorScheme.error.copy(alpha = 0.7f))
+            }
         }
     }
 }

@@ -68,6 +68,7 @@ fun TopBarWithPlayer(
     showAccountPanel: Boolean = false,
     onShowAccountPanel: () -> Unit = {},
     onDismissAccountPanel: () -> Unit = {},
+    onRefresh: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -79,6 +80,16 @@ fun TopBarWithPlayer(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                onRefresh?.let { refresh ->
+                    IconButton(onClick = refresh, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            MetrolistIcons.Outlined.Refresh,
+                            contentDescription = "Refresh Home",
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
                 if (showSearchInTopBar) {
                     TopBarSearchField(
                         searchText = searchText,

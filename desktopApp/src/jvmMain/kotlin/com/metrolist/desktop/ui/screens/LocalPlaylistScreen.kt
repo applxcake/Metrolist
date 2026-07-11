@@ -38,6 +38,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.desktop.utils.CachedSongEntry
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.model.PlaylistItem
@@ -670,17 +671,10 @@ private fun LocalTrackRow(
 
             Column(Modifier.weight(1f)) {
                 Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal, color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val artistNames by remember(song.artists) { derivedStateOf { song.artists.joinToString { it.name } } }
-                Text(artistNames, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SongMetadataRow(song, colorScheme)
             }
 
             extraInfo(index, song)
-
-            val songDuration = song.duration
-            if (songDuration != null) {
-                Spacer(Modifier.width(8.dp))
-                Text(formatDurationSeconds(songDuration), style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
-            }
 
             IconButton(onClick = { showContextMenu = true }, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {
                 Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(if (isCompact) 20.dp else 18.dp))

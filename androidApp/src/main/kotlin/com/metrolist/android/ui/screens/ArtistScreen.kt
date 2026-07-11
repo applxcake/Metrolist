@@ -90,6 +90,7 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.SongLikeState
 import org.koin.androidx.compose.koinViewModel
@@ -605,13 +606,7 @@ private fun ArtistSongListItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = song.artists.joinToString { it.name },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            SongMetadataRow(song)
         }
 
         IconButton(onClick = onLikeClick) {

@@ -44,6 +44,8 @@ object UiState {
 
     var showTokenLogin by mutableStateOf(false)
     var showFloatingSearch by mutableStateOf(false)
+    var isRefreshingApp by mutableStateOf(false)
+    var appRefreshKey by mutableStateOf(0)
 
     var restartRequested by mutableStateOf(false)
 

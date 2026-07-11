@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.constants.SideRailWidth
 import com.metrolist.desktop.state.LibraryState
+import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
@@ -297,6 +298,7 @@ private fun WindowScope.SidebarPriorityLayout(
                     isEditingSidebar = LibraryState.isEditingSidebar,
                     onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
                     hideSearch = true,
+                    onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
                 )
 
                 // Content surface - no rounded corners on left when sidebar is visible
@@ -408,6 +410,7 @@ private fun WindowScope.TopBarPlayerLayout(
             showAccountPanel = layoutState.showAccountPanel,
             onShowAccountPanel = layoutState.onShowAccountPanel,
             onDismissAccountPanel = layoutState.onDismissAccountPanel,
+            onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
         )
 
         // Account panel overlay
@@ -568,6 +571,7 @@ private fun WindowScope.SidebarSearchLayout(
             isEditingSidebar = LibraryState.isEditingSidebar,
             onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
             hideSearch = true,
+            onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
         )
 
         // Account panel overlay
@@ -752,6 +756,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
                 onToggleSidebar = onToggleSidebar,
                 isEditingSidebar = LibraryState.isEditingSidebar,
                 onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
             )
         }
 
@@ -903,6 +908,7 @@ private fun TopBarPlayerContent(
             showAccountPanel = layoutState.showAccountPanel,
             onShowAccountPanel = layoutState.onShowAccountPanel,
             onDismissAccountPanel = layoutState.onDismissAccountPanel,
+            onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
         )
 
         MainLayoutContent(

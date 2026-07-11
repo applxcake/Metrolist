@@ -59,6 +59,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.AlbumLikeState
@@ -539,33 +540,8 @@ private fun AlbumTrackRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.basicMarquee()
                 )
-                if (song.artists.isNotEmpty() || isCompact) {
-                    Spacer(Modifier.height(2.dp))
-                    val artistNames by remember(song.artists) {
-                        derivedStateOf { song.artists.joinToString { it.name } }
-                    }
-                    Text(
-                        text = artistNames,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.basicMarquee()
-                    )
-                }
-            }
-
-            // Duration
-            val songDuration = song.duration
-            if (songDuration != null) {
-                Text(
-                    text = formatDurationSeconds(songDuration),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.width(48.dp),
-                )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.height(2.dp))
+                SongMetadataRow(song, colorScheme)
             }
 
             // Menu button
