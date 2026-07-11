@@ -424,7 +424,7 @@ fun MetrolistApp(
                     }
                 }
 
-                LaunchedEffect(hasMedia, showMiniPlayer, hideMiniPlayer) {
+                LaunchedEffect(currentSong?.id, showMiniPlayer, hideMiniPlayer) {
                     when {
                         !hasMedia -> playerBottomSheetState.dismiss()
                         !showMiniPlayer -> playerBottomSheetState.dismiss()
@@ -742,7 +742,10 @@ fun MetrolistApp(
                                         focusPlayPauseOnPlayerExpand = true
                                         playerBottomSheetState.expandSoft()
                                     },
-                                    onDismiss = { playerConnection.stop() },
+                                    onDismiss = {
+                                        playerBottomSheetState.dismiss()
+                                        playerConnection.stop()
+                                    },
                                     modifier = Modifier.align(Alignment.TopCenter),
                                     bottomSheetState = playerBottomSheetState,
                                     bottomOffset = miniPlayerBottomOffset,

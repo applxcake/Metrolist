@@ -8,6 +8,8 @@ app_dir="$root_dir/desktopApp/build/compose/binaries/main/app/Metrolist"
 tools_dir="$root_dir/tools"
 appimagetool="$tools_dir/appimagetool.AppImage"
 
+mkdir -p "$app_dir"
+
 # Download appimagetool if missing
 if [[ ! -f "$appimagetool" ]]; then
     echo "Downloading appimagetool..."

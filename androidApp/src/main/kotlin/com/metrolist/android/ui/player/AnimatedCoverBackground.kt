@@ -28,12 +28,13 @@ import com.metrolist.android.R
 fun AnimatedCoverBackground(
     coverUrl: String?,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
     onReady: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var isReady by remember(coverUrl) { mutableStateOf(false) }
     val alpha by animateFloatAsState(
-        targetValue = if (isReady) 1f else 0f,
+        targetValue = if (isReady && visible) 1f else 0f,
         animationSpec = tween(durationMillis = 500),
         label = "animatedCoverAlpha",
     )

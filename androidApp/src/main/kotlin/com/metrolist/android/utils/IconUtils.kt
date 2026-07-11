@@ -10,8 +10,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+
+private const val MANIFEST_PACKAGE = "com.metrolist.android"
 
 enum class AppIcon(
     val aliasName: String,
@@ -96,7 +97,7 @@ object IconUtils {
     }
 
     private fun AppIcon.componentName(context: Context) =
-        ComponentName(context, "${MainActivity::class.java.packageName}.$aliasName")
+        ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
 
     private fun PackageManager.isEnabled(
         component: ComponentName,

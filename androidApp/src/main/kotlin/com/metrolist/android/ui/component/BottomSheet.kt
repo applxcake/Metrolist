@@ -130,7 +130,7 @@ fun BottomSheet(
         // to preserve remember state across collapse/expand cycles (e.g., for
         // animated covers that need to keep ExoPlayer instances alive).
         // Otherwise, only compose when not collapsed to save memory.
-        if (preserveContentWhenCollapsed || !state.isCollapsed) {
+        if (!state.isDismissed && (preserveContentWhenCollapsed || !state.isCollapsed)) {
             BoxWithConstraints(
                 modifier =
                     Modifier
@@ -143,7 +143,7 @@ fun BottomSheet(
             )
         }
 
-        if (!state.isExpanded && (onDismiss == null || !state.isDismissed)) {
+        if (!state.isExpanded && !state.isDismissed) {
             val collapsedModifier =
                 Modifier
                     .focusProperties { canFocus = !state.isExpanded }
