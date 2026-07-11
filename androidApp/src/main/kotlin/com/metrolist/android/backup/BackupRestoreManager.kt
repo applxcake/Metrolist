@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Process
 import com.metrolist.android.playback.MusicService
 import com.metrolist.shared.db.MusicDatabase
 import kotlinx.coroutines.Dispatchers
@@ -101,9 +102,7 @@ class BackupRestoreManager(
             }
 
             if (foundSettings) {
-                val settingsFile = settingsFile()
-                settingsFile.parentFile?.mkdirs()
-                stagedSettings.copyTo(settingsFile, overwrite = true)
+                promoteSettings(stagedSettings, settingsFile())
             }
 
             stagedDb.delete()
@@ -116,7 +115,9 @@ class BackupRestoreManager(
                 if (launchIntent != null) {
                     context.startActivity(launchIntent)
                 }
-                Runtime.getRuntime().exit(0)
+                // DataStore and Room keep process-wide caches, so the restored files must only
+                // be observed by a fresh process.
+                Process.killProcess(Process.myPid())
             }
         }
     }
@@ -145,7 +146,32 @@ class BackupRestoreManager(
     }
 
     private fun readDatabaseVersion(file: File): Int =
-        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version }
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+            val integrityCheck =
+                database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0) == "ok"
+                }
+            check(integrityCheck) { "Backup database failed integrity check" }
+            database.version
+        }
+
+    private fun promoteSettings(stagedSettings: File, currentSettings: File) {
+        currentSettings.parentFile?.mkdirs()
+        val backupSettings = File(currentSettings.path + ".restore_backup")
+        val stagedLiveSettings = File(currentSettings.path + ".restore_staged")
+        backupSettings.delete()
+        stagedLiveSettings.delete()
+
+        stagedSettings.copyTo(stagedLiveSettings, overwrite = true)
+        if (currentSettings.exists() && !currentSettings.renameTo(backupSettings)) {
+            error("Failed to preserve current settings")
+        }
+        if (!stagedLiveSettings.renameTo(currentSettings)) {
+            if (backupSettings.exists()) backupSettings.renameTo(currentSettings)
+            error("Failed to promote restored settings")
+        }
+        backupSettings.delete()
+    }
 
     private fun settingsFile(): File = File(context.filesDir, "datastore/$SETTINGS_FILE_NAME")
 

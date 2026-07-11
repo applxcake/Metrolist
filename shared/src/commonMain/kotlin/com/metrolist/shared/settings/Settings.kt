@@ -87,7 +87,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var volume by preference(0.7f)
     var persistentQueue by preference(true)
     var persistentPlaybackState by preference("")
-    var promptContinuePlayback by preference(PromptContinuePlaybackKey.name, true)
+    var promptContinuePlayback by preference(PromptContinuePlaybackKey.name, false)
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey.name, false)
     var persistentShuffleAcrossQueues by preference(false)
     var rememberShuffleAndRepeat by preference(true)

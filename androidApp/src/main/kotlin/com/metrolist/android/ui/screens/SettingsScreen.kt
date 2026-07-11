@@ -49,6 +49,7 @@ import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.utils.isAndroidAutomotive
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -112,7 +113,7 @@ fun SettingsScreen(
     val palette = MaterialTheme.colorScheme
     val iconTones = rememberSettingsIconTones()
 
-    val hasAndroidAuto = true
+    val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
 
     val showChangelog = com.metrolist.android.LocalChangelogState.current
     var searchQuery by rememberSaveable { mutableStateOf("") }

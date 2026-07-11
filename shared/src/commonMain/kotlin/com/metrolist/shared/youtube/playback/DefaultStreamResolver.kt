@@ -23,6 +23,7 @@ class DefaultStreamResolver(
     private data class CachedPlaybackResource(
         val resource: PlaybackResource,
         val expiresAtMs: Long,
+        val isExplicit: Boolean?,
     )
 
     override suspend fun prewarm() {
@@ -88,7 +89,8 @@ class DefaultStreamResolver(
                 val cached = resourceCacheByVideo[videoId]
                 if (cached != null) {
                     val cacheFreshUntil = cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS
-                    if (startTime < cacheFreshUntil) {
+                    val cacheSupportsRequestedContent = hints.isExplicit != true || cached.isExplicit == true
+                    if (startTime < cacheFreshUntil && cacheSupportsRequestedContent) {
                         YtLogger.d(
                             TAG,
                             "resolve cacheHit videoId=$videoId client=${cached.resource.clientName} profile=${cached.resource.profileId} expiresAtMs=${cached.expiresAtMs}",
@@ -96,7 +98,14 @@ class DefaultStreamResolver(
                         return cached.resource
                     }
                     resourceCacheByVideo.remove(videoId)
-                    YtLogger.d(TAG, "resolve cacheExpired videoId=$videoId expiresAtMs=${cached.expiresAtMs}")
+                    YtLogger.d(
+                        TAG,
+                        if (cacheSupportsRequestedContent) {
+                            "resolve cacheExpired videoId=$videoId expiresAtMs=${cached.expiresAtMs}"
+                        } else {
+                            "resolve cacheIncompatible videoId=$videoId cachedExplicit=${cached.isExplicit}"
+                        },
+                    )
                 }
             } else {
                 resourceCacheByVideo.remove(videoId)
@@ -137,7 +146,7 @@ class DefaultStreamResolver(
                 )
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
             val playbackResource = stream.toPlaybackResource(videoId)
-            cachePlaybackResource(videoId, playbackResource, startTime)
+            cachePlaybackResource(videoId, playbackResource, startTime, hints.isExplicit)
             YtLogger.d(
                 TAG,
                 "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} excluded=${excludedClients.joinToString()} elapsed=${elapsed}ms",
@@ -180,9 +189,15 @@ class DefaultStreamResolver(
         videoId: String,
         resource: PlaybackResource,
         nowMs: Long,
+        isExplicit: Boolean?,
     ) {
         val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
-        resourceCacheByVideo[videoId] = CachedPlaybackResource(resource = resource, expiresAtMs = expiryMs)
+        resourceCacheByVideo[videoId] =
+            CachedPlaybackResource(
+                resource = resource,
+                expiresAtMs = expiryMs,
+                isExplicit = isExplicit,
+            )
     }
 
     private fun collectActiveFailedClients(
