@@ -210,71 +210,93 @@ internal fun InlineLyricsLine(
         },
     ) {
         Column(horizontalAlignment = hAlign) {
-            // Main vocal
-            if (isLrcSynced && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode && !romanizeAsMain) {
-                WordLevelLyrics(
-                    mainText        = mainText,
-                    words           = mainWords,
-                    isActiveLine    = isActive,
-                    currentPosition = currentPosition,
-                    adjustedEndTimeMs = adjustedEndTimeMs,
-                    lyricStyle      = mainStyle,
-                    lineColor       = lineColor,
-                    expressiveAccent = textColor,
-                    isBackground    = false,
-                    focusedAlpha    = focusedAlpha,
-                    alignment       = alignment,
-                )
-            } else {
-                Text(
-                    text     = mainText,
-                    style    = mainStyle.copy(color = lineColor),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            val bgMargin = 10.dp
+            val bgBeforeMain = remember(mainWords, bgWords) {
+                val mainStart = mainWords?.firstOrNull()?.startTime
+                val bgStart = bgWords?.firstOrNull()?.startTime
+                mainStart != null && bgStart != null && bgStart < mainStart
             }
 
-            //  Background/harmony vocal
-            if (hasBg && bgText.isNotBlank()) {
-                val targetBgAlpha = (0.55f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.15f)
-                AnimatedVisibility(
-                    visible = isActive || isSelectionMode,
-                    enter = fadeIn(tween(350, easing = FastOutSlowInEasing)) +
-                        expandVertically(
-                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                        ),
-                    exit = fadeOut(tween(300, easing = FastOutSlowInEasing)) +
-                        shrinkVertically(
-                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-                        ),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .graphicsLayer { alpha = targetBgAlpha },
+            val mainContent: @Composable () -> Unit = {
+                // Main vocal
+                if (isLrcSynced && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode && !romanizeAsMain) {
+                    WordLevelLyrics(
+                        mainText        = mainText,
+                        words           = mainWords,
+                        isActiveLine    = isActive,
+                        currentPosition = currentPosition,
+                        adjustedEndTimeMs = adjustedEndTimeMs,
+                        lyricStyle      = mainStyle,
+                        lineColor       = lineColor,
+                        expressiveAccent = textColor,
+                        isBackground    = false,
+                        focusedAlpha    = focusedAlpha,
+                        alignment       = alignment,
+                    )
+                } else {
+                    Text(
+                        text     = mainText,
+                        style    = mainStyle.copy(color = lineColor),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            val bgContent: @Composable () -> Unit = {
+                //  Background/harmony vocal
+                if (hasBg && bgText.isNotBlank()) {
+                    val targetBgAlpha = (0.55f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.15f)
+                    AnimatedVisibility(
+                        visible = isActive || isSelectionMode,
+                        enter = fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                            expandVertically(
+                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                            ),
+                        exit = fadeOut(tween(300, easing = FastOutSlowInEasing)) +
+                            shrinkVertically(
+                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                            ),
                     ) {
-                        if (isLrcSynced && isActive && bgWords.isNotEmpty() && !isSelectionMode) {
-                            WordLevelLyrics(
-                                mainText        = bgText,
-                                words           = bgWords,
-                                isActiveLine    = isActive,
-                                currentPosition = currentPosition,
-                                adjustedEndTimeMs = adjustedEndTimeMs,
-                                lyricStyle      = bgStyle,
-                                lineColor       = textColor,
-                                expressiveAccent = textColor,
-                                isBackground    = true,
-                                focusedAlpha    = 1.0f,
-                                alignment       = alignment,
-                            )
-                        } else if (bgText.isNotBlank()) {
-                            Text(
-                                text     = bgText,
-                                style    = bgStyle.copy(color = textColor),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                        Box(
+                            modifier = Modifier
+                                .padding(
+                                    top    = if (bgBeforeMain) 0.dp else bgMargin,
+                                    bottom = if (bgBeforeMain) bgMargin else 0.dp,
+                                )
+                                .graphicsLayer { alpha = targetBgAlpha },
+                        ) {
+                            if (isLrcSynced && isActive && bgWords.isNotEmpty() && !isSelectionMode) {
+                                WordLevelLyrics(
+                                    mainText        = bgText,
+                                    words           = bgWords,
+                                    isActiveLine    = isActive,
+                                    currentPosition = currentPosition,
+                                    adjustedEndTimeMs = adjustedEndTimeMs,
+                                    lyricStyle      = bgStyle,
+                                    lineColor       = textColor,
+                                    expressiveAccent = textColor,
+                                    isBackground    = true,
+                                    focusedAlpha    = 1.0f,
+                                    alignment       = alignment,
+                                )
+                            } else if (bgText.isNotBlank()) {
+                                Text(
+                                    text     = bgText,
+                                    style    = bgStyle.copy(color = textColor),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
+            }
+
+            if (bgBeforeMain) {
+                bgContent()
+                mainContent()
+            } else {
+                mainContent()
+                bgContent()
             }
 
             val roman = remember(entry.romanizedText, entry.text) {

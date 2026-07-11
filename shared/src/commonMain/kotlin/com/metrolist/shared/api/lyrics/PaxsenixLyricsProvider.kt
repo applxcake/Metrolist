@@ -32,24 +32,33 @@ class PaxsenixLyricsProvider(
             if (!album.isNullOrBlank()) add("$cleanTitle $cleanArtist $album")
         }
 
-        var scoredResults: List<Pair<PaxsenixSearchResult, Double>> = emptyList()
+        val resultsById = LinkedHashMap<String, Pair<PaxsenixSearchResult, Double>>()
         for (query in queries) {
-            if (scoredResults.isEmpty()) {
-                scoredResults = scoreAndFilterResults(search(query), title, artist, durationMs)
+            val scored = scoreAndFilterResults(search(query), title, artist, durationMs, album)
+            for ((result, score) in scored) {
+                val existing = resultsById[result.id]
+                if (existing == null || score > existing.second) {
+                    resultsById[result.id] = result to score
+                }
             }
         }
+        val scoredResults = resultsById.values.sortedByDescending { it.second }
 
         var bestLyrics: String? = null
         var bestQuality = 0
+        var bestScore = Double.NEGATIVE_INFINITY
+        val topScore = scoredResults.firstOrNull()?.second ?: 0.0
 
-        for ((result, _) in scoredResults.take(10)) {
+        for ((result, score) in scoredResults.take(10)) {
+            if (topScore - score > 15.0) break
             val lyrics = fetchLyricsForTrack(result.id, title, artist) ?: continue
             val quality = getQuality(lyrics)
-            if (quality > bestQuality) {
+            if (bestLyrics == null || score > bestScore || (score == bestScore && quality > bestQuality)) {
                 bestQuality = quality
+                bestScore = score
                 bestLyrics = lyrics
             }
-            if (bestQuality == 3) break
+            if (bestQuality == 3 && bestScore == topScore) break
         }
 
         bestLyrics
@@ -120,43 +129,117 @@ class PaxsenixLyricsProvider(
         title: String,
         artist: String,
         durationMs: Long,
+        album: String?,
     ): List<Pair<PaxsenixSearchResult, Double>> {
-        val cleanupRegex = Regex("""\s*\(.*?\)|\s*\[.*?]""")
-        val targetTitle = title.replace(cleanupRegex, "").lowercase().trim()
-        val targetArtist = cleanArtist(artist).lowercase()
-        val targetIsMixed = title.contains("mixed", ignoreCase = true)
-        val targetIsRemix = title.contains("remix", ignoreCase = true)
+        val targetTitle = normalizeForMatch(stripVariantTags(title))
+        val targetVariantTags = extractVariantTags(title)
+        val targetArtists = splitArtistTokens(artist)
+        val targetAlbum = album?.takeIf { it.isNotBlank() }?.let { normalizeForMatch(it) }
+        val targetIsMixed = Regex("""\bmixed\b""").containsMatchIn(title.lowercase())
+        val targetIsRemix = Regex("""\bremix\b""").containsMatchIn(title.lowercase())
 
         return results.map { result ->
             var score = 0.0
-            result.durationMs?.let { diff ->
-                val delta = abs(diff - durationMs)
+
+            if (durationMs > 0 && result.durationMs != null) {
+                val delta = abs(result.durationMs - durationMs)
                 score += when {
-                    delta <= 2_000 -> 100.0
-                    delta <= 5_000 -> 50.0
-                    delta <= 10_000 -> 10.0
-                    else -> -50.0
+                    delta <= 2_000 -> 30.0
+                    delta <= 5_000 -> 20.0
+                    delta <= 10_000 -> 5.0
+                    else -> -30.0
                 }
             }
 
-            val resultTitle = result.trackName.replace(cleanupRegex, "").lowercase().trim()
-            when {
-                resultTitle == targetTitle -> score += 80.0
-                resultTitle.contains(targetTitle) || targetTitle.contains(resultTitle) -> score += 40.0
+            val resultTitle = normalizeForMatch(stripVariantTags(result.trackName))
+            val titleSim = similarity(targetTitle, resultTitle)
+            score += when {
+                resultTitle == targetTitle -> 90.0
+                resultTitle.contains(targetTitle) || targetTitle.contains(resultTitle) -> 60.0 + titleSim * 20.0
+                titleSim >= 0.75 -> titleSim * 70.0
+                else -> titleSim * 30.0
             }
 
-            if (result.trackName.contains("mixed", ignoreCase = true) && !targetIsMixed) score -= 60.0
-            if (result.trackName.contains("remix", ignoreCase = true) && !targetIsRemix) score -= 40.0
+            val resultVariantTags = extractVariantTags(result.trackName)
+            score += when {
+                targetVariantTags.isEmpty() && resultVariantTags.isEmpty() -> 0.0
+                targetVariantTags.isNotEmpty() && resultVariantTags.isNotEmpty() -> {
+                    val overlap = targetVariantTags.any { t -> resultVariantTags.any { r -> tokensMatch(t, r) } }
+                    if (overlap) 25.0 else -70.0
+                }
+                targetVariantTags.isNotEmpty() -> -50.0
+                else -> -35.0
+            }
 
-            val resultArtist = result.artistName.lowercase()
-            if (resultArtist.contains(targetArtist)) {
-                score += 50.0
-            } else if (targetArtist.split(Regex("\\s+")).filter { it.length > 2 }.any { resultArtist.contains(it) }) {
-                score += 25.0
+            val resultTitleLower = result.trackName.lowercase()
+            if (Regex("""\bmixed\b""").containsMatchIn(resultTitleLower) && !targetIsMixed) score -= 60.0
+            if (Regex("""\bremix\b""").containsMatchIn(resultTitleLower) && !targetIsRemix) score -= 40.0
+
+            val resultArtists = splitArtistTokens(result.artistName)
+            val artistOverlap = artistMatchScore(targetArtists, resultArtists)
+            score += artistOverlap * 60.0
+            if (artistOverlap == 0.0) score -= 40.0
+
+            if (targetAlbum != null && !result.albumName.isNullOrBlank()) {
+                if (similarity(targetAlbum, normalizeForMatch(result.albumName)) >= 0.8) score += 15.0
             }
 
             result to score
-        }.filter { it.second > 0 }.sortedByDescending { it.second }.take(10)
+        }.filter { it.second >= 40.0 }.sortedByDescending { it.second }.take(10)
+    }
+
+    private fun extractVariantTags(raw: String): Set<String> =
+        variantTagRegex.findAll(raw).map { normalizeForMatch(it.value) }.filter { it.isNotEmpty() }.toSet()
+
+    private fun stripVariantTags(raw: String): String =
+        raw.replace(variantTagRegex, " ")
+
+    private fun normalizeForMatch(input: String): String {
+        var text = input.lowercase()
+        text = text.replace(Regex("""\(.*?\)|\[.*?]|【.*?】"""), " ")
+        text = text.replace(Regex("""\bfeat\.?.*$|\bft\.?.*$"""), " ")
+        text = text.replace(Regex("""[^a-z0-9]+"""), " ")
+        return text.trim().replace(Regex("""\s+"""), " ")
+    }
+
+    private fun splitArtistTokens(artist: String): List<String> =
+        artist.split(Regex("""(?i),|&|\+|/|\bx\b|\bvs\.?\b|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b"""))
+            .map { normalizeForMatch(it) }
+            .filter { it.isNotEmpty() }
+
+    private fun tokensMatch(a: String, b: String): Boolean =
+        a == b || a.contains(b) || b.contains(a) || similarity(a, b) >= 0.82
+
+    private fun artistMatchScore(target: List<String>, result: List<String>): Double {
+        if (target.isEmpty() || result.isEmpty()) return 0.0
+        val matchedTarget = target.count { t -> result.any { r -> tokensMatch(t, r) } }
+        val matchedResult = result.count { r -> target.any { t -> tokensMatch(t, r) } }
+        return maxOf(matchedTarget.toDouble() / target.size, matchedResult.toDouble() / result.size)
+    }
+
+    private fun similarity(a: String, b: String): Double {
+        if (a.isEmpty() && b.isEmpty()) return 1.0
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        if (a == b) return 1.0
+        val distance = levenshtein(a, b)
+        val maxLen = maxOf(a.length, b.length)
+        return 1.0 - distance.toDouble() / maxLen
+    }
+
+    private fun levenshtein(a: String, b: String): Int {
+        val dp = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) dp[i][0] = i
+        for (j in 0..b.length) dp[0][j] = j
+        for (i in 1..a.length) {
+            for (j in 1..b.length) {
+                dp[i][j] = if (a[i - 1] == b[j - 1]) {
+                    dp[i - 1][j - 1]
+                } else {
+                    1 + minOf(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
+                }
+            }
+        }
+        return dp[a.length][b.length]
     }
 
     private fun getQuality(lyrics: String): Int {
@@ -225,6 +308,12 @@ class PaxsenixLyricsProvider(
         )
 
         val artistSeparators = listOf(" & ", " and ", ", ", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " with ")
+
+        val variantTagRegex = Regex(
+            """\((?:[^()]*\b(?:ver\.?|version|remix|acoustic|live|instrumental|extended|radio\s*edit|remaster(?:ed)?|clean|explicit|english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|vietnamese|german|french|italian|portuguese|russian|hindi|indonesian|malay|arabic|filipino|tagalog)\b[^()]*)\)""" +
+                """|\[(?:[^\[\]]*\b(?:ver\.?|version|remix|acoustic|live|instrumental|extended|radio\s*edit|remaster(?:ed)?|clean|explicit|english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|vietnamese|german|french|italian|portuguese|russian|hindi|indonesian|malay|arabic|filipino|tagalog)\b[^\[\]]*)]""",
+            RegexOption.IGNORE_CASE,
+        )
     }
 }
 
