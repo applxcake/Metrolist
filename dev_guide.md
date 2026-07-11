@@ -63,7 +63,10 @@ Metrolist-KMP/
 - **JDK**: Version 21
 - **Android SDK**: For Android development (if building Android)
 - **protoc**: For protobuf compilation (used by ListenTogether feature)
-- **GStreamer**: For desktop audio playback (on macOS, install via `brew install gstreamer`)
+- **GStreamer**: For desktop audio playback. Linux development runs and distro packages use the
+  system runtime; only AppImage builds bundle it. macOS package builds use the official universal
+  runtime installed at `/Library/Frameworks/GStreamer.framework`; Homebrew remains supported for
+  local runs.
 
 ### IDE Configuration
 
@@ -85,6 +88,9 @@ Recommended IDEs:
 
 # Run desktop app
 ./gradlew :desktopApp:run
+
+# Build an unsigned, self-contained macOS DMG (run on macOS)
+./gradlew :desktopApp:packageReleaseDmg
 ```
 
 ### Build AppImage
@@ -100,6 +106,7 @@ chmod +x gradlew scripts/build_appimage.sh && ./scripts/build_appimage.sh
 - **Android APK**: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`
 - **Desktop JAR**: `desktopApp/build/libs/`
 - **AppImage**: `dist/Metrolist.AppImage`
+- **macOS DMG**: `desktopApp/build/compose/binaries/main-release/dmg/`
 
 ### Clean Build
 

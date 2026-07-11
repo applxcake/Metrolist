@@ -1,0 +1,40 @@
+name: Prepare macOS GStreamer
+description: Install the official universal GStreamer runtime used in self-contained macOS packages
+
+inputs:
+  version:
+    description: GStreamer runtime version
+    required: false
+    default: "1.28.5"
+
+runs:
+  using: composite
+  steps:
+    - name: Cache GStreamer installer
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/metrolist/gstreamer
+        key: macos-gstreamer-${{ inputs.version }}-universal
+
+    - name: Install GStreamer runtime
+      shell: bash
+      env:
+        GSTREAMER_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        CACHE_DIR="$HOME/.cache/metrolist/gstreamer"
+        PACKAGE="gstreamer-1.0-${GSTREAMER_VERSION}-universal.pkg"
+        BASE_URL="https://gstreamer.freedesktop.org/data/pkg/osx/${GSTREAMER_VERSION}"
+        mkdir -p "$CACHE_DIR"
+
+        if [ ! -f "$CACHE_DIR/$PACKAGE" ]; then
+          curl --fail --location --retry 3 --output "$CACHE_DIR/$PACKAGE" "$BASE_URL/$PACKAGE"
+        fi
+        curl --fail --location --retry 3 --output "$CACHE_DIR/$PACKAGE.sha256sum" "$BASE_URL/$PACKAGE.sha256sum"
+        (
+          cd "$CACHE_DIR"
+          shasum --algorithm 256 --check "$PACKAGE.sha256sum"
+        )
+
+        sudo installer -pkg "$CACHE_DIR/$PACKAGE" -target /
+        test -x /Library/Frameworks/GStreamer.framework/Versions/1.0/libexec/gstreamer-1.0/gst-plugin-scanner

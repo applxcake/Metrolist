@@ -1,4 +1,5 @@
 import com.metrolist.buildlogic.GenerateSidecarChecksums
+import com.metrolist.buildlogic.SetupMacGStreamer
 import com.metrolist.buildlogic.SetupGStreamerPlugins
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.nio.file.Files
@@ -206,8 +207,9 @@ tasks.getByName("compileKotlinJvm") {
     dependsOn(compileProtobufClasses)
 }
 
-// GStreamer resources extracted from system for self-contained Linux distribution
+// GStreamer resources bundled only into the portable Linux AppImage.
 val gstreamerResourcesDir = layout.buildDirectory.dir("gstreamer-resources")
+val macGStreamerResourcesDir = layout.buildDirectory.dir("gstreamer-macos-resources")
 val sidecarChecksumResourcesDir = layout.buildDirectory.dir("sidecar-checksum-resources")
 val nativeResourcesDir = layout.buildDirectory.dir("native-resources")
 
@@ -223,36 +225,16 @@ val gstreamerCandidateGioModuleDirectories =
     listOf("/usr/lib64/gio/modules", "/usr/lib/x86_64-linux-gnu/gio/modules", "/usr/lib/gio/modules")
 val gstreamerCandidateScannerDirectories =
     listOf("/usr/libexec/gstreamer-1.0", "/usr/lib/gstreamer-1.0", "/usr/lib/x86_64-linux-gnu/gstreamer-1.0")
-val defaultGStreamerPackageVersions =
-    mapOf(
-        "gstreamer1" to "1.28.4",
-        "gstreamer1-plugins-base" to "1.28.4",
-        "gstreamer1-plugins-good" to "1.28.4",
-        "libsoup3" to "3.6.6",
-        "glib-networking" to "2.80.1",
-    )
-val gstreamerPackageVersionOverrides =
-    providers.gradleProperty("fedoraPkgVer").orElse("").map { raw ->
-        raw.split(",")
-            .mapNotNull { entry ->
-                entry.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0].trim() to it[1].trim() }
-            }
-            .toMap()
-    }
-
 val setupGStreamerPlugins = tasks.register<SetupGStreamerPlugins>("setupGStreamerPlugins") {
     group = "build"
     description = "Bundles GStreamer plugins, shared libraries, and GIO TLS modules into build/gstreamer-resources/ for self-contained Linux execution."
     enabled = platform == "linux"
+    outputs.upToDateWhen { false }
     outputDirectory.set(gstreamerResourcesDir)
     candidatePluginDirectories.set(gstreamerCandidatePluginDirectories)
     candidateLibraryDirectories.set(gstreamerCandidateLibraryDirectories)
     candidateGioModuleDirectories.set(gstreamerCandidateGioModuleDirectories)
     candidateScannerDirectories.set(gstreamerCandidateScannerDirectories)
-    fedoraArch.set(providers.gradleProperty("fedoraArch").orElse("x86_64"))
-    fedoraRelease.set(providers.gradleProperty("fedoraRelease").orElse("44"))
-    fedoraPackageVersions.set(defaultGStreamerPackageVersions)
-    fedoraPackageVersions.putAll(gstreamerPackageVersionOverrides)
     systemFiles.from(
         providers.provider {
             SetupGStreamerPlugins.collectSystemFiles(
@@ -263,6 +245,18 @@ val setupGStreamerPlugins = tasks.register<SetupGStreamerPlugins>("setupGStreame
             )
         },
     )
+}
+
+val macGStreamerRoot =
+    providers.gradleProperty("macGStreamerRoot")
+        .orElse("/Library/Frameworks/GStreamer.framework/Versions/1.0")
+val setupMacGStreamer = tasks.register<SetupMacGStreamer>("setupMacGStreamer") {
+    group = "build"
+    description = "Stages the official GStreamer macOS runtime for a self-contained app bundle."
+    enabled = platform == "mac"
+    sourceDirectory.set(layout.dir(macGStreamerRoot.map(::file)))
+    outputDirectory.set(macGStreamerResourcesDir)
+    targetArchitecture.set(if (platformClassifier == "mac-aarch64") "arm64" else "x86_64")
 }
 
 val generateSidecarChecksums = tasks.register<GenerateSidecarChecksums>("generateSidecarChecksums") {
@@ -277,7 +271,7 @@ val generateSidecarChecksums = tasks.register<GenerateSidecarChecksums>("generat
 }
 
 val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
-    dependsOn(setupGStreamerPlugins, generateSidecarChecksums)
+    dependsOn(setupMacGStreamer, generateSidecarChecksums)
     into(nativeResourcesDir)
 
     from(rootProject.file("external")) {
@@ -307,20 +301,18 @@ val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
         into("macos")
     }
 
-    // Include GStreamer bundled plugins/libs/modules for self-contained distribution
-    if (platform == "linux") {
-        from(gstreamerResourcesDir) {
-            into("gstreamer")
+    // macOS and Windows do not provide GStreamer as an operating-system dependency.
+    if (platform == "mac") {
+        from(macGStreamerResourcesDir) {
+            into("macos/gstreamer")
         }
     }
     from(sidecarChecksumResourcesDir)
 }
 
 tasks.withType<JavaExec>().configureEach {
-    dependsOn(setupGStreamerPlugins)
     workingDir = rootProject.projectDir
     if (platform == "linux") {
-        val gstreamerRes = gstreamerResourcesDir.get().asFile.absolutePath
         environment("LC_NUMERIC", "C")
         environment("GDK_BACKEND", "wayland")
         environment("_JAVA_AWT_WM_NONREPARENTING", "1")
@@ -328,17 +320,6 @@ tasks.withType<JavaExec>().configureEach {
         environment("SKIKO_RENDER_API", "OPENGL")
         // Enable Wayland support in Skiko
         environment("SKIKO_WAYLAND", "1")
-        // Point GStreamer to our bundled plugins first (system compiled-in dirs still searched)
-        environment("GST_PLUGIN_PATH", "$gstreamerRes/plugins")
-        // GIO TLS module path (replaces hardcoded /usr/lib64/gio/modules)
-        environment("GIO_EXTRA_MODULES", "$gstreamerRes/gio-modules")
-        // Plugin scanner (GStreamer falls back to internal scan if missing)
-        val scannerFile = File("$gstreamerRes/scanner/gst-plugin-scanner")
-        if (scannerFile.exists()) {
-            environment("GST_PLUGIN_SCANNER", scannerFile.absolutePath)
-        }
-        // Make bundled shared libs discoverable so plugins can find libsoup etc.
-        environment("LD_LIBRARY_PATH", "$gstreamerRes/lib")
     }
 
     if (System.getProperty("os.name").contains("Mac")) {
@@ -358,7 +339,6 @@ compose.resources {
 
 compose.desktop {
     application {
-        // im feeling magical
         buildTypes.release.proguard.isEnabled.set(false)
 
         mainClass = "com.metrolist.desktop.MainKt"
@@ -380,19 +360,12 @@ compose.desktop {
             vendor = "MetrolistGroup"
 
             modules(
-                "java.base",
-                "java.desktop",
-                "java.logging",
+                "java.instrument",
                 "java.management",
-                "java.naming",
-                "java.net.http",
                 "java.prefs",
                 "java.sql",
                 "java.xml",
-                "jdk.crypto.ec",
-                "jdk.jsobject",
                 "jdk.unsupported",
-                "jdk.attach",
                 "jdk.security.auth",
             )
 
@@ -443,11 +416,12 @@ tasks.register("createAppImageLocal") {
     group = "distribution"
     description = "Creates an AppImage using local appimagetool (downloads it if missing)."
     notCompatibleWithConfigurationCache("This task launches appimagetool directly and is intentionally untracked for local packaging runs.")
-    dependsOn("packageAppImage")
+    dependsOn("packageReleaseAppImage", setupGStreamerPlugins)
 
     val toolsDir = rootProject.file("tools")
     val appImageTool = rootProject.file("tools/appimagetool.AppImage")
-    val appDir = file("${layout.buildDirectory.get()}/compose/binaries/main/app/Metrolist")
+    val packageAppDir = file("${layout.buildDirectory.get()}/compose/binaries/main-release/app/Metrolist")
+    val appDir = file("${layout.buildDirectory.get()}/appimage/Metrolist.AppDir")
     val outFile = rootProject.file("dist/Metrolist.AppImage")
 
     doFirst {
@@ -455,6 +429,23 @@ tasks.register("createAppImageLocal") {
 
         if (!appImageTool.exists()) {
             throw GradleException("tools/appimagetool.AppImage not found. Run ./scripts/build_appimage.sh to download it, or place appimagetool.AppImage in tools/")
+        }
+
+        if (!packageAppDir.isDirectory) {
+            throw GradleException("Release application directory not found at ${packageAppDir.absolutePath}")
+        }
+        file("${packageAppDir.absolutePath}/lib/app/resources/gstreamer").deleteRecursively()
+        appDir.deleteRecursively()
+        if (!packageAppDir.copyRecursively(appDir, overwrite = true)) {
+            throw GradleException("Failed to create the AppImage staging directory")
+        }
+        packageAppDir.walkTopDown()
+            .filter { it.isFile && it.canExecute() }
+            .forEach { source -> File(appDir, source.relativeTo(packageAppDir).path).setExecutable(true, false) }
+
+        val gstreamerDestination = file("${appDir.absolutePath}/lib/app/resources/gstreamer")
+        if (!gstreamerResourcesDir.get().asFile.copyRecursively(gstreamerDestination, overwrite = true)) {
+            throw GradleException("Failed to add GStreamer to the AppImage resources")
         }
 
         // ensure minimal desktop file (always overwrite to avoid Compose-generated variants that lack AudioVideo)
@@ -479,10 +470,7 @@ Terminal=false
 export GST_PLUGIN_PATH="${'$'}APPDIR/resources/gstreamer/plugins"
 export GIO_EXTRA_MODULES="${'$'}APPDIR/resources/gstreamer/gio-modules"
 export LD_LIBRARY_PATH="${'$'}APPDIR/resources/gstreamer/lib${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
-GST_SCANNER="${'$'}APPDIR/resources/gstreamer/scanner/gst-plugin-scanner"
-if [ -x "${'$'}GST_SCANNER" ]; then
-    export GST_PLUGIN_SCANNER="${'$'}GST_SCANNER"
-fi
+export GST_REGISTRY_FORK=no
 exec "${'$'}APPDIR/bin/Metrolist" "$@"
 """.trimIndent(),
         )
@@ -526,9 +514,9 @@ tasks.register("createWindowsPortable") {
     group = "distribution"
     description = "Creates a portable Windows zip package."
     notCompatibleWithConfigurationCache("This task creates a zip file and is intentionally untracked for local packaging runs.")
-    dependsOn("packageMsi", "packageExe")
+    dependsOn("packageReleaseMsi", "packageReleaseExe")
 
-    val appDir = file("${layout.buildDirectory.get()}/compose/binaries/main/app/Metrolist")
+    val appDir = file("${layout.buildDirectory.get()}/compose/binaries/main-release/app/Metrolist")
     val outFile = rootProject.file("dist/Metrolist-Windows-Portable.zip")
 
     doFirst {

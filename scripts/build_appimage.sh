@@ -4,11 +4,8 @@ set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app_image="$root_dir/dist/Metrolist.AppImage"
-app_dir="$root_dir/desktopApp/build/compose/binaries/main/app/Metrolist"
 tools_dir="$root_dir/tools"
 appimagetool="$tools_dir/appimagetool.AppImage"
-
-mkdir -p "$app_dir"
 
 # Download appimagetool if missing
 if [[ ! -f "$appimagetool" ]]; then
@@ -19,13 +16,7 @@ if [[ ! -f "$appimagetool" ]]; then
     echo "appimagetool downloaded successfully"
 fi
 
-cat >"$app_dir/AppRun" <<'EOF'
-#!/bin/sh
-exec "$APPDIR/bin/Metrolist" "$@"
-EOF
-chmod +x "$app_dir/AppRun"
-
-./gradlew :desktopApp:createAppImageLocal --no-daemon "$@"
+./gradlew :desktopApp:createAppImageLocal --no-daemon --no-configuration-cache "$@"
 
 if [[ -f "$app_image" ]]; then
   chmod +x "$app_image"

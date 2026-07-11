@@ -166,3 +166,74 @@ jobs:
           file-path: portable_out/Metrolist-Linux-release-portable.zip
           upload-filename: nightly-Metrolist-Linux-release-portable.zip
           cleanup-prefix: nightly-
+
+  build-desktop-macos:
+    name: Build Desktop (macOS ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    if: inputs.target == 'desktop' || inputs.target == 'all'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            native_arch: arm64
+          - arch: x64
+            runner: macos-15-intel
+            native_arch: x86_64
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Prepare CI Gradle
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Prepare GStreamer (macOS)
+        uses: ./.github/actions/prepare-macos-gstreamer
+
+      - name: Generate installer icons
+        uses: ./.github/actions/generate-icons
+
+      - name: Build unsigned macOS DMG
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+        run: |
+          ./gradlew \
+            -PLASTFM_API_KEY="$LASTFM_API_KEY" \
+            -PLASTFM_SECRET="$LASTFM_SECRET" \
+            :desktopApp:packageReleaseDmg
+
+      - name: Verify macOS app bundle
+        shell: bash
+        env:
+          NATIVE_ARCH: ${{ matrix.native_arch }}
+        run: |
+          APP="desktopApp/build/compose/binaries/main-release/app/Metrolist.app"
+          GSTREAMER="$APP/Contents/app/resources/gstreamer"
+          test -x "$GSTREAMER/libexec/gstreamer-1.0/gst-plugin-scanner"
+          test -d "$GSTREAMER/lib/gstreamer-1.0"
+          lipo -verify_arch "$NATIVE_ARCH" "$APP/Contents/MacOS/Metrolist"
+          lipo -verify_arch "$NATIVE_ARCH" "$GSTREAMER/lib/libgstreamer-1.0.0.dylib"
+
+      - name: Resolve macOS DMG path
+        id: macos-dmg
+        shell: bash
+        run: |
+          files=(desktopApp/build/compose/binaries/main-release/dmg/*.dmg)
+          test -f "${files[0]}"
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload macOS DMG to Pixeldrain
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: ${{ steps.macos-dmg.outputs.path }}
+          upload-filename: nightly-Metrolist-macOS-${{ matrix.arch }}-release.dmg
+          cleanup-prefix: nightly-

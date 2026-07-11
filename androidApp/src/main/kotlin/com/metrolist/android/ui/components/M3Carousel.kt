@@ -9,7 +9,9 @@ import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,7 +29,7 @@ fun M3MultiBrowseCarousel(
         modifier = modifier.focusGroup(),
         preferredItemWidth = preferredItemWidth,
         itemSpacing = itemSpacing,
-        contentPadding = contentPadding,
+        contentPadding = contentPadding.withNonZeroHorizontalInsets(),
         content = itemContent,
     )
 }
@@ -47,7 +49,24 @@ fun M3UncontainedCarousel(
         modifier = modifier.focusGroup(),
         itemWidth = itemWidth,
         itemSpacing = itemSpacing,
-        contentPadding = contentPadding,
+        contentPadding = contentPadding.withNonZeroHorizontalInsets(),
         content = itemContent,
+    )
+}
+
+@Composable
+private fun PaddingValues.withNonZeroHorizontalInsets(): PaddingValues {
+    val layoutDirection = LocalLayoutDirection.current
+    val left = calculateLeftPadding(layoutDirection)
+    val right = calculateRightPadding(layoutDirection)
+    val start = if (layoutDirection == LayoutDirection.Ltr) left else right
+    val end = if (layoutDirection == LayoutDirection.Ltr) right else left
+
+    // Zero shift distance can leave Material3's two-step strategy with one interpolation point.
+    return PaddingValues(
+        start = if (start == 0.dp) 1.dp else start,
+        top = calculateTopPadding(),
+        end = if (end == 0.dp) 1.dp else end,
+        bottom = calculateBottomPadding(),
     )
 }

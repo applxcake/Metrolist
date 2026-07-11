@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.sun.jna.platform.unix.LibC
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,19 +53,9 @@ class GStreamerPlayer {
         try {
             YtLogger.d(TAG, "Initializing GStreamer...")
             
-            if (System.getProperty("os.name").lowercase().contains("mac")) {
-                val jnaPath = System.getProperty("jna.library.path") ?: ""
-                val macPaths = listOf("/opt/homebrew/lib", "/usr/local/lib")
-                val existingMacPaths = macPaths.filter { File(it).exists() }
-                if (existingMacPaths.isNotEmpty()) {
-                    val newPath = if (jnaPath.isEmpty()) {
-                        existingMacPaths.joinToString(":")
-                    } else {
-                        jnaPath + ":" + existingMacPaths.joinToString(":")
-                    }
-                    System.setProperty("jna.library.path", newPath)
-                    YtLogger.d(TAG, "Set jna.library.path to $newPath for macOS")
-                }
+            val osName = System.getProperty("os.name").lowercase()
+            if (osName.contains("mac") || osName.contains("linux")) {
+                configureDesktopRuntime(osName)
             }
             
             Gst.init("Metrolist")
@@ -74,7 +65,9 @@ class GStreamerPlayer {
                     Gst.main()
                 } catch (e: Exception) {
                     YtLogger.e(TAG, "GStreamer main loop error: ${e.message}")
-                    if (System.getProperty("os.name").lowercase().contains("mac")) YtLogger.e(TAG, "Mac detected, have you run brew install gstreamer?")
+                    if (System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("linux") }) {
+                        YtLogger.e(TAG, "Verify the bundled or locally installed GStreamer runtime")
+                    }
                 }
             }, "GStreamer-MainLoop")
             loopThread.isDaemon = true
@@ -86,6 +79,55 @@ class GStreamerPlayer {
             YtLogger.e(TAG, "Failed to initialize GStreamer: ${e.message}")
             _loadError.value = "GStreamer initialization failed: ${e.message}"
         }
+    }
+
+    private fun configureDesktopRuntime(osName: String) {
+        val resourcesDir = System.getProperty("compose.application.resources.dir")
+        val bundledRoot = resourcesDir?.let { File(it, "gstreamer") }?.takeIf(File::isDirectory)
+        if (bundledRoot != null) {
+            val libraryDir = File(bundledRoot, "lib")
+            val pluginDir = if (osName.contains("mac")) File(libraryDir, "gstreamer-1.0") else File(bundledRoot, "plugins")
+            require(libraryDir.isDirectory && pluginDir.isDirectory) {
+                "Bundled GStreamer runtime is incomplete: ${bundledRoot.absolutePath}"
+            }
+
+            prependJnaLibraryPath(libraryDir.absolutePath)
+            setEnvironment("GST_PLUGIN_PATH", pluginDir.absolutePath)
+            setEnvironment("GST_PLUGIN_PATH_1_0", pluginDir.absolutePath)
+            setEnvironment("GST_PLUGIN_SYSTEM_PATH", pluginDir.absolutePath)
+            setEnvironment("GST_PLUGIN_SYSTEM_PATH_1_0", pluginDir.absolutePath)
+            setEnvironment("GST_REGISTRY_FORK", "no")
+            File(libraryDir, "gio/modules").takeIf(File::isDirectory)?.let {
+                setEnvironment("GIO_EXTRA_MODULES", it.absolutePath)
+            }
+            File(bundledRoot, "gio-modules").takeIf(File::isDirectory)?.let {
+                setEnvironment("GIO_EXTRA_MODULES", it.absolutePath)
+            }
+            File(bundledRoot, "etc/ssl/certs/ca-certificates.crt").takeIf(File::isFile)?.let {
+                setEnvironment("SSL_CERT_FILE", it.absolutePath)
+            }
+            YtLogger.d(TAG, "Using bundled GStreamer runtime at ${bundledRoot.absolutePath}")
+            return
+        }
+
+        if (!osName.contains("mac")) return
+        val developmentPaths = listOf("/opt/homebrew/lib", "/usr/local/lib").filter { File(it).isDirectory }
+        if (developmentPaths.isNotEmpty()) {
+            prependJnaLibraryPath(developmentPaths.joinToString(":"))
+            YtLogger.d(TAG, "Using development GStreamer libraries at ${developmentPaths.joinToString(":")}")
+        }
+    }
+
+    private fun prependJnaLibraryPath(path: String) {
+        val existing = System.getProperty("jna.library.path").orEmpty()
+        System.setProperty("jna.library.path", if (existing.isEmpty()) path else "$path:$existing")
+    }
+
+    private fun setEnvironment(
+        name: String,
+        value: String,
+    ) {
+        check(LibC.INSTANCE.setenv(name, value, 1) == 0) { "Unable to set $name for GStreamer" }
     }
 
     private fun startPositionUpdates() {

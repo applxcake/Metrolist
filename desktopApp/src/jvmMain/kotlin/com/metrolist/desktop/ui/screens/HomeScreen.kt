@@ -57,11 +57,14 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
@@ -383,6 +386,9 @@ private fun SongsGridSection(shelf: HomeShelf, colorScheme: ColorScheme, index: 
 private fun openHomeItem(item: YTItem, songs: List<SongItem>) {
     when (item) {
         is SongItem -> PlayerState.playTrack(item, songs.ifEmpty { null })
+        is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+        is ArtistItem -> ArtistState.fetchArtistData(item.id)
+        is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
         is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
         else -> Unit
     }
