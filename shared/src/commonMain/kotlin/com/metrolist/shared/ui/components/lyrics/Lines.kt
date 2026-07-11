@@ -422,16 +422,19 @@ internal class LyricAnimationState {
     val globalX = Animatable(0f)
     val colorState = Animatable(0f)
     val simpleState = Animatable(0f)
-    val elevations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
+    val elevations = mutableMapOf<Long, Animatable<Float, AnimationVector1D>>()
     val growAnimations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
     var isFirstRun = true
 
-    fun elevationFor(index: Int): Animatable<Float, AnimationVector1D> =
-        elevations.getOrPut(index) { Animatable(0f) }
+    fun elevationFor(key: Long): Animatable<Float, AnimationVector1D> =
+        elevations.getOrPut(key) { Animatable(0f) }
 
     fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> =
         growAnimations.getOrPut(index) { Animatable(0f) }
 }
+
+internal fun packElevationKey(isHeavy: Boolean, value: Long): Long =
+    (value shl 1) or (if (isHeavy) 1L else 0L)
 
 internal class VisualCluster(
     val start: Int,
@@ -617,19 +620,27 @@ internal fun WordLevelLyricsImpl(
 
         val lineCount = textLayoutResult.lineCount
 
-        val lineStarts = remember(textLayoutResult) {
+        val lineLefts = remember(textLayoutResult) {
+            FloatArray(lineCount) { i -> textLayoutResult.getLineLeft(i) }
+        }
+
+        val lineRights = remember(textLayoutResult) {
+            FloatArray(lineCount) { i -> textLayoutResult.getLineRight(i) }
+        }
+
+        val lineStarts = remember(textLayoutResult, lineLefts, lineRights) {
             val starts = FloatArray(lineCount)
             var cum = 0f
             for (i in 0 until lineCount) {
                 starts[i] = cum
-                cum += maxOf(1f, textLayoutResult.getLineRight(i) - textLayoutResult.getLineLeft(i))
+                cum += maxOf(1f, lineRights[i] - lineLefts[i])
             }
             starts
         }
 
-        val lineWidths = remember(textLayoutResult) {
+        val lineWidths = remember(lineLefts, lineRights) {
             FloatArray(lineCount) { i ->
-                maxOf(1f, textLayoutResult.getLineRight(i) - textLayoutResult.getLineLeft(i))
+                maxOf(1f, lineRights[i] - lineLefts[i])
             }
         }
 
@@ -1081,7 +1092,7 @@ internal fun WordLevelLyricsImpl(
                 (alignedSyllables.getOrNull(key.second.toInt())?.syllable?.startTime?.times(1000))?.toLong() ?: 0L
             }
             val targetElev = if (isActiveLine && currentPosition >= startMs) -elevationAmount else 0f
-            val elevAnim = remember(key) { animState.elevationFor(key.hashCode()) }
+            val elevAnim = remember(key) { animState.elevationFor(packElevationKey(key.first, key.second)) }
             LaunchedEffect(targetElev) {
                 elevAnim.animateTo(
                     targetElev,
@@ -1136,7 +1147,6 @@ internal fun WordLevelLyricsImpl(
             growAnim.asState()
         }
 
-
         val curGX by animState.globalX.asState()
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
@@ -1147,6 +1157,14 @@ internal fun WordLevelLyricsImpl(
         val clusterDrawX = remember(clusters) { FloatArray(clusters.size) }
         val clusterDrawY = remember(clusters) { FloatArray(clusters.size) }
         var anyGlowPossible by remember(clusters) { mutableStateOf(true) }
+
+        val clusterElevAnims = remember(clusters) {
+            Array(clusters.size) { idx ->
+                val vc = clusters[idx]
+                val key = packElevationKey(vc.isHeavy, if (vc.isHeavy) vc.wordStartMs else vc.syllableIndex.coerceAtLeast(0).toLong())
+                animState.elevationFor(key)
+            }
+        }
 
         Canvas(
             modifier = Modifier
@@ -1187,8 +1205,7 @@ internal fun WordLevelLyricsImpl(
             for (idx in 0 until n) {
                 val vc = clusters[idx]
                 val growFraction = clusterGrowStates[idx].value
-                val elevKey = if (vc.isHeavy) true to vc.wordStartMs else false to vc.syllableIndex.coerceAtLeast(0).toLong()
-                val elevValue = animState.elevationFor(elevKey.hashCode()).value
+                val elevValue = clusterElevAnims[idx].value
 
                 var scale = 1.0f; var shift = 0f; var glowAlpha = 0f; var translateY = 0f
 
@@ -1280,15 +1297,15 @@ internal fun WordLevelLyricsImpl(
                 val cdDrawX = clusterDrawX[idx]
                 val cdDrawY = clusterDrawY[idx]
                 val isRtlLine = lineIsRtl[vc.lineIdx]
-                val ll = textLayoutResult.getLineLeft(vc.lineIdx)
-                val lr = textLayoutResult.getLineRight(vc.lineIdx)
+                val ll = lineLefts[vc.lineIdx]
+                val lr = lineRights[vc.lineIdx]
                 val lgs = lineStarts[vc.lineIdx]
                 val lw = lineWidths[vc.lineIdx]
                 val cgs = lgs + (if (isRtlLine) lr - (vc.x + vc.width) else vc.x - ll)
                 val cge = cgs + vc.width
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                if (cdScale == 1.0f) {
+                fun drawClusterBody() {
                     if (!isActiveLine) {
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
                         drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = c)
@@ -1321,42 +1338,15 @@ internal fun WordLevelLyricsImpl(
                             drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush)
                         }
                     }
+                }
+
+                if (cdScale == 1.0f) {
+                    drawClusterBody()
                 } else {
                     withTransform({
                         scale(cdScale, cdScale, pivot = Offset(cdDrawX + extraPaddingPx + vc.width / 2f, cdDrawY + extraPaddingPx))
                     }) {
-                        if (!isActiveLine) {
-                            val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-                            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = c)
-                        } else {
-                            if (curGX >= cge + gradientWidth) {
-                                drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush)
-                            } else if (curGX <= cgs - gradientWidth) {
-                                drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush)
-                            } else {
-                                val localX = curGX - lgs
-                                val progress = (localX / lw).coerceIn(0f, 1f)
-                                val translate = if (isRtlLine) {
-                                    (lr + gradientWidth) - (lw + gradientWidth) * progress
-                                } else {
-                                    (ll - gradientWidth) + (lw + gradientWidth) * progress
-                                }
-                                val brush = if (isRtlLine) {
-                                    Brush.linearGradient(
-                                        0.0f to unlitColor, 0.1f to unlitColor,
-                                        0.9f to expressiveAccent, 1.0f to expressiveAccent,
-                                        start = Offset(translate - cdDrawX - gradientWidth, 0f), end = Offset(translate - cdDrawX, 0f)
-                                    )
-                                } else {
-                                    Brush.linearGradient(
-                                        0.0f to expressiveAccent, 0.1f to expressiveAccent,
-                                        0.9f to unlitColor, 1.0f to unlitColor,
-                                        start = Offset(translate - cdDrawX, 0f), end = Offset(translate - cdDrawX + gradientWidth, 0f)
-                                    )
-                                }
-                                drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush)
-                            }
-                        }
+                        drawClusterBody()
                     }
                 }
             }
