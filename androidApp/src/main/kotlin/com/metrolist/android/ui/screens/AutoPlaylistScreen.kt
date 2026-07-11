@@ -78,11 +78,13 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -194,7 +196,10 @@ fun AutoPlaylistScreen(
                     SongLikeState.replaceLikesFromRemote(remoteSongs)
                     songs = remoteSongs
                 } else {
-                    songs = SongLikeState.likedSongs
+                    songs =
+                        SongLikeState.likedSongs.ifEmpty {
+                            database.dao().likedSongsByCreateDateAsc().first().map { it.toSongItem() }
+                        }
                 }
             }
             "downloaded" -> {
@@ -236,15 +241,13 @@ fun AutoPlaylistScreen(
                 return@LaunchedEffect
             }
             "top50" -> {
-                // TODO: Load top songs from database/stats
-                songs = emptyList()
+                songs = database.dao().mostPlayedSongs(0L, limit = 100).first().map { it.toSongItem() }
             }
             "uploaded" -> {
                 songs = loadUploadedSongs()
             }
             "podcasts" -> {
-                // TODO: Load podcasts
-                songs = emptyList()
+                songs = database.dao().savedPodcastEpisodesByCreateDateAsc().first().map { it.toSongItem() }
             }
         }
         isLoading = false

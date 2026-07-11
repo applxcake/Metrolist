@@ -162,6 +162,13 @@ fun PlayerSettingsScreen(
                         onCheckedChange = { Settings.shared.persistentQueue = it },
                     ),
                     SwitchSettingsItem(
+                        title = stringResource(R.string.prompt_continue_playback),
+                        description = stringResource(R.string.prompt_continue_playback_desc),
+                        checked = Settings.shared.promptContinuePlayback,
+                        onCheckedChange = { Settings.shared.promptContinuePlayback = it },
+                        enabled = Settings.shared.persistentQueue,
+                    ),
+                    SwitchSettingsItem(
                         title = stringResource(R.string.persistent_shuffle_title),
                         description = stringResource(R.string.persistent_shuffle_desc),
                         checked = Settings.shared.persistentShuffleAcrossQueues,

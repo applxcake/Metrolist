@@ -52,8 +52,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
@@ -416,8 +418,15 @@ fun PlayerScreen(
     ) {
         val screenWidth = this.maxWidth
         val maxHeight = this.maxHeight
+        val useLandscapeLayout = isLandscape || screenWidth > maxHeight
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val queuePeekHeight = if (isLandscape) 0.dp else QueuePeekHeight + navigationBarBottomPadding
+        val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + navigationBarBottomPadding
+
+        LaunchedEffect(useLandscapeLayout, uiState.isLyricsExpanded) {
+            if (useLandscapeLayout && uiState.isLyricsExpanded) {
+                viewModel.setLyricsExpanded(false)
+            }
+        }
 
         val queueSheetState =
             rememberBottomSheetState(
@@ -478,7 +487,7 @@ fun PlayerScreen(
                     alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
                     transitionBounds = fullscreenTransitionBounds,
                     reduceVisualEffects = reduceVisualEffects,
-                    isLandscape = isLandscape,
+                    isLandscape = useLandscapeLayout,
                     animatedCoverUrl = currentSong.displayAnimatedCover,
                 )
             } else if (isImmersive && currentSong?.displayThumbnail != null) {
@@ -585,7 +594,7 @@ fun PlayerScreen(
             // Main player content
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                 val sharedTransitionScope = this
-                if (isLandscape) {
+                if (useLandscapeLayout) {
                     LandscapePlayerContent(
                         viewModel = viewModel,
                         currentSong = currentSong,
@@ -612,7 +621,6 @@ fun PlayerScreen(
                         onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                         onShareSong = viewModel::shareSong,
                         onToggleLike = viewModel::toggleLike,
-                        onToggleLyricsExpanded = { viewModel.setLyricsExpanded(!uiState.isLyricsExpanded) },
                         isListenTogetherGuest = isListenTogetherGuest,
                         playPauseFocusRequester = playPauseFocusRequester,
                     )
@@ -1033,7 +1041,7 @@ fun PlayerScreen(
                     },
                     onDismiss = null,
                     collapsedContent = {
-                        if (!isLandscape) {
+                        if (!useLandscapeLayout) {
                             BottomControlButtons(
                                 showSleepTimer = showSleepTimerDialog,
                                 onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
@@ -1177,28 +1185,38 @@ private fun LandscapePlayerContent(
     onIsLyricsVisibleChange: (Boolean) -> Unit,
     onShareSong: () -> Unit,
     onToggleLike: () -> Unit,
-    onToggleLyricsExpanded: () -> Unit,
     isListenTogetherGuest: Boolean,
     playPauseFocusRequester: FocusRequester? = null,
 ) {
     val hapticManager = rememberHapticManager()
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars)
-            .padding(horizontal = LandscapePlayerHorizontalPadding, vertical = LandscapePlayerVerticalPadding)
-            .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(LandscapePlayerPaneGap),
-        verticalAlignment = Alignment.CenterVertically,
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Box(
+        val compactHeight = maxHeight < 520.dp
+        val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
+        val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
+        val paneGap = if (compactHeight) 24.dp else LandscapePlayerPaneGap
+        val sectionGap = if (compactHeight) 12.dp else 28.dp
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding)
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(paneGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1.15f)
                 .fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
+            val artworkSize = minOf(maxWidth, maxHeight)
             AnimatedContent(
                 targetState = uiState.isLyricsVisible,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -1214,24 +1232,12 @@ private fun LandscapePlayerContent(
                         isLoading = uiState.isLyricsLoading,
                         textColor = textBackgroundColor,
                     )
-                } else if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
-                    AsyncImage(
-                        url = currentSong.displayThumbnail,
-                        contentDescription = "Album Art",
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxHeight(LandscapeFullscreenArtworkHeightFraction)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(LandscapeFullscreenArtworkCornerRadius)),
-                        contentScale = ContentScale.Crop,
-                    )
-                } else if (currentSong?.thumbnail != null) {
+                } else if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
                     AsyncImage(
                         url = currentSong.thumbnail,
                         contentDescription = "Album Art",
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(1f)
+                            .requiredSize(artworkSize)
                             .clip(RoundedCornerShape(28.dp)),
                         contentScale = ContentScale.Crop,
                     )
@@ -1254,16 +1260,16 @@ private fun LandscapePlayerContent(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = currentSong?.title ?: "Unknown",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = if (compactHeight) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Medium,
                         color = textBackgroundColor,
-                        maxLines = 2,
+                        maxLines = if (compactHeight) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.basicMarquee(),
                     )
                     Text(
                         text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = if (compactHeight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                         color = textBackgroundColor.copy(alpha = 0.72f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1283,12 +1289,11 @@ private fun LandscapePlayerContent(
                     isLiked = isLiked,
                     onShareSong = onShareSong,
                     onToggleLike = onToggleLike,
-                    onToggleLyricsExpanded = onToggleLyricsExpanded,
                     onShowLyricsMenu = onShowLyricsMenu,
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(sectionGap))
 
             PlayerProgressSlider(
                 viewModel = viewModel,
@@ -1306,7 +1311,7 @@ private fun LandscapePlayerContent(
                 exit = shrinkVertically() + fadeOut(),
             ) {
                 Column {
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(sectionGap))
                     if (!isListenTogetherGuest) {
                         PlayerPrimaryControls(
                             isPlaying = isPlaying,
@@ -1330,11 +1335,11 @@ private fun LandscapePlayerContent(
                             sideButtonContentColor = sideButtonContentColor,
                             useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                             modifier = Modifier.fillMaxWidth(),
-                            buttonHeight = 72.dp,
+                            buttonHeight = if (compactHeight) 56.dp else 72.dp,
                             playPauseFocusRequester = playPauseFocusRequester,
                         )
 
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 18.dp))
                     }
 
                     BottomControlButtons(
@@ -1351,10 +1356,12 @@ private fun LandscapePlayerContent(
                         onIsLyricsVisibleChange = onIsLyricsVisibleChange,
                         modifier = Modifier.fillMaxWidth(),
                         isListenTogetherGuest = isListenTogetherGuest,
+                        controlHeight = if (compactHeight) 48.dp else QueuePeekHeight,
                     )
                 }
             }
         }
+    }
     }
 }
 
@@ -1364,7 +1371,6 @@ private fun PlayerActionButtons(
     isLiked: Boolean,
     onShareSong: () -> Unit,
     onToggleLike: () -> Unit,
-    onToggleLyricsExpanded: () -> Unit,
     onShowLyricsMenu: () -> Unit,
 ) {
     val hapticManager = rememberHapticManager()
@@ -1376,21 +1382,9 @@ private fun PlayerActionButtons(
             FocusedPlayerActionIconButton(
                 onClick = {
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    onToggleLyricsExpanded()
-                },
-                shape = leadingShape,
-            ) {
-                Icon(
-                    if (uiState.isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
-                    contentDescription = "Expand",
-                )
-            }
-            FocusedPlayerActionIconButton(
-                onClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     onShowLyricsMenu()
                 },
-                shape = trailingShape,
+                shape = CircleShape,
             ) {
                 Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = "More lyrics options")
             }
@@ -1462,6 +1456,7 @@ private fun BottomControlButtons(
     onIsLyricsVisibleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     isListenTogetherGuest: Boolean = false,
+    controlHeight: Dp = QueuePeekHeight,
 ) {
     val hapticManager = rememberHapticManager()
     val playerConnection = LocalPlayerConnection.current
@@ -1478,7 +1473,7 @@ private fun BottomControlButtons(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(QueuePeekHeight + navigationBarBottomPadding),
+                .height(controlHeight + navigationBarBottomPadding),
     ) {
         Row(
             modifier =
@@ -2498,8 +2493,6 @@ private const val FullscreenMinFadeSpanFraction = 0.18f
 private val LandscapePlayerHorizontalPadding = 28.dp
 private val LandscapePlayerVerticalPadding = 20.dp
 private val LandscapePlayerPaneGap = 56.dp
-private const val LandscapeFullscreenArtworkHeightFraction = 0.82f
-private val LandscapeFullscreenArtworkCornerRadius = 22.38.dp
 private const val LandscapeFullscreenArtworkBackdropScrimAlpha = 0.48f
 private const val PlayerBackgroundBlurRadiusPx = 100f
 private const val PlayerBackgroundReducedBlurRadiusPx = 36f

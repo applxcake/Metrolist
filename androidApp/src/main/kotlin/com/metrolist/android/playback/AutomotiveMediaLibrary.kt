@@ -1,0 +1,676 @@
+package com.metrolist.android.playback
+
+import android.content.Context
+import android.os.Bundle
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.MediaConstants
+import com.metrolist.android.R
+import com.metrolist.shared.api.innertube.models.YouTubeDataPage
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_CACHE
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.AutomotivePinnedPlaylist
+import com.metrolist.shared.settings.AutomotivePinnedPlaylistPlaybackMode
+import com.metrolist.shared.settings.AutomotiveAutoPlaylist
+import com.metrolist.shared.settings.AutomotivePlaylistSource
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.viewmodels.toSongItem
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+
+internal object AutomotiveMediaIds {
+    const val ROOT = "auto:root"
+    const val HOME = "auto:home"
+    const val HISTORY = "auto:history"
+    const val LIKED = "auto:liked"
+    const val DOWNLOADS = "auto:downloads"
+    const val TOP = "auto:top"
+    const val CACHED = "auto:cached"
+    const val UPLOADED = "auto:uploaded"
+    const val SONGS = "auto:songs"
+    const val ALBUMS = "auto:albums"
+    const val ARTISTS = "auto:artists"
+    const val PLAYLISTS = "auto:playlists"
+    const val YOUTUBE_PLAYLISTS = "auto:youtube-playlists"
+    const val PODCASTS = "auto:podcasts"
+    const val PINNED_PLAYLISTS = "auto:pinned-playlists"
+
+    private const val SONG_PREFIX = "auto:song:"
+    private const val ALBUM_PREFIX = "auto:album:"
+    private const val ARTIST_PREFIX = "auto:artist:"
+    private const val LOCAL_PLAYLIST_PREFIX = "auto:playlist:local:"
+    private const val YOUTUBE_PLAYLIST_PREFIX = "auto:playlist:youtube:"
+    private const val PINNED_LOCAL_PLAYLIST_PREFIX = "auto:pinned:local:"
+    private const val PINNED_YOUTUBE_PLAYLIST_PREFIX = "auto:pinned:youtube:"
+    private const val PINNED_AUTO_PLAYLIST_PREFIX = "auto:pinned:auto:"
+
+    fun song(id: String): String = SONG_PREFIX + encode(id)
+
+    fun album(id: String): String = ALBUM_PREFIX + encode(id)
+
+    fun artist(id: String): String = ARTIST_PREFIX + encode(id)
+
+    fun localPlaylist(id: String): String = LOCAL_PLAYLIST_PREFIX + encode(id)
+
+    fun youtubePlaylist(id: String): String = YOUTUBE_PLAYLIST_PREFIX + encode(id)
+
+    fun pinnedLocalPlaylist(id: String): String = PINNED_LOCAL_PLAYLIST_PREFIX + encode(id)
+
+    fun pinnedYoutubePlaylist(id: String): String = PINNED_YOUTUBE_PLAYLIST_PREFIX + encode(id)
+
+    fun pinnedAutoPlaylist(id: String): String = PINNED_AUTO_PLAYLIST_PREFIX + encode(id)
+
+    fun songId(mediaId: String): String? = decodeAfterPrefix(mediaId, SONG_PREFIX)
+
+    fun albumId(mediaId: String): String? = decodeAfterPrefix(mediaId, ALBUM_PREFIX)
+
+    fun artistId(mediaId: String): String? = decodeAfterPrefix(mediaId, ARTIST_PREFIX)
+
+    fun localPlaylistId(mediaId: String): String? = decodeAfterPrefix(mediaId, LOCAL_PLAYLIST_PREFIX)
+
+    fun youtubePlaylistId(mediaId: String): String? = decodeAfterPrefix(mediaId, YOUTUBE_PLAYLIST_PREFIX)
+
+    fun pinnedLocalPlaylistId(mediaId: String): String? = decodeAfterPrefix(mediaId, PINNED_LOCAL_PLAYLIST_PREFIX)
+
+    fun pinnedYoutubePlaylistId(mediaId: String): String? = decodeAfterPrefix(mediaId, PINNED_YOUTUBE_PLAYLIST_PREFIX)
+
+    fun pinnedAutoPlaylistId(mediaId: String): String? = decodeAfterPrefix(mediaId, PINNED_AUTO_PLAYLIST_PREFIX)
+
+    private fun encode(value: String): String =
+        Base64
+            .getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(value.toByteArray(StandardCharsets.UTF_8))
+
+    private fun decodeAfterPrefix(
+        value: String,
+        prefix: String,
+    ): String? {
+        if (!value.startsWith(prefix)) return null
+        return runCatching {
+            String(Base64.getUrlDecoder().decode(value.removePrefix(prefix)), StandardCharsets.UTF_8)
+        }.getOrNull()
+    }
+}
+
+internal object AutomotivePaging {
+    fun <T> page(
+        items: List<T>,
+        page: Int,
+        pageSize: Int,
+    ): List<T> {
+        if (page < 0 || pageSize <= 0) return emptyList()
+        val from = page.toLong() * pageSize.toLong()
+        if (from >= items.size || from > Int.MAX_VALUE) return emptyList()
+        val start = from.toInt()
+        val end = minOf(items.size.toLong(), from + pageSize.toLong()).toInt()
+        return items.subList(start, end)
+    }
+}
+
+internal data class AutomotivePinnedPlaylistQueue(
+    val title: String,
+    val songs: List<SongItem>,
+    val shuffle: Boolean,
+    val youtubePlaylistId: String? = null,
+    val hasMore: Boolean = false,
+)
+
+internal data class AutomotivePinnedPlaylistContinuation(
+    val songs: List<SongItem>,
+    val hasMore: Boolean,
+)
+
+internal class AutomotiveMediaLibrary(
+    private val context: Context,
+    private val database: MusicDatabase,
+) {
+    private data class RemotePlaylistState(
+        val songs: MutableList<SongItem> = mutableListOf(),
+        var continuation: String? = null,
+        var initialized: Boolean = false,
+        var complete: Boolean = false,
+    )
+
+    private val mediaItems = ConcurrentHashMap<String, MediaItem>()
+    private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
+    private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
+    private data class CachedSearch(
+        val songs: List<SongItem>,
+        val cachedAtMs: Long,
+    )
+
+    private val searchResults = ConcurrentHashMap<String, CachedSearch>()
+    private val remotePlaylists = ConcurrentHashMap<String, RemotePlaylistState>()
+    private val remotePlaylistLocks = ConcurrentHashMap<String, Mutex>()
+
+    val rootItem: MediaItem =
+        folder(
+            mediaId = AutomotiveMediaIds.ROOT,
+            title = context.getString(R.string.app_name),
+            childPlayableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,
+            childBrowsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_LIST_ITEM,
+        )
+
+    fun rootChildren(browsableOnly: Boolean = false): List<MediaItem> {
+        val pins = Settings.shared.getAutomotivePinnedPlaylists()
+        val pinnedItems =
+            if (pins.isEmpty()) {
+                emptyList()
+            } else if (browsableOnly) {
+                listOf(
+                    folder(
+                        mediaId = AutomotiveMediaIds.PINNED_PLAYLISTS,
+                        title = context.getString(R.string.android_auto_driving_playlists),
+                        mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS,
+                        childPlayableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,
+                    ),
+                )
+            } else {
+                pins.map(::pinnedPlaylist)
+            }
+        return pinnedItems +
+            listOf(
+                folder(AutomotiveMediaIds.HOME, context.getString(R.string.home)),
+                folder(AutomotiveMediaIds.HISTORY, context.getString(R.string.history)),
+                folder(AutomotiveMediaIds.LIKED, context.getString(R.string.liked_songs)),
+                folder(AutomotiveMediaIds.DOWNLOADS, context.getString(R.string.downloads)),
+                folder(AutomotiveMediaIds.TOP, context.getString(R.string.my_top_100)),
+                folder(AutomotiveMediaIds.CACHED, context.getString(R.string.cached_playlist_name)),
+                folder(AutomotiveMediaIds.UPLOADED, context.getString(R.string.uploaded_playlist_name)),
+                folder(AutomotiveMediaIds.SONGS, context.getString(R.string.songs)),
+                folder(AutomotiveMediaIds.ALBUMS, context.getString(R.string.albums), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+                folder(AutomotiveMediaIds.ARTISTS, context.getString(R.string.artists), MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
+                folder(AutomotiveMediaIds.PLAYLISTS, context.getString(R.string.playlists), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
+                folder(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, context.getString(R.string.youtube_playlists), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
+                folder(AutomotiveMediaIds.PODCASTS, context.getString(R.string.podcasts)),
+            )
+    }
+
+    suspend fun children(
+        parentId: String,
+        page: Int,
+        pageSize: Int,
+        rootBrowsableOnly: Boolean = false,
+    ): List<MediaItem> {
+        if (parentId == AutomotiveMediaIds.ROOT) {
+            return AutomotivePaging.page(rootChildren(rootBrowsableOnly), page, pageSize)
+        }
+
+        AutomotiveMediaIds.youtubePlaylistId(parentId)?.let { playlistId ->
+            return remotePlaylistChildren(playlistId, page, pageSize)
+        }
+
+        val items =
+            when (parentId) {
+                AutomotiveMediaIds.HOME ->
+                    GlobalYouTubeRepository.instance
+                        .getHomePageData()
+                        .sections
+                        .flatMap { it.items.filterIsInstance<SongItem>() }
+                        .distinctBy { it.id }
+                        .let(::filterSongs)
+                        .map(::song)
+
+                AutomotiveMediaIds.HISTORY ->
+                    database
+                        .dao()
+                        .events()
+                        .first()
+                        .distinctBy { it.song.id }
+                        .map { it.song.toSongItem() }
+                        .let(::filterSongs)
+                        .map(::song)
+
+                AutomotiveMediaIds.LIKED ->
+                    autoPlaylistSongs(AutomotiveAutoPlaylist.LIKED).map(::song)
+
+                AutomotiveMediaIds.DOWNLOADS ->
+                    autoPlaylistSongs(AutomotiveAutoPlaylist.DOWNLOADED).map(::song)
+
+                AutomotiveMediaIds.TOP -> autoPlaylistSongs(AutomotiveAutoPlaylist.TOP).map(::song)
+
+                AutomotiveMediaIds.CACHED -> autoPlaylistSongs(AutomotiveAutoPlaylist.CACHED).map(::song)
+
+                AutomotiveMediaIds.UPLOADED -> autoPlaylistSongs(AutomotiveAutoPlaylist.UPLOADED).map(::song)
+
+                AutomotiveMediaIds.SONGS ->
+                    database
+                        .dao()
+                        .songsByNameAsc()
+                        .first()
+                        .map { it.toSongItem() }
+                        .let(::filterSongs)
+                        .map(::song)
+
+                AutomotiveMediaIds.ALBUMS ->
+                    database
+                        .dao()
+                        .albumsByNameAsc()
+                        .first()
+                        .filterNot { album -> album.artists.any { BlockedContent.isArtistBlocked(it.id) } }
+                        .map { album ->
+                            folder(
+                                mediaId = AutomotiveMediaIds.album(album.id),
+                                title = album.title,
+                                mediaType = MediaMetadata.MEDIA_TYPE_ALBUM,
+                                artwork = album.thumbnailUrl,
+                                subtitle = album.artists.joinToString { it.name },
+                            )
+                        }
+
+                AutomotiveMediaIds.ARTISTS ->
+                    database
+                        .dao()
+                        .artistsByNameAsc()
+                        .first()
+                        .filterNot { BlockedContent.isArtistBlocked(it.id) }
+                        .map { artist ->
+                            folder(
+                                mediaId = AutomotiveMediaIds.artist(artist.id),
+                                title = artist.title,
+                                mediaType = MediaMetadata.MEDIA_TYPE_ARTIST,
+                                artwork = artist.thumbnailUrl,
+                            )
+                        }
+
+                AutomotiveMediaIds.PLAYLISTS ->
+                    database
+                        .dao()
+                        .playlistsByNameAsc()
+                        .first()
+                        .map { playlist ->
+                            folder(
+                                mediaId = AutomotiveMediaIds.localPlaylist(playlist.id),
+                                title = playlist.title,
+                                mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                                artwork = playlist.thumbnailUrl,
+                            )
+                        }
+
+                AutomotiveMediaIds.YOUTUBE_PLAYLISTS ->
+                    GlobalYouTubeRepository.instance
+                        .getUserPlaylists()
+                        .map { playlist ->
+                            folder(
+                                mediaId = AutomotiveMediaIds.youtubePlaylist(playlist.id),
+                                title = playlist.title,
+                                mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                                artwork = playlist.thumbnail,
+                                subtitle = playlist.author,
+                            )
+                        }
+
+                AutomotiveMediaIds.PODCASTS ->
+                    autoPlaylistSongs(AutomotiveAutoPlaylist.PODCASTS).map(::song)
+
+                AutomotiveMediaIds.PINNED_PLAYLISTS ->
+                    Settings.shared.getAutomotivePinnedPlaylists().map(::pinnedPlaylist)
+
+                else -> collectionChildren(parentId)
+            }
+        return AutomotivePaging.page(items, page, pageSize)
+    }
+
+    suspend fun item(mediaId: String): MediaItem? {
+        if (mediaId == AutomotiveMediaIds.ROOT) return rootItem
+        mediaItems[mediaId]?.let { return it }
+        rootChildren().firstOrNull { it.mediaId == mediaId }?.let { return it }
+        return resolveSong(mediaId)?.let(::song)
+    }
+
+    suspend fun search(
+        query: String,
+        page: Int,
+        pageSize: Int,
+    ): List<MediaItem> = AutomotivePaging.page(searchSongs(query).map(::song), page, pageSize)
+
+    suspend fun searchSongs(query: String): List<SongItem> {
+        val key = query.trim().lowercase()
+        if (key.isBlank()) return emptyList()
+        searchResults[key]
+            ?.takeIf { System.currentTimeMillis() - it.cachedAtMs < SEARCH_CACHE_TTL_MS }
+            ?.let { return it.songs }
+
+        val songs =
+            coroutineScope {
+                val local = async {
+                    database.dao().searchSongs(query.trim(), SEARCH_LIMIT).first().map { it.toSongItem() }
+                }
+                val remote = async {
+                    GlobalYouTubeRepository.instance
+                        .searchFiltered(query.trim(), SearchFilter.SONG)
+                        .items
+                        .filterIsInstance<SongItem>()
+                }
+                filterSongs(local.await() + remote.await()).distinctBy { it.id }.take(SEARCH_LIMIT)
+            }
+        songs.forEach(::cacheSong)
+        if (searchResults.size >= MAX_CACHED_SEARCHES) {
+            searchResults.keys.firstOrNull()?.let(searchResults::remove)
+        }
+        searchResults[key] = CachedSearch(songs, System.currentTimeMillis())
+        return songs
+    }
+
+    suspend fun resolveSong(mediaItem: MediaItem): SongItem? {
+        val query = mediaItem.requestMetadata.searchQuery?.takeIf { it.isNotBlank() }
+        if (query != null) return searchSongs(query).firstOrNull()
+        return resolveSong(mediaItem.mediaId)
+    }
+
+    suspend fun resolvePinnedPlaylist(mediaItem: MediaItem): AutomotivePinnedPlaylistQueue? {
+        val sourceAndId =
+            AutomotiveMediaIds.pinnedLocalPlaylistId(mediaItem.mediaId)?.let { AutomotivePlaylistSource.LOCAL to it }
+                ?: AutomotiveMediaIds.pinnedYoutubePlaylistId(mediaItem.mediaId)?.let { AutomotivePlaylistSource.YOUTUBE to it }
+                ?: AutomotiveMediaIds.pinnedAutoPlaylistId(mediaItem.mediaId)?.let { AutomotivePlaylistSource.AUTO to it }
+                ?: return null
+        val pinned =
+            Settings.shared
+                .getAutomotivePinnedPlaylists()
+                .firstOrNull { it.source == sourceAndId.first && it.id == sourceAndId.second }
+                ?: return null
+        val shuffle = Settings.shared.androidAutoPinnedPlaylistPlaybackMode == AutomotivePinnedPlaylistPlaybackMode.SHUFFLE
+        val songs =
+            when (pinned.source) {
+                AutomotivePlaylistSource.LOCAL ->
+                    database
+                        .dao()
+                        .playlistSongs(pinned.id)
+                        .first()
+                        .map { it.song.toSongItem() }
+
+                AutomotivePlaylistSource.YOUTUBE ->
+                    loadRemotePlaylistSongs(
+                        pinned.id,
+                        requiredCount = PINNED_PLAYLIST_INITIAL_SONGS,
+                    )
+                AutomotivePlaylistSource.AUTO ->
+                    AutomotiveAutoPlaylist.fromId(pinned.id)?.let { autoPlaylistSongs(it) }.orEmpty()
+            }.let(::filterSongs)
+        return AutomotivePinnedPlaylistQueue(
+            title = pinned.title,
+            songs = songs,
+            shuffle = shuffle,
+            youtubePlaylistId = pinned.id.takeIf { pinned.source == AutomotivePlaylistSource.YOUTUBE },
+            hasMore = pinned.source == AutomotivePlaylistSource.YOUTUBE && remotePlaylists[pinned.id]?.complete == false,
+        )
+    }
+
+    suspend fun loadNextPinnedPlaylistBatch(queue: AutomotivePinnedPlaylistQueue): AutomotivePinnedPlaylistContinuation {
+        val playlistId = queue.youtubePlaylistId ?: return AutomotivePinnedPlaylistContinuation(emptyList(), false)
+        val previousSize = remotePlaylists[playlistId]?.songs?.size ?: 0
+        val songs = loadRemotePlaylistSongs(playlistId, previousSize + PINNED_PLAYLIST_CONTINUATION_BATCH_SIZE)
+        return AutomotivePinnedPlaylistContinuation(
+            songs = songs.drop(previousSize),
+            hasMore = remotePlaylists[playlistId]?.complete == false,
+        )
+    }
+
+    fun playableItem(song: SongItem): MediaItem = song(song)
+
+    private suspend fun resolveSong(mediaId: String): SongItem? {
+        songsByMediaId[mediaId]?.let { return it }
+        songsByVideoId[mediaId]?.let { return it }
+        val videoId = AutomotiveMediaIds.songId(mediaId) ?: mediaId.takeIf { !it.startsWith("auto:") } ?: return null
+        songsByVideoId[videoId]?.let { return it }
+        val local = database.dao().getSongById(videoId)?.toSongItem() ?: return null
+        return local.takeUnless { BlockedContent.isBlocked(it) || (Settings.shared.hideExplicit && it.isExplicit) }
+            ?.also(::cacheSong)
+    }
+
+    private suspend fun collectionChildren(parentId: String): List<MediaItem> {
+        AutomotiveMediaIds.albumId(parentId)?.let { albumId ->
+            return database
+                .dao()
+                .albumSongs(albumId)
+                .first()
+                .map { it.toSongItem() }
+                .let(::filterSongs)
+                .map(::song)
+        }
+        AutomotiveMediaIds.artistId(parentId)?.let { artistId ->
+            return database
+                .dao()
+                .artistSongsByNameAsc(artistId)
+                .first()
+                .map { it.toSongItem() }
+                .let(::filterSongs)
+                .map(::song)
+        }
+        AutomotiveMediaIds.localPlaylistId(parentId)?.let { playlistId ->
+            return database
+                .dao()
+                .playlistSongs(playlistId)
+                .first()
+                .map { it.song.toSongItem() }
+                .let(::filterSongs)
+                .map(::song)
+        }
+        return emptyList()
+    }
+
+    private suspend fun autoPlaylistSongs(type: AutomotiveAutoPlaylist): List<SongItem> =
+        when (type) {
+            AutomotiveAutoPlaylist.LIKED ->
+                database.dao().likedSongsByCreateDateAsc().first().map { it.toSongItem() }
+
+            AutomotiveAutoPlaylist.DOWNLOADED -> cachedSongs(KIND_DOWNLOAD)
+            AutomotiveAutoPlaylist.TOP ->
+                database.dao().mostPlayedSongs(0L, limit = 100).first().map { it.toSongItem() }
+
+            AutomotiveAutoPlaylist.CACHED -> cachedSongs(KIND_CACHE)
+            AutomotiveAutoPlaylist.UPLOADED -> {
+                val remote =
+                    runCatching { GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500) }
+                        .getOrDefault(emptyList())
+                remote.ifEmpty {
+                    database.dao().uploadedSongsByNameAsc().first().map { it.toSongItem() }
+                }
+            }
+
+            AutomotiveAutoPlaylist.PODCASTS ->
+                database.dao().savedPodcastEpisodesByCreateDateAsc().first().map { it.toSongItem() }
+        }.let(::filterSongs)
+
+    private suspend fun cachedSongs(kind: String): List<SongItem> {
+        val cached =
+            database
+                .dao()
+                .cachedAudioByKind(kind)
+                .first()
+                .filter { entry -> File(entry.filePath).let { it.exists() && it.length() > 0L } }
+        if (cached.isEmpty()) return emptyList()
+        val localSongs = database.dao().getSongsByIds(cached.map { it.songId }).associateBy { it.id }
+        return cached.map { entry ->
+            localSongs[entry.songId]?.toSongItem()
+                ?: SongItem(
+                    id = entry.songId,
+                    title = entry.title,
+                    thumbnail = entry.thumbnailUrl,
+                    artists = entry.artist.takeIf { it.isNotBlank() }?.let { listOf(ArtistTiny(null, it)) }.orEmpty(),
+                    album = entry.album?.let { AlbumTiny(null, it) },
+                )
+        }
+    }
+
+    private suspend fun remotePlaylistChildren(
+        playlistId: String,
+        page: Int,
+        pageSize: Int,
+    ): List<MediaItem> {
+        if (page < 0 || pageSize <= 0) return emptyList()
+        val requiredCount = ((page.toLong() + 1L) * pageSize.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val songs = loadRemotePlaylistSongs(playlistId, requiredCount)
+        return AutomotivePaging.page(songs, page, pageSize).map(::song)
+    }
+
+    private suspend fun loadRemotePlaylistSongs(
+        playlistId: String,
+        requiredCount: Int?,
+    ): List<SongItem> {
+        val state = remotePlaylists.getOrPut(playlistId) { RemotePlaylistState() }
+        val lock = remotePlaylistLocks.getOrPut(playlistId) { Mutex() }
+        lock.withLock {
+            var requests = 0
+            while ((requiredCount == null || state.songs.size < requiredCount) && !state.complete && requests < MAX_REMOTE_PLAYLIST_PAGES) {
+                val previousContinuation = state.continuation
+                val previousSize = state.songs.size
+                val result: YouTubeDataPage<com.metrolist.shared.model.YTItem> =
+                    GlobalYouTubeRepository.instance.getPlaylistPage(
+                        playlistId = playlistId,
+                        continuation = state.continuation.takeIf { state.initialized },
+                    )
+                state.initialized = true
+                requests += 1
+                state.songs += filterSongs(result.items.filterIsInstance<SongItem>())
+                    .filterNot { candidate -> state.songs.any { it.id == candidate.id } }
+                state.continuation = result.continuation
+                state.complete =
+                    result.continuation == null ||
+                        (state.songs.size == previousSize && result.continuation == previousContinuation)
+            }
+        }
+        return state.songs.toList()
+    }
+
+    private fun filterSongs(songs: List<SongItem>): List<SongItem> =
+        BlockedContent
+            .filterSongs(songs)
+            .filterNot { Settings.shared.hideExplicit && it.isExplicit }
+
+    private fun cacheSong(song: SongItem) {
+        val mediaId = AutomotiveMediaIds.song(song.id)
+        songsByMediaId[mediaId] = song
+        songsByVideoId[song.id] = song
+    }
+
+    private fun song(song: SongItem): MediaItem {
+        cacheSong(song)
+        val mediaId = AutomotiveMediaIds.song(song.id)
+        return mediaItems.getOrPut(mediaId) {
+            MediaItem
+                .Builder()
+                .setMediaId(mediaId)
+                .setUri("metrolist://${song.id}")
+                .setCustomCacheKey(song.id)
+                .setMediaMetadata(
+                    MediaMetadata
+                        .Builder()
+                        .setTitle(song.title)
+                        .setDisplayTitle(song.title)
+                        .setSubtitle(song.artists.joinToString { it.name })
+                        .setArtist(song.artists.joinToString { it.name })
+                        .setAlbumTitle(song.album?.name)
+                        .setArtworkUri(song.thumbnail?.toUri())
+                        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                        .setIsBrowsable(false)
+                        .setIsPlayable(true)
+                        .build(),
+                ).build()
+        }
+    }
+
+    private fun pinnedPlaylist(playlist: AutomotivePinnedPlaylist): MediaItem {
+        val mediaId =
+            when (playlist.source) {
+                AutomotivePlaylistSource.LOCAL -> AutomotiveMediaIds.pinnedLocalPlaylist(playlist.id)
+                AutomotivePlaylistSource.YOUTUBE -> AutomotiveMediaIds.pinnedYoutubePlaylist(playlist.id)
+                AutomotivePlaylistSource.AUTO -> AutomotiveMediaIds.pinnedAutoPlaylist(playlist.id)
+            }
+        val subtitle =
+            when (Settings.shared.androidAutoPinnedPlaylistPlaybackMode) {
+                AutomotivePinnedPlaylistPlaybackMode.IN_ORDER -> context.getString(R.string.android_auto_play_in_order)
+                AutomotivePinnedPlaylistPlaybackMode.SHUFFLE -> context.getString(R.string.android_auto_shuffle)
+            }
+        return MediaItem
+            .Builder()
+            .setMediaId(mediaId)
+            .setMediaMetadata(
+                MediaMetadata
+                    .Builder()
+                    .setTitle(playlist.title)
+                    .setDisplayTitle(playlist.title)
+                    .setSubtitle(subtitle)
+                    .setArtworkUri(playlist.thumbnail?.toUri())
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .setExtras(
+                        Bundle().apply {
+                            putInt(
+                                MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
+                                MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,
+                            )
+                            putString(
+                                MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,
+                                context.getString(R.string.android_auto_driving_playlists),
+                            )
+                        },
+                    )
+                    .build(),
+            ).build()
+    }
+
+    private fun folder(
+        mediaId: String,
+        title: String,
+        mediaType: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
+        artwork: String? = null,
+        subtitle: String? = null,
+        childPlayableStyle: Int? = null,
+        childBrowsableStyle: Int? = null,
+    ): MediaItem =
+        mediaItems.getOrPut(mediaId) {
+            MediaItem
+                .Builder()
+                .setMediaId(mediaId)
+                .setMediaMetadata(
+                    MediaMetadata
+                        .Builder()
+                        .setTitle(title)
+                        .setDisplayTitle(title)
+                        .setSubtitle(subtitle)
+                        .setArtworkUri(artwork?.toUri())
+                        .setMediaType(mediaType)
+                        .setIsBrowsable(true)
+                        .setIsPlayable(false)
+                        .setExtras(
+                            Bundle().apply {
+                                childPlayableStyle?.let {
+                                    putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, it)
+                                }
+                                childBrowsableStyle?.let {
+                                    putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it)
+                                }
+                            },
+                        )
+                        .build(),
+                ).build()
+        }
+
+    private companion object {
+        const val SEARCH_LIMIT = 100
+        const val MAX_CACHED_SEARCHES = 32
+        const val SEARCH_CACHE_TTL_MS = 2 * 60 * 1000L
+        const val MAX_REMOTE_PLAYLIST_PAGES = 100
+        const val PINNED_PLAYLIST_INITIAL_SONGS = 50
+        const val PINNED_PLAYLIST_CONTINUATION_BATCH_SIZE = 50
+    }
+}

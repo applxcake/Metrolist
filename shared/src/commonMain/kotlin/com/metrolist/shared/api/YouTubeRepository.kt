@@ -1492,6 +1492,34 @@ class YouTubeRepository(
         }
     }
 
+    suspend fun getPlaylistPage(
+        playlistId: String,
+        continuation: String? = null,
+    ): com.metrolist.shared.api.innertube.models.YouTubeDataPage<YTItem> {
+        val response =
+            if (continuation == null) {
+                val browseId = if (playlistId.isPlaylistBrowseId()) playlistId else "VL$playlistId"
+                innerTube
+                    .browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = browseId,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+            } else {
+                innerTube
+                    .browse(
+                        YouTubeClient.WEB_REMIX,
+                        continuation = continuation,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+            }
+        val parsed = parseBrowseResponse(response)
+        return com.metrolist.shared.api.innertube.models.YouTubeDataPage(
+            items = BlockedContent.filterItems(parsed.sections.values.flatten()),
+            continuation = parsed.continuation,
+        )
+    }
+
     suspend fun getPodcast(podcastId: String): PodcastPage? =
         try {
             val response =
@@ -3498,6 +3526,7 @@ class YouTubeRepository(
                             ?.get("browseId")
                             ?.jsonPrimitive
                             ?.contentOrNull
+                    val runPageType = nav.browsePageType()
 
                     if (text == "•" || text == "&" || text == "," || text.isBlank()) return@forEach
 
@@ -3511,11 +3540,12 @@ class YouTubeRepository(
                     }
 
                     if (runBrowseId != null) {
-                        if (runBrowseId.startsWith("MPREb") || runBrowseId.contains("release_detail") ||
+                        if (runPageType.isAlbumPageType() ||
+                            runBrowseId.startsWith("MPREb") || runBrowseId.contains("release_detail") ||
                             runBrowseId.startsWith("FEmusic_release_detail")
                         ) {
                             album = AlbumTiny(runBrowseId, text)
-                        } else if (runBrowseId.startsWith("UC")) {
+                        } else if (runPageType.isArtistPageType() || runBrowseId.startsWith("UC")) {
                             artists.add(ArtistTiny(runBrowseId, text))
                         } else {
                             // Catch-all for linked items that aren't artists

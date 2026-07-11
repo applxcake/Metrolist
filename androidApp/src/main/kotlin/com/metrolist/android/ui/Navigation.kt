@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -23,6 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,6 +40,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -41,6 +55,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
 @Serializable
@@ -265,11 +282,14 @@ fun BottomBar(
     playerBottomSheetState: BottomSheetState,
     navigationBarHeight: Dp,
     navigationBarContentHeight: Dp,
+    onSearchLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(Screen.Home, Screen.Search, Screen.Library)
 
     val hapticManager = rememberHapticManager()
+    val scope = rememberCoroutineScope()
+    var suppressSearchClick by remember { mutableStateOf(false) }
     val slimNavBar = Settings.shared.slimNavBar
 
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -312,10 +332,33 @@ fun BottomBar(
     }
 
     fun onItemClick(screen: Screen) {
+        if (screen == Screen.Search && suppressSearchClick) {
+            suppressSearchClick = false
+            return
+        }
         Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
         navigator.navigate(screen)
     }
+
+    fun searchLongPressModifier(screen: Screen): Modifier =
+        if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
+            Modifier.navigationLongPress(
+                onLongPress = {
+                    suppressSearchClick = true
+                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                    onSearchLongClick()
+                },
+                onLongPressRelease = {
+                    scope.launch {
+                        delay(100)
+                        suppressSearchClick = false
+                    }
+                },
+            )
+        } else {
+            Modifier
+        }
 
     if (slimNavBar) {
         ShortNavigationBar(modifier = barModifier) {
@@ -326,6 +369,7 @@ fun BottomBar(
                     label = null,
                     selected = isSelected,
                     onClick = { onItemClick(screen) },
+                    modifier = searchLongPressModifier(screen),
                 )
             }
         }
@@ -338,6 +382,7 @@ fun BottomBar(
                     label = { screen.label?.let { Text(it) } },
                     selected = isSelected,
                     onClick = { onItemClick(screen) },
+                    modifier = searchLongPressModifier(screen),
                 )
             }
         }
@@ -351,10 +396,32 @@ fun SideNavigationRail(
     navigationState: NavigationState,
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
+    onSearchLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(Screen.Home, Screen.Search, Screen.Library)
     val hapticManager = rememberHapticManager()
+    val scope = rememberCoroutineScope()
+    var suppressSearchClick by remember { mutableStateOf(false) }
+
+    fun searchLongPressModifier(screen: Screen): Modifier =
+        if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
+            Modifier.navigationLongPress(
+                onLongPress = {
+                    suppressSearchClick = true
+                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                    onSearchLongClick()
+                },
+                onLongPressRelease = {
+                    scope.launch {
+                        delay(100)
+                        suppressSearchClick = false
+                    }
+                },
+            )
+        } else {
+            Modifier
+        }
 
     @Composable
     fun ItemIcon(screen: Screen, isSelected: Boolean) {
@@ -382,6 +449,10 @@ fun SideNavigationRail(
             WideNavigationRailItem(
                 selected = isSelected,
                 onClick = {
+                    if (screen == Screen.Search && suppressSearchClick) {
+                        suppressSearchClick = false
+                        return@WideNavigationRailItem
+                    }
                     Timber.tag("Haptics").d("Trigger SideNavigationRail navigation click screen=%s", screen.label)
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     navigator.navigate(screen)
@@ -398,8 +469,50 @@ fun SideNavigationRail(
                             Modifier
                         },
                     )
-                    .then(if (isSelected) Modifier.focusRequester(selectedItemFocusRequester) else Modifier),
+                    .then(if (isSelected) Modifier.focusRequester(selectedItemFocusRequester) else Modifier)
+                    .then(searchLongPressModifier(screen)),
             )
         }
     }
+}
+
+private fun Modifier.navigationLongPress(
+    onLongPress: () -> Unit,
+    onLongPressRelease: () -> Unit,
+): Modifier {
+    var keyLongPressHandled = false
+    return pointerInput(onLongPress) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                val releasedBeforeLongPress =
+                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        waitForUpOrCancellation()
+                        true
+                    }
+                if (releasedBeforeLongPress == null) {
+                    onLongPress()
+                    waitForUpOrCancellation()
+                    onLongPressRelease()
+                }
+            }
+        }.onPreviewKeyEvent { event ->
+            val isActivationKey = event.key == Key.DirectionCenter || event.key == Key.Enter
+            if (!isActivationKey) return@onPreviewKeyEvent false
+            if (event.type == KeyEventType.KeyUp && keyLongPressHandled) {
+                keyLongPressHandled = false
+                onLongPressRelease()
+                return@onPreviewKeyEvent true
+            }
+            if (
+                event.type == KeyEventType.KeyDown &&
+                event.nativeKeyEvent.repeatCount > 0 &&
+                !keyLongPressHandled
+            ) {
+                keyLongPressHandled = true
+                onLongPress()
+                true
+            } else {
+                false
+            }
+        }
 }

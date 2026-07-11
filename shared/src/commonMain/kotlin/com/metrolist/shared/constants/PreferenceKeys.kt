@@ -24,6 +24,11 @@ val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
 val UseColorfulIconsKey = booleanPreferencesKey("useColorfulIcons")
 val RecentPlayedSearchSongsJsonKey = stringPreferencesKey("recentPlayedSearchSongsJson")
+val PromptContinuePlaybackKey = booleanPreferencesKey("promptContinuePlayback")
+val PendingContinuePlaybackKey = booleanPreferencesKey("pendingContinuePlayback")
+val VoiceSearchEnabledKey = booleanPreferencesKey("voiceSearchEnabled")
+val AndroidAutoPinnedPlaylistsJsonKey = stringPreferencesKey("androidAutoPinnedPlaylistsJson")
+val AndroidAutoPinnedPlaylistPlaybackModeKey = stringPreferencesKey("androidAutoPinnedPlaylistPlaybackMode")
 
 // YouTube / network settings
 val ContentCountryKey = stringPreferencesKey("contentCountry")

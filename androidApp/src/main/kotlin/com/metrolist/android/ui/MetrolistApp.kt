@@ -28,11 +28,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -43,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -57,10 +60,12 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.metrolist.android.MainActivity
+import com.metrolist.android.R
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
 import com.metrolist.android.ui.screens.PodcastScreen
@@ -142,6 +147,7 @@ import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
@@ -220,6 +226,10 @@ fun MetrolistApp(
 
         val navigator = remember { Navigator(navigationState) }
         var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
+        val shouldOfferContinuePlayback =
+            Settings.shared.promptContinuePlayback && Settings.shared.pendingContinuePlayback
+        var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
+        var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
         val showChangelog = remember { mutableStateOf(false) }
 
@@ -231,8 +241,21 @@ fun MetrolistApp(
         }
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+        val isPlaying by playerConnection.isPlaying.collectAsState()
         val hasMedia = currentSong != null
         val showMiniPlayer = Settings.shared.androidMiniPlayerVisible
+
+        LaunchedEffect(currentSong, isPlaying, shouldOfferContinuePlayback) {
+            if (
+                shouldOfferContinuePlayback &&
+                !continuePlaybackPromptHandled &&
+                currentSong != null &&
+                !isPlaying
+            ) {
+                continuePlaybackPromptHandled = true
+                showContinuePlaybackPrompt = true
+            }
+        }
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
@@ -341,6 +364,24 @@ fun MetrolistApp(
                         is IncomingDestination.Search -> {
                             pendingSearchQuery = destination.query
                             navigationState.topLevelRoute = Screen.Search
+                        }
+                        is IncomingDestination.PlaySearch -> {
+                            if (!playerConnection.isConnected.value) {
+                                playerConnection.isConnected.first { it }
+                            }
+                            val songs =
+                                runCatching {
+                                    GlobalYouTubeRepository.instance
+                                        .searchFiltered(destination.query, SearchFilter.SONG)
+                                        .items
+                                        .filterIsInstance<SongItem>()
+                                }.getOrDefault(emptyList())
+                            if (songs.isNotEmpty()) {
+                                playerConnection.playQueue(songs, finite = true)
+                            } else {
+                                pendingSearchQuery = destination.query
+                                navigationState.topLevelRoute = Screen.Search
+                            }
                         }
                         is IncomingDestination.Album -> navigator.navigate(Screen.Album(destination.id))
                         is IncomingDestination.Artist -> navigator.navigate(Screen.Artist(destination.id))
@@ -648,6 +689,7 @@ fun MetrolistApp(
                                 } else {
                                     FocusRequester.Default
                                 },
+                                onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                 modifier = Modifier.align(Alignment.CenterStart),
                             )
                         } else {
@@ -657,6 +699,7 @@ fun MetrolistApp(
                                 playerBottomSheetState = playerBottomSheetState,
                                 navigationBarHeight = navigationBarHeight,
                                 navigationBarContentHeight = navigationBarContentHeight,
+                                onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
                         }
@@ -742,6 +785,47 @@ fun MetrolistApp(
                         BottomSheetMenu(state = menuState)
                     }
                 }
+
+                if (showContinuePlaybackPrompt) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            Settings.shared.pendingContinuePlayback = false
+                            showContinuePlaybackPrompt = false
+                        },
+                        title = { Text(stringResource(R.string.continue_playback_title)) },
+                        text = {
+                            Text(
+                                stringResource(
+                                    R.string.continue_playback_message,
+                                    currentSong?.title.orEmpty(),
+                                ),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    Settings.shared.pendingContinuePlayback = false
+                                    showContinuePlaybackPrompt = false
+                                    if (!playerConnection.isPlaying.value) {
+                                        playerConnection.togglePlayPause()
+                                    }
+                                },
+                            ) {
+                                Text(stringResource(R.string.yes))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    Settings.shared.pendingContinuePlayback = false
+                                    showContinuePlaybackPrompt = false
+                                },
+                            ) {
+                                Text(stringResource(R.string.no))
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -753,6 +837,7 @@ private sealed interface IncomingDestination {
     data object Home : IncomingDestination
     data object Library : IncomingDestination
     data class Search(val query: String? = null) : IncomingDestination
+    data class PlaySearch(val query: String) : IncomingDestination
     data class Album(val id: String) : IncomingDestination
     data class Artist(val id: String) : IncomingDestination
     data class Playlist(val id: String) : IncomingDestination
@@ -770,7 +855,7 @@ private fun Intent.toIncomingDestination(): IncomingDestination? {
         "android.media.action.MEDIA_PLAY_FROM_SEARCH" -> {
             getStringExtra(SearchManager.QUERY)
                 ?.takeIf { it.isNotBlank() }
-                ?.let { return IncomingDestination.Search(it) }
+                ?.let { return IncomingDestination.PlaySearch(it) }
         }
     }
 

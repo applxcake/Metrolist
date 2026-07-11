@@ -133,6 +133,12 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { Settings.shared.slimNavBar = it },
                     ),
                     SwitchSettingsItem(
+                        title = stringResource(R.string.voice_search_setting),
+                        description = stringResource(R.string.voice_search_setting_desc),
+                        checked = Settings.shared.voiceSearchEnabled,
+                        onCheckedChange = { Settings.shared.voiceSearchEnabled = it },
+                    ),
+                    SwitchSettingsItem(
                         title = stringResource(R.string.appearance_swipe_song_gesture),
                         description = stringResource(R.string.appearance_swipe_song_gesture_description),
                         checked = Settings.shared.swipeToSong,

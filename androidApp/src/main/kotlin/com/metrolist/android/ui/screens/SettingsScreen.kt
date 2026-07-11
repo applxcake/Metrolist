@@ -112,14 +112,7 @@ fun SettingsScreen(
     val palette = MaterialTheme.colorScheme
     val iconTones = rememberSettingsIconTones()
 
-    val hasAndroidAuto = remember {
-        try {
-            context.packageManager.getPackageInfo("com.google.android.projection.gearhead", 0)
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
+    val hasAndroidAuto = true
 
     val showChangelog = com.metrolist.android.LocalChangelogState.current
     var searchQuery by rememberSaveable { mutableStateOf("") }

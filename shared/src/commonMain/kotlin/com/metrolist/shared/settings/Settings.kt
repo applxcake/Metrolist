@@ -7,16 +7,21 @@ package com.metrolist.shared.settings
 
 import com.russhwolf.settings.Settings as KmpSettings
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
+import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
+import com.metrolist.shared.constants.PromptContinuePlaybackKey
+import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.UseColorfulIconsKey
+import com.metrolist.shared.constants.VoiceSearchEnabledKey
 
 /**
  * Central settings manager for Metrolist.
@@ -72,6 +77,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var isExpanded by preference(false)
     var slimNavBar by preference(SlimNavBarKey.name, false)
     var floatingSearch by preference(false)
+    var voiceSearchEnabled by preference(VoiceSearchEnabledKey.name, true)
 
     // --- Playback ---
     var audioQuality by preference("AUTO")
@@ -80,9 +86,16 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var volume by preference(0.7f)
     var persistentQueue by preference(true)
     var persistentPlaybackState by preference("")
+    var promptContinuePlayback by preference(PromptContinuePlaybackKey.name, true)
+    var pendingContinuePlayback by preference(PendingContinuePlaybackKey.name, false)
     var persistentShuffleAcrossQueues by preference(false)
     var rememberShuffleAndRepeat by preference(true)
     var shuffleEnabled by preference(false)
+    var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey.name, "[]")
+    var androidAutoPinnedPlaylistPlaybackMode by preference(
+        AndroidAutoPinnedPlaylistPlaybackModeKey.name,
+        AutomotivePinnedPlaylistPlaybackMode.IN_ORDER,
+    )
     var crossfadeEnabled by preference(false)
     var crossfadeDuration by preference(0f)
     var crossfadeGapless by preference(true)

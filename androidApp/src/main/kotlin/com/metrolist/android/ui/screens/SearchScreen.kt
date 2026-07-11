@@ -7,8 +7,13 @@
 
 package com.metrolist.android.ui.screens
 
+import android.app.Activity
 import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -98,6 +103,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -105,6 +111,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.Navigator
+import com.metrolist.android.R
 import com.metrolist.android.ui.Screen
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
@@ -131,6 +138,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.settings.Settings
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
@@ -163,14 +171,6 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    LaunchedEffect(initialQuery) {
-        val queryFromIntent = initialQuery?.trim().orEmpty()
-        if (queryFromIntent.isNotEmpty() && queryFromIntent != query) {
-            searchViewModel.onQueryChange(queryFromIntent)
-            searchViewModel.searchQuery(queryFromIntent)
-        }
-    }
-
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
     var showArtistMenu by remember { mutableStateOf<ArtistItem?>(null) }
@@ -190,6 +190,7 @@ fun SearchScreen(
     val predictivePreviewFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val voiceSearchEnabled = Settings.shared.voiceSearchEnabled
     var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
     var predictiveBackInProgress by remember { mutableStateOf(false) }
     var suppressNextContentTransition by remember { mutableStateOf(false) }
@@ -197,6 +198,45 @@ fun SearchScreen(
     val returnToMainSearch = {
         selectedFilterState?.let { searchViewModel.clearFilter() }
         searchViewModel.resetSearch()
+    }
+
+    val submitSearch: (String) -> Unit = { searchText ->
+        val normalized = searchText.trim()
+        if (normalized.isNotEmpty()) {
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
+            searchViewModel.onQueryChange(normalized)
+            searchViewModel.searchQuery(normalized)
+        }
+    }
+    val voiceSearchLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                result.data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.let(submitSearch)
+            }
+        }
+    val launchVoiceSearch = {
+        val intent =
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.voice_search_prompt))
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+        if (intent.resolveActivity(context.packageManager) != null) {
+            voiceSearchLauncher.launch(intent)
+        } else {
+            Toast.makeText(context, R.string.voice_search_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(initialQuery) {
+        val queryFromIntent = initialQuery?.trim().orEmpty()
+        if (queryFromIntent.isNotEmpty() && queryFromIntent != query) {
+            submitSearch(queryFromIntent)
+        }
     }
 
     PredictiveBackHandler(enabled = isQuerySubmitted) { progress ->
@@ -216,9 +256,12 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        if (isTv) keyboardController?.hide()
+    LaunchedEffect(isQuerySubmitted, initialQuery, isTv) {
+        if (isTv) {
+            keyboardController?.hide()
+        } else if (!isQuerySubmitted && initialQuery.isNullOrBlank()) {
+            focusRequester.requestFocus()
+        }
     }
 
     LaunchedEffect(isQuerySubmitted) {
@@ -227,7 +270,8 @@ fun SearchScreen(
                 focusRequester.requestFocus()
                 keyboardController?.hide()
             } else {
-                focusManager.clearFocus()
+                keyboardController?.hide()
+                focusManager.clearFocus(force = true)
             }
         } else {
             predictiveBackProgress = 0f
@@ -269,7 +313,16 @@ fun SearchScreen(
                     onClear = {},
                     onBack = {},
                     onModeToggle = searchViewModel::toggleSearchMode,
-                    onRecognitionClick = { navigator.navigate(Screen.Recognition) },
+                    onMicrophoneClick =
+                        if (voiceSearchEnabled) {
+                            launchVoiceSearch
+                        } else {
+                            { navigator.navigate(Screen.Recognition) }
+                        },
+                    microphoneContentDescription =
+                        stringResource(
+                            if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
+                        ),
                     searchMode = searchMode,
                     isQuerySubmitted = false,
                     focusRequester = predictivePreviewFocusRequester,
@@ -325,16 +378,22 @@ fun SearchScreen(
         SearchBar(
             query = query,
             onQueryChange = searchViewModel::onQueryChange,
-            onSearch = { searchText ->
-                focusManager.clearFocus()
-                searchViewModel.searchQuery(searchText)
-            },
+            onSearch = submitSearch,
             onClear = {
                 searchViewModel.onQueryChange("")
             },
             onBack = returnToMainSearch,
             onModeToggle = searchViewModel::toggleSearchMode,
-            onRecognitionClick = { navigator.navigate(Screen.Recognition) },
+            onMicrophoneClick =
+                if (voiceSearchEnabled) {
+                    launchVoiceSearch
+                } else {
+                    { navigator.navigate(Screen.Recognition) }
+                },
+            microphoneContentDescription =
+                stringResource(
+                    if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
+                ),
             searchMode = searchMode,
             isQuerySubmitted = isQuerySubmitted,
             focusRequester = focusRequester,
@@ -376,7 +435,7 @@ fun SearchScreen(
                     searchSuggestions?.let { suggestions ->
                         SearchSuggestionsList(
                             suggestions = suggestions,
-                            onSuggestionClick = { searchViewModel.searchQuery(it) },
+                            onSuggestionClick = submitSearch,
                             onSuggestionInsert = { suggestion ->
                                 searchViewModel.onQueryChange(suggestion)
                                 focusRequester.requestFocus()
@@ -400,7 +459,7 @@ fun SearchScreen(
                                 else -> Unit
                             }
                         },
-                        onHistoryItemClick = searchViewModel::searchFromHistory,
+                        onHistoryItemClick = submitSearch,
                         onHistoryItemInsert = { historyItem ->
                             searchViewModel.onQueryChange(historyItem)
                             focusRequester.requestFocus()
@@ -611,7 +670,8 @@ private fun SearchBar(
     onClear: () -> Unit,
     onBack: () -> Unit,
     onModeToggle: () -> Unit,
-    onRecognitionClick: () -> Unit,
+    onMicrophoneClick: () -> Unit,
+    microphoneContentDescription: String,
     searchMode: SearchMode,
     isQuerySubmitted: Boolean,
     focusRequester: FocusRequester,
@@ -698,12 +758,12 @@ private fun SearchBar(
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
-                                    onClick = onRecognitionClick,
+                                    onClick = onMicrophoneClick,
                                     modifier = Modifier.size(48.dp),
                                 ) {
                                     Icon(
                                         imageVector = MetrolistIcons.Rounded.Mic,
-                                        contentDescription = "Voice search",
+                                        contentDescription = microphoneContentDescription,
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }

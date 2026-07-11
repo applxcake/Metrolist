@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -83,6 +84,7 @@ class ExoMusicPlayer {
     private var currentResource: PlaybackResource? = null
     val currentPlaybackResource: PlaybackResource? get() = currentResource
     private val resourcesByVideoId = ConcurrentHashMap<String, PlaybackResource>()
+    private val knownSongsByVideoId = ConcurrentHashMap<String, SongItem>()
     private var lastResolvedRangeHeader: String? = null
     private var lastRangeRecoveryKey: String? = null
     private var queueListenerAdded = false
@@ -181,6 +183,7 @@ class ExoMusicPlayer {
                 ).setMediaSourceFactory(DefaultMediaSourceFactory(resolvingDataSourceFactory))
                 .build()
                 .apply {
+                    setHandleAudioBecomingNoisy(true)
                     addListener(
                         object : Player.Listener {
                             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -308,6 +311,7 @@ class ExoMusicPlayer {
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _songQueue.value = listOf(song)
+        knownSongsByVideoId[song.id] = song
         exoPlayer?.let(::ensureQueueListener)
 
         exoPlayer?.let { player ->
@@ -356,9 +360,15 @@ class ExoMusicPlayer {
         val seen = mutableSetOf<String>()
         val deduped = songs.filter { seen.add(it.id) }
         _songQueue.value = deduped
+        deduped.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _currentSong.value = deduped.getOrNull(startIndex)
+        exoPlayer?.let(::ensureQueueListener)
+    }
+
+    fun rememberExternalQueueSongs(songs: List<SongItem>) {
+        songs.forEach { knownSongsByVideoId[it.id] = it }
     }
 
     fun showPendingPlayback(
@@ -369,6 +379,7 @@ class ExoMusicPlayer {
         val seen = mutableSetOf<String>()
         val deduped = songs.filter { seen.add(it.id) }
         _songQueue.value = deduped
+        deduped.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _currentSong.value = deduped.getOrNull(startIndex.coerceIn(0, deduped.lastIndex))
@@ -395,6 +406,7 @@ class ExoMusicPlayer {
         _duration.value = 0L
         currentResource = null
         resourcesByVideoId.clear()
+        knownSongsByVideoId.clear()
         lastResolvedRangeHeader = null
         lastRangeRecoveryKey = null
     }
@@ -405,6 +417,9 @@ class ExoMusicPlayer {
 
     fun hasPlaybackResource(videoId: String): Boolean =
         currentResource?.videoId == videoId || resourcesByVideoId.containsKey(videoId)
+
+    fun playbackResource(videoId: String): PlaybackResource? =
+        resourcesByVideoId[videoId] ?: currentResource?.takeIf { it.videoId == videoId }
 
     fun seekTo(position: Long) {
         exoPlayer?.seekTo(position.coerceAtLeast(0L))
@@ -448,6 +463,7 @@ class ExoMusicPlayer {
         val adjustedStart = startIndex.coerceAtMost(dedupedSongs.lastIndex)
 
         _songQueue.value = dedupedSongs
+        dedupedSongs.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
         _currentSong.value = dedupedSongs.getOrNull(adjustedStart)
@@ -480,6 +496,7 @@ class ExoMusicPlayer {
             exoPlayer?.addMediaItem(item)
             mutableSongs.add(song)
         }
+        knownSongsByVideoId[song.id] = song
         _songQueue.value = mutableSongs
     }
 
@@ -506,6 +523,7 @@ class ExoMusicPlayer {
             exoPlayer?.addMediaItems(cappedItems)
             mutableSongs.addAll(cappedSongs)
         }
+        cappedSongs.forEach { knownSongsByVideoId[it.id] = it }
         _songQueue.value = mutableSongs
     }
 
@@ -534,6 +552,21 @@ class ExoMusicPlayer {
                     _effectiveArtworkSongId = null
                     _currentSong.value = _songQueue.value.getOrNull(index)
                 }
+
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    val synchronizedSongs =
+                        (0 until timeline.windowCount).mapNotNull { index ->
+                            val mediaId = player.getMediaItemAt(index).mediaId
+                            knownSongsByVideoId[mediaId] ?: _songQueue.value.firstOrNull { it.id == mediaId }
+                        }
+                    if (synchronizedSongs.size == timeline.windowCount) {
+                        _songQueue.value = synchronizedSongs
+                        syncCurrentSongFromPlayer()
+                    }
+                }
             },
         )
     }
@@ -542,6 +575,7 @@ class ExoMusicPlayer {
         exoPlayer?.clearMediaItems()
         _songQueue.value = emptyList()
         resourcesByVideoId.clear()
+        knownSongsByVideoId.clear()
         currentResource = null
     }
 

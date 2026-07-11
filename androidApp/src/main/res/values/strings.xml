@@ -8,6 +8,7 @@
 
 <resources>
     <!-- Bottom navigation -->
+    <string name="app_name">Metrolist</string>
     <string name="home">Home</string>
     <string name="songs">Songs</string>
     <string name="artists">Artists</string>
@@ -331,6 +332,8 @@
     <string name="size_used">%s used</string>
     <string name="storage_in_total">%s in total</string>
     <string name="downloads">Downloads</string>
+    <string name="youtube_playlists">YouTube playlists</string>
+    <string name="podcasts">Podcasts</string>
     <string name="download_location">Download location</string>
     <string name="animated_covers">Animated Covers</string>
     <string name="animated_cover_cache">Animated Cover Cache</string>
@@ -612,6 +615,33 @@
     <string name="android_auto_enable_on_wireless_desc">Enable Android Auto over wireless connections</string>
     <string name="android_auto_show_progress">Show progress</string>
     <string name="android_auto_show_progress_desc">Show playback progress in Android Auto</string>
+    <string name="android_auto_pinned_playlists">Pinned driving playlists</string>
+    <string name="android_auto_pinned_playlists_desc">Choose up to six playlists to show first on the car home screen for one-tap playback. Their selection order is preserved.</string>
+    <string name="android_auto_pinned_playlists_count">%1$d of %2$d pinned</string>
+    <string name="android_auto_choose_pinned_playlists">Choose driving playlists</string>
+    <string name="android_auto_pinned_playlist_mode">Playlist playback</string>
+    <string name="android_auto_pinned_playlist_mode_desc">Choose how pinned driving playlists start.</string>
+    <string name="android_auto_play_in_order">Play in order</string>
+    <string name="android_auto_shuffle">Shuffle</string>
+    <string name="android_auto_no_playlists">No playlists are available.</string>
+    <string name="android_auto_local_playlist">Saved playlist</string>
+    <string name="android_auto_youtube_playlist">YouTube playlist</string>
+    <string name="android_auto_driving_playlists">Driving playlists</string>
+    <string name="my_top_100">My top 100</string>
+    <string name="cached_playlist_name">Cached</string>
+    <string name="uploaded_playlist_name">Uploaded</string>
+    <string name="android_auto_automatic_playlist">Automatic playlist</string>
+    <string name="prompt_continue_playback">Ask before continuing playback</string>
+    <string name="prompt_continue_playback_desc">Restore the previous queue paused and ask before playback continues when the app opens.</string>
+    <string name="continue_playback_title">Continue playback?</string>
+    <string name="continue_playback_message">Continue playback of “%s”?</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="voice_search">Voice search</string>
+    <string name="voice_search_prompt">What do you want to listen to?</string>
+    <string name="voice_search_unavailable">Voice search is not available on this device.</string>
+    <string name="voice_search_setting">Voice search</string>
+    <string name="voice_search_setting_desc">Use the microphone button to search by voice. Hold the Search navigation item to recognize music playing nearby.</string>
 
     <!-- Settings: Backup & Restore -->
     <string name="backup_restore_title">Backup &amp; Restore</string>
