@@ -7,6 +7,9 @@ import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.response.AccountMenuResponse
 import com.metrolist.shared.api.innertube.models.response.BrowseResponse
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.auth.invalidateYouTubeSession
+import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
@@ -549,6 +552,12 @@ class YouTubeRepository(
     suspend fun getAccountInfo(): AccountInfo? =
         try {
             val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+            if (httpResponse.status.value == 401) {
+                if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
+                    invalidateExpiredSession()
+                }
+                return null
+            }
             val response = httpResponse.body<AccountMenuResponse>()
             val info =
                 response.actions
@@ -566,6 +575,12 @@ class YouTubeRepository(
                 .e(TAG, "getAccountInfo typed parse failed: ${e.message}", e)
             try {
                 val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+                if (httpResponse.status.value == 401) {
+                    if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
+                        invalidateExpiredSession()
+                    }
+                    return null
+                }
                 val rawBody = httpResponse.bodyAsText()
                 YtLogger
                     .d(TAG, "getAccountInfo raw response (first 500 chars): ${rawBody.take(500)}")
@@ -647,6 +662,13 @@ class YouTubeRepository(
             }
             null
         }
+
+    private fun invalidateExpiredSession() {
+        YtLogger.w(TAG, "account_menu returned 401; invalidating expired YouTube session")
+        lastAccountInfo = null
+        invalidateYouTubeSession(innerTube)
+        YouTubeSessionState.notifyExpiredSession()
+    }
 
     suspend fun getHomePageData(params: String? = null): HomePageData =
         try {

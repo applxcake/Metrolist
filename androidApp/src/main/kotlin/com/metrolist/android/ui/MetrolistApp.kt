@@ -78,6 +78,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -225,6 +226,28 @@ fun MetrolistApp(
             )
 
         val navigator = remember { Navigator(navigationState) }
+        if (YouTubeSessionState.showExpiredSessionNotice) {
+            AlertDialog(
+                onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
+                title = { Text(stringResource(R.string.youtube_session_expired_title)) },
+                text = { Text(stringResource(R.string.youtube_session_expired_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            YouTubeSessionState.dismissExpiredSessionNotice()
+                            navigator.navigate(Screen.Login)
+                        },
+                    ) {
+                        Text(stringResource(R.string.action_login))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
+                        Text(stringResource(R.string.action_not_now))
+                    }
+                },
+            )
+        }
         var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
         val shouldOfferContinuePlayback =
             Settings.shared.promptContinuePlayback && Settings.shared.pendingContinuePlayback

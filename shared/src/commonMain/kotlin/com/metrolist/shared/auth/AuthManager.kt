@@ -12,21 +12,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class AuthManager {
-    val cookieMap = parseCookieString(Settings.shared.innerTubeCookie)
+    val cookieMap: Map<String, String>
+        get() = parseCookieString(Settings.shared.innerTubeCookie)
 
-    val isLoggedIn = cookieMap.containsKey("SAPISID") ||
-            cookieMap.containsKey("APISID") ||
-            cookieMap.containsKey("__Secure-3PAPISID") ||
-            cookieMap.containsKey("__Secure-1PAPISID")
+    val isLoggedIn: Boolean
+        get() {
+            val cookies = cookieMap
+            return cookies.containsKey("SAPISID") ||
+                cookies.containsKey("APISID") ||
+                cookies.containsKey("__Secure-3PAPISID") ||
+                cookies.containsKey("__Secure-1PAPISID")
+        }
 
-    val accountName = Settings.shared.accountName
-    val accountEmail = Settings.shared.accountEmail
-    val accountChannelHandle = Settings.shared.accountChannelHandle
-    val accountThumbnail = Settings.shared.accountThumbnail
-    val innerTubeCookie = Settings.shared.innerTubeCookie
-    val visitorData = Settings.shared.visitorData
-    val dataSyncId = Settings.shared.dataSyncId
-    val authUser = Settings.shared.innerTubeAuthUser
+    val accountName: String get() = Settings.shared.accountName
+    val accountEmail: String get() = Settings.shared.accountEmail
+    val accountChannelHandle: String get() = Settings.shared.accountChannelHandle
+    val accountThumbnail: String get() = Settings.shared.accountThumbnail
+    val innerTubeCookie: String get() = Settings.shared.innerTubeCookie
+    val visitorData: String get() = Settings.shared.visitorData
+    val dataSyncId: String get() = Settings.shared.dataSyncId
+    val authUser: String get() = Settings.shared.innerTubeAuthUser
 
     fun saveCredentials(
         cookie: String,
@@ -35,6 +40,7 @@ class AuthManager {
         accountInfo: AccountInfo,
         authUser: String = Settings.shared.innerTubeAuthUser,
     ) {
+        YouTubeSessionState.dismissExpiredSessionNotice()
         val sanitizedCookie = sanitizeCookieString(cookie)
         Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
@@ -56,17 +62,8 @@ class AuthManager {
 
     fun clearAllCredentials() {
         clearWebCookies()
-        Settings.shared.innerTubeCookie = ""
-        Settings.shared.visitorData = ""
-        Settings.shared.dataSyncId = ""
-        Settings.shared.innerTubeAuthUser = "0"
-        Settings.shared.accountName = ""
-        Settings.shared.accountEmail = ""
-        Settings.shared.accountChannelHandle = ""
-        Settings.shared.accountThumbnail = ""
-        Settings.shared.useLoginForBrowse = false
-
-        resetInnerTube()
+        invalidateYouTubeSession(GlobalInnerTube.instance)
+        GlobalYouTubeRepository.instance.lastAccountInfo = null
     }
 
     suspend fun fetchAndSaveAccountInfo() {
@@ -131,16 +128,6 @@ class AuthManager {
         innerTube.dataSyncId = dataSyncId.takeIf { it.isNotEmpty() }
         innerTube.authUser = authUser
         innerTube.useLoginForBrowse = useLoginForBrowse
-    }
-
-    private fun resetInnerTube() {
-        val innerTube = GlobalInnerTube.instance
-        val repository = GlobalYouTubeRepository.instance
-        repository.setCookie(null)
-        innerTube.visitorData = null
-        innerTube.dataSyncId = null
-        innerTube.authUser = "0"
-        innerTube.useLoginForBrowse = false
     }
 
     private fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }

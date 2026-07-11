@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -25,7 +26,8 @@ object AuthState {
 
     var callbacks: AuthCallbacks? = null
 
-    var isSignedIn by mutableStateOf(false)
+    val isSignedIn: Boolean
+        get() = AuthManager().isLoggedIn
     var profilePicUrl by mutableStateOf<String?>(null)
 
     fun updateAuth(
@@ -45,8 +47,9 @@ object AuthState {
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
         GlobalInnerTube.instance.authUser = Settings.shared.innerTubeAuthUser
+        GlobalInnerTube.instance.useLoginForBrowse = true
+        Settings.shared.useLoginForBrowse = true
 
-        isSignedIn = true
         callbacks?.onSignInRequested(false)
         fetchAccountInfo()
         PlayerState.refreshHistory()
@@ -65,10 +68,10 @@ object AuthState {
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
         GlobalInnerTube.instance.authUser = authUser
+        GlobalInnerTube.instance.useLoginForBrowse = Settings.shared.useLoginForBrowse
 
-        if (cookies.isNotEmpty()) {
+        if (isSignedIn) {
             GlobalYouTubeRepository.instance.setCookie(cookies)
-            isSignedIn = true
             profilePicUrl = Settings.shared.accountThumbnail
             fetchAccountInfo()
             PlayerState.refreshHistory()
@@ -92,16 +95,7 @@ object AuthState {
     }
 
     fun signOut() {
-        Settings.shared.innerTubeCookie = ""
-        Settings.shared.visitorData = ""
-        Settings.shared.accountThumbnail = ""
-        Settings.shared.dataSyncId = ""
-        Settings.shared.innerTubeAuthUser = "0"
-        isSignedIn = false
-        GlobalYouTubeRepository.instance.setCookie(null)
-        GlobalInnerTube.instance.visitorData = null
-        GlobalInnerTube.instance.dataSyncId = null
-        GlobalInnerTube.instance.authUser = "0"
+        AuthManager().clearAllCredentials()
         profilePicUrl = null
         callbacks?.onSignOut()
     }

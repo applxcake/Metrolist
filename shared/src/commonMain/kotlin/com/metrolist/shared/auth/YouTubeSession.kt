@@ -1,0 +1,43 @@
+package com.metrolist.shared.auth
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.settings.Settings
+
+object YouTubeSessionState {
+    var showExpiredSessionNotice by mutableStateOf(false)
+        private set
+
+    internal fun notifyExpiredSession() {
+        showExpiredSessionNotice = true
+    }
+
+    fun dismissExpiredSessionNotice() {
+        showExpiredSessionNotice = false
+    }
+}
+
+internal fun isExpiredYouTubeSessionResponse(
+    statusCode: Int,
+    hasAuthenticatedSession: Boolean,
+): Boolean = statusCode == 401 && hasAuthenticatedSession
+
+internal fun invalidateYouTubeSession(innerTube: InnerTube) {
+    Settings.shared.innerTubeCookie = ""
+    Settings.shared.visitorData = ""
+    Settings.shared.dataSyncId = ""
+    Settings.shared.innerTubeAuthUser = "0"
+    Settings.shared.accountName = ""
+    Settings.shared.accountEmail = ""
+    Settings.shared.accountChannelHandle = ""
+    Settings.shared.accountThumbnail = ""
+    Settings.shared.useLoginForBrowse = false
+
+    innerTube.cookie = null
+    innerTube.visitorData = null
+    innerTube.dataSyncId = null
+    innerTube.authUser = "0"
+    innerTube.useLoginForBrowse = false
+}

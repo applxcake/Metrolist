@@ -90,6 +90,7 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.youtube.playback.StreamResolver
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
@@ -181,6 +182,33 @@ fun WindowScope.App(
                         AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
                         UiState.showSignIn = false
                     }
+                )
+            }
+            if (YouTubeSessionState.showExpiredSessionNotice) {
+                AlertDialog(
+                    onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
+                    title = { Text("You may have been signed out") },
+                    text = {
+                        Text(
+                            "Sign in again to restore YouTube account features. " +
+                                "You can continue using downloaded and cached content offline.",
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                YouTubeSessionState.dismissExpiredSessionNotice()
+                                UiState.showSignIn = true
+                            },
+                        ) {
+                            Text("Log in")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
+                            Text("Not now")
+                        }
+                    },
                 )
             }
             if (PlayerState.showPlayerError) {
