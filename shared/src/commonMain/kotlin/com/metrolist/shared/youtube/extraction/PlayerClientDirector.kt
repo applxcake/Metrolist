@@ -1,7 +1,6 @@
 package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.api.innertube.InnerTube
-import com.metrolist.shared.api.innertube.models.PoTokenBinding
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.youtube.extraction.models.ClientResult
@@ -58,6 +57,8 @@ class PlayerClientDirector(
         val playableResults = mutableListOf<ClientResult>()
         var forceTokenizedTvHtml5 = false
         for (client in clients) {
+            val untokenizedProfileFailed =
+                client.useWebPoTokens && client.profileId(usedPoToken = false) in excludedClients
             val attemptResult =
                 tryPlayer(
                     client = client,
@@ -66,8 +67,9 @@ class PlayerClientDirector(
                     allowUntokenizedWebPoClient =
                         client.useWebPoTokens && innerTube.hasSapCookieAuth(),
                     forcePoToken =
-                        forceTokenizedTvHtml5 &&
-                            client.clientName == YouTubeClient.TVHTML5.clientName,
+                        untokenizedProfileFailed ||
+                            (forceTokenizedTvHtml5 &&
+                                client.clientName == YouTubeClient.TVHTML5.clientName),
                 )
             val attempt = attemptResult.attempt
             if (attempt != null) {
@@ -78,6 +80,7 @@ class PlayerClientDirector(
                         userAgent = client.userAgent,
                         response = attempt.response,
                         usedPoToken = attempt.usedPoToken,
+                        streamingDataPoToken = attempt.streamingDataPoToken,
                     )
                 if (result.profileId in excludedClients) {
                     YtLogger.d(TAG, "client=${client.clientName} profile=${result.profileId} skipped; recently failed")
@@ -203,28 +206,35 @@ class PlayerClientDirector(
         fallbackStatus: String?,
     ): ClientAttemptResult {
         val tokenStart = Clock.System.now().toEpochMilliseconds()
-        val tokenIdentifier = client.poTokenIdentifier(videoId)
-        if (tokenIdentifier.isNullOrBlank()) {
-            YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true tokenBinding=${client.poTokenBinding} tokenAvailable=false")
+        val visitorData = innerTube.visitorData
+        if (visitorData.isNullOrBlank()) {
+            YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true visitorDataAvailable=false")
             return ClientAttemptResult(null, fallbackStatus)
         }
         val token =
             withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS) {
-                tokenProvider.getPoToken(tokenIdentifier, innerTube.cookie)
+                tokenProvider.getPoToken(videoId, visitorData, innerTube.cookie)
             }
         val tokenElapsed = Clock.System.now().toEpochMilliseconds() - tokenStart
         YtLogger.d(
             TAG,
-            "client=${client.clientName} poTokenRequired=true tokenBinding=${client.poTokenBinding} tokenAvailable=${!token.isNullOrBlank()} tokenFetchElapsed=${tokenElapsed}ms",
+            "client=${client.clientName} poTokenRequired=true tokenAvailable=${token != null} tokenFetchElapsed=${tokenElapsed}ms",
         )
-        if (token.isNullOrBlank()) return ClientAttemptResult(null, fallbackStatus)
+        if (token == null) return ClientAttemptResult(null, fallbackStatus)
 
         val tokenizedResponse =
-            requestPlayer(client, videoId, playerConfig.signatureTimestamp, poToken = token)
+            requestPlayer(client, videoId, playerConfig.signatureTimestamp, poToken = token.playerRequestToken)
                 ?: return ClientAttemptResult(null, fallbackStatus)
         val tokenizedStatus = tokenizedResponse.playabilityStatus.status
         return if (isPlayable(tokenizedResponse)) {
-            ClientAttemptResult(ClientAttempt(tokenizedResponse, usedPoToken = true), tokenizedStatus)
+            ClientAttemptResult(
+                ClientAttempt(
+                    response = tokenizedResponse,
+                    usedPoToken = true,
+                    streamingDataPoToken = token.streamingDataToken,
+                ),
+                tokenizedStatus,
+            )
         } else {
             YtLogger.d(
                 TAG,
@@ -323,12 +333,6 @@ class PlayerClientDirector(
         return allFormats.any { it.isAudio && !it.url.isNullOrBlank() }
     }
 
-    private fun YouTubeClient.poTokenIdentifier(videoId: String): String? =
-        when (poTokenBinding) {
-            PoTokenBinding.VIDEO_ID -> videoId
-            PoTokenBinding.VISITOR_DATA -> innerTube.visitorData?.takeIf { it.isNotBlank() }
-        }
-
     private fun YouTubeClient.profileId(usedPoToken: Boolean): String {
         val base = buildString {
             append(clientName)
@@ -343,6 +347,7 @@ class PlayerClientDirector(
     private data class ClientAttempt(
         val response: PlayerResponse,
         val usedPoToken: Boolean,
+        val streamingDataPoToken: String? = null,
     )
 
     private data class ClientAttemptResult(

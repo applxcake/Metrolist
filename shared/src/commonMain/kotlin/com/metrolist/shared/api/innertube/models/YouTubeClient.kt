@@ -128,7 +128,8 @@ data class YouTubeClient(
         /**
          * Internal YT client for an unreleased YT client. May stop working at any time.
          * Currently, kept first in normal playback because it returns direct audio URLs quickly.
-         * Normal content only; explicit and kids fail.
+         * Primarily normal content; some explicit tracks also return direct streams, while stricter
+         * explicit and kids content can still fail.
          */
         val VISIONOS =
             YouTubeClient(

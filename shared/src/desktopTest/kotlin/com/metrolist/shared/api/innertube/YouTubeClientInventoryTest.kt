@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.innertube
 
+import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import kotlin.test.Test
@@ -40,6 +41,15 @@ class YouTubeClientInventoryTest {
             unknownClients.isEmpty(),
             "Fallback strategy references clients that are not declared on YouTubeClient: $unknownClients",
         )
+    }
+
+    @Test
+    fun explicitPlaybackTriesDirectClientBeforeAuthenticatedClients() {
+        val clients = ContentAwareFallbackStrategy().resolveClients(ContentHints(isExplicit = true))
+
+        assertEquals(YouTubeClient.VISIONOS, clients.first())
+        assertTrue(YouTubeClient.TVHTML5 in clients)
+        assertTrue(YouTubeClient.WEB_REMIX in clients)
     }
 
     private fun profileKey(case: LiveInnerTubeSuite.ClientCase): String =

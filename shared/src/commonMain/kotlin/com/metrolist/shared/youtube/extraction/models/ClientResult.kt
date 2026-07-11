@@ -8,4 +8,5 @@ data class ClientResult(
     val userAgent: String,
     val response: PlayerResponse,
     val usedPoToken: Boolean = false,
+    val streamingDataPoToken: String? = null,
 )

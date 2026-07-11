@@ -295,7 +295,7 @@ class InnerTubeExtractor(
                 }
             val directFastPathCandidate = selectBestAudioFormat(directAudioFormats, audioQuality)
             if (directFastPathCandidate != null) {
-                val directUrl = directFastPathCandidate.url.orEmpty()
+                val directUrl = directFastPathCandidate.url.orEmpty().withPoToken(result.streamingDataPoToken)
                 // Fast path: if the selected direct URL is already playback-ready, skip cipher/ejs work.
                 if (!directUrl.contains("&n=") && !directUrl.contains("?n=")) {
                     val expireSeconds = extractExpire(directUrl)
@@ -397,7 +397,7 @@ class InnerTubeExtractor(
                 continue
             }
 
-            val url = audioFormat.url
+            val url = audioFormat.url?.withPoToken(result.streamingDataPoToken)
             if (url.isNullOrBlank()) {
                 YtLogger.d(
                     TAG,
@@ -493,6 +493,12 @@ class InnerTubeExtractor(
     }
 
     private fun shouldUseBoundedRange(clientName: String): Boolean = clientName == "IOS"
+
+    private fun String.withPoToken(poToken: String?): String {
+        if (poToken.isNullOrBlank() || contains("&pot=") || contains("?pot=")) return this
+        val separator = if ('?' in this) "&" else "?"
+        return "$this${separator}pot=${poToken.replace("=", "%3D")}"
+    }
 
     private fun String.extractCodecs(): String? =
         Regex("codecs=\"([^\"]+)\"").find(this)?.groupValues?.getOrNull(1)

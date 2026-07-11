@@ -1,0 +1,314 @@
+package com.metrolist.shared.youtube.playback
+
+import android.content.Context
+import android.os.Looper
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.annotation.MainThread
+import com.metrolist.shared.youtube.logging.YtLogger
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+internal class BotGuardPoTokenMinter private constructor(
+    context: Context,
+    private val initialization: CancellableContinuation<BotGuardPoTokenMinter>,
+) {
+    private val webView = WebView(context)
+    private val scope = MainScope()
+    private val initializationCompleted = AtomicBoolean(false)
+    private val requestCounter = AtomicLong()
+    private val pendingTokens = ConcurrentHashMap<String, CancellableContinuation<String>>()
+    private val exceptionHandler = CoroutineExceptionHandler { _, error -> failInitialization(error) }
+    private var expiresAtMs = Long.MAX_VALUE
+
+    @Volatile
+    private var closed = false
+
+    @Volatile
+    var isDead = false
+        private set
+
+    init {
+        webView.settings.javaScriptEnabled = true
+        webView.settings.userAgentString = USER_AGENT
+        webView.settings.blockNetworkLoads = true
+        webView.addJavascriptInterface(this, JS_INTERFACE)
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient =
+            object : WebViewClient() {
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: RenderProcessGoneDetail,
+                ): Boolean {
+                    isDead = true
+                    val error = PoTokenException("BotGuard WebView renderer exited")
+                    failInitialization(error)
+                    failPendingTokens(error)
+                    return true
+                }
+            }
+    }
+
+    val isExpired: Boolean
+        get() = System.currentTimeMillis() >= expiresAtMs
+
+    private fun initialize() {
+        scope.launch(exceptionHandler) {
+            val html =
+                withContext(Dispatchers.IO) {
+                    webView.context.assets.open(ASSET_NAME).bufferedReader().use { it.readText() }
+                }
+            val data = html.replaceFirst("</script>", "\n$JS_INTERFACE.downloadAndRunBotguard()</script>")
+            webView.loadDataWithBaseURL("https://www.youtube.com", data, "text/html", "utf-8", null)
+        }
+    }
+
+    @JavascriptInterface
+    fun downloadAndRunBotguard() {
+        requestBotGuard(
+            url = "https://www.youtube.com/api/jnn/v1/Create",
+            data = "[\"$REQUEST_KEY\"]",
+        ) { responseBody ->
+            val challengeData = parseChallengeData(responseBody)
+            webView.evaluateJavascript(
+                """try {
+                    const data = $challengeData;
+                    runBotGuard(data).then(function(result) {
+                        globalThis.webPoSignalOutput = result.webPoSignalOutput;
+                        $JS_INTERFACE.onRunBotguardResult(result.botguardResponse);
+                    }).catch(function(error) {
+                        $JS_INTERFACE.onJsInitializationError(String(error));
+                    });
+                } catch (error) {
+                    $JS_INTERFACE.onJsInitializationError(String(error));
+                }""".trimIndent(),
+                null,
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun onRunBotguardResult(botguardResponse: String) {
+        requestBotGuard(
+            url = "https://www.youtube.com/api/jnn/v1/GenerateIT",
+            data = "[\"$REQUEST_KEY\",\"$botguardResponse\"]",
+        ) { responseBody ->
+            val (integrityToken, lifetimeSeconds) = parseIntegrityTokenData(responseBody)
+            expiresAtMs = System.currentTimeMillis() + (lifetimeSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(60L) * 1000L
+            webView.evaluateJavascript(
+                """try {
+                    globalThis.integrityToken = $integrityToken;
+                    createPoTokenMinter(webPoSignalOutput, integrityToken).then(function() {
+                        $JS_INTERFACE.onMinterCreated();
+                    }).catch(function(error) {
+                        $JS_INTERFACE.onJsInitializationError(String(error));
+                    });
+                } catch (error) {
+                    $JS_INTERFACE.onJsInitializationError(String(error));
+                }""".trimIndent(),
+                null,
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun onMinterCreated() {
+        if (initializationCompleted.compareAndSet(false, true) && initialization.isActive) {
+            initialization.resume(this)
+        }
+    }
+
+    @JavascriptInterface
+    fun onJsInitializationError(error: String) {
+        failInitialization(PoTokenException(error))
+    }
+
+    suspend fun generate(identifier: String): String {
+        if (closed || isDead || isExpired) throw PoTokenException("BotGuard minter is unavailable")
+        val requestKey = "${requestCounter.incrementAndGet()}"
+        return try {
+            withTimeout(GENERATE_TIMEOUT_MS) {
+                withContext(Dispatchers.Main) {
+                    suspendCancellableCoroutine { continuation ->
+                        pendingTokens[requestKey] = continuation
+                        continuation.invokeOnCancellation { pendingTokens.remove(requestKey) }
+                        webView.evaluateJavascript(
+                            """(function() {
+                                const requestKey = "$requestKey";
+                                try {
+                                    obtainPoToken(${stringToU8(identifier)}).then(function(token) {
+                                        $JS_INTERFACE.onTokenResult(requestKey, token.join(","));
+                                    }).catch(function(error) {
+                                        $JS_INTERFACE.onTokenError(requestKey, String(error));
+                                    });
+                                } catch (error) {
+                                    $JS_INTERFACE.onTokenError(requestKey, String(error));
+                                }
+                            })();""".trimIndent(),
+                            null,
+                        )
+                    }
+                }
+            }
+        } catch (error: TimeoutCancellationException) {
+            isDead = true
+            pendingTokens.remove(requestKey)
+            throw PoTokenException("BotGuard token generation timed out")
+        }
+    }
+
+    @JavascriptInterface
+    fun onTokenResult(
+        requestKey: String,
+        tokenBytes: String,
+    ) {
+        val continuation = pendingTokens.remove(requestKey) ?: return
+        runCatching { u8ToBase64(tokenBytes) }
+            .onSuccess { continuation.resume(it) }
+            .onFailure { continuation.resumeWithException(it) }
+    }
+
+    @JavascriptInterface
+    fun onTokenError(
+        requestKey: String,
+        error: String,
+    ) {
+        pendingTokens.remove(requestKey)?.resumeWithException(PoTokenException(error))
+    }
+
+    private fun requestBotGuard(
+        url: String,
+        data: String,
+        onSuccess: (String) -> Unit,
+    ) {
+        scope.launch(exceptionHandler) {
+            val request =
+                Request
+                    .Builder()
+                    .url(url)
+                    .headers(
+                        okhttp3.Headers.headersOf(
+                            "User-Agent",
+                            USER_AGENT,
+                            "Accept",
+                            "application/json",
+                            "Content-Type",
+                            "application/json+protobuf",
+                            "x-goog-api-key",
+                            GOOGLE_API_KEY,
+                            "x-user-agent",
+                            "grpc-web-javascript/0.1",
+                        ),
+                    ).post(data.toRequestBody("application/json+protobuf".toMediaType()))
+                    .build()
+            val body =
+                withContext(Dispatchers.IO) {
+                    httpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw PoTokenException("BotGuard request failed with HTTP ${response.code}")
+                        }
+                        response.body.string().takeIf { it.isNotBlank() }
+                            ?: throw PoTokenException("BotGuard returned an empty response")
+                    }
+                }
+            onSuccess(body)
+        }
+    }
+
+    private fun failInitialization(error: Throwable) {
+        close()
+        if (initializationCompleted.compareAndSet(false, true) && initialization.isActive) {
+            initialization.resumeWithException(error)
+        }
+    }
+
+    private fun failPendingTokens(error: Throwable) {
+        pendingTokens.values.forEach { continuation ->
+            if (continuation.isActive) continuation.resumeWithException(error)
+        }
+        pendingTokens.clear()
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        scope.cancel()
+        failPendingTokens(PoTokenException("BotGuard minter closed"))
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            destroyWebView()
+        } else {
+            webView.post { destroyWebView() }
+        }
+    }
+
+    @MainThread
+    private fun destroyWebView() {
+        runCatching {
+            webView.loadUrl("about:blank")
+            webView.removeJavascriptInterface(JS_INTERFACE)
+            webView.removeAllViews()
+            webView.destroy()
+        }
+    }
+
+    companion object {
+        private const val TAG = "BotGuardPoTokenMinter"
+        private const val ASSET_NAME = "po_token.html"
+        private const val JS_INTERFACE = "PoTokenBridge"
+        private const val REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
+        private const val GOOGLE_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val INITIALIZATION_TIMEOUT_MS = 17_000L
+        private const val GENERATE_TIMEOUT_MS = 5_000L
+        private const val EXPIRY_MARGIN_SECONDS = 600L
+        private val httpClient = OkHttpClient()
+
+        suspend fun create(context: Context): BotGuardPoTokenMinter {
+            var created: BotGuardPoTokenMinter? = null
+            try {
+                return withTimeout(INITIALIZATION_TIMEOUT_MS) {
+                    withContext(Dispatchers.Main) {
+                        suspendCancellableCoroutine { continuation ->
+                            BotGuardPoTokenMinter(context.applicationContext, continuation).also { minter ->
+                                created = minter
+                                continuation.invokeOnCancellation { minter.close() }
+                                minter.initialize()
+                            }
+                        }
+                    }
+                }
+            } catch (error: CancellationException) {
+                withContext(NonCancellable + Dispatchers.Main) { created?.close() }
+                throw error
+            } catch (error: Exception) {
+                YtLogger.w(TAG, "BotGuard minter initialization failed: ${error.message}")
+                withContext(NonCancellable + Dispatchers.Main) { created?.close() }
+                throw error
+            }
+        }
+    }
+}

@@ -2,13 +2,20 @@ package com.metrolist.shared.youtube.playback
 
 interface TokenProvider {
     /**
-     * @param identifier PO token binding value. Most clients use the videoId; some web clients need visitorData.
+     * @param videoId Binding value for the GVS streaming token.
+     * @param visitorData Binding value for the player request token.
      * @param cookie Optional raw `Cookie` header value (e.g. from InnerTube). Lets the WebView see the same session as InnerTube for PO extraction.
      */
     suspend fun getPoToken(
-        identifier: String,
+        videoId: String,
+        visitorData: String,
         cookie: String? = null,
-    ): String?
+    ): PoTokenResult?
 
     suspend fun prewarm(cookie: String? = null) {}
 }
+
+data class PoTokenResult(
+    val playerRequestToken: String?,
+    val streamingDataToken: String,
+)

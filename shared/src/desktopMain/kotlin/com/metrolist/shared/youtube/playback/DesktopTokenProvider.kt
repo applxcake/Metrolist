@@ -36,9 +36,10 @@ class DesktopTokenProvider : TokenProvider {
         }
 
     override suspend fun getPoToken(
-        identifier: String,
+        videoId: String,
+        visitorData: String,
         cookie: String?,
-    ): String? =
+    ): PoTokenResult? =
         withContext(Dispatchers.IO) {
             val startTime =
                 kotlin.time.Clock.System
@@ -50,7 +51,7 @@ class DesktopTokenProvider : TokenProvider {
                     client
                         .post("http://127.0.0.1:4416/get_pot") {
                             contentType(ContentType.Application.Json)
-                            setBody(PotRequestBody(identifier))
+                            setBody(PotRequestBody(videoId))
                         }.body()
                 val token =
                     response["poToken"]?.jsonPrimitive?.content
@@ -58,19 +59,18 @@ class DesktopTokenProvider : TokenProvider {
                         ?: response["token"]?.jsonPrimitive?.content
                 YtLogger.d(
                     TAG,
-                    "getPoToken target=${identifier.poTokenTargetLabel()} tokenAvailable=${!token.isNullOrBlank()} elapsed=${kotlin.time.Clock.System
+                    "getPoToken target=video tokenAvailable=${!token.isNullOrBlank()} elapsed=${kotlin.time.Clock.System
                         .now()
                         .toEpochMilliseconds() - startTime}ms",
                 )
-                token
+                token?.takeIf { it.isNotBlank() }?.let {
+                    PoTokenResult(playerRequestToken = null, streamingDataToken = it)
+                }
             } catch (e: Exception) {
-                YtLogger.e(TAG, "getPoToken failed target=${identifier.poTokenTargetLabel()}", e)
+                YtLogger.e(TAG, "getPoToken failed target=video", e)
                 null
             }
         }
-
-    private fun String.poTokenTargetLabel(): String =
-        if (matches(Regex("^[A-Za-z0-9_-]{11}$"))) "video" else "visitorData"
 
     override suspend fun prewarm(cookie: String?) {
         YtLogger.d(TAG, "Skipping PO token sidecar prewarm; sidecar starts on token requests only")

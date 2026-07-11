@@ -32,9 +32,11 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
             YouTubeClient.TVHTML5_SIMPLY,
         )
 
-    // Explicit tracks can ONLY play for authenticated clients (logged in).
+    // Some explicit tracks remain playable through the direct visionOS profile even when the
+    // signed-in account is not age-verified. Authenticated clients cover stricter restrictions.
     private fun explicitClients(): List<YouTubeClient> =
         listOf(
+            YouTubeClient.VISIONOS,
             YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
         )
