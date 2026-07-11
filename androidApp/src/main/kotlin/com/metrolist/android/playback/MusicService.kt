@@ -1171,8 +1171,13 @@ class MusicService :
         while (discordArtistThumbnailCache.size > DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE) {
             discordArtistThumbnailCache.keys.firstOrNull()?.let(discordArtistThumbnailCache::remove) ?: break
         }
-        while (discordArtistThumbnailMisses.size > DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE) {
-            discordArtistThumbnailMisses.firstOrNull()?.let(discordArtistThumbnailMisses::remove) ?: break
+        var retainedMisses = 0
+        for (browseId in discordArtistThumbnailMisses) {
+            if (retainedMisses < DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE) {
+                retainedMisses++
+            } else {
+                discordArtistThumbnailMisses.remove(browseId)
+            }
         }
     }
 

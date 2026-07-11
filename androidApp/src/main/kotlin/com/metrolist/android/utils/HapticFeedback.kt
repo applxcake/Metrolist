@@ -13,6 +13,7 @@ import android.os.VibrationEffect
 import android.os.VibrationAttributes
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -65,39 +66,42 @@ class HapticFeedbackManager(
             return
         }
 
-        val effect = when (type) {
+        val (timings, amplitudes) = when (type) {
             HapticType.LIGHT,
             HapticType.SELECTION,
             HapticType.VIRTUAL_KEY,
             HapticType.TEXT_HANDLE_MOVE,
             HapticType.KEYBOARD_RELEASE,
-            -> createWaveformEffect(timings = longArrayOf(0L, 18L), amplitudes = intArrayOf(0, 105))
+            -> longArrayOf(0L, 18L) to intArrayOf(0, 105)
 
             HapticType.MEDIUM,
             HapticType.KEYBOARD_TAP,
             HapticType.CONTEXT_CLICK,
-            -> createWaveformEffect(timings = longArrayOf(0L, 16L, 10L, 20L), amplitudes = intArrayOf(0, 120, 0, 155))
+            -> longArrayOf(0L, 16L, 10L, 20L) to intArrayOf(0, 120, 0, 155)
 
             HapticType.HEAVY,
             HapticType.LONG_PRESS,
             HapticType.SUCCESS,
             HapticType.WARNING,
             HapticType.ERROR,
-            -> createWaveformEffect(timings = longArrayOf(0L, 20L, 12L, 28L), amplitudes = intArrayOf(0, 180, 0, 220))
+            -> longArrayOf(0L, 20L, 12L, 28L) to intArrayOf(0, 180, 0, 220)
         }
 
-        vibrate(activeVibrator, effect)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrateWithEffect(activeVibrator, timings, amplitudes)
+        } else {
+            @Suppress("DEPRECATION")
+            activeVibrator.vibrate(timings, -1)
+        }
     }
 
-    private fun createWaveformEffect(
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun vibrateWithEffect(
+        vibrator: Vibrator,
         timings: LongArray,
         amplitudes: IntArray,
-    ): VibrationEffect = VibrationEffect.createWaveform(timings, amplitudes, -1)
-
-    private fun vibrate(
-        vibrator: Vibrator,
-        effect: VibrationEffect,
     ) {
+        val effect = VibrationEffect.createWaveform(timings, amplitudes, -1)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
             vibrator.vibrate(effect, attributes)

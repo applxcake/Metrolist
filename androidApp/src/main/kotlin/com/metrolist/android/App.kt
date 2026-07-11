@@ -9,6 +9,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -61,22 +62,24 @@ class App : Application(), SingletonImageLoader.Factory {
             get<StreamResolver>().prewarm()
         }
 
-        val channel =
-            NotificationChannel(
-                "updates",
-                "Updates",
-                NotificationManager.IMPORTANCE_DEFAULT,
-            )
-        val downloadChannel =
-            NotificationChannel(
-                SongDownloadManager.CHANNEL_ID,
-                "Downloads",
-                NotificationManager.IMPORTANCE_LOW,
-            )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel =
+                NotificationChannel(
+                    "updates",
+                    "Updates",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                )
+            val downloadChannel =
+                NotificationChannel(
+                    SongDownloadManager.CHANNEL_ID,
+                    "Downloads",
+                    NotificationManager.IMPORTANCE_LOW,
+                )
 
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(channel)
-        nm.createNotificationChannel(downloadChannel)
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(channel)
+            nm.createNotificationChannel(downloadChannel)
+        }
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
     }

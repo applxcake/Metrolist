@@ -15,7 +15,7 @@ kotlin {
     android {
         namespace = "com.metrolist.shared"
         compileSdk = 37
-        minSdk = 26
+        minSdk = 23
     }
 
     jvm("desktop")
