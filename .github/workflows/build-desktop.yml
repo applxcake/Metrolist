@@ -153,7 +153,7 @@ jobs:
         run: |
           set -euo pipefail
           APP="desktopApp/build/compose/binaries/main-release/app/Metrolist.app"
-          GSTREAMER="$APP/Contents/app/resources/gstreamer"
+          GSTREAMER="$APP/Contents/app/resources/macos/gstreamer"
 
           if [ -x "$GSTREAMER/libexec/gstreamer-1.0/gst-plugin-scanner" ]; then
             echo "OK: gst-plugin-scanner exists and is executable"
