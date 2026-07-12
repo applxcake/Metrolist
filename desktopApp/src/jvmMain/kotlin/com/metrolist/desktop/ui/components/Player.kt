@@ -1123,49 +1123,51 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                     Spacer(Modifier.width(4.dp))
 
                     // Three dot menu (always visible)
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        IconButton(
-                            onClick = { showPlayerMenu = true },
-                            modifier = Modifier.fillMaxSize(),
+                    Box {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.size(28.dp),
                         ) {
-                            Icon(
-                                MetrolistIcons.Outlined.MoreVert,
-                                contentDescription = "More",
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(18.dp),
+                            IconButton(
+                                onClick = { showPlayerMenu = true },
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.MoreVert,
+                                    contentDescription = "More",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+
+                        // Player Menu Panel
+                        if (showPlayerMenu) {
+                            PlayerMenuPanel(
+                                colorScheme = colorScheme,
+                                onDismiss = { showPlayerMenu = false },
+                                onShowAddToPlaylistDialog = {
+                                    showPlayerMenu = false
+                                    PlayerState.currentTrack?.let { song ->
+                                        PlayerState.showAddToPlaylistSong = song
+                                        PlayerState.fetchUserPlaylists()
+                                    }
+                                },
+                                onShowDetailsDialog = {
+                                    showPlayerMenu = false
+                                    showDetailsDialog = true
+                                },
+                                onShowSleepTimerDialog = {
+                                    showPlayerMenu = false
+                                    showSleepDialog = true
+                                },
                             )
                         }
                     }
                 }
             }
         }
-    }
-
-    // Player Menu Panel
-    if (showPlayerMenu) {
-        PlayerMenuPanel(
-            colorScheme = colorScheme,
-            onDismiss = { showPlayerMenu = false },
-            onShowAddToPlaylistDialog = {
-                showPlayerMenu = false
-                PlayerState.currentTrack?.let { song ->
-                    PlayerState.showAddToPlaylistSong = song
-                    PlayerState.fetchUserPlaylists()
-                }
-            },
-            onShowDetailsDialog = {
-                showPlayerMenu = false
-                showDetailsDialog = true
-            },
-            onShowSleepTimerDialog = {
-                showPlayerMenu = false
-                showSleepDialog = true
-            },
-        )
     }
 
     // Sleep Timer Dialog

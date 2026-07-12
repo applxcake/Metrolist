@@ -51,7 +51,6 @@ fun FullscreenContentLayout(
     isPlaying: Boolean,
     artworkSize: Dp,
     isWide: Boolean,
-    showPlayerMenu: () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -68,7 +67,6 @@ fun FullscreenContentLayout(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
                         artworkSize = artworkSize,
-                        showPlayerMenu = showPlayerMenu,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
 
@@ -117,7 +115,6 @@ fun FullscreenContentLayout(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
                         artworkSize = artworkSize,
-                        onShowPlayerMenu = showPlayerMenu,
                     )
 
                     Spacer(Modifier.height(24.dp))

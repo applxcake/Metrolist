@@ -71,8 +71,6 @@ fun FullscreenPlayerView(
     val playerBackgroundStyle = Settings.shared.playerBackgroundStyle
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
-    var showPlayerMenu by remember { mutableStateOf(false) }
-
     LaunchedEffect(Unit) {
         UiState.showLyricsDrawer = true
     }
@@ -96,7 +94,6 @@ fun FullscreenPlayerView(
                         isPlaying = isPlaying,
                         artworkSize = artworkSize,
                         isWide = isWide,
-                        showPlayerMenu = { showPlayerMenu = true },
                     )
                 }
 
@@ -150,22 +147,6 @@ fun FullscreenPlayerView(
                         closeButton()
                     }
                 }
-            }
-
-            if (showPlayerMenu) {
-                PlayerMenuPanel(
-                    colorScheme = MaterialTheme.colorScheme,
-                    onDismiss = { showPlayerMenu = false },
-                    onShowAddToPlaylistDialog = {
-                        PlayerState.currentTrack?.let { song ->
-                            PlayerState.showAddToPlaylistSong = song
-                            PlayerState.fetchUserPlaylists()
-                        }
-                        showPlayerMenu = false
-                    },
-                    onShowDetailsDialog = { showPlayerMenu = false },
-                    onShowSleepTimerDialog = { showPlayerMenu = false },
-                )
             }
 
             QueueSideSheet(

@@ -56,7 +56,6 @@ fun PlayerContentColumn(
     currentTrack: SongItem?,
     isPlaying: Boolean,
     artworkSize: Dp,
-    showPlayerMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -68,7 +67,6 @@ fun PlayerContentColumn(
             currentTrack = currentTrack,
             isPlaying = isPlaying,
             artworkSize = artworkSize,
-            onShowPlayerMenu = showPlayerMenu,
         )
     }
 }
@@ -78,8 +76,9 @@ fun PlayerCoreContent(
     currentTrack: SongItem?,
     isPlaying: Boolean,
     artworkSize: Dp,
-    onShowPlayerMenu: () -> Unit,
 ) {
+    var showMenu by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier.widthIn(max = 700.dp),
         contentAlignment = Alignment.Center,
@@ -187,20 +186,38 @@ fun PlayerCoreContent(
                 }
 
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        IconButton(
-                            onClick = onShowPlayerMenu,
-                            modifier = Modifier.fillMaxSize(),
+                    Box {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.size(36.dp),
                         ) {
-                            Icon(
-                                MetrolistIcons.Outlined.MoreVert,
-                                contentDescription = "More",
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp),
+                            IconButton(
+                                onClick = { showMenu = true },
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.MoreVert,
+                                    contentDescription = "More",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+
+                        if (showMenu) {
+                            PlayerMenuPanel(
+                                colorScheme = MaterialTheme.colorScheme,
+                                onDismiss = { showMenu = false },
+                                onShowAddToPlaylistDialog = {
+                                    PlayerState.currentTrack?.let { song ->
+                                        PlayerState.showAddToPlaylistSong = song
+                                        PlayerState.fetchUserPlaylists()
+                                    }
+                                    showMenu = false
+                                },
+                                onShowDetailsDialog = { showMenu = false },
+                                onShowSleepTimerDialog = { showMenu = false },
                             )
                         }
                     }

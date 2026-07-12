@@ -35,6 +35,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,6 +99,9 @@ fun PlayerMenuPanel(
     onShowSleepTimerDialog: () -> Unit,
 ) {
     val currentTrack = song ?: PlayerState.currentTrack
+    val scope = rememberCoroutineScope()
+    var radioClicked by remember { mutableStateOf(false) }
+    var copyLinkClicked by remember { mutableStateOf(false) }
 
     Popup(
         alignment = Alignment.BottomEnd,
@@ -122,13 +131,17 @@ fun PlayerMenuPanel(
                 ) {
                     item {
                         AndroidStyleActionButton(
-                            icon = MetrolistIcons.Outlined.Radio,
-                            text = "Start Radio",
-                            backgroundColor = colorScheme.surfaceVariant,
-                            contentColor = colorScheme.onSurfaceVariant,
+                            icon = if (radioClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Radio,
+                            text = if (radioClicked) "Started" else "Start Radio",
+                            backgroundColor = if (radioClicked) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+                            contentColor = if (radioClicked) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                         ) {
                             currentTrack?.let { PlayerState.startRadio(it) }
-                            onDismiss()
+                            radioClicked = true
+                            scope.launch {
+                                delay(1500)
+                                onDismiss()
+                            }
                         }
                     }
 
@@ -146,15 +159,19 @@ fun PlayerMenuPanel(
 
                     item {
                         AndroidStyleActionButton(
-                            icon = MetrolistIcons.Outlined.Link,
-                            text = "Copy Link",
-                            backgroundColor = colorScheme.secondaryContainer,
-                            contentColor = colorScheme.onSecondaryContainer,
+                            icon = if (copyLinkClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Link,
+                            text = if (copyLinkClicked) "Copied!" else "Copy Link",
+                            backgroundColor = if (copyLinkClicked) colorScheme.primaryContainer else colorScheme.secondaryContainer,
+                            contentColor = if (copyLinkClicked) colorScheme.onPrimaryContainer else colorScheme.onSecondaryContainer,
                         ) {
                             currentTrack?.let { track ->
                                 AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                             }
-                            onDismiss()
+                            copyLinkClicked = true
+                            scope.launch {
+                                delay(1500)
+                                onDismiss()
+                            }
                         }
                     }
                 }
@@ -321,10 +338,8 @@ private fun AndroidStyleActionButton(
     onClick: () -> Unit,
 ) {
     Card(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clickable { onClick() },
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = backgroundColor),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(),
