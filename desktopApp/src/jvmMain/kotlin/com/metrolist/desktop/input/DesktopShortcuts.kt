@@ -101,9 +101,10 @@ private fun handleShortcut(
 
         keyCodeMatches(keyCode, Key.M, AwtKeyEvent.VK_M) -> {
             if (PlayerState.volume > 0f) {
-                PlayerState.player.setVolume(0)
+                PlayerState.previousVolume = PlayerState.volume
+                PlayerState.setVolumeLevel(0f)
             } else {
-                PlayerState.player.setVolume(50)
+                PlayerState.setVolumeLevel(PlayerState.previousVolume)
             }
             true
         }

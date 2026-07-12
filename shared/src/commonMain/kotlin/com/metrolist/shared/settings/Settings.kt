@@ -85,6 +85,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var audioNormalization by preference(false)
     var audioOffload by preference(false)
     var volume by preference(0.7f)
+    var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
     var persistentPlaybackState by preference("")
     var promptContinuePlayback by preference(PromptContinuePlaybackKey.name, false)

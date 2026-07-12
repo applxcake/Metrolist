@@ -6,7 +6,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
@@ -226,6 +225,7 @@ private fun VolumeButtonWithSlider(
 
     var showSlider by remember { mutableStateOf(false) }
     var isInteracting by remember { mutableStateOf(false) }
+    var previousVolume by remember { mutableStateOf(0.5f) }
 
     LaunchedEffect(isHovered, isSliderHovered) {
         if (isHovered || isSliderHovered) {
@@ -252,10 +252,17 @@ private fun VolumeButtonWithSlider(
     Box(
         modifier = Modifier.size(width = btnSize, height = groupHeight),
     ) {
-        Surface(
-            shape = shape,
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        FilledTonalIconToggleButton(
+            checked = volume > 0f,
+            onCheckedChange = {
+                if (volume > 0f) {
+                    previousVolume = volume
+                    onVolumeChange(0f)
+                } else {
+                    onVolumeChange(previousVolume)
+                }
+            },
+            shapes = expressiveConnectedToggleShapes(shape),
             modifier = Modifier
                 .fillMaxSize()
                 .hoverable(interactionSource)
@@ -267,23 +274,17 @@ private fun VolumeButtonWithSlider(
                     }
                 },
         ) {
-            IconButton(
-                onClick = { },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                val icon = when {
-                    volume > 0.66f -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                    volume > 0.33f -> MetrolistIcons.AutoMirrored.Filled.VolumeDown
-                    volume > 0f -> MetrolistIcons.AutoMirrored.Filled.VolumeMute
-                    else -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
-                }
-                Icon(
-                    icon,
-                    contentDescription = "Volume",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                    modifier = Modifier.size(iconSize),
-                )
+            val icon = when {
+                volume > 0.66f -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                volume > 0.33f -> MetrolistIcons.AutoMirrored.Filled.VolumeDown
+                volume > 0f -> MetrolistIcons.AutoMirrored.Filled.VolumeMute
+                else -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
             }
+            Icon(
+                icon,
+                contentDescription = "Volume",
+                modifier = Modifier.size(iconSize),
+            )
         }
 
         if (showSlider) {
@@ -342,7 +343,7 @@ private fun MetrolistVerticalVolumeSlider(
                 .width(trackWidth)
                 .fillMaxHeight(value)
                 .align(Alignment.BottomCenter)
-                .clip(RoundedCornerShape(trackWidth / 2))
+                .clip(RoundedCornerShape(bottomStart = trackWidth / 2, bottomEnd = trackWidth / 2))
                 .background(accentColor),
         )
 

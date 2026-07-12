@@ -73,6 +73,7 @@ object PlayerState {
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
     var volume by Settings.shared::volume
+    var previousVolume by Settings.shared::previousVolume
     var crossfadeEnabled by Settings.shared::crossfadeEnabled
     var crossfadeDuration by Settings.shared::crossfadeDuration
     internal var crossfadeOutJob: Job? = null
