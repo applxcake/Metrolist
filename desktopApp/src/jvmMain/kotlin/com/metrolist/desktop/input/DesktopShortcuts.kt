@@ -34,14 +34,14 @@ fun DesktopShortcutLayer(
 
 private fun installGlobalShortcutDispatcher(): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-    val dispatcher = java.awt.KeyEventPostProcessor { event ->
-        if (event.isConsumed) false else handleAwtKeyEvent(event)
+    val dispatcher = java.awt.KeyEventDispatcher { event ->
+        handleAwtKeyEvent(event)
     }
 
-    keyboardFocusManager.addKeyEventPostProcessor(dispatcher)
+    keyboardFocusManager.addKeyEventDispatcher(dispatcher)
 
     return AutoCloseable {
-        keyboardFocusManager.removeKeyEventPostProcessor(dispatcher)
+        keyboardFocusManager.removeKeyEventDispatcher(dispatcher)
     }
 }
 
@@ -143,6 +143,38 @@ private fun handleShortcut(
         keyCodeMatches(keyCode, Key.Minus, AwtKeyEvent.VK_MINUS) -> {
             PlayerState.volume = (PlayerState.volume - 0.1f).coerceIn(0f, 1f)
             PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) -> {
+            PlayerState.volume = (PlayerState.volume + 0.1f).coerceIn(0f, 1f)
+            PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN) -> {
+            PlayerState.volume = (PlayerState.volume - 0.1f).coerceIn(0f, 1f)
+            PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.J, AwtKeyEvent.VK_J) -> {
+            PlayerState.seekRelative(-10_000)
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K) -> {
+            PlayerState.seekRelative(10_000)
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.N, AwtKeyEvent.VK_N) -> {
+            PlayerState.skipNext()
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.P, AwtKeyEvent.VK_P) -> {
+            PlayerState.skipPrevious()
             true
         }
 

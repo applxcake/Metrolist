@@ -1142,6 +1142,14 @@ object PlayerState {
         if (isPlaying) player.pause() else player.resume()
     }
 
+    fun seekRelative(deltaMs: Long) {
+        if (isListenTogetherGuest()) return
+
+        val newPos = (player.currentPosition.value + deltaMs)
+            .coerceIn(0, player.duration.value)
+        player.seekTo(newPos)
+    }
+
     fun seekTo(fraction: Float) {
         // Guests in Listen Together cannot control playback (except during sync)
         if (isListenTogetherGuest()) return
