@@ -285,9 +285,11 @@ class GStreamerPlayer {
     }
 
     fun stop() {
-        playBin?.let {
-            it.state = State.NULL
-            it.dispose()
+        playBin?.let { bin ->
+            try {
+                bin.setState(State.NULL)
+            } catch (_: Exception) {}
+            bin.dispose()
         }
         playBin = null
         _isPlaying.value = false

@@ -177,7 +177,7 @@ fun MetrolistVolumeSlider(
 
 private val imageMemoryCache = object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>): Boolean {
-        return size > 20
+        return size > 10
     }
 }
 
@@ -188,7 +188,7 @@ private data class ArtworkThemeData(
 
 private val artworkThemeCache = object : LinkedHashMap<String, ArtworkThemeData>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArtworkThemeData>): Boolean {
-        return size > 30
+        return size > 15
     }
 }
 
@@ -263,19 +263,20 @@ fun AsyncImage(
                     } else throw e
                 }
 
-                val skiaImage = SkiaImage.makeFromEncoded(bytes)
-                if (needsBitmap) {
-                    val loaded = skiaImage.toComposeImageBitmap()
-                    bitmap = loaded
-                    imageMemoryCache[url] = loaded
-                }
-                if (needsTheme) {
-                    val sampledColor = ThemeColorExtractor().extractSeedColor(skiaImage)
-                    val bright = ThemeColorExtractor().isArtworkBright(skiaImage)
-                    artworkThemeCache[url] = ArtworkThemeData(sampledColor, bright)
-                    withContext(Dispatchers.Main) {
-                        UiState.seedColor = sampledColor
-                        Settings.shared.applyAutoNightMode(bright, sampledColor.red, sampledColor.green, sampledColor.blue)
+                SkiaImage.makeFromEncoded(bytes).use { skiaImage ->
+                    if (needsBitmap) {
+                        val loaded = skiaImage.toComposeImageBitmap()
+                        bitmap = loaded
+                        imageMemoryCache[url] = loaded
+                    }
+                    if (needsTheme) {
+                        val sampledColor = ThemeColorExtractor().extractSeedColor(skiaImage)
+                        val bright = ThemeColorExtractor().isArtworkBright(skiaImage)
+                        artworkThemeCache[url] = ArtworkThemeData(sampledColor, bright)
+                        withContext(Dispatchers.Main) {
+                            UiState.seedColor = sampledColor
+                            Settings.shared.applyAutoNightMode(bright, sampledColor.red, sampledColor.green, sampledColor.blue)
+                        }
                     }
                 }
             } catch (e: Exception) {

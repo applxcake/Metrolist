@@ -11,7 +11,7 @@ object DesktopImageLoader {
 
     fun create(context: PlatformContext): ImageLoader {
         val maxMemory = Runtime.getRuntime().maxMemory()
-        val cacheSize = (maxMemory * 0.25).toLong()
+        val cacheSize = (maxMemory * 0.15).toLong()
 
         val loader = ImageLoader
             .Builder(context)

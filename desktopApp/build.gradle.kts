@@ -312,6 +312,8 @@ val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
 
 tasks.withType<JavaExec>().configureEach {
     workingDir = rootProject.projectDir
+    // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
+    environment("MALLOC_ARENA_MAX", "4")
     if (platform == "linux") {
         environment("LC_NUMERIC", "C")
         environment("GDK_BACKEND", "wayland")
@@ -344,6 +346,8 @@ compose.desktop {
         mainClass = "com.metrolist.desktop.MainKt"
         jvmArgs += listOf(
             "--enable-native-access=ALL-UNNAMED",
+            "-XX:NativeMemoryTracking=summary",
+            "-XX:MaxDirectMemorySize=256m",
             "-Xmx1g",
         )
 
@@ -381,6 +385,8 @@ compose.desktop {
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
+                    "-XX:NativeMemoryTracking=summary",
+                    "-XX:MaxDirectMemorySize=256m",
                     "-Xmx1g",
                 )
 
@@ -477,6 +483,7 @@ export GST_PLUGIN_PATH="${'$'}APPDIR/resources/gstreamer/plugins"
 export GIO_EXTRA_MODULES="${'$'}APPDIR/resources/gstreamer/gio-modules"
 export LD_LIBRARY_PATH="${'$'}APPDIR/resources/gstreamer/lib${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
 export GST_REGISTRY_FORK=no
+export MALLOC_ARENA_MAX=4
 exec "${'$'}APPDIR/bin/Metrolist" "$@"
 """.trimIndent(),
         )

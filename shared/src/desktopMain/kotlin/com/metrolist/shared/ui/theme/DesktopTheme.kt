@@ -42,133 +42,129 @@ actual fun rememberDynamicColorScheme(seedColor: Color, isDark: Boolean): ColorS
 }
 
 actual class ThemeColorExtractor {
-    actual fun extractSeedColor(image: Any): Color {
-        val skiaImage = when (image) {
-            is Image -> image
-            is Bitmap -> bitmapToImage(image)
-            else -> throw IllegalArgumentException("Unsupported image type: ${image::class.simpleName}")
+    actual fun extractSeedColor(image: Any): Color = withImage(image) { skiaImage ->
+        Bitmap().use { bitmap ->
+            val imageInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
+            bitmap.allocPixels(imageInfo)
+            Canvas(bitmap).use { it.drawImage(skiaImage, 0f, 0f) }
+
+            val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return@withImage DefaultThemeColor
+
+            val colorsToPopulation = mutableMapOf<Int, Int>()
+            val step = (skiaImage.width * skiaImage.height / 2000).coerceAtLeast(1)
+            for (i in 0 until (skiaImage.width * skiaImage.height) step step) {
+                val offset = i * 4
+                if (offset + 3 >= pixels.size) break
+                val r = pixels[offset].toInt() and 0xFF
+                val g = pixels[offset + 1].toInt() and 0xFF
+                val b = pixels[offset + 2].toInt() and 0xFF
+                val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+                val hsv = Color(argb).toHsv()
+                if (hsv[2] !in 0.1f..0.9f || hsv[1] < 0.05f) continue
+
+                colorsToPopulation[argb] = colorsToPopulation.getOrDefault(argb, 0) + 1
+            }
+
+            val bestColorArgb =
+                colorsToPopulation
+                    .maxByOrNull { entry ->
+                        val hsv = Color(entry.key).toHsv()
+                        val score = entry.value.toFloat() * (hsv[1] + 0.1f)
+                        score
+                    }?.key ?: DefaultThemeColor.toArgb()
+
+            Color(bestColorArgb)
         }
-
-        val bitmap = Bitmap()
-        val imageInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
-        bitmap.allocPixels(imageInfo)
-        val canvas = Canvas(bitmap)
-        canvas.drawImage(skiaImage, 0f, 0f)
-
-        val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return DefaultThemeColor
-
-        val colorsToPopulation = mutableMapOf<Int, Int>()
-        val step = (skiaImage.width * skiaImage.height / 2000).coerceAtLeast(1)
-        for (i in 0 until (skiaImage.width * skiaImage.height) step step) {
-            val offset = i * 4
-            if (offset + 3 >= pixels.size) break
-            val r = pixels[offset].toInt() and 0xFF
-            val g = pixels[offset + 1].toInt() and 0xFF
-            val b = pixels[offset + 2].toInt() and 0xFF
-            val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-
-            val hsv = Color(argb).toHsv()
-            if (hsv[2] !in 0.1f..0.9f || hsv[1] < 0.05f) continue
-
-            colorsToPopulation[argb] = colorsToPopulation.getOrDefault(argb, 0) + 1
-        }
-
-        val bestColorArgb =
-            colorsToPopulation
-                .maxByOrNull { entry ->
-                    val hsv = Color(entry.key).toHsv()
-                    val score = entry.value.toFloat() * (hsv[1] + 0.1f)
-                    score
-                }?.key ?: DefaultThemeColor.toArgb()
-
-        return Color(bestColorArgb)
     }
 
-    actual fun extractGradientColors(image: Any, fallback: Color): List<Color> {
-        val skiaImage = when (image) {
-            is Image -> image
-            is Bitmap -> bitmapToImage(image)
-            else -> throw IllegalArgumentException("Unsupported image type: ${image::class.simpleName}")
-        }
+    actual fun extractGradientColors(image: Any, fallback: Color): List<Color> = withImage(image) { skiaImage ->
+        Bitmap().use { bitmap ->
+            val imageInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
+            bitmap.allocPixels(imageInfo)
+            Canvas(bitmap).use { it.drawImage(skiaImage, 0f, 0f) }
 
-        val bitmap = Bitmap()
-        val imageInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
-        bitmap.allocPixels(imageInfo)
-        val canvas = Canvas(bitmap)
-        canvas.drawImage(skiaImage, 0f, 0f)
+            val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return@withImage getGradientColors(fallback)
 
-        val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return getGradientColors(fallback)
+            val colorCounts = mutableMapOf<Int, Int>()
+            val step = (skiaImage.width * skiaImage.height / 1000).coerceAtLeast(1)
 
-        val colorCounts = mutableMapOf<Int, Int>()
-        val step = (skiaImage.width * skiaImage.height / 1000).coerceAtLeast(1)
+            for (i in 0 until (skiaImage.width * skiaImage.height) step step) {
+                val offset = i * 4
+                if (offset + 3 >= pixels.size) break
+                val r = pixels[offset].toInt() and 0xFF
+                val g = pixels[offset + 1].toInt() and 0xFF
+                val b = pixels[offset + 2].toInt() and 0xFF
+                val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
-        for (i in 0 until (skiaImage.width * skiaImage.height) step step) {
-            val offset = i * 4
-            if (offset + 3 >= pixels.size) break
-            val r = pixels[offset].toInt() and 0xFF
-            val g = pixels[offset + 1].toInt() and 0xFF
-            val b = pixels[offset + 2].toInt() and 0xFF
-            val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                val hsv = Color(argb).toHsv()
+                if (hsv[2] !in 0.1f..0.9f || hsv[1] < 0.05f) continue
 
-            val hsv = Color(argb).toHsv()
-            if (hsv[2] !in 0.1f..0.9f || hsv[1] < 0.05f) continue
-
-            colorCounts[argb] = colorCounts.getOrDefault(argb, 0) + 1
-        }
-
-        val topColors =
-            colorCounts.entries
-                .sortedByDescending { it.value * (Color(it.key).toHsv()[1] + 0.1f) }
-                .take(3)
-                .map { Color(it.key) }
-
-        return when (topColors.size) {
-            0 -> getGradientColors(fallback)
-            1 -> getGradientColors(topColors[0])
-            2 -> {
-                val c1 = topColors[0]
-                val c2 = topColors[1]
-                val hsv1 = c1.toHsv()
-                val c3 = Color.hsv((hsv1[0] + 30f) % 360f, hsv1[1].coerceIn(0.3f, 0.5f), 0.1f)
-                listOf(c1, c2, c3, Color.Black)
+                colorCounts[argb] = colorCounts.getOrDefault(argb, 0) + 1
             }
-            else -> {
-                val c1 = topColors[0]
-                val c2 = topColors[1]
-                val c3 = topColors[2]
-                listOf(c1, c2, c3, Color.Black)
+
+            val topColors =
+                colorCounts.entries
+                    .sortedByDescending { it.value * (Color(it.key).toHsv()[1] + 0.1f) }
+                    .take(3)
+                    .map { Color(it.key) }
+
+            when (topColors.size) {
+                0 -> getGradientColors(fallback)
+                1 -> getGradientColors(topColors[0])
+                2 -> {
+                    val c1 = topColors[0]
+                    val c2 = topColors[1]
+                    val hsv1 = c1.toHsv()
+                    val c3 = Color.hsv((hsv1[0] + 30f) % 360f, hsv1[1].coerceIn(0.3f, 0.5f), 0.1f)
+                    listOf(c1, c2, c3, Color.Black)
+                }
+                else -> {
+                    val c1 = topColors[0]
+                    val c2 = topColors[1]
+                    val c3 = topColors[2]
+                    listOf(c1, c2, c3, Color.Black)
+                }
             }
         }
     }
 
-    actual fun isArtworkBright(image: Any): Boolean {
-        val skiaImage = when (image) {
-            is Image -> image
+    actual fun isArtworkBright(image: Any): Boolean = withImage(image) { skiaImage ->
+        Bitmap().use { bitmap ->
+            val imageInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
+            bitmap.allocPixels(imageInfo)
+            Canvas(bitmap).use { it.drawImage(skiaImage, 0f, 0f) }
+            val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return@withImage false
+            val step = (skiaImage.width * skiaImage.height / 1000).coerceAtLeast(1)
+            var total = 0.0
+            var count = 0
+            for (i in 0 until (skiaImage.width * skiaImage.height) step step) {
+                val off = i * 4
+                if (off + 2 >= pixels.size) break
+                val r = (pixels[off].toInt() and 0xFF) / 255f
+                val g = (pixels[off + 1].toInt() and 0xFF) / 255f
+                val b = (pixels[off + 2].toInt() and 0xFF) / 255f
+                total += 0.299 * r + 0.587 * g + 0.114 * b
+                count++
+            }
+            count > 0 && (total / count) > 0.4
+        }
+    }
+
+    private fun <T> withImage(image: Any, block: (Image) -> T): T {
+        val ownedImage = when (image) {
+            is Image -> null
             is Bitmap -> bitmapToImage(image)
             else -> throw IllegalArgumentException("Unsupported image type: ${image::class.simpleName}")
         }
-
-        val bitmap = Bitmap()
-        val imageInfo = ImageInfo(skiaImage.width, skiaImage.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
-        bitmap.allocPixels(imageInfo)
-        Canvas(bitmap).drawImage(skiaImage, 0f, 0f)
-        val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return false
-        val step = (skiaImage.width * skiaImage.height / 1000).coerceAtLeast(1)
-        var total = 0.0
-        var count = 0
-        for (i in 0 until (skiaImage.width * skiaImage.height) step step) {
-            val off = i * 4
-            if (off + 2 >= pixels.size) break
-            val r = (pixels[off].toInt() and 0xFF) / 255f
-            val g = (pixels[off + 1].toInt() and 0xFF) / 255f
-            val b = (pixels[off + 2].toInt() and 0xFF) / 255f
-            total += 0.299 * r + 0.587 * g + 0.114 * b
-            count++
+        val skiaImage = ownedImage ?: (image as Image)
+        try {
+            return block(skiaImage)
+        } finally {
+            ownedImage?.close()
         }
-        return count > 0 && (total / count) > 0.4
     }
 
-    // Helper function to convert Bitmap to Image
     private fun bitmapToImage(bitmap: Bitmap): Image {
         val imageInfo = ImageInfo(bitmap.width, bitmap.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
         val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: throw IllegalStateException("Cannot read bitmap pixels")
