@@ -21,6 +21,7 @@ coroutinesGuava = "1.11.0"
 activity = "1.13.0"
 datastore = "1.2.1"
 composeReorderable = "3.1.0"
+filekit = "0.14.1"
 
 secretService = "3.0.0-alpha"
 shimmer = "1.5.0-beta02"
@@ -55,6 +56,7 @@ composenativetray = { module = "io.github.kdroidfilter:composenativetray", versi
 discord-rpc = { module = "dev.firstdark.discordrpc:discord-rpc", version.ref = "discordRpc" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
+filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekit" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 jsystemthemedetector = { module = "org.openani.jsystemthemedetector:jSystemThemeDetector", version.ref = "jsystemthemedetector" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
@@ -94,6 +96,7 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version = "2.7.0" }
 ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }

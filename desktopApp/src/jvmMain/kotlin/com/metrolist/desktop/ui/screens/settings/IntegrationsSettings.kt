@@ -93,10 +93,10 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
         item { Spacer(Modifier.height(16.dp)) }
 
         item {
-            SettingsGroup(title = "Last.fm Scrobbling", colorScheme = colorScheme) {
+            SettingsGroup(title = "Scrobbling", colorScheme = colorScheme) {
                 SettingsNavigationWithIcon(
-                    title = "Last.fm settings",
-                    subtitle = if (Settings.shared.lastFmUsername.isNotBlank()) "Signed in as ${Settings.shared.lastFmUsername}" else "Not connected",
+                    title = "Last.fm & ListenBrainz",
+                    subtitle = "Configure scrobbling accounts and Now Playing updates",
                     icon = MetrolistIcons.Outlined.MusicNote,
                     colorScheme = colorScheme,
                     onClick = { UiState.showLastFmSettings = true },

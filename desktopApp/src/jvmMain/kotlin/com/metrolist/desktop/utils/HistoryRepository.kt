@@ -695,6 +695,14 @@ object HistoryRepository {
         }
     }
 
+    @Synchronized fun clearQueuedScrobbles() {
+        try {
+            connection.createStatement().use { it.executeUpdate("DELETE FROM scrobble_queue") }
+        } catch (e: SQLException) {
+            throw IllegalStateException("Failed to clear queued scrobbles", e)
+        }
+    }
+
     @Synchronized
     fun close() {
         if (connectionDelegate.isInitialized() && !connection.isClosed) connection.close()

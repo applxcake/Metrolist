@@ -159,6 +159,9 @@ sealed class Screen(
     data object LastFm : Screen()
 
     @Serializable
+    data object ListenBrainz : Screen()
+
+    @Serializable
     data object ListenTogether : Screen()
 
     @Serializable

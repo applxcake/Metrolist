@@ -26,8 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.metrolist.android.R
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.ScrobbleProvider
+import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +42,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var isLoggedIn by remember { mutableStateOf(Settings.shared.lastFmSession.isNotBlank()) }
+    val isLoggedIn = Settings.shared.lastFmSession.isNotBlank()
     var showLoginSheet by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf<String?>(null) }
@@ -47,22 +51,23 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
     var scrobbleDelayPercent by remember { mutableStateOf(Settings.shared.lastFmDelayPercent) }
     var scrobbleMinDuration by remember { mutableStateOf(Settings.shared.lastFmMinDuration) }
     var scrobbleMaxDelay by remember { mutableStateOf(Settings.shared.lastFmMaxDelay) }
-
+    val loginRequiredError = stringResource(R.string.scrobble_login_required_error)
+    val loginFailed = stringResource(R.string.scrobble_login_failed)
     SettingsSubScreen(
-        title = "Last.fm",
+        title = stringResource(R.string.lastfm_title),
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = "Account",
+            title = stringResource(R.string.scrobble_account),
             items = listOf(
                 SettingsSubScreenItem(
-                    title = if (isLoggedIn) "Signed in as ${Settings.shared.lastFmUsername}" else "Not connected",
-                    description = if (isLoggedIn) "Tap to disconnect" else "Connect your Last.fm account",
+                    title = if (isLoggedIn) stringResource(R.string.scrobble_signed_in_as, Settings.shared.lastFmUsername) else stringResource(R.string.scrobble_not_connected),
+                    description = if (isLoggedIn) stringResource(R.string.scrobble_tap_to_disconnect) else stringResource(R.string.lastfm_connect_account),
                     onClick = {
                         if (isLoggedIn) {
-                            Settings.shared.lastFmSession = ""
-                            Settings.shared.lastFmUsername = ""
-                            isLoggedIn = false
+                            scope.launch {
+                                ScrobbleSessions.disconnect(ScrobbleProvider.LAST_FM)
+                            }
                         } else {
                             showLoginSheet = true
                         }
@@ -74,11 +79,11 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
         Spacer(Modifier.height(16.dp))
 
         SettingsSubScreenGroup(
-            title = "Scrobbling",
+            title = stringResource(R.string.scrobble_section),
             items = listOf(
                 SwitchSettingsItem(
-                    title = "Enable scrobbling",
-                    description = "Scrobble played tracks to your Last.fm account",
+                    title = stringResource(R.string.scrobble_enable),
+                    description = stringResource(R.string.lastfm_enable_description),
                     checked = scrobblingEnabled,
                     onCheckedChange = {
                         scrobblingEnabled = it
@@ -87,8 +92,8 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                     enabled = isLoggedIn,
                 ),
                 SwitchSettingsItem(
-                    title = "Now Playing updates",
-                    description = "Show currently playing track on Last.fm",
+                    title = stringResource(R.string.scrobble_now_playing),
+                    description = stringResource(R.string.lastfm_now_playing_description),
                     checked = useNowPlaying,
                     onCheckedChange = {
                         useNowPlaying = it
@@ -102,11 +107,11 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
         Spacer(Modifier.height(16.dp))
 
         SettingsSubScreenGroup(
-            title = "Sensitivity",
+            title = stringResource(R.string.scrobble_sensitivity),
             items = listOf(
                 IntegerChooserSettingsItem(
-                    title = "Scrobble delay",
-                    description = "Percentage of song length to wait before scrobbling",
+                    title = stringResource(R.string.scrobble_delay),
+                    description = stringResource(R.string.scrobble_delay_description),
                     value = (scrobbleDelayPercent * 100).toInt(),
                     valueRange = 10f..100f,
                     steps = 89,
@@ -118,8 +123,8 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 IntegerChooserSettingsItem(
-                    title = "Min song duration",
-                    description = "Minimum track length in seconds to scrobble",
+                    title = stringResource(R.string.scrobble_min_duration),
+                    description = stringResource(R.string.scrobble_min_duration_description),
                     value = scrobbleMinDuration,
                     valueRange = 10f..600f,
                     steps = 589,
@@ -131,8 +136,8 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 IntegerChooserSettingsItem(
-                    title = "Max delay",
-                    description = "Maximum seconds before forced scrobble",
+                    title = stringResource(R.string.scrobble_max_delay),
+                    description = stringResource(R.string.scrobble_max_delay_description),
                     value = scrobbleMaxDelay,
                     valueRange = 30f..600f,
                     steps = 569,
@@ -145,6 +150,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                 ),
             ),
         )
+
     }
 
     if (showLoginSheet) {
@@ -166,13 +172,13 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    "Connect Last.fm",
+                    stringResource(R.string.lastfm_connect_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Enter your Last.fm credentials to enable scrobbling",
+                    stringResource(R.string.lastfm_connect_description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -181,7 +187,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username") },
+                    label = { Text(stringResource(R.string.username)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -189,7 +195,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(stringResource(R.string.password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
@@ -210,7 +216,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                 Button(
                     onClick = {
                         if (username.isBlank() || password.isBlank()) {
-                            loginError = "Please enter both username and password"
+                            loginError = loginRequiredError
                             return@Button
                         }
                         isLoading = true
@@ -225,14 +231,11 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                             }
                             result.onSuccess { response ->
                                 response.session?.let { session ->
-                                    Settings.shared.lastFmUsername = session.name
-                                    Settings.shared.lastFmSession = session.key
-                                    LastFM.sessionKey = session.key
-                                    isLoggedIn = true
+                                    ScrobbleSessions.connectLastFm(session.name, session.key)
                                     showLoginSheet = false
                                 }
                             }.onFailure { e ->
-                                loginError = e.message ?: "Login failed"
+                                loginError = e.message ?: loginFailed
                             }
                             isLoading = false
                         }
@@ -240,10 +243,11 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                     enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(if (isLoading) "Connecting..." else "Connect")
+                    Text(if (isLoading) stringResource(R.string.scrobble_connecting) else stringResource(R.string.connect))
                 }
                 Spacer(Modifier.height(24.dp))
             }
         }
     }
+
 }

@@ -36,6 +36,7 @@ import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 fun IntegrationsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToLastFM: () -> Unit,
+    onNavigateToListenBrainz: () -> Unit,
     onNavigateToDiscord: () -> Unit,
     onNavigateToListenTogether: () -> Unit,
 ) {
@@ -102,6 +103,14 @@ fun IntegrationsScreen(
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
                                 onClick = onNavigateToLastFM,
+                            ),
+                            Material3SettingsItem(
+                                MetrolistIcons.Outlined.MusicNote,
+                                title = { Text(stringResource(R.string.listenbrainz_integration_title)) },
+                                description = { Text(stringResource(R.string.listenbrainz_integration_description)) },
+                                iconContainerColor = tone("purple").second,
+                                iconTint = tone("purple").first,
+                                onClick = onNavigateToListenBrainz,
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.PeopleOutline,

@@ -68,6 +68,7 @@ kotlin {
         getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
+                implementation(libs.ktor.client.mock)
             }
         }
         getByName("androidMain") {

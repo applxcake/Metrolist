@@ -79,6 +79,7 @@ kotlin {
 
                 implementation(libs.compose.reorderable)
                 implementation(libs.sqlite.jdbc)
+                implementation(libs.datastore)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.discord.rpc)
@@ -95,6 +96,7 @@ kotlin {
                 implementation(libs.ktor.serialization.json)
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.filekit.dialogs)
                 implementation(libs.koin.core)
                 implementation(libs.koin.compose)
 

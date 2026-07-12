@@ -236,6 +236,7 @@ class MusicService :
         val lastFmStart = SystemClock.elapsedRealtime()
         LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)
         LastFM.sessionKey = Settings.shared.lastFmSession.ifBlank { null }
+        com.metrolist.shared.utils.ScrobbleSessions.restorePersistedAccounts()
         Timber.tag(TAG).d("onCreate LastFM init complete elapsed=%dms", SystemClock.elapsedRealtime() - lastFmStart)
 
         val scrobbleStart = SystemClock.elapsedRealtime()
@@ -1981,6 +1982,9 @@ class MusicService :
                     mediaItem: MediaItem?,
                     reason: Int,
                 ) {
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                        player.currentSong.value?.let(scrobbleManager::onPlaybackInstanceStart)
+                    }
                     triggerQueuePrefetch(reason = "mediaTransition:$reason")
                 }
 

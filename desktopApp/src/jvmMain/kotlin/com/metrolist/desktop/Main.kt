@@ -362,6 +362,7 @@ private fun shutdownApp(
 }
 
 fun main() {
+    com.metrolist.desktop.backup.DesktopBackupRestoreManager.applyPendingRestore(Settings.shared)
     // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
     val isLinux = OsUtil.isLinux
@@ -409,7 +410,8 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey = settings.lastFmSession
+    LastFM.sessionKey = settings.lastFmSession.ifBlank { null }
+    com.metrolist.shared.utils.ScrobbleSessions.restorePersistedAccounts()
 
     AuthState.callbacks = object : AuthCallbacks {
         override fun onSignInRequested(show: Boolean) {

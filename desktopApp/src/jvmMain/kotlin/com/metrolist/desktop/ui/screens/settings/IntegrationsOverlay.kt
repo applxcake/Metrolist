@@ -73,11 +73,15 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.DiscordRpcState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.listenbrainz.ListenBrainz
+import com.metrolist.shared.utils.ScrobbleProvider
+import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private enum class IntegrationSection(
@@ -88,8 +92,8 @@ private enum class IntegrationSection(
 ) {
     DISCORD("Discord", "Rich presence and status", MetrolistIcons.Outlined.Forum, { cs -> DiscordSettingsScreen(cs) }),
     LASTFM("Last.fm", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs -> LastFmSettingsScreen(cs) }),
+    LISTEN_BRAINZ("ListenBrainz", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs -> ListenBrainzSettingsScreen(cs) }),
     LISTEN_TOGETHER("Listen together", "Rooms, servers, and sync", MetrolistIcons.Outlined.Group, { cs -> ListenTogetherSettingsScreen(cs) }),
-    UPDATES("Updates", "App update settings", MetrolistIcons.Outlined.Update, { cs -> UpdatesSettingsScreen(cs) }),
 }
 
 @Composable
@@ -496,8 +500,8 @@ private fun DiscordButtonConfig(
 fun LastFmSettingsScreen(colorScheme: ColorScheme) {
     val scope = rememberCoroutineScope()
     var showLoginDialog by remember { mutableStateOf(false) }
-    var lastfmUsername by remember { mutableStateOf(Settings.shared.lastFmUsername) }
-    var lastfmSession by remember { mutableStateOf(Settings.shared.lastFmSession) }
+    val lastfmUsername = Settings.shared.lastFmUsername
+    val lastfmSession = Settings.shared.lastFmSession
     val isLoggedIn = lastfmSession.isNotEmpty()
 
     Column(
@@ -505,13 +509,13 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            "Last.fm Scrobbling",
+            "Last.fm",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
 
         Text(
-            "Connect your account, tune scrobble timing, and keep Last.fm status in sync.",
+            "Connect Last.fm and tune scrobble behavior.",
             style = MaterialTheme.typography.bodyMedium,
             color = colorScheme.onSurfaceVariant,
         )
@@ -537,11 +541,10 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
 
                 if (isLoggedIn) {
                     OutlinedButton(onClick = {
-                        lastfmSession = ""
-                        lastfmUsername = ""
-                        Settings.shared.lastFmSession = ""
-                        Settings.shared.lastFmUsername = ""
-                        LastFM.sessionKey = null
+                        scope.launch {
+                            ScrobbleSessions.disconnect(ScrobbleProvider.LAST_FM)
+                            withContext(Dispatchers.IO) { com.metrolist.desktop.utils.HistoryRepository.clearQueuedScrobbles() }
+                        }
                     }) {
                         Text("Logout")
                     }
@@ -643,6 +646,7 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                 }
             }
         }
+
     }
 
     if (showLoginDialog) {
@@ -693,33 +697,16 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                     onClick = {
                         isLoggingIn = true
                         errorMsg = null
-                        scope.launch(Dispatchers.IO) {
-                            LastFM
-                                .getMobileSession(GlobalInnerTube.client, username, password)
-                                .onSuccess { resp ->
-                                    val session = resp.session
-                                    if (session != null) {
-                                        lastfmSession = session.key
-                                        lastfmUsername = session.name
-                                        Settings.shared.lastFmSession = lastfmSession
-                                        Settings.shared.lastFmUsername = lastfmUsername
-                                        LastFM.sessionKey = lastfmSession
-                                        scope.launch(Dispatchers.Main) {
-                                            showLoginDialog = false
-                                            isLoggingIn = false
-                                        }
-                                    } else {
-                                        scope.launch(Dispatchers.Main) {
-                                            errorMsg = "Invalid session response"
-                                            isLoggingIn = false
-                                        }
-                                    }
-                                }.onFailure { e ->
-                                    scope.launch(Dispatchers.Main) {
-                                        errorMsg = e.message ?: "Login failed"
-                                        isLoggingIn = false
-                                    }
-                                }
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                LastFM.getMobileSession(GlobalInnerTube.client, username, password)
+                            }
+                            result.onSuccess { resp ->
+                                val session = resp.session ?: return@onSuccess
+                                ScrobbleSessions.connectLastFm(session.name, session.key)
+                                showLoginDialog = false
+                            }.onFailure { e -> errorMsg = e.message ?: "Login failed" }
+                            isLoggingIn = false
                         }
                     },
                 ) {
@@ -731,6 +718,127 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                     Text("Cancel")
                 }
             },
+        )
+    }
+
+}
+
+@Composable
+fun ListenBrainzSettingsScreen(colorScheme: ColorScheme) {
+    val scope = rememberCoroutineScope()
+    var showListenBrainzDialog by remember { mutableStateOf(false) }
+    val listenBrainzToken = Settings.shared.listenBrainzToken
+    val listenBrainzUsername = Settings.shared.listenBrainzUsername
+    var listenBrainzEnabled by remember { mutableStateOf(Settings.shared.listenBrainzEnabled) }
+    var listenBrainzNowPlaying by remember { mutableStateOf(Settings.shared.listenBrainzUseNowPlaying) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            "ListenBrainz",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+        )
+
+        Text(
+            "Connect ListenBrainz and tune scrobble behavior.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colorScheme.onSurfaceVariant,
+        )
+
+        SettingsGroup(title = "Account", colorScheme = colorScheme) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (listenBrainzToken.isNotBlank()) "Connected as $listenBrainzUsername" else "Not connected",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text("Submit listens using your ListenBrainz token", color = colorScheme.onSurfaceVariant)
+                }
+                if (listenBrainzToken.isNotBlank()) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            ScrobbleSessions.disconnect(ScrobbleProvider.LISTEN_BRAINZ)
+                        }
+                    }) { Text("Logout") }
+                } else {
+                    Button(onClick = { showListenBrainzDialog = true }) { Text("Connect") }
+                }
+            }
+        }
+
+        if (listenBrainzToken.isNotBlank()) {
+            SettingsGroup(title = "Scrobbling", colorScheme = colorScheme) {
+                SettingsToggle(
+                    title = "Enable Scrobbling",
+                    subtitle = "Submit played tracks to ListenBrainz",
+                    checked = listenBrainzEnabled,
+                    onCheckedChange = {
+                        listenBrainzEnabled = it
+                        Settings.shared.listenBrainzEnabled = it
+                    },
+                    colorScheme = colorScheme,
+                )
+                SettingsToggle(
+                    title = "Send Now Playing",
+                    subtitle = "Update your ListenBrainz status while listening",
+                    checked = listenBrainzNowPlaying,
+                    onCheckedChange = {
+                        listenBrainzNowPlaying = it
+                        Settings.shared.listenBrainzUseNowPlaying = it
+                    },
+                    colorScheme = colorScheme,
+                )
+            }
+        }
+    }
+
+    if (showListenBrainzDialog) {
+        var token by remember { mutableStateOf("") }
+        var isConnecting by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { if (!isConnecting) showListenBrainzDialog = false },
+            title = { Text("Connect ListenBrainz") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = token,
+                        onValueChange = { token = it },
+                        label = { Text("User token") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                    )
+                    error?.let { Text(it, color = colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = token.isNotBlank() && !isConnecting,
+                    onClick = {
+                        isConnecting = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                ListenBrainz.validateToken(GlobalInnerTube.client, token.trim())
+                            }
+                            result.onSuccess { user ->
+                                ScrobbleSessions.connectListenBrainz(user.username, token.trim())
+                                listenBrainzEnabled = true
+                                showListenBrainzDialog = false
+                            }.onFailure { failure -> error = failure.message ?: "Connection failed" }
+                            isConnecting = false
+                        }
+                    },
+                ) { Text("Connect") }
+            },
+            dismissButton = { TextButton(onClick = { showListenBrainzDialog = false }) { Text("Cancel") } },
         )
     }
 }

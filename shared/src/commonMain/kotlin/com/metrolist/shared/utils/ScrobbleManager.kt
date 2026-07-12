@@ -5,48 +5,76 @@
 
 package com.metrolist.shared.utils
 
+import com.metrolist.shared.api.ScrobbleApiException
+import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.listenbrainz.ListenBrainz
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
-class ScrobbleManager(
+class ScrobbleManager internal constructor(
     private val scope: CoroutineScope,
+    private val clock: () -> Long,
+    startRetryLoop: Boolean,
 ) {
+    constructor(scope: CoroutineScope) : this(scope, ::getCurrentTimeMillis, true)
     var minSongDuration: Int by Settings.shared::lastFmMinDuration
     var scrobbleDelayPercent: Float by Settings.shared::lastFmDelayPercent
     var scrobbleDelaySeconds: Int by Settings.shared::lastFmMaxDelay
     private var scrobbleJob: Job? = null
-    private var totalPlayedMs: Long = 0L
-    private var lastUpdateMs: Long = 0L
+    private var totalPlayedMs = 0L
+    private var lastUpdateMs = 0L
     private var currentSong: SongItem? = null
     private var isScrobbled = false
-    private var songStartedAtTimestamp: Long = 0L
-    
-    var useNowPlaying = true
+    private var isScrobblePending = false
+    private var songGeneration = 0L
+    private var songStartedAtTimestamp = 0L
+
+    init {
+        if (startRetryLoop) {
+            scope.launch(Dispatchers.IO) {
+                delay(5_000)
+                while (isActive) {
+                    try {
+                        retryPendingScrobbles()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                    }
+                    delay(RETRY_SWEEP_MS)
+                }
+            }
+        }
+    }
 
     fun onSongStart(song: SongItem?) {
-        if (song == null) return
-        if (currentSong?.id == song.id) return
-        
+        if (song == null || currentSong?.id == song.id) return
+        startPlaybackInstance(song)
+    }
+
+    fun onPlaybackInstanceStart(song: SongItem) {
+        startPlaybackInstance(song)
+    }
+
+    private fun startPlaybackInstance(song: SongItem) {
         onSongStop()
-        
         currentSong = song
+        songGeneration++
         totalPlayedMs = 0L
-        lastUpdateMs = getCurrentTimeMillis()
+        lastUpdateMs = clock()
         isScrobbled = false
-        songStartedAtTimestamp = getCurrentTimeMillis() / 1000
-        
-        if (useNowPlaying && Settings.shared.lastFmEnabled && LastFM.sessionKey != null) {
-            updateNowPlaying(song)
-        }
-        
+        isScrobblePending = false
+        songStartedAtTimestamp = clock() / 1000
+        updateNowPlaying(song)
         startTicker()
     }
 
@@ -55,18 +83,22 @@ class ScrobbleManager(
             onSongStart(song)
             return
         }
-        lastUpdateMs = getCurrentTimeMillis()
+        lastUpdateMs = clock()
         startTicker()
     }
 
     fun onSongPause() {
         updatePlayedTime()
+        lastUpdateMs = 0L
+        checkScrobble()
         scrobbleJob?.cancel()
+        scrobbleJob = null
     }
 
     fun onSongStop() {
         updatePlayedTime()
         checkScrobble()
+        songGeneration++
         scrobbleJob?.cancel()
         scrobbleJob = null
         currentSong = null
@@ -87,7 +119,7 @@ class ScrobbleManager(
 
     private fun updatePlayedTime() {
         if (lastUpdateMs == 0L) return
-        val now = getCurrentTimeMillis()
+        val now = clock()
         totalPlayedMs += (now - lastUpdateMs).coerceAtLeast(0L)
         lastUpdateMs = now
     }
@@ -95,75 +127,203 @@ class ScrobbleManager(
     private fun checkScrobble() {
         val song = currentSong ?: return
         if (isScrobbled) return
-        
         val duration = song.duration ?: 0L
         if (duration < minSongDuration) return
-
         val thresholdMs = min(
             (duration * 1000 * scrobbleDelayPercent).toLong(),
-            scrobbleDelaySeconds * 1000L
+            scrobbleDelaySeconds * 1000L,
         )
-
-        if (totalPlayedMs >= thresholdMs) {
-            scrobbleSong(song)
-        }
+        if (totalPlayedMs >= thresholdMs) scrobbleSong(song)
     }
 
     private fun scrobbleSong(song: SongItem) {
-        if (!Settings.shared.lastFmEnabled || LastFM.sessionKey == null || isScrobbled) return
-        isScrobbled = true
-        
+        val accounts = currentAccounts()
+        if (accounts.isEmpty() || isScrobbled || isScrobblePending) return
+        isScrobblePending = true
+        val generation = songGeneration
         val artist = song.artists.joinToString { it.name }
         val track = song.title
         val album = song.album?.name
-        // YouTube Music SongItem's AlbumTiny doesn't have an artists list.
-        // We use the first artist of the track as a proxy for album artist.
         val albumArtist = song.artists.firstOrNull()?.name
         val duration = song.duration
         val timestamp = songStartedAtTimestamp
+        val submissionId = "$timestamp:$generation:${clock()}"
 
         scope.launch(Dispatchers.IO) {
+            var shouldMarkScrobbled = false
             try {
-                LastFM.scrobble(
-                    httpClient = GlobalInnerTube.client,
-                    artist = artist,
-                    track = track,
-                    timestamp = timestamp,
-                    album = album,
-                    albumArtist = albumArtist,
-                    duration = duration,
-                )
-                println("[ScrobbleManager] Scrobbled: ${song.title}")
-            } catch (e: Exception) {
-                println("[ScrobbleManager] Failed to scrobble: ${e.message}. Queuing for retry.")
-                // In a real project, we'd have a common interface for persistence.
-                // For now, let's try to find if we can use a platform-specific injector or just a global callback.
-                onScrobbleFailed(track, artist, album, albumArtist, duration, timestamp)
+                accounts.forEach { account ->
+                    val result = submit(account, artist, track, timestamp, album, albumArtist, duration)
+                    handleFailure(account, result.exceptionOrNull(), submissionId, track, artist, album, albumArtist, duration, timestamp)
+                }
+                shouldMarkScrobbled = true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                shouldMarkScrobbled = true
+            } finally {
+                scope.launch {
+                    if (generation == songGeneration) {
+                        if (shouldMarkScrobbled) isScrobbled = true
+                        isScrobblePending = false
+                    }
+                }
             }
         }
     }
 
-    // Callback to be implemented by platforms to handle persistence
-    var onScrobbleFailed: (String, String, String?, String?, Long?, Long) -> Unit = { _, _, _, _, _, _ -> }
-
     private fun updateNowPlaying(song: SongItem) {
-        if (!Settings.shared.lastFmEnabled || LastFM.sessionKey == null) return
-        
-        scope.launch(Dispatchers.IO) {
-            try {
-                LastFM.updateNowPlaying(
-                    httpClient = GlobalInnerTube.client,
-                    artist = song.artists.joinToString { it.name },
-                    track = song.title,
-                    album = song.album?.name,
-                    albumArtist = song.artists.firstOrNull()?.name,
-                    duration = song.duration,
-                )
-                println("[ScrobbleManager] Updated Now Playing: ${song.title}")
-            } catch (e: Exception) {
-                println("[ScrobbleManager] Failed to update now playing: ${e.message}")
+        val artist = song.artists.joinToString { it.name }
+        currentAccounts(nowPlaying = true).forEach { account ->
+            scope.launch(Dispatchers.IO) {
+                val result = when (account.provider) {
+                    ScrobbleProvider.LAST_FM -> LastFM.updateNowPlaying(
+                        GlobalInnerTube.client,
+                        artist,
+                        song.title,
+                        song.album?.name,
+                        song.artists.firstOrNull()?.name,
+                        song.duration,
+                        account.credential,
+                    )
+                    ScrobbleProvider.LISTEN_BRAINZ -> ListenBrainz.updateNowPlaying(
+                        GlobalInnerTube.client,
+                        account.credential,
+                        artist,
+                        song.title,
+                        song.album?.name,
+                        song.duration,
+                    )
+                }
+                val failure = result.exceptionOrNull() as? ScrobbleApiException
+                if (failure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION) {
+                    ScrobbleSessions.disconnect(account.provider, account.credential)
+                }
             }
         }
+    }
+
+    private suspend fun submit(
+        account: ScrobbleAccount,
+        artist: String,
+        track: String,
+        timestamp: Long,
+        album: String?,
+        albumArtist: String?,
+        duration: Long?,
+    ): Result<Unit> =
+        when (account.provider) {
+            ScrobbleProvider.LAST_FM -> LastFM.scrobble(
+                GlobalInnerTube.client,
+                artist,
+                track,
+                timestamp,
+                album,
+                albumArtist,
+                duration,
+                account.credential,
+            )
+            ScrobbleProvider.LISTEN_BRAINZ -> ListenBrainz.scrobble(
+                GlobalInnerTube.client,
+                account.credential,
+                artist,
+                track,
+                timestamp,
+                album,
+                duration,
+            )
+        }
+
+    private suspend fun handleFailure(
+        account: ScrobbleAccount,
+        failure: Throwable?,
+        submissionId: String,
+        track: String,
+        artist: String,
+        album: String?,
+        albumArtist: String?,
+        duration: Long?,
+        timestamp: Long,
+    ) {
+        if (failure == null) return
+        val apiFailure = failure as? ScrobbleApiException
+        when (apiFailure?.disposition) {
+            ScrobbleFailureDisposition.AUTHENTICATION -> ScrobbleSessions.disconnect(account.provider, account.credential)
+            ScrobbleFailureDisposition.PERMANENT -> Unit
+            ScrobbleFailureDisposition.RETRY, null -> {
+                val pending = PendingScrobble(
+                    id = "${account.provider.name}:${account.account}:$submissionId",
+                    provider = account.provider,
+                    account = account.account,
+                    track = track,
+                    artist = artist,
+                    album = album,
+                    albumArtist = albumArtist,
+                    duration = duration,
+                    timestamp = timestamp,
+                    attemptCount = 1,
+                    nextAttemptAtMs = nextAttemptAt(1, apiFailure?.retryAfterMs, track.hashCode()),
+                )
+                ScrobbleSessions.enqueueIfCurrent(account, pending)
+            }
+        }
+    }
+
+    private suspend fun retryPendingScrobbles() {
+        val now = clock()
+        val blockedProviders = mutableSetOf<ScrobbleProvider>()
+        for (pending in PendingScrobbleStore.all()) {
+            if (pending.provider in blockedProviders || pending.nextAttemptAtMs > now) continue
+            val account = ScrobbleSessions.current(pending.provider) ?: continue
+            if (account.account != pending.account) continue
+            val result = submit(
+                account,
+                pending.artist,
+                pending.track,
+                pending.timestamp,
+                pending.album,
+                pending.albumArtist,
+                pending.duration,
+            )
+            val failure = result.exceptionOrNull()
+            val apiFailure = failure as? ScrobbleApiException
+            when {
+                failure == null -> {
+                    PendingScrobbleStore.remove(pending.id)
+                    delay(1_000)
+                }
+                apiFailure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION ->
+                    ScrobbleSessions.disconnect(account.provider, account.credential)
+                apiFailure?.disposition == ScrobbleFailureDisposition.PERMANENT ->
+                    PendingScrobbleStore.remove(pending.id)
+                else -> {
+                    val attempts = pending.attemptCount + 1
+                    PendingScrobbleStore.upsert(
+                        pending.copy(
+                            attemptCount = attempts,
+                            nextAttemptAtMs = nextAttemptAt(attempts, apiFailure?.retryAfterMs, pending.id.hashCode()),
+                        ),
+                    )
+                    blockedProviders += pending.provider
+                }
+            }
+        }
+    }
+
+    private fun currentAccounts(nowPlaying: Boolean = false): List<ScrobbleAccount> = buildList {
+        if (Settings.shared.lastFmEnabled && (!nowPlaying || Settings.shared.lastFmUseNowPlaying)) {
+            ScrobbleSessions.current(ScrobbleProvider.LAST_FM)?.let(::add)
+        }
+        if (Settings.shared.listenBrainzEnabled && (!nowPlaying || Settings.shared.listenBrainzUseNowPlaying)) {
+            ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ)?.let(::add)
+        }
+    }
+
+    private fun nextAttemptAt(attempt: Int, retryAfterMs: Long?, seed: Int): Long {
+        val exponent = (attempt - 1).coerceIn(0, 10)
+        val backoff = (BASE_RETRY_MS * (1L shl exponent)).coerceAtMost(MAX_RETRY_MS)
+        val jitter = (seed.toLong().and(0x7fffffffL) % 10_000L)
+        return clock() + maxOf(backoff + jitter, retryAfterMs ?: 0L)
     }
 
     fun onPlayerStateChanged(isPlaying: Boolean, song: SongItem?) {
@@ -171,19 +331,19 @@ class ScrobbleManager(
             onSongStop()
             return
         }
-        
         if (isPlaying) {
-            if (currentSong?.id != song.id) {
-                onSongStart(song)
-            } else {
-                onSongResume(song)
-            }
+            if (currentSong?.id != song.id) onSongStart(song) else onSongResume(song)
         } else {
-            if (currentSong?.id == song.id) {
-                onSongPause()
-            } else {
-                onSongStop()
-            }
+            if (currentSong?.id == song.id) onSongPause() else onSongStop()
         }
     }
+
+    private companion object {
+        const val RETRY_SWEEP_MS = 30_000L
+        const val BASE_RETRY_MS = 30_000L
+        const val MAX_RETRY_MS = 6 * 60 * 60 * 1000L
+    }
+
+    internal val playedMsForTest get() = totalPlayedMs
+    internal val startedAtForTest get() = songStartedAtTimestamp
 }

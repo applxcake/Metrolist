@@ -1,0 +1,174 @@
+package com.metrolist.desktop.ui.screens.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.openFilePicker
+import io.github.vinceglb.filekit.dialogs.openFileSaver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@Composable
+fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
+    val scope = rememberCoroutineScope()
+    var showBackupWarning by remember { mutableStateOf(false) }
+    var warningSeconds by remember { mutableIntStateOf(5) }
+    var restoreFile by remember { mutableStateOf<File?>(null) }
+    var isRestoring by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(showBackupWarning) {
+        if (showBackupWarning) {
+            warningSeconds = 5
+            while (warningSeconds > 0) {
+                delay(1_000)
+                warningSeconds--
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Backup and restore", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        SettingsGroup(
+            title = "App data",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("backup", "restore", "export", "import"),
+        ) {
+            SettingsActionRow(
+                title = "Create backup",
+                subtitle = "Export all settings, accounts, credentials, and library data",
+                colorScheme = colorScheme,
+                onClick = { showBackupWarning = true },
+            )
+            SettingsActionRow(
+                title = "Restore backup",
+                subtitle = "Import an Android or desktop Metrolist backup and restart",
+                colorScheme = colorScheme,
+                onClick = {
+                    scope.launch {
+                        runCatching {
+                            FileKit.openFilePicker(
+                                type = FileKitType.File(listOf("zip")),
+                                dialogSettings = FileKitDialogSettings(title = "Restore Metrolist backup"),
+                            )
+                        }.onSuccess { selected -> restoreFile = selected?.file }
+                            .onFailure { status = "Could not open file picker: ${it.message}" }
+                    }
+                },
+            )
+            status?.let { Text(it, modifier = Modifier.padding(16.dp), color = colorScheme.onSurfaceVariant) }
+        }
+    }
+
+    if (showBackupWarning) {
+        AlertDialog(
+            onDismissRequest = { showBackupWarning = false },
+            title = { Text("Sensitive backup") },
+            text = {
+                Text(
+                    "Backups contain your API keys, account credentials, authentication cookies, session tokens, and other sensitive information. Anyone with this file WILL be able to access your accounts. Store it securely and NEVER SHARE IT.",
+                    color = colorScheme.error,
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = warningSeconds == 0,
+                    onClick = {
+                        showBackupWarning = false
+                        scope.launch {
+                            runCatching {
+                                FileKit.openFileSaver(
+                                    suggestedName = "metrolist-backup",
+                                    defaultExtension = "zip",
+                                    allowedExtensions = setOf("zip"),
+                                    dialogSettings = FileKitDialogSettings(title = "Create Metrolist backup"),
+                                )
+                            }.onSuccess { selected ->
+                                val destination = selected?.file ?: return@onSuccess
+                                val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.backup(destination) }
+                                status = result.fold({ "Backup created" }, { "Backup failed: ${it.message}" })
+                            }.onFailure { status = "Could not open file picker: ${it.message}" }
+                        }
+                    },
+                ) { Text(if (warningSeconds == 0) "Create backup" else "Create backup ($warningSeconds)") }
+            },
+            dismissButton = { TextButton(onClick = { showBackupWarning = false }) { Text("Cancel") } },
+        )
+    }
+
+    restoreFile?.let { file ->
+        AlertDialog(
+            onDismissRequest = { restoreFile = null },
+            title = { Text("Restore backup?") },
+            text = { Text("This replaces your current settings, credentials, accounts, and library data. Metrolist will restart automatically.") },
+            confirmButton = {
+                Button(onClick = {
+                    restoreFile = null
+                    isRestoring = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(file) }
+                        result.onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
+                            .onFailure {
+                                isRestoring = false
+                                status = "Restore failed: ${it.message}"
+                            }
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { restoreFile = null }) { Text("Cancel") } },
+        )
+    }
+
+    if (isRestoring) {
+        Dialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        ) {
+            Surface(shape = MaterialTheme.shapes.extraLarge) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    LoadingIndicator()
+                    Text("Restoring your backup…\nMetrolist will restart automatically.", textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}

@@ -33,6 +33,11 @@ private val secretKeys =
         "dataSyncId",
         "innerTubeAuthUser",
         "lastFmSession",
+        "pendingScrobblesJson",
+        "corruptPendingScrobblesJson",
+        "listenBrainzToken",
+        "lyricsAiApiKey",
+        "lyricsDeepLApiKey",
         "accountName",
         "accountEmail",
         "accountChannelHandle",
@@ -62,6 +67,8 @@ internal actual fun defaultKmpSettings(): KmpSettings {
             else -> error("No secure desktop secret store is available on this platform")
         }
 
+    migratePublicSecrets(publicProperties, secretStore, settingsFile)
+
     migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
 
     return DesktopFileSettings(
@@ -69,6 +76,26 @@ internal actual fun defaultKmpSettings(): KmpSettings {
         publicProperties = publicProperties,
         secretStore = secretStore,
     )
+}
+
+private fun migratePublicSecrets(
+    publicProperties: Properties,
+    secretStore: SecretStore,
+    settingsFile: File,
+) {
+    var changed = false
+    var removedPublic = false
+    for (key in secretKeys) {
+        val value = publicProperties.getProperty(key) ?: continue
+        if (!secretStore.hasKey(key)) {
+            secretStore.put(key, value)
+            changed = true
+        }
+        publicProperties.remove(key)
+        removedPublic = true
+    }
+    if (changed) secretStore.flush()
+    if (removedPublic) atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
 }
 
 private class DesktopFileSettings(
@@ -218,13 +245,13 @@ private interface SecretStore {
 }
 
 private class UnavailableSecretStore(
-    legacyFile: File,
+    private val legacyFile: File,
     cause: Throwable,
 ) : SecretStore {
     private val properties = loadProperties(legacyFile)
 
     init {
-        System.err.println("Metrolist secure credential storage is unavailable; secret changes will not persist: ${cause.message}")
+        System.err.println("Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.message}")
     }
 
     override fun get(key: String): String? = properties.getProperty(key)
@@ -233,7 +260,12 @@ private class UnavailableSecretStore(
     override fun hasKey(key: String): Boolean = properties.containsKey(key)
     override fun clear() { properties.clear() }
     override fun keys(): Set<String> = properties.stringPropertyNames()
-    override fun flush() = Unit
+    override fun flush() {
+        ensureFileExists(legacyFile)
+        restrictToOwner(legacyFile, false)
+        atomicStore(legacyFile, properties, "Metrolist desktop secrets")
+        restrictToOwner(legacyFile, false)
+    }
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
 }
 

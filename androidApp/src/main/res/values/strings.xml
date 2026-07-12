@@ -463,7 +463,9 @@
     <string name="discord_integration_title">Discord</string>
     <string name="discord_integration_description">Display your current track in your Discord profile</string>
     <string name="lastfm_integration_title">Last.fm</string>
-    <string name="lastfm_integration_description">Scrobble your current track in your Last.fm profile</string>
+    <string name="lastfm_integration_description">Connect Last.fm and submit played tracks</string>
+    <string name="listenbrainz_integration_title">ListenBrainz</string>
+    <string name="listenbrainz_integration_description">Connect ListenBrainz and submit played tracks</string>
     <string name="listen_together_integration_title">Listen Together</string>
     <string name="listen_together_integration_description">Listen music with friends in real-time</string>
 
@@ -664,6 +666,39 @@
     <string name="backup_restore_export_desc">Export settings, library database, playlists, likes, and history to a zip file.</string>
     <string name="backup_restore_import_desc">Restore a Metrolist backup. The app will restart after a successful restore.</string>
     <string name="backup_restore_busy">Working…</string>
+    <string name="backup_sensitive_title">Sensitive backup</string>
+    <string name="backup_sensitive_message">Backups contain your API keys, account credentials, authentication cookies, session tokens, and other sensitive information. Anyone with this file WILL be able to access your accounts. Store it securely and NEVER SHARE IT.</string>
+    <string name="restore_in_progress">Restoring your backup…\nMetrolist will restart automatically.</string>
+    <string name="scrobble_account">Account</string>
+    <string name="scrobble_section">Scrobbling</string>
+    <string name="scrobble_not_connected">Not connected</string>
+    <string name="scrobble_signed_in_as">Signed in as %1$s</string>
+    <string name="scrobble_connected_as">Connected as %1$s</string>
+    <string name="scrobble_tap_to_disconnect">Tap to disconnect</string>
+    <string name="scrobble_enable">Enable scrobbling</string>
+    <string name="scrobble_now_playing">Now Playing updates</string>
+    <string name="scrobble_connecting">Connecting…</string>
+    <string name="scrobble_login_required_error">Please enter both username and password</string>
+    <string name="scrobble_login_failed">Login failed</string>
+    <string name="scrobble_connection_failed">Connection failed</string>
+    <string name="scrobble_sensitivity">Sensitivity</string>
+    <string name="scrobble_delay">Scrobble delay</string>
+    <string name="scrobble_delay_description">Percentage of song length to wait before scrobbling</string>
+    <string name="scrobble_min_duration">Min song duration</string>
+    <string name="scrobble_min_duration_description">Minimum track length in seconds to scrobble</string>
+    <string name="scrobble_max_delay">Max delay</string>
+    <string name="scrobble_max_delay_description">Maximum seconds before forced scrobble</string>
+    <string name="lastfm_connect_account">Connect your Last.fm account</string>
+    <string name="lastfm_enable_description">Scrobble played tracks to your Last.fm account</string>
+    <string name="lastfm_now_playing_description">Show currently playing track on Last.fm</string>
+    <string name="lastfm_connect_title">Connect Last.fm</string>
+    <string name="lastfm_connect_description">Enter your Last.fm credentials to enable scrobbling</string>
+    <string name="listenbrainz_connect_token">Connect with a ListenBrainz user token</string>
+    <string name="listenbrainz_title">ListenBrainz</string>
+    <string name="listenbrainz_enable_description">Submit played tracks to ListenBrainz</string>
+    <string name="listenbrainz_now_playing_description">Show the currently playing track on ListenBrainz</string>
+    <string name="listenbrainz_connect_title">Connect ListenBrainz</string>
+    <string name="listenbrainz_user_token">User token</string>
     <string name="restore_database_incompatible">This backup was created by a newer database version.</string>
     <string name="restore_success">Backup restored. Restarting…</string>
     <string name="widget_playlists">Playlists</string>
@@ -682,7 +717,7 @@
     <string name="show_monthly_listeners_desc">Show estimated monthly listeners on artist pages</string>
 
     <!-- Settings: Last.fm -->
-    <string name="lastfm_title">Last.fm</string>
+    <string name="lastfm_title">Scrobbling</string>
     <string name="lastfm_enable">Enable Last.fm</string>
     <string name="lastfm_enable_desc">Scrobble your plays to Last.fm</string>
     <string name="lastfm_now_playing">Show "Now Playing"</string>

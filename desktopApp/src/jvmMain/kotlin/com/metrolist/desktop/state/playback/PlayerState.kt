@@ -101,41 +101,12 @@ object PlayerState {
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
 
-    internal val scrobbleManager = ScrobbleManager(scope).apply {
-        onScrobbleFailed = { track, artist, album, albumArtist, duration, timestamp ->
-            HistoryRepository.queueScrobble(track, artist, album, albumArtist, duration, timestamp)
-        }
-    }
+    internal val scrobbleManager = ScrobbleManager(scope)
 
     init {
-        // Retry queued scrobbles
+        // Legacy rows have no account owner and must never be submitted to a later account.
         scope.launch(Dispatchers.IO) {
-            delay(5000) // Wait a bit after startup
-            while (isActive) {
-                val queued = HistoryRepository.getQueuedScrobbles()
-                if (queued.isNotEmpty() && Settings.shared.lastFmEnabled && com.metrolist.shared.api.lastfm.LastFM.sessionKey != null) {
-                    println("[PlayerState] Attempting to retry ${queued.size} queued scrobbles")
-                    for (s in queued) {
-                        try {
-                            com.metrolist.shared.api.lastfm.LastFM.scrobble(
-                                httpClient = GlobalInnerTube.client,
-                                artist = s.artist,
-                                track = s.track,
-                                timestamp = s.timestamp,
-                                album = s.album,
-                                albumArtist = s.albumArtist,
-                                duration = s.duration,
-                            )
-                            HistoryRepository.deleteQueuedScrobble(s.id)
-                            delay(1000) // Don't spam API
-                        } catch (e: Exception) {
-                            println("[PlayerState] Failed to retry scrobble: ${e.message}")
-                            break // Stop retrying for now if it fails again
-                        }
-                    }
-                }
-                delay(300_000) // Check every 5 minutes
-            }
+            HistoryRepository.clearQueuedScrobbles()
         }
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
@@ -810,6 +781,7 @@ object PlayerState {
                 if (resource != null && isCurrentPlaybackTransition(generation)) {
                     if (crossfadeEnabled) player.setVolume(0)
                     player.play(track, resource)
+                    scrobbleManager.onPlaybackInstanceStart(track)
                     if (crossfadeEnabled) triggerCrossfadeIn()
                 }
                 return@launch

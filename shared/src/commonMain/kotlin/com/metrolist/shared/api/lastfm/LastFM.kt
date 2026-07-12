@@ -1,5 +1,9 @@
 package com.metrolist.shared.api.lastfm
 
+import com.metrolist.shared.api.ScrobbleApiException
+import com.metrolist.shared.api.ScrobbleFailureDisposition
+import com.metrolist.shared.api.parseRetryAfter
+import com.metrolist.shared.api.scrobbleStatusDisposition
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
@@ -14,6 +18,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.CancellationException
 import java.security.MessageDigest
 
 @Serializable
@@ -60,7 +65,7 @@ object LastFM {
         username: String,
         password: String,
     ): Result<LastFmAuthResponse> =
-        runCatching {
+        catchingApi {
             val params =
                 mutableMapOf(
                     "method" to "auth.getMobileSession",
@@ -81,20 +86,12 @@ object LastFM {
                         },
                 )
 
-            val bodyText = response.bodyAsText()
-            println("Last.fm Raw Response: $bodyText")
-
-            val jsonElement = json.parseToJsonElement(bodyText)
-
-            // Explicitly check for error object first
-            if (jsonElement is JsonObject && jsonElement.containsKey("error")) {
-                val message = jsonElement["message"]?.jsonPrimitive?.contentOrNull ?: "Unknown Last.fm error"
-                val code = jsonElement["error"]?.jsonPrimitive?.intOrNull ?: 0
-                throw Exception("Last.fm Error ($code): $message")
-            }
+            val jsonElement = validateResponse(response.status.value, response.bodyAsText())
 
             try {
-                json.decodeFromJsonElement<LastFmAuthResponse>(jsonElement)
+                json.decodeFromJsonElement<LastFmAuthResponse>(jsonElement).also {
+                    check(!it.session?.key.isNullOrBlank() && !it.session.name.isNullOrBlank()) { "Last.fm returned an invalid session" }
+                }
             } catch (e: Exception) {
                 throw Exception("Failed to parse Last.fm success response: ${e.message}")
             }
@@ -107,9 +104,10 @@ object LastFM {
         album: String? = null,
         albumArtist: String? = null,
         duration: Long? = null,
+        session: String? = sessionKey,
     ): Result<Unit> =
-        runCatching {
-            val sk = sessionKey ?: return Result.failure(Exception("No session key"))
+        catchingApi {
+            val sk = session ?: throw ScrobbleApiException("No Last.fm session", ScrobbleFailureDisposition.AUTHENTICATION)
             val params =
                 mutableMapOf(
                     "method" to "track.updateNowPlaying",
@@ -123,15 +121,7 @@ object LastFM {
             duration?.let { params["duration"] = it.toString() }
             val apiSig = generateSignature(params)
 
-            httpClient.submitForm(
-                url = "https://ws.audioscrobbler.com/2.0/",
-                formParameters =
-                    Parameters.build {
-                        params.forEach { (k, v) -> append(k, v) }
-                        append("api_sig", apiSig)
-                        append("format", "json")
-                    },
-            )
+            signedPost(httpClient, params, apiSig)
         }
 
     suspend fun scrobble(
@@ -142,9 +132,10 @@ object LastFM {
         album: String? = null,
         albumArtist: String? = null,
         duration: Long? = null,
+        session: String? = sessionKey,
     ): Result<Unit> =
-        runCatching {
-            val sk = sessionKey ?: return Result.failure(Exception("No session key"))
+        catchingApi {
+            val sk = session ?: throw ScrobbleApiException("No Last.fm session", ScrobbleFailureDisposition.AUTHENTICATION)
             val params =
                 mutableMapOf(
                     "method" to "track.scrobble",
@@ -160,15 +151,13 @@ object LastFM {
             duration?.let { params["duration"] = it.toString() }
             val apiSig = generateSignature(params)
 
-            httpClient.submitForm(
-                url = "https://ws.audioscrobbler.com/2.0/",
-                formParameters =
-                    Parameters.build {
-                        params.forEach { (k, v) -> append(k, v) }
-                        append("api_sig", apiSig)
-                        append("format", "json")
-                    },
-            )
+            val response = signedPost(httpClient, params, apiSig)
+            val accepted = response["scrobbles"]?.jsonObject
+                ?.get("@attr")?.jsonObject
+                ?.get("accepted")?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+            if (accepted == null || accepted <= 0) {
+                throw ScrobbleApiException("Last.fm did not accept the scrobble", retryable = false)
+            }
         }
 
     suspend fun love(
@@ -176,9 +165,10 @@ object LastFM {
         artist: String,
         track: String,
         love: Boolean = true,
+        session: String? = sessionKey,
     ): Result<Unit> =
-        runCatching {
-            val sk = sessionKey ?: return Result.failure(Exception("No session key"))
+        catchingApi {
+            val sk = session ?: throw ScrobbleApiException("No Last.fm session", ScrobbleFailureDisposition.AUTHENTICATION)
             val params =
                 mutableMapOf(
                     "method" to if (love) "track.love" else "track.unlove",
@@ -189,15 +179,69 @@ object LastFM {
                 )
             val apiSig = generateSignature(params)
 
-            httpClient.submitForm(
-                url = "https://ws.audioscrobbler.com/2.0/",
-                formParameters =
-                    Parameters.build {
-                        params.forEach { (k, v) -> append(k, v) }
-                        append("api_sig", apiSig)
-                        append("format", "json")
-                    },
-            )
+            signedPost(httpClient, params, apiSig)
+        }
+
+    private suspend fun signedPost(httpClient: HttpClient, params: Map<String, String>, apiSig: String): JsonObject {
+        val response = httpClient.submitForm(
+            url = "https://ws.audioscrobbler.com/2.0/",
+            formParameters = Parameters.build {
+                params.forEach { (key, value) -> append(key, value) }
+                append("api_sig", apiSig)
+                append("format", "json")
+            },
+        )
+        return validateResponse(
+            response.status.value,
+            response.bodyAsText(),
+            response.headers[io.ktor.http.HttpHeaders.RetryAfter],
+        ).jsonObject
+    }
+
+    private fun validateResponse(statusCode: Int, body: String, retryAfter: String? = null) =
+        runCatching { json.parseToJsonElement(body) }
+            .getOrElse {
+                throw ScrobbleApiException(
+                    "Last.fm returned an invalid response (HTTP $statusCode)",
+                    disposition = scrobbleStatusDisposition(statusCode),
+                    statusCode = statusCode,
+                    retryAfterMs = parseRetryAfter(retryAfter),
+                )
+            }
+            .also { element ->
+                if (element is JsonObject && element.containsKey("error")) {
+                    val message = element["message"]?.jsonPrimitive?.contentOrNull ?: "Unknown Last.fm error"
+                    val code = element["error"]?.jsonPrimitive?.intOrNull ?: 0
+                    val disposition = when (code) {
+                        4, 9, 14 -> ScrobbleFailureDisposition.AUTHENTICATION
+                        10 -> ScrobbleFailureDisposition.PERMANENT
+                        11, 16, 29 -> ScrobbleFailureDisposition.RETRY
+                        else -> ScrobbleFailureDisposition.PERMANENT
+                    }
+                    throw ScrobbleApiException(
+                        "Last.fm error ($code): $message",
+                        disposition,
+                        statusCode,
+                        parseRetryAfter(retryAfter),
+                    )
+                }
+                if (statusCode !in 200..299) {
+                    throw ScrobbleApiException(
+                        "Last.fm request failed (HTTP $statusCode)",
+                        disposition = scrobbleStatusDisposition(statusCode),
+                        statusCode = statusCode,
+                        retryAfterMs = parseRetryAfter(retryAfter),
+                    )
+                }
+            }
+
+    private suspend inline fun <T> catchingApi(crossinline block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            Result.failure(error)
         }
 
     suspend fun getRecentTracks(

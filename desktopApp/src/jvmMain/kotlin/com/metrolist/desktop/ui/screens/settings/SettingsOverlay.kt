@@ -106,13 +106,14 @@ private enum class SettingsSection(
         MetrolistIcons.Outlined.Storage,
         { cs -> StorageSettingsScreen(cs) },
     ),
-    CHANGELOG(
-        "Changelog",
-        "Release notes and version history",
-        MetrolistIcons.Outlined.NewReleases,
-        { cs -> ChangelogScreen(cs) },
+    BACKUP_RESTORE(
+        "Backup and restore",
+        "Export or restore app data",
+        MetrolistIcons.Outlined.SettingsBackupRestore,
+        { cs -> BackupRestoreSettingsScreen(cs) },
     ),
-    ABOUT("About", "App information and updates", MetrolistIcons.Outlined.Info, { cs -> AboutScreen(cs) }),
+    UPDATES("Updates", "App update settings", MetrolistIcons.Outlined.Update, { cs -> UpdatesSettingsScreen(cs) }),
+    ABOUT("About Metrolist", "App information and release notes", MetrolistIcons.Outlined.Info, { cs -> AboutScreen(cs) }),
 }
 
 @Composable

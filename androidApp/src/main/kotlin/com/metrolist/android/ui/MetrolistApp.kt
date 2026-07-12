@@ -128,6 +128,7 @@ import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.android.ui.screens.settings.LastFmSettingsScreen
+import com.metrolist.android.ui.screens.settings.ListenBrainzSettingsScreen
 import com.metrolist.android.ui.screens.settings.HiddenPlaylistsSettingsScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherBlockedUsersScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherLogsScreen
@@ -1309,6 +1310,7 @@ fun getEntryProvider(
             IntegrationsScreen(
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToLastFM = { navigator.navigate(Screen.LastFm) },
+                onNavigateToListenBrainz = { navigator.navigate(Screen.ListenBrainz) },
                 onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
                 onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
             )
@@ -1349,6 +1351,10 @@ fun getEntryProvider(
 
         entry<Screen.LastFm>(metadata = navTabMetadata) {
             LastFmSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.ListenBrainz>(metadata = navTabMetadata) {
+            ListenBrainzSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.ListenTogether>(metadata = navTabMetadata) {

@@ -60,6 +60,7 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -307,8 +308,8 @@ private fun DiscordButtonConfig(
 fun LastFmSection(colorScheme: ColorScheme) {
     val scope = rememberCoroutineScope()
     var showLoginDialog by remember { mutableStateOf(false) }
-    var lastfmUsername by remember { mutableStateOf(Settings.shared.lastFmUsername) }
-    var lastfmSession by remember { mutableStateOf(Settings.shared.lastFmSession) }
+    val lastfmUsername = Settings.shared.lastFmUsername
+    val lastfmSession = Settings.shared.lastFmSession
     val isLoggedIn = lastfmSession.isNotEmpty()
 
     SettingsGroup(title = "Last.fm", colorScheme = colorScheme) {
@@ -332,11 +333,10 @@ fun LastFmSection(colorScheme: ColorScheme) {
 
             if (isLoggedIn) {
                 OutlinedButton(onClick = {
-                    lastfmSession = ""
-                    lastfmUsername = ""
-                    Settings.shared.lastFmSession = ""
-                    Settings.shared.lastFmUsername = ""
-                    LastFM.sessionKey = null
+                    scope.launch {
+                        com.metrolist.shared.utils.ScrobbleSessions.disconnect(com.metrolist.shared.utils.ScrobbleProvider.LAST_FM)
+                        withContext(Dispatchers.IO) { com.metrolist.desktop.utils.HistoryRepository.clearQueuedScrobbles() }
+                    }
                 }) {
                     Text("Logout")
                 }
@@ -488,11 +488,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                 .onSuccess { resp ->
                                     val session = resp.session
                                     if (session != null) {
-                                        lastfmSession = session.key
-                                        lastfmUsername = session.name
-                                        Settings.shared.lastFmSession = lastfmSession
-                                        Settings.shared.lastFmUsername = lastfmUsername
-                                        LastFM.sessionKey = lastfmSession
+                                        com.metrolist.shared.utils.ScrobbleSessions.connectLastFm(session.name, session.key)
                                         scope.launch(Dispatchers.Main) {
                                             showLoginDialog = false
                                             isLoggingIn = false
