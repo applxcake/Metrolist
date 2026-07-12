@@ -16,7 +16,7 @@ runs:
       shell: bash
       run: |
         PIP_FLAGS=()
-        if [ "${{ runner.os }}" = "Linux" ]; then
+        if [ "${{ runner.os }}" != "Windows" ]; then
           PIP_FLAGS+=(--break-system-packages)
         fi
         python3 -m pip install --quiet Pillow "${PIP_FLAGS[@]}"
