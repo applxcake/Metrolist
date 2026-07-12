@@ -50,8 +50,8 @@ fun <E> ChipsRow(
                     val delta = change.scrollDelta
                     val horizontalDelta = if (delta.x != 0f) delta.x else delta.y
                     if (horizontalDelta != 0f) {
-                        scrollState.dispatchRawDelta(horizontalDelta * 48f)
-                        change.consume()
+                        val consumed = scrollState.dispatchRawDelta(horizontalDelta * 48f)
+                        if (consumed != 0f) change.consume()
                     }
                 }
                 .padding(vertical = 8.dp),

@@ -400,8 +400,8 @@ private fun Modifier.horizontalWheelScroll(state: ScrollableState): Modifier =
         val delta = change.scrollDelta
         val horizontalDelta = if (delta.x != 0f) delta.x else delta.y
         if (horizontalDelta != 0f) {
-            state.dispatchRawDelta(horizontalDelta * 48f)
-            change.consume()
+            val consumed = state.dispatchRawDelta(horizontalDelta * 48f)
+            if (consumed != 0f) change.consume()
         }
     }
 
