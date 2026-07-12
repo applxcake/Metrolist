@@ -56,6 +56,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URI
+import java.util.LinkedHashMap
 import kotlin.math.roundToInt
 import org.jetbrains.skia.Image as SkiaImage
 import com.metrolist.desktop.state.UiState
@@ -174,14 +175,22 @@ fun MetrolistVolumeSlider(
     }
 }
 
-private val imageMemoryCache = mutableMapOf<String, ImageBitmap>()
+private val imageMemoryCache = object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>): Boolean {
+        return size > 20
+    }
+}
 
 private data class ArtworkThemeData(
     val seedColor: Color,
     val isBright: Boolean,
 )
 
-private val artworkThemeCache = mutableMapOf<String, ArtworkThemeData>()
+private val artworkThemeCache = object : LinkedHashMap<String, ArtworkThemeData>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArtworkThemeData>): Boolean {
+        return size > 30
+    }
+}
 
 @Composable
 fun AsyncImage(

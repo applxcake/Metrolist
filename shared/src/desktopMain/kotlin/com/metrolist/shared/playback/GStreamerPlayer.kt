@@ -140,11 +140,10 @@ class GStreamerPlayer {
                 lastTime = now
 
                 if (_isPlaying.value) {
-                    // Interpolate position between polls for smooth UI (lyrics)
                     _currentPosition.value += delta
                     
                     syncCounter++
-                    if (syncCounter >= 30) { // Sync with native every ~500ms
+                    if (syncCounter >= 5) { // Sync with native every ~500ms
                         syncCounter = 0
                         playBin?.let { bin ->
                             try {
@@ -156,7 +155,7 @@ class GStreamerPlayer {
                         }
                     }
                 }
-                delay(16) // ~60fps for smooth lyrics
+                delay(100)
             }
         }
     }

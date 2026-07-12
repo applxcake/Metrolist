@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.state
 import com.metrolist.shared.settings.Settings
+import java.util.LinkedHashMap
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +32,11 @@ object DiscordRpcState {
 
     // Discord RPC - cached artist icon
     var cachedArtistIcon by mutableStateOf<String?>(null)
-    val artistIconCache = mutableMapOf<String, String>()
+    val artistIconCache = object : LinkedHashMap<String, String>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>): Boolean {
+            return size > 30
+        }
+    }
 
     fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
         discordRpcShowArtistIcon = enabled

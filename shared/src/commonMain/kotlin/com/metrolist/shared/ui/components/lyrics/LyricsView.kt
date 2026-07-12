@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -367,9 +368,11 @@ fun LyricsView(
     
     var smoothPosition by remember(currentPosition) { mutableStateOf(currentPosition) }
 
-    LaunchedEffect(currentPosition, isPlaying) {
+    val currentPositionState = rememberUpdatedState(currentPosition)
+
+    LaunchedEffect(isPlaying) {
         if (!isPlaying) {
-            smoothPosition = currentPosition
+            smoothPosition = currentPositionState.value
             return@LaunchedEffect
         }
         var firstFrameTime = -1L
@@ -380,7 +383,7 @@ fun LyricsView(
                 }
                 val elapsed = frameTime - firstFrameTime
                 val clampedElapsed = elapsed.coerceAtMost(300L)
-                smoothPosition = currentPosition + clampedElapsed
+                smoothPosition = currentPositionState.value + clampedElapsed
             }
         }
     }
