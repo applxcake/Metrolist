@@ -86,7 +86,7 @@ jobs:
       - name: Prepare external libraries (Linux)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgstreamer-plugins-good1.0-dev libgstreamer-plugins-bad1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+          sudo apt-get install -y libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgstreamer-plugins-good1.0-dev libgstreamer-plugins-bad1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-alsa
 
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
@@ -151,9 +151,28 @@ jobs:
         env:
           NATIVE_ARCH: ${{ matrix.native_arch }}
         run: |
+          set -euo pipefail
           APP="desktopApp/build/compose/binaries/main-release/app/Metrolist.app"
-          GSTREAMER="$APP/Contents/app/resources/gstreamer"
-          test -x "$GSTREAMER/libexec/gstreamer-1.0/gst-plugin-scanner"
-          test -d "$GSTREAMER/lib/gstreamer-1.0"
-          lipo -verify_arch "$NATIVE_ARCH" "$APP/Contents/MacOS/Metrolist"
-          lipo -verify_arch "$NATIVE_ARCH" "$GSTREAMER/lib/libgstreamer-1.0.0.dylib"
+          GSTREAMER="$APP/Contents/app/resources/macos/gstreamer"
+
+          if [ -x "$GSTREAMER/libexec/gstreamer-1.0/gst-plugin-scanner" ]; then
+            echo "OK: gst-plugin-scanner exists and is executable"
+          else
+            echo "FAIL: gst-plugin-scanner missing or not executable ($GSTREAMER/libexec/gstreamer-1.0/gst-plugin-scanner)"
+            exit 1
+          fi
+
+          if [ -d "$GSTREAMER/lib/gstreamer-1.0" ]; then
+            echo "OK: gstreamer-1.0 plugin directory exists"
+          else
+            echo "FAIL: gstreamer-1.0 plugin directory missing ($GSTREAMER/lib/gstreamer-1.0)"
+            exit 1
+          fi
+
+          echo "Verifying architecture of Metrolist binary..."
+          lipo -verify_arch "$NATIVE_ARCH" "$APP/Contents/MacOS/Metrolist" || { echo "FAIL: Metrolist binary missing or wrong architecture"; exit 1; }
+          echo "OK: Metrolist binary has $NATIVE_ARCH slice"
+
+          echo "Verifying architecture of libgstreamer..."
+          lipo -verify_arch "$NATIVE_ARCH" "$GSTREAMER/lib/libgstreamer-1.0.0.dylib" || { echo "FAIL: libgstreamer dylib missing or wrong architecture"; exit 1; }
+          echo "OK: libgstreamer has $NATIVE_ARCH slice"
