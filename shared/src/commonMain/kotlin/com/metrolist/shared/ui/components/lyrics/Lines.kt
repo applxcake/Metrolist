@@ -1338,23 +1338,46 @@ internal fun WordLevelLyricsImpl(
                             drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush)
                         } else {
                             val localX = curGX - lgs
-                            val progress = (localX / lw).coerceIn(0f, 1f)
-                            val translate = if (isRtlLine) {
-                                (lr + gradientWidth) - (lw + gradientWidth) * progress
+                            val halfGradientWidth = gradientWidth / 2f
+                            val closeFactor = 1.2f
+                            val closeWindow = 5f * halfGradientWidth
+                            val closeStart = maxOf(lw - closeWindow, halfGradientWidth)
+                            val adjustedLocalX = if (localX > closeStart) {
+                                closeStart + (localX - closeStart) * closeFactor
                             } else {
-                                (ll - gradientWidth) + (lw + gradientWidth) * progress
+                                localX
+                            }
+                            val translate = if (isRtlLine) {
+                                lr - adjustedLocalX
+                            } else {
+                                ll + adjustedLocalX
+                            }
+                            val bandStart: Float
+                            val bandEnd: Float
+                            if (localX < halfGradientWidth) {
+                                val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
+                                if (isRtlLine) {
+                                    bandStart = lr - gradientWidth * growProgress
+                                    bandEnd = lr
+                                } else {
+                                    bandStart = ll
+                                    bandEnd = ll + gradientWidth * growProgress
+                                }
+                            } else {
+                                bandStart = translate - halfGradientWidth
+                                bandEnd = translate + halfGradientWidth
                             }
                             val brush = if (isRtlLine) {
                                 Brush.linearGradient(
                                     0.0f to unlitColor, 0.1f to unlitColor,
                                     0.9f to expressiveAccent, 1.0f to expressiveAccent,
-                                    start = Offset(translate - cdDrawX - gradientWidth, 0f), end = Offset(translate - cdDrawX, 0f)
+                                    start = Offset(bandStart - cdDrawX, 0f), end = Offset(bandEnd - cdDrawX, 0f)
                                 )
                             } else {
                                 Brush.linearGradient(
                                     0.0f to expressiveAccent, 0.1f to expressiveAccent,
                                     0.9f to unlitColor, 1.0f to unlitColor,
-                                    start = Offset(translate - cdDrawX, 0f), end = Offset(translate - cdDrawX + gradientWidth, 0f)
+                                    start = Offset(bandStart - cdDrawX, 0f), end = Offset(bandEnd - cdDrawX, 0f)
                                 )
                             }
                             drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush)
