@@ -179,8 +179,8 @@ class LyricsRepository(
         translationLocksGuard.withLock {
             translationLocks.getOrPut(key) {
                 if (translationLocks.size >= 20) {
-                    val oldest = translationLocks.keys.first()
-                    translationLocks.remove(oldest)
+                    translationLocks.entries.firstOrNull { !it.value.isLocked }
+                        ?.let { translationLocks.remove(it.key) }
                 }
                 Mutex()
             }

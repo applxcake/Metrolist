@@ -367,9 +367,15 @@ fun LyricsView(
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
     val colorScheme = MaterialTheme.colorScheme
     
-    var smoothPosition by remember(currentPosition) { mutableStateOf(currentPosition) }
+    var smoothPosition by remember { mutableStateOf(currentPosition) }
 
     val currentPositionState = rememberUpdatedState(currentPosition)
+
+    LaunchedEffect(currentPosition) {
+        if (!isPlaying) {
+            smoothPosition = currentPosition
+        }
+    }
 
     // Hint GC when lyrics view leaves composition to free Skia native text resources
     DisposableEffect(Unit) {
