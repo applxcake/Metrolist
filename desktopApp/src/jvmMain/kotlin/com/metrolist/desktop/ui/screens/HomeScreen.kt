@@ -243,7 +243,7 @@ private fun buildHomeShelves(state: com.metrolist.shared.viewmodels.HomeViewMode
 @Composable
 private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
-    val gridState = HomeState.getLazyGridState("speed_dial")
+    val gridState = HomeState.rememberGridState("speed_dial")
     NavigationTitle(title = "Speed dial")
     LazyHorizontalGrid(
         rows = GridCells.Fixed(2),
@@ -320,7 +320,7 @@ private fun SpeedDialSurprise(items: List<YTItem>, onSelected: (YTItem) -> Unit)
 @Composable
 private fun CarouselSection(shelf: HomeShelf, colorScheme: ColorScheme, index: Int) {
     val scope = rememberCoroutineScope()
-    val state = HomeState.getLazyListState("carousel_${shelf.key}_$index")
+    val state = HomeState.rememberListState("carousel_${shelf.key}_$index")
     val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
 
     NavigationTitleWithCarousel(
@@ -357,7 +357,7 @@ private fun CarouselSection(shelf: HomeShelf, colorScheme: ColorScheme, index: I
 @Composable
 private fun SongsGridSection(shelf: HomeShelf, colorScheme: ColorScheme, index: Int) {
     val rows = minOf(4, shelf.items.size).coerceAtLeast(1)
-    val state = HomeState.getLazyGridState("grid_${shelf.key}_$index")
+    val state = HomeState.rememberGridState("grid_${shelf.key}_$index")
     val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
 
     NavigationTitle(

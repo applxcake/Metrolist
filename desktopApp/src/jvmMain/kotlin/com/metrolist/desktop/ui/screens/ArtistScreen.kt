@@ -96,7 +96,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
     val hasSongs = ArtistState.artistData.entries.any { it.key != "header" && it.value.any { item -> item is SongItem } }
     var descriptionExpanded by remember { mutableStateOf(false) }
     var showAllPhotosFullScreen by remember { mutableStateOf(false) }
-    val lazyListState = HomeState.getLazyListState("artist_$artistId")
+    val lazyListState = HomeState.rememberListState("artist_$artistId")
 
     LaunchedEffect(lazyListState) {
         snapshotFlow {
@@ -532,7 +532,7 @@ fun ArtistPhotosFullScreen(
     colorScheme: ColorScheme,
 ) {
     val artistId = (ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem)?.id ?: ArtistState.selectedArtistId ?: "unknown"
-    val gridState = HomeState.getLazyGridState("artist_photos_$artistId")
+    val gridState = HomeState.rememberGridState("artist_photos_$artistId")
 
     Column(modifier = Modifier.fillMaxSize().background(colorScheme.surface)) {
         // Header with back button

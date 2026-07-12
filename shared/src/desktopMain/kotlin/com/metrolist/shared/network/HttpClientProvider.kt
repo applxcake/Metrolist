@@ -37,8 +37,8 @@ actual fun createHttpClient(): HttpClient =
                 connectionPool(
                     ConnectionPool(
                         10,
-                        5,
-                        TimeUnit.MINUTES,
+                        30,
+                        TimeUnit.SECONDS,
                     ),
                 )
                 connectTimeout(30, TimeUnit.SECONDS)

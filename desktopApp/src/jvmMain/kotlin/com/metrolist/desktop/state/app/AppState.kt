@@ -6,6 +6,7 @@
 package com.metrolist.desktop.state
 
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.desktop.utils.DiscordRPCManager
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
@@ -86,5 +87,6 @@ object AppState {
         MprisManager.shutdown()
         DiscordRPCManager.shutdown()
         HistoryRepository.close()
+        runCatching { GlobalYouTube.close() }
     }
 }

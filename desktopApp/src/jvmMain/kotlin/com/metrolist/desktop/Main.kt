@@ -85,6 +85,7 @@ import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.MemoryMonitor
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.DownloadManager
@@ -116,6 +117,9 @@ fun WindowScope.App(
         val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
+        coil3.compose.setSingletonImageLoaderFactory { context ->
+            DesktopImageLoader.create(context)
+        }
         LaunchedEffect(colorScheme) {
             try {
                 val bg = colorScheme.background.toArgb()
@@ -347,6 +351,7 @@ private fun shutdownApp(
             runCatching { AppState.release() }
             runCatching { org.koin.core.context.stopKoin() }
             runCatching { PlayerState.player.release() }
+            runCatching { DesktopImageLoader.release() }
             runCatching { MemoryMonitor.shutdown() }
             runCatching { AppLogger.shutdown() }
             applicationScope.cancel()

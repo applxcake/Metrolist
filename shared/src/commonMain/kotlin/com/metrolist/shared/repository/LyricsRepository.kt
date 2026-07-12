@@ -28,7 +28,7 @@ class LyricsRepository(
     private val databaseDao: DatabaseDao? = null,
 ) {
     private val translationLocksGuard = Mutex()
-    private val translationLocks = mutableMapOf<String, Mutex>()
+    private val translationLocks = linkedMapOf<String, Mutex>()
     suspend fun getLyrics(
         videoId: String,
         title: String,
@@ -177,7 +177,13 @@ class LyricsRepository(
 
     private suspend fun lockFor(key: String): Mutex =
         translationLocksGuard.withLock {
-            translationLocks.getOrPut(key) { Mutex() }
+            translationLocks.getOrPut(key) {
+                if (translationLocks.size >= 20) {
+                    val oldest = translationLocks.keys.first()
+                    translationLocks.remove(oldest)
+                }
+                Mutex()
+            }
         }
 
     private suspend fun loadCachedTranslation(

@@ -79,7 +79,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             .flatten()
             .filterIsInstance<SongItem>()
 
-    val listState = HomeState.getLazyListState("playlist_${playlistInfo?.id ?: "unknown"}")
+    val listState = HomeState.rememberListState("playlist_${playlistInfo?.id ?: "unknown"}")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {

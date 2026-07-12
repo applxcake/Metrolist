@@ -36,6 +36,7 @@ object MemoryMonitor {
         val nonHeapMax: Long = 0L,
         val totalUsed: Long = 0L,
         val totalMax: Long = 0L,
+        val nativeRss: Long = 0L,
         val gcCount: Long = 0L,
         val gcTime: Long = 0L,
         val poolInfo: Map<String, PoolUsage> = emptyMap(),
@@ -119,6 +120,7 @@ object MemoryMonitor {
                 nonHeapMax = nonHeapUsage.max,
                 totalUsed = heapUsage.used + nonHeapUsage.used,
                 totalMax = heapUsage.max + nonHeapUsage.max,
+                nativeRss = readNativeRss(),
                 gcCount = totalGcCount,
                 gcTime = totalGcTime,
                 poolInfo = poolInfo,
@@ -131,6 +133,12 @@ object MemoryMonitor {
             if (info.heapUsagePercent > 80f) {
                 AppLogger.warning("MemoryMonitor", "High heap memory usage: ${info.heapUsagePercent}%")
             }
+
+            // Hint GC when Old Gen is high. This little friend helps Skia native disposer free CleanableImpl instances
+            val oldGen = poolInfo.entries.firstOrNull { it.key.contains("Old Gen") }
+            if (oldGen != null && oldGen.value.usagePercent > 70f && info.gcCount > 0) {
+                System.gc()
+            }
         } catch (e: Exception) {
             AppLogger.error("MemoryMonitor", "Failed to update memory info", e)
         }
@@ -140,7 +148,7 @@ object MemoryMonitor {
         try {
             val beforeGc = memoryBean.heapMemoryUsage.used
             System.gc()
-            Thread.sleep(100) // Give GC time to work
+            Thread.sleep(100)
             val afterGc = memoryBean.heapMemoryUsage.used
             val freed = beforeGc - afterGc
 
@@ -149,6 +157,18 @@ object MemoryMonitor {
             AppLogger.info("MemoryMonitor", "GC forced. Freed: ${MemoryInfo().formatBytes(freed)}")
         } catch (e: Exception) {
             AppLogger.error("MemoryMonitor", "Failed to force GC", e)
+        }
+    }
+
+    private fun readNativeRss(): Long {
+        return try {
+            val status = java.io.File("/proc/self/status").useLines { lines ->
+                lines.firstOrNull { it.startsWith("VmRSS:") }
+            } ?: return 0L
+            val parts = status.split("\\s+".toRegex())
+            if (parts.size >= 2) parts[1].toLong() * 1024L else 0L
+        } catch (_: Exception) {
+            0L
         }
     }
 
@@ -168,7 +188,10 @@ object MemoryMonitor {
             appendLine("  Used: ${info.formatBytes(info.nonHeapUsed)}")
             appendLine("  Max: ${info.formatBytes(info.nonHeapMax)}")
             appendLine()
-            appendLine("Total Memory:")
+            appendLine("Native Memory:")
+            appendLine("  RSS: ${info.formatBytes(info.nativeRss)}")
+            appendLine()
+            appendLine("Total Memory (Heap + Non-Heap):")
             appendLine("  Used: ${info.formatBytes(info.totalUsed)}")
             appendLine("  Max: ${info.formatBytes(info.totalMax)}")
             appendLine("  Usage: ${"%.2f".format(info.totalUsagePercent)}%")

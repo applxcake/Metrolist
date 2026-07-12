@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -369,6 +370,13 @@ fun LyricsView(
     var smoothPosition by remember(currentPosition) { mutableStateOf(currentPosition) }
 
     val currentPositionState = rememberUpdatedState(currentPosition)
+
+    // Hint GC when lyrics view leaves composition to free Skia native text resources
+    DisposableEffect(Unit) {
+        onDispose {
+            System.gc()
+        }
+    }
 
     LaunchedEffect(isPlaying) {
         if (!isPlaying) {

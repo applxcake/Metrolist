@@ -25,6 +25,10 @@ object GlobalYouTube {
     fun updateLocale(locale: YouTubeLocale) {
         innerTube.locale = locale
     }
+
+    fun close() {
+        client.close()
+    }
 }
 
 object GlobalInnerTube {

@@ -294,7 +294,7 @@ private fun LocalPlaylistLayout(
     isHeaderActionLoading: Boolean = false,
     onHeaderAction: (() -> Unit)? = null,
 ) {
-    val listState = HomeState.getLazyListState("local_${title.lowercase().replace(" ", "_")}")
+    val listState = HomeState.rememberListState("local_${title.lowercase().replace(" ", "_")}")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {

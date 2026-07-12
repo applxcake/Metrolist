@@ -164,5 +164,6 @@ class DesktopTokenProvider : TokenProvider {
     fun shutdown() {
         process?.destroyForcibly()
         process = null
+        runCatching { client.close() }
     }
 }

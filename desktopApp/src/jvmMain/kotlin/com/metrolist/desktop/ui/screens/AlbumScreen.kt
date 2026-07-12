@@ -79,7 +79,7 @@ fun AlbumScreen(
 
     val album = PlaylistAlbumState.albumPageData?.album ?: return
     val songs = PlaylistAlbumState.albumPageData?.songs ?: return
-    val listState = HomeState.getLazyListState("album_$albumId")
+    val listState = HomeState.rememberListState("album_$albumId")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {

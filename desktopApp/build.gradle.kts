@@ -342,7 +342,12 @@ compose.desktop {
         buildTypes.release.proguard.isEnabled.set(false)
 
         mainClass = "com.metrolist.desktop.MainKt"
-        jvmArgs += "--enable-native-access=ALL-UNNAMED"
+        jvmArgs += listOf(
+            "--enable-native-access=ALL-UNNAMED",
+            "-Xmx1g",
+        )
+
+        // -Xmx1g is to limit the maximum heap size to 1GB to avoid excessive memory usage. 
 
         nativeDistributions {
             val formats =
@@ -376,6 +381,7 @@ compose.desktop {
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
+                    "-Xmx1g",
                 )
 
             appResourcesRootDir.set(nativeResourcesDir)

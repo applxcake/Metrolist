@@ -7,9 +7,14 @@ package com.metrolist.desktop.state
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.YTItem
@@ -35,9 +40,9 @@ object HomeState {
     var selectedChip by mutableStateOf<Chip?>(null)
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
 
-    // Scroll state cache for HomeScreen sections to prevent reset on scroll
-    private val homeLazyListStates = boundedStateCache<LazyListState>()
-    private val homeLazyGridStates = boundedStateCache<LazyGridState>()
+    // Scroll position cache stores only necessary instead of full state
+    private val listScrollPositions = boundedStateCache<Pair<Int, Int>>()
+    private val gridScrollPositions = boundedStateCache<Pair<Int, Int>>()
 
     init {
         AppState.scope.launch {
@@ -61,9 +66,61 @@ object HomeState {
         }
     }
 
-    fun getLazyListState(key: String): LazyListState = homeLazyListStates.getOrPut(key) { LazyListState() }
+    fun saveListScroll(key: String, index: Int, offset: Int) {
+        listScrollPositions[key] = index to offset
+    }
 
-    fun getLazyGridState(key: String): LazyGridState = homeLazyGridStates.getOrPut(key) { LazyGridState() }
+    fun saveGridScroll(key: String, index: Int, offset: Int) {
+        gridScrollPositions[key] = index to offset
+    }
+
+    fun restoreListScroll(key: String): Pair<Int, Int> =
+        listScrollPositions.getOrPut(key) { 0 to 0 }
+
+    fun restoreGridScroll(key: String): Pair<Int, Int> =
+        gridScrollPositions.getOrPut(key) { 0 to 0 }
+
+    @Composable
+    fun rememberListState(key: String): LazyListState {
+        val (savedIndex, savedOffset) = restoreListScroll(key)
+        val state = remember(key) { LazyListState(savedIndex, savedOffset) }
+
+        LaunchedEffect(state) {
+            snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
+                .collect { (index, offset) ->
+                    saveListScroll(key, index, offset)
+                }
+        }
+
+        DisposableEffect(key) {
+            onDispose {
+                saveListScroll(key, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+            }
+        }
+
+        return state
+    }
+
+    @Composable
+    fun rememberGridState(key: String): LazyGridState {
+        val (savedIndex, savedOffset) = restoreGridScroll(key)
+        val state = remember(key) { LazyGridState(savedIndex, savedOffset) }
+
+        LaunchedEffect(state) {
+            snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
+                .collect { (index, offset) ->
+                    saveGridScroll(key, index, offset)
+                }
+        }
+
+        DisposableEffect(key) {
+            onDispose {
+                saveGridScroll(key, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+            }
+        }
+
+        return state
+    }
 
     private fun <T> boundedStateCache() =
         object : LinkedHashMap<String, T>(MAX_SCROLL_STATES, 0.75f, true) {
