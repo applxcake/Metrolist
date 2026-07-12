@@ -1051,7 +1051,9 @@ internal fun WordLevelLyricsImpl(
                 val ssMs = (s.syllable.startTime * 1000).toLong()
                 val seMs = (s.syllable.endTime * 1000).toLong()
                 val sgStart = globalX(s.startOffset)
-                val sgEnd = globalX(s.endOffset)
+                val isLastSyllable = activeSylIdx == alignedSyllables.lastIndex
+                val naturalSgEnd = globalX(s.endOffset)
+                val sgEnd = naturalSgEnd + (if (isLastSyllable) gradientWidth else 0f)
                 val dur = maxOf(1L, seMs - ssMs)
                 val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
                 val progress = elapsed.toFloat() / dur.toFloat()
@@ -1063,8 +1065,16 @@ internal fun WordLevelLyricsImpl(
                 }
 
                 val remainingMs = (dur - elapsed).toInt()
-                if (remainingMs > 0) {
-                    animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                val durationScale = if (isLastSyllable) {
+                    val naturalDist = (naturalSgEnd - sgStart).coerceAtLeast(1f)
+                    val extendedDist = sgEnd - sgStart
+                    (extendedDist / naturalDist).coerceIn(1f, 2f)
+                } else {
+                    1f
+                }
+                val adjustedRemainingMs = (remainingMs * durationScale).toInt()
+                if (adjustedRemainingMs > 0) {
+                    animState.globalX.animateTo(sgEnd, tween(durationMillis = adjustedRemainingMs, easing = LinearEasing))
                 }
             }
         }
@@ -1339,18 +1349,10 @@ internal fun WordLevelLyricsImpl(
                         } else {
                             val localX = curGX - lgs
                             val halfGradientWidth = gradientWidth / 2f
-                            val closeFactor = 1.2f
-                            val closeWindow = 5f * halfGradientWidth
-                            val closeStart = maxOf(lw - closeWindow, halfGradientWidth)
-                            val adjustedLocalX = if (localX > closeStart) {
-                                closeStart + (localX - closeStart) * closeFactor
-                            } else {
-                                localX
-                            }
                             val translate = if (isRtlLine) {
-                                lr - adjustedLocalX
+                                lr - localX
                             } else {
-                                ll + adjustedLocalX
+                                ll + localX
                             }
                             val bandStart: Float
                             val bandEnd: Float
@@ -1367,6 +1369,7 @@ internal fun WordLevelLyricsImpl(
                                 bandStart = translate - halfGradientWidth
                                 bandEnd = translate + halfGradientWidth
                             }
+
                             val brush = if (isRtlLine) {
                                 Brush.linearGradient(
                                     0.0f to unlitColor, 0.1f to unlitColor,
