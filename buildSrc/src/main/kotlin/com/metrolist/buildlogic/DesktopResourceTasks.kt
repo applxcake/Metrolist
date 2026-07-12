@@ -175,16 +175,17 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
             val resolved = mutableListOf<File>()
             val visited = mutableSetOf<String>()
             val pending = ArrayDeque(seeds.filter(File::isFile))
-            while (pending.isNotEmpty()) {
-                val file = pending.removeFirst()
-                if (!visited.add(file.canonicalPath)) continue
-                resolved += file
-                inspectLinkedLibraries(file).forEach { dependency ->
-                    if (dependency.name !in HOST_LIBRARIES && dependency.isFile) pending.add(dependency)
-                }
+        while (pending.isNotEmpty()) {
+            val file = pending.removeFirst()
+            if (!visited.add(file.canonicalPath)) continue
+            if (!shouldBundleRuntimeDependency(file)) continue
+            resolved += file
+            inspectLinkedLibraries(file).forEach { dependency ->
+                if (dependency.isFile && shouldBundleRuntimeDependency(dependency)) pending.add(dependency)
             }
-            return resolved
         }
+        return resolved
+    }
 
         private fun inspectLinkedLibraries(file: File): List<File> {
             val process = runCatching {
@@ -201,6 +202,9 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
             }
         }
 
+        private fun shouldBundleRuntimeDependency(file: File): Boolean =
+            file.name !in HOST_LIBRARIES && HOST_LIBRARY_PREFIXES.none(file.name::startsWith)
+
         private val HOST_LIBRARIES =
             setOf(
                 "ld-linux-x86-64.so.2",
@@ -212,6 +216,19 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
                 "libresolv.so.2",
                 "librt.so.1",
                 "libutil.so.1",
+            )
+
+        // Keep the core GLib/GObject stack on the host so the AppImage does not load
+        // a second copy alongside GTK/tray and GStreamer, which crashes on playback.
+        private val HOST_LIBRARY_PREFIXES =
+            setOf(
+                "libglib-2.0.so",
+                "libgobject-2.0.so",
+                "libgio-2.0.so",
+                "libgmodule-2.0.so",
+                "libgthread-2.0.so",
+                "libffi.so",
+                "libpcre2-8.so",
             )
     }
 }
