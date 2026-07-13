@@ -389,15 +389,18 @@ fun LyricsView(
             smoothPosition = currentPositionState.value
             return@LaunchedEffect
         }
-        var firstFrameTime = -1L
+        var lastPosition = currentPositionState.value
+        var lastPositionChangeTime = -1L
         while (true) {
             withFrameMillis { frameTime ->
-                if (firstFrameTime == -1L) {
-                    firstFrameTime = frameTime
+                val currentPos = currentPositionState.value
+                if (currentPos != lastPosition || lastPositionChangeTime == -1L) {
+                    lastPosition = currentPos
+                    lastPositionChangeTime = frameTime
                 }
-                val elapsed = frameTime - firstFrameTime
+                val elapsed = frameTime - lastPositionChangeTime
                 val clampedElapsed = elapsed.coerceAtMost(300L)
-                smoothPosition = currentPositionState.value + clampedElapsed
+                smoothPosition = currentPos + clampedElapsed
             }
         }
     }
