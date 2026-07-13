@@ -784,7 +784,7 @@ internal fun WordLevelLyricsImpl(
                     color = expressiveAccent,
                 ),
                 constraints = Constraints(),
-                skipCache = false,
+                skipCache = false, // this little friend causes a lot of troubles somehow when true/false.......
             )
         }
 
