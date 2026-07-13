@@ -75,6 +75,8 @@ private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
 private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 120.dp
 
+private const val LYRICS_KEEP_ALIVE_SYLLABLE_SCALE = 0.5f
+
 private const val RETIMING_OVERLAP_THRESHOLD_MS = 5L
 private const val RETIMING_GAP_THRESHOLD_MS = 1L
 private const val RETIMING_MAX_EXTENSION_MS = 1300L
@@ -537,7 +539,9 @@ fun LyricsView(
         val viewportHeightPx = constraints.maxHeight.toFloat()
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
-        val keepAliveZoneDp = LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
+        val hasSyllableTiming = remember(lyrics) { lyrics.any { !it.words.isNullOrEmpty() } }
+        val keepAliveMultiplier = if (hasSyllableTiming) LYRICS_KEEP_ALIVE_SYLLABLE_SCALE else 1f
+        val keepAliveZoneDp = LYRICS_KEEP_ALIVE_ZONE_BASE_DP * keepAliveMultiplier *
             ((Settings.shared.lyricsTextSize * textSizeMultiplier) / 36f).coerceAtLeast(1f)
         val keepAliveZonePx = with(density) { keepAliveZoneDp.roundToPx() }
 

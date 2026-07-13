@@ -1027,7 +1027,7 @@ internal fun WordLevelLyricsImpl(
         val lineEndTime   = remember(words) { words.lastOrNull()?.let { (it.endTime   * 1000).toLong() } ?: 0L }
         val effectiveEndTimeMs = adjustedEndTimeMs ?: lineEndTime
 
-        val animState = remember { LyricAnimationState() }
+        val animState = remember(mainText) { LyricAnimationState() }
 
         val activeSylIdx = remember(currentPosition, alignedSyllables) {
             var lo = 0; var hi = alignedSyllables.size - 1; var ans = -1
@@ -1225,7 +1225,7 @@ internal fun WordLevelLyricsImpl(
                 }
                 .graphicsLayer {
                     clip = false
-                    compositingStrategy = if (anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    compositingStrategy = if (anyGlowPossible && isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                 }
         ) {
             val pastColor = if (curColorState <= 0f) expressiveAccent else lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
