@@ -43,6 +43,7 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
@@ -148,15 +149,16 @@ fun FullscreenContentLayout(
                           val selectedIndices = remember { mutableStateListOf<Int>() }
 
                           Box(modifier = Modifier.fillMaxSize()) {
-                              LyricsView(
-                                  lyrics = lyrics,
-                                  agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
-                                  provider = LyricsState.currentLyricsProvider,
-                                  currentPosition = playerPos,
-                                  isPlaying = PlayerState.isPlaying,
-                                  onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-                                  isLoading = LyricsState.isLyricsLoading,
-                                  textSizeMultiplier = 1.2f,
+                               LyricsView(
+                                    lyrics = lyrics,
+                                    agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
+                                    provider = LyricsState.currentLyricsProvider,
+                                    currentPosition = playerPos,
+                                    isPlaying = PlayerState.isPlaying,
+                                    onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                                    isLoading = LyricsState.isLyricsLoading,
+                                    onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
+                                    textSizeMultiplier = 1.2f,
                                   isSelectionMode = isSelectionMode,
                                   selectedIndices = selectedIndices.toSet(),
                                   onToggleSelection = { idx ->

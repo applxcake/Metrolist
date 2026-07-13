@@ -87,6 +87,7 @@ import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.MemoryMonitor
+import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.shared.BuildConfig
@@ -392,6 +393,7 @@ fun main() {
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
 
     MemoryMonitor.initialize(applicationScope)
+    SkiaCacheCleaner.initialize()
 
     org.koin.core.context.startKoin {
         modules(

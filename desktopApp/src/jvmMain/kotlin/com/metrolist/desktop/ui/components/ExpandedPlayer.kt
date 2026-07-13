@@ -13,6 +13,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.desktop.utils.SkiaCacheCleaner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
@@ -184,6 +185,7 @@ private fun LyricsTabContent() {
             isPlaying = PlayerState.isPlaying,
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
             isLoading = LyricsState.isLyricsLoading,
+            onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
             textSizeMultiplier = 0.67f,
             isSelectionMode = false,
             selectedIndices = emptySet(),

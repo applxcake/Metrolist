@@ -119,6 +119,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
@@ -296,6 +297,7 @@ fun LyricsDrawer(
                             isPlaying = PlayerState.isPlaying,
                             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                             isLoading = LyricsState.isLyricsLoading,
+                            onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
                             isSelectionMode = isSelectionMode,
                             selectedIndices = selectedIndices.toSet(),
                             onToggleSelection = { idx ->

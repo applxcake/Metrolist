@@ -365,6 +365,7 @@ fun LyricsView(
     autoScrollText: String = "Auto scroll",
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
+    onLyricsClosed: () -> Unit = {},
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
@@ -385,6 +386,7 @@ fun LyricsView(
     DisposableEffect(Unit) {
         onDispose {
             System.gc()
+            onLyricsClosed()
         }
     }
 
