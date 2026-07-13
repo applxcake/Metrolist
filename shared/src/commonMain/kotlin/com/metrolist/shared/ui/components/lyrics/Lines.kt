@@ -49,15 +49,14 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,6 +83,7 @@ internal fun InlineLyricsLine(
     isSelectionMode: Boolean = false,
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
+    textMeasurer: TextMeasurer,
 ) {
     val allWords  = entry.words
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
@@ -232,6 +232,7 @@ internal fun InlineLyricsLine(
                         isBackground    = false,
                         focusedAlpha    = focusedAlpha,
                         alignment       = alignment,
+                        textMeasurer    = textMeasurer,
                     )
                 } else {
                     Text(
@@ -278,6 +279,7 @@ internal fun InlineLyricsLine(
                                     isBackground    = true,
                                     focusedAlpha    = 1.0f,
                                     alignment       = alignment,
+                                    textMeasurer    = textMeasurer,
                                 )
                             } else if (bgText.isNotBlank()) {
                                 Text(
@@ -345,6 +347,7 @@ internal fun InlineLyricsLine(
                         isBackground      = false,
                         focusedAlpha      = 0.72f,
                         alignment         = alignment,
+                        textMeasurer      = textMeasurer,
                     )
                 } else {
                     Text(
@@ -376,6 +379,7 @@ fun WordLevelLyrics(
     isBackground: Boolean,
     focusedAlpha: Float,
     alignment: TextAlign,
+    textMeasurer: TextMeasurer,
 ) {
     WordLevelLyricsImpl(
         mainText = mainText,
@@ -389,6 +393,7 @@ fun WordLevelLyrics(
         isBackground = isBackground,
         focusedAlpha = focusedAlpha,
         alignment = alignment,
+        textMeasurer = textMeasurer,
     )
 }
 
@@ -618,8 +623,8 @@ internal fun WordLevelLyricsImpl(
     isBackground: Boolean,
     focusedAlpha: Float,
     alignment: TextAlign,
+    textMeasurer: TextMeasurer,
 ) {
-    val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
@@ -776,11 +781,10 @@ internal fun WordLevelLyricsImpl(
                 text = annotated,
                 style = lyricStyle.copy(
                     textAlign = TextAlign.Start,
-                    textMotion = TextMotion.Animated,
                     color = expressiveAccent,
                 ),
                 constraints = Constraints(),
-                skipCache = true, //never remove this or youll get rendering bug
+                skipCache = false,
             )
         }
 

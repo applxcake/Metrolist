@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -368,6 +369,7 @@ fun LyricsView(
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
     val colorScheme = MaterialTheme.colorScheme
+    val textMeasurer = rememberTextMeasurer()
     
     var smoothPosition by remember { mutableStateOf(currentPosition) }
 
@@ -725,6 +727,7 @@ fun LyricsView(
                                             alignment = lineAlignments[idx] ?: TextAlign.Start,
                                             textSizeMultiplier = textSizeMultiplier,
                                             textColor = textColor,
+                                            textMeasurer = textMeasurer,
                                         )
                                     }
                                     is LyricsListItem.Provider -> {
