@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -198,7 +199,7 @@ class ListenTogetherClient {
         private const val MAX_RECONNECT_ATTEMPTS = 15
         private const val INITIAL_RECONNECT_DELAY_MS = 1000L
         private const val MAX_RECONNECT_DELAY_MS = 120000L
-        private const val PING_INTERVAL_MS = 25000L
+        private const val PING_INTERVAL_MS = 2_000L
         private const val MAX_LOG_ENTRIES = 500
         private const val SESSION_GRACE_PERIOD_MS = 10 * 60 * 1000L
 
@@ -242,6 +243,15 @@ class ListenTogetherClient {
 
     private val _events = MutableSharedFlow<ListenTogetherEvent>()
     val events: SharedFlow<ListenTogetherEvent> = _events.asSharedFlow()
+    private val eventQueue = Channel<ListenTogetherEvent>(Channel.UNLIMITED)
+
+    private data class OutgoingMessage(
+        val session: DefaultClientWebSocketSession,
+        val type: String,
+        val data: ByteArray,
+    )
+
+    private val outgoingMessages = Channel<OutgoingMessage>(Channel.UNLIMITED)
 
     private val codec = MessageCodec(true)
 
@@ -260,9 +270,26 @@ class ListenTogetherClient {
     private var pendingAction: PendingAction? = null
 
     private var serverUrl: String = DEFAULT_SERVER_URL
+    private val serverClock = ServerClock { System.nanoTime() / 1_000_000L }
+    private var pingSequence = 0L
+    private var lastPongSequence = 0L
+    private var lastPlaybackRevision = 0L
 
     init {
         restorePersistedSession()
+        scope.launch {
+            for (event in eventQueue) _events.emit(event)
+        }
+        scope.launch {
+            for (message in outgoingMessages) {
+                if (webSocketSession !== message.session) continue
+                runCatching {
+                    message.session.send(Frame.Binary(fin = true, data = message.data))
+                }.onFailure {
+                    log(LogLevel.ERROR, "Failed to send message", "${message.type}: ${it.message}")
+                }
+            }
+        }
     }
 
     private val client =
@@ -325,6 +352,9 @@ class ListenTogetherClient {
                 log(LogLevel.INFO, "Connected to server")
                 _connectionState.value = ConnectionState.CONNECTED
                 reconnectAttempts = 0
+                serverClock.reset()
+                pingSequence = 0L
+                lastPongSequence = 0L
                 startPingJob()
                 if (pendingAction != null) {
                     executePendingAction()
@@ -455,6 +485,8 @@ class ListenTogetherClient {
         _userId.value = null
         _pendingJoinRequests.value = emptyList()
         _bufferingUsers.value = emptyList()
+        lastPlaybackRevision = 0L
+        serverClock.reset()
 
         reconnectAttempts = 0
 
@@ -466,8 +498,8 @@ class ListenTogetherClient {
         pingJob =
             scope.launch {
                 while (true) {
-                    delay(PING_INTERVAL_MS)
                     sendPing()
+                    delay(PING_INTERVAL_MS)
                 }
             }
     }
@@ -548,6 +580,16 @@ class ListenTogetherClient {
         }
     }
 
+    private fun acceptRevision(revision: Long): Boolean {
+        if (revision <= 0L) return true
+        if (revision < lastPlaybackRevision) {
+            log(LogLevel.DEBUG, "Ignored stale playback revision", "$revision < $lastPlaybackRevision")
+            return false
+        }
+        lastPlaybackRevision = maxOf(lastPlaybackRevision, revision)
+        return true
+    }
+
     private fun handleMessage(data: ByteArray) {
         log(LogLevel.DEBUG, "Received binary message", "${data.size} bytes")
 
@@ -562,6 +604,7 @@ class ListenTogetherClient {
                     sessionToken = payload.sessionToken
                     storedRoomCode = payload.roomCode
                     wasHost = true
+                    lastPlaybackRevision = 0L
                     sessionStartTime = System.currentTimeMillis()
                     persistSession()
 
@@ -577,7 +620,7 @@ class ListenTogetherClient {
                         )
 
                     log(LogLevel.INFO, "Room created", "Code: ${payload.roomCode}")
-                    scope.launch { _events.emit(ListenTogetherEvent.RoomCreated(payload.roomCode, payload.userId)) }
+                    eventQueue.trySend(ListenTogetherEvent.RoomCreated(payload.roomCode, payload.userId))
                 }
 
                 MessageTypes.JOIN_REQUEST -> {
@@ -591,14 +634,7 @@ class ListenTogetherClient {
 
                     _pendingJoinRequests.value += payload
                     log(LogLevel.INFO, "Join request received", "User: ${payload.username}")
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.JoinRequestReceived(
-                                payload.userId,
-                                payload.username,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(ListenTogetherEvent.JoinRequestReceived(payload.userId, payload.username))
                 }
 
                 MessageTypes.JOIN_APPROVED -> {
@@ -612,23 +648,16 @@ class ListenTogetherClient {
                     persistSession()
 
                     _roomState.value = payload.state
+                    lastPlaybackRevision = payload.state.revision
 
                     log(LogLevel.INFO, "Joined room", "Code: ${payload.roomCode}")
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.JoinApproved(
-                                payload.roomCode,
-                                payload.userId,
-                                payload.state,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(ListenTogetherEvent.JoinApproved(payload.roomCode, payload.userId, payload.state))
                 }
 
                 MessageTypes.JOIN_REJECTED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? JoinRejectedPayload ?: return
                     log(LogLevel.WARNING, "Join rejected", payload.reason)
-                    scope.launch { _events.emit(ListenTogetherEvent.JoinRejected(payload.reason)) }
+                    eventQueue.trySend(ListenTogetherEvent.JoinRejected(payload.reason))
                 }
 
                 MessageTypes.USER_JOINED -> {
@@ -641,7 +670,7 @@ class ListenTogetherClient {
                     _pendingJoinRequests.value = _pendingJoinRequests.value.filter { it.userId != payload.userId }
 
                     log(LogLevel.INFO, "User joined", payload.username)
-                    scope.launch { _events.emit(ListenTogetherEvent.UserJoined(payload.userId, payload.username)) }
+                    eventQueue.trySend(ListenTogetherEvent.UserJoined(payload.userId, payload.username))
                 }
 
                 MessageTypes.USER_LEFT -> {
@@ -652,7 +681,7 @@ class ListenTogetherClient {
                         )
                     }
                     log(LogLevel.INFO, "User left", payload.username)
-                    scope.launch { _events.emit(ListenTogetherEvent.UserLeft(payload.userId, payload.username)) }
+                    eventQueue.trySend(ListenTogetherEvent.UserLeft(payload.userId, payload.username))
                 }
 
                 MessageTypes.HOST_CHANGED -> {
@@ -672,16 +701,14 @@ class ListenTogetherClient {
                         _role.value = RoomRole.GUEST
                     }
                     log(LogLevel.INFO, "Host changed", "New host: ${payload.newHostName}")
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.HostChanged(
-                                payload.newHostId,
-                                payload.newHostName,
-                                previousRole == RoomRole.HOST,
-                                _role.value == RoomRole.HOST,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(
+                        ListenTogetherEvent.HostChanged(
+                            payload.newHostId,
+                            payload.newHostName,
+                            previousRole == RoomRole.HOST,
+                            _role.value == RoomRole.HOST,
+                        ),
+                    )
                 }
 
                 MessageTypes.KICKED -> {
@@ -691,11 +718,13 @@ class ListenTogetherClient {
                     clearPersistedSession()
                     _roomState.value = null
                     _role.value = RoomRole.NONE
-                    scope.launch { _events.emit(ListenTogetherEvent.Kicked(payload.reason)) }
+                    lastPlaybackRevision = 0L
+                    eventQueue.trySend(ListenTogetherEvent.Kicked(payload.reason))
                 }
 
                 MessageTypes.SYNC_PLAYBACK -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? PlaybackActionPayload ?: return
+                    if (!acceptRevision(payload.revision)) return
                     log(LogLevel.DEBUG, "Playback sync", "Action: ${payload.action}")
 
                     when (payload.action) {
@@ -704,6 +733,8 @@ class ListenTogetherClient {
                                 state.copy(
                                     isPlaying = true,
                                     position = payload.position ?: state.position,
+                                    lastUpdate = payload.serverTime ?: state.lastUpdate,
+                                    revision = maxOf(state.revision, payload.revision),
                                 )
                             }
                         }
@@ -713,6 +744,8 @@ class ListenTogetherClient {
                                 state.copy(
                                     isPlaying = false,
                                     position = payload.position ?: state.position,
+                                    lastUpdate = payload.serverTime ?: state.lastUpdate,
+                                    revision = maxOf(state.revision, payload.revision),
                                 )
                             }
                         }
@@ -721,6 +754,8 @@ class ListenTogetherClient {
                             _roomState.value = _roomState.value?.let { state ->
                                 state.copy(
                                     position = payload.position ?: state.position,
+                                    lastUpdate = payload.serverTime ?: state.lastUpdate,
+                                    revision = maxOf(state.revision, payload.revision),
                                 )
                             }
                         }
@@ -730,7 +765,15 @@ class ListenTogetherClient {
                                 _roomState.value?.copy(
                                     currentTrack = payload.trackInfo,
                                     isPlaying = false,
-                                    position = 0,
+                                    position = payload.position ?: 0,
+                                    lastUpdate = payload.serverTime ?: _roomState.value?.lastUpdate ?: 0L,
+                                    queue =
+                                        if (payload.revision > 0L) {
+                                            payload.queue.orEmpty()
+                                        } else {
+                                            _roomState.value?.queue.orEmpty()
+                                        },
+                                    revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
                                 )
                         }
 
@@ -738,9 +781,20 @@ class ListenTogetherClient {
                             val ti = payload.trackInfo
                             if (ti != null) {
                                 val currentQueue = _roomState.value?.queue ?: emptyList()
+                                val updatedQueue =
+                                    if (payload.revision > 0L) {
+                                        payload.queue.orEmpty()
+                                    } else {
+                                        if (payload.insertNext == true) {
+                                            listOf(ti) + currentQueue
+                                        } else {
+                                            currentQueue + ti
+                                        }
+                                    }
                                 _roomState.value =
                                     _roomState.value?.copy(
-                                        queue = if (payload.insertNext == true) listOf(ti) + currentQueue else currentQueue + ti,
+                                        queue = updatedQueue,
+                                        revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
                                     )
                             }
                         }
@@ -751,44 +805,75 @@ class ListenTogetherClient {
                                 val currentQueue = _roomState.value?.queue ?: emptyList()
                                 _roomState.value =
                                     _roomState.value?.copy(
-                                        queue = currentQueue.filter { it.id != id },
+                                        queue =
+                                            if (payload.revision > 0L) {
+                                                payload.queue.orEmpty()
+                                            } else {
+                                                currentQueue.filter { it.id != id }
+                                            },
+                                        revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
                                     )
                             }
                         }
 
                         PlaybackActions.QUEUE_CLEAR -> {
-                            _roomState.value = _roomState.value?.copy(queue = emptyList())
+                            _roomState.value = _roomState.value?.copy(queue = emptyList(), revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision))
                         }
 
                         PlaybackActions.SET_VOLUME -> {
                             val vol = payload.volume
                             if (vol != null) {
-                                _roomState.value = _roomState.value?.copy(volume = vol.coerceIn(0f, 1f))
+                                _roomState.value = _roomState.value?.copy(volume = vol.coerceIn(0f, 1f), revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision))
                             }
+                        }
+
+                        PlaybackActions.SYNC_QUEUE -> {
+                            _roomState.value = _roomState.value?.copy(
+                                queue = payload.queue.orEmpty(),
+                                revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
+                            )
                         }
                     }
 
-                    scope.launch { _events.emit(ListenTogetherEvent.PlaybackSync(payload)) }
+                    eventQueue.trySend(ListenTogetherEvent.PlaybackSync(payload))
                 }
 
                 MessageTypes.BUFFER_WAIT -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? BufferWaitPayload ?: return
                     _bufferingUsers.value = payload.waitingFor
                     log(LogLevel.DEBUG, "Waiting for buffering", "Users: ${payload.waitingFor.size}")
-                    scope.launch { _events.emit(ListenTogetherEvent.BufferWait(payload.trackId, payload.waitingFor)) }
+                    eventQueue.trySend(ListenTogetherEvent.BufferWait(payload.trackId, payload.waitingFor))
                 }
 
                 MessageTypes.BUFFER_COMPLETE -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? BufferCompletePayload ?: return
                     _bufferingUsers.value = emptyList()
                     log(LogLevel.INFO, "All users buffered", "Track: ${payload.trackId}")
-                    scope.launch { _events.emit(ListenTogetherEvent.BufferComplete(payload.trackId)) }
+                    eventQueue.trySend(ListenTogetherEvent.BufferComplete(payload.trackId))
                 }
 
                 MessageTypes.SYNC_STATE -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? SyncStatePayload ?: return
+                    if (!acceptRevision(payload.revision)) return
                     log(LogLevel.DEBUG, "Sync state received")
-                    scope.launch { _events.emit(ListenTogetherEvent.SyncStateReceived(payload)) }
+                    _roomState.value = _roomState.value?.copy(
+                        currentTrack = payload.currentTrack,
+                        isPlaying = payload.isPlaying,
+                        position = payload.position,
+                        lastUpdate = payload.lastUpdate,
+                        queue = payload.queue ?: _roomState.value?.queue.orEmpty(),
+                        volume = payload.volume ?: _roomState.value?.volume ?: 1f,
+                        revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
+                    )
+                    eventQueue.trySend(ListenTogetherEvent.SyncStateReceived(payload))
+                }
+
+                MessageTypes.PONG -> {
+                    val payload = codec.decodePayload(msgType, payloadBytes) as? PongPayload ?: return
+                    if (payload.sequence <= lastPongSequence) return
+                    lastPongSequence = payload.sequence
+                    val firstSample = serverClock.recordSample(payload.clientTime, payload.serverReceiveTime, payload.serverSendTime)
+                    if (firstSample && isInRoom) requestSync()
                 }
 
                 MessageTypes.RECONNECTED -> {
@@ -796,53 +881,36 @@ class ListenTogetherClient {
                     _userId.value = payload.userId
                     _role.value = if (payload.isHost) RoomRole.HOST else RoomRole.GUEST
                     _roomState.value = payload.state
+                    lastPlaybackRevision = payload.state.revision
                     persistSession()
                     log(LogLevel.INFO, "Reconnected to room", "Code: ${payload.roomCode}, isHost: ${payload.isHost}")
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.Reconnected(
-                                payload.roomCode,
-                                payload.userId,
-                                payload.state,
-                                payload.isHost,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(ListenTogetherEvent.Reconnected(payload.roomCode, payload.userId, payload.state, payload.isHost))
                 }
 
                 MessageTypes.USER_RECONNECTED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? UserReconnectedPayload ?: return
                     log(LogLevel.INFO, "User reconnected", payload.username)
-                    scope.launch { _events.emit(ListenTogetherEvent.UserReconnected(payload.userId, payload.username)) }
+                    eventQueue.trySend(ListenTogetherEvent.UserReconnected(payload.userId, payload.username))
                 }
 
                 MessageTypes.USER_DISCONNECTED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? UserDisconnectedPayload ?: return
                     log(LogLevel.INFO, "User temporarily disconnected", payload.username)
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.UserDisconnected(
-                                payload.userId,
-                                payload.username,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(ListenTogetherEvent.UserDisconnected(payload.userId, payload.username))
                 }
 
                 MessageTypes.SUGGESTION_RECEIVED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? SuggestionReceivedPayload ?: return
                     _pendingSuggestions.value += payload
                     log(LogLevel.INFO, "Suggestion received", "${payload.fromUsername}: ${payload.trackInfo.title}")
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.SuggestionReceived(
-                                payload.suggestionId,
-                                payload.fromUserId,
-                                payload.fromUsername,
-                                payload.trackInfo,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(
+                        ListenTogetherEvent.SuggestionReceived(
+                            payload.suggestionId,
+                            payload.fromUserId,
+                            payload.fromUsername,
+                            payload.trackInfo,
+                        ),
+                    )
                 }
 
                 MessageTypes.SUGGESTION_APPROVED -> {
@@ -850,14 +918,7 @@ class ListenTogetherClient {
                     _pendingSuggestions.value =
                         _pendingSuggestions.value.filter { it.suggestionId != payload.suggestionId }
                     log(LogLevel.INFO, "Suggestion approved", payload.trackInfo.title)
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.SuggestionApproved(
-                                payload.suggestionId,
-                                payload.trackInfo,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(ListenTogetherEvent.SuggestionApproved(payload.suggestionId, payload.trackInfo))
                 }
 
                 MessageTypes.SUGGESTION_REJECTED -> {
@@ -865,20 +926,13 @@ class ListenTogetherClient {
                     _pendingSuggestions.value =
                         _pendingSuggestions.value.filter { it.suggestionId != payload.suggestionId }
                     log(LogLevel.INFO, "Suggestion rejected", payload.suggestionId)
-                    scope.launch {
-                        _events.emit(
-                            ListenTogetherEvent.SuggestionRejected(
-                                payload.suggestionId,
-                                payload.reason,
-                            ),
-                        )
-                    }
+                    eventQueue.trySend(ListenTogetherEvent.SuggestionRejected(payload.suggestionId, payload.reason))
                 }
 
                 MessageTypes.ERROR -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? ErrorPayload ?: return
                     log(LogLevel.ERROR, "Server error", "${payload.code}: ${payload.message}")
-                    scope.launch { _events.emit(ListenTogetherEvent.ServerError(payload.code, payload.message)) }
+                    eventQueue.trySend(ListenTogetherEvent.ServerError(payload.code, payload.message))
                 }
             }
         } catch (e: Exception) {
@@ -899,13 +953,7 @@ class ListenTogetherClient {
                 log(LogLevel.ERROR, "Failed to send message", "$type: socket not connected")
                 return
             }
-            scope.launch {
-                runCatching {
-                    session.send(Frame.Binary(fin = true, data = data))
-                }.onFailure {
-                    log(LogLevel.ERROR, "Failed to send message", "$type: ${it.message}")
-                }
-            }
+            outgoingMessages.trySend(OutgoingMessage(session, type, data))
         } catch (e: Exception) {
             log(LogLevel.ERROR, "Error encoding message", "$type: ${e.message}")
         }
@@ -916,7 +964,7 @@ class ListenTogetherClient {
     }
 
     private fun sendPing() {
-        sendMessageNoPayload(MessageTypes.PING)
+        sendMessage(MessageTypes.PING, PingPayload(System.nanoTime() / 1_000_000L, ++pingSequence))
     }
 
     private fun sendCreateRoom(username: String) {
@@ -959,8 +1007,14 @@ class ListenTogetherClient {
     }
 
     fun leaveRoom() {
-        sendMessageNoPayload(MessageTypes.LEAVE_ROOM)
-        disconnect()
+        val session = webSocketSession
+        val data = runCatching { codec.encode(MessageTypes.LEAVE_ROOM, null) }.getOrNull()
+        scope.launch {
+            if (session != null && data != null && webSocketSession === session) {
+                runCatching { session.send(Frame.Binary(fin = true, data = data)) }
+            }
+            disconnect()
+        }
     }
 
     fun approveJoin(userId: String) {
@@ -1005,7 +1059,7 @@ class ListenTogetherClient {
                 queue = queue,
                 queueTitle = queueTitle,
                 volume = volume,
-                serverTime = System.currentTimeMillis(),
+                capturedAtServerTime = serverClock.serverTimeNow(),
             )
         sendMessage(MessageTypes.PLAYBACK_ACTION, payload)
     }
@@ -1017,6 +1071,15 @@ class ListenTogetherClient {
     fun requestSync() {
         sendMessageNoPayload(MessageTypes.REQUEST_SYNC)
     }
+
+    fun adjustedPosition(
+        position: Long,
+        effectiveAtServerTime: Long?,
+        isPlaying: Boolean,
+        duration: Long? = null,
+    ): Long = serverClock.positionAt(position, effectiveAtServerTime, isPlaying, duration)
+
+    fun serverTimeNow(): Long? = serverClock.serverTimeNow()
 
     fun suggestTrack(trackInfo: TrackInfo) {
         sendMessage(MessageTypes.SUGGEST_TRACK, SuggestTrackPayload(trackInfo))

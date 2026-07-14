@@ -172,7 +172,7 @@ class ExoMusicPlayer {
 
         exoPlayer =
             ExoPlayer
-                .Builder(context)
+                .Builder(context, StableAudioRenderersFactory(context))
                 .setAudioAttributes(
                     AudioAttributes
                         .Builder()

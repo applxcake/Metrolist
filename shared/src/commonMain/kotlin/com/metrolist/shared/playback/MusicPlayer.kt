@@ -26,6 +26,10 @@ expect class MusicPlayer() {
 
     fun setVolume(level: Int)
 
+    fun playbackSpeed(): Float
+
+    fun setPlaybackSpeed(speed: Float)
+
     fun setQueue(
         songs: List<SongItem>,
         startPlaying: Boolean = false,

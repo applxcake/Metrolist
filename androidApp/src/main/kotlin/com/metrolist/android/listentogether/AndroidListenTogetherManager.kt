@@ -1,6 +1,7 @@
 package com.metrolist.android.listentogether
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.listentogether.network.*
@@ -22,6 +23,7 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -99,8 +102,15 @@ object AndroidListenTogetherManager {
     private const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
     private val DEFAULT_SERVER = ListenTogetherServer("The Meowery", DEFAULT_SERVER_URL, "Poland", "Nyx")
     private const val MAX_RECONNECT_ATTEMPTS = 10
-    private const val PING_INTERVAL_MS = 25_000L
+    private const val INITIAL_PING_INTERVAL_MS = 2_000L
+    private const val STEADY_PING_INTERVAL_MS = 15_000L
+    private const val INITIAL_CLOCK_SAMPLE_COUNT = 5
     private const val SYNC_DEBOUNCE_MS = 800L
+    private const val MIN_DRIFT_MS = 50L
+    private const val SOFT_DRIFT_LIMIT_MS = 750L
+    private const val DRIFT_CORRECTION_WINDOW_MS = 20_000L
+    private const val MAX_DRIFT_SPEED_DELTA = 0.015f
+    private const val MAX_DRIFT_CORRECTION_DURATION_MS = 60_000L
     private const val MAX_LOG_ENTRIES = 500
     private const val LIST_SEPARATOR = "\n"
     private val logTimestampFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
@@ -157,6 +167,20 @@ object AndroidListenTogetherManager {
     private var initialized = false
     private var lastSyncedQueueSignature: String? = null
     private var lastSyncedVolume: Float? = null
+    private val serverClock = ServerClock(SystemClock::elapsedRealtime)
+    private var pingSequence = 0L
+    private var lastPongSequence = 0L
+    private var lastPlaybackRevision = 0L
+    private var driftCorrectionJob: Job? = null
+    private var readinessRecoveryJob: Job? = null
+    private var remotePlaybackJob: Job? = null
+    private var remotePlaybackGeneration = 0
+    private var loadingTrackId: String? = null
+    private var loadingQueueIds: List<String>? = null
+    private var bufferingTrackId: String? = null
+    private var driftBaseSpeed = 1f
+    private var driftCorrectedPlayer: PlayerConnection? = null
+    private var driftCorrectionGeneration = 0
 
     val isGuestPlaybackLocked: Boolean
         get() = _role.value == RoomRole.GUEST && _isInRoom.value && !isApplyingRemoteState
@@ -171,6 +195,12 @@ object AndroidListenTogetherManager {
     }
 
     fun initialize(context: Context, playerConnection: PlayerConnection) {
+        val samePlayer = this.playerConnection === playerConnection
+        val replacedPlayer = this.playerConnection?.takeIf { it !== playerConnection }
+        if (replacedPlayer != null) {
+            cancelDriftCorrection()
+            cancelRemotePlayback()
+        }
         this.playerConnection = playerConnection
         if (!initialized) {
             _username.value = Settings.shared.listenTogetherUsername.ifBlank {
@@ -188,7 +218,18 @@ object AndroidListenTogetherManager {
             _autoJoinPairedRoom.value = Settings.shared.listenTogetherAutoJoinPairedRoom
             initialized = true
         }
-        startPlayerSyncObserver(playerConnection)
+        if (!samePlayer || playerSyncJob?.isActive != true) {
+            startPlayerSyncObserver(playerConnection)
+        }
+        if (replacedPlayer != null && _role.value == RoomRole.GUEST && _isInRoom.value) {
+            scope.launch {
+                val connected = withTimeoutOrNull(5_000L) {
+                    while (!playerConnection.isConnected.value) delay(50L)
+                    true
+                } == true
+                if (connected && this@AndroidListenTogetherManager.playerConnection === playerConnection) requestSync()
+            }
+        }
         if (_autoJoinPairedRoom.value && _pairedRoomCode.value.isNotBlank() && !_isInRoom.value && _username.value.isNotBlank()) {
             joinRoom(_pairedRoomCode.value)
         }
@@ -197,18 +238,31 @@ object AndroidListenTogetherManager {
     private fun startPlayerSyncObserver(playerConnection: PlayerConnection) {
         playerSyncJob?.cancel()
         playerSyncJob = scope.launch {
-            var lastTrackId: String? = null
-            var lastPlaying: Boolean? = null
-            var lastPositionBucket: Long? = null
+            val observingExistingHost = _role.value == RoomRole.HOST && _isInRoom.value
+            if (observingExistingHost) {
+                while (!playerConnection.isConnected.value && this@AndroidListenTogetherManager.playerConnection === playerConnection) {
+                    delay(50L)
+                }
+            }
+            var lastTrackId: String? = playerConnection.currentSong.value?.id.takeIf { observingExistingHost }
+            var lastPlaying: Boolean? = playerConnection.isPlaying.value.takeIf { observingExistingHost }
+            var lastPositionBucket: Long? = playerConnection.currentPositionMs().div(3000L).takeIf { observingExistingHost }
             while (true) {
                 delay(SYNC_DEBOUNCE_MS)
                 if (_role.value != RoomRole.HOST || !_isInRoom.value || isApplyingRemoteState) continue
                 val song = playerConnection.currentSong.value
+                if (kotlin.math.abs(playerConnection.playbackSpeed() - 1f) > 0.001f) {
+                    playerConnection.setPlaybackSpeedFromRemote(1f)
+                }
                 val trackId = song?.id
                 val isPlaying = playerConnection.isPlaying.value
-                val position = playerConnection.currentPosition.value
+                val position = playerConnection.currentPositionMs()
                 val volume = playerConnection.volume.value
                 val positionBucket = position / 3000L
+                val playerQueue = playerConnection.queueSongs.value
+                val currentQueueIndex = playerQueue.indexOfFirst { it.id == trackId }
+                val upcomingQueue = playerQueue.drop(if (currentQueueIndex >= 0) currentQueueIndex + 1 else 0)
+                val upcomingTrackInfos = upcomingQueue.mapNotNull { it.toTrackInfo() }
 
                 _roomState.value?.let { state ->
                     _roomState.value =
@@ -216,14 +270,24 @@ object AndroidListenTogetherManager {
                             currentTrack = song.toTrackInfo(),
                             isPlaying = isPlaying,
                             position = position,
-                            lastUpdate = System.currentTimeMillis(),
+                            lastUpdate = serverClock.serverTimeNow() ?: System.currentTimeMillis(),
                             volume = volume,
-                            queue = playerConnection.queueSongs.value.mapNotNull { it.toTrackInfo() },
+                            queue = upcomingTrackInfos,
                         )
                 }
 
                 if (trackId != null && trackId != lastTrackId) {
-                    sendPlaybackAction(PlaybackActionPayload(action = PlaybackActions.CHANGE_TRACK, trackId = trackId, position = 0L, trackInfo = song.toTrackInfo(), serverTime = System.currentTimeMillis()))
+                    sendPlaybackAction(
+                        PlaybackActionPayload(
+                            action = PlaybackActions.CHANGE_TRACK,
+                            trackId = trackId,
+                            position = position,
+                            trackInfo = song.toTrackInfo(),
+                            queue = upcomingTrackInfos,
+                        ),
+                    )
+                    lastSyncedQueueSignature =
+                        upcomingTrackInfos.takeIf { it.isNotEmpty() }?.joinToString("|") { it.id }
                     lastTrackId = trackId
                     lastPlaying = null
                     lastPositionBucket = null
@@ -233,15 +297,15 @@ object AndroidListenTogetherManager {
 
                 val previousVolume = lastSyncedVolume
                 if (previousVolume == null || kotlin.math.abs(previousVolume - volume) > 0.01f) {
-                    sendPlaybackAction(PlaybackActionPayload(action = PlaybackActions.SET_VOLUME, volume = volume, serverTime = System.currentTimeMillis()))
+                    sendPlaybackAction(PlaybackActionPayload(action = PlaybackActions.SET_VOLUME, volume = volume))
                     lastSyncedVolume = volume
                 }
 
                 if (trackId != null && lastPlaying != isPlaying) {
-                    sendPlaybackAction(PlaybackActionPayload(action = if (isPlaying) PlaybackActions.PLAY else PlaybackActions.PAUSE, trackId = trackId, position = position, serverTime = System.currentTimeMillis()))
+                    sendPlaybackAction(PlaybackActionPayload(action = if (isPlaying) PlaybackActions.PLAY else PlaybackActions.PAUSE, trackId = trackId, position = position))
                     lastPlaying = isPlaying
                 } else if (trackId != null && isPlaying && lastPositionBucket != positionBucket) {
-                    sendPlaybackAction(PlaybackActionPayload(action = PlaybackActions.SEEK, trackId = trackId, position = position, serverTime = System.currentTimeMillis()))
+                    sendPlaybackAction(PlaybackActionPayload(action = PlaybackActions.PLAY, trackId = trackId, position = position))
                     lastPositionBucket = positionBucket
                 }
             }
@@ -362,7 +426,10 @@ object AndroidListenTogetherManager {
                 _connectionState.value = ConnectionState.CONNECTED
                 Log.d(TAG, "websocket connected")
                 reconnectAttempts = 0
-                startPingJob()
+                serverClock.reset()
+                pingSequence = 0L
+                lastPongSequence = 0L
+                startPingJob(session)
                 sendPendingAction()
                 listenerJob?.cancel()
                 listenerJob = launch {
@@ -376,8 +443,9 @@ object AndroidListenTogetherManager {
                             }
                         }
                     } catch (e: Exception) {
-                        Log.e(TAG, "websocket listener failed", e)
-                        handleDisconnect(true)
+                        if (e !is CancellationException) Log.e(TAG, "websocket listener failed", e)
+                    } finally {
+                        if (webSocketSession === session) handleDisconnect(true)
                     }
                 }
             } catch (e: Exception) {
@@ -424,6 +492,10 @@ object AndroidListenTogetherManager {
     fun leaveRoom() {
         scope.launch {
             runCatching { sendMessageNoPayload(MessageTypes.LEAVE_ROOM) }
+            pingJob?.cancel()
+            pingJob = null
+            listenerJob?.cancel()
+            listenerJob = null
             cleanupRoomState(true)
             runCatching { webSocketSession?.close(CloseReason(CloseReason.Codes.NORMAL, "User disconnected")) }
             webSocketSession = null
@@ -483,6 +555,9 @@ object AndroidListenTogetherManager {
 
     fun cleanup() {
         listenerJob?.cancel(); pingJob?.cancel(); playerSyncJob?.cancel()
+        cancelDriftCorrection()
+        readinessRecoveryJob?.cancel()
+        remotePlaybackJob?.cancel()
         scope.launch { runCatching { webSocketSession?.close() } }
         webSocketSession = null
         cleanupRoomState(false)
@@ -498,15 +573,25 @@ object AndroidListenTogetherManager {
         _pendingSuggestions.value = emptyList()
         lastSyncedQueueSignature = null
         lastSyncedVolume = null
+        lastPlaybackRevision = 0L
+        cancelRemotePlayback()
+        serverClock.reset()
         if (clearSession) sessionToken = null
     }
 
-    private fun startPingJob() {
+    private fun startPingJob(session: DefaultClientWebSocketSession) {
         pingJob?.cancel()
         pingJob = scope.launch {
-            while (true) {
-                delay(PING_INTERVAL_MS)
-                sendMessageNoPayload(MessageTypes.PING)
+            while (webSocketSession === session) {
+                val clientTime = SystemClock.elapsedRealtime()
+                sendMessage(MessageTypes.PING, PingPayload(clientTime, ++pingSequence))
+                delay(
+                    if (serverClock.sampleCount() < INITIAL_CLOCK_SAMPLE_COUNT) {
+                        INITIAL_PING_INTERVAL_MS
+                    } else {
+                        STEADY_PING_INTERVAL_MS
+                    },
+                )
             }
         }
     }
@@ -514,6 +599,9 @@ object AndroidListenTogetherManager {
     private suspend fun handleDisconnect(allowReconnect: Boolean) {
         webSocketSession = null
         pingJob?.cancel()
+        pingJob = null
+        cancelDriftCorrection()
+        cancelRemotePlayback()
         _connectionState.value = ConnectionState.DISCONNECTED
         if (allowReconnect && (sessionToken != null || _isInRoom.value) && reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
             reconnectAttempts++
@@ -523,9 +611,10 @@ object AndroidListenTogetherManager {
     }
 
     private suspend fun handleBinaryMessage(data: ByteArray) {
-        Log.d(TAG, "received binary frame bytes=${data.size}")
         val (type, payloadBytes) = decode(data)
-        Log.d(TAG, "decoded message type=$type payloadBytes=${payloadBytes.size}")
+        if (type != MessageTypes.PONG) {
+            Log.d(TAG, "received type=$type bytes=${data.size} payloadBytes=${payloadBytes.size}")
+        }
         when (type) {
             MessageTypes.ROOM_CREATED -> {
                 val payload = decodePayload(type, payloadBytes) as? RoomCreatedPayload ?: return
@@ -533,6 +622,7 @@ object AndroidListenTogetherManager {
                 _userId.value = payload.userId
                 _role.value = RoomRole.HOST
                 _isInRoom.value = true
+                lastPlaybackRevision = 0L
                 _roomState.value = RoomState(payload.roomCode, payload.userId, listOf(UserInfo(payload.userId, _username.value, true)), null, false, 0L, System.currentTimeMillis(), playerConnection?.volume?.value ?: 1f, emptyList())
                 log(LogLevel.INFO, "Room created", payload.roomCode)
                 _events.emit(Event.ToastMessage("Room created: ${payload.roomCode}"))
@@ -559,6 +649,7 @@ object AndroidListenTogetherManager {
                 _role.value = RoomRole.GUEST
                 _isInRoom.value = true
                 _roomState.value = payload.state
+                lastPlaybackRevision = payload.state.revision
                 log(LogLevel.INFO, "Joined room", payload.roomCode)
                 applyRoomState(payload.state)
             }
@@ -574,7 +665,6 @@ object AndroidListenTogetherManager {
                     _roomState.value = state.copy(users = state.users.filterNot { it.userId == payload.userId } + UserInfo(payload.userId, payload.username, false))
                     _pendingJoinRequests.value = _pendingJoinRequests.value.filterNot { it.userId == payload.userId }
                     log(LogLevel.INFO, "User joined", payload.username)
-                    if (_role.value == RoomRole.HOST) sendQueueSnapshot()
                 }
             }
             MessageTypes.USER_LEFT -> {
@@ -593,15 +683,35 @@ object AndroidListenTogetherManager {
                     )
                 }
                 _role.value = if (_userId.value == payload.newHostId) RoomRole.HOST else RoomRole.GUEST
+                if (_role.value == RoomRole.HOST) {
+                    cancelDriftCorrection()
+                    cancelRemotePlayback()
+                    _roomState.value?.let { playbackState ->
+                        val track = playbackState.currentTrack
+                        if (track != null) {
+                            startRemotePlayback(
+                                track,
+                                playbackState.queue,
+                                playbackState.position,
+                                playbackState.isPlaying,
+                                playbackState.lastUpdate,
+                                announceReady = false,
+                            )
+                        }
+                    }
+                    playerConnection?.let(::startPlayerSyncObserver)
+                }
                 log(LogLevel.INFO, "Host changed", payload.newHostName)
             }
             MessageTypes.SYNC_PLAYBACK -> {
                 val payload = decodePayload(type, payloadBytes) as? PlaybackActionPayload ?: return
+                if (!acceptRevision(payload.revision)) return
                 updateRoomState(payload)
                 applyPlaybackAction(payload)
             }
             MessageTypes.SYNC_STATE -> {
                 val payload = decodePayload(type, payloadBytes) as? SyncStatePayload ?: return
+                if (!acceptRevision(payload.revision)) return
                 _roomState.value = _roomState.value?.copy(
                     currentTrack = payload.currentTrack,
                     isPlaying = payload.isPlaying,
@@ -609,8 +719,23 @@ object AndroidListenTogetherManager {
                     lastUpdate = payload.lastUpdate,
                     queue = payload.queue ?: _roomState.value?.queue.orEmpty(),
                     volume = payload.volume ?: _roomState.value?.volume ?: 1f,
+                    revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
                 )
                 applySyncState(payload)
+            }
+            MessageTypes.PONG -> {
+                val payload = decodePayload(type, payloadBytes) as? PongPayload ?: return
+                if (payload.sequence <= lastPongSequence) return
+                lastPongSequence = payload.sequence
+                val firstSample = serverClock.recordSample(payload.clientTime, payload.serverReceiveTime, payload.serverSendTime)
+                if (firstSample && _isInRoom.value) requestSync()
+            }
+            MessageTypes.BUFFER_WAIT -> {
+                val payload = decodePayload(type, payloadBytes) as? BufferWaitPayload ?: return
+                log(LogLevel.DEBUG, "Waiting for playback buffers", payload.waitingFor.joinToString())
+            }
+            MessageTypes.BUFFER_COMPLETE -> {
+                decodePayload(type, payloadBytes) as? BufferCompletePayload ?: return
             }
             MessageTypes.RECONNECTED -> {
                 val payload = decodePayload(type, payloadBytes) as? ReconnectedPayload ?: return
@@ -618,6 +743,7 @@ object AndroidListenTogetherManager {
                 _role.value = if (payload.isHost) RoomRole.HOST else RoomRole.GUEST
                 _isInRoom.value = true
                 _roomState.value = payload.state
+                lastPlaybackRevision = payload.state.revision
                 log(LogLevel.INFO, "Reconnected to room", payload.roomCode)
                 if (!payload.isHost) applyRoomState(payload.state)
             }
@@ -672,87 +798,143 @@ object AndroidListenTogetherManager {
 
     private fun updateRoomState(payload: PlaybackActionPayload) {
         _roomState.value = _roomState.value?.let { state ->
+            val updateTime = payload.serverTime ?: state.lastUpdate
+            val revision = maxOf(state.revision, payload.revision)
             when (payload.action) {
-                PlaybackActions.PLAY -> state.copy(isPlaying = true, position = payload.position ?: state.position, lastUpdate = System.currentTimeMillis())
-                PlaybackActions.PAUSE -> state.copy(isPlaying = false, position = payload.position ?: state.position, lastUpdate = System.currentTimeMillis())
-                PlaybackActions.SEEK -> state.copy(position = payload.position ?: state.position, lastUpdate = System.currentTimeMillis())
-                PlaybackActions.CHANGE_TRACK -> state.copy(currentTrack = payload.trackInfo, position = payload.position ?: 0L, isPlaying = false, lastUpdate = System.currentTimeMillis())
-                PlaybackActions.SYNC_QUEUE -> state.copy(queue = payload.queue ?: emptyList(), lastUpdate = System.currentTimeMillis())
-                PlaybackActions.SET_VOLUME -> state.copy(volume = payload.volume ?: state.volume, lastUpdate = System.currentTimeMillis())
-                else -> state
+                PlaybackActions.PLAY -> state.copy(isPlaying = true, position = payload.position ?: state.position, lastUpdate = updateTime, revision = revision)
+                PlaybackActions.PAUSE -> state.copy(isPlaying = false, position = payload.position ?: state.position, lastUpdate = updateTime, revision = revision)
+                PlaybackActions.SEEK -> state.copy(position = payload.position ?: state.position, lastUpdate = updateTime, revision = revision)
+                PlaybackActions.CHANGE_TRACK -> state.copy(
+                    currentTrack = payload.trackInfo,
+                    position = payload.position ?: 0L,
+                    isPlaying = false,
+                    lastUpdate = updateTime,
+                    queue = if (payload.revision > 0L) payload.queue.orEmpty() else state.queue,
+                    revision = revision,
+                )
+                PlaybackActions.SYNC_QUEUE -> state.copy(queue = payload.queue ?: emptyList(), lastUpdate = updateTime, revision = revision)
+                PlaybackActions.QUEUE_ADD -> {
+                    val updatedQueue =
+                        if (payload.revision > 0L) {
+                            payload.queue.orEmpty()
+                        } else {
+                            payload.trackInfo?.let { track ->
+                            if (payload.insertNext == true) {
+                                listOf(track) + state.queue
+                            } else {
+                                state.queue + track
+                            }
+                            } ?: state.queue
+                        }
+                    state.copy(queue = updatedQueue, revision = revision)
+                }
+                PlaybackActions.QUEUE_REMOVE -> state.copy(
+                    queue = if (payload.revision > 0L) payload.queue.orEmpty() else state.queue.filterNot { it.id == payload.trackId },
+                    revision = revision,
+                )
+                PlaybackActions.QUEUE_CLEAR -> state.copy(queue = emptyList(), revision = revision)
+                PlaybackActions.SET_VOLUME -> state.copy(volume = payload.volume ?: state.volume, lastUpdate = updateTime, revision = revision)
+                else -> state.copy(revision = revision)
             }
         }
     }
 
-    private suspend fun applyRoomState(state: RoomState) {
+    private fun acceptRevision(revision: Long): Boolean {
+        if (revision <= 0L) return true
+        if (revision < lastPlaybackRevision) {
+            log(LogLevel.DEBUG, "Ignored stale playback revision", "$revision < $lastPlaybackRevision")
+            return false
+        }
+        lastPlaybackRevision = maxOf(lastPlaybackRevision, revision)
+        return true
+    }
+
+    private fun applyRoomState(state: RoomState) {
         if (_role.value != RoomRole.GUEST) return
         val track = state.currentTrack ?: return
-        isApplyingRemoteState = true
-        try {
-            val queue = state.queue.takeIf { it.isNotEmpty() }
-            if (queue != null) {
-                playTrackQueue(queue, track.id, state.position, state.isPlaying)
-            } else {
-                playTrackInfo(track, state.position, state.isPlaying)
-            }
-            applyHostVolumeIfNeeded(state.volume)
-        } finally {
-            delay(250)
-            isApplyingRemoteState = false
-        }
+        startRemotePlayback(track, state.queue, state.position, state.isPlaying, state.lastUpdate, announceReady = false)
+        applyHostVolumeIfNeeded(state.volume)
     }
 
-    private suspend fun applySyncState(state: SyncStatePayload) {
+    private fun applySyncState(state: SyncStatePayload) {
         if (_role.value != RoomRole.GUEST) return
         val track = state.currentTrack ?: return
-        isApplyingRemoteState = true
-        try {
-            val queue = state.queue?.takeIf { it.isNotEmpty() }
-            if (queue != null) {
-                playTrackQueue(queue, track.id, state.position, state.isPlaying)
-            } else {
-                playTrackInfo(track, state.position, state.isPlaying)
+        val queue = state.queue
+        if (remotePlaybackJob?.isActive == true && loadingTrackId == track.id) {
+            if (queue != null && loadingQueueIds != queue.map { it.id }) {
+                startRemotePlayback(
+                    track,
+                    queue,
+                    state.position,
+                    state.isPlaying,
+                    state.lastUpdate,
+                    announceReady = bufferingTrackId == track.id,
+                )
             }
             applyHostVolumeIfNeeded(state.volume)
-        } finally {
-            delay(250)
-            isApplyingRemoteState = false
+            return
         }
+        val localQueue = playerConnection?.queueSongs?.value.orEmpty()
+        val currentIndex = localQueue.indexOfFirst { it.id == track.id }
+        val localQueueIds = if (currentIndex >= 0) localQueue.drop(currentIndex + 1).map { it.id } else emptyList()
+        if (playerConnection?.currentSong?.value?.id == track.id && (queue == null || localQueueIds == queue.map { it.id })) {
+            syncPlaybackPosition(state.position, state.lastUpdate, state.isPlaying)
+            playerConnection?.setPlayingFromRemote(state.isPlaying)
+        } else {
+            startRemotePlayback(track, queue, state.position, state.isPlaying, state.lastUpdate, announceReady = false)
+        }
+        applyHostVolumeIfNeeded(state.volume)
     }
 
-    private suspend fun applyPlaybackAction(payload: PlaybackActionPayload) {
+    private fun applyPlaybackAction(payload: PlaybackActionPayload) {
         if (_role.value != RoomRole.GUEST) return
         val player = playerConnection ?: return
-        isApplyingRemoteState = true
-        try {
-            when (payload.action) {
+        val actionTrackId = payload.trackId ?: _roomState.value?.currentTrack?.id
+        val trackIsLoading = remotePlaybackJob?.isActive == true && loadingTrackId == actionTrackId
+        when (payload.action) {
                 PlaybackActions.PLAY -> {
-                    payload.position?.let { player.seekToFromRemote(it) }
+                    if (trackIsLoading) return
                     player.setPlayingFromRemote(true)
+                    payload.position?.let { syncPlaybackPosition(it, payload.serverTime, true) }
                 }
                 PlaybackActions.PAUSE -> {
+                    if (trackIsLoading) return
+                    cancelDriftCorrection()
                     payload.position?.let { player.seekToFromRemote(it) }
                     player.setPlayingFromRemote(false)
                 }
-                PlaybackActions.SEEK -> payload.position?.let { player.seekToFromRemote(it) }
-                PlaybackActions.CHANGE_TRACK -> payload.trackInfo?.let { playTrackInfo(it, payload.position ?: 0L, false) }
-                PlaybackActions.SKIP_NEXT -> player.skipToNext()
-                PlaybackActions.SKIP_PREV -> player.skipToPrevious()
-                PlaybackActions.QUEUE_ADD -> payload.trackInfo?.let { player.addToQueue(it.toSongItem(), playNext = payload.insertNext == true) }
-                PlaybackActions.QUEUE_REMOVE -> {
-                    val index = player.queueSongs.value.indexOfFirst { it.id == payload.trackId }
-                    if (index >= 0) player.removeQueueItem(index)
+                PlaybackActions.SEEK -> payload.position?.let {
+                    if (trackIsLoading) return
+                    syncPlaybackPosition(it, payload.serverTime, _roomState.value?.isPlaying == true)
                 }
-                PlaybackActions.QUEUE_CLEAR -> player.queueSongs.value.indices.reversed().forEach { player.removeQueueItem(it) }
+                PlaybackActions.CHANGE_TRACK -> {
+                    cancelDriftCorrection()
+                    val track = payload.trackInfo
+                    if (track != null) {
+                        bufferingTrackId = track.id
+                        startRemotePlayback(
+                            track,
+                            payload.queue.takeIf { payload.revision > 0L },
+                            payload.position ?: 0L,
+                            shouldPlay = false,
+                            effectiveAtServerTime = payload.serverTime,
+                            announceReady = true,
+                        )
+                    }
+                }
+                PlaybackActions.SKIP_NEXT -> applyLegacyRemoteMutation { player.skipToNext() }
+                PlaybackActions.SKIP_PREV -> applyLegacyRemoteMutation { player.skipToPrevious() }
+                PlaybackActions.QUEUE_ADD -> {
+                    applyCanonicalQueue(_roomState.value?.queue ?: payload.queue.orEmpty())
+                }
+                PlaybackActions.QUEUE_REMOVE -> {
+                    applyCanonicalQueue(_roomState.value?.queue ?: payload.queue.orEmpty())
+                }
+                PlaybackActions.QUEUE_CLEAR -> applyCanonicalQueue(emptyList())
                 PlaybackActions.SYNC_QUEUE -> {
-                    val state = _roomState.value
-                    if (state != null) _roomState.value = state.copy(queue = payload.queue ?: emptyList())
+                    applyCanonicalQueue(payload.queue.orEmpty())
                 }
                 PlaybackActions.SET_VOLUME -> applyHostVolumeIfNeeded(payload.volume)
-            }
-        } finally {
-            delay(250)
-            isApplyingRemoteState = false
         }
     }
 
@@ -762,46 +944,317 @@ object AndroidListenTogetherManager {
         playerConnection?.setVolume(target)
     }
 
-    private suspend fun sendPlaybackAction(payload: PlaybackActionPayload) = sendMessage(MessageTypes.PLAYBACK_ACTION, payload)
+    private suspend fun sendPlaybackAction(payload: PlaybackActionPayload) {
+        sendMessage(
+            MessageTypes.PLAYBACK_ACTION,
+            payload.copy(capturedAtServerTime = serverClock.serverTimeNow()),
+        )
+    }
 
     private suspend fun sendQueueSnapshot() {
         val player = playerConnection ?: return
         val queue = player.queueSongs.value
-        if (queue.isEmpty()) return
-        val trackInfos = queue.mapNotNull { it.toTrackInfo() }
+        val currentIndex = queue.indexOfFirst { it.id == player.currentSong.value?.id }
+        val trackInfos = queue.drop(if (currentIndex >= 0) currentIndex + 1 else 0).mapNotNull { it.toTrackInfo() }
         val signature = trackInfos.joinToString("|") { it.id }
         if (signature == lastSyncedQueueSignature) return
         lastSyncedQueueSignature = signature
-        sendPlaybackAction(PlaybackActionPayload(action = PlaybackActions.SYNC_QUEUE, queue = trackInfos, trackId = player.currentSong.value?.id, serverTime = System.currentTimeMillis()))
+        sendPlaybackAction(PlaybackActionPayload(action = PlaybackActions.SYNC_QUEUE, queue = trackInfos, trackId = player.currentSong.value?.id))
     }
 
-    private suspend fun playTrackQueue(queue: List<TrackInfo>, trackId: String, positionMs: Long, shouldPlay: Boolean) {
+    private fun startRemotePlayback(
+        track: TrackInfo,
+        queue: List<TrackInfo>?,
+        positionMs: Long,
+        shouldPlay: Boolean,
+        effectiveAtServerTime: Long?,
+        announceReady: Boolean,
+    ) {
+        remotePlaybackJob?.cancel()
+        val generation = ++remotePlaybackGeneration
+        val reportReady = announceReady || bufferingTrackId == track.id
+        if (reportReady) bufferingTrackId = track.id
+        loadingTrackId = track.id
+        loadingQueueIds = queue?.map { it.id }
+        remotePlaybackJob =
+            scope.launch {
+                isApplyingRemoteState = true
+                try {
+                    val ready =
+                        if (queue != null) {
+                            playTrackQueue(queue, track, positionMs, false, effectiveAtServerTime)
+                        } else {
+                            playTrackInfo(track, positionMs, false, effectiveAtServerTime)
+                        }
+                    if (generation != remotePlaybackGeneration) return@launch
+                    if (!ready) {
+                        if (reportReady) scheduleBufferRecovery(track.id) else scheduleSyncRecovery()
+                        return@launch
+                    }
+
+                    val player = playerConnection ?: return@launch
+                    val latest = _roomState.value?.takeIf { it.currentTrack?.id == track.id }
+                    val latestPosition = latest?.position ?: positionMs
+                    val latestTime = latest?.lastUpdate ?: effectiveAtServerTime
+                    val latestPlaying = latest?.isPlaying ?: shouldPlay
+                    if (reportReady) {
+                        cancelDriftCorrection()
+                        player.seekToFromRemote(
+                            serverClock.positionAt(latestPosition, latestTime, latestPlaying, player.duration.value),
+                        )
+                        player.setPlayingFromRemote(false)
+                        loadingTrackId = null
+                        loadingQueueIds = null
+                        sendMessage(MessageTypes.BUFFER_READY, BufferReadyPayload(track.id))
+                        if (generation == remotePlaybackGeneration) bufferingTrackId = null
+                    } else {
+                        syncPlaybackPosition(latestPosition, latestTime, latestPlaying)
+                        player.setPlayingFromRemote(latestPlaying)
+                    }
+                } finally {
+                    if (generation == remotePlaybackGeneration) {
+                        isApplyingRemoteState = false
+                        loadingTrackId = null
+                        loadingQueueIds = null
+                        remotePlaybackJob = null
+                    }
+                }
+            }
+    }
+
+    private fun cancelRemotePlayback() {
+        remotePlaybackJob?.cancel()
+        remotePlaybackJob = null
+        ++remotePlaybackGeneration
+        loadingTrackId = null
+        loadingQueueIds = null
+        bufferingTrackId = null
+        readinessRecoveryJob?.cancel()
+        readinessRecoveryJob = null
+        isApplyingRemoteState = false
+    }
+
+    private inline fun applyLegacyRemoteMutation(block: () -> Unit) {
+        val wasApplyingRemoteState = isApplyingRemoteState
+        isApplyingRemoteState = true
+        try {
+            block()
+        } finally {
+            isApplyingRemoteState = wasApplyingRemoteState
+        }
+    }
+
+    private fun applyCanonicalQueue(queue: List<TrackInfo>) {
         val player = playerConnection ?: return
-        val songs = queue.map { it.toSongItem() }
-        val targetIndex = queue.indexOfFirst { it.id == trackId }.let { if (it >= 0) it else 0 }
-        player.playQueue(songs, startIndex = targetIndex, queueTitle = "Listen together", finite = true)
-        delay(300)
-        player.seekToFromRemote(positionMs)
+        val authoritativeTrack = _roomState.value?.currentTrack
+        if (remotePlaybackJob?.isActive == true && loadingTrackId == authoritativeTrack?.id) {
+            val queueIds = queue.map { it.id }
+            if (loadingQueueIds != queueIds) {
+                val state = _roomState.value ?: return
+                val track = state.currentTrack ?: return
+                startRemotePlayback(
+                    track,
+                    queue,
+                    state.position,
+                    state.isPlaying,
+                    state.lastUpdate,
+                    announceReady = bufferingTrackId == track.id,
+                )
+            }
+            return
+        }
+        val currentId = player.currentSong.value?.id ?: return
+        val localQueue = player.queueSongs.value
+        val currentIndex = localQueue.indexOfFirst { it.id == currentId }
+        if (currentIndex < 0) return
+        val canonical = queue.filterNot { it.id == currentId }
+        if (localQueue.drop(currentIndex + 1).map { it.id } == canonical.map { it.id }) return
+        player.replaceUpcomingQueueFromRemote(canonical.map { it.toSongItem() })
+    }
+
+    private suspend fun playTrackQueue(
+        queue: List<TrackInfo>,
+        currentTrack: TrackInfo,
+        positionMs: Long,
+        shouldPlay: Boolean,
+        effectiveAtServerTime: Long?,
+    ): Boolean {
+        val player = playerConnection ?: return false
+        readinessRecoveryJob?.cancel()
+        readinessRecoveryJob = null
+        val playbackQueue = listOf(currentTrack) + queue.filterNot { it.id == currentTrack.id }
+        val songs = playbackQueue.map { it.toSongItem() }
+        player.playQueue(songs, startIndex = 0, queueTitle = "Listen together", finite = true)
+        player.setPlayingFromRemote(false)
+        if (!awaitPlayerReady(player, currentTrack.id)) return false
+        player.seekToFromRemote(serverClock.positionAt(positionMs, effectiveAtServerTime, shouldPlay, player.duration.value))
         player.setPlayingFromRemote(shouldPlay)
+        return true
     }
 
-    private suspend fun playTrackInfo(trackInfo: TrackInfo, positionMs: Long, shouldPlay: Boolean) {
-        val player = playerConnection ?: return
+    private suspend fun playTrackInfo(
+        trackInfo: TrackInfo,
+        positionMs: Long,
+        shouldPlay: Boolean,
+        effectiveAtServerTime: Long?,
+    ): Boolean {
+        val player = playerConnection ?: return false
+        readinessRecoveryJob?.cancel()
+        readinessRecoveryJob = null
         val queue = player.queueSongs.value
         val existingIndex = queue.indexOfFirst { it.id == trackInfo.id }
         if (existingIndex >= 0) {
+            player.setPlayingFromRemote(false)
             player.skipToQueueItem(existingIndex)
-            player.seekToFromRemote(positionMs)
+            player.setPlayingFromRemote(false)
+            if (!awaitPlayerReady(player, trackInfo.id)) return false
+            player.seekToFromRemote(serverClock.positionAt(positionMs, effectiveAtServerTime, shouldPlay, player.duration.value))
             player.setPlayingFromRemote(shouldPlay)
-            return
+            return true
         }
         val radio = runCatching { GlobalYouTubeRepository.instance.startRadio(trackInfo.id) }.getOrNull().orEmpty()
-        if (radio.isEmpty()) return
+        if (radio.isEmpty()) return false
         val targetIndex = radio.indexOfFirst { it.id == trackInfo.id }.let { if (it >= 0) it else 0 }
         player.playQueue(radio, startIndex = targetIndex, queueTitle = trackInfo.title, finite = true)
-        delay(300)
-        player.seekToFromRemote(positionMs)
+        player.setPlayingFromRemote(false)
+        if (!awaitPlayerReady(player, trackInfo.id)) return false
+        player.seekToFromRemote(serverClock.positionAt(positionMs, effectiveAtServerTime, shouldPlay, player.duration.value))
         player.setPlayingFromRemote(shouldPlay)
+        return true
+    }
+
+    private suspend fun awaitPlayerReady(
+        player: PlayerConnection,
+        trackId: String,
+    ): Boolean {
+        delay(50L)
+        return withTimeoutOrNull(5_000L) {
+            while (
+                player.currentSong.value?.id != trackId ||
+                player.playbackState.value != PlayerConnection.PlaybackState.READY
+            ) {
+                delay(50L)
+            }
+            true
+        } ?: false
+    }
+
+    private fun scheduleSyncRecovery() {
+        readinessRecoveryJob?.cancel()
+        readinessRecoveryJob =
+            scope.launch {
+                delay(1_000L)
+                if (_role.value == RoomRole.GUEST && _isInRoom.value) requestSync()
+            }
+    }
+
+    private fun scheduleBufferRecovery(trackId: String) {
+        readinessRecoveryJob?.cancel()
+        readinessRecoveryJob =
+            scope.launch {
+                val player = playerConnection ?: return@launch
+                val ready = withTimeoutOrNull(25_000L) {
+                    while (
+                        player.currentSong.value?.id != trackId ||
+                        player.playbackState.value != PlayerConnection.PlaybackState.READY
+                    ) {
+                        delay(100L)
+                    }
+                    true
+                } == true
+                if (_role.value != RoomRole.GUEST || !_isInRoom.value) return@launch
+                if (ready) {
+                    val state = _roomState.value?.takeIf { it.currentTrack?.id == trackId }
+                    if (state != null) {
+                        player.seekToFromRemote(
+                            serverClock.positionAt(state.position, state.lastUpdate, state.isPlaying, player.duration.value),
+                        )
+                    }
+                    player.setPlayingFromRemote(false)
+                    sendMessage(MessageTypes.BUFFER_READY, BufferReadyPayload(trackId))
+                    bufferingTrackId = null
+                }
+                requestSync()
+            }
+    }
+
+    private fun syncPlaybackPosition(
+        position: Long,
+        effectiveAtServerTime: Long?,
+        isPlaying: Boolean,
+    ) {
+        val player = playerConnection ?: return
+        if (driftCorrectionJob?.isActive != true && kotlin.math.abs(player.playbackSpeed() - 1f) > 0.001f) {
+            player.setPlaybackSpeedFromRemote(1f)
+        }
+        val target = serverClock.positionAt(position, effectiveAtServerTime, isPlaying, player.duration.value)
+        val drift = target - player.currentPositionMs()
+        when {
+            kotlin.math.abs(drift) < MIN_DRIFT_MS -> cancelDriftCorrection()
+            isPlaying && effectiveAtServerTime != null && serverClock.serverTimeNow() != null &&
+                kotlin.math.abs(drift) <= SOFT_DRIFT_LIMIT_MS -> startDriftCorrection(position, effectiveAtServerTime)
+            else -> {
+                cancelDriftCorrection()
+                Log.d(TAG, "hard drift correction driftMs=$drift")
+                player.seekToFromRemote(target)
+            }
+        }
+    }
+
+    private fun startDriftCorrection(
+        anchorPosition: Long,
+        effectiveAtServerTime: Long,
+    ) {
+        val player = playerConnection ?: return
+        val initialTarget = serverClock.positionAt(anchorPosition, effectiveAtServerTime, true, player.duration.value)
+        val initialDrift = initialTarget - player.currentPositionMs()
+        val activeSpeedDelta = player.playbackSpeed() - driftBaseSpeed
+        if (
+            driftCorrectionJob?.isActive == true &&
+            driftCorrectedPlayer === player &&
+            (initialDrift > 0L) == (activeSpeedDelta > 0f)
+        ) {
+            return
+        }
+        cancelDriftCorrection()
+        val generation = ++driftCorrectionGeneration
+        driftBaseSpeed = 1f
+        driftCorrectedPlayer = player
+        val speedDelta =
+            (initialDrift / DRIFT_CORRECTION_WINDOW_MS.toFloat())
+                .coerceIn(-MAX_DRIFT_SPEED_DELTA, MAX_DRIFT_SPEED_DELTA)
+        val correctionSpeed = driftBaseSpeed + speedDelta
+        val expectedDuration =
+            (kotlin.math.abs(initialDrift) / kotlin.math.abs(speedDelta).coerceAtLeast(0.001f)).toLong()
+        val correctionDuration = expectedDuration.coerceAtMost(MAX_DRIFT_CORRECTION_DURATION_MS)
+        Log.d(TAG, "soft drift correction driftMs=$initialDrift speed=$correctionSpeed durationMs=$correctionDuration")
+        driftCorrectionJob =
+            scope.launch {
+                val deadline = SystemClock.elapsedRealtime() + correctionDuration
+                try {
+                    player.setPlaybackSpeedFromRemote(correctionSpeed)
+                    while (SystemClock.elapsedRealtime() < deadline) {
+                        val target = serverClock.positionAt(anchorPosition, effectiveAtServerTime, true, player.duration.value)
+                        val drift = target - player.currentPositionMs()
+                        if (kotlin.math.abs(drift) < MIN_DRIFT_MS || (drift > 0L) != (initialDrift > 0L)) break
+                        delay(100L)
+                    }
+                } finally {
+                    if (driftCorrectedPlayer === player && driftCorrectionGeneration == generation) {
+                        player.setPlaybackSpeedFromRemote(driftBaseSpeed)
+                        driftCorrectedPlayer = null
+                    }
+                }
+            }
+    }
+
+    private fun cancelDriftCorrection() {
+        if (driftCorrectedPlayer == null) return
+        driftCorrectionGeneration++
+        driftCorrectionJob?.cancel()
+        driftCorrectionJob = null
+        driftCorrectedPlayer?.setPlaybackSpeedFromRemote(driftBaseSpeed)
+        driftCorrectedPlayer = null
     }
 
     private suspend fun sendMessage(type: String, payload: Any? = null) {
@@ -811,7 +1264,9 @@ object AndroidListenTogetherManager {
             return
         }
         val bytes = codec.encode(type, payload)
-        Log.d(TAG, "sending type=$type bytes=${bytes.size} protobuf")
+        if (type != MessageTypes.PING) {
+            Log.d(TAG, "sending type=$type bytes=${bytes.size} protobuf")
+        }
         session.send(Frame.Binary(true, bytes))
     }
 

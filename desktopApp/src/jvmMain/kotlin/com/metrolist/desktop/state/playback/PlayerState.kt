@@ -768,9 +768,12 @@ object PlayerState {
         }
     }
 
-    fun skipNext(fromEOF: Boolean = false) {
+    fun skipNext(
+        fromEOF: Boolean = false,
+        fromListenTogether: Boolean = false,
+    ) {
         // Guests in Listen Together cannot control playback
-        if (!fromEOF && isListenTogetherGuest()) return
+        if (!fromEOF && !fromListenTogether && isListenTogetherGuest()) return
 
         // Sleep timer: stop after current song ends
         if (sleepTimerStopAfterCurrentSong) {
@@ -825,6 +828,10 @@ object PlayerState {
                 tryLoadAndQueueRecommendations()
             }
         }
+    }
+
+    internal fun skipNextFromListenTogether() {
+        skipNext(fromListenTogether = true)
     }
 
     private suspend fun tryLoadAndQueueRecommendations() {
@@ -911,9 +918,9 @@ object PlayerState {
         }
     }
 
-    fun skipPrevious() {
+    fun skipPrevious(fromListenTogether: Boolean = false) {
         // Guests in Listen Together cannot control playback
-        if (isListenTogetherGuest()) return
+        if (!fromListenTogether && isListenTogetherGuest()) return
 
         crossfadeOutJob?.cancel()
         crossfadeInJob?.cancel()
@@ -936,6 +943,10 @@ object PlayerState {
                 }
             }
         }
+    }
+
+    internal fun skipPreviousFromListenTogether() {
+        skipPrevious(fromListenTogether = true)
     }
 
     fun addToQueue(songs: List<SongItem>) {

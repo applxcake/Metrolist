@@ -27,6 +27,7 @@ actual class MusicPlayer actual constructor() {
 
     private val _loadError = MutableStateFlow<String?>(null)
     actual val loadError: StateFlow<String?> = _loadError.asStateFlow()
+    private var playbackSpeed = 1f
 
     actual fun play(
         song: SongItem,
@@ -62,6 +63,12 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun setVolume(level: Int) {
+    }
+
+    actual fun playbackSpeed(): Float = playbackSpeed
+
+    actual fun setPlaybackSpeed(speed: Float) {
+        playbackSpeed = speed
     }
 
     actual fun setQueue(

@@ -18,6 +18,7 @@ import org.freedesktop.gstreamer.StateChangeReturn
 import org.freedesktop.gstreamer.Structure
 import org.freedesktop.gstreamer.elements.PlayBin
 import org.freedesktop.gstreamer.event.SeekFlags
+import org.freedesktop.gstreamer.event.SeekType
 import java.io.File
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,6 +49,7 @@ class GStreamerPlayer {
     val duration = _duration.asStateFlow()
 
     private var hasStreamError = false
+    private var playbackSpeed = 1f
 
     init {
         try {
@@ -140,7 +142,7 @@ class GStreamerPlayer {
                 lastTime = now
 
                 if (_isPlaying.value) {
-                    _currentPosition.value += delta
+                    _currentPosition.value += (delta * playbackSpeed).toLong()
                     
                     syncCounter++
                     if (syncCounter >= 31) { // Sync with native every ~500ms
@@ -179,6 +181,7 @@ class GStreamerPlayer {
         hasStreamError = false
         _loadError.value = null
         _currentPosition.value = 0L
+        playbackSpeed = 1f
 
         try {
             val bin = PlayBin("playbin")
@@ -293,6 +296,7 @@ class GStreamerPlayer {
         }
         playBin = null
         _isPlaying.value = false
+        playbackSpeed = 1f
     }
 
     fun seekTo(ms: Long) {
@@ -304,6 +308,27 @@ class GStreamerPlayer {
     fun setVolume(level: Int) {
         // volume is 0.0 to 1.0
         playBin?.set("volume", level / 100.0)
+    }
+
+    fun playbackSpeed(): Float = playbackSpeed
+
+    fun setPlaybackSpeed(speed: Float) {
+        val rate = speed.coerceIn(0.5f, 2f)
+        val bin = playBin ?: return
+        val position = bin.queryPosition(Format.TIME).coerceAtLeast(0L)
+        if (
+            bin.seek(
+                rate.toDouble(),
+                Format.TIME,
+                EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE),
+                SeekType.SET,
+                position,
+                SeekType.NONE,
+                -1L,
+            )
+        ) {
+            playbackSpeed = rate
+        }
     }
 
     fun release() {

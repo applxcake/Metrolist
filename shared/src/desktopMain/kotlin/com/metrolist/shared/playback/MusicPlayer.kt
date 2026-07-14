@@ -99,6 +99,12 @@ actual class MusicPlayer actual constructor() {
         gstPlayer.setVolume(level)
     }
 
+    actual fun playbackSpeed(): Float = gstPlayer.playbackSpeed()
+
+    actual fun setPlaybackSpeed(speed: Float) {
+        gstPlayer.setPlaybackSpeed(speed)
+    }
+
     actual fun setQueue(
         songs: List<SongItem>,
         startPlaying: Boolean,

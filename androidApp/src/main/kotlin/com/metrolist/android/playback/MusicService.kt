@@ -1750,6 +1750,28 @@ class MusicService :
         triggerQueuePrefetch(reason = "addToQueue")
     }
 
+    fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
+        val currentId = player.currentSong.value?.id ?: return
+        val currentQueue = player.songQueue.value
+        val currentIndex = currentQueue.indexOfFirst { it.id == currentId }
+        if (currentIndex < 0) return
+
+        currentQueue.indices.reversed().forEach { index ->
+            if (index > currentIndex) {
+                queuedSongIds.remove(currentQueue[index].id)
+                player.removeQueueItem(index)
+            }
+        }
+        BlockedContent.filterSongs(songs)
+            .distinctBy { it.id }
+            .filterNot { it.id == currentId }
+            .forEach { song ->
+                player.addToQueue(buildQueuePlaceholderMediaItem(song), song)
+                registerQueuedSong(song.id)
+            }
+        triggerQueuePrefetch(reason = "replaceUpcomingQueueFromRemote")
+    }
+
     fun skipToNext() {
         val exoPlayer = player.exoPlayerInstance ?: return
         serviceScope.launch {

@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
@@ -271,6 +272,14 @@ class PlayerConnection(
         _currentPosition.value = position.coerceAtLeast(0L)
     }
 
+    fun playbackSpeed(): Float = service?.player?.exoPlayerInstance?.playbackParameters?.speed ?: 1f
+
+    fun currentPositionMs(): Long = service?.player?.exoPlayerInstance?.currentPosition ?: _currentPosition.value
+
+    fun setPlaybackSpeedFromRemote(speed: Float) {
+        service?.player?.exoPlayerInstance?.playbackParameters = PlaybackParameters(speed)
+    }
+
     fun skipToNext() {
         if (isGuestPlaybackLocked()) return
         service?.skipToNext()
@@ -339,6 +348,10 @@ class PlayerConnection(
     ) {
         if (isGuestPlaybackLocked()) return
         service?.addToQueue(song, playNext)
+    }
+
+    fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
+        service?.replaceUpcomingQueueFromRemote(songs)
     }
 
     fun onSongDisliked(songId: String) {
