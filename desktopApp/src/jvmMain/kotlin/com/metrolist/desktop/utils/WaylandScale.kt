@@ -12,7 +12,7 @@ import com.sun.jna.Native
 import java.io.File
 
 object WaylandScale {
-    private val LOG_FILE = File(XdgUtils.getXdgDataHome(), "metrolist/wayland_scale.log")
+    private val LOG_FILE: File = File(XdgUtils.getXdgCacheHome(), "metrolist/wayland_scale.log")
     private var applied = false
 
     interface LibC : Library {
@@ -89,24 +89,48 @@ object WaylandScale {
             // 1. Detect system theme
             var theme = runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
                 ?.trim()?.removePrefix("'")?.removeSuffix("'")
-            
+            log("GNOME XCURSOR_THEME: $theme")
+
             if (theme.isNullOrBlank()) {
                 val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
                 if (kcminputrc.exists()) {
                     val content = kcminputrc.readText()
                     val regex = Regex("""cursorTheme\s*=\s*(.*)""")
                     theme = regex.find(content)?.groupValues?.get(1)?.trim()
+                    log("KDE XCURSOR_THEME: $theme")
+                }
+            }
+            // Try Hyprland config
+            if (theme.isNullOrBlank()) {
+                val hyprlandConfig = File(System.getenv("XDG_CONFIG_HOME") ?: System.getProperty("user.home"), ".config/hypr/hyprland.conf")
+                if (hyprlandConfig.exists()) {
+                    val content = hyprlandConfig.readText()
+                    val cursorThemeRegex = Regex("""^\s*env\s*=\s*XCURSOR_THEME,\s*(.*)""", RegexOption.MULTILINE)
+                    theme = cursorThemeRegex.find(content)?.groupValues?.get(1)?.trim()
+                    log("Hyprland XCURSOR_THEME: $theme")
                 }
             }
 
             // 2. Detect system size
             var size = runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")?.trim()?.toIntOrNull()
+            log("GNOME XCURSOR_SIZE: $size")
             if (size == null) {
                 val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
                 if (kcminputrc.exists()) {
                     val content = kcminputrc.readText()
                     val regex = Regex("""cursorSize\s*=\s*(.*)""")
                     size = regex.find(content)?.groupValues?.get(1)?.trim()?.toIntOrNull()
+                    log("KDE XCURSOR_SIZE: $size")
+                }
+            }
+            // Try Hyprland config
+            if (size == null) {
+                val hyprlandConfig = File(System.getenv("XDG_CONFIG_HOME") ?: System.getProperty("user.home"), ".config/hypr/hyprland.conf")
+                if (hyprlandConfig.exists()) {
+                    val content = hyprlandConfig.readText()
+                    val cursorSizeRegex = Regex("""^\s*env\s*=\s*XCURSOR_SIZE,\s*(\d+)""", RegexOption.MULTILINE)
+                    size = cursorSizeRegex.find(content)?.groupValues?.get(1)?.trim()?.toIntOrNull()
+                    log("Hyprland XCURSOR_SIZE: $size")
                 }
             }
 

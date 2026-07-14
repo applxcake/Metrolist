@@ -324,6 +324,59 @@ tasks.withType<JavaExec>().configureEach {
         environment("SKIKO_RENDER_API", "OPENGL")
         // Enable Wayland support in Skiko
         environment("SKIKO_WAYLAND", "1")
+
+        // Detect cursor theme/size so Skiko (native code) picks them up from the
+        // process environment at JVM startup — injecting later via libc.setenv or
+        // Java reflection is too late because Skiko caches them during JNI_OnLoad.
+        fun detectCursorTheme(): String? {
+            // 1. Already set in the shell?
+            System.getenv("XCURSOR_THEME")?.takeIf { it.isNotBlank() }?.let { return it }
+            // 2. GNOME / gsettings
+            try {
+                val p = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
+                    .redirectErrorStream(true).start()
+                val value = p.inputStream.bufferedReader().readText().trim().removePrefix("'").removeSuffix("'")
+                p.waitFor()
+                if (value.isNotBlank() && value != "''" && value != "''") return value
+            } catch (_: Exception) {}
+            // 3. Hyprland (hyprctl)
+            try {
+                val p = ProcessBuilder("hyprctl", "getoption", "cursor:theme")
+                    .redirectErrorStream(true).start()
+                val text = p.inputStream.bufferedReader().readText()
+                p.waitFor()
+                Regex("""string:\s*(.+)""").find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+            } catch (_: Exception) {}
+            return null
+        }
+
+        fun detectCursorSize(): String? {
+            System.getenv("XCURSOR_SIZE")?.takeIf { it.isNotBlank() }?.let { return it }
+            try {
+                val p = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")
+                    .redirectErrorStream(true).start()
+                val value = p.inputStream.bufferedReader().readText().trim()
+                p.waitFor()
+                value.toIntOrNull()?.let { return it.toString() }
+            } catch (_: Exception) {}
+            try {
+                val p = ProcessBuilder("hyprctl", "getoption", "cursor:size")
+                    .redirectErrorStream(true).start()
+                val text = p.inputStream.bufferedReader().readText()
+                p.waitFor()
+                Regex("""int:\s*(\d+)""").find(text)?.groupValues?.get(1)?.let { return it }
+            } catch (_: Exception) {}
+            return null
+        }
+
+        detectCursorTheme()?.let { theme ->
+            environment("XCURSOR_THEME", theme)
+            // Also set GDK variant for GTK-based components
+            environment("GDK_CURSOR_THEME", theme)
+        }
+        detectCursorSize()?.let { size ->
+            environment("XCURSOR_SIZE", size)
+        }
     }
 
     if (System.getProperty("os.name").contains("Mac")) {
@@ -430,7 +483,7 @@ tasks.register("createAppImageLocal") {
     group = "distribution"
     description = "Creates an AppImage using local appimagetool (downloads it if missing)."
     notCompatibleWithConfigurationCache("This task launches appimagetool directly and is intentionally untracked for local packaging runs.")
-    dependsOn("packageReleaseAppImage", setupGStreamerPlugins)
+    dependsOn("patchLinuxLauncher", setupGStreamerPlugins)
 
     val toolsDir = rootProject.file("tools")
     val appImageTool = rootProject.file("tools/appimagetool.AppImage")
@@ -522,6 +575,105 @@ exec "${'$'}APPDIR/bin/Metrolist" "$@"
 
         outFile.setExecutable(true, false)
     }
+}
+
+// Patch the packaged Linux app to use a shell wrapper that sets env vars (cursor, Skiko, etc.)
+// before the JVM starts.  Skiko caches these during JNI_OnLoad, so setting them in Kotlin
+// code via libc.setenv is too late.
+tasks.register("patchLinuxLauncher") {
+    group = "distribution"
+    description = "Wraps the native launcher with a shell script that sets Wayland/cursor env vars."
+    notCompatibleWithConfigurationCache("File operations are not cached.")
+    dependsOn("packageReleaseAppImage")
+
+    val packageAppDir = file("${layout.buildDirectory.get()}/compose/binaries/main-release/app/Metrolist")
+
+    doLast {
+        val binDir = packageAppDir.resolve("bin")
+        val launcher = binDir.resolve("Metrolist")
+        val realBinary = binDir.resolve("Metrolist.bin")
+        val libAppDir = packageAppDir.resolve("lib/app")
+        val cfgFile = libAppDir.resolve("Metrolist.cfg")
+        val newCfgFile = binDir.resolve("Metrolist.bin.cfg")
+
+        if (!launcher.exists()) {
+            logger.warn("patchLinuxLauncher: ${launcher.absolutePath} not found, skipping.")
+            return@doLast
+        }
+        if (realBinary.exists()) {
+            logger.info("patchLinuxLauncher: already patched, skipping.")
+            return@doLast
+        }
+
+        // Rename the real binary
+                launcher.renameTo(realBinary)
+
+                // Copy the config file next to the renamed binary AND in lib/app (launcher looks for <binary>.cfg)
+                if (cfgFile.exists()) {
+                    cfgFile.copyTo(newCfgFile, overwrite = true)
+                    cfgFile.copyTo(libAppDir.resolve("Metrolist.bin.cfg"), overwrite = true)
+                }
+
+        // Write the wrapper script
+        launcher.writeText(
+            """#!/bin/sh
+# ── Cursor / rendering env vars ──────────────────────────────────────────────
+# Skiko caches these at JNI_OnLoad, so they MUST be set before the JVM starts.
+
+# OpenGL rendering (fixes lag in focused/expanded player)
+export SKIKO_RENDER_API="${'$'}{SKIKO_RENDER_API:-OPENGL}"
+
+# Wayland support in Skiko
+export SKIKO_WAYLAND="${'$'}{SKIKO_WAYLAND:-1}"
+
+# Use Wayland backend for GTK/GDK components
+export GDK_BACKEND="${'$'}{GDK_BACKEND:-wayland}"
+
+# Prevent AWT from reparenting (needed for some tiling WMs)
+export _JAVA_AWT_WM_NONREPARENTING="${'$'}{_JAVA_AWT_WM_NONREPARENTING:-1}"
+
+# Limit glibc malloc arenas to reduce memory fragmentation
+export MALLOC_ARENA_MAX="${'$'}{MALLOC_ARENA_MAX:-4}"
+
+# ── Cursor theme / size detection ────────────────────────────────────────────
+if [ -z "${'$'}XCURSOR_THEME" ]; then
+    # Try Hyprland
+    CURSOR_THEME="${'$'}(hyprctl getoption cursor:theme 2>/dev/null | sed -n 's/.*string: *//p')"
+    if [ -z "${'$'}CURSOR_THEME" ]; then
+        # Try GNOME / gsettings
+        CURSOR_THEME="${'$'}(gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null | tr -d "'")"
+    fi
+    if [ -n "${'$'}CURSOR_THEME" ]; then
+        export XCURSOR_THEME="${'$'}CURSOR_THEME"
+        export GDK_CURSOR_THEME="${'$'}CURSOR_THEME"
+    fi
+fi
+
+if [ -z "${'$'}XCURSOR_SIZE" ]; then
+    # Try Hyprland
+    CURSOR_SIZE="${'$'}(hyprctl getoption cursor:size 2>/dev/null | sed -n 's/.*int: *//p')"
+    if [ -z "${'$'}CURSOR_SIZE" ]; then
+        # Try GNOME / gsettings
+        CURSOR_SIZE="${'$'}(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null)"
+    fi
+    if [ -n "${'$'}CURSOR_SIZE" ] && [ "${'$'}CURSOR_SIZE" -eq "${'$'}CURSOR_SIZE" ] 2>/dev/null; then
+        export XCURSOR_SIZE="${'$'}CURSOR_SIZE"
+    fi
+fi
+
+# ── Launch ───────────────────────────────────────────────────────────────────
+DIR="${'$'}(cd "${'$'}(dirname "${'$'}(readlink -f "${'$'}0")")" && pwd)"
+exec "${'$'}DIR/Metrolist.bin" "${'$'}@"
+""".trimIndent(),
+        )
+        launcher.setExecutable(true, false)
+        logger.lifecycle("patchLinuxLauncher: wrapped launcher with env-var setup.")
+    }
+}
+
+// Automatically patch the launcher after the native packaging task
+tasks.matching { it.name == "packageReleaseAppImage" }.configureEach {
+    finalizedBy("patchLinuxLauncher")
 }
 
 // Helper task: create a portable Windows zip package
