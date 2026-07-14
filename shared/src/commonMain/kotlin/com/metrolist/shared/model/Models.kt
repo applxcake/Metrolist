@@ -23,6 +23,7 @@ data class SongItem(
     val libraryRemoveToken: String? = null,
     val musicVideoType: String? = null,
     val isUploaded: Boolean = false,
+    val isLocal: Boolean = false,
     val uploadEntityId: String? = null,
     val playlistSetVideoId: String? = null,
 ) : YTItem()

@@ -66,6 +66,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -726,6 +727,7 @@ fun MetrolistPlayPauseButton(
 }
 
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlayerSlider(
     value: Float,
@@ -737,16 +739,11 @@ fun PlayerSlider(
     modifier: Modifier = Modifier,
     isFocused: Boolean = false,
 ) {
-    // Matching Android's inactive track color
-    val inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-
-    val sliderColors =
-        SliderDefaults.colors(
-            activeTrackColor = color,
-            thumbColor = color,
-            inactiveTrackColor = inactiveTrackColor,
-        )
-
+    val sliderColors = SliderDefaults.colors(
+        activeTrackColor = color,
+        thumbColor = color,
+        inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+    )
     when (style) {
         SliderStyle.WAVY -> {
             WavySlider(
@@ -792,73 +789,13 @@ fun PlayerSlider(
         }
 
         else -> {
-            // DEFAULT: vertical pill thumb with equal track thickness (matching Android BigSeekBar style)
-            Box(
-                modifier =
-                    modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight()
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { offset ->
-                                    onValueChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
-                                },
-                                onHorizontalDrag = { change, _ ->
-                                    onValueChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
-                                },
-                                onDragEnd = { onValueChangeFinished() },
-                                onDragCancel = { onValueChangeFinished() },
-                            )
-                        }.pointerInput(Unit) {
-                            detectTapGestures { offset ->
-                                onValueChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
-                                onValueChangeFinished()
-                            }
-                        },
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
-                    val fraction = value.coerceIn(0f, 1f)
-                    val trackStroke = 6.dp.toPx()
-                    val cy = size.height / 2f
-                    val thumbWidth = 6.dp.toPx()
-                    val thumbHalfH = 10.dp.toPx()
-                    val thumbX = (size.width * fraction).coerceIn(thumbWidth / 2f, size.width - thumbWidth / 2f)
-
-                    // Active track: left of thumb (continuous, no gap)
-                    val activeEnd = (thumbX - thumbWidth / 2f).coerceAtLeast(0f)
-                    if (activeEnd > 0f) {
-                        drawLine(
-                            color = color,
-                            start = Offset(0f, cy),
-                            end = Offset(activeEnd, cy),
-                            strokeWidth = trackStroke,
-                            cap = StrokeCap.Round,
-                        )
-                    }
-
-                    // Inactive track: right of thumb (continuous, no gap)
-                    val inactiveStart = (thumbX + thumbWidth / 2f).coerceAtMost(size.width)
-                    if (inactiveStart < size.width) {
-                        drawLine(
-                            color = inactiveTrackColor,
-                            start = Offset(inactiveStart, cy),
-                            end = Offset(size.width, cy),
-                            strokeWidth = trackStroke,
-                            cap = StrokeCap.Round,
-                        )
-                    }
-
-                    // Vertical pill thumb
-                    drawLine(
-                        color = color,
-                        start = Offset(thumbX, cy - thumbHalfH),
-                        end = Offset(thumbX, cy + thumbHalfH),
-                        strokeWidth = thumbWidth,
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = sliderColors,
+                modifier = modifier,
+            )
         }
     }
 }
@@ -881,32 +818,17 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
     val playerDuration by PlayerState.player.duration.collectAsState()
 
     var isDragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
+    var sliderValue by remember { mutableFloatStateOf(0f) }
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
 
-    // Real-time extrapolation: advance position at 60fps between player updates
-    var extrapolatedProgress by remember { mutableStateOf(0f) }
-    LaunchedEffect(playerPosition, playerDuration, PlayerState.isPlaying) {
-        if (playerDuration <= 0L) {
-            extrapolatedProgress = 0f
-            return@LaunchedEffect
-        }
-        if (!PlayerState.isPlaying) {
-            extrapolatedProgress = playerPosition.toFloat() / playerDuration.toFloat()
-            return@LaunchedEffect
-        }
-        val startPos = playerPosition
-        val startTime = System.currentTimeMillis()
-        while (isActive) {
-            val elapsed = System.currentTimeMillis() - startTime
-            extrapolatedProgress = ((startPos + elapsed).toFloat() / playerDuration.toFloat()).coerceIn(0f, 1f)
-            delay(16L)
-        }
-    }
+    val progress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
 
-    val displayProgress = if (isDragging) dragValue else extrapolatedProgress
+    // Match Android: only sync sliderValue from player when NOT dragging
+    LaunchedEffect(progress, isDragging) {
+        if (!isDragging) sliderValue = progress
+    }
 
     BoxWithConstraints(
         modifier =
@@ -942,12 +864,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             .height(4.dp),
                 ) {
                     PlayerSlider(
-                        value = displayProgress,
+                        value = sliderValue,
                         onValueChange = {
-                            dragValue = it
+                            if (!isDragging) isDragging = true
+                            sliderValue = it
                         },
                         onValueChangeFinished = {
-                            PlayerState.seekTo(dragValue)
+                            PlayerState.seekTo(sliderValue)
+                            isDragging = false
                         },
                         style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,

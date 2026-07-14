@@ -11,6 +11,7 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +24,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,6 +64,82 @@ fun LyricsActionsMenuCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var respectAgentPositioning by remember { mutableStateOf(com.metrolist.shared.settings.Settings.shared.respectAgentPositioning) }
+    var showIntervalIndicator by remember { mutableStateOf(true) }
+    var romanizeChecked by remember { mutableStateOf(com.metrolist.shared.settings.Settings.shared.lyricsRomanizationEnabled) }
+    var aiTranslationChecked by remember { mutableStateOf(com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled) }
+
+    // --- Edit Lyrics Dialog ---
+    var showEditDialog by remember { mutableStateOf(false) }
+    var editText by remember { mutableStateOf("") }
+    if (showEditDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { androidx.compose.material3.Text(PlayerState.currentTrack?.title ?: "Edit lyrics") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = editText,
+                    onValueChange = { editText = it },
+                    modifier = Modifier.fillMaxWidth().height(360.dp),
+                    singleLine = false,
+                    label = { androidx.compose.material3.Text("Edit lyrics") },
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    LyricsState.currentLyrics = editText.ifBlank { null }
+                    showEditDialog = false
+                }) { androidx.compose.material3.Text("Save") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showEditDialog = false }) { androidx.compose.material3.Text("Cancel") }
+            },
+        )
+    }
+
+    // --- Search Lyrics Dialog ---
+    var showSearchDialog by remember { mutableStateOf(false) }
+    var searchTitle by remember { mutableStateOf(PlayerState.currentTrack?.title.orEmpty()) }
+    var searchArtist by remember { mutableStateOf(PlayerState.currentTrack?.artists?.joinToString { it.name }.orEmpty()) }
+    if (showSearchDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showSearchDialog = false },
+            title = { androidx.compose.material3.Text("Search lyrics") },
+            text = {
+                Column {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = searchTitle,
+                        onValueChange = { searchTitle = it },
+                        singleLine = true,
+                        label = { androidx.compose.material3.Text("Song title") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = searchArtist,
+                        onValueChange = { searchArtist = it },
+                        singleLine = true,
+                        label = { androidx.compose.material3.Text("Song artists") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showSearchDialog = false
+                    try {
+                        java.awt.Desktop.getDesktop().browse(
+                            java.net.URI("https://www.google.com/search?q=${java.net.URLEncoder.encode("$searchArtist $searchTitle lyrics", "UTF-8")}"),
+                        )
+                    } catch (_: Exception) { }
+                }) { androidx.compose.material3.Text("Search online") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showSearchDialog = false }) { androidx.compose.material3.Text("Cancel") }
+            },
+        )
+    }
+
     Popup(
         alignment = Alignment.TopEnd,
         offset = IntOffset(-8, 8),
@@ -69,23 +147,195 @@ fun LyricsActionsMenuCard(
         properties = PopupProperties(focusable = true),
     ) {
         Surface(
-            modifier = modifier.width(280.dp),
+            modifier = modifier.width(320.dp).heightIn(max = 500.dp),
             shape = RoundedCornerShape(12.dp),
-            color = colorScheme.surfaceContainer,
+            color = colorScheme.surfaceContainerLow,
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                MenuActionRow(
-                    icon = MetrolistIcons.Outlined.Refresh,
-                    title = "Refetch",
-                    colorScheme = colorScheme,
+            Column(
+                modifier = Modifier
+                    .padding(vertical = 8.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                // Action grid: Edit, Refetch, Search, Copy
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
-                    onDismiss()
+                    LyricsActionChip(
+                        icon = MetrolistIcons.Outlined.Edit,
+                        label = "Edit",
+                        colorScheme = colorScheme,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        editText = LyricsState.currentLyrics.orEmpty()
+                        showEditDialog = true
+                    }
+                    LyricsActionChip(
+                        icon = MetrolistIcons.Outlined.Cached,
+                        label = "Refetch",
+                        colorScheme = colorScheme,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
+                        onDismiss()
+                    }
+                    LyricsActionChip(
+                        icon = MetrolistIcons.Outlined.Search,
+                        label = "Search",
+                        colorScheme = colorScheme,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        searchTitle = PlayerState.currentTrack?.title.orEmpty()
+                        searchArtist = PlayerState.currentTrack?.artists?.joinToString { it.name }.orEmpty()
+                        showSearchDialog = true
+                    }
+                    LyricsActionChip(
+                        icon = MetrolistIcons.Outlined.ContentCopy,
+                        label = "Copy",
+                        colorScheme = colorScheme,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val text = LyricsState.currentLyrics.orEmpty()
+                        if (text.isNotBlank()) {
+                            AppState.copyToClipboard(text)
+                        }
+                        onDismiss()
+                    }
                 }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = colorScheme.onSurface.copy(alpha = 0.12f),
+                )
+
+                // Settings toggles
+                LyricsToggleRow(
+                    icon = MetrolistIcons.Outlined.Edit,
+                    title = "Respect agent positioning",
+                    subtitle = "Follow agent positioning hints",
+                    checked = respectAgentPositioning,
+                    colorScheme = colorScheme,
+                    onCheckedChange = {
+                        respectAgentPositioning = it
+                        com.metrolist.shared.settings.Settings.shared.respectAgentPositioning = it
+                    },
+                )
+
+                LyricsToggleRow(
+                    icon = MetrolistIcons.Outlined.Edit,
+                    title = "Show interval indicator",
+                    subtitle = "Display gaps between lyric sections",
+                    checked = showIntervalIndicator,
+                    colorScheme = colorScheme,
+                    onCheckedChange = { showIntervalIndicator = it },
+                )
+
+                LyricsToggleRow(
+                    icon = MetrolistIcons.Outlined.Translate,
+                    title = "AI translation",
+                    subtitle = if (com.metrolist.shared.settings.Settings.shared.lyricsAiActivationMode == "Manual") "Manual: translate this track" else "Automatic mode",
+                    checked = aiTranslationChecked,
+                    enabled = com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled,
+                    colorScheme = colorScheme,
+                    onCheckedChange = {
+                        aiTranslationChecked = it
+                        com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled = it
+                    },
+                )
+
+                LyricsToggleRow(
+                    icon = MetrolistIcons.Outlined.Translate,
+                    title = "Romanize track",
+                    subtitle = "Add romanization below lyrics",
+                    checked = romanizeChecked,
+                    colorScheme = colorScheme,
+                    onCheckedChange = {
+                        romanizeChecked = it
+                        com.metrolist.shared.settings.Settings.shared.lyricsRomanizationEnabled = it
+                    },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun LyricsActionChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(icon, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurface, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun LyricsToggleRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val contentAlpha = if (enabled) 1f else 0.5f
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colorScheme.primary.copy(alpha = contentAlpha),
+            modifier = Modifier.size(20.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurface.copy(alpha = contentAlpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee()
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee()
+            )
+        }
+        com.metrolist.shared.ui.components.ExpressiveSwitch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onCheckedChange,
+        )
     }
 }
 
@@ -113,65 +363,61 @@ fun PlayerMenuPanel(
             modifier =
                 Modifier
                     .width(320.dp)
-                    .heightIn(max = 500.dp),
+                    .heightIn(max = 800.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    userScrollEnabled = false,
                 ) {
-                    item {
-                        AndroidStyleActionButton(
-                            icon = if (radioClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Radio,
-                            text = if (radioClicked) "Started" else "Start Radio",
-                            backgroundColor = if (radioClicked) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-                            contentColor = if (radioClicked) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                        ) {
-                            currentTrack?.let { PlayerState.startRadio(it) }
-                            radioClicked = true
-                            scope.launch {
-                                delay(1500)
-                                onDismiss()
-                            }
-                        }
-                    }
-
-                    item {
-                        AndroidStyleActionButton(
-                            icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                            text = "Add to playlist",
-                            backgroundColor = colorScheme.primaryContainer,
-                            contentColor = colorScheme.onPrimaryContainer,
-                        ) {
-                            onShowAddToPlaylistDialog()
+                    AndroidStyleActionButton(
+                        modifier = Modifier.weight(1f),
+                        icon = if (radioClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Radio,
+                        text = if (radioClicked) "Started" else "Start Radio",
+                        backgroundColor = if (radioClicked) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+                        contentColor = if (radioClicked) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                    ) {
+                        currentTrack?.let { PlayerState.startRadio(it) }
+                        radioClicked = true
+                        scope.launch {
+                            delay(1500)
                             onDismiss()
                         }
                     }
 
-                    item {
-                        AndroidStyleActionButton(
-                            icon = if (copyLinkClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Link,
-                            text = if (copyLinkClicked) "Copied!" else "Copy Link",
-                            backgroundColor = if (copyLinkClicked) colorScheme.primaryContainer else colorScheme.secondaryContainer,
-                            contentColor = if (copyLinkClicked) colorScheme.onPrimaryContainer else colorScheme.onSecondaryContainer,
-                        ) {
-                            currentTrack?.let { track ->
-                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                            }
-                            copyLinkClicked = true
-                            scope.launch {
-                                delay(1500)
-                                onDismiss()
-                            }
+                    AndroidStyleActionButton(
+                        modifier = Modifier.weight(1f),
+                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                        text = "Add to playlist",
+                        backgroundColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
+                    ) {
+                        onShowAddToPlaylistDialog()
+                        onDismiss()
+                    }
+
+                    AndroidStyleActionButton(
+                        modifier = Modifier.weight(1f),
+                        icon = if (copyLinkClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Link,
+                        text = if (copyLinkClicked) "Copied!" else "Copy Link",
+                        backgroundColor = if (copyLinkClicked) colorScheme.primaryContainer else colorScheme.secondaryContainer,
+                        contentColor = if (copyLinkClicked) colorScheme.onPrimaryContainer else colorScheme.onSecondaryContainer,
+                    ) {
+                        currentTrack?.let { track ->
+                            AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                        }
+                        copyLinkClicked = true
+                        scope.launch {
+                            delay(1500)
+                            onDismiss()
                         }
                     }
                 }

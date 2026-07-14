@@ -134,6 +134,37 @@ fun SettingsToggleWithIcon(
 }
 
 @Composable
+fun SettingsTextField(
+    title: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String? = null,
+    colorScheme: ColorScheme,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = placeholder?.let { { Text(it) } },
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+        )
+    }
+}
+
+@Composable
 fun SettingsNavigationWithIcon(
     title: String,
     subtitle: String? = null,

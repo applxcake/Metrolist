@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.android.data.DeviceLibraryRepository
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.db.MusicDatabase
@@ -101,12 +102,14 @@ fun AutoPlaylistScreen(
     val database: MusicDatabase = koinInject()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val deviceLibraryRepository = remember { DeviceLibraryRepository(context) }
 
     var currentType by remember(type) { mutableStateOf(type) }
 
     fun autoPlaylistTitle(type: String) = when (type) {
         "liked" -> "Liked Songs"
         "downloaded" -> "Downloaded"
+        "device" -> "Device Files"
         "top50" -> "My top 100"
         "cached" -> "Cached"
         "uploaded" -> "Uploaded"
@@ -117,6 +120,7 @@ fun AutoPlaylistScreen(
     fun autoPlaylistIcon(type: String) = when (type) {
         "liked" -> MetrolistIcons.Rounded.FavoriteBorder
         "downloaded" -> MetrolistIcons.Outlined.Download
+        "device" -> MetrolistIcons.Outlined.LibraryMusic
         "top50" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
         "cached" -> MetrolistIcons.Outlined.Cached
         "uploaded" -> MetrolistIcons.Outlined.CloudUpload
@@ -128,6 +132,7 @@ fun AutoPlaylistScreen(
         listOf(
             DetailGalleryItem("liked", "Liked Songs", null),
             DetailGalleryItem("downloaded", "Downloaded", null),
+            DetailGalleryItem("device", "Device Files", null),
             DetailGalleryItem("top50", "My top 100", null),
             DetailGalleryItem("cached", "Cached", null),
             DetailGalleryItem("uploaded", "Uploaded", null),
@@ -221,7 +226,10 @@ fun AutoPlaylistScreen(
                     hasLoadedOnce = true
                 }
                 return@LaunchedEffect
-                    }
+            }
+            "device" -> {
+                songs = deviceLibraryRepository.getLocalSongs()
+            }
             "cached" -> {
                 database.dao().cachedAudioByKind(KIND_CACHE).collectLatest { cachedSongs ->
                     songs =

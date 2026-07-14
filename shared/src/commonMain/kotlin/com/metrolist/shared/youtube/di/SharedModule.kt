@@ -11,10 +11,17 @@ import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
 import com.metrolist.shared.youtube.playback.*
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
+import kotlinx.serialization.json.Json
 import org.koin.dsl.module
 
 val sharedModule =
     module {
+        single {
+            Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+            }
+        }
         single { RemotePlayerConfigStore(get()) }
         single<YtConfigParser> { YtConfigParserImpl(get(), get(), get()) }
 

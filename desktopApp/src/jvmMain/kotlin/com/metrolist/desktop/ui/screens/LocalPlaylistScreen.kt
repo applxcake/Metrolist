@@ -61,9 +61,38 @@ fun LocalPlaylistScreen(
         "liked" -> LikedPlaylistScreen(colorScheme)
         "top50" -> TopPlaylistScreen(colorScheme)
         "downloaded" -> DownloadedPlaylistScreen(colorScheme)
+        "device" -> DevicePlaylistScreen(colorScheme)
         "cached" -> CachedPlaylistScreen(colorScheme)
         "uploaded" -> UploadedPlaylistScreen(colorScheme)
         else -> TopPlaylistScreen(colorScheme)
+    }
+}
+
+@Composable
+private fun DevicePlaylistScreen(colorScheme: ColorScheme) {
+    var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    val repository = remember { com.metrolist.desktop.data.LocalLibraryRepository() }
+
+    LaunchedEffect(Unit) {
+        songs = repository.getLocalSongs()
+        isLoading = false
+    }
+
+    if (isLoading) {
+        LoadingScreen()
+    } else {
+        LocalPlaylistLayout(
+            title = "Device Files",
+            subtitle = "Music on your PC",
+            icon = MetrolistIcons.Outlined.LibraryMusic,
+            iconBackground = colorScheme.secondaryContainer,
+            iconTint = colorScheme.onSecondaryContainer,
+            songs = songs,
+            colorScheme = colorScheme,
+            emptyMessage = "No local songs found",
+            emptyHint = "Add music folders in settings to see your local files here."
+        )
     }
 }
 

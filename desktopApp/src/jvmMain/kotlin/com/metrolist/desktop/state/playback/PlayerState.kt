@@ -570,26 +570,41 @@ object PlayerState {
         showError: Boolean = false,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? =
         try {
-            val resolver = GlobalYouTubeRepository.streamResolver
-            if (resolver != null) {
-                val quality =
-                    try {
-                        com.metrolist.shared.youtube.playback.AudioQuality
-                            .valueOf(Settings.shared.audioQuality)
-                    } catch (_: Exception) {
-                        com.metrolist.shared.youtube.playback.AudioQuality.AUTO
-                    }
-                resolver.resolve(videoId, hints, quality)
-            } else {
-                val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
-                url?.let {
+            if (videoId.startsWith("local_")) {
+                val uri = hints.endpointParams
+                if (uri != null) {
                     com.metrolist.shared.youtube.playback.PlaybackResource(
                         videoId = videoId,
-                        url = it,
+                        url = uri,
                         headers = emptyMap(),
                         loudnessDb = null,
                         expiresAt = null,
+                        clientName = "local",
+                        profileId = "device-file"
                     )
+                } else null
+            } else {
+                val resolver = GlobalYouTubeRepository.streamResolver
+                if (resolver != null) {
+                    val quality =
+                        try {
+                            com.metrolist.shared.youtube.playback.AudioQuality
+                                .valueOf(Settings.shared.audioQuality)
+                        } catch (_: Exception) {
+                            com.metrolist.shared.youtube.playback.AudioQuality.AUTO
+                        }
+                    resolver.resolve(videoId, hints, quality)
+                } else {
+                    val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
+                    url?.let {
+                        com.metrolist.shared.youtube.playback.PlaybackResource(
+                            videoId = videoId,
+                            url = it,
+                            headers = emptyMap(),
+                            loudnessDb = null,
+                            expiresAt = null,
+                        )
+                    }
                 }
             }
         } catch (e: CancellationException) {

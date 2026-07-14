@@ -7,15 +7,19 @@ package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.jvm.javaio.toInputStream
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +69,7 @@ data class DownloadedFile(
 }
 
 object DownloadManager {
+    private const val PROGRESS_STEP_BYTES = 256L * 1024
     private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
     private const val MAX_THUMBNAIL_BYTES = 16L * 1024 * 1024
     private const val MIN_AUDIO_BYTES = 1024L
@@ -152,32 +157,29 @@ object DownloadManager {
         }
     }
 
-    private suspend fun downloadUrl(url: String, baseName: String, isImage: Boolean): String? = withContext(Dispatchers.IO) {
+    private suspend fun downloadUrl(url: String, baseName: String, isImage: Boolean, headers: Map<String, String> = emptyMap(), onProgress: ((written: Long, total: Long?) -> Unit)? = null): String? = withContext(Dispatchers.IO) {
         if (url.isBlank()) return@withContext null
         var temp: File? = null
         try {
-            val response = client.get(url)
+            val response = client.get(url) {
+                headers.forEach { (key, value) -> this.headers.append(key, value) }
+            }
             if (!response.status.isSuccess()) return@withContext null
             val limit = if (isImage) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
-            response.headers["Content-Length"]?.toLongOrNull()?.let { if (it > limit) return@withContext null }
+            val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
+            totalBytes?.let { if (it > limit) return@withContext null }
             val destination = fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage))
             temp = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp")
-            if (downloadBaseDir.usableSpace <= (response.headers["Content-Length"]?.toLongOrNull() ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
+            if (downloadBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
                 return@withContext null
             }
-            var written = 0L
-            response.bodyAsChannel().toInputStream().use { input ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        written += count
-                        if (written > limit || downloadBaseDir.usableSpace < count + 1024 * 1024L) throw IOException("Download limit or disk space exceeded")
-                        output.write(buffer, 0, count)
-                    }
-                    output.flush()
-                }
+            val bytes = response.readRawBytes()
+            if (bytes.size.toLong() > limit) return@withContext null
+            if (downloadBaseDir.usableSpace < bytes.size + 1024 * 1024L) return@withContext null
+            onProgress?.invoke(bytes.size.toLong(), totalBytes)
+            temp.outputStream().use { output ->
+                output.write(bytes)
+                output.flush()
             }
             val minimum = if (isImage) MIN_THUMBNAIL_BYTES else MIN_AUDIO_BYTES
             if (!promoteTempFile(temp, destination, minimum)) return@withContext null
@@ -234,6 +236,29 @@ object DownloadManager {
         safePersistedFile(metadata.audioFilePath)?.takeIf { it.isFile && it.length() >= MIN_AUDIO_BYTES }?.absolutePath
     }
 
+    private fun resolveAudioQuality(): AudioQuality =
+        try {
+            AudioQuality.valueOf(Settings.shared.audioQuality)
+        } catch (_: Exception) {
+            AudioQuality.AUTO
+        }
+
+    private suspend fun resolvePlaybackResource(song: SongItem): PlaybackResource? {
+        val resolver = GlobalYouTubeRepository.streamResolver
+        if (resolver != null) {
+            return resolver.resolve(song.id, song.toContentHints(), resolveAudioQuality())
+        }
+        return GlobalYouTubeRepository.instance.getStreamUrl(song.id)?.let { url ->
+            PlaybackResource(
+                videoId = song.id,
+                url = url,
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null,
+            )
+        }
+    }
+
     fun download(song: SongItem) {
         if (!isValidSongId(song.id) || isDownloaded(song.id)) return
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -244,8 +269,17 @@ object DownloadManager {
                 downloadSemaphore.withPermit {
                     updateState(song.id, DownloadState.DOWNLOADING)
                     updateProgress(song.id, 0f)
-                    audioPath = downloadUrl(GlobalYouTubeRepository.instance.getStreamUrl(song.id).orEmpty(), song.id, false)
-                        ?: throw IOException("Failed to download audio")
+                    val resource = resolvePlaybackResource(song)
+                        ?: throw IOException("Failed to resolve stream URL")
+                    var lastProgressBytes = 0L
+                    audioPath = downloadUrl(resource.url, song.id, false, resource.headers) { written, total ->
+                        if (written - lastProgressBytes >= PROGRESS_STEP_BYTES) {
+                            lastProgressBytes = written
+                            if (total != null && total > 0) {
+                                updateProgress(song.id, (written.toFloat() / total).coerceIn(0f, 0.7f))
+                            }
+                        }
+                    } ?: throw IOException("Failed to download audio")
                     updateProgress(song.id, 0.7f)
                     thumbnailPath = song.thumbnail?.takeIf { it.isNotBlank() }?.let { downloadUrl(it, "${song.id}-thumb", true) }
                     val entry = DownloadedFile(

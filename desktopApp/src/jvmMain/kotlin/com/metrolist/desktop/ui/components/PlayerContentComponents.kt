@@ -234,34 +234,25 @@ fun PlayerProgressSection() {
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
 
     var isDragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
+    var sliderValue by remember { mutableFloatStateOf(0f) }
 
-    var extrapolatedProgress by remember { mutableStateOf(progress) }
-    LaunchedEffect(position, duration, PlayerState.isPlaying) {
-        if (duration <= 0) { extrapolatedProgress = 0f; return@LaunchedEffect }
-        if (!PlayerState.isPlaying) { extrapolatedProgress = progress; return@LaunchedEffect }
-        val startPos = position; val startTime = System.currentTimeMillis()
-        while (isActive) {
-            val elapsed = System.currentTimeMillis() - startTime
-            extrapolatedProgress = ((startPos + elapsed).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-            delay(16L)
-        }
+    // Match Android: only sync sliderValue from player when NOT dragging
+    LaunchedEffect(progress, isDragging) {
+        if (!isDragging) sliderValue = progress
     }
-
-    val displayProgress = if (isDragging) dragValue else extrapolatedProgress
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PlayerSlider(
-            value = displayProgress,
+            value = sliderValue,
             onValueChange = {
-                isDragging = true
-                dragValue = it
+                if (!isDragging) isDragging = true
+                sliderValue = it
             },
             onValueChangeFinished = {
-                PlayerState.seekTo(dragValue)
+                PlayerState.seekTo(sliderValue)
                 isDragging = false
             },
             style = Settings.shared.sliderStyle,
@@ -275,7 +266,7 @@ fun PlayerProgressSection() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(formatDuration(if (isDragging) (dragValue * duration).toLong() else position), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+            Text(formatDuration(if (isDragging) (sliderValue * duration).toLong() else position), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
             Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
         }
     }

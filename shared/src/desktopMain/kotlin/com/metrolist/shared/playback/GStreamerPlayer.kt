@@ -143,7 +143,7 @@ class GStreamerPlayer {
                     _currentPosition.value += delta
                     
                     syncCounter++
-                    if (syncCounter >= 5) { // Sync with native every ~500ms
+                    if (syncCounter >= 31) { // Sync with native every ~500ms
                         syncCounter = 0
                         playBin?.let { bin ->
                             try {
@@ -155,7 +155,7 @@ class GStreamerPlayer {
                         }
                     }
                 }
-                delay(100)
+                delay(16) // ~60fps for smooth slider polling
             }
         }
     }

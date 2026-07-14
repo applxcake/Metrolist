@@ -948,6 +948,19 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
         } else {
             null
         },
+        if (Settings.shared.showLocalPlaylist) {
+            AutoPlaylist(
+                type = "device",
+                title = "Device Files",
+                subtitle = "Music on your PC",
+                icon = MetrolistIcons.Outlined.LibraryMusic,
+                iconTint = { colorScheme.onSecondaryContainer },
+                iconBackground = { colorScheme.secondaryContainer },
+                route = "auto_playlist/device",
+            )
+        } else {
+            null
+        },
     )
 }
 

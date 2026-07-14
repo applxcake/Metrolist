@@ -111,6 +111,6 @@ actual fun PlayerConnectedButtonGroup(
 private fun expressivePlayerToggleShapes(compact: Boolean) =
     IconToggleButtonShapes(
         shape = RoundedCornerShape(if (compact) 14.dp else 20.dp),
-        pressedShape = RoundedCornerShape(if (compact) 10.dp else 14.dp),
-        checkedShape = RoundedCornerShape(if (compact) 18.dp else 24.dp),
+        pressedShape = RoundedCornerShape(if (compact) 14.dp else 20.dp),
+        checkedShape = RoundedCornerShape(if (compact) 14.dp else 20.dp),
     )

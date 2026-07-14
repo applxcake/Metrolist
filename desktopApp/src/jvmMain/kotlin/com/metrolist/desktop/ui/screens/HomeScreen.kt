@@ -46,6 +46,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -399,7 +400,11 @@ private fun Modifier.horizontalWheelScroll(state: ScrollableState): Modifier =
         val change = event.changes.firstOrNull() ?: return@onPointerEvent
         val delta = change.scrollDelta
         val horizontalDelta = if (delta.x != 0f) delta.x else delta.y
-        if (horizontalDelta != 0f) {
+        
+        // Only scroll horizontally if Shift is pressed (fixes carousel hijacking vertical scroll)
+        val isModifierPressed = event.keyboardModifiers.isShiftPressed
+        
+        if (horizontalDelta != 0f && isModifierPressed) {
             val consumed = state.dispatchRawDelta(horizontalDelta * 48f)
             if (consumed != 0f) change.consume()
         }

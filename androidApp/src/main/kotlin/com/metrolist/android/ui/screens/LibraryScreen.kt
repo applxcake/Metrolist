@@ -113,6 +113,7 @@ private data class AutoPlaylist(
 private val autoPlaylists = listOf(
     AutoPlaylist("liked", "Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder),
     AutoPlaylist("downloaded", "Downloaded", "Offline songs", MetrolistIcons.Outlined.Download),
+    AutoPlaylist("device", "Device files", "Music on this device", MetrolistIcons.Outlined.LibraryMusic),
     AutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp),
     AutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached),
     AutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload),
@@ -135,6 +136,7 @@ private val libraryFilterChips = listOf(
     Chip("Owned"),
     Chip("Artists"),
     Chip("Albums"),
+    Chip("Local"),
 )
 
 private enum class SortType(val displayName: String) {
@@ -168,6 +170,7 @@ fun LibraryScreen(
             when (playlist.type) {
                 "liked" -> Settings.shared.showLikedPlaylist
                 "downloaded" -> Settings.shared.showDownloadedPlaylist
+                "device" -> Settings.shared.showLocalPlaylist
                 "top50" -> Settings.shared.showTopPlaylist
                 "cached" -> Settings.shared.showCachedPlaylist
                 "uploaded" -> Settings.shared.showUploadedPlaylist

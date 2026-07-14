@@ -2572,6 +2572,21 @@ class MusicService :
         withContext(Dispatchers.IO) {
             val startTime = SystemClock.elapsedRealtime()
             try {
+                if (videoId.startsWith("local_")) {
+                    val uri = hints.endpointParams ?: return@withContext PlaybackFetchResult(errorReason = "No local URI found.")
+                    return@withContext PlaybackFetchResult(
+                        resource = PlaybackResource(
+                            videoId = videoId,
+                            url = uri,
+                            headers = emptyMap(),
+                            loudnessDb = null,
+                            expiresAt = null,
+                            clientName = "local",
+                            profileId = "device-file"
+                        )
+                    )
+                }
+
                 audioCacheManager.getCachedPlaybackResource(videoId)?.let { cachedResource ->
                     return@withContext PlaybackFetchResult(resource = cachedResource)
                 }

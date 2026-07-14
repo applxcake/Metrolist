@@ -252,6 +252,10 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var listenTogetherPairedRoomCode by preference("")
     var listenTogetherAutoJoinPairedRoom by preference(false)
 
+    // --- Local Files ---
+    var localMusicFoldersJson by preference("[]")
+    var showLocalPlaylist by preference(true)
+
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
     var swipeSensitivity by preference(73f)

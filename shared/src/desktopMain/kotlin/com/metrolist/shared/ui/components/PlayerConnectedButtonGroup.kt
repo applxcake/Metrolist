@@ -204,7 +204,7 @@ private fun PlayerConnectedToggleButton(
 private fun expressiveConnectedToggleShapes(shape: RoundedCornerShape) =
     IconToggleButtonShapes(
         shape = shape,
-        pressedShape = RoundedCornerShape(12.dp),
+        pressedShape = shape,
         checkedShape = shape,
     )
 
