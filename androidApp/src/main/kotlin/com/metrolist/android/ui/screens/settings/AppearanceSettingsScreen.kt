@@ -6,19 +6,11 @@
 package com.metrolist.android.ui.screens.settings
 
 import android.os.Build
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
-import com.metrolist.android.utils.AppIcon
-import com.metrolist.android.utils.IconUtils
 import com.metrolist.shared.settings.Settings
 
 enum class DefaultOpenTab(
@@ -47,8 +39,6 @@ fun AppearanceSettingsScreen(
     onNavigateToStyle: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val selectedAppIcon = AppIcon.fromPreference(Settings.shared.appIcon)
-
     SettingsSubScreen(
         title = stringResource(R.string.appearance_title),
         onNavigateBack = onNavigateBack,
@@ -77,51 +67,6 @@ fun AppearanceSettingsScreen(
                 ),
         )
 
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.appearance_app_icon),
-            items =
-                listOf(
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.appearance_app_icon),
-                        description =
-                            stringResource(
-                                R.string.appearance_app_icon_description,
-                                stringResource(selectedAppIcon.labelRes),
-                                stringResource(R.string.appearance_app_icon_credit),
-                            ),
-                        options = AppIcon.entries,
-                        selectedOption = selectedAppIcon,
-                        optionToString = { stringResource(it.labelRes) },
-                        optionIcon = { icon ->
-                            Image(
-                                painter = painterResource(icon.previewRes),
-                                contentDescription = null,
-                                modifier =
-                                    Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                            )
-                        },
-                        onOptionSelected = { icon ->
-                            Settings.shared.appIcon = icon.name
-                            IconUtils.setIcon(context, icon)
-                        },
-                    ),
-                ),
-        )
-
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.fonts),
-            items =
-                listOf(
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.use_google_sans),
-                        checked = Settings.shared.useGoogleSans,
-                        onCheckedChange = { Settings.shared.useGoogleSans = it },
-                    ),
-                ),
-        )
-
         // Mini player option moved into Player style settings.
 
         SettingsSubScreenGroup(
@@ -142,6 +87,12 @@ fun AppearanceSettingsScreen(
                         title = stringResource(R.string.appearance_enable_swipe_to_change_track),
                         checked = Settings.shared.swipeThumbnail,
                         onCheckedChange = { Settings.shared.swipeThumbnail = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.appearance_anchor_mini_player_to_navbar),
+                        description = stringResource(R.string.appearance_anchor_mini_player_to_navbar_description),
+                        checked = Settings.shared.androidMiniPlayerAnchorToNavBar,
+                        onCheckedChange = { Settings.shared.androidMiniPlayerAnchorToNavBar = it },
                     ),
                     IntegerChooserSettingsItem(
                         title = stringResource(R.string.appearance_mini_player_swipe_sensitivity),

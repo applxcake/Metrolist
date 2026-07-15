@@ -8,6 +8,7 @@ package com.metrolist.shared.settings
 import com.russhwolf.settings.Settings as KmpSettings
 import kotlinx.serialization.Serializable
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.AndroidMiniPlayerAnchorToNavBarKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AppIconKey
@@ -66,6 +67,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var newPlayerDesign by preference(true)
     var showMiniplayer by preference(false)
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
+    var androidMiniPlayerAnchorToNavBar by preference(AndroidMiniPlayerAnchorToNavBarKey.name, true)
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)

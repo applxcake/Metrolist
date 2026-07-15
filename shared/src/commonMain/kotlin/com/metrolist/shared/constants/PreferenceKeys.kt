@@ -20,6 +20,7 @@ val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame"
 val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val AndroidMiniPlayerVisibleKey = booleanPreferencesKey("androidMiniPlayerVisible")
+val AndroidMiniPlayerAnchorToNavBarKey = booleanPreferencesKey("androidMiniPlayerAnchorToNavBar")
 val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
 val UseColorfulIconsKey = booleanPreferencesKey("useColorfulIcons")

@@ -530,9 +530,11 @@
     <string name="appearance_player_style">Player style</string>
     <string name="appearance_player_style_description">Player, cover, backgrounds, slider, button colors</string>
     <string name="appearance_hide_player_thumbnail">Hide player thumbnail</string>
-    <string name="appearance_enable_swipe_to_change_track">Enable swipe to change track</string>
-    <string name="appearance_mini_player_swipe_sensitivity">Mini player swipe sensitivity</string>
-    <string name="appearance_misc">Misc</string>
+        <string name="appearance_enable_swipe_to_change_track">Enable swipe to change track</string>
+        <string name="appearance_mini_player_swipe_sensitivity">Mini player swipe sensitivity</string>
+        <string name="appearance_anchor_mini_player_to_navbar">Anchor miniplayer to navbar</string>
+        <string name="appearance_anchor_mini_player_to_navbar_description">Keep miniplayer above navigation bar when visible</string>
+        <string name="appearance_misc">Misc</string>
     <string name="appearance_default_open_tab">Default open tab</string>
     <string name="appearance_change_default_library_chip">Change default library chip</string>
     <string name="appearance_slim_bottom_nav">Slim bottom navigation bar</string>
