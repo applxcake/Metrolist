@@ -18,19 +18,26 @@ import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.viewmodels.HomeViewModel
+import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
 
 object HomeState {
     private const val MAX_SCROLL_STATES = 32
-    private val homeViewModel = HomeViewModel(getDatabaseBuilder().build(), AppState.scope)
+    private val database: MusicDatabase by lazy { GlobalContext.get().get() }
+    private val homeViewModel = HomeViewModel(database, AppState.scope)
+    private val libraryViewModel = LibraryViewModel(AppState.scope, database)
     var uiState by mutableStateOf(HomeViewModel.HomeUiState())
         private set
     var isHomeLoading by mutableStateOf(false)
@@ -39,6 +46,9 @@ object HomeState {
     var homePageData by mutableStateOf(HomePageData())
     var selectedChip by mutableStateOf<Chip?>(null)
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
+    private var unfilteredLibraryItems: List<YTItem> = emptyList()
+    var isLibraryLoading by mutableStateOf(true)
+        private set
 
     // Scroll position cache stores only necessary instead of full state
     private val listScrollPositions = boundedStateCache<Pair<Int, Int>>()
@@ -62,6 +72,13 @@ object HomeState {
         AppState.scope.launch {
             BlockedContent.version.drop(1).collect {
                 applyBlockedContentFilter()
+            }
+        }
+        AppState.scope.launch {
+            libraryViewModel.uiState.collect { state ->
+                unfilteredLibraryItems = state.items
+                librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
+                isLibraryLoading = state.isLoading || state.isRefreshing
             }
         }
     }
@@ -149,18 +166,70 @@ object HomeState {
         homeViewModel.toggleChip(chip)
     }
 
-    fun fetchLibraryData() {
+    fun fetchLibraryData(force: Boolean = false) = libraryViewModel.refresh(force)
+
+    fun createPlaylist(
+        name: String,
+        onResult: (Result<String>) -> Unit,
+    ) {
         AppState.scope.launch {
-            try {
-                val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibrary() }
-                librarySections = mapOf("Library" to BlockedContent.filterItems(page.items))
-            } catch (_: Exception) {
+            val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.createPlaylist(name) }
+            result.onSuccess { playlistId ->
+                withContext(Dispatchers.IO) {
+                    database.dao().insert(
+                        PlaylistEntity(
+                            name = name.trim(),
+                            browseId = playlistId.removePrefix("VL"),
+                            isEditable = true,
+                            isAutoSync = true,
+                        ),
+                    )
+                }
+                fetchLibraryData(force = true)
             }
+            onResult(result)
+        }
+    }
+
+    fun renamePlaylist(
+        playlist: PlaylistItem,
+        name: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        AppState.scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                GlobalYouTubeRepository.instance.renamePlaylist(playlist.id, name).also { mutation ->
+                    mutation.onSuccess {
+                        database.dao().findPlaylistEntity(playlist.id)?.let { entity ->
+                            database.dao().update(entity.copy(name = name.trim()))
+                        }
+                    }
+                }
+            }
+            if (result.isSuccess) fetchLibraryData(force = true)
+            onResult(result)
+        }
+    }
+
+    fun deletePlaylist(
+        playlist: PlaylistItem,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        AppState.scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                GlobalYouTubeRepository.instance.deletePlaylist(playlist.id).also { mutation ->
+                    mutation.onSuccess {
+                        database.dao().findPlaylistEntity(playlist.id)?.let { database.dao().delete(it) }
+                    }
+                }
+            }
+            if (result.isSuccess) fetchLibraryData(force = true)
+            onResult(result)
         }
     }
 
     private fun applyBlockedContentFilter() {
-        librarySections = librarySections.mapValues { (_, items) -> BlockedContent.filterItems(items) }
+        librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
     }
 
 }

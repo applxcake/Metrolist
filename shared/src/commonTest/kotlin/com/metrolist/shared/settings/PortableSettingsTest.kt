@@ -8,6 +8,15 @@ import kotlin.test.assertTrue
 
 class PortableSettingsTest {
     @Test
+    fun hidePodcastsIsPersisted() {
+        val backing = FakeSettings()
+
+        Settings(backing).hidePodcasts = true
+
+        assertTrue(Settings(backing).hidePodcasts)
+    }
+
+    @Test
     fun exportIncludesCredentialsAndPrivateIntegrationData() {
         val settings = Settings(FakeSettings())
         settings.dynamicTheme = false

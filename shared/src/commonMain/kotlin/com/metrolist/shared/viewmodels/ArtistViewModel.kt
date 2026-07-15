@@ -40,6 +40,7 @@ class ArtistViewModel(
                 val filteredSections = BlockedContent.filterItemSections(artistPage.sections)
                 _uiState.update { state ->
                     state.copy(
+                        unfilteredSections = artistPage.sections,
                         sections = filteredSections,
                         sectionBrowseIds = artistPage.sectionBrowseIds,
                         artistInfo = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
@@ -75,7 +76,7 @@ class ArtistViewModel(
 
     private fun applyBlockedContentFilter() {
         _uiState.update { state ->
-            val sections = BlockedContent.filterItemSections(state.sections)
+            val sections = BlockedContent.filterItemSections(state.unfilteredSections)
             state.copy(
                 sections = sections,
                 artistInfo = sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
@@ -85,6 +86,7 @@ class ArtistViewModel(
 
     data class ArtistUiState(
         val artistInfo: ArtistItem? = null,
+        val unfilteredSections: Map<String, List<YTItem>> = emptyMap(),
         val sections: Map<String, List<YTItem>> = emptyMap(),
         val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
         val isLoading: Boolean = false,

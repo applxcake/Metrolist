@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.launch
 
@@ -23,6 +24,7 @@ object LyricsState {
     }
     var currentLyrics by mutableStateOf<String?>(null)
     var currentLyricsAgents by mutableStateOf<Map<String, AgentInfo>>(emptyMap())
+    var currentLyricsEntries by mutableStateOf<List<LyricsEntry>>(emptyList())
     var isLyricsLoading by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
 
@@ -43,6 +45,7 @@ object LyricsState {
     ) {
         currentLyrics = null
         currentLyricsAgents = emptyMap()
+        currentLyricsEntries = emptyList()
         currentLyricsProvider = null
         isLyricsLoading = true
         AppState.scope.launch {
@@ -65,8 +68,10 @@ object LyricsState {
 
                 if (PlayerState.currentTrack?.id != song.id) return@launch
 
+                val document = result?.lyrics?.let(LyricsUtils::parseMlxDocument)
                 currentLyrics = result?.lyrics
-                currentLyricsAgents = result?.lyrics?.let { LyricsUtils.parseMlxDocument(it)?.agents } ?: emptyMap()
+                currentLyricsAgents = document?.agents ?: emptyMap()
+                currentLyricsEntries = lyricsRepository.enrichLyricsEntries(song.id, document?.lines.orEmpty())
                 currentLyricsProvider = result?.provider
             } catch (_: Exception) {
                 if (PlayerState.currentTrack?.id == song.id) {

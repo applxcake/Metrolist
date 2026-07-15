@@ -127,7 +127,7 @@ fun SongItem.toMediaMetadata() =
         libraryAddToken = libraryAddToken,
         libraryRemoveToken = libraryRemoveToken,
         suggestedBy = null,
-        isEpisode = false,
+        isEpisode = musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
         isUploaded = isUploaded,
         uploadEntityId = uploadEntityId,
     )

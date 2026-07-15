@@ -63,10 +63,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -77,9 +74,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -114,6 +110,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -134,6 +131,7 @@ import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.SleepTimerDialog
@@ -156,6 +154,8 @@ import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.PlayerControlAction
+import com.metrolist.shared.ui.components.PlayerControlStrip
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -179,6 +179,7 @@ fun PlayerScreen(
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToListenTogether: () -> Unit = {},
+    onNavigateToLyricsSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     requestPlayPauseFocus: Boolean = false,
     onPlayPauseFocusRequested: () -> Unit = {},
@@ -195,10 +196,20 @@ fun PlayerScreen(
     val isQueueLoading = uiState.isQueueLoading
     val isLiked = uiState.isLiked
     val gradientUiColors = uiState.gradientColors
+    val playerConnection = LocalPlayerConnection.current
+    val sleepTimerState by playerConnection?.sleepTimerState?.collectAsState()
+        ?: remember { mutableStateOf(SleepTimerState()) }
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState() ?: remember { mutableStateOf(RoomRole.NONE) }
     val isListenTogetherRoomActive by listenTogetherManager?.isInRoom?.collectAsState() ?: remember { mutableStateOf(false) }
     val isListenTogetherGuest = isListenTogetherRoomActive && listenTogetherRole == RoomRole.GUEST
+    val hostView = LocalView.current
+    val shouldKeepScreenOn = Settings.shared.keepScreenOn && isPlaying && bottomSheetState.isExpanded
+
+    DisposableEffect(hostView, shouldKeepScreenOn) {
+        hostView.keepScreenOn = shouldKeepScreenOn
+        onDispose { hostView.keepScreenOn = false }
+    }
 
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSongDetails by remember { mutableStateOf(false) }
@@ -612,7 +623,7 @@ fun PlayerScreen(
                                             sideButtonContainerColor = sideButtonContainerColor,
                                             sideButtonContentColor = sideButtonContentColor,
                                             reduceVisualEffects = reduceVisualEffects,
-                                            showSleepTimer = showSleepTimerDialog,
+                                            showSleepTimer = sleepTimerState.isActive,
                                             isShuffleOn = isShuffleOn,
                                             repeatMode = repeatMode,
                                             onNavigateToArtist = onNavigateToArtist,
@@ -1091,7 +1102,7 @@ fun PlayerScreen(
                     collapsedContent = {
                         if (!useLandscapeLayout) {
                             BottomControlButtons(
-                            showSleepTimer = showSleepTimerDialog,
+                            showSleepTimer = sleepTimerState.isActive,
                             onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                             isShuffleOn = isShuffleOn,
                             onToggleShuffle = viewModel::toggleShuffle,
@@ -1150,8 +1161,11 @@ fun PlayerScreen(
 
             if (showSleepTimerDialog) {
                 SleepTimerDialog(
+                    state = sleepTimerState,
                     onDismiss = { showSleepTimerDialog = false },
-                    onPausePlayback = { viewModel.togglePlayPause() },
+                    onStart = { durationMs, fadeOut -> playerConnection?.startSleepTimer(durationMs, fadeOut) },
+                    onStopAfterCurrentSong = { fadeOut -> playerConnection?.stopAfterCurrentSong(fadeOut) },
+                    onCancelTimer = { playerConnection?.cancelSleepTimer() },
                 )
             }
 
@@ -1163,7 +1177,7 @@ fun PlayerScreen(
                     artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown",
                     manualAiTranslationEnabled = uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
                     onDismiss = { showLyricsMenu = false },
-                    onNavigateToLyricsSettings = { /* TODO: Navigate to lyrics settings */ },
+                    onNavigateToLyricsSettings = onNavigateToLyricsSettings,
                     onManualAiTranslationChange = { enabled ->
                         currentSong?.let { song ->
                             viewModel.loadLyrics(
@@ -1559,14 +1573,6 @@ private fun BottomControlButtons(
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
 
-    val leadingShape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 4.dp, bottomEnd = 4.dp)
-    val middleShape = RoundedCornerShape(4.dp)
-    val trailingShape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 50.dp, bottomEnd = 50.dp)
-
-    val leadingToggleShapes = ToggleButtonDefaults.shapes(shape = leadingShape, checkedShape = leadingShape)
-    val middleToggleShapes = ToggleButtonDefaults.shapes(shape = middleShape, checkedShape = middleShape)
-    val trailingToggleShapes = ToggleButtonDefaults.shapes(shape = trailingShape, checkedShape = trailingShape)
-
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
     }
@@ -1586,178 +1592,46 @@ private fun BottomControlButtons(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ButtonGroup(
-                overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
-                expandedRatio = 1f,
-                modifier = Modifier.height(groupHeight),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            ) {
-                customItem(
-                    buttonGroupContent = {
-                        ToggleButton(
-                            checked = false,
-                            onCheckedChange = {
-                                Timber.tag("Haptics").d("Trigger PlayerScreen queue button click")
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                onOpenQueue()
-                            },
-                            shapes = leadingToggleShapes,
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier
-                                .size(width = btnSize, height = groupHeight)
-                                .focusedPlayerBorder(leadingShape),
-                        ) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
-                                contentDescription = "Queue",
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    },
-                    menuContent = {
-                        DropdownMenuItem(
-                            leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) },
-                            text = { Text("Queue") },
-                            onClick = onOpenQueue,
-                        )
-                    },
-                )
-
-                if (!isListenTogetherGuest) {
-                    customItem(
-                        buttonGroupContent = {
-                            ToggleButton(
-                                checked = showSleepTimer,
-                                onCheckedChange = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                    onShowSleepTimerChange(true)
-                                },
-                                shapes = middleToggleShapes,
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier
-                                    .size(width = btnSize, height = groupHeight)
-                                    .focusedPlayerBorder(middleShape),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Default.Bedtime,
-                                    contentDescription = "Sleep Timer",
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        },
-                        menuContent = {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(MetrolistIcons.Default.Bedtime, contentDescription = null) },
-                                text = { Text("Sleep Timer") },
-                                onClick = { onShowSleepTimerChange(true) },
-                            )
-                        },
-                    )
-
+            PlayerControlStrip(
+                actions = listOfNotNull(
+                    PlayerControlAction(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, "Queue", onClick = {
+                        Timber.tag("Haptics").d("Trigger PlayerScreen queue button click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onOpenQueue()
+                    }),
+                    if (!isListenTogetherGuest) {
+                        PlayerControlAction(MetrolistIcons.Default.Bedtime, "Sleep Timer", onClick = {
+                            Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
+                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            onShowSleepTimerChange(true)
+                        }, checked = showSleepTimer)
+                    } else null,
                     if (showShuffle) {
-                        customItem(
-                            buttonGroupContent = {
-                                ToggleButton(
-                                    checked = isShuffleOn,
-                                    onCheckedChange = {
-                                        Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                        onToggleShuffle()
-                                    },
-                                    shapes = middleToggleShapes,
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier
-                                        .size(width = btnSize, height = groupHeight)
-                                        .focusedPlayerBorder(middleShape),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Default.Shuffle,
-                                        contentDescription = "Shuffle",
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            },
-                            menuContent = {
-                                DropdownMenuItem(
-                                    leadingIcon = { Icon(MetrolistIcons.Default.Shuffle, contentDescription = null) },
-                                    text = { Text("Shuffle") },
-                                    onClick = onToggleShuffle,
-                                )
-                            },
-                        )
-                    }
-                }
-
-                customItem(
-                    buttonGroupContent = {
-                        ToggleButton(
-                            checked = isLyricsVisible,
-                            onCheckedChange = {
-                                Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
+                        PlayerControlAction(MetrolistIcons.Default.Shuffle, "Shuffle", onClick = {
+                            Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
+                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            onToggleShuffle()
+                        }, checked = isShuffleOn)
+                    } else null,
+                    PlayerControlAction(LyricsIcon, "Lyrics", onClick = {
+                        Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onIsLyricsVisibleChange(!isLyricsVisible)
+                    }, checked = isLyricsVisible),
+                    if (showRepeat) {
+                        PlayerControlAction(
+                            if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
+                            "Repeat",
+                            onClick = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen repeat button click")
                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                onIsLyricsVisibleChange(!isLyricsVisible)
+                                onToggleRepeat()
                             },
-                            shapes = if (showRepeat) middleToggleShapes else trailingToggleShapes,
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier
-                                .size(width = btnSize, height = groupHeight)
-                                .focusedPlayerBorder(if (showRepeat) middleShape else trailingShape),
-                        ) {
-                            Icon(
-                                LyricsIcon,
-                                contentDescription = "Lyrics",
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    },
-                    menuContent = {
-                        DropdownMenuItem(
-                            leadingIcon = { Icon(LyricsIcon, contentDescription = null) },
-                            text = { Text("Lyrics") },
-                            onClick = { onIsLyricsVisibleChange(!isLyricsVisible) },
+                            checked = repeatMode > 0,
                         )
-                    },
-                )
-
-                if (showRepeat) {
-                    customItem(
-                        buttonGroupContent = {
-                            ToggleButton(
-                                checked = repeatMode > 0,
-                                onCheckedChange = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen repeat button click")
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                    onToggleRepeat()
-                                },
-                                shapes = trailingToggleShapes,
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier
-                                    .size(width = btnSize, height = groupHeight)
-                                    .focusedPlayerBorder(trailingShape),
-                            ) {
-                                Icon(
-                                    if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                                    contentDescription = "Repeat",
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        },
-                        menuContent = {
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                                        contentDescription = null,
-                                    )
-                                },
-                                text = { Text("Repeat") },
-                                onClick = onToggleRepeat,
-                            )
-                        },
-                    )
-                }
-            }
+                    } else null,
+                ),
+            )
 
             if (isListenTogetherGuest) {
                 Button(

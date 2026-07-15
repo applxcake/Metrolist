@@ -99,6 +99,13 @@ private fun toggleSidebarVisibility() {
     Settings.shared.desktopSidebarVisible = isSidebarVisible
 }
 
+private fun refreshActionFor(pageKey: String): (() -> Unit)? =
+    when (pageKey) {
+        LayoutConstants.PageKeys.HOME -> HomeState::refresh
+        LayoutConstants.NavIds.LIBRARY -> { { HomeState.fetchLibraryData(force = true) } }
+        else -> null
+    }
+
 fun persistDesktopLayoutState() {
     Settings.shared.desktopSidebarVisible = isSidebarVisible
     Settings.shared.desktopSidebarWidth = sidebarWidth
@@ -298,7 +305,7 @@ private fun WindowScope.SidebarPriorityLayout(
                     isEditingSidebar = LibraryState.isEditingSidebar,
                     onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
                     hideSearch = true,
-                    onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
+                    onRefresh = refreshActionFor(pageKey),
                 )
 
                 // Content surface - no rounded corners on left when sidebar is visible
@@ -320,6 +327,7 @@ private fun WindowScope.SidebarPriorityLayout(
                             pageKey = pageKey,
                             searchText = layoutState.searchText,
                             isSearchFocused = layoutState.isSearchFocused,
+                            onSearchChange = layoutState.onSearchChange,
                             colorScheme = MaterialTheme.colorScheme,
                             modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                             showFloatingControls = true,
@@ -410,7 +418,7 @@ private fun WindowScope.TopBarPlayerLayout(
             showAccountPanel = layoutState.showAccountPanel,
             onShowAccountPanel = layoutState.onShowAccountPanel,
             onDismissAccountPanel = layoutState.onDismissAccountPanel,
-            onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
+            onRefresh = refreshActionFor(pageKey),
         )
 
         // Account panel overlay
@@ -479,6 +487,7 @@ private fun WindowScope.TopBarPlayerLayout(
                         pageKey = pageKey,
                         searchText = layoutState.searchText,
                         isSearchFocused = layoutState.isSearchFocused,
+                        onSearchChange = layoutState.onSearchChange,
                         colorScheme = MaterialTheme.colorScheme,
                         modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                         showFloatingControls = true,
@@ -571,7 +580,7 @@ private fun WindowScope.SidebarSearchLayout(
             isEditingSidebar = LibraryState.isEditingSidebar,
             onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
             hideSearch = true,
-            onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
+            onRefresh = refreshActionFor(pageKey),
         )
 
         // Account panel overlay
@@ -669,6 +678,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
                         pageKey = pageKey,
                         searchText = layoutState.searchText,
                         isSearchFocused = layoutState.isSearchFocused,
+                        onSearchChange = layoutState.onSearchChange,
                         colorScheme = colorScheme,
                         modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                         showFloatingControls = true,
@@ -756,7 +766,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
                 onToggleSidebar = onToggleSidebar,
                 isEditingSidebar = LibraryState.isEditingSidebar,
                 onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
-                onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
+                onRefresh = refreshActionFor(pageKey),
             )
         }
 
@@ -908,7 +918,7 @@ private fun TopBarPlayerContent(
             showAccountPanel = layoutState.showAccountPanel,
             onShowAccountPanel = layoutState.onShowAccountPanel,
             onDismissAccountPanel = layoutState.onDismissAccountPanel,
-            onRefresh = if (pageKey == LayoutConstants.PageKeys.HOME) HomeState::refresh else null,
+            onRefresh = refreshActionFor(pageKey),
         )
 
         MainLayoutContent(
@@ -1041,6 +1051,7 @@ private fun RowScope.StandardContentSurface(
                 pageKey = pageKey,
                 searchText = layoutState.searchText,
                 isSearchFocused = layoutState.isSearchFocused,
+                onSearchChange = layoutState.onSearchChange,
                 colorScheme = colorScheme,
                 modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                 showFloatingControls = true,
@@ -1112,6 +1123,7 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
                 pageKey = pageKey,
                 searchText = layoutState.searchText,
                 isSearchFocused = layoutState.isSearchFocused,
+                onSearchChange = layoutState.onSearchChange,
                 colorScheme = colorScheme,
                 modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                 showFloatingControls = true,

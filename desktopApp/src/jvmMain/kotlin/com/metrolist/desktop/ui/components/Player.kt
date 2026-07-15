@@ -286,7 +286,8 @@ fun LyricsDrawer(
                         val lyricsRaw = LyricsState.currentLyrics ?: ""
                         val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                         val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
-                        val lyrics = remember(lyricsDoc) { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) }
+                        val enrichedLyrics = LyricsState.currentLyricsEntries
+                        val lyrics = remember(lyricsDoc, enrichedLyrics) { enrichedLyrics.ifEmpty { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) } }
                         var isSelectionMode by remember { mutableStateOf(false) }
                         val selectedIndices = remember { mutableStateListOf<Int>() }
 
@@ -454,7 +455,7 @@ internal fun QueueListItem(
     showAddIcon: Boolean = false,
     onClick: () -> Unit,
 ) {
-    var showContextMenu by remember { mutableStateOf(false) }
+    val contextMenu = rememberCursorContextMenuState()
 
     val backgroundColor =
         if (isActive) {
@@ -463,7 +464,7 @@ internal fun QueueListItem(
             Color.Transparent
         }
 
-    Box {
+    Box(Modifier.cursorContextMenu(contextMenu)) {
         Surface(
             modifier =
                 Modifier
@@ -563,7 +564,7 @@ internal fun QueueListItem(
 
                 // More options - now functional
                 IconButton(
-                    onClick = { showContextMenu = true },
+                    onClick = contextMenu::open,
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
@@ -579,8 +580,10 @@ internal fun QueueListItem(
         // Context menu for queue song
         SongContextMenu(
             song = song,
-            expanded = showContextMenu,
-        ) { showContextMenu = false }
+            expanded = contextMenu.expanded,
+            offset = contextMenu.offset,
+            onDismiss = contextMenu::dismiss,
+        )
     }
 }
 

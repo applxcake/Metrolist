@@ -72,6 +72,7 @@ fun SettingsSubScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     floatingActionButton: @Composable () -> Unit = {},
+    contentScrollable: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     // Use exit-until-collapsed scroll behavior for a collapsing large top app bar
@@ -106,7 +107,13 @@ fun SettingsSubScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
+                    .then(
+                        if (contentScrollable) {
+                            Modifier.verticalScroll(rememberScrollState())
+                        } else {
+                            Modifier
+                        },
+                    )
                     .focusGroup()
                     .padding(PaddingValues(top = 16.dp, bottom = 16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),

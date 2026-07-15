@@ -38,6 +38,7 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.component.rememberSettingsIconTones
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.theme.ComponentShapes
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
@@ -379,14 +380,12 @@ private fun SettingsSearchResultRow(
     isLast: Boolean,
     onClick: () -> Unit,
 ) {
-    val cornerRadius = 20.dp
-    val reducedRadius = 5.dp
     val shape =
         RoundedCornerShape(
-            topStart = if (isFirst) cornerRadius else reducedRadius,
-            topEnd = if (isFirst) cornerRadius else reducedRadius,
-            bottomStart = if (isLast) cornerRadius else reducedRadius,
-            bottomEnd = if (isLast) cornerRadius else reducedRadius,
+            topStart = if (isFirst) ComponentShapes.SearchExteriorCornerRadius else ComponentShapes.SearchItemCornerRadius,
+            topEnd = if (isFirst) ComponentShapes.SearchExteriorCornerRadius else ComponentShapes.SearchItemCornerRadius,
+            bottomStart = if (isLast) ComponentShapes.SearchExteriorCornerRadius else ComponentShapes.SearchItemCornerRadius,
+            bottomEnd = if (isLast) ComponentShapes.SearchExteriorCornerRadius else ComponentShapes.SearchItemCornerRadius,
         )
     val showIconContainer = LocalShowIconContainer.current
     val iconTones = rememberSettingsIconTones()
@@ -562,7 +561,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
 
         add(entry("player-audio-quality", stringResource(R.string.audio_quality), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_category), keywords = "auto high low quality stream audio", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
         add(entry("player-audio-normalization", stringResource(R.string.audio_normalization), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_category), keywords = "volume normalize loudness", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
-        add(entry("player-audio-offload", stringResource(R.string.audio_offload), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_category), stringResource(R.string.audio_offload_description), keywords = "battery hardware decoder", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
+        add(entry("player-audio-offload", stringResource(R.string.audio_offload), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_category), stringResource(R.string.audio_offload_explanation), keywords = "battery hardware decoder", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
         add(entry("player-seek-addup", stringResource(R.string.seek_seconds_addup), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_category), stringResource(R.string.seek_seconds_addup_description), keywords = "seek seconds rewind forward", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
         add(entry("player-skip-silence", stringResource(R.string.skip_silence), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_category), stringResource(R.string.skip_silence_desc), keywords = "silence trim", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
         add(entry("player-skip-silence-instant", stringResource(R.string.skip_silence_instant), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_category), stringResource(R.string.skip_silence_instant_desc), keywords = "silence instant", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
@@ -589,6 +588,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(entry("player-keep-screen-on", stringResource(R.string.keep_screen_on_when_player_is_expanded), SettingsSearchDestination.PlayerAudio, player, stringResource(R.string.player_settings_queue_section), keywords = "display awake expanded player", icon = MetrolistIcons.Outlined.PlayArrow, toneName = "rose"))
 
         add(entry("content-hide-video", stringResource(R.string.hide_video_songs), SettingsSearchDestination.ContentFilters, content, stringResource(R.string.content_filters_filtering), stringResource(R.string.hide_video_songs_desc), keywords = "videos search playlists", icon = MetrolistIcons.Outlined.Language, toneName = "rose"))
+        add(entry("content-hide-podcasts", stringResource(R.string.hide_podcasts), SettingsSearchDestination.ContentFilters, content, stringResource(R.string.content_filters_filtering), stringResource(R.string.hide_podcasts_desc), keywords = "podcasts episodes search browsing", icon = MetrolistIcons.Outlined.Language, toneName = "rose"))
         add(entry("content-subscriber-count", stringResource(R.string.show_subscriber_count), SettingsSearchDestination.ContentFilters, content, stringResource(R.string.content_filters_artist_display), stringResource(R.string.show_subscriber_count_desc), keywords = "artist subscribers", icon = MetrolistIcons.Outlined.Language, toneName = "rose"))
         add(entry("content-monthly-listeners", stringResource(R.string.show_monthly_listeners), SettingsSearchDestination.ContentFilters, content, stringResource(R.string.content_filters_artist_display), stringResource(R.string.show_monthly_listeners_desc), keywords = "artist monthly listeners", icon = MetrolistIcons.Outlined.Language, toneName = "rose"))
 

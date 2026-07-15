@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -16,9 +17,12 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -35,6 +39,9 @@ class PlaylistViewModel(
     private val _songs = mutableStateOf<List<SongItem>>(emptyList())
     val songs: State<List<SongItem>> = _songs
 
+    private val _playlistTrackCount = mutableStateOf(0)
+    val playlistTrackCount: State<Int> = _playlistTrackCount
+
     private val _libraryPlaylists = mutableStateOf<List<PlaylistItem>>(emptyList())
     val libraryPlaylists: State<List<PlaylistItem>> = _libraryPlaylists
 
@@ -48,6 +55,10 @@ class PlaylistViewModel(
     val downloadedSongIds: State<Set<String>> = _downloadedSongIds
 
     private var pendingRemoteMove: PendingRemoteMove? = null
+    private var pendingRemoteMoveCommit = false
+    private var preparingRemoteMove = false
+    private var remoteMovePreparationGeneration = 0L
+    private val reorderMutex = Mutex()
 
     init {
         loadPlaylist()
@@ -70,7 +81,8 @@ class PlaylistViewModel(
                         author = "You",
                         thumbnail = SongLikeState.likedSongs.firstOrNull()?.thumbnail
                     )
-                    _songs.value = SongLikeState.likedSongs
+                    _playlistTrackCount.value = SongLikeState.likedSongs.size
+                    _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
                     _isLoading.value = false
                     return@launch
                 }
@@ -95,10 +107,9 @@ class PlaylistViewModel(
                 _playlistInfo.value = playlistInfo
                 println("PlaylistViewModel: Playlist info: ${_playlistInfo.value?.title}")
 
-                // Extract songs from Tracks section or any section containing songs
-                val allItems = data.values.flatten()
-                val songs = allItems.filterIsInstance<SongItem>()
-                _songs.value = songs
+                val songs = data.playlistSongs()
+                _playlistTrackCount.value = songs.size
+                _songs.value = BlockedContent.filterSongs(songs)
                 cachePlaylist(id, playlistInfo, songs)
                 println("PlaylistViewModel: Found ${songs.size} songs")
             } catch (t: Throwable) {
@@ -121,6 +132,7 @@ class PlaylistViewModel(
             ?: (if (preferBrowseId) database.dao().playlistByBrowseId(id).first() else null)
             ?: return false
         val playlistSongs = database.dao().playlistSongs(playlist.id).first()
+        _playlistTrackCount.value = playlistSongs.size
         _playlistInfo.value = PlaylistItem(
             id = playlist.playlist.browseId ?: playlist.id,
             title = playlist.title,
@@ -128,8 +140,11 @@ class PlaylistViewModel(
             author = "You",
             songCount = playlist.songCount.toString(),
             isEditable = playlist.playlist.isEditable,
+            description = playlist.playlist.description,
         )
-        _songs.value = playlistSongs.map { it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId) }
+        _songs.value = BlockedContent.filterSongs(
+            playlistSongs.map { it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId) },
+        )
         return true
     }
 
@@ -151,7 +166,7 @@ class PlaylistViewModel(
         viewModelScope.launch {
             if (playlistId == "liked") {
                 SongLikeState.removeLike(song.id)
-                _songs.value = SongLikeState.likedSongs
+                _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
                 return@launch
             }
 
@@ -165,7 +180,11 @@ class PlaylistViewModel(
                 }
             }
             _songs.value = _songs.value.filterNot {
-                (song.playlistSetVideoId != null && it.playlistSetVideoId == song.playlistSetVideoId) || it.id == song.id
+                if (song.playlistSetVideoId != null) {
+                    it.playlistSetVideoId == song.playlistSetVideoId
+                } else {
+                    it.id == song.id
+                }
             }
             if (localPlaylist != null && playlistSong != null) {
                 database.dao().delete(playlistSong.map)
@@ -186,7 +205,7 @@ class PlaylistViewModel(
         viewModelScope.launch {
             if (playlistId == "liked") {
                 SongLikeState.addLike(song)
-                _songs.value = SongLikeState.likedSongs
+                _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
                 return@launch
             }
 
@@ -213,37 +232,165 @@ class PlaylistViewModel(
         if (fromIndex !in currentSongs.indices || toIndex !in currentSongs.indices || fromIndex == toIndex) return
         val reorderedSongs = currentSongs.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
         _songs.value = reorderedSongs
+        pendingRemoteMove = null
+        pendingRemoteMoveCommit = false
+        preparingRemoteMove = true
+        val preparationGeneration = ++remoteMovePreparationGeneration
 
         val movingSetVideoId = currentSongs[fromIndex].playlistSetVideoId
-        val successor = reorderedSongs.getOrNull(toIndex + 1)?.playlistSetVideoId
         val directRemoteId = playlistId.takeUnless { it.startsWith("LP") }
-        if (directRemoteId != null && movingSetVideoId != null) {
-            pendingRemoteMove = PendingRemoteMove(directRemoteId, movingSetVideoId, successor)
-        }
 
         viewModelScope.launch {
-            val playlist = localPlaylistFor(playlistId)
-            val playlistSongs = playlist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
-            val moving = playlistSongs.getOrNull(fromIndex)?.map
-            val target = playlistSongs.getOrNull(toIndex)?.map
-            if (playlist != null && moving != null && target != null) {
-                database.dao().move(playlist.id, moving.position, target.position)
-                loadLocalPlaylist(playlistId, preferBrowseId = true)
-            }
+            try {
+                reorderMutex.withLock {
+                    val playlist = localPlaylistFor(playlistId)
+                    val playlistSongs = playlist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
+                    val movingSong = currentSongs[fromIndex]
+                    val targetSong = currentSongs[toIndex]
+                    val moving = playlistSongs.firstOrNull { entry ->
+                        movingSong.playlistSetVideoId?.let { entry.map.setVideoId == it } ?: (entry.song.id == movingSong.id)
+                    }?.map
+                    val target = playlistSongs.firstOrNull { entry ->
+                        targetSong.playlistSetVideoId?.let { entry.map.setVideoId == it } ?: (entry.song.id == targetSong.id)
+                    }?.map
+                    var successor = reorderedSongs.getOrNull(toIndex + 1)?.playlistSetVideoId
+                    if (moving != null && target != null) {
+                        val rawOrder = playlistSongs.map { it.map }.toMutableList()
+                        val rawMovingIndex = rawOrder.indexOfFirst { it.setVideoId == moving.setVideoId }
+                        if (rawMovingIndex >= 0) {
+                            val rawMoving = rawOrder.removeAt(rawMovingIndex)
+                            val adjustedTarget = rawOrder.indexOfFirst { it.setVideoId == target.setVideoId }
+                            if (adjustedTarget >= 0) {
+                                val insertionIndex = if (fromIndex > toIndex) adjustedTarget else adjustedTarget + 1
+                                rawOrder.add(insertionIndex.coerceIn(0, rawOrder.size), rawMoving)
+                                successor = rawOrder.getOrNull(rawOrder.indexOf(rawMoving) + 1)?.setVideoId
+                            }
+                        }
+                    }
+                    if (playlist != null && moving != null && target != null) {
+                        database.dao().move(playlist.id, moving.position, target.position)
+                    }
 
-            val remoteId = playlist?.playlist?.browseId ?: directRemoteId
-            val localMovingSetVideoId = moving?.setVideoId ?: movingSetVideoId
-            if (remoteId != null && localMovingSetVideoId != null) {
-                pendingRemoteMove = PendingRemoteMove(remoteId, localMovingSetVideoId, successor)
+                    val remoteId = playlist?.playlist?.browseId ?: directRemoteId
+                    val localMovingSetVideoId = moving?.setVideoId ?: movingSetVideoId
+                    if (preparationGeneration == remoteMovePreparationGeneration && remoteId != null && localMovingSetVideoId != null) {
+                        pendingRemoteMove = PendingRemoteMove(remoteId, localMovingSetVideoId, successor)
+                    }
+                }
+            } finally {
+                if (preparationGeneration == remoteMovePreparationGeneration) {
+                    preparingRemoteMove = false
+                    if (pendingRemoteMoveCommit) commitPreparedRemoteMove()
+                }
             }
         }
     }
 
     fun commitPendingReorder() {
         viewModelScope.launch {
-            val move = pendingRemoteMove ?: return@launch
-            pendingRemoteMove = null
-            GlobalYouTubeRepository.instance.movePlaylistSong(move.playlistId, move.setVideoId, move.successorSetVideoId)
+            pendingRemoteMoveCommit = true
+            if (!preparingRemoteMove) commitPreparedRemoteMove()
+        }
+    }
+
+    private suspend fun commitPreparedRemoteMove() {
+        val move = pendingRemoteMove ?: return
+        pendingRemoteMove = null
+        pendingRemoteMoveCommit = false
+        GlobalYouTubeRepository.instance.movePlaylistSong(move.playlistId, move.setVideoId, move.successorSetVideoId)
+    }
+
+    fun renamePlaylist(
+        name: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        val id = _playlistId.value
+            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        viewModelScope.launch {
+            val result = GlobalYouTubeRepository.instance.renamePlaylist(id, name)
+            result.onSuccess {
+                localPlaylistFor(id)?.playlist?.let { entity ->
+                    database.dao().update(
+                        entity.copy(
+                            name = name.trim(),
+                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                        ),
+                    )
+                }
+                _playlistInfo.value = _playlistInfo.value?.copy(title = name.trim())
+            }
+            onResult(result)
+        }
+    }
+
+    fun updatePlaylist(
+        name: String,
+        description: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        val id = _playlistId.value
+            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        val current = _playlistInfo.value
+            ?: return onResult(Result.failure(IllegalStateException("Playlist metadata is unavailable")))
+        viewModelScope.launch {
+            val normalizedName = name.trim()
+            val normalizedDescription = description.trim()
+            if (normalizedName.isEmpty()) {
+                onResult(Result.failure(IllegalArgumentException("Playlist name cannot be empty")))
+                return@launch
+            }
+            val renameResult = if (normalizedName != current.title) {
+                GlobalYouTubeRepository.instance.renamePlaylist(id, normalizedName)
+            } else {
+                Result.success(Unit)
+            }
+            if (renameResult.isFailure) {
+                onResult(renameResult)
+                return@launch
+            }
+            if (normalizedName != current.title) {
+                localPlaylistFor(id)?.playlist?.let { entity ->
+                    database.dao().update(
+                        entity.copy(
+                            name = normalizedName,
+                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                        ),
+                    )
+                }
+                _playlistInfo.value = current.copy(title = normalizedName)
+            }
+            val descriptionResult = if (normalizedDescription != current.description.orEmpty()) {
+                GlobalYouTubeRepository.instance.setPlaylistDescription(id, normalizedDescription)
+            } else {
+                Result.success(Unit)
+            }
+            if (descriptionResult.isSuccess) {
+                localPlaylistFor(id)?.playlist?.let { entity ->
+                    database.dao().update(
+                        entity.copy(
+                            name = normalizedName,
+                            description = normalizedDescription.ifEmpty { null },
+                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                        ),
+                    )
+                }
+                _playlistInfo.value = _playlistInfo.value?.copy(description = normalizedDescription.ifEmpty { null })
+            }
+            onResult(descriptionResult)
+        }
+    }
+
+    fun deletePlaylist(onResult: (Result<Unit>) -> Unit) {
+        val id = _playlistId.value
+            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        viewModelScope.launch {
+            val result = GlobalYouTubeRepository.instance.deletePlaylist(id)
+            result.onSuccess {
+                localPlaylistFor(id)?.playlist?.let { database.dao().delete(it) }
+                _playlistInfo.value = null
+                _songs.value = emptyList()
+            }
+            onResult(result)
         }
     }
 
@@ -289,6 +436,7 @@ class PlaylistViewModel(
             thumbnailUrl = playlistInfo.thumbnail,
             isLocal = existing?.isLocal ?: false,
             isAutoSync = true,
+            description = playlistInfo.description,
         )
         if (existing == null) {
             database.dao().insert(entity)

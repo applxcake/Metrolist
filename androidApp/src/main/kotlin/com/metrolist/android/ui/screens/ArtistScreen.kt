@@ -82,6 +82,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.resize
@@ -122,6 +123,10 @@ fun ArtistScreen(
     val sections by viewModel.sections
     val sectionBrowseIds by viewModel.sectionBrowseIds
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
+    var showArtistMenu by remember { mutableStateOf(false) }
+    val artistSongs = remember(sections) {
+        sections.values.flatten().filterIsInstance<SongItem>().distinctBy { it.id }
+    }
 
     BackHandler {
         onBackClick()
@@ -264,9 +269,7 @@ fun ArtistScreen(
             transparent = transparentAppBar,
             onBackClick = onBackClick,
             onShareClick = {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Artist Link", "https://music.youtube.com/channel/$artistId"))
-                Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                showArtistMenu = true
             },
             onRefreshClick = if (isTv) {
                 {
@@ -277,6 +280,30 @@ fun ArtistScreen(
                 null
             },
         )
+
+        if (showArtistMenu && info != null) {
+            ArtistMenu(
+                artist = info!!,
+                onDismiss = { showArtistMenu = false },
+                onPlay = artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
+                    { playerConnection?.playQueue(songs, 0, info!!.title) }
+                },
+                onShuffle = artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
+                    { playerConnection?.playQueue(songs.shuffled(), 0, info!!.title) }
+                },
+                onShare = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Artist Link", "https://music.youtube.com/channel/$artistId"))
+                    Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                },
+                onPlayNext = artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
+                    { songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } }
+                },
+                onAddToQueue = artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
+                    { songs.forEach { playerConnection?.addToQueue(it) } }
+                },
+            )
+        }
 
         selectedMenuSong?.let { song ->
             SongMenu(
@@ -400,8 +427,8 @@ internal fun ArtistTopBar(
                     .tvFocusHighlight(CircleShape, scale = 1.08f)
             ) {
                 Icon(
-                    MetrolistIcons.Default.Share,
-                    contentDescription = "Share",
+                    MetrolistIcons.Default.MoreVert,
+                    contentDescription = "Artist menu",
                     tint = Color.White
                 )
             }

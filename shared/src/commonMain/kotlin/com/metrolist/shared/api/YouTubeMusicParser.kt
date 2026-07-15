@@ -223,7 +223,15 @@ object YouTubeMusicParser {
                             artists.add(ArtistTiny(aBrowseId, text, thumb))
                         }
                     }
-                    SongItem(videoId, title, thumbnail, artists, null, isExplicit = item.hasExplicitBadge())
+                    SongItem(
+                        videoId,
+                        title,
+                        thumbnail,
+                        artists,
+                        null,
+                        isExplicit = item.hasExplicitBadge(),
+                        musicVideoType = item.musicVideoType(),
+                    )
                 }
 
                 browseId != null -> {
@@ -341,7 +349,16 @@ object YouTubeMusicParser {
                             artists.add(ArtistTiny(aBrowseId, text, null))
                         }
                     }
-                    SongItem(videoId, title, thumbnail, artists, null, duration, isExplicit = item.hasExplicitBadge())
+                    SongItem(
+                        videoId,
+                        title,
+                        thumbnail,
+                        artists,
+                        null,
+                        duration,
+                        isExplicit = item.hasExplicitBadge(),
+                        musicVideoType = item.musicVideoType(),
+                    )
                 }
 
                 browseId != null -> {

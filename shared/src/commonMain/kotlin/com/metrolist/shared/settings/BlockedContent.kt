@@ -8,6 +8,8 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.isVideoSong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,14 +70,18 @@ object BlockedContent {
     fun isArtistBlocked(artistId: String?): Boolean = !artistId.isNullOrBlank() && artistId in artistIds()
 
     fun isBlocked(song: SongItem): Boolean =
-        isSongBlocked(song.id) || song.artists.any { artist -> isArtistBlocked(artist.id) }
+        isSongBlocked(song.id) ||
+            song.artists.any { artist -> isArtistBlocked(artist.id) } ||
+            (Settings.shared.hideExplicit && song.isExplicit) ||
+            (Settings.shared.hideVideoSongs && song.isVideoSong) ||
+            (Settings.shared.hidePodcasts && song.isPodcast)
 
     fun isBlocked(item: YTItem): Boolean =
         when (item) {
             is SongItem -> isBlocked(item)
             is ArtistItem -> isArtistBlocked(item.id)
             is AlbumItem -> item.artists.any { artist -> isArtistBlocked(artist.id) }
-            else -> false
+            else -> Settings.shared.hidePodcasts && item.isPodcast
         }
 
     fun filterSongs(songs: List<SongItem>): List<SongItem> = songs.filterNot(::isBlocked)
@@ -109,6 +115,10 @@ object BlockedContent {
 
     fun filterArtistPage(page: ArtistPageResult): ArtistPageResult =
         page.copy(sections = filterItemSections(page.sections))
+
+    fun contentFiltersChanged() {
+        _version.value += 1
+    }
 
     fun rememberDislikedSong(song: SongItem) {
         if (song.id.isBlank()) return

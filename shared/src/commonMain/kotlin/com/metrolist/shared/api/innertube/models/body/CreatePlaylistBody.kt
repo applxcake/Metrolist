@@ -7,6 +7,6 @@ import kotlinx.serialization.Serializable
 data class CreatePlaylistBody(
     val context: Context,
     val title: String,
-    val privacyStatus: String = "PRIVATE",
+    val privacyStatus: String,
     val videoIds: List<String>? = null,
 )

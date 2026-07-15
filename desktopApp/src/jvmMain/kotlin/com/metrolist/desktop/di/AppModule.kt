@@ -20,10 +20,13 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.getDatabaseBuilder
 import org.koin.dsl.module
 
 val composeStateModule =
     module {
+        single<MusicDatabase> { getDatabaseBuilder().build() }
         single { PlayerState }
         single { AuthState }
         single { AlbumLikeState }

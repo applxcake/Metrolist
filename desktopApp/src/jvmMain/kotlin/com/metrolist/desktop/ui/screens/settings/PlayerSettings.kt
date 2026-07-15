@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.CrossfadePreview
 import com.metrolist.desktop.ui.components.EnumDialog
 
 @Composable
@@ -82,10 +84,40 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
 
                 SettingsToggle(
                     title = "Audio offload",
-                    subtitle = "Reduces CPU usage during audio playback",
+                    subtitle = "Lets supported devices decode and play compressed audio in low-power hardware to reduce battery use. It can conflict with audio effects or crossfade and may not work on every device.",
                     checked = Settings.shared.audioOffload,
                     onCheckedChange = { Settings.shared.audioOffload = it },
                     colorScheme = colorScheme,
+                )
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+
+        item {
+            SettingsGroup(
+                title = "Crossfade",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("crossfade", "fade", "transition", "duration"),
+            ) {
+                SettingsToggle(
+                    title = "Crossfade",
+                    subtitle = "Smoothly fades between the current and next track",
+                    checked = Settings.shared.crossfadeEnabled,
+                    onCheckedChange = { Settings.shared.crossfadeEnabled = it },
+                    colorScheme = colorScheme,
+                )
+                CrossfadePreview(
+                    durationSeconds = Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                Slider(
+                    value = Settings.shared.crossfadeDuration.coerceIn(1f, 15f),
+                    onValueChange = { Settings.shared.crossfadeDuration = it },
+                    enabled = Settings.shared.crossfadeEnabled,
+                    valueRange = 1f..15f,
+                    steps = 13,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
         }

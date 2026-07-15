@@ -143,7 +143,8 @@ fun FullscreenContentLayout(
                           val lyricsRaw = LyricsState.currentLyrics ?: ""
                           val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                           val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
-                          val lyrics = remember(lyricsDoc) { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) }
+                          val enrichedLyrics = LyricsState.currentLyricsEntries
+                          val lyrics = remember(lyricsDoc, enrichedLyrics) { enrichedLyrics.ifEmpty { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) } }
                           val colorScheme = MaterialTheme.colorScheme
                           var isSelectionMode by remember { mutableStateOf(false) }
                           val selectedIndices = remember { mutableStateListOf<Int>() }

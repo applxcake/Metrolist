@@ -155,6 +155,7 @@ import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.viewmodels.PlaybackViewModel
+import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
@@ -205,6 +206,7 @@ fun MetrolistApp(
     GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
+    val libraryViewModel: LibraryViewModel = koinViewModel()
     val extractedSeedColor by playbackViewModel.seedColor.collectAsState()
 
     val animatedSeedColor by animateColorAsState(
@@ -728,6 +730,7 @@ fun MetrolistApp(
                                             context,
                                             coroutineScope,
                                             pendingSearchQuery,
+                                            libraryViewModel,
                                         ),
                                     ),
                                 onBack = { if (!navigator.goBack()) onExitApp() },
@@ -934,6 +937,12 @@ fun MetrolistApp(
                         onNavigateToListenTogether = {
                             playerBottomSheetState.collapseSoft()
                             navigator.navigate(Screen.ListenTogether)
+                        },
+                        onNavigateToLyricsSettings = {
+                            coroutineScope.launch {
+                                playerBottomSheetState.collapseAndWait()
+                                navigator.navigate(Screen.Lyrics)
+                            }
                         },
                     )
 
@@ -1164,10 +1173,12 @@ fun getEntryProvider(
     context: Context,
     coroutineScope: CoroutineScope,
     pendingSearchQuery: String? = null,
+    libraryViewModel: LibraryViewModel,
 ): (NavKey) -> (NavEntry<NavKey>) =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
+                libraryViewModel = libraryViewModel,
                 onNavigateToAlbum = { albumId ->
                     navigator.navigate(Screen.Album(albumId))
                 },
@@ -1238,6 +1249,7 @@ fun getEntryProvider(
 
         entry<Screen.Library>(metadata = navTabMetadata) {
             LibraryScreen(
+                viewModel = libraryViewModel,
                 onNavigateToAlbum = { albumId ->
                     navigator.navigate(Screen.Album(albumId))
                 },

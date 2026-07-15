@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.BlockedContent
 
 @Composable
 fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
@@ -16,10 +17,31 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
             items =
                 listOf(
                     SwitchSettingsItem(
+                        title = stringResource(R.string.hide_explicit),
+                        description = stringResource(R.string.hide_explicit_desc),
+                        checked = Settings.shared.hideExplicit,
+                        onCheckedChange = {
+                            Settings.shared.hideExplicit = it
+                            BlockedContent.contentFiltersChanged()
+                        },
+                    ),
+                    SwitchSettingsItem(
                         title = stringResource(R.string.hide_video_songs),
                         description = stringResource(R.string.hide_video_songs_desc),
                         checked = Settings.shared.hideVideoSongs,
-                        onCheckedChange = { Settings.shared.hideVideoSongs = it },
+                        onCheckedChange = {
+                            Settings.shared.hideVideoSongs = it
+                            BlockedContent.contentFiltersChanged()
+                        },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.hide_podcasts),
+                        description = stringResource(R.string.hide_podcasts_desc),
+                        checked = Settings.shared.hidePodcasts,
+                        onCheckedChange = {
+                            Settings.shared.hidePodcasts = it
+                            BlockedContent.contentFiltersChanged()
+                        },
                     ),
                 ),
         )

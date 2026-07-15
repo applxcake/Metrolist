@@ -1,5 +1,8 @@
 package com.metrolist.android.recognition
 
+import com.metrolist.shared.recognition.ShazamSignatureGenerator
+import com.metrolist.shared.recognition.RecognitionStatus
+import com.metrolist.shared.recognition.RecognitionResult
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context

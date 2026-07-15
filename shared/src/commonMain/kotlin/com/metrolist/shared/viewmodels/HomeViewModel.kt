@@ -52,6 +52,12 @@ fun Song.toSongItem(): SongItem =
         libraryRemoveToken = song.libraryRemoveToken,
         isUploaded = song.isUploaded,
         uploadEntityId = song.uploadEntityId,
+        musicVideoType = when {
+            song.isEpisode -> "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+            song.isVideo -> "MUSIC_VIDEO_TYPE_OMV"
+            else -> null
+        },
+        podcastId = song.albumId.takeIf { song.isEpisode },
     )
 
 @Stable
@@ -79,7 +85,7 @@ class HomeViewModel(
     init {
         scope.launch {
             BlockedContent.version.drop(1).collect {
-                applyBlockedContentFilters()
+                loadHomeData(params = _uiState.value.selectedChip?.params, isRefresh = true)
             }
         }
 
@@ -93,12 +99,6 @@ class HomeViewModel(
         } else {
             loadHomeData()
         }
-    }
-
-    private fun applyBlockedContentFilters() {
-        cachedAllContent = cachedAllContent?.withoutBlockedContent()
-        _uiState.update { state -> state.withoutBlockedContent() }
-        saveLastHomePage(_uiState.value)
     }
 
     private fun loadHomeData(

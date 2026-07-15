@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.metrolist.android.LocalIsTv
+import com.metrolist.shared.ui.theme.ComponentShapes
 
 val LocalMenuState = compositionLocalOf { MenuState() }
 
@@ -59,7 +60,7 @@ fun AdaptiveModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
     sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
-    shape: Shape = BottomSheetDefaults.ExpandedShape,
+    shape: Shape = ComponentShapes.BottomSheetShape,
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     contentColor: Color = contentColorFor(containerColor),
     tonalElevation: Dp = 0.dp,
@@ -141,7 +142,7 @@ fun AnimatedBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
     sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
-    shape: Shape = BottomSheetDefaults.ExpandedShape,
+    shape: Shape = ComponentShapes.BottomSheetShape,
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     contentColor: Color = contentColorFor(containerColor),
     tonalElevation: Dp = 0.dp,
@@ -213,7 +214,7 @@ fun BottomSheetMenu(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp)
                         .heightIn(max = 640.dp),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = ComponentShapes.MenuExteriorShape,
                     color = background,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {

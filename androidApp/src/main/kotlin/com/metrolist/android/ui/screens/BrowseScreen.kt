@@ -50,6 +50,7 @@ import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -83,7 +84,7 @@ fun BrowseScreen(
         isLoading = true
         val page = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
         pageTitle = page.title ?: title ?: pageTitle
-        sections = page.sections
+        sections = BlockedContent.filterSections(page.sections)
         continuation = page.continuation
         isLoading = false
     }
@@ -96,7 +97,7 @@ fun BrowseScreen(
                 if (!isLoadingMore && lastVisibleIndex != null && lastVisibleIndex >= total - 6) {
                     isLoadingMore = true
                     val (newSections, next) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(token)
-                    sections = sections + newSections
+                    sections = sections + BlockedContent.filterSections(newSections)
                     continuation = next
                     isLoadingMore = false
                 }

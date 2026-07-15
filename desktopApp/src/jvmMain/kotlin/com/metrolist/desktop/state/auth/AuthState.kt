@@ -87,6 +87,9 @@ object AuthState {
                 val info = GlobalYouTubeRepository.instance.getAccountInfo()
                 if (info != null) {
                     profilePicUrl = info.thumbnailUrl
+                    Settings.shared.accountName = info.name.takeUnless { it == "Unknown" }.orEmpty()
+                    Settings.shared.accountEmail = info.email.orEmpty()
+                    Settings.shared.accountChannelHandle = info.channelHandle.orEmpty()
                     Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
                 }
             } catch (_: Exception) {

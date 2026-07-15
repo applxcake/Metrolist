@@ -424,6 +424,43 @@ class PlayerViewModel(
 
     }
 
+    fun toggleLikeQueueItem(index: Int) {
+        val song = getQueueSongAt(index) ?: return
+        val liked = SongLikeState.toggleLike(song)
+        _uiState.value = _uiState.value.copy(
+            isLiked = if (_uiState.value.currentSong?.id == song.id) liked else _uiState.value.isLiked,
+            currentSong = _uiState.value.currentSong?.let { current ->
+                if (current.id == song.id) current.copy(isLiked = liked) else current
+            },
+            queueItems = _uiState.value.queueItems.map { item ->
+                if (item.id == song.id) item.copy(isLiked = liked) else item
+            },
+        )
+    }
+
+    fun likeQueueItems(indices: Set<Int>) {
+        val songs = indices.mapNotNull(::getQueueSongAt).distinctBy { it.id }
+        songs.forEach(SongLikeState::addLike)
+        val likedIds = songs.mapTo(mutableSetOf()) { it.id }
+        _uiState.value = _uiState.value.copy(
+            isLiked = _uiState.value.isLiked || _uiState.value.currentSong?.id in likedIds,
+            currentSong = _uiState.value.currentSong?.let { current ->
+                if (current.id in likedIds) current.copy(isLiked = true) else current
+            },
+            queueItems = _uiState.value.queueItems.map { item ->
+                if (item.id in likedIds) item.copy(isLiked = true) else item
+            },
+        )
+    }
+
+    fun startRadio(song: SongItem) {
+        playerConnection.startRadio(song)
+    }
+
+    fun addToQueue(song: SongItem) {
+        playerConnection.addToQueue(song)
+    }
+
     fun setLyricsExpanded(expanded: Boolean) {
         _uiState.value = _uiState.value.copy(isLyricsExpanded = expanded)
     }
@@ -434,10 +471,18 @@ class PlayerViewModel(
 
     fun shareSong() {
         val song = _uiState.value.currentSong ?: return
+        shareSong(song.id)
+    }
+
+    fun shareSong(song: SongItem) {
+        shareSong(song.id)
+    }
+
+    private fun shareSong(songId: String) {
         val intent = Intent().apply {
             action = Intent.ACTION_SEND
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$songId")
         }
         val chooser = Intent.createChooser(intent, null)
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

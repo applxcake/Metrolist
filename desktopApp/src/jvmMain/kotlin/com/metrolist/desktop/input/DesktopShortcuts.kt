@@ -20,10 +20,11 @@ import javax.swing.text.JTextComponent
 @Composable
 fun DesktopShortcutLayer(
     modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    DisposableEffect(Unit) {
-        val dispatcher = installGlobalShortcutDispatcher()
+    DisposableEffect(onRefresh) {
+        val dispatcher = installGlobalShortcutDispatcher(onRefresh)
         onDispose { dispatcher.close() }
     }
 
@@ -32,10 +33,10 @@ fun DesktopShortcutLayer(
     }
 }
 
-private fun installGlobalShortcutDispatcher(): AutoCloseable {
+private fun installGlobalShortcutDispatcher(onRefresh: () -> Unit): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val dispatcher = java.awt.KeyEventDispatcher { event ->
-        handleAwtKeyEvent(event)
+        handleAwtKeyEvent(event, onRefresh)
     }
 
     keyboardFocusManager.addKeyEventDispatcher(dispatcher)
@@ -45,17 +46,19 @@ private fun installGlobalShortcutDispatcher(): AutoCloseable {
     }
 }
 
-private fun handleAwtKeyEvent(event: AwtKeyEvent): Boolean {
+private fun handleAwtKeyEvent(event: AwtKeyEvent, onRefresh: () -> Unit): Boolean {
     if (event.id != AwtKeyEvent.KEY_PRESSED) return false
     val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val editableInputActive = (focusManager.focusOwner as? JTextComponent)?.isEditable == true
     val modalActive = focusManager.activeWindow is Dialog || isComposeModalActive()
+    if (event.keyCode == AwtKeyEvent.VK_F5 && modalActive) return false
     return handleShortcut(
         ctrl = event.isControlDown,
         meta = event.isMetaDown,
         shift = event.isShiftDown,
         keyCode = event.keyCode,
         suppressUnmodified = UiState.isSearchFocused || editableInputActive || modalActive,
+        onRefresh = onRefresh,
     )
 }
 
@@ -65,6 +68,7 @@ private fun handleShortcut(
     shift: Boolean,
     keyCode: Any,
     suppressUnmodified: Boolean,
+    onRefresh: () -> Unit,
 ): Boolean {
     if ((ctrl || meta) && shift && keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L)) {
         UiState.showLogViewer = true
@@ -78,6 +82,11 @@ private fun handleShortcut(
 
     if ((ctrl || meta) && keyCodeMatches(keyCode, Key.Comma, AwtKeyEvent.VK_COMMA)) {
         UiState.showSettings = true
+        return true
+    }
+
+    if (!ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.F5, AwtKeyEvent.VK_F5)) {
+        onRefresh()
         return true
     }
 

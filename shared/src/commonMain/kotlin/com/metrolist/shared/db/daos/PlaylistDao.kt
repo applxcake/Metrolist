@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import com.metrolist.shared.constants.PlaylistSortType
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -167,6 +168,14 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist WHERE browseId = :browseId")
     suspend fun deletePlaylistById(browseId: String)
 
+    @Query(
+        "SELECT * FROM playlist WHERE id = :id OR browseId = :id OR browseId = :normalizedId OR browseId = 'VL' || :normalizedId LIMIT 1",
+    )
+    suspend fun findPlaylistEntity(
+        id: String,
+        normalizedId: String = id.removePrefix("VL"),
+    ): PlaylistEntity?
+
     @Transaction
     @Query(
         "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE name LIKE '%' || :query || '%' LIMIT :previewSize",
@@ -178,6 +187,9 @@ interface PlaylistDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(playlist: PlaylistEntity)
+
+    @Upsert
+    suspend fun upsert(playlist: PlaylistEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(map: PlaylistSongMap)

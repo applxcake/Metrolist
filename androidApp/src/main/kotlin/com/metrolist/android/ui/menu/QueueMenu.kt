@@ -51,18 +51,18 @@ fun QueueMenu(
     thumbnailUrl: String?,
     isLiked: Boolean,
     onDismiss: () -> Unit,
-    onStartRadio: () -> Unit = {},
-    onAddToPlaylist: () -> Unit = {},
-    onPlayNext: () -> Unit = {},
-    onAddToQueue: () -> Unit = {},
-    onDownload: () -> Unit = {},
-    onGoToAlbum: () -> Unit = {},
-    onGoToArtist: () -> Unit = {},
-    onLike: () -> Unit = {},
-    onShare: () -> Unit = {},
-    onRefetch: () -> Unit = {},
-    onShowInfo: () -> Unit = {},
-    onRemoveFromQueue: () -> Unit = {},
+    onStartRadio: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
+    onDownload: (() -> Unit)? = null,
+    onGoToAlbum: (() -> Unit)? = null,
+    onGoToArtist: (() -> Unit)? = null,
+    onLike: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+    onRefetch: (() -> Unit)? = null,
+    onShowInfo: (() -> Unit)? = null,
+    onRemoveFromQueue: (() -> Unit)? = null,
 ) {
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -83,46 +83,41 @@ fun QueueMenu(
                     duration = duration,
                     thumbnailUrl = thumbnailUrl,
                     isLiked = isLiked,
-                    onLike = {
-                        onLike()
-                    },
+                    onLike = onLike,
                 )
             }
 
             // Primary Action Grid
-            item {
+            if (onStartRadio != null || onAddToPlaylist != null || onShare != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    QueueMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.Outlined.Sensors,
-                        title = stringResource(R.string.start_radio),
-                        onClick = {
-                            onStartRadio()
-                            onDismiss()
-                        },
-                    )
-                    QueueMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                        title = stringResource(R.string.add_to_playlist),
-                        onClick = {
-                            onAddToPlaylist()
-                            onDismiss()
-                        },
-                    )
-                    QueueMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.Outlined.Share,
-                        title = stringResource(R.string.share),
-                        onClick = {
-                            onShare()
-                            onDismiss()
-                        },
-                    )
+                    onStartRadio?.let { action ->
+                        QueueMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.Outlined.Sensors,
+                            title = stringResource(R.string.start_radio),
+                            onClick = { action(); onDismiss() },
+                        )
+                    }
+                    onAddToPlaylist?.let { action ->
+                        QueueMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                            title = stringResource(R.string.add_to_playlist),
+                            onClick = { action(); onDismiss() },
+                        )
+                    }
+                    onShare?.let { action ->
+                        QueueMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.Outlined.Share,
+                            title = stringResource(R.string.share),
+                            onClick = { action(); onDismiss() },
+                        )
+                    }
                 }
             }
 
@@ -131,39 +126,30 @@ fun QueueMenu(
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items =
-                        listOf(
-                            Material3CardItem(
+                        listOfNotNull(
+                            onRemoveFromQueue?.let { action -> Material3CardItem(
                                 icon = MetrolistIcons.Outlined.Delete,
                                 title = { Text(stringResource(R.string.remove_from_queue)) },
-                                onClick = {
-                                    onRemoveFromQueue()
-                                    onDismiss()
-                                },
-                            ),
-                            Material3CardItem(
+                                onClick = { action(); onDismiss() },
+                            ) },
+                            onPlayNext?.let { action -> Material3CardItem(
                                 icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                 title = { Text(stringResource(R.string.play_next)) },
                                 description = { Text(stringResource(R.string.play_next_desc)) },
-                                onClick = {
-                                    onPlayNext()
-                                    onDismiss()
-                                },
-                            ),
-                            Material3CardItem(
+                                onClick = { action(); onDismiss() },
+                            ) },
+                            onAddToQueue?.let { action -> Material3CardItem(
                                 icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                 title = { Text(stringResource(R.string.add_to_queue)) },
                                 description = { Text(stringResource(R.string.add_to_queue_desc)) },
-                                onClick = {
-                                    onAddToQueue()
-                                    onDismiss()
-                                },
-                            ),
+                                onClick = { action(); onDismiss() },
+                            ) },
                         ),
                 )
             }
 
             // Download
-            item {
+            if (onDownload != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items =
@@ -172,72 +158,57 @@ fun QueueMenu(
                                 icon = MetrolistIcons.Outlined.Download,
                                 title = { Text(stringResource(R.string.action_download)) },
                                 description = { Text(stringResource(R.string.download_desc)) },
-                                onClick = {
-                                    onDownload()
-                                    onDismiss()
-                                },
+                                onClick = { onDownload(); onDismiss() },
                             ),
                         ),
                 )
             }
 
             // Navigation
-            item {
+            if (onGoToArtist != null || onGoToAlbum != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items =
                         listOfNotNull(
-                            Material3CardItem(
+                            onGoToArtist?.let { action -> Material3CardItem(
                                 icon = MetrolistIcons.Outlined.Person,
                                 title = { Text(stringResource(R.string.view_artist)) },
                                 description =
                                     artistName.takeIf { it.isNotBlank() }?.let {
                                         { Text(it) }
                                     },
-                                onClick = {
-                                    onGoToArtist()
-                                    onDismiss()
-                                },
-                            ),
-                            albumName?.takeIf { it.isNotBlank() }?.let {
+                                onClick = { action(); onDismiss() },
+                            ) },
+                            onGoToAlbum?.let { action -> albumName?.takeIf { it.isNotBlank() }?.let {
                                 Material3CardItem(
                                     icon = MetrolistIcons.Outlined.Album,
                                     title = { Text(stringResource(R.string.view_album)) },
                                     description = { Text(it) },
-                                    onClick = {
-                                        onGoToAlbum()
-                                        onDismiss()
-                                    },
+                                    onClick = { action(); onDismiss() },
                                 )
-                            },
+                            } },
                         ),
                 )
             }
 
             // Refetch and Details
-            item {
+            if (onRefetch != null || onShowInfo != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items =
-                        listOf(
-                            Material3CardItem(
+                        listOfNotNull(
+                            onRefetch?.let { action -> Material3CardItem(
                                 icon = MetrolistIcons.Outlined.Refresh,
                                 title = { Text(stringResource(R.string.refetch)) },
                                 description = { Text(stringResource(R.string.refetch_desc)) },
-                                onClick = {
-                                    onRefetch()
-                                    onDismiss()
-                                },
-                            ),
-                            Material3CardItem(
+                                onClick = { action(); onDismiss() },
+                            ) },
+                            onShowInfo?.let { action -> Material3CardItem(
                                 icon = MetrolistIcons.Outlined.Info,
                                 title = { Text(stringResource(R.string.details)) },
                                 description = { Text(stringResource(R.string.details_desc)) },
-                                onClick = {
-                                    onShowInfo()
-                                    onDismiss()
-                                },
-                            ),
+                                onClick = { action(); onDismiss() },
+                            ) },
                         ),
                 )
             }
@@ -252,7 +223,7 @@ private fun QueueMenuHeader(
     duration: String?,
     thumbnailUrl: String?,
     isLiked: Boolean,
-    onLike: () -> Unit,
+    onLike: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -304,12 +275,14 @@ private fun QueueMenuHeader(
             )
         }
 
-        IconButton(onClick = onLike) {
-            Icon(
-                imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = stringResource(R.string.like),
-                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        onLike?.let { action ->
+            IconButton(onClick = action) {
+                Icon(
+                    imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    contentDescription = stringResource(R.string.like),
+                    tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

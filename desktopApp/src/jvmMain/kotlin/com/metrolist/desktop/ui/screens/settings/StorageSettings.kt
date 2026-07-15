@@ -20,11 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -35,28 +32,12 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.settings.Settings
 
-import kotlinx.coroutines.launch
 import java.io.File
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 @Composable
 fun StorageSettingsScreen(colorScheme: ColorScheme) {
-    val scope = rememberCoroutineScope()
-    val foldersJson = Settings.shared.localMusicFoldersJson
-    val localFolders = remember(foldersJson) {
-        try {
-            Json.parseToJsonElement(foldersJson).jsonArray.map { it.jsonPrimitive.content }
-        } catch (_: Exception) {
-            emptyList<String>()
-        }
-    }
-
     fun formatBytes(bytes: Long): String {
         val mb = bytes / (1024L * 1024L)
         val kb = bytes / 1024L
@@ -82,76 +63,6 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
-            }
-        }
-
-        item {
-            SettingsGroup(
-                title = "Local Music Folders",
-                colorScheme = colorScheme,
-                searchKeywords = listOf("local", "folders", "pc", "device"),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    localFolders.forEach { folder ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(folder, modifier = Modifier.weight(1f))
-                            androidx.compose.material3.IconButton(onClick = {
-                                val newList = localFolders.filter { it != folder }
-                                Settings.shared.localMusicFoldersJson = Json.encodeToString(buildJsonArray {
-                                    newList.forEach { f: String -> add(f) }
-                                })
-                            }) {
-                                Icon(MetrolistIcons.Default.Delete, contentDescription = "Remove")
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                val os = System.getProperty("os.name").lowercase()
-                                var pickedPath: String? = null
-
-                                if (os.contains("win")) {
-                                    // Native Windows Picker via AWT
-                                    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Select Music Folder", java.awt.FileDialog.LOAD)
-                                    System.setProperty("apple.awt.fileDialogForDirectories", "true")
-                                    dialog.isVisible = true
-                                    pickedPath = if (dialog.directory != null) {
-                                        if (dialog.file != null) File(dialog.directory, dialog.file).absolutePath
-                                        else dialog.directory
-                                    } else null
-                                    System.setProperty("apple.awt.fileDialogForDirectories", "false")
-                                } else if (os.contains("linux")) {
-                                    // Try zenity for native Linux feel
-                                    try {
-                                        val process = Runtime.getRuntime().exec(arrayOf("zenity", "--file-selection", "--directory", "--title=Select Music Folder"))
-                                        val reader = process.inputStream.bufferedReader()
-                                        pickedPath = reader.readLine()
-                                        process.waitFor()
-                                    } catch (_: Exception) {}
-                                }
-
-                                if (pickedPath != null && pickedPath.isNotBlank()) {
-                                    if (pickedPath !in localFolders) {
-                                        val newList = localFolders + pickedPath
-                                        Settings.shared.localMusicFoldersJson = Json.encodeToString(buildJsonArray {
-                                            newList.forEach { folder: String -> add(folder) }
-                                        })
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Add Music Folder")
-                    }
-                }
             }
         }
 

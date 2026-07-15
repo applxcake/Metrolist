@@ -45,6 +45,57 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 
+data class PlayerControlAction(
+    val icon: ImageVector,
+    val contentDescription: String,
+    val onClick: () -> Unit,
+    val checked: Boolean = false,
+    val enabled: Boolean = true,
+)
+
+@Composable
+fun PlayerControlStrip(
+    actions: List<PlayerControlAction>,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    roundStart: Boolean = true,
+    roundEnd: Boolean = true,
+) {
+    if (actions.isEmpty()) return
+
+    val buttonWidth = if (compact) 36.dp else 42.dp
+    val buttonHeight = if (compact) 36.dp else 40.dp
+    val iconSize = if (compact) 20.dp else 22.dp
+
+    Row(
+        modifier = modifier.height(buttonHeight),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        actions.forEachIndexed { index, action ->
+            val shape = when {
+                actions.size == 1 && roundStart && roundEnd -> RoundedCornerShape(20.dp)
+                index == 0 && roundStart -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp)
+                index == actions.lastIndex && roundEnd -> RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                else -> RoundedCornerShape(4.dp)
+            }
+            FilledTonalIconToggleButton(
+                checked = action.checked,
+                onCheckedChange = { action.onClick() },
+                enabled = action.enabled,
+                shapes = expressiveSegmentIconToggleShapes(shape),
+                modifier = Modifier.size(width = buttonWidth, height = buttonHeight),
+            ) {
+                Icon(
+                    imageVector = action.icon,
+                    contentDescription = action.contentDescription,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun focusedControlBorder(isFocused: Boolean): BorderStroke? =
     if (isFocused) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null

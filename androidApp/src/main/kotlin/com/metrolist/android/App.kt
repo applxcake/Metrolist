@@ -15,6 +15,8 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.android.di.appModule
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.DownloadService
+import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
@@ -22,6 +24,7 @@ import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -71,6 +74,16 @@ class App : Application(), SingletonImageLoader.Factory {
         get<CoroutineScope>().launch {
             get<StreamResolver>().prewarm()
         }
+        get<CoroutineScope>().launch {
+            get<AudioCacheManager>().reconcileStorage()
+        }
+        get<CoroutineScope>().launch {
+            SongLikeState.newLikes.collect { song ->
+                if (Settings.shared.autoDownloadOnLike) {
+                    get<SongDownloadManager>().download(song)
+                }
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel =
@@ -91,6 +104,10 @@ class App : Application(), SingletonImageLoader.Factory {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(channel)
             nm.createNotificationChannel(downloadChannel)
+        }
+
+        if (get<SongDownloadManager>().hasRunnableDownloads()) {
+            DownloadService.start(this)
         }
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)

@@ -26,12 +26,13 @@ object BrowseState {
     var selectedBrowseParams by mutableStateOf<String?>(null)
     var selectedBrowseTitle by mutableStateOf<String?>(null)
     var browsePageData by mutableStateOf(BrowsePageData())
+    private var unfilteredBrowsePageData = BrowsePageData()
     var isBrowseLoading by mutableStateOf(false)
 
     init {
         AppState.scope.launch {
             BlockedContent.version.drop(1).collect {
-                browsePageData = browsePageData.withoutBlockedContent()
+                browsePageData = unfilteredBrowsePageData.withoutBlockedContent()
             }
         }
     }
@@ -42,11 +43,13 @@ object BrowseState {
         title: String? = null,
         addToHistory: Boolean = true,
     ) {
+        PodcastState.clear()
         selectedBrowseId = browseId
         selectedBrowseParams = params
         selectedBrowseTitle = title
         isBrowseLoading = true
         browsePageData = BrowsePageData(title = title)
+        unfilteredBrowsePageData = BrowsePageData(title = title)
 
         PlaylistAlbumState.selectedLocalPlaylist = null
         PlaylistAlbumState.selectedPlaylistId = null
@@ -75,7 +78,8 @@ object BrowseState {
                     result.copy(sections = allSections, continuation = null)
                 }
                 if (activeBrowseRequest == requestKey) {
-                    browsePageData = pageData.withoutBlockedContent()
+                    unfilteredBrowsePageData = pageData
+                    browsePageData = unfilteredBrowsePageData.withoutBlockedContent()
                     selectedBrowseTitle = browsePageData.title ?: title
                 }
             } catch (e: Exception) {
@@ -93,6 +97,7 @@ object BrowseState {
         selectedBrowseParams = null
         selectedBrowseTitle = null
         browsePageData = BrowsePageData()
+        unfilteredBrowsePageData = BrowsePageData()
         isBrowseLoading = false
     }
 

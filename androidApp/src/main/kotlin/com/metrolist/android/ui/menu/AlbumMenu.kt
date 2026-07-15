@@ -51,12 +51,13 @@ import org.koin.compose.koinInject
 fun AlbumMenu(
     album: AlbumItem,
     onDismiss: () -> Unit,
-    onPlay: () -> Unit = {},
-    onShuffle: () -> Unit = {},
-    onShare: () -> Unit = {},
+    onPlay: (() -> Unit)? = null,
+    onShuffle: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
-    onPlayNext: () -> Unit = {},
-    onAddToQueue: () -> Unit = {},
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
+    onGoToArtist: (() -> Unit)? = null,
 ) {
     val artistName = album.artists.joinToString(", ") { it.name }
     val context = LocalContext.current
@@ -72,7 +73,7 @@ fun AlbumMenu(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            item {
+            if (onPlay != null || onShuffle != null || onShare != null) item {
                 AlbumMenuHeader(
                     albumTitle = album.title,
                     artistName = artistName,
@@ -86,24 +87,24 @@ fun AlbumMenu(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AlbumMenuActionButton(
+                    onPlay?.let { action -> AlbumMenuActionButton(
                         modifier = Modifier.weight(1f),
                         icon = MetrolistIcons.Outlined.PlayArrow,
                         title = "Play",
-                        onClick = { onPlay(); onDismiss() },
-                    )
-                    AlbumMenuActionButton(
+                        onClick = { action(); onDismiss() },
+                    ) }
+                    onShuffle?.let { action -> AlbumMenuActionButton(
                         modifier = Modifier.weight(1f),
                         icon = MetrolistIcons.Outlined.Shuffle,
                         title = "Shuffle",
-                        onClick = { onShuffle(); onDismiss() },
-                    )
-                    AlbumMenuActionButton(
+                        onClick = { action(); onDismiss() },
+                    ) }
+                    onShare?.let { action -> AlbumMenuActionButton(
                         modifier = Modifier.weight(1f),
                         icon = MetrolistIcons.Outlined.Share,
                         title = "Share",
-                        onClick = { onShare(); onDismiss() },
-                    )
+                        onClick = { action(); onDismiss() },
+                    ) }
                 }
             }
 
@@ -122,30 +123,30 @@ fun AlbumMenu(
                                     } else {
                                         coroutineScope.launch {
                                             val completed = downloadManager.downloadAlbum(album.id)
-                                            Toast.makeText(context, "Downloaded $completed songs", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Queued $completed songs", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
                                 onDismiss()
                             },
                         ),
-                        Material3CardItem(
+                        onPlayNext?.let { action -> Material3CardItem(
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             title = { Text("Play next") },
                             description = { Text("Play this album next") },
-                            onClick = { onPlayNext(); onDismiss() },
-                        ),
-                        Material3CardItem(
+                            onClick = { action(); onDismiss() },
+                        ) },
+                        onAddToQueue?.let { action -> Material3CardItem(
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             title = { Text("Add to queue") },
                             description = { Text("Add to end of queue") },
-                            onClick = { onAddToQueue(); onDismiss() },
-                        ),
+                            onClick = { action(); onDismiss() },
+                        ) },
                     ),
                 )
             }
 
-            item {
+            if (onGoToArtist != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items = listOfNotNull(
@@ -153,7 +154,7 @@ fun AlbumMenu(
                             icon = MetrolistIcons.Outlined.Person,
                             title = { Text("View artist") },
                             description = artistName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
-                            onClick = { onDismiss() },
+                            onClick = { onGoToArtist(); onDismiss() },
                         ),
                     ),
                 )

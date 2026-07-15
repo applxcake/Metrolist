@@ -22,6 +22,8 @@ class AlbumViewModel(
     private val _albumPage = mutableStateOf<AlbumPage?>(null)
     val albumPage: State<AlbumPage?> = _albumPage
 
+    private var unfilteredAlbumPage: AlbumPage? = null
+
     private val _albumInfo = mutableStateOf<AlbumItem?>(null)
     val albumInfo: State<AlbumItem?> = _albumInfo
 
@@ -65,6 +67,7 @@ class AlbumViewModel(
     }
 
     private fun setAlbumPage(albumPage: AlbumPage?) {
+        unfilteredAlbumPage = albumPage
         val filteredPage = albumPage?.let(BlockedContent::filterAlbumPage)
         _albumPage.value = filteredPage
         _albumInfo.value = filteredPage?.album
@@ -72,6 +75,9 @@ class AlbumViewModel(
     }
 
     private fun applyBlockedContentFilter() {
-        setAlbumPage(_albumPage.value)
+        val filteredPage = unfilteredAlbumPage?.let(BlockedContent::filterAlbumPage)
+        _albumPage.value = filteredPage
+        _albumInfo.value = filteredPage?.album
+        _songs.value = filteredPage?.songs ?: emptyList()
     }
 }

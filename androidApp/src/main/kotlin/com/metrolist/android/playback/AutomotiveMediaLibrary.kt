@@ -431,7 +431,7 @@ internal class AutomotiveMediaLibrary(
         val videoId = AutomotiveMediaIds.songId(mediaId) ?: mediaId.takeIf { !it.startsWith("auto:") } ?: return null
         songsByVideoId[videoId]?.let { return it }
         val local = database.dao().getSongById(videoId)?.toSongItem() ?: return null
-        return local.takeUnless { BlockedContent.isBlocked(it) || (Settings.shared.hideExplicit && it.isExplicit) }
+        return local.takeUnless(BlockedContent::isBlocked)
             ?.also(::cacheSong)
     }
 
@@ -551,9 +551,7 @@ internal class AutomotiveMediaLibrary(
     }
 
     private fun filterSongs(songs: List<SongItem>): List<SongItem> =
-        BlockedContent
-            .filterSongs(songs)
-            .filterNot { Settings.shared.hideExplicit && it.isExplicit }
+        BlockedContent.filterSongs(songs)
 
     private fun cacheSong(song: SongItem) {
         val mediaId = AutomotiveMediaIds.song(song.id)

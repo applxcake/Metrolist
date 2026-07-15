@@ -39,4 +39,16 @@ object Action {
             put("setVideoId", setVideoId)
             put("removedVideoId", removedVideoId)
         }
+
+    fun RenamePlaylistAction(playlistName: String): JsonObject =
+        buildJsonObject {
+            put("action", "ACTION_SET_PLAYLIST_NAME")
+            put("playlistName", playlistName)
+        }
+
+    fun SetPlaylistDescriptionAction(playlistDescription: String): JsonObject =
+        buildJsonObject {
+            put("action", "ACTION_SET_PLAYLIST_DESCRIPTION")
+            put("playlistDescription", playlistDescription)
+        }
 }

@@ -50,6 +50,7 @@ import com.metrolist.desktop.state.LanguageCodeToName
 import com.metrolist.desktop.ui.components.EnumDialog
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -146,13 +147,16 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Content Filtering",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("filter", "content", "explicit", "blocked", "hidden"),
+                searchKeywords = listOf("filter", "content", "explicit", "podcast", "episode", "blocked", "hidden"),
             ) {
                 SettingsToggle(
                     title = "Hide explicit content",
                     subtitle = "Filters songs marked as explicit from search and recommendations",
                     checked = Settings.shared.hideExplicit,
-                    onCheckedChange = { Settings.shared.hideExplicit = it },
+                    onCheckedChange = {
+                        Settings.shared.hideExplicit = it
+                        BlockedContent.contentFiltersChanged()
+                    },
                     colorScheme = colorScheme,
                 )
 
@@ -160,7 +164,21 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     title = "Hide video songs",
                     subtitle = "Hides songs that are music videos rather than audio tracks",
                     checked = Settings.shared.hideVideoSongs,
-                    onCheckedChange = { Settings.shared.hideVideoSongs = it },
+                    onCheckedChange = {
+                        Settings.shared.hideVideoSongs = it
+                        BlockedContent.contentFiltersChanged()
+                    },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "Hide podcasts",
+                    subtitle = "Hides podcasts and episodes from browsing, search, and playback",
+                    checked = Settings.shared.hidePodcasts,
+                    onCheckedChange = {
+                        Settings.shared.hidePodcasts = it
+                        BlockedContent.contentFiltersChanged()
+                    },
                     colorScheme = colorScheme,
                 )
             }

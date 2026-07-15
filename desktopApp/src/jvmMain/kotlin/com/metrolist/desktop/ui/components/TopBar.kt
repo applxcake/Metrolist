@@ -12,6 +12,7 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.PodcastState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -212,7 +213,7 @@ fun WindowScope.CustomTitleBar(
                     IconButton(onClick = refresh, modifier = Modifier.size(32.dp)) {
                         Icon(
                             MetrolistIcons.Outlined.Refresh,
-                            contentDescription = "Refresh Home",
+                            contentDescription = "Refresh $title",
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
@@ -968,6 +969,7 @@ fun RowScope.NavigationButtons(
                 ArtistState.selectedArtistId = entry.artistId
                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                 PlaylistAlbumState.selectedAlbumId = entry.albumId
+                entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
             }
         },
         enabled = NavigationState.canGoBack,
@@ -999,6 +1001,7 @@ fun RowScope.NavigationButtons(
                 ArtistState.selectedArtistId = entry.artistId
                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                 PlaylistAlbumState.selectedAlbumId = entry.albumId
+                entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
             }
         },
         enabled = NavigationState.canGoForward,

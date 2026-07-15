@@ -15,12 +15,14 @@ class DownloadNotificationReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        val songId = intent.getStringExtra(SongDownloadManager.EXTRA_SONG_ID) ?: return
         val manager = GlobalContext.get().get<SongDownloadManager>()
         when (intent.action) {
-            SongDownloadManager.ACTION_PAUSE -> manager.pause(songId)
-            SongDownloadManager.ACTION_RESUME -> manager.resume(songId)
-            SongDownloadManager.ACTION_CANCEL -> manager.cancel(songId)
+            SongDownloadManager.ACTION_PAUSE_ALL -> manager.pauseAll()
+            SongDownloadManager.ACTION_RESUME_ALL -> manager.resumeAll()
+            SongDownloadManager.ACTION_CANCEL_ALL -> {
+                manager.cancelAll()
+                DownloadService.stop(context)
+            }
         }
     }
 }

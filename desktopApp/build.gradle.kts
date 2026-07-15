@@ -72,6 +72,8 @@ kotlin {
                 implementation(project(":shared"))
                 implementation(compose.desktop.currentOs)
                 implementation(libs.coil)
+                implementation(libs.coil.network.okhttp)
+                implementation(libs.okhttp)
                 implementation(libs.room.runtime)
                 api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
 
@@ -95,6 +97,7 @@ kotlin {
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.json)
                 implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.datetime)
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.filekit.dialogs)
                 implementation(libs.koin.core)

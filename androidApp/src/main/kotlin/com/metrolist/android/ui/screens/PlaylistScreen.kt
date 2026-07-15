@@ -121,6 +121,7 @@ fun PlaylistScreen(
 ) {
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
+    val playlistTrackCount by viewModel.playlistTrackCount
     val downloadedSongIds by viewModel.downloadedSongIds
     val libraryPlaylists by viewModel.libraryPlaylists
     var galleryItems by remember { mutableStateOf<List<DetailGalleryItem>>(emptyList()) }
@@ -141,10 +142,15 @@ fun PlaylistScreen(
     var showMenu by remember { mutableStateOf(false) }
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAddSongSheet by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var editName by remember(playlistInfo?.title) { mutableStateOf(playlistInfo?.title.orEmpty()) }
+    var editDescription by remember(playlistInfo?.description) { mutableStateOf(playlistInfo?.description.orEmpty()) }
     var reorderMode by remember { mutableStateOf(false) }
     var sortType by remember { mutableStateOf(PlaylistSongSortType.DATE_ADDED) }
     val listState = rememberLazyListState()
-    val isEditablePlaylist = playlistInfo?.isEditable == true || playlistInfo?.id == "liked" || playlistInfo?.id?.startsWith("LP") == true
+    val isEditablePlaylist = playlistInfo?.isEditable == true &&
+        playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")
     val displayedSongs = remember(songs, sortType, reorderMode) {
         if (reorderMode) {
             songs
@@ -213,7 +219,7 @@ fun PlaylistScreen(
         requireDownloadNotifications {
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(targetSongs)
-                Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Queued $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -333,6 +339,7 @@ fun PlaylistScreen(
                                 PlaylistHeaderInfo(
                                     playlistInfo = playlistInfo,
                                     songs = displayedSongs,
+                                    hiddenCount = (playlistTrackCount - songs.size).coerceAtLeast(0),
                                     onPlayAll = {
                                         if (displayedSongs.isNotEmpty()) {
                                             playerConnection?.playQueue(displayedSongs, 0, playlistInfo?.title)
@@ -456,8 +463,91 @@ fun PlaylistScreen(
                     onPlay = { playerConnection?.playQueue(displayedSongs, 0, playlist.title); showMenu = false },
                     onShuffle = { playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlist.title); showMenu = false },
                     onDownload = { downloadSongs(displayedSongs) },
+                    onShare = {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}")
+                        }
+                        context.startActivity(android.content.Intent.createChooser(intent, "Share playlist"))
+                    },
+                    onPlayNext = {
+                        displayedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
+                    },
+                    onAddToQueue = {
+                        displayedSongs.forEach { playerConnection?.addToQueue(it) }
+                    },
+                    onRename = if (isEditablePlaylist) {
+                        {
+                            editName = playlist.title
+                            editDescription = playlist.description.orEmpty()
+                            showRenameDialog = true
+                        }
+                    } else {
+                        null
+                    },
+                    onDelete = if (isEditablePlaylist) {
+                        { showDeleteDialog = true }
+                    } else {
+                        null
+                    },
                 )
             }
+        }
+
+        if (showRenameDialog) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showRenameDialog = false },
+                title = { Text("Edit playlist") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = editName,
+                            onValueChange = { editName = it },
+                            label = { Text("Playlist name") },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = editDescription,
+                            onValueChange = { editDescription = it },
+                            label = { Text("Description") },
+                            minLines = 3,
+                            maxLines = 6,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = editName.isNotBlank(),
+                        onClick = {
+                            viewModel.updatePlaylist(editName, editDescription) { result ->
+                                result.onFailure { Toast.makeText(context, it.message ?: "Playlist update failed", Toast.LENGTH_SHORT).show() }
+                            }
+                            showRenameDialog = false
+                        },
+                    ) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") } },
+            )
+        }
+
+        if (showDeleteDialog) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showDeleteDialog = false },
+                title = { Text("Delete playlist?") },
+                text = { Text("This removes the playlist from YouTube Music.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDeleteDialog = false
+                            viewModel.deletePlaylist { result ->
+                                result.onSuccess { onBackClick() }
+                                result.onFailure { Toast.makeText(context, it.message ?: "Delete failed", Toast.LENGTH_SHORT).show() }
+                            }
+                        },
+                    ) { Text("Delete") }
+                },
+                dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } },
+            )
         }
 
         if (showAddSongSheet) {
@@ -674,6 +764,7 @@ private fun AddSongResultRow(
 private fun PlaylistHeaderInfo(
     playlistInfo: com.metrolist.shared.model.PlaylistItem?,
     songs: List<SongItem>,
+    hiddenCount: Int,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
 ) {
@@ -692,6 +783,7 @@ private fun PlaylistHeaderInfo(
             append("Playlist")
             playlistInfo?.author?.let { if (it.isNotBlank()) append(" • $it") }
             append(" • ${songs.size} tracks")
+            if (hiddenCount > 0) append(" ($hiddenCount hidden)")
             val totalDuration = songs.sumOf { it.duration ?: 0L }
             if (totalDuration > 0) {
                 val mins = totalDuration / 60

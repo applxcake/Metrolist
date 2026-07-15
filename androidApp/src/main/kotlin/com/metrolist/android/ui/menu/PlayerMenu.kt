@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +71,11 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PlayerMenuActionGroup
+import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -141,7 +144,7 @@ fun PlayerMenu(
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = ComponentShapes.BottomSheetShape,
     ) {
         if (showPlaylistChooser) {
             PlaylistChooser(
@@ -193,13 +196,24 @@ fun PlayerMenu(
 
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
-                    PrimaryActionsRow(
-                        onStartRadio = { onDismiss() },
-                        onAddToPlaylist = { showPlaylistChooser = true },
-                        onShare = {
-                            playerViewModel.shareSong()
-                            onDismiss()
-                        },
+                    PlayerMenuPrimaryActions(
+                        actions = listOfNotNull(
+                            currentSong
+                            ?.takeUnless { isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST }
+                            ?.let { song ->
+                                PlayerMenuAction(MetrolistIcons.Outlined.Sensors, "Start radio", onClick = {
+                                    playerViewModel.startRadio(song.toSongItem())
+                                    onDismiss()
+                                })
+                            },
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                                showPlaylistChooser = true
+                            },
+                            PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                                playerViewModel.shareSong()
+                                onDismiss()
+                            },
+                        ),
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -207,17 +221,11 @@ fun PlayerMenu(
                 if (isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST) {
                     item {
                         Spacer(modifier = Modifier.height(24.dp))
-                        Material3MenuGroup(
-                            items = listOf(
-                                Material3MenuItemData(
-                                    icon = {
-                                        Icon(
-                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    },
-                                    title = { Text("Suggest to host") },
+                        PlayerMenuActionGroup(
+                            actions = listOf(
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                    title = "Suggest to host",
                                     onClick = {
                                         currentSong?.toSongItem()?.let { listenTogetherManager?.suggestTrack(it) }
                                         Toast.makeText(context, "Suggested to host", Toast.LENGTH_SHORT).show()
@@ -232,47 +240,29 @@ fun PlayerMenu(
 
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
-                    Material3MenuGroup(
-                        items = listOf(
-                            Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Person,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text("View artist") },
-                                description = { Text(artistName) },
+                        PlayerMenuActionGroup(
+                            actions = listOfNotNull(
+                            firstArtistId?.let { artistId -> PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Person,
+                                title = "View artist",
+                                description = artistName,
                                 onClick = {
-                                    firstArtistId?.let(onNavigateToArtist)
+                                    onNavigateToArtist(artistId)
                                     onDismiss()
                                 },
-                            ),
-                            Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Album,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text("View album") },
-                                description = currentSong?.album?.takeIf { it.isNotBlank() }?.let { { Text(it) } },
+                            ) },
+                            currentSong?.albumId?.let { albumId -> PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Album,
+                                title = "View album",
+                                description = currentSong.album?.takeIf { it.isNotBlank() },
                                 onClick = {
-                                    currentSong?.albumId?.let(onNavigateToAlbum)
+                                    onNavigateToAlbum(albumId)
                                     onDismiss()
                                 },
-                            ),
-                            Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Info,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text("Song details") },
+                            ) },
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Info,
+                                title = "Song details",
                                 onClick = onShowSongDetails,
                             ),
                         ),
@@ -282,29 +272,17 @@ fun PlayerMenu(
 
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
-                    Material3MenuGroup(
-                        items = buildList {
-                            add(Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text("Add to playlist") },
-                                description = containingPlaylistName?.let { { Text(it) } },
+                    PlayerMenuActionGroup(
+                        actions = buildList {
+                            add(PlayerMenuAction(
+                                icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                title = "Add to playlist",
+                                description = containingPlaylistName,
                                 onClick = { showPlaylistChooser = true },
                             ))
-                            add(Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isDownloaded) MetrolistIcons.Outlined.LibraryAddCheck else MetrolistIcons.Outlined.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text(if (isDownloaded) "Remove download" else "Download") },
+                            add(PlayerMenuAction(
+                                icon = if (isDownloaded) MetrolistIcons.Outlined.LibraryAddCheck else MetrolistIcons.Outlined.Download,
+                                title = if (isDownloaded) "Remove download" else "Download",
                                 onClick = {
                                     val song = currentSong?.toSongItem()
                                     if (song != null) {
@@ -325,7 +303,7 @@ fun PlayerMenu(
                                                     val ok = downloadManager.download(song)
                                                     Toast.makeText(
                                                         context,
-                                                        if (ok) "Downloaded ${song.title}" else "Download failed",
+                                                        if (ok) "Queued ${song.title}" else "Could not queue download",
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                     if (ok) downloadRefreshKey++
@@ -336,15 +314,9 @@ fun PlayerMenu(
                                     }
                                 },
                             ))
-                            add(Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Filled.Remove,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text(if (isDisliked) "Remove dislike" else "Dislike song") },
+                            add(PlayerMenuAction(
+                                icon = MetrolistIcons.Filled.Remove,
+                                title = if (isDisliked) "Remove dislike" else "Dislike song",
                                 onClick = {
                                     playerViewModel.toggleDislikeCurrentSong()
                                     Toast.makeText(
@@ -356,16 +328,10 @@ fun PlayerMenu(
                                 },
                             ))
                             if (firstArtistId != null) {
-                                add(Material3MenuItemData(
-                                    icon = {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Outlined.Block,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    },
-                                    title = { Text("Block artist") },
-                                    description = { Text(artistName) },
+                                add(PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Block,
+                                    title = "Block artist",
+                                    description = artistName,
                                     onClick = {
                                         playerViewModel.blockCurrentArtist()
                                         onDismiss()
@@ -379,17 +345,11 @@ fun PlayerMenu(
 
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
-                    Material3MenuGroup(
-                        items = listOf(
-                            Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Group,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text("Listen together") },
+                    PlayerMenuActionGroup(
+                        actions = listOf(
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Group,
+                                title = "Listen together",
                                 onClick = {
                                     onDismiss()
                                     onNavigateToListenTogether()
@@ -400,38 +360,6 @@ fun PlayerMenu(
                     )
                 }
 
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Material3MenuGroup(
-                        items = listOf(
-                            Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Equalizer,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text("Equalizer") },
-                                description = { Text("Adjust the audio equalizer") },
-                                onClick = { onDismiss() },
-                            ),
-                            Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Tune,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text("Tempo & pitch") },
-                                description = { Text("Change the song's tempo and pitch") },
-                                onClick = { onDismiss() },
-                            ),
-                        ),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
             }
         }
     }
@@ -536,79 +464,6 @@ private fun VolumeCard(
                     activeTrackColor = MaterialTheme.colorScheme.primary,
                     inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PrimaryActionsRow(
-    onStartRadio: () -> Unit,
-    onAddToPlaylist: () -> Unit,
-    onShare: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ConnectedMenuActionButton(
-            icon = MetrolistIcons.Outlined.Sensors,
-            title = "Start radio",
-            onClick = onStartRadio,
-            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 5.dp, bottomEnd = 5.dp),
-            modifier = Modifier.weight(1f),
-        )
-        ConnectedMenuActionButton(
-            icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-            title = "Add to playlist",
-            onClick = onAddToPlaylist,
-            shape = RoundedCornerShape(5.dp),
-            modifier = Modifier.weight(1f),
-        )
-        ConnectedMenuActionButton(
-            icon = MetrolistIcons.Outlined.Share,
-            title = "Share",
-            onClick = onShare,
-            shape = RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 20.dp, bottomEnd = 20.dp),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun ConnectedMenuActionButton(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    shape: RoundedCornerShape,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(86.dp),
-        shape = shape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

@@ -5,6 +5,9 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.database.SQLException
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
@@ -48,6 +51,7 @@ import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
@@ -60,6 +64,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -98,6 +103,13 @@ import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 
+data class SleepTimerState(
+    val isActive: Boolean = false,
+    val remainingMs: Long? = null,
+    val stopAfterCurrentSong: Boolean = false,
+    val fadeOut: Boolean = false,
+)
+
 @Serializable
 private data class QueuedYouTubeHistoryRequest(
     val videoId: String,
@@ -119,6 +131,8 @@ class MusicService :
         private const val YOUTUBE_HISTORY_REGISTRATION_THROTTLE_MS = 5 * 60 * 1000L
         private const val YOUTUBE_HISTORY_QUEUE_RETRY_INTERVAL_MS = 2 * 60 * 1000L
         private const val YOUTUBE_HISTORY_QUEUE_LIMIT = 100
+        private const val SLEEP_TIMER_FADE_DURATION_MS = 60_000L
+        private const val SLEEP_TIMER_UPDATE_INTERVAL_MS = 500L
         const val ACTION_PLAY = "action_play"
         const val ACTION_PAUSE = "action_pause"
         const val ACTION_NEXT = "action_next"
@@ -134,6 +148,20 @@ class MusicService :
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val discordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamResolver: StreamResolver by inject()
+    private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+    private var resumePlaybackOnBluetoothConnect = false
+    private val audioDeviceCallback =
+        object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                if (Settings.shared.resumeOnBluetoothConnect &&
+                    resumePlaybackOnBluetoothConnect &&
+                    addedDevices.any { it.isBluetoothPlaybackDevice() }
+                ) {
+                    player.exoPlayerInstance?.play()
+                    resumePlaybackOnBluetoothConnect = false
+                }
+            }
+        }
     private val database: MusicDatabase by inject()
     private val audioCacheManager: AudioCacheManager by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
@@ -163,6 +191,7 @@ class MusicService :
     private var youtubeHistoryRegisteredSessionId = 0L
     private var youtubeHistoryMediaId: String? = null
     private var queuedYouTubeHistoryRetryJob: Job? = null
+    private var sleepTimerJob: Job? = null
     private val youtubeHistoryRegisteredAtByVideoId = ConcurrentHashMap<String, Long>()
 
     private val queuedSongIds = linkedSetOf<String>()
@@ -192,6 +221,9 @@ class MusicService :
 
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
+
+    private val _sleepTimerState = MutableStateFlow(SleepTimerState())
+    val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
 
     private lateinit var scrobbleManager: ScrobbleManager
 
@@ -251,6 +283,7 @@ class MusicService :
         val playerInitStart = SystemClock.elapsedRealtime()
         player = ExoMusicPlayer()
         player.initialize(this)
+        audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         Timber.tag(TAG).d("onCreate player init complete elapsed=%dms", SystemClock.elapsedRealtime() - playerInitStart)
 
@@ -271,6 +304,7 @@ class MusicService :
             serviceScope.launch {
                 try {
                     val song = player.currentSong.value ?: return@launch
+                    if (song.id != failure.videoId || player.currentPlaybackGeneration != failure.playbackGeneration) return@launch
                     val refreshStart = SystemClock.elapsedRealtime()
                     streamResolver.reportPlaybackFailure(
                         videoId = failure.videoId,
@@ -288,6 +322,7 @@ class MusicService :
                         failure.responseCode,
                     )
                     val resource = streamResolver.refresh(failure.videoId, song.toContentHints(), resolveAudioQuality())
+                    if (player.currentSong.value?.id != failure.videoId || player.currentPlaybackGeneration != failure.playbackGeneration) return@launch
                     val currentPos = player.currentPosition.value
                     Timber.tag(TAG).d(
                         "refresh success videoId=%s elapsed=%dms resumePosition=%d nextClient=%s nextProfile=%s",
@@ -776,7 +811,7 @@ class MusicService :
         val seen = mutableSetOf<String>()
         return mediaItems.mapIndexedNotNull { index, mediaItem ->
             val song = automotiveLibrary.resolveSong(mediaItem) ?: return@mapIndexedNotNull null
-            if (BlockedContent.isBlocked(song) || (Settings.shared.hideExplicit && song.isExplicit) || !seen.add(song.id)) {
+            if (BlockedContent.isBlocked(song) || !seen.add(song.id)) {
                 null
             } else {
                 ResolvedRequestedSong(index, song)
@@ -1344,6 +1379,8 @@ class MusicService :
         _isQueueLoading.value = false
         _queueTitle.value = null
         cleanupDiscord()
+        cancelSleepTimer()
+        audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         discordScope.cancel()
         serviceScope.cancel()
         mediaController?.release()
@@ -1359,6 +1396,90 @@ class MusicService :
         player.stop()
         Settings.shared.persistentPlaybackState = ""
         updateWidgetsNow()
+    }
+
+    fun startSleepTimer(durationMs: Long, fadeOut: Boolean) {
+        if (durationMs <= 0L) return
+        cancelSleepTimer()
+        val deadline = SystemClock.elapsedRealtime() + durationMs
+        _sleepTimerState.value = SleepTimerState(
+            isActive = true,
+            remainingMs = durationMs,
+            fadeOut = fadeOut,
+        )
+        sleepTimerJob = serviceScope.launch {
+            while (isActive) {
+                val remainingMs = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
+                updateSleepTimerFade(remainingMs)
+                if (remainingMs == 0L) {
+                    player.pause()
+                    finishSleepTimer()
+                    break
+                }
+                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.coerceAtMost(remainingMs))
+            }
+        }
+    }
+
+    fun stopAfterCurrentSong(fadeOut: Boolean) {
+        cancelSleepTimer()
+        val exoPlayer = player.exoPlayerInstance ?: return
+        exoPlayer.setPauseAtEndOfMediaItems(true)
+        _sleepTimerState.value = SleepTimerState(
+            isActive = true,
+            remainingMs = currentTrackRemainingMs(),
+            stopAfterCurrentSong = true,
+            fadeOut = fadeOut,
+        )
+        sleepTimerJob = serviceScope.launch {
+            while (isActive && _sleepTimerState.value.stopAfterCurrentSong) {
+                val remainingMs = currentTrackRemainingMs()
+                _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
+                updateSleepTimerFade(remainingMs)
+                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS)
+            }
+        }
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        player.exoPlayerInstance?.setPauseAtEndOfMediaItems(false)
+        restoreSleepTimerVolume()
+        _sleepTimerState.value = SleepTimerState()
+    }
+
+    fun applyAudioPreferences() {
+        player.applyAudioPreferences()
+    }
+
+    private fun finishSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        player.exoPlayerInstance?.setPauseAtEndOfMediaItems(false)
+        restoreSleepTimerVolume()
+        _sleepTimerState.value = SleepTimerState()
+    }
+
+    private fun currentTrackRemainingMs(): Long? {
+        val durationMs = player.duration.value
+        if (durationMs <= 0L) return null
+        return (durationMs - player.currentPosition.value).coerceAtLeast(0L)
+    }
+
+    private fun updateSleepTimerFade(remainingMs: Long?) {
+        val gain =
+            if (_sleepTimerState.value.fadeOut && remainingMs != null && remainingMs <= SLEEP_TIMER_FADE_DURATION_MS) {
+                remainingMs.toFloat() / SLEEP_TIMER_FADE_DURATION_MS
+            } else {
+                1f
+            }
+        player.setSleepTimerGain(gain)
+    }
+
+    private fun restoreSleepTimerVolume() {
+        player.setSleepTimerGain(1f)
     }
 
     private fun toggleWidgetPlayback() {
@@ -1400,7 +1521,7 @@ class MusicService :
                 .orEmpty()
 
             PlaylistWidgetReceiver.TARGET_TYPE_ONLINE -> targetId
-                ?.let { GlobalYouTubeRepository.instance.getPlaylist(it).values.flatten().filterIsInstance<SongItem>() }
+                ?.let { GlobalYouTubeRepository.instance.getPlaylist(it).playlistSongs() }
                 .orEmpty()
 
             PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> SongLikeState.likedSongs.ifEmpty {
@@ -1599,6 +1720,7 @@ class MusicService :
             return
         }
         Settings.shared.androidMiniPlayerVisible = true
+        resetShuffleForNewQueue()
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         registerQueuedSong(song.id)
         maybeCachePlaybackResource(song, resource)
@@ -1619,6 +1741,7 @@ class MusicService :
             return
         }
         Settings.shared.androidMiniPlayerVisible = true
+        resetShuffleForNewQueue()
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         if (url.isBlank()) {
             val showPendingPlayback = player.currentSong.value == null
@@ -1681,6 +1804,7 @@ class MusicService :
                 ?: startIndex.coerceAtMost((playableSongs.size - 1).coerceAtLeast(0))
         Timber.tag(TAG).d("playQueue start size=%d playable=%d startIndex=%d", songs.size, playableSongs.size, startIndex)
         Settings.shared.androidMiniPlayerVisible = true
+        resetShuffleForNewQueue()
         val sessionId = resetQueueSession(queueTitle = queueTitle, finite = finite)
         val showPendingPlayback = player.currentSong.value == null
         if (showPendingPlayback) {
@@ -1769,6 +1893,12 @@ class MusicService :
         )
         registerQueuedSong(song.id)
         triggerQueuePrefetch(reason = "addToQueue")
+    }
+
+    private fun resetShuffleForNewQueue() {
+        if (!Settings.shared.persistentShuffleAcrossQueues) {
+            player.setShuffleModeEnabled(false)
+        }
     }
 
     fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
@@ -1960,9 +2090,17 @@ class MusicService :
                 }
                 scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
                 scheduleYouTubeHistoryRegistration(player.currentSong.value)
+                if (!isPlaying) persistCurrentEpisodePosition()
                 if (discordRpcEnabled && DiscordRpcManager.isReady()) {
                     syncDiscordState()
                 }
+            }
+        }
+
+        serviceScope.launch {
+            while (isActive) {
+                delay(5_000L)
+                if (player.isPlaying.value) persistCurrentEpisodePosition()
             }
         }
 
@@ -2032,17 +2170,66 @@ class MusicService :
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) {
+                        serviceScope.launch {
+                            player.currentSong.value?.takeIf { it.isPodcastEpisode() }?.let {
+                                PodcastLibrary.updatePlaybackPosition(database, it, null)
+                            }
+                        }
+                        return
+                    }
                     if (playbackState != Player.STATE_READY) return
 
                     val mediaId = exoPlayer.currentMediaItem?.mediaId ?: return
                     if (mediaId == lastReadyMediaId) return
 
                     lastReadyMediaId = mediaId
+                    serviceScope.launch {
+                        val song = player.currentSong.value?.takeIf { it.id == mediaId && it.isPodcastEpisode() } ?: return@launch
+                        val resumePosition = database.dao().getPlaybackPosition(mediaId) ?: return@launch
+                        val durationMs = song.duration?.times(1_000L)
+                        if (durationMs == null || resumePosition < durationMs - 30_000L) {
+                            if (player.currentSong.value?.id == mediaId && exoPlayer.currentPosition < 1_000L) {
+                                exoPlayer.seekTo(resumePosition)
+                            }
+                        }
+                    }
                     triggerQueuePrefetch(reason = "playbackReady")
+                }
+
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    resumePlaybackOnBluetoothConnect =
+                        !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+                    if (!playWhenReady &&
+                        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
+                        _sleepTimerState.value.stopAfterCurrentSong
+                    ) {
+                        finishSleepTimer()
+                    }
                 }
             },
         )
     }
+
+    private suspend fun persistCurrentEpisodePosition() {
+        val song = player.currentSong.value?.takeIf { it.isPodcastEpisode() } ?: return
+        val positionMs = player.currentPosition.value.coerceAtLeast(0L)
+        val durationMs = song.duration?.times(1_000L) ?: player.duration.value.takeIf { it > 0L }
+        val completed = durationMs != null && (durationMs - positionMs <= 30_000L || positionMs >= durationMs * 95 / 100)
+        PodcastLibrary.updatePlaybackPosition(database, song, positionMs.takeUnless { completed || it < 5_000L })
+    }
+
+    private fun SongItem.isPodcastEpisode(): Boolean = musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+
+    private fun AudioDeviceInfo.isBluetoothPlaybackDevice(): Boolean =
+        isSink &&
+            type in setOf(
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                AudioDeviceInfo.TYPE_HEARING_AID,
+            )
 
     private fun handlePlaybackStatsReady(
         eventTime: AnalyticsListener.EventTime,
@@ -2483,6 +2670,11 @@ class MusicService :
             if (currentSong.id != songId) return@launch
             val currentIndex = player.currentMediaItemIndex
             if (currentIndex !in 0 until player.mediaItemCount) return@launch
+
+            if (!Settings.shared.autoSkipNextOnError) {
+                player.pause()
+                return@launch
+            }
 
             player.removeQueueItem(currentIndex)
             queuedSongIds.remove(songId)

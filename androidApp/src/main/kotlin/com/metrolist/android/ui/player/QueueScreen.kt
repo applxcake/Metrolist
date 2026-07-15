@@ -938,7 +938,7 @@ fun QueueScreen(
         requireDownloadNotifications {
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(songs)
-                Toast.makeText(context, "Downloaded $completed/${songs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Queued $completed/${songs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -1079,7 +1079,8 @@ fun QueueScreen(
                 }
 
                 QueueEvent.LikeSelected -> {
-                    // TODO: Implement like for selected queue items
+                    viewModel.likeQueueItems(selectedIndices)
+                    selectedIndices = emptySet()
                 }
 
                 QueueEvent.ToggleShuffle -> {
@@ -1154,26 +1155,22 @@ fun QueueScreen(
                 onPlayNext = {
                     viewModel.playNext(menuIndex)
                 },
+                onStartRadio = {
+                    viewModel.startRadio(song)
+                },
+                onAddToQueue = {
+                    viewModel.addToQueue(song)
+                },
                 onLike = {
-                    viewModel.toggleLike()
+                    viewModel.toggleLikeQueueItem(menuIndex)
                 },
-                onGoToAlbum = {
-                    song.album?.id?.let { onNavigateToAlbum(it) }
-                },
-                onGoToArtist = {
-                    song.artists
-                        .firstOrNull()
-                        ?.id
-                        ?.let { onNavigateToArtist(it) }
-                },
+                onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                onGoToArtist = song.artists.firstOrNull()?.id?.let { artistId -> { onNavigateToArtist(artistId) } },
                 onShare = {
-                    viewModel.shareSong()
+                    viewModel.shareSong(song)
                 },
                 onDownload = {
                     downloadQueueSongs(setOf(menuIndex))
-                },
-                onShowInfo = {
-                    // TODO: Show song info dialog
                 },
             )
         } else {

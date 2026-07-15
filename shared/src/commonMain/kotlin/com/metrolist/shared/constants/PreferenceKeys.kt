@@ -7,6 +7,7 @@ package com.metrolist.shared.constants
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -39,6 +40,11 @@ val GitHubNTransformEnabledKey = booleanPreferencesKey("githubNTransformEnabled"
 val GitHubNTransformConfigUrlKey = stringPreferencesKey("githubNTransformConfigUrl")
 val PlayerConfigRemoteSourceUrlKey = stringPreferencesKey("playerConfigRemoteSourceUrl")
 val QueuedYouTubeHistoryJsonKey = stringPreferencesKey("queuedYouTubeHistoryJson")
+val DownloadQueueJsonKey = stringPreferencesKey("downloadQueueJson")
+val LastLibraryRefreshEpochKey = longPreferencesKey("lastLibraryRefreshEpoch")
+val LastLibraryRefreshAccountKey = stringPreferencesKey("lastLibraryRefreshAccount")
+val LastRemoteLibraryItemKeysJsonKey = stringPreferencesKey("lastRemoteLibraryItemKeysJson")
+val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemoteLibraryRemovalKeysJson")
 
 // Cache settings
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")

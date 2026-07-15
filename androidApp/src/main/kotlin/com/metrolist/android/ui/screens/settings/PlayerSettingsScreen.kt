@@ -5,10 +5,18 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
+import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.CrossfadePreview
 
 enum class AudioQuality {
     AUTO,
@@ -34,6 +42,8 @@ fun PlayerSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPlayerStyle: () -> Unit = {},
 ) {
+    val playerConnection = LocalPlayerConnection.current
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
     SettingsSubScreen(
         title = stringResource(R.string.player_settings_title),
         onNavigateBack = onNavigateBack,
@@ -60,31 +70,29 @@ fun PlayerSettingsScreen(
                     SwitchSettingsItem(
                         title = stringResource(R.string.audio_normalization),
                         checked = Settings.shared.audioNormalization,
-                        onCheckedChange = { Settings.shared.audioNormalization = it },
+                        onCheckedChange = {
+                            Settings.shared.audioNormalization = it
+                            playerConnection?.applyAudioPreferences()
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.audio_offload),
-                        description = stringResource(R.string.audio_offload_description),
-                        checked = Settings.shared.audioOffload,
-                        onCheckedChange = { Settings.shared.audioOffload = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.seek_seconds_addup),
-                        description = stringResource(R.string.seek_seconds_addup_description),
-                        checked = Settings.shared.seekExtraSeconds,
-                        onCheckedChange = { Settings.shared.seekExtraSeconds = it },
+                        description = stringResource(R.string.audio_offload_explanation),
+                        checked = Settings.shared.audioOffload && !Settings.shared.crossfadeEnabled,
+                        enabled = !Settings.shared.crossfadeEnabled,
+                        onCheckedChange = {
+                            Settings.shared.audioOffload = it
+                            playerConnection?.applyAudioPreferences()
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.skip_silence),
                         description = stringResource(R.string.skip_silence_desc),
                         checked = Settings.shared.skipSilence,
-                        onCheckedChange = { Settings.shared.skipSilence = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.skip_silence_instant),
-                        description = stringResource(R.string.skip_silence_instant_desc),
-                        checked = Settings.shared.skipSilenceInstant,
-                        onCheckedChange = { Settings.shared.skipSilenceInstant = it },
+                        onCheckedChange = {
+                            Settings.shared.skipSilence = it
+                            playerConnection?.applyAudioPreferences()
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.auto_skip_next_on_error),
@@ -108,38 +116,28 @@ fun PlayerSettingsScreen(
                         enabled = Settings.shared.githubNTransformEnabled,
                         onValueChange = { Settings.shared.githubNTransformConfigUrl = it.trim() },
                     ),
-                    // TODO: make this only show if the build variant is google-cast enabled
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.google_cast),
-                        description = stringResource(R.string.google_cast_description),
-                        checked = Settings.shared.enableGoogleCast,
-                        onCheckedChange = { Settings.shared.enableGoogleCast = it },
-                    ),
                 ),
         )
 
-        // Crossfade section
+        // Track transition section
         SettingsSubScreenGroup(
-            title = stringResource(R.string.crossfade),
+            title = stringResource(R.string.track_transition_fade),
             isBeta = true,
-            items =
+        ) {
+            val items =
                 listOf(
                     SwitchSettingsItem(
-                        title = stringResource(R.string.crossfade),
-                        description = stringResource(R.string.crossfade_desc),
+                        title = stringResource(R.string.track_transition_fade),
+                        description = stringResource(R.string.track_transition_fade_desc),
                         checked = Settings.shared.crossfadeEnabled,
-                        onCheckedChange = { Settings.shared.crossfadeEnabled = it },
+                        onCheckedChange = {
+                            Settings.shared.crossfadeEnabled = it
+                            playerConnection?.applyAudioPreferences()
+                        },
                         isBeta = true,
                     ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.crossfade_gapless),
-                        description = stringResource(R.string.crossfade_gapless_desc),
-                        checked = Settings.shared.crossfadeGapless,
-                        onCheckedChange = { Settings.shared.crossfadeGapless = it },
-                        enabled = Settings.shared.crossfadeEnabled,
-                    ),
                     IntegerChooserSettingsItem(
-                        title = stringResource(R.string.crossfade_duration),
+                        title = stringResource(R.string.track_transition_fade_duration),
                         value = Settings.shared.crossfadeDuration.toInt(),
                         valueRange = 1f..15f,
                         steps = 13,
@@ -147,8 +145,17 @@ fun PlayerSettingsScreen(
                         onValueChange = { Settings.shared.crossfadeDuration = it.toFloat() },
                         enabled = Settings.shared.crossfadeEnabled,
                     ),
-                ),
-        )
+                )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items.forEachIndexed { index, item ->
+                    SettingsSubScreenItemRow(item = item, isFirst = index == 0, isLast = false)
+                }
+                CrossfadePreview(
+                    durationSeconds = Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
 
         // Queue section
         SettingsSubScreenGroup(
@@ -199,22 +206,16 @@ fun PlayerSettingsScreen(
                         onCheckedChange = { Settings.shared.rememberShuffleAndRepeat = it },
                     ),
                     SwitchSettingsItem(
-                        title = stringResource(R.string.shuffle_playlist_first),
-                        description = stringResource(R.string.shuffle_playlist_first_desc),
-                        checked = Settings.shared.shufflePlaylistFirst,
-                        onCheckedChange = { Settings.shared.shufflePlaylistFirst = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.prevent_duplicate_tracks_in_queue),
-                        description = stringResource(R.string.prevent_duplicate_tracks_in_queue_desc),
-                        checked = Settings.shared.preventDuplicateTracksInQueue,
-                        onCheckedChange = { Settings.shared.preventDuplicateTracksInQueue = it },
-                    ),
-                    SwitchSettingsItem(
                         title = stringResource(R.string.auto_download_on_like),
                         description = stringResource(R.string.auto_download_on_like_desc),
                         checked = Settings.shared.autoDownloadOnLike,
-                        onCheckedChange = { Settings.shared.autoDownloadOnLike = it },
+                        onCheckedChange = { enabled ->
+                            if (enabled) {
+                                requireDownloadNotifications { Settings.shared.autoDownloadOnLike = true }
+                            } else {
+                                Settings.shared.autoDownloadOnLike = false
+                            }
+                        },
                     ),
                 ),
         )
@@ -228,11 +229,6 @@ fun PlayerSettingsScreen(
                         title = stringResource(R.string.stop_music_on_task_clear),
                         checked = Settings.shared.stopMusicOnTaskClear,
                         onCheckedChange = { Settings.shared.stopMusicOnTaskClear = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.pause_music_when_media_is_muted),
-                        checked = Settings.shared.pauseOnMute,
-                        onCheckedChange = { Settings.shared.pauseOnMute = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.resume_on_bluetooth_connect),

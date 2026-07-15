@@ -1,10 +1,6 @@
-package com.metrolist.android.recognition
+package com.metrolist.shared.recognition
 
-import android.util.Base64
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.zip.CRC32
+import kotlin.io.encoding.Base64
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.ln
@@ -22,8 +18,10 @@ object ShazamSignatureGenerator {
 
     fun fromI16(samples: ByteArray): String {
         require(samples.size >= 2 && samples.size % 2 == 0) { "samples must be non-empty 16-bit little-endian PCM" }
-        val pcm = ShortArray(samples.size / 2)
-        ByteBuffer.wrap(samples).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm)
+        val pcm = ShortArray(samples.size / 2) { index ->
+            val offset = index * 2
+            ((samples[offset].toInt() and 0xff) or (samples[offset + 1].toInt() shl 8)).toShort()
+        }
         return State().process(pcm)
     }
 
@@ -113,11 +111,11 @@ object ShazamSignatureGenerator {
         }
 
         private fun encodeSignature(): String {
-            val contentsStream = ByteArrayOutputStream()
+            val contentsStream = ByteBufferWriter()
             for (bandId in 0..3) {
                 val peaks = bandPeaks[bandId]
                 if (peaks.isEmpty()) continue
-                val peakBuf = ByteArrayOutputStream()
+                val peakBuf = ByteBufferWriter()
                 var previous = 0
                 for (peak in peaks) {
                     val diff = peak.fftPassNumber - previous
@@ -138,40 +136,68 @@ object ShazamSignatureGenerator {
                 repeat((4 - peakBytes.size % 4) % 4) { contentsStream.write(0) }
             }
             val contents = contentsStream.toByteArray()
-            val header = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN).apply {
-                putInt(0xcafe2580.toInt())
-                putInt(0)
-                putInt(contents.size + 8)
-                putInt(0x94119c00.toInt())
-                putInt(0); putInt(0); putInt(0)
-                putInt(3 shl 27)
-                putInt(0); putInt(0)
-                putInt((numSamples + SAMPLE_RATE * 0.24).toInt())
-                putInt((15 shl 19) + 0x40000)
-            }.array()
-            val full = ByteArrayOutputStream(56 + contents.size)
+            val header = ByteBufferWriter().apply {
+                writeLe32(this, 0xcafe2580.toInt())
+                writeLe32(this, 0)
+                writeLe32(this, contents.size + 8)
+                writeLe32(this, 0x94119c00.toInt())
+                repeat(3) { writeLe32(this, 0) }
+                writeLe32(this, 3 shl 27)
+                repeat(2) { writeLe32(this, 0) }
+                writeLe32(this, (numSamples + SAMPLE_RATE * 0.24).toInt())
+                writeLe32(this, (15 shl 19) + 0x40000)
+            }.toByteArray()
+            val full = ByteBufferWriter()
             full.write(header)
             writeLe32(full, 0x40000000)
             writeLe32(full, contents.size + 8)
             full.write(contents)
             val bytes = full.toByteArray()
-            val crc = CRC32().apply { update(bytes, 8, bytes.size - 8) }.value.toInt()
+            val crc = crc32(bytes, 8).toInt()
             bytes[4] = (crc and 0xff).toByte()
             bytes[5] = ((crc ushr 8) and 0xff).toByte()
             bytes[6] = ((crc ushr 16) and 0xff).toByte()
             bytes[7] = ((crc ushr 24) and 0xff).toByte()
-            return "data:audio/vnd.shazam.sig;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}"
+            return "data:audio/vnd.shazam.sig;base64,${Base64.Default.encode(bytes)}"
         }
     }
 
     private data class FrequencyPeak(val fftPassNumber: Int, val peakMagnitude: Int, val correctedPeakFrequencyBin: Int)
 
-    private fun writeLe32(out: ByteArrayOutputStream, value: Int) {
+    private fun writeLe32(out: ByteBufferWriter, value: Int) {
         out.write(value and 0xff); out.write((value ushr 8) and 0xff); out.write((value ushr 16) and 0xff); out.write((value ushr 24) and 0xff)
     }
 
-    private fun writeLe16(out: ByteArrayOutputStream, value: Int) {
+    private fun writeLe16(out: ByteBufferWriter, value: Int) {
         out.write(value and 0xff); out.write((value ushr 8) and 0xff)
+    }
+
+    private class ByteBufferWriter {
+        private val bytes = mutableListOf<Byte>()
+
+        fun write(value: Int) {
+            bytes += value.toByte()
+        }
+
+        fun write(values: ByteArray) {
+            values.forEach { bytes += it }
+        }
+
+        fun toByteArray(): ByteArray = bytes.toByteArray()
+    }
+
+    private fun crc32(
+        bytes: ByteArray,
+        offset: Int,
+    ): Long {
+        var crc = 0xffffffffL
+        for (index in offset until bytes.size) {
+            crc = crc xor (bytes[index].toLong() and 0xffL)
+            repeat(8) {
+                crc = if (crc and 1L != 0L) (crc ushr 1) xor 0xedb88320L else crc ushr 1
+            }
+        }
+        return crc xor 0xffffffffL
     }
 
     private fun computeRfft(windowed: DoubleArray): DoubleArray {

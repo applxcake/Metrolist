@@ -216,8 +216,8 @@ fun PlayerCoreContent(
                                     }
                                     showMenu = false
                                 },
-                                onShowDetailsDialog = { showMenu = false },
-                                onShowSleepTimerDialog = { showMenu = false },
+                                onShowDetailsDialog = null,
+                                onShowSleepTimerDialog = null,
                             )
                         }
                     }

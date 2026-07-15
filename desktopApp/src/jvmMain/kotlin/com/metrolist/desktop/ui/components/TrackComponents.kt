@@ -47,9 +47,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -69,6 +66,7 @@ import com.metrolist.desktop.state.DiscordRpcState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -79,6 +77,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -156,10 +155,12 @@ fun YTGridItem(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
     imageShape: Shape = RoundedCornerShape(ThumbnailCornerRadius),
+    onRenamePlaylist: ((PlaylistItem) -> Unit)? = null,
+    onDeletePlaylist: ((PlaylistItem) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val shape = if (item is ArtistItem) CircleShape else imageShape
-    var showContextMenu by remember { mutableStateOf(false) }
+    val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
     val hoverAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "hoverAlpha")
@@ -193,21 +194,12 @@ fun YTGridItem(
         }
     }
 
-    Box {
+    Box(Modifier.cursorContextMenu(contextMenu)) {
         Column(
             modifier =
                 modifier
                     .hoverable(hoverIS)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                    showContextMenu = true
-                                }
-                            }
-                        }
-                    }.clickable(
+                    .clickable(
                         onClick = finalOnClick,
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
@@ -264,9 +256,9 @@ fun YTGridItem(
                                             PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
                                         }
 
-                                        is PodcastItem -> {}
+                                        is PodcastItem -> PodcastState.fetch(item.id)
 
-                                        is EpisodeItem -> {}
+                                        is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
 
                                         is BrowseItem -> onClick()
                                     }
@@ -289,7 +281,7 @@ fun YTGridItem(
 
                         if (item is SongItem) {
                             IconButton(
-                                onClick = { showContextMenu = true },
+                                onClick = contextMenu::open,
                                 modifier =
                                     Modifier
                                         .align(Alignment.TopEnd)
@@ -300,7 +292,7 @@ fun YTGridItem(
                             }
                         } else {
                             IconButton(
-                                onClick = { showContextMenu = true },
+                                onClick = contextMenu::open,
                                 modifier =
                                     Modifier
                                         .align(Alignment.TopEnd)
@@ -446,19 +438,26 @@ fun YTGridItem(
 
         when (item) {
             is SongItem -> {
-                SongContextMenu(item, showContextMenu) { showContextMenu = false }
+                SongContextMenu(item, contextMenu.expanded, contextMenu.offset, onDismiss = contextMenu::dismiss)
             }
 
             is AlbumItem -> {
-                AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+                AlbumContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
             }
 
             is ArtistItem -> {
-                ArtistContextMenu(item, showContextMenu) { showContextMenu = false }
+                ArtistContextMenu(item, contextMenu.expanded, contextMenu.offset, contextMenu::dismiss)
             }
 
             is PlaylistItem -> {
-                PlaylistContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+                PlaylistContextMenu(
+                    item,
+                    expanded = contextMenu.expanded,
+                    offset = contextMenu.offset,
+                    onDismiss = contextMenu::dismiss,
+                    onRename = onRenamePlaylist?.let { action -> { action(item) } },
+                    onDelete = onDeletePlaylist?.let { action -> { action(item) } },
+                )
             }
 
             else -> {}
@@ -473,10 +472,12 @@ fun YTListItem(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
     trailingContent: @Composable (() -> Unit)? = null,
+    onRenamePlaylist: ((PlaylistItem) -> Unit)? = null,
+    onDeletePlaylist: ((PlaylistItem) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
-    var showContextMenu by remember { mutableStateOf(false) }
+    val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
     val iconAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "iconAlpha")
@@ -509,7 +510,7 @@ fun YTListItem(
         }
     }
 
-    Box {
+    Box(Modifier.cursorContextMenu(contextMenu)) {
         Row(
             modifier =
                 modifier
@@ -517,16 +518,7 @@ fun YTListItem(
                     .height(ListItemHeight)
                     .clip(RoundedCornerShape(8.dp))
                     .hoverable(hoverIS)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                    showContextMenu = true
-                                }
-                            }
-                        }
-                    }.clickable(onClick = finalOnClick)
+                    .clickable(onClick = finalOnClick)
                     .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -701,7 +693,7 @@ fun YTListItem(
             }
 
             IconButton(
-                onClick = { showContextMenu = true },
+                onClick = contextMenu::open,
                 modifier = Modifier.alpha(iconAlpha),
             ) {
                 Icon(MetrolistIcons.Default.MoreVert, null, tint = colorScheme.onSurfaceVariant)
@@ -716,19 +708,26 @@ fun YTListItem(
 
         when (item) {
             is SongItem -> {
-                SongContextMenu(item, showContextMenu) { showContextMenu = false }
+                SongContextMenu(item, contextMenu.expanded, contextMenu.offset, onDismiss = contextMenu::dismiss)
             }
 
             is AlbumItem -> {
-                AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+                AlbumContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
             }
 
             is ArtistItem -> {
-                ArtistContextMenu(item, showContextMenu) { showContextMenu = false }
+                ArtistContextMenu(item, contextMenu.expanded, contextMenu.offset, contextMenu::dismiss)
             }
 
             is PlaylistItem -> {
-                PlaylistContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+                PlaylistContextMenu(
+                    item,
+                    expanded = contextMenu.expanded,
+                    offset = contextMenu.offset,
+                    onDismiss = contextMenu::dismiss,
+                    onRename = onRenamePlaylist?.let { action -> { action(item) } },
+                    onDelete = onDeletePlaylist?.let { action -> { action(item) } },
+                )
             }
 
             else -> {}

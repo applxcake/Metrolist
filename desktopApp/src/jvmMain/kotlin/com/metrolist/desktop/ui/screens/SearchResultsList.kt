@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.SearchState
+import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.YTListItem
@@ -33,30 +38,46 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.viewmodels.SearchMode
 
 @Composable
-fun SearchResultsList(colorScheme: ColorScheme) {
+fun SearchResultsList(
+    colorScheme: ColorScheme,
+    onBack: () -> Unit,
+) {
     val searchSummary = SearchState.searchSummaryPage
     val searchResult = SearchState.searchResultPage
     val selectedFilter = SearchState.selectedSearchFilter
     val isLoading = SearchState.isSearchLoading
+    val searchMode = SearchState.searchMode
     val lazyListState = rememberLazyListState()
 
     Column(modifier = Modifier.fillMaxSize()) {
+        FilledTonalButton(
+            onClick = onBack,
+            modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp),
+        ) {
+            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+            Spacer(Modifier.padding(horizontal = 4.dp))
+            Text("Back")
+        }
         ChipsRow(
             chips = listOf(
-                null to "All",
-                SearchFilter.SONG to "Songs",
-                SearchFilter.VIDEO to "Videos",
-                SearchFilter.ALBUM to "Albums",
-                SearchFilter.ARTIST to "Artists",
-                SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
-                SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
-                SearchFilter.PODCAST to "Podcasts",
-                SearchFilter.PROFILE to "Profiles",
+                SearchMode.ONLINE to "YouTube Music",
+                SearchMode.LOCAL to "Library",
             ),
+            currentValue = searchMode,
+            onValueUpdate = SearchState::setSearchMode,
+        )
+        ChipsRow(
+            chips = searchFilters(searchMode),
             currentValue = selectedFilter,
             onValueUpdate = { SearchState.updateSearchFilter(it) },
         )
@@ -88,13 +109,17 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                 }
                             }
 
-                            val sectionSongs = summary.items.filterIsInstance<SongItem>()
+                            val sectionSongs = summary.items.mapNotNull { item ->
+                                when (item) {
+                                    is SongItem -> item
+                                    is EpisodeItem -> item.toSongItem()
+                                    else -> null
+                                }
+                            }
                             itemsIndexed(summary.items, key = { index, item -> "${item::class.simpleName}_${item.id}_$index" }) { _, item ->
                                 Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                     YTListItem(item, colorScheme) {
-                                        if (item is SongItem) {
-                                            PlayerState.playTrack(item, sectionSongs)
-                                        }
+                                        openSearchItem(item, sectionSongs)
                                     }
                                 }
                             }
@@ -120,13 +145,17 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
-                        val sectionSongs = searchResult.items.filterIsInstance<SongItem>()
+                        val sectionSongs = searchResult.items.mapNotNull { item ->
+                            when (item) {
+                                is SongItem -> item
+                                is EpisodeItem -> item.toSongItem()
+                                else -> null
+                            }
+                        }
                         itemsIndexed(searchResult.items, key = { index, item -> "${item::class.simpleName}_${item.id}_$index" }) { _, item ->
                             Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                 YTListItem(item, colorScheme) {
-                                    if (item is SongItem) {
-                                        PlayerState.playTrack(item, sectionSongs)
-                                    }
+                                    openSearchItem(item, sectionSongs)
                                 }
                             }
                         }
@@ -145,6 +174,30 @@ fun SearchResultsList(colorScheme: ColorScheme) {
     }
 }
 
+@Composable
+private fun searchFilters(searchMode: SearchMode): List<Pair<SearchFilter?, String>> =
+    if (searchMode == SearchMode.LOCAL) {
+        listOf(
+            null to "All",
+            SearchFilter.SONG to "Songs",
+            SearchFilter.ALBUM to "Albums",
+            SearchFilter.ARTIST to "Artists",
+        )
+    } else {
+        listOfNotNull(
+            null to "All",
+            SearchFilter.SONG to "Songs",
+            (SearchFilter.VIDEO to "Videos").takeUnless { Settings.shared.hideVideoSongs },
+            SearchFilter.ALBUM to "Albums",
+            SearchFilter.ARTIST to "Artists",
+            SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
+            SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
+            SearchFilter.PODCAST to "Podcasts",
+            SearchFilter.EPISODE to "Episodes",
+            SearchFilter.PROFILE to "Profiles",
+        )
+    }
+
 private fun summaryFilter(title: String, items: List<com.metrolist.shared.model.YTItem>): SearchFilter? {
     val itemTypes = items.map { it::class }.distinct()
     if (itemTypes.size == 1) {
@@ -152,6 +205,7 @@ private fun summaryFilter(title: String, items: List<com.metrolist.shared.model.
             is AlbumItem -> SearchFilter.ALBUM
             is ArtistItem -> SearchFilter.ARTIST
             is PodcastItem -> SearchFilter.PODCAST
+            is EpisodeItem -> SearchFilter.EPISODE
             is PlaylistItem -> null // The model does not distinguish featured from community playlists.
             is SongItem -> if (items.all { (it as SongItem).musicVideoType != null }) SearchFilter.VIDEO else SearchFilter.SONG
             else -> null
@@ -161,5 +215,17 @@ private fun summaryFilter(title: String, items: List<com.metrolist.shared.model.
     val normalizedTitle = title.trim().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
     return SearchFilter.entries.firstOrNull {
         it.label.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() == normalizedTitle
+    }
+}
+
+private fun openSearchItem(item: YTItem, songs: List<SongItem>) {
+    when (item) {
+        is SongItem -> PlayerState.playTrack(item, songs)
+        is EpisodeItem -> PlayerState.playTrack(item.toSongItem(), songs)
+        is PodcastItem -> PodcastState.fetch(item.id)
+        is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+        is ArtistItem -> ArtistState.fetchArtistData(item.id)
+        is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+        else -> Unit
     }
 }

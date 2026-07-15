@@ -5,6 +5,8 @@
 
 package com.metrolist.android.ui.component
 
+import com.metrolist.android.R
+import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,26 +32,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-private var sleepTimerJob: Job? = null
-
-fun stopSleepTimer() {
-    sleepTimerJob?.cancel()
-    sleepTimerJob = null
-}
 
 @Composable
 fun SleepTimerDialog(
+    state: SleepTimerState,
     onDismiss: () -> Unit,
-    onPausePlayback: () -> Unit,
+    onStart: (durationMs: Long, fadeOut: Boolean) -> Unit,
+    onStopAfterCurrentSong: (fadeOut: Boolean) -> Unit,
+    onCancelTimer: () -> Unit,
 ) {
     var minutes by remember { mutableIntStateOf(30) }
     var fadeOut by remember { mutableStateOf(true) }
@@ -57,63 +51,92 @@ fun SleepTimerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(MetrolistIcons.Outlined.Bedtime, contentDescription = null) },
-        title = { Text("Sleep Timer") },
+        title = { Text(stringResource(R.string.sleep_timer)) },
         text = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    "$minutes min",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Slider(
-                    value = minutes.toFloat(),
-                    onValueChange = { minutes = it.roundToInt() },
-                    valueRange = 5f..120f,
-                    steps = 22,
-                )
-                OutlinedButton(
-                    onClick = {
-                        stopSleepTimer()
-                        // Stop after current song: start a timer that pauses after a very short delay
-                        // but since we can't easily detect end-of-song, use a small timer as approximation
-                        sleepTimerJob = CoroutineScope(Dispatchers.Main).launch {
-                            // Poll player state to detect end of current track
-                            delay(1000L)
-                            onPausePlayback()
-                        }
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("End of current song")
+            if (state.isActive) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (state.stopAfterCurrentSong) {
+                            stringResource(R.string.sleep_timer_end_current_song)
+                        } else {
+                            stringResource(R.string.sleep_timer_remaining, formatRemainingTime(state.remainingMs))
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (state.fadeOut) Text(stringResource(R.string.sleep_timer_fade_out_enabled))
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { fadeOut = !fadeOut },
-                    verticalAlignment = Alignment.CenterVertically,
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Checkbox(checked = fadeOut, onCheckedChange = { fadeOut = it })
-                    Spacer(Modifier.width(8.dp))
-                    Text("Fade out audio", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.sleep_timer_minutes, minutes),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Slider(
+                        value = minutes.toFloat(),
+                        onValueChange = { minutes = it.roundToInt() },
+                        valueRange = 5f..120f,
+                        steps = 22,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            onStopAfterCurrentSong(fadeOut)
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.sleep_timer_end_current_song))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { fadeOut = !fadeOut },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = fadeOut, onCheckedChange = { fadeOut = it })
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.sleep_timer_fade_out), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = {
-                stopSleepTimer()
-                val totalMs = minutes * 60 * 1000L
-                sleepTimerJob = CoroutineScope(Dispatchers.Main).launch {
-                    // TODO: implement fade out when fading is supported
-                    delay(totalMs)
-                    onPausePlayback()
+            if (state.isActive) {
+                Button(
+                    onClick = {
+                        onCancelTimer()
+                        onDismiss()
+                    },
+                ) {
+                    Text(stringResource(R.string.sleep_timer_cancel))
                 }
-                onDismiss()
-            }) { Text("Start") }
+            } else {
+                Button(
+                    onClick = {
+                        onStart(minutes * 60 * 1000L, fadeOut)
+                        onDismiss()
+                    },
+                ) {
+                    Text(stringResource(R.string.sleep_timer_start))
+                }
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
+}
+
+private fun formatRemainingTime(remainingMs: Long?): String {
+    if (remainingMs == null) return "--:--"
+    val totalSeconds = (remainingMs / 1000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%d:%02d".format(minutes, seconds)
+    }
 }

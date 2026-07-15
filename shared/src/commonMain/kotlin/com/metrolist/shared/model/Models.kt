@@ -26,6 +26,7 @@ data class SongItem(
     val isLocal: Boolean = false,
     val uploadEntityId: String? = null,
     val playlistSetVideoId: String? = null,
+    val podcastId: String? = null,
 ) : YTItem()
 
 @Serializable
@@ -62,6 +63,7 @@ data class PlaylistItem(
     val playEndpointParams: String? = null,
     val radioEndpointParams: String? = null,
     val isEditable: Boolean = false,
+    val description: String? = null,
 ) : YTItem()
 
 @Serializable
@@ -84,7 +86,21 @@ data class EpisodeItem(
     val description: String? = null,
     val podcastId: String? = null,
     val saved: Boolean = false,
+    val playlistSetVideoId: String? = null,
 ) : YTItem()
+
+fun EpisodeItem.toSongItem(podcastTitle: String? = null): SongItem =
+    SongItem(
+        id = id,
+        title = title,
+        thumbnail = thumbnail,
+        artists = listOfNotNull(author),
+        album = podcastId?.let { AlbumTiny(it, podcastTitle ?: author?.name.orEmpty()) },
+        duration = duration,
+        musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+        playlistSetVideoId = playlistSetVideoId,
+        podcastId = podcastId,
+    )
 
 @Serializable
 data class BrowseItem(
@@ -206,6 +222,22 @@ data class SearchSuggestions(
 typealias Track = SongItem
 
 // Filtering extensions for search results
+val SongItem.isVideoSong: Boolean
+    get() {
+        val type = musicVideoType?.uppercase().orEmpty()
+        return type.contains("OMV") || type.contains("UGC") || type == "MUSIC_VIDEO_TYPE_VIDEO"
+    }
+
+val YTItem.isPodcast: Boolean
+    get() =
+        when (this) {
+            is PodcastItem, is EpisodeItem -> true
+            is SongItem ->
+                !podcastId.isNullOrBlank() ||
+                    musicVideoType.equals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", ignoreCase = true)
+            else -> false
+        }
+
 fun List<YTItem>.filterExplicit(hideExplicit: Boolean): List<YTItem> =
     if (!hideExplicit) {
         this
@@ -213,7 +245,6 @@ fun List<YTItem>.filterExplicit(hideExplicit: Boolean): List<YTItem> =
         this.filter {
             when (it) {
                 is SongItem -> !it.isExplicit
-                is AlbumItem -> !it.isExplicit
                 else -> true
             }
         }
@@ -223,13 +254,11 @@ fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> =
     if (!hideVideoSongs) {
         this
     } else {
-        this.filter {
-            when (it) {
-                is SongItem -> it.endpointParams?.contains("videoId") != true
-                else -> true
-            }
-        }
+        this.filter { it !is SongItem || !it.isVideoSong }
     }
+
+fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> =
+    if (hidePodcasts) filterNot { it.isPodcast } else this
 
 fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
     if (!hideYoutubeShorts) {

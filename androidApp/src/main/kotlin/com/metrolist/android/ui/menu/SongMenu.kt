@@ -53,17 +53,15 @@ fun SongMenu(
     song: SongItem,
     isLiked: Boolean,
     onDismiss: () -> Unit,
-    onStartRadio: () -> Unit = {},
-    onPlayNext: () -> Unit = {},
-    onAddToQueue: () -> Unit = {},
-    onAddToPlaylist: () -> Unit = {},
-    onLike: () -> Unit = {},
-    onShare: () -> Unit = {},
+    onStartRadio: (() -> Unit)? = null,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
+    onLike: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
-    onGoToAlbum: () -> Unit = {},
-    onGoToArtist: () -> Unit = {},
-    onPinToSpeedDial: () -> Unit = {},
-    isPinned: Boolean = false,
+    onGoToAlbum: (() -> Unit)? = null,
+    onGoToArtist: (() -> Unit)? = null,
 ) {
     val artistName = song.artists.joinToString(", ") { it.name }
     val context = LocalContext.current
@@ -91,30 +89,36 @@ fun SongMenu(
             }
 
             // Primary Action Grid
-            item {
+            if (onStartRadio != null || onAddToPlaylist != null || onShare != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SongMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.Outlined.Sensors,
-                        title = "Start radio",
-                        onClick = { onStartRadio(); onDismiss() },
-                    )
-                    SongMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                        title = "Add to playlist",
-                        onClick = { onAddToPlaylist(); onDismiss() },
-                    )
-                    SongMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.Outlined.Share,
-                        title = "Share",
-                        onClick = { onShare(); onDismiss() },
-                    )
+                    onStartRadio?.let {
+                        SongMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.Outlined.Sensors,
+                            title = "Start radio",
+                            onClick = { it(); onDismiss() },
+                        )
+                    }
+                    onAddToPlaylist?.let {
+                        SongMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                            title = "Add to playlist",
+                            onClick = { it(); onDismiss() },
+                        )
+                    }
+                    onShare?.let {
+                        SongMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.Outlined.Share,
+                            title = "Share",
+                            onClick = { it(); onDismiss() },
+                        )
+                    }
                 }
             }
 
@@ -123,18 +127,18 @@ fun SongMenu(
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items = listOfNotNull(
-                        Material3CardItem(
+                        onPlayNext?.let { action -> Material3CardItem(
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             title = { Text("Play next") },
                             description = { Text("Play this song next") },
-                            onClick = { onPlayNext(); onDismiss() },
-                        ),
-                        Material3CardItem(
+                            onClick = { action(); onDismiss() },
+                        ) },
+                        onAddToQueue?.let { action -> Material3CardItem(
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             title = { Text("Add to queue") },
                             description = { Text("Add to end of queue") },
-                            onClick = { onAddToQueue(); onDismiss() },
-                        ),
+                            onClick = { action(); onDismiss() },
+                        ) },
                         Material3CardItem(
                             icon = MetrolistIcons.Outlined.Download,
                             title = { Text("Download") },
@@ -148,7 +152,7 @@ fun SongMenu(
                                             val ok = downloadManager.download(song)
                                             Toast.makeText(
                                                 context,
-                                                if (ok) "Downloaded ${song.title}" else "Download failed",
+                                                if (ok) "Queued ${song.title}" else "Could not queue download",
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                         }
@@ -166,20 +170,20 @@ fun SongMenu(
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items = listOfNotNull(
-                        Material3CardItem(
+                        onGoToArtist?.let { action -> Material3CardItem(
                             icon = MetrolistIcons.Outlined.Person,
                             title = { Text("View artist") },
                             description = artistName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
-                            onClick = { onGoToArtist(); onDismiss() },
-                        ),
-                        song.album?.name?.takeIf { it.isNotBlank() }?.let {
+                            onClick = { action(); onDismiss() },
+                        ) },
+                        onGoToAlbum?.let { action -> song.album?.name?.takeIf { it.isNotBlank() }?.let {
                             Material3CardItem(
                                 icon = MetrolistIcons.Outlined.Album,
                                 title = { Text("View album") },
                                 description = { Text(it) },
-                                onClick = { onGoToAlbum(); onDismiss() },
+                                onClick = { action(); onDismiss() },
                             )
-                        },
+                        } },
                     ),
                 )
             }
@@ -193,7 +197,7 @@ private fun SongMenuHeader(
     artistName: String,
     thumbnailUrl: String?,
     isLiked: Boolean,
-    onLike: () -> Unit,
+    onLike: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -228,12 +232,14 @@ private fun SongMenuHeader(
             )
         }
 
-        IconButton(onClick = onLike) {
-            Icon(
-                imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = "Like",
-                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        onLike?.let { action ->
+            IconButton(onClick = action) {
+                Icon(
+                    imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    contentDescription = "Like",
+                    tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

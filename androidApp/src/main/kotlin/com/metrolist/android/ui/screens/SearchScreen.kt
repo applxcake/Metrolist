@@ -9,6 +9,9 @@ package com.metrolist.android.ui.screens
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -127,6 +130,7 @@ import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchMode
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -136,13 +140,17 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
+import com.metrolist.shared.ui.theme.ComponentShapes
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import org.koin.androidx.compose.koinViewModel
 
@@ -512,7 +520,7 @@ fun SearchScreen(
                             navigator.navigate(Screen.Podcast(podcast.id))
                         },
                         onEpisodeClick = { episode ->
-                            playSong(episode.toSearchSongItem(), playerConnection, scope)
+                            playSong(episode.toSongItem(), playerConnection, scope)
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -550,9 +558,24 @@ fun SearchScreen(
             onDismiss = { showAlbumMenu = null },
             onPlayAlbum = {
                 showAlbumMenu = null
-                navigator.navigate(Screen.Album(album.id))
+                scope.launch {
+                    GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs?.takeIf { it.isNotEmpty() }?.let {
+                        playerConnection?.playQueue(it, 0, album.title)
+                    }
+                }
             },
-            onAddToQueue = { showAlbumMenu = null },
+            onAddToQueue = {
+                showAlbumMenu = null
+                scope.launch {
+                    GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs.orEmpty().forEach {
+                        playerConnection?.addToQueue(it)
+                    }
+                }
+            },
+            onShare = {
+                showAlbumMenu = null
+                context.copyTextToClipboard("Album Link", "https://music.youtube.com/browse/${album.id}")
+            },
         )
     }
 
@@ -562,11 +585,23 @@ fun SearchScreen(
             onDismiss = { showArtistMenu = null },
             onPlayArtistRadio = {
                 showArtistMenu = null
-                navigator.navigate(Screen.Artist(artist.id))
+                scope.launch {
+                    GlobalYouTubeRepository.instance.startArtistRadio(artist.id).takeIf { it.isNotEmpty() }?.let {
+                        playerConnection?.playQueue(it, 0, artist.title)
+                    }
+                }
             },
             onShuffleArtist = {
                 showArtistMenu = null
-                navigator.navigate(Screen.Artist(artist.id))
+                scope.launch {
+                    GlobalYouTubeRepository.instance.startArtistRadio(artist.id).shuffled().takeIf { it.isNotEmpty() }?.let {
+                        playerConnection?.playQueue(it, 0, artist.title)
+                    }
+                }
+            },
+            onShare = {
+                showArtistMenu = null
+                context.copyTextToClipboard("Artist Link", "https://music.youtube.com/channel/${artist.id}")
             },
         )
     }
@@ -577,11 +612,21 @@ fun SearchScreen(
             onDismiss = { showPlaylistMenu = null },
             onPlayPlaylist = {
                 showPlaylistMenu = null
-                navigator.navigate(Screen.Playlist(playlist.id))
+                scope.launch {
+                    GlobalYouTubeRepository.instance.getPlaylist(playlist.id).playlistSongs()
+                        .takeIf { it.isNotEmpty() }?.let { playerConnection?.playQueue(it, 0, playlist.title) }
+                }
             },
             onShufflePlaylist = {
                 showPlaylistMenu = null
-                navigator.navigate(Screen.Playlist(playlist.id))
+                scope.launch {
+                    GlobalYouTubeRepository.instance.getPlaylist(playlist.id).playlistSongs()
+                        .shuffled().takeIf { it.isNotEmpty() }?.let { playerConnection?.playQueue(it, 0, playlist.title) }
+                }
+            },
+            onShare = {
+                showPlaylistMenu = null
+                context.copyTextToClipboard("Playlist Link", "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}")
             },
         )
     }
@@ -1260,19 +1305,25 @@ private fun SearchRecommendationRow(
 
 private fun searchListItemShape(index: Int, itemCount: Int): RoundedCornerShape =
     when {
-        itemCount == 1 -> RoundedCornerShape(24.dp)
-        index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-        index == itemCount - 1 -> RoundedCornerShape(
-            topStart = 6.dp,
-            topEnd = 6.dp,
-            bottomStart = 24.dp,
-            bottomEnd = 24.dp,
+        itemCount == 1 -> RoundedCornerShape(ComponentShapes.SearchExteriorCornerRadius)
+        index == 0 -> RoundedCornerShape(
+            topStart = ComponentShapes.SearchExteriorCornerRadius,
+            topEnd = ComponentShapes.SearchExteriorCornerRadius,
+            bottomStart = ComponentShapes.SearchItemCornerRadius,
+            bottomEnd = ComponentShapes.SearchItemCornerRadius,
         )
-        else -> RoundedCornerShape(6.dp)
+        index == itemCount - 1 -> RoundedCornerShape(
+            topStart = ComponentShapes.SearchItemCornerRadius,
+            topEnd = ComponentShapes.SearchItemCornerRadius,
+            bottomStart = ComponentShapes.SearchExteriorCornerRadius,
+            bottomEnd = ComponentShapes.SearchExteriorCornerRadius,
+        )
+        else -> RoundedCornerShape(ComponentShapes.SearchItemCornerRadius)
     }
 
 @Composable
 private fun SearchFilterChips(
+    searchMode: SearchMode,
     selectedFilter: SearchFilter?,
     onFilterSelected: (SearchFilter?) -> Unit,
     modifier: Modifier = Modifier,
@@ -1306,7 +1357,10 @@ private fun SearchFilterChips(
             }
         }
 
-        items(searchFilterOptions) { filter ->
+        val filters =
+            (if (searchMode == SearchMode.LOCAL) localSearchFilterOptions else searchFilterOptions)
+                .filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs }
+        items(filters) { filter ->
             val isSelected = selectedFilter == filter
             Surface(
                 shape = RoundedCornerShape(100.dp),
@@ -1378,6 +1432,7 @@ private fun SearchResultsList(
 
         item(key = "search_filter_chips") {
             SearchFilterChips(
+                searchMode = searchMode,
                 selectedFilter = selectedFilter,
                 onFilterSelected = onFilterSelected,
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -1726,17 +1781,6 @@ private fun quickSearchItemSubtitle(item: YTItem): String {
     return listOfNotNull(type, searchItemSubtitle(item).takeIf { it.isNotBlank() }).joinToString(" · ")
 }
 
-private fun EpisodeItem.toSearchSongItem(): SongItem =
-    SongItem(
-        id = id,
-        title = title,
-        thumbnail = thumbnail,
-        artists = listOfNotNull(author),
-        album = podcastId?.let { AlbumTiny(it, author?.name ?: "Podcast") },
-        duration = duration,
-        musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
-    )
-
 private fun formatDuration(durationSec: Long): String {
     val minutes = durationSec / 60
     val seconds = durationSec % 60
@@ -1820,6 +1864,7 @@ private fun AlbumContextMenu(
     onDismiss: () -> Unit,
     onPlayAlbum: () -> Unit,
     onAddToQueue: () -> Unit,
+    onShare: () -> Unit,
 ) {
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1834,6 +1879,7 @@ private fun AlbumContextMenu(
 
             MenuAction("Play album", MetrolistIcons.Filled.PlayArrow, onPlayAlbum)
             MenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1847,6 +1893,7 @@ private fun ArtistContextMenu(
     onDismiss: () -> Unit,
     onPlayArtistRadio: () -> Unit,
     onShuffleArtist: () -> Unit,
+    onShare: () -> Unit,
 ) {
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1861,6 +1908,7 @@ private fun ArtistContextMenu(
 
             MenuAction("Play artist radio", MetrolistIcons.Filled.Radio, onPlayArtistRadio)
             MenuAction("Shuffle artist", MetrolistIcons.Filled.Shuffle, onShuffleArtist)
+            MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1874,6 +1922,7 @@ private fun PlaylistContextMenu(
     onDismiss: () -> Unit,
     onPlayPlaylist: () -> Unit,
     onShufflePlaylist: () -> Unit,
+    onShare: () -> Unit,
 ) {
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1888,6 +1937,7 @@ private fun PlaylistContextMenu(
 
             MenuAction("Play playlist", MetrolistIcons.Filled.PlayArrow, onPlayPlaylist)
             MenuAction("Shuffle playlist", MetrolistIcons.Filled.Shuffle, onShufflePlaylist)
+            MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1907,6 +1957,11 @@ private fun MenuAction(
     )
 }
 
+private fun Context.copyTextToClipboard(label: String, text: String) {
+    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
 private val searchFilterOptions =
     listOf(
         SearchFilter.SONG,
@@ -1915,5 +1970,13 @@ private val searchFilterOptions =
         SearchFilter.FEATURED_PLAYLIST,
         SearchFilter.VIDEO,
         SearchFilter.PODCAST,
+        SearchFilter.EPISODE,
         SearchFilter.PROFILE,
+    )
+
+private val localSearchFilterOptions =
+    listOf(
+        SearchFilter.SONG,
+        SearchFilter.ALBUM,
+        SearchFilter.ARTIST,
     )

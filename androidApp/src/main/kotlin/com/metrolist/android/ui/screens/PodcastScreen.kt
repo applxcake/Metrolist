@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,18 +42,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
-import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -59,7 +67,11 @@ fun PodcastScreen(
     onNavigateBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
+    val database: MusicDatabase = koinInject()
+    val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadPermission = rememberDownloadPermissionGate()
     var page by remember(podcastId) { mutableStateOf<PodcastPage?>(null) }
     var isLoading by remember(podcastId) { mutableStateOf(true) }
     var error by remember(podcastId) { mutableStateOf<String?>(null) }
@@ -76,7 +88,11 @@ fun PodcastScreen(
 
     LaunchedEffect(podcastId) { load() }
 
-    SettingsSubScreen(title = page?.podcast?.title ?: "Podcast", onNavigateBack = onNavigateBack) {
+    SettingsSubScreen(
+        title = page?.podcast?.title ?: "Podcast",
+        onNavigateBack = onNavigateBack,
+        contentScrollable = false,
+    ) {
         when {
             isLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { LoadingIndicator() }
             error != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -94,7 +110,7 @@ fun PodcastScreen(
                                 scope.launch {
                                     val newValue = !currentPage.saved
                                     if (GlobalYouTubeRepository.instance.setPodcastSaved(podcastId, newValue)) {
-                                        page = currentPage.copy(saved = newValue)
+                                        page = page?.copy(saved = newValue)
                                     }
                                 }
                             },
@@ -108,7 +124,33 @@ fun PodcastScreen(
                         EpisodeRow(
                             episode = episode,
                             onClick = { playerConnection?.playSong(episode.toSongItem(currentPage.podcast.title), "") },
-                            onSave = { scope.launch { GlobalYouTubeRepository.instance.saveEpisode(episode.id) } },
+                            onToggleSaved = {
+                                scope.launch {
+                                PodcastLibrary.setEpisodeSaved(database, episode, !episode.saved).onSuccess { updated ->
+                                    page = page?.let { latest ->
+                                        latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
+                                    }
+                                }
+                                }
+                            },
+                            onPlayNext = { playerConnection?.addToQueue(episode.toSongItem(currentPage.podcast.title), playNext = true) },
+                            onAddToQueue = { playerConnection?.addToQueue(episode.toSongItem(currentPage.podcast.title)) },
+                            onDownload = {
+                                requireDownloadPermission {
+                                    scope.launch { downloadManager.download(episode.toSongItem(currentPage.podcast.title)) }
+                                }
+                            },
+                            onShare = {
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${episode.id}")
+                                        },
+                                        null,
+                                    ),
+                                )
+                            },
                         )
                     }
                 }
@@ -142,7 +184,16 @@ private fun PodcastHeader(page: PodcastPage, onToggleSaved: () -> Unit, onPlay: 
 }
 
 @Composable
-private fun EpisodeRow(episode: EpisodeItem, onClick: () -> Unit, onSave: () -> Unit) {
+private fun EpisodeRow(
+    episode: EpisodeItem,
+    onClick: () -> Unit,
+    onToggleSaved: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onDownload: () -> Unit,
+    onShare: () -> Unit,
+) {
+    var showMenu by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).tvFocusHighlight(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -161,21 +212,25 @@ private fun EpisodeRow(episode: EpisodeItem, onClick: () -> Unit, onSave: () -> 
                 if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 episode.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
-            IconButton(onClick = onSave, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50))) { Icon(MetrolistIcons.Outlined.LibraryAdd, contentDescription = "Save episode") }
+            androidx.compose.foundation.layout.Box {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50))) {
+                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "Episode actions")
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (episode.saved) "Remove from saved episodes" else "Save episode") },
+                        leadingIcon = { Icon(MetrolistIcons.Outlined.LibraryAdd, null) },
+                        onClick = { showMenu = false; onToggleSaved() },
+                    )
+                    DropdownMenuItem(text = { Text("Play next") }, onClick = { showMenu = false; onPlayNext() })
+                    DropdownMenuItem(text = { Text("Add to queue") }, onClick = { showMenu = false; onAddToQueue() })
+                    DropdownMenuItem(text = { Text("Download") }, onClick = { showMenu = false; onDownload() })
+                    DropdownMenuItem(text = { Text("Share") }, onClick = { showMenu = false; onShare() })
+                }
+            }
         }
     }
 }
-
-private fun EpisodeItem.toSongItem(podcastTitle: String): SongItem =
-    SongItem(
-        id = id,
-        title = title,
-        thumbnail = thumbnail,
-        artists = listOfNotNull(author),
-        album = AlbumTiny(podcastId, podcastTitle),
-        duration = duration,
-        musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
-    )
 
 private fun formatDuration(seconds: Long): String {
     val hours = seconds / 3600

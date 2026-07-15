@@ -59,8 +59,8 @@ fun LyricsMenu(
     artistName: String,
     manualAiTranslationEnabled: Boolean = false,
     onDismiss: () -> Unit,
-    onNavigateToLyricsSettings: () -> Unit = {},
-    onRefetchLyrics: () -> Unit = {},
+    onNavigateToLyricsSettings: (() -> Unit)? = null,
+    onRefetchLyrics: (() -> Unit)? = null,
     onManualAiTranslationChange: (Boolean) -> Unit = {},
     onEditLyrics: ((String) -> Unit)? = null,
 ) {
@@ -75,10 +75,7 @@ fun LyricsMenu(
 
     // Toggle states
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
-    var showIntervalIndicator by remember { mutableStateOf(true) }
-    var isRomanizationChecked by remember { mutableStateOf(true) }
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
-    var lyricsOffset by rememberSaveable { mutableStateOf(0) }
 
     // --- Edit Lyrics Dialog ---
     if (showEditDialog) {
@@ -167,8 +164,8 @@ fun LyricsMenu(
             // Action row: Edit, Refetch, Search, Copy
             item {
                 NewActionGrid(
-                    actions = listOf(
-                        NewAction(
+                    actions = listOfNotNull(
+                        onEditLyrics?.let { NewAction(
                             icon = {
                                 Icon(
                                     imageVector = MetrolistIcons.Outlined.Edit,
@@ -182,8 +179,8 @@ fun LyricsMenu(
                                 editText = TextFieldValue(rawLyrics.orEmpty())
                                 showEditDialog = true
                             },
-                        ),
-                        NewAction(
+                        ) },
+                        onRefetchLyrics?.let { refetch -> NewAction(
                             icon = {
                                 Icon(
                                     imageVector = MetrolistIcons.Outlined.Cached,
@@ -194,10 +191,10 @@ fun LyricsMenu(
                             },
                             text = "Refetch",
                             onClick = {
-                                onRefetchLyrics()
+                                refetch()
                                 onDismiss()
                             },
-                        ),
+                        ) },
                         NewAction(
                             icon = {
                                 Icon(
@@ -243,7 +240,7 @@ fun LyricsMenu(
             // Settings toggles
             item {
                 Material3MenuGroup(
-                    items = listOf(
+                    items = listOfNotNull(
                         Material3MenuItemData(
                             title = { Text("Respect agent positioning") },
                             description = { Text("Follow agent positioning hints in lyrics") },
@@ -264,44 +261,6 @@ fun LyricsMenu(
                                         respectAgentPositioning = it
                                         Settings.shared.respectAgentPositioning = it
                                     },
-                                )
-                            },
-                        ),
-                        Material3MenuItemData(
-                            title = { Text("Show interval indicator") },
-                            description = { Text("Display gaps between lyric sections") },
-                            icon = {
-                                Icon(
-                                    imageVector = MetrolistIcons.Outlined.Edit,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showIntervalIndicator = !showIntervalIndicator
-                            },
-                            trailingContent = {
-                                ExpressiveSwitch(
-                                    checked = showIntervalIndicator,
-                                    onCheckedChange = { showIntervalIndicator = it },
-                                )
-                            },
-                        ),
-                        Material3MenuItemData(
-                            title = { Text("Lyrics offset") },
-                            icon = {
-                                Icon(
-                                    imageVector = MetrolistIcons.Outlined.FastForward,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                onDismiss()
-                            },
-                            trailingContent = {
-                                Text(
-                                    text = "${if (lyricsOffset >= 0) "+" else ""}${lyricsOffset}ms",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                         ),
@@ -339,24 +298,20 @@ fun LyricsMenu(
                                 )
                             },
                         ),
-                        Material3MenuItemData(
-                            title = { Text("Romanize current track") },
+                        onNavigateToLyricsSettings?.let { navigate -> Material3MenuItemData(
+                            title = { Text("Lyrics settings") },
+                            description = { Text("Providers, translation, and romanization") },
                             icon = {
                                 Icon(
-                                    imageVector = MetrolistIcons.Outlined.Translate,
+                                    imageVector = MetrolistIcons.Outlined.Settings,
                                     contentDescription = null,
                                 )
                             },
                             onClick = {
-                                isRomanizationChecked = !isRomanizationChecked
+                                navigate()
+                                onDismiss()
                             },
-                            trailingContent = {
-                                ExpressiveSwitch(
-                                    checked = isRomanizationChecked,
-                                    onCheckedChange = { isRomanizationChecked = it },
-                                )
-                            },
-                        ),
+                        ) },
                     ),
                 )
             }

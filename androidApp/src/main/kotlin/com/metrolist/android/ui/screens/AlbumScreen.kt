@@ -6,6 +6,7 @@
 package com.metrolist.android.ui.screens
 
 import android.widget.Toast
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -112,6 +113,7 @@ fun AlbumScreen(
     }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
+    val isFavorite by viewModel.isFavorite.collectAsState()
 
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
@@ -129,7 +131,7 @@ fun AlbumScreen(
         requireDownloadNotifications {
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(targetSongs)
-                Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Queued $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -265,6 +267,8 @@ fun AlbumScreen(
                                     onArtistClick = onArtistClick,
                                     onPlayAll = { playQueue(songs, 0) },
                                     onShuffle = { playQueue(songs.shuffled(), 0) },
+                                    isFavorite = isFavorite,
+                                    onFavorite = { viewModel.toggleFavorite(albumInfo, songs) },
                                 )
                             }
                         }
@@ -354,6 +358,20 @@ fun AlbumScreen(
                 onPlay = { playQueue(songs, 0); showMenu = false },
                 onShuffle = { playQueue(songs.shuffled(), 0); showMenu = false },
                 onDownload = { downloadSongs(songs) },
+                onPlayNext = { songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } },
+                onAddToQueue = { songs.forEach { playerConnection?.addToQueue(it) } },
+                onShare = {
+                    context.startActivity(
+                        Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/browse/${album.id}")
+                            },
+                            null,
+                        ),
+                    )
+                },
+                onGoToArtist = album.artists.firstOrNull()?.id?.let { artistId -> { onArtistClick(artistId) } },
             )
         }
     }
@@ -369,6 +387,8 @@ private fun AlbumHeaderInfo(
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    isFavorite: Boolean,
+    onFavorite: () -> Unit,
 ) {
     var isDescriptionExpanded by remember { mutableStateOf(false) }
 
@@ -432,14 +452,12 @@ private fun AlbumHeaderInfo(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalIconButton(
-                onClick = { 
-                    // TODO: Favorite album
-                },
+                onClick = onFavorite,
                 modifier = Modifier.size(48.dp),
                 shape = CircleShape
             ) {
                 Icon(
-                    MetrolistIcons.Default.FavoriteBorder,
+                    if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
                     contentDescription = "Favorite",
                     modifier = Modifier.size(24.dp),
                 )

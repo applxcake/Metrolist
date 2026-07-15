@@ -61,6 +61,7 @@ object ArtistState {
     // Core artist selection state
     var selectedArtistId by mutableStateOf<String?>(null)
     var artistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
+    private var unfilteredArtistData: Map<String, List<YTItem>> = emptyMap()
     var artistSectionBrowseIds by mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap())
     var isArtistLoading by mutableStateOf(false)
     var artistIsSubscribed by mutableStateOf(false)
@@ -104,6 +105,7 @@ object ArtistState {
     // Artist section "See all" view
     var artistSectionTitle by mutableStateOf<String?>(null)
     var artistSectionItems by mutableStateOf<List<YTItem>>(emptyList())
+    private var unfilteredArtistSectionItems: List<YTItem> = emptyList()
     var isArtistSectionLoading by mutableStateOf(false)
 
     fun fetchArtistSection(
@@ -118,10 +120,11 @@ object ArtistState {
         artistSectionLoadJob?.cancel()
         artistSectionLoadJob = AppState.scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    BlockedContent.filterItems(GlobalYouTubeRepository.instance.getBrowseItems(browseId, params))
+                val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getBrowseItems(browseId, params) }
+                if (requestKey == Triple(artistSectionTitle, browseId, params)) {
+                    unfilteredArtistSectionItems = result
+                    artistSectionItems = BlockedContent.filterItems(unfilteredArtistSectionItems)
                 }
-                if (requestKey == Triple(artistSectionTitle, browseId, params)) artistSectionItems = result
             } finally {
                 if (requestKey == Triple(artistSectionTitle, browseId, params)) isArtistSectionLoading = false
             }
@@ -132,17 +135,22 @@ object ArtistState {
         artistSectionLoadJob?.cancel()
         artistSectionLoadJob = null
         artistSectionTitle = null
+        unfilteredArtistSectionItems = emptyList()
         artistSectionItems = emptyList()
         isArtistSectionLoading = false
     }
 
     private fun applyBlockedContentFilter() {
-        artistData = BlockedContent.filterItemSections(artistData)
-        artistSectionItems = BlockedContent.filterItems(artistSectionItems)
+        artistData = BlockedContent.filterItemSections(unfilteredArtistData)
+        artistSectionItems = BlockedContent.filterItems(unfilteredArtistSectionItems)
     }
 
-    fun fetchArtistData(id: String) {
-        NavigationState.navigateTo(artistId = id)
+    fun fetchArtistData(
+        id: String,
+        addToHistory: Boolean = true,
+    ) {
+        PodcastState.clear()
+        if (addToHistory) NavigationState.navigateTo(artistId = id)
         PlayerState.isExpanded = false
         selectedArtistId = id
         PlaylistAlbumState.selectedPlaylistId = null
@@ -160,7 +168,8 @@ object ArtistState {
             try {
                 val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getArtist(id) }
                 if (selectedArtistId != id) return@launch
-                artistData = BlockedContent.filterItemSections(result.sections)
+                unfilteredArtistData = result.sections
+                artistData = BlockedContent.filterItemSections(unfilteredArtistData)
                 artistSectionBrowseIds = result.sectionBrowseIds
                 val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
                 artistIsSubscribed = header?.isSubscribed ?: false

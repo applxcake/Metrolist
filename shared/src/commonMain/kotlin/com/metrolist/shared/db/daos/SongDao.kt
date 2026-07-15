@@ -1237,10 +1237,16 @@ interface SongDao {
     suspend fun upsert(artist: ArtistEntity)
 
     @Upsert
+    suspend fun upsert(album: AlbumEntity)
+
+    @Upsert
     suspend fun upsert(map: SongArtistMap)
 
     @Upsert
     suspend fun upsert(map: SongAlbumMap)
+
+    @Upsert
+    suspend fun upsert(map: AlbumArtistMap)
 
     @Delete
     suspend fun delete(song: SongEntity)

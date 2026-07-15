@@ -10,7 +10,6 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,17 +35,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +53,13 @@ import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PlayerMenuActionGroup
+import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.theme.ComponentShapes
 
 @Composable
 fun LyricsActionsMenuCard(
@@ -88,6 +91,7 @@ fun LyricsActionsMenuCard(
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     LyricsState.currentLyrics = editText.ifBlank { null }
+                    LyricsState.currentLyricsEntries = emptyList()
                     showEditDialog = false
                 }) { androidx.compose.material3.Text("Save") }
             },
@@ -148,7 +152,7 @@ fun LyricsActionsMenuCard(
     ) {
         Surface(
             modifier = modifier.width(320.dp).heightIn(max = 500.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = ComponentShapes.MenuExteriorShape,
             color = colorScheme.surfaceContainerLow,
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
@@ -345,13 +349,14 @@ fun PlayerMenuPanel(
     song: com.metrolist.shared.model.SongItem? = null,
     onDismiss: () -> Unit,
     onShowAddToPlaylistDialog: () -> Unit,
-    onShowDetailsDialog: () -> Unit,
-    onShowSleepTimerDialog: () -> Unit,
+    onShowDetailsDialog: (() -> Unit)?,
+    onShowSleepTimerDialog: (() -> Unit)?,
 ) {
     val currentTrack = song ?: PlayerState.currentTrack
-    val scope = rememberCoroutineScope()
-    var radioClicked by remember { mutableStateOf(false) }
-    var copyLinkClicked by remember { mutableStateOf(false) }
+    val listenTogetherManager = ListenTogetherState.listenTogetherManager
+    val isInListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
+    val isListenTogetherHost by listenTogetherManager.isHost.collectAsState()
+    val isListenTogetherGuest = isInListenTogetherRoom && !isListenTogetherHost
 
     Popup(
         alignment = Alignment.BottomEnd,
@@ -364,7 +369,7 @@ fun PlayerMenuPanel(
                 Modifier
                     .width(320.dp)
                     .heightIn(max = 800.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = ComponentShapes.MenuExteriorShape,
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
         ) {
@@ -374,85 +379,57 @@ fun PlayerMenuPanel(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AndroidStyleActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = if (radioClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Radio,
-                        text = if (radioClicked) "Started" else "Start Radio",
-                        backgroundColor = if (radioClicked) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-                        contentColor = if (radioClicked) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                    ) {
-                        currentTrack?.let { PlayerState.startRadio(it) }
-                        radioClicked = true
-                        scope.launch {
-                            delay(1500)
-                            onDismiss()
-                        }
-                    }
-
-                    AndroidStyleActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                        text = "Add to playlist",
-                        backgroundColor = colorScheme.primaryContainer,
-                        contentColor = colorScheme.onPrimaryContainer,
-                    ) {
-                        onShowAddToPlaylistDialog()
-                        onDismiss()
-                    }
-
-                    AndroidStyleActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = if (copyLinkClicked) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Link,
-                        text = if (copyLinkClicked) "Copied!" else "Copy Link",
-                        backgroundColor = if (copyLinkClicked) colorScheme.primaryContainer else colorScheme.secondaryContainer,
-                        contentColor = if (copyLinkClicked) colorScheme.onPrimaryContainer else colorScheme.onSecondaryContainer,
-                    ) {
+                PlayerMenuPrimaryActions(
+                    actions = listOfNotNull(
+                        currentTrack?.takeUnless { isListenTogetherGuest }?.let { track ->
+                            PlayerMenuAction(MetrolistIcons.Outlined.Sensors, "Start radio") {
+                                PlayerState.startRadio(track)
+                                onDismiss()
+                            }
+                        },
+                        currentTrack?.let {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                                onShowAddToPlaylistDialog()
+                                onDismiss()
+                            }
+                        },
                         currentTrack?.let { track ->
-                            AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                        }
-                        copyLinkClicked = true
-                        scope.launch {
-                            delay(1500)
-                            onDismiss()
-                        }
-                    }
-                }
+                            PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                onDismiss()
+                            }
+                        },
+                    ),
+                )
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = ComponentShapes.MenuGroupShape,
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         currentTrack?.let { track ->
 
-                            if (track.artists.isNotEmpty()) {
+                            track.artists.firstOrNull { it.id != null }?.let { artist ->
                                 MenuActionRow(
                                     icon = MetrolistIcons.Outlined.Person,
                                     title = "View Artist",
                                     subtitle = track.artists.joinToString { it.name },
                                     colorScheme = colorScheme,
                                 ) {
-                                    val artistId = track.artists.firstOrNull()?.id
-                                    if (artistId != null) {
-                                        ArtistState.fetchArtistData(artistId)
-                                    }
+                                    ArtistState.fetchArtistData(requireNotNull(artist.id))
                                     onDismiss()
                                 }
                             }
 
-                            track.album?.let { album ->
+                            track.album?.takeIf { it.id != null }?.let { album ->
                                 MenuActionRow(
                                     icon = MetrolistIcons.Outlined.Album,
                                     title = "View Album",
                                     subtitle = album.name,
                                     colorScheme = colorScheme,
                                 ) {
-                                    PlaylistAlbumState.fetchAlbumData(album.id ?: "")
+                                    PlaylistAlbumState.fetchAlbumData(requireNotNull(album.id))
                                     onDismiss()
                                 }
                             }
@@ -486,37 +463,51 @@ fun PlayerMenuPanel(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = ComponentShapes.MenuGroupShape,
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        MenuActionRow(
-                            icon = MetrolistIcons.Outlined.Info,
-                            title = "Details",
-                            subtitle = "View the song's information",
-                            colorScheme = colorScheme,
-                        ) {
-                            onShowDetailsDialog()
+                        if (currentTrack != null) {
+                            MenuActionRow(
+                                icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                title = "Add to playlist",
+                                colorScheme = colorScheme,
+                            ) {
+                                onShowAddToPlaylistDialog()
+                                onDismiss()
+                            }
+                        }
+
+                        if (onShowDetailsDialog != null) {
+                            MenuActionRow(
+                                icon = MetrolistIcons.Outlined.Info,
+                                title = "Details",
+                                subtitle = "View the song's information",
+                                colorScheme = colorScheme,
+                                onClick = onShowDetailsDialog,
+                            )
                         }
 
                         val sleepActive = PlayerState.sleepTimerEnabled
-                        MenuActionRow(
-                            icon = MetrolistIcons.Outlined.Bedtime,
-                            title =
+                        if (sleepActive || onShowSleepTimerDialog != null) {
+                            MenuActionRow(
+                                icon = MetrolistIcons.Outlined.Bedtime,
+                                title =
+                                    if (sleepActive) {
+                                        when {
+                                            PlayerState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
+                                            else -> "Sleep: ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
+                                        }
+                                    } else {
+                                        "Sleep Timer"
+                                    },
+                                subtitle = if (sleepActive) "Tap to modify or cancel" else "Stop music after a set time",
+                                colorScheme = colorScheme,
+                            ) {
                                 if (sleepActive) {
-                                    when {
-                                        PlayerState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
-                                        else -> "Sleep: ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
-                                    }
+                                    PlayerState.clearSleepTimer()
                                 } else {
-                                    "Sleep Timer"
-                                },
-                            subtitle = if (sleepActive) "Tap to modify or cancel" else "Stop music after a set time",
-                            colorScheme = colorScheme,
-                        ) {
-                            if (sleepActive) {
-                                PlayerState.clearSleepTimer()
-                            } else {
-                                onShowSleepTimerDialog()
+                                    onShowSleepTimerDialog?.invoke()
+                                }
                             }
                         }
 
@@ -569,57 +560,36 @@ fun PlayerMenuPanel(
                         }
                     }
                 }
-            }
-        }
-    }
-}
 
-@Composable
-private fun AndroidStyleActionButton(
-    icon: ImageVector,
-    text: String,
-    backgroundColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(),
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Box(modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(28.dp),
+                if (isListenTogetherGuest && currentTrack != null) {
+                    PlayerMenuActionGroup(
+                        actions = listOf(
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
+                                listenTogetherManager.suggestTrack(
+                                    TrackInfo(
+                                        id = currentTrack.id,
+                                        title = currentTrack.title,
+                                        artist = currentTrack.artists.joinToString(", ") { it.name },
+                                        album = currentTrack.album?.name,
+                                        duration = currentTrack.duration?.times(1000) ?: 0L,
+                                        thumbnail = currentTrack.thumbnail,
+                                    ),
+                                )
+                                onDismiss()
+                            },
+                        ),
+                    )
+                }
+
+                PlayerMenuActionGroup(
+                    actions = listOf(
+                        PlayerMenuAction(MetrolistIcons.Outlined.Group, "Listen together") {
+                            UiState.pageKey = "together"
+                            onDismiss()
+                        },
+                    ),
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = text,
-                style =
-                    if (text.length > 12) {
-                        MaterialTheme.typography.labelSmall
-                    } else {
-                        MaterialTheme.typography.labelMedium
-                    },
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.Medium,
-            )
         }
     }
 }
@@ -634,52 +604,10 @@ private fun MenuActionRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val contentAlpha = if (enabled) 1f else 0.6f
-    val contentColor by animateColorAsState(
-        targetValue = colorScheme.onSurface.copy(alpha = contentAlpha),
-        label = "contentColor",
+    PlayerMenuActionGroup(
+        actions = listOf(PlayerMenuAction(icon, title, subtitle, enabled, onClick)),
+        modifier = modifier,
     )
-    val subtitleColor by animateColorAsState(
-        targetValue = colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-        label = "subtitleColor",
-    )
-
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = enabled) { onClick() }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) colorScheme.primary else colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.size(24.dp),
-        )
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = subtitleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
 }
 
 private fun formatSleepTime(ms: Long): String {

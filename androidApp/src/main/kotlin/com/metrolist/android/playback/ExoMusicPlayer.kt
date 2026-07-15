@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -25,6 +26,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -38,6 +40,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.pow
+import kotlin.math.abs
 import java.util.concurrent.ConcurrentHashMap
 
 @UnstableApi
@@ -54,6 +57,7 @@ class ExoMusicPlayer {
         val responseCode: Int,
         val urlHost: String?,
         val rangeHeader: String?,
+        val playbackGeneration: Long,
     )
 
     private var exoPlayer: ExoPlayer? = null
@@ -88,6 +92,14 @@ class ExoMusicPlayer {
     private var lastResolvedRangeHeader: String? = null
     private var lastRangeRecoveryKey: String? = null
     private var queueListenerAdded = false
+    private var requestedVolume = 1f
+    private var normalizationGain = 1f
+    private var crossfadeFactor = 1f
+    private var sleepTimerGain = 1f
+    private var playbackGeneration = 0L
+    val currentPlaybackGeneration: Long get() = playbackGeneration
+    private var initialBufferRecoveryJob: Job? = null
+    private val attemptedStallRecoveries = mutableSetOf<String>()
 
     // Store song mapping for queue playback
     private val _songQueue = MutableStateFlow<List<SongItem>>(emptyList())
@@ -184,6 +196,7 @@ class ExoMusicPlayer {
                 .build()
                 .apply {
                     setHandleAudioBecomingNoisy(true)
+                    applyAudioPreferences(this)
                     addListener(
                         object : Player.Listener {
                             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -191,6 +204,7 @@ class ExoMusicPlayer {
                             }
 
                             override fun onPlaybackStateChanged(playbackState: Int) {
+                                updateInitialBufferRecovery(playbackState)
                                 when (playbackState) {
                                     Player.STATE_ENDED -> {
                                         _onEOF.tryEmit(Unit)
@@ -202,6 +216,10 @@ class ExoMusicPlayer {
 
                                     else -> {}
                                 }
+                            }
+
+                            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                                updateInitialBufferRecovery(playbackState)
                             }
 
                             override fun onPositionDiscontinuity(
@@ -257,6 +275,7 @@ class ExoMusicPlayer {
                                                     urlHost = kotlin.runCatching { resource.url.toUri().host }.getOrNull(),
                                                     rangeHeader =
                                                         cause.headerFields["content-range"]?.firstOrNull() ?: lastResolvedRangeHeader,
+                                                    playbackGeneration = playbackGeneration,
                                                 )
                                             Timber.tag(TAG).w(
                                                 "stream profile failed videoId=%s client=%s profile=%s host=%s httpCode=%d range=%s",
@@ -290,6 +309,7 @@ class ExoMusicPlayer {
                         _duration.value = player.duration.coerceAtLeast(0L)
                     }
                     _currentPosition.value = player.currentPosition.coerceAtLeast(0L)
+                    updateCrossfadeVolume(player)
                 }
                 delay(100)
             }
@@ -301,6 +321,7 @@ class ExoMusicPlayer {
         resource: PlaybackResource,
         startPositionMs: Long = 0,
     ) {
+        playbackGeneration++
         rememberPlaybackResource(resource)
         currentResource = resource
         lastResolvedRangeHeader = null
@@ -340,15 +361,7 @@ class ExoMusicPlayer {
             player.prepare()
             player.play()
 
-            if (Settings.shared.audioNormalization) {
-                resource.loudnessDb?.let { db ->
-                    val gain = 10f.pow(-db.toFloat() / 20f)
-                    // Preserve user volume setting while applying normalization.
-                    val baseVolume = player.volume.coerceIn(0f, 1f)
-                    player.volume = (baseVolume * gain).coerceIn(0f, 1f)
-                    Timber.tag(TAG).d("applied loudness normalization db=%.2f gain=%.3f", db, gain)
-                }
-            }
+            updateNormalizationGain(resource)
         }
     }
 
@@ -396,6 +409,7 @@ class ExoMusicPlayer {
     }
 
     fun stop() {
+        playbackGeneration++
         exoPlayer?.stop()
         _songQueue.value = emptyList()
         _effectiveArtworkUrl.value = null
@@ -427,7 +441,18 @@ class ExoMusicPlayer {
     }
 
     fun setVolume(level: Int) {
-        exoPlayer?.volume = level / 100f
+        requestedVolume = (level / 100f).coerceIn(0f, 1f)
+        applyEffectiveVolume()
+    }
+
+    fun setSleepTimerGain(gain: Float) {
+        sleepTimerGain = gain.coerceIn(0f, 1f)
+        applyEffectiveVolume()
+    }
+
+    fun applyAudioPreferences() {
+        exoPlayer?.let(::applyAudioPreferences)
+        updateNormalizationGain(currentResource)
     }
 
     fun setQueue(
@@ -439,6 +464,7 @@ class ExoMusicPlayer {
 
     fun release() {
         Timber.tag(TAG).d("release player")
+        initialBufferRecoveryJob?.cancel()
         scope.cancel()
         exoPlayer?.release()
         exoPlayer = null
@@ -545,9 +571,12 @@ class ExoMusicPlayer {
                 ) {
                     val index = player.currentMediaItemIndex
                     val mediaId = mediaItem?.mediaId
+                    if (_currentSong.value?.id != mediaId) playbackGeneration++
                     currentResource =
                         mediaId?.let { resourcesByVideoId[it] }
                             ?: currentResource?.takeIf { it.videoId == mediaId }
+                    crossfadeFactor = 1f
+                    updateNormalizationGain(currentResource)
                     _effectiveArtworkUrl.value = null
                     _effectiveArtworkSongId = null
                     _currentSong.value = _songQueue.value.getOrNull(index)
@@ -572,6 +601,7 @@ class ExoMusicPlayer {
     }
 
     fun clearQueue() {
+        playbackGeneration++
         exoPlayer?.clearMediaItems()
         _songQueue.value = emptyList()
         resourcesByVideoId.clear()
@@ -639,10 +669,117 @@ class ExoMusicPlayer {
     private fun syncCurrentSongFromPlayer() {
         val index = currentMediaItemIndex
         val mediaId = exoPlayer?.currentMediaItem?.mediaId
+        if (_currentSong.value?.id != mediaId) playbackGeneration++
         currentResource =
             mediaId?.let { resourcesByVideoId[it] }
                 ?: currentResource?.takeIf { it.videoId == mediaId }
         _currentSong.value = _songQueue.value.getOrNull(index)
+        crossfadeFactor = 1f
+        updateNormalizationGain(currentResource)
+    }
+
+    private fun applyAudioPreferences(player: ExoPlayer) {
+        player.setSkipSilenceEnabled(Settings.shared.skipSilence)
+        val offloadMode =
+            if (Settings.shared.audioOffload && !Settings.shared.crossfadeEnabled) {
+                TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+            } else {
+                TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+            }
+        player.trackSelectionParameters =
+            player.trackSelectionParameters
+                .buildUpon()
+                .setAudioOffloadPreferences(
+                    TrackSelectionParameters.AudioOffloadPreferences
+                        .Builder()
+                        .setAudioOffloadMode(offloadMode)
+                        .build(),
+                ).build()
+    }
+
+    private fun updateCrossfadeVolume(player: ExoPlayer) {
+        val durationMs = (Settings.shared.crossfadeDuration * 1000f).toLong().coerceAtLeast(1L)
+        val remainingMs = player.duration - player.currentPosition
+        val nextFactor =
+            if (Settings.shared.crossfadeEnabled &&
+                player.isPlaying &&
+                player.hasNextMediaItem() &&
+                player.duration > 0L &&
+                remainingMs in 0L..durationMs
+            ) {
+                remainingMs.toFloat() / durationMs
+            } else {
+                1f
+            }
+        if (abs(nextFactor - crossfadeFactor) >= 0.01f) {
+            crossfadeFactor = nextFactor.coerceIn(0f, 1f)
+            applyEffectiveVolume()
+        }
+    }
+
+    private fun updateNormalizationGain(resource: PlaybackResource?) {
+        normalizationGain =
+            if (Settings.shared.audioNormalization) {
+                resource?.loudnessDb?.let { 10f.pow(-it.toFloat() / 20f) } ?: 1f
+            } else {
+                1f
+            }
+        applyEffectiveVolume()
+    }
+
+    private fun applyEffectiveVolume() {
+        exoPlayer?.volume = (requestedVolume * normalizationGain * crossfadeFactor * sleepTimerGain).coerceIn(0f, 1f)
+    }
+
+    private fun updateInitialBufferRecovery(playbackState: Int) {
+        val player = exoPlayer ?: return
+        val resource = currentResource
+        val shouldWatch =
+            playbackState == Player.STATE_BUFFERING &&
+                player.playWhenReady &&
+                player.currentPosition < 5_000L &&
+                resource != null
+        if (!shouldWatch) {
+            initialBufferRecoveryJob?.cancel()
+            initialBufferRecoveryJob = null
+            return
+        }
+
+        val recoveryGeneration = playbackGeneration
+        val recoveryKey = "$recoveryGeneration:${resource.videoId}:${resource.profileId}"
+        if (recoveryKey in attemptedStallRecoveries || initialBufferRecoveryJob?.isActive == true) return
+        initialBufferRecoveryJob = scope.launch {
+            delay(15_000L)
+            val activePlayer = exoPlayer ?: return@launch
+            val activeResource = currentResource ?: return@launch
+            if (activePlayer.playbackState != Player.STATE_BUFFERING ||
+                !activePlayer.playWhenReady ||
+                activePlayer.currentPosition >= 5_000L ||
+                activeResource.videoId != resource.videoId ||
+                activeResource.profileId != resource.profileId ||
+                playbackGeneration != recoveryGeneration
+            ) {
+                return@launch
+            }
+            attemptedStallRecoveries += recoveryKey
+            Timber.tag(TAG).w(
+                "initial stream stalled, requesting alternate profile videoId=%s client=%s profile=%s",
+                resource.videoId,
+                resource.clientName,
+                resource.profileId,
+            )
+            onStreamExpired?.invoke(
+                StreamFailure(
+                    videoId = resource.videoId,
+                    clientName = resource.clientName,
+                    profileId = resource.profileId,
+                    responseCode = -1,
+                    urlHost = runCatching { resource.url.toUri().host }.getOrNull(),
+                    rangeHeader = lastResolvedRangeHeader,
+                    playbackGeneration = recoveryGeneration,
+                ),
+            )
+        }
     }
 
     val exoPlayerInstance: ExoPlayer?

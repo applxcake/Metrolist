@@ -37,17 +37,19 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.android.ui.component.Material3CardItem
+import com.metrolist.android.ui.component.Material3CardsGroup
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArtistMenu(
     artist: ArtistItem,
     onDismiss: () -> Unit,
-    onPlay: () -> Unit = {},
-    onShuffle: () -> Unit = {},
-    onShare: () -> Unit = {},
-    onSubscribe: () -> Unit = {},
-    isSubscribed: Boolean = false,
+    onPlay: (() -> Unit)? = null,
+    onShuffle: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
 ) {
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -57,7 +59,7 @@ fun ArtistMenu(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            item {
+            if (onPlay != null || onShuffle != null || onShare != null) item {
                 ArtistMenuHeader(
                     artistName = artist.title,
                     thumbnailUrl = artist.thumbnail,
@@ -70,25 +72,47 @@ fun ArtistMenu(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ArtistMenuActionButton(
+                    onPlay?.let { action -> ArtistMenuActionButton(
                         modifier = Modifier.weight(1f),
                         icon = MetrolistIcons.Outlined.PlayArrow,
                         title = "Play",
-                        onClick = { onPlay(); onDismiss() },
-                    )
-                    ArtistMenuActionButton(
+                        onClick = { action(); onDismiss() },
+                    ) }
+                    onShuffle?.let { action -> ArtistMenuActionButton(
                         modifier = Modifier.weight(1f),
                         icon = MetrolistIcons.Outlined.Shuffle,
                         title = "Shuffle",
-                        onClick = { onShuffle(); onDismiss() },
-                    )
-                    ArtistMenuActionButton(
+                        onClick = { action(); onDismiss() },
+                    ) }
+                    onShare?.let { action -> ArtistMenuActionButton(
                         modifier = Modifier.weight(1f),
                         icon = MetrolistIcons.Outlined.Share,
                         title = "Share",
-                        onClick = { onShare(); onDismiss() },
-                    )
+                        onClick = { action(); onDismiss() },
+                    ) }
                 }
+            }
+
+            if (onPlayNext != null || onAddToQueue != null) item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Material3CardsGroup(
+                    items = listOfNotNull(
+                        onPlayNext?.let { action ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                title = { Text("Play next") },
+                                onClick = { action(); onDismiss() },
+                            )
+                        },
+                        onAddToQueue?.let { action ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                title = { Text("Add to queue") },
+                                onClick = { action(); onDismiss() },
+                            )
+                        },
+                    ),
+                )
             }
         }
     }

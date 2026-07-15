@@ -49,7 +49,11 @@ class AudioCacheManager(
             val file = File(entry.filePath)
             if (!file.exists() || file.length() < MIN_AUDIO_BYTES) {
                 database.dao().deleteCachedAudio(songId)
-                database.dao().updateCachedInfo(songId, false)
+                if (entry.kind == KIND_DOWNLOAD) {
+                    database.dao().updateDownloadedInfo(songId, false, null)
+                } else {
+                    database.dao().updateCachedInfo(songId, false)
+                }
                 return@withContext null
             }
 
@@ -119,6 +123,32 @@ class AudioCacheManager(
             database.dao().deleteCachedAudio(songId)
             database.dao().updateDownloadedInfo(songId, false, null)
             true
+        }
+
+    suspend fun removeCache(songId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val entry = database.dao().cachedAudio(songId)?.takeIf { it.kind == KIND_CACHE } ?: return@withContext false
+            File(entry.filePath).delete()
+            database.dao().deleteCachedAudio(songId)
+            database.dao().updateCachedInfo(songId, false)
+            true
+        }
+
+    suspend fun reconcileStorage() =
+        withContext(Dispatchers.IO) {
+            listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { kind ->
+                database.dao().cachedAudioByLastAccessed(kind).forEach { entry ->
+                    val file = File(entry.filePath)
+                    if (!file.exists() || file.length() < MIN_AUDIO_BYTES) {
+                        database.dao().deleteCachedAudio(entry.songId)
+                        if (kind == KIND_DOWNLOAD) {
+                            database.dao().updateDownloadedInfo(entry.songId, false, null)
+                        } else {
+                            database.dao().updateCachedInfo(entry.songId, false)
+                        }
+                    }
+                }
+            }
         }
 
     fun cacheDirectory(): File = audioDirectory(KIND_CACHE)

@@ -15,10 +15,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.json.Json
 
 object SongLikeState {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val _newLikes = MutableSharedFlow<SongItem>(extraBufferCapacity = 16)
+    val newLikes = _newLikes.asSharedFlow()
 
     var likedSongs by mutableStateOf(loadLikedSongs())
         private set
@@ -81,6 +85,7 @@ object SongLikeState {
         likedSongs = currentList
         saveLikedSongs()
         syncLike(song.id, liked)
+        if (liked) _newLikes.tryEmit(song)
         return liked
     }
 
@@ -92,6 +97,7 @@ object SongLikeState {
             removeDislike(song.id, sync = false)
             saveLikedSongs()
             syncLike(song.id, liked = true)
+            _newLikes.tryEmit(song)
             return true
         }
         return false

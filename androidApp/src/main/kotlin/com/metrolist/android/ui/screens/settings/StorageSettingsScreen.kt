@@ -53,6 +53,7 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
@@ -79,6 +80,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val audioCacheManager: AudioCacheManager = koinInject()
+    val songDownloadManager: SongDownloadManager = koinInject()
     val animatedArtworkService: AnimatedArtworkService = koinInject()
 
     // Pre-compute strings for use in non-composable callbacks
@@ -296,6 +298,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 TextButton(
                     onClick = {
                         coroutineScope.launch(Dispatchers.IO) {
+                            songDownloadManager.cancelAll()
                             audioCacheManager.clearDownloads()
                         }
                         clearDownloadsDialog = false

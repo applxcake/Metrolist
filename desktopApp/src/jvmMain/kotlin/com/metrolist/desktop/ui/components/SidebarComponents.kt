@@ -71,6 +71,7 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.LayoutConstants
@@ -332,7 +333,10 @@ private fun StandardSidebarNavigation(
                 selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
                         !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
                         PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
-            val onClick = { onNavSelect(idx) }
+            val onClick = {
+                PodcastState.clear()
+                onNavSelect(idx)
+            }
 
             if (isSidebarExpanded) {
                 Row(

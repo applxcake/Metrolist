@@ -51,12 +51,14 @@ import org.koin.compose.koinInject
 fun PlaylistMenu(
     playlist: PlaylistItem,
     onDismiss: () -> Unit,
-    onPlay: () -> Unit = {},
-    onShuffle: () -> Unit = {},
-    onShare: () -> Unit = {},
+    onPlay: (() -> Unit)? = null,
+    onShuffle: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
-    onPlayNext: () -> Unit = {},
-    onAddToQueue: () -> Unit = {},
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -79,30 +81,36 @@ fun PlaylistMenu(
                 )
             }
 
-            item {
+            if (onPlay != null || onShuffle != null || onShare != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PlaylistMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.Outlined.PlayArrow,
-                        title = "Play",
-                        onClick = { onPlay(); onDismiss() },
-                    )
-                    PlaylistMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.Outlined.Shuffle,
-                        title = "Shuffle",
-                        onClick = { onShuffle(); onDismiss() },
-                    )
-                    PlaylistMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = MetrolistIcons.Outlined.Share,
-                        title = "Share",
-                        onClick = { onShare(); onDismiss() },
-                    )
+                    onPlay?.let { action ->
+                        PlaylistMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.Outlined.PlayArrow,
+                            title = "Play",
+                            onClick = { action(); onDismiss() },
+                        )
+                    }
+                    onShuffle?.let { action ->
+                        PlaylistMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.Outlined.Shuffle,
+                            title = "Shuffle",
+                            onClick = { action(); onDismiss() },
+                        )
+                    }
+                    onShare?.let { action ->
+                        PlaylistMenuActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = MetrolistIcons.Outlined.Share,
+                            title = "Share",
+                            onClick = { action(); onDismiss() },
+                        )
+                    }
                 }
             }
 
@@ -121,25 +129,37 @@ fun PlaylistMenu(
                                     } else {
                                         coroutineScope.launch {
                                             val completed = downloadManager.downloadPlaylist(playlist.id)
-                                            Toast.makeText(context, "Downloaded $completed songs", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Queued $completed songs", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
                                 onDismiss()
                             },
                         ),
-                        Material3CardItem(
+                        onPlayNext?.let { action -> Material3CardItem(
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             title = { Text("Play next") },
                             description = { Text("Play this playlist next") },
-                            onClick = { onPlayNext(); onDismiss() },
-                        ),
-                        Material3CardItem(
+                            onClick = { action(); onDismiss() },
+                        ) },
+                        onAddToQueue?.let { action -> Material3CardItem(
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             title = { Text("Add to queue") },
                             description = { Text("Add to end of queue") },
-                            onClick = { onAddToQueue(); onDismiss() },
-                        ),
+                            onClick = { action(); onDismiss() },
+                        ) },
+                        onRename?.let { action -> Material3CardItem(
+                            icon = MetrolistIcons.Outlined.Edit,
+                            title = { Text("Rename") },
+                            description = { Text("Change playlist name") },
+                            onClick = { action(); onDismiss() },
+                        ) },
+                        onDelete?.let { action -> Material3CardItem(
+                            icon = MetrolistIcons.Outlined.Delete,
+                            title = { Text("Delete") },
+                            description = { Text("Delete this playlist") },
+                            onClick = { action(); onDismiss() },
+                        ) },
                     ),
                 )
             }

@@ -1,5 +1,6 @@
 package com.metrolist.android.recognition
 
+import com.metrolist.shared.recognition.RecognitionResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex

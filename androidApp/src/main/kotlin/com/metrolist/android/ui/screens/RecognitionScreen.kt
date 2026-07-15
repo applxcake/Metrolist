@@ -47,8 +47,8 @@ import coil3.compose.AsyncImage
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.recognition.RecognitionResult
-import com.metrolist.android.recognition.RecognitionStatus
+import com.metrolist.shared.recognition.RecognitionResult
+import com.metrolist.shared.recognition.RecognitionStatus
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.shared.db.MusicDatabase

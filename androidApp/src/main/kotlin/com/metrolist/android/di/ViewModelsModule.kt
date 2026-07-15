@@ -35,6 +35,7 @@ val viewModelsModule =
         viewModel { params ->
             AlbumViewModel(
                 params.getOrNull(),
+                get(),
             )
         }
 

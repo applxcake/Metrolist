@@ -7,6 +7,7 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -15,8 +16,10 @@ import com.metrolist.shared.viewmodels.SearchViewModel as SharedSearchViewModel
 
 typealias SearchMode = SearchMode
 
-class SearchViewModel : ViewModel() {
-    private val sharedViewModel = SharedSearchViewModel(viewModelScope)
+class SearchViewModel(
+    database: MusicDatabase,
+) : ViewModel() {
+    private val sharedViewModel = SharedSearchViewModel(database, viewModelScope)
     val uiState = sharedViewModel.uiState
 
     fun onQueryChange(newQuery: String) {

@@ -39,7 +39,7 @@ actual fun AsyncImage(
             contentScale = contentScale,
             onLoading = { loaded = false },
             onSuccess = { loaded = true },
-            onError = { loaded = true },
+            onError = { loaded = false },
         )
     }
 }

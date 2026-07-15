@@ -1,0 +1,77 @@
+package com.metrolist.desktop.state
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.PodcastPage
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.state.PodcastLibrary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
+
+object PodcastState {
+    private var loadJob: Job? = null
+    var selectedPodcastId by mutableStateOf<String?>(null)
+    var page by mutableStateOf<PodcastPage?>(null)
+    var isLoading by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+
+    fun fetch(
+        podcastId: String,
+        addToHistory: Boolean = true,
+    ) {
+        if (addToHistory) NavigationState.navigateTo(podcastId = podcastId)
+        PlayerState.isExpanded = false
+        selectedPodcastId = podcastId
+        ArtistState.selectedArtistId = null
+        PlaylistAlbumState.selectedPlaylistId = null
+        PlaylistAlbumState.selectedAlbumId = null
+        BrowseState.clear()
+        isLoading = true
+        error = null
+        loadJob?.cancel()
+        loadJob = AppState.scope.launch {
+            val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getPodcast(podcastId) }
+            if (selectedPodcastId != podcastId) return@launch
+            page = result
+            if (result == null) error = "Unable to load podcast"
+            isLoading = false
+        }
+    }
+
+    fun togglePodcastSaved() {
+        val current = page ?: return
+        AppState.scope.launch {
+            val saved = !current.saved
+            if (GlobalYouTubeRepository.instance.setPodcastSaved(current.podcast.id, saved)) {
+                page = page?.takeIf { it.podcast.id == current.podcast.id }?.copy(saved = saved)
+            }
+        }
+    }
+
+    fun toggleEpisodeSaved(episode: EpisodeItem) {
+        val current = page ?: return
+        AppState.scope.launch {
+            val database = GlobalContext.get().get<MusicDatabase>()
+            PodcastLibrary.setEpisodeSaved(database, episode, !episode.saved).onSuccess { updated ->
+                page = page?.takeIf { it.podcast.id == current.podcast.id }?.let { latest ->
+                    latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
+                }
+            }
+        }
+    }
+
+    fun clear() {
+        loadJob?.cancel()
+        loadJob = null
+        selectedPodcastId = null
+        page = null
+        error = null
+    }
+}

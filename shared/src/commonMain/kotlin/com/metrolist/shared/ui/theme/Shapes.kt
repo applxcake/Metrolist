@@ -35,4 +35,9 @@ object ComponentShapes {
     val SmallThumbnailShape = RoundedCornerShape(8.dp)
     val ThumbnailShape = RoundedCornerShape(12.dp)
     val AlbumArtShape = RoundedCornerShape(32.dp)
+    val MenuExteriorShape = RoundedCornerShape(28.dp)
+    val MenuGroupShape = RoundedCornerShape(20.dp)
+    val MenuItemShape = RoundedCornerShape(8.dp)
+    val SearchExteriorCornerRadius = 24.dp
+    val SearchItemCornerRadius = 6.dp
 }

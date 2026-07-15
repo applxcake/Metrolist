@@ -1,0 +1,114 @@
+package com.metrolist.desktop.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PodcastState
+import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
+
+@Composable
+fun PodcastScreen(colorScheme: ColorScheme) {
+    val page = PodcastState.page
+    when {
+        PodcastState.isLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            CircularProgressIndicator()
+        }
+        page == null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(PodcastState.error ?: "Unable to load podcast", color = colorScheme.error)
+        }
+        else -> {
+            val songs = page.episodes.map { it.toSongItem(page.podcast.title) }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(32.dp, 24.dp, 32.dp, 120.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(
+                            url = page.podcast.thumbnail,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(220.dp).clip(RoundedCornerShape(24.dp)),
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(page.podcast.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                            page.podcast.author?.let { Text(it, color = colorScheme.onSurfaceVariant) }
+                            page.description?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis, color = colorScheme.onSurfaceVariant) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Button(onClick = { songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } }, enabled = songs.isNotEmpty()) {
+                                    Icon(MetrolistIcons.Rounded.PlayArrow, null)
+                                    Spacer(Modifier.size(8.dp))
+                                    Text("Play latest")
+                                }
+                                FilledTonalButton(onClick = PodcastState::togglePodcastSaved) {
+                                    Text(if (page.saved) "Saved" else "Save")
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+                itemsIndexed(page.episodes, key = { _, episode -> episode.id }) { index, episode ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                            PlayerState.playTrack(songs[index], songs)
+                        },
+                        color = colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            AsyncImage(
+                                url = episode.thumbnail,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(episode.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    listOfNotNull(episode.author?.name, episode.publishDateText).joinToString(" · "),
+                                    color = colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                            IconButton(onClick = { PodcastState.toggleEpisodeSaved(episode) }) {
+                                Icon(MetrolistIcons.Outlined.LibraryAdd, if (episode.saved) "Remove saved episode" else "Save episode")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

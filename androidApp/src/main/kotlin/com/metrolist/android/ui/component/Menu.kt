@@ -29,6 +29,7 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import timber.log.Timber
+import com.metrolist.shared.ui.theme.ComponentShapes
 
 @Composable
 fun Material3MenuGroup(
@@ -42,10 +43,10 @@ fun Material3MenuGroup(
         items.forEachIndexed { index, item ->
             val shape =
                 when {
-                    items.size == 1 -> RoundedCornerShape(24.dp)
-                    index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                    index == items.size - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-                    else -> RoundedCornerShape(6.dp)
+                    items.size == 1 -> ComponentShapes.MenuGroupShape
+                    index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+                    index == items.size - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+                    else -> ComponentShapes.MenuItemShape
                 }
 
             Card(
@@ -74,7 +75,7 @@ private fun Material3MenuItemRow(item: Material3MenuItemData) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .tvFocusHighlight(RoundedCornerShape(12.dp))
+                .tvFocusHighlight(ComponentShapes.MenuItemShape)
                 .clickable(
                     enabled = item.onClick != null,
                     onClick = {

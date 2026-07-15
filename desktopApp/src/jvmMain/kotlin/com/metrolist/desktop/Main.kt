@@ -172,7 +172,7 @@ fun WindowScope.App(
                     onSaved = {
                         UiState.showTokenLogin = false
                         UiState.isRefreshingApp = true
-                        HomeState.fetchLibraryData()
+                        HomeState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
                         HomeState.fetchHomeData {
                             UiState.isRefreshingApp = false
@@ -234,7 +234,10 @@ fun WindowScope.App(
                         .fillMaxSize(),
                 color = colorScheme.background,
             ) {
-                DesktopShortcutLayer(modifier = Modifier.fillMaxSize()) {
+                DesktopShortcutLayer(
+                    modifier = Modifier.fillMaxSize(),
+                    onRefresh = com.metrolist.desktop.ui.layouts.LayoutUtils::refreshCurrentPage,
+                ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -428,12 +431,12 @@ fun main() {
         }
 
         override fun onLibraryDataRefreshNeeded() {
-            HomeState.fetchLibraryData()
+            HomeState.fetchLibraryData(force = true)
         }
 
         override fun onSignOut() {
             HomeState.homePageData = com.metrolist.shared.model.HomePageData()
-            HomeState.librarySections = emptyMap()
+            HomeState.fetchLibraryData(force = true)
             HomeState.fetchHomeData()
         }
     }

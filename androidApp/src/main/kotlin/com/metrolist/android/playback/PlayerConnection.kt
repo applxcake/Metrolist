@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -65,6 +66,9 @@ class PlayerConnection(
 
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading
+
+    private val _sleepTimerState = MutableStateFlow(SleepTimerState())
+    val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState
 
     val progress: StateFlow<Float> =
         combine(currentPosition, duration) { pos, dur ->
@@ -151,6 +155,7 @@ class PlayerConnection(
                 scope.launch { currentService.isQueueLoading.collect { _isQueueLoading.value = it } },
                 scope.launch { currentService.queueTitle.collect { queueTitle.value = it } },
                 scope.launch { player.effectiveArtworkUrl.collect { _effectiveArtworkUrl.value = it } },
+                scope.launch { currentService.sleepTimerState.collect { _sleepTimerState.value = it } },
             )
 
         currentMediaItemIndex.value = player.currentMediaItemIndex
@@ -237,6 +242,16 @@ class PlayerConnection(
         service?.playQueue(songs, startIndex, queueTitle, finite)
     }
 
+    fun startRadio(song: SongItem) {
+        if (isGuestPlaybackLocked()) return
+        scope.launch {
+            val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
+            if (songs.isEmpty()) return@launch
+            val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+            playQueue(songs, seedIndex, "${song.title} Radio")
+        }
+    }
+
     fun togglePlayPause() {
         if (isGuestPlaybackLocked()) return
         val player = service?.player ?: return
@@ -260,6 +275,18 @@ class PlayerConnection(
     fun stop() {
         if (isGuestPlaybackLocked()) return
         service?.stopPlayback()
+    }
+
+    fun startSleepTimer(durationMs: Long, fadeOut: Boolean) {
+        service?.startSleepTimer(durationMs, fadeOut)
+    }
+
+    fun stopAfterCurrentSong(fadeOut: Boolean) {
+        service?.stopAfterCurrentSong(fadeOut)
+    }
+
+    fun cancelSleepTimer() {
+        service?.cancelSleepTimer()
     }
 
     fun seekTo(position: Long) {
@@ -320,6 +347,10 @@ class PlayerConnection(
     fun setVolume(volume: Float) {
         service?.player?.setVolume((volume * 100).toInt())
         this.volume.value = volume
+    }
+
+    fun applyAudioPreferences() {
+        service?.applyAudioPreferences()
     }
 
     fun getCurrentPlaybackResource(): PlaybackResource? = service?.player?.currentPlaybackResource

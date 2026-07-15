@@ -24,6 +24,8 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -43,9 +45,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
 import kotlinx.serialization.json.Json
 
 object PlayerState {
+    private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRetryCount = mutableMapOf<String, Int>()
@@ -272,6 +276,14 @@ object PlayerState {
                         }
                     }
                     LyricsState.fetchLyrics(song)
+                    if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
+                        scope.launch {
+                            val position = PodcastLibrary.episodePosition(database, song.id)
+                            if (position != null && currentTrack?.id == song.id && player.currentPosition.value < 1_000L) {
+                                player.seekTo(position)
+                            }
+                        }
+                    }
                     // If the song has no album (common for homepage/artist page carousels),
                     // fetch it in the background via /next and patch currentTrack.
                     if (song.album == null) {
@@ -292,6 +304,7 @@ object PlayerState {
                         syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
                     }
                     LyricsState.currentLyrics = null
+                    LyricsState.currentLyricsEntries = emptyList()
                     LyricsState.currentLyricsProvider = null
                     DiscordRpcState.cachedArtistIcon = null
                 }
@@ -299,11 +312,21 @@ object PlayerState {
             }
         }
         scope.launch {
+            var lastSavedEpisodeSecond = -1L
             player.currentPosition
                 .map { it / 1000L }
                 .distinctUntilChanged()
-                .collectLatest {
+                .collectLatest { second ->
                     DiscordRpcState.updateDiscordRpc()
+                    val episode = currentTrack
+                    if (episode?.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" && second / 5L != lastSavedEpisodeSecond / 5L) {
+                        lastSavedEpisodeSecond = second
+                        val duration = player.duration.value
+                        val position = player.currentPosition.value.takeUnless {
+                            duration > 0L && (duration - it < 30_000L || it >= duration * 95L / 100L)
+                        }
+                        PodcastLibrary.updatePlaybackPosition(database, episode, position)
+                    }
                 }
         }
         scope.launch {
@@ -325,6 +348,9 @@ object PlayerState {
         // Auto-play next song
         scope.launch {
             player.onEOF.collect {
+                currentTrack?.takeIf { it.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" }?.let {
+                    PodcastLibrary.updatePlaybackPosition(database, it, null)
+                }
                 skipNext(fromEOF = true)
             }
         }

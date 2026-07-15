@@ -40,6 +40,12 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,19 +73,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.android.data.DeviceLibraryRepository
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -100,16 +111,17 @@ fun AutoPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val database: MusicDatabase = koinInject()
+    val audioCacheManager: AudioCacheManager = koinInject()
+    val songDownloadManager: SongDownloadManager = koinInject()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val deviceLibraryRepository = remember { DeviceLibraryRepository(context) }
 
     var currentType by remember(type) { mutableStateOf(type) }
 
     fun autoPlaylistTitle(type: String) = when (type) {
         "liked" -> "Liked Songs"
         "downloaded" -> "Downloaded"
-        "device" -> "Device Files"
         "top50" -> "My top 100"
         "cached" -> "Cached"
         "uploaded" -> "Uploaded"
@@ -120,7 +132,6 @@ fun AutoPlaylistScreen(
     fun autoPlaylistIcon(type: String) = when (type) {
         "liked" -> MetrolistIcons.Rounded.FavoriteBorder
         "downloaded" -> MetrolistIcons.Outlined.Download
-        "device" -> MetrolistIcons.Outlined.LibraryMusic
         "top50" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
         "cached" -> MetrolistIcons.Outlined.Cached
         "uploaded" -> MetrolistIcons.Outlined.CloudUpload
@@ -132,7 +143,6 @@ fun AutoPlaylistScreen(
         listOf(
             DetailGalleryItem("liked", "Liked Songs", null),
             DetailGalleryItem("downloaded", "Downloaded", null),
-            DetailGalleryItem("device", "Device Files", null),
             DetailGalleryItem("top50", "My top 100", null),
             DetailGalleryItem("cached", "Cached", null),
             DetailGalleryItem("uploaded", "Uploaded", null),
@@ -145,6 +155,31 @@ fun AutoPlaylistScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isUploading by remember { mutableStateOf(false) }
     var hasLoadedOnce by remember { mutableStateOf(false) }
+    var showClearConfirmation by remember { mutableStateOf(false) }
+    var showCollectionMenu by remember { mutableStateOf(false) }
+
+    val displayedSongs = songs
+
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+            if (uri != null) {
+                scope.launch(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                        writer.appendLine("Title,Artist,Album,YouTube Music URL")
+                        songs.forEach { song ->
+                            writer.appendLine(
+                                listOf(
+                                    song.title,
+                                    song.artists.joinToString(", ") { it.name },
+                                    song.album?.name.orEmpty(),
+                                    "https://music.youtube.com/watch?v=${song.id}",
+                                ).joinToString(",") { value -> "\"${value.replace("\"", "\"\"")}\"" },
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
     suspend fun loadUploadedSongs(): List<SongItem> = GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500)
 
@@ -193,10 +228,7 @@ fun AutoPlaylistScreen(
                                         .getPlaylist(id)
                                         .takeIf { it.isNotEmpty() }
                                 } ?: return@runCatching null
-                        playlistData
-                            .values
-                            .flatten()
-                            .filterIsInstance<SongItem>()
+                        playlistData.playlistSongs()
                     }.getOrNull()
                 if (remoteSongs != null) {
                     SongLikeState.replaceLikesFromRemote(remoteSongs)
@@ -210,7 +242,7 @@ fun AutoPlaylistScreen(
             }
             "downloaded" -> {
                 database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->
-                    songs =
+                    songs = BlockedContent.filterSongs(
                         downloadedSongs.map { entry ->
                             SongItem(
                                 id = entry.songId,
@@ -221,18 +253,16 @@ fun AutoPlaylistScreen(
                                 },
                                 album = entry.album?.let { AlbumTiny(id = null, name = it) },
                             )
-                        }
+                        },
+                    )
                     isLoading = false
                     hasLoadedOnce = true
                 }
                 return@LaunchedEffect
             }
-            "device" -> {
-                songs = deviceLibraryRepository.getLocalSongs()
-            }
             "cached" -> {
                 database.dao().cachedAudioByKind(KIND_CACHE).collectLatest { cachedSongs ->
-                    songs =
+                    songs = BlockedContent.filterSongs(
                         cachedSongs.map { entry ->
                             SongItem(
                                 id = entry.songId,
@@ -243,7 +273,8 @@ fun AutoPlaylistScreen(
                                 },
                                 album = entry.album?.let { AlbumTiny(id = null, name = it) },
                             )
-                        }
+                        },
+                    )
                     isLoading = false
                     hasLoadedOnce = true
                 }
@@ -259,6 +290,7 @@ fun AutoPlaylistScreen(
                 songs = database.dao().savedPodcastEpisodesByCreateDateAsc().first().map { it.toSongItem() }
             }
         }
+        songs = BlockedContent.filterSongs(songs)
         isLoading = false
         hasLoadedOnce = true
     }
@@ -310,12 +342,21 @@ fun AutoPlaylistScreen(
                             AutoPlaylistHeader(
                                 title = autoPlaylistTitle(currentType),
                                 subtitle = "${songs.size} tracks",
-                                icon = autoPlaylistIcon(currentType),
                                 onPlayAll = {
-                                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs, 0, autoPlaylistTitle(currentType))
+                                    if (displayedSongs.isNotEmpty()) playerConnection?.playQueue(displayedSongs, 0, autoPlaylistTitle(currentType))
                                 },
                                 onShuffle = {
-                                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs.shuffled(), 0, autoPlaylistTitle(currentType))
+                                    if (displayedSongs.isNotEmpty()) playerConnection?.playQueue(displayedSongs.shuffled(), 0, autoPlaylistTitle(currentType))
+                                },
+                                onMore = if (currentType == "liked") {
+                                    { showCollectionMenu = true }
+                                } else {
+                                    null
+                                },
+                                onClear = if (currentType == "downloaded" || currentType == "cached") {
+                                    { showClearConfirmation = true }
+                                } else {
+                                    null
                                 },
                                 isUploading = isUploading,
                                 onUpload = if (currentType == "uploaded") {
@@ -326,21 +367,35 @@ fun AutoPlaylistScreen(
                             )
                         }
 
-                        if (songs.isEmpty()) {
+                        if (displayedSongs.isEmpty()) {
                             item {
                                 EmptyAutoPlaylistState(currentType)
                             }
                         }
 
-                        itemsIndexed(songs) { index, song ->
+                        itemsIndexed(displayedSongs, key = { _, song -> song.id }) { index, song ->
                             Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
                                 AutoPlaylistSongItem(
                                     song = song,
                                     index = index,
-                                    onClick = { playerConnection?.playQueue(songs, index, autoPlaylistTitle(currentType)) },
+                                    onClick = { playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType)) },
+                                    onRemove = if (currentType == "downloaded" || currentType == "cached") {
+                                        {
+                                            scope.launch {
+                                                songDownloadManager.cancel(song.id)
+                                                if (currentType == "downloaded") {
+                                                    audioCacheManager.removeDownload(song.id)
+                                                } else {
+                                                    audioCacheManager.removeCache(song.id)
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
-                            if (index < songs.lastIndex) {
+                            if (index < displayedSongs.lastIndex) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(start = 72.dp),
                                     color = MaterialTheme.colorScheme.outlineVariant,
@@ -366,15 +421,73 @@ fun AutoPlaylistScreen(
             }
         }
     }
+
+    if (showCollectionMenu) {
+        AdaptiveModalBottomSheet(onDismissRequest = { showCollectionMenu = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text("Add to queue") },
+                    leadingContent = { Icon(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        songs.forEach { playerConnection?.addToQueue(it) }
+                        showCollectionMenu = false
+                    },
+                )
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text("Export playlist") },
+                    leadingContent = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        showCollectionMenu = false
+                        exportLauncher.launch("Liked Songs.csv")
+                    },
+                )
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text("Download") },
+                    leadingContent = { Icon(MetrolistIcons.Outlined.Download, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        showCollectionMenu = false
+                        requireDownloadNotifications {
+                            scope.launch { songDownloadManager.downloadAll(songs) }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (showClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmation = false },
+            title = { Text(if (currentType == "downloaded") "Remove all downloads?" else "Clear all cached songs?") },
+            text = { Text("This removes the stored audio files from this device.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirmation = false
+                        scope.launch {
+                            if (currentType == "downloaded") {
+                                songDownloadManager.cancelAll()
+                                audioCacheManager.clearDownloads()
+                            } else {
+                                audioCacheManager.clearCache()
+                            }
+                        }
+                    },
+                ) { Text("Remove all") }
+            },
+            dismissButton = { TextButton(onClick = { showClearConfirmation = false }) { Text("Cancel") } },
+        )
+    }
 }
 
 @Composable
 private fun AutoPlaylistHeader(
     title: String,
     subtitle: String,
-    icon: ImageVector,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onMore: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
     isUploading: Boolean = false,
     onUpload: (() -> Unit)? = null,
 ) {
@@ -402,15 +515,6 @@ private fun AutoPlaylistHeader(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-                }
-            }
             Button(
                 onClick = onPlayAll,
                 shape = RoundedCornerShape(100.dp),
@@ -423,6 +527,11 @@ private fun AutoPlaylistHeader(
                 Icon(MetrolistIcons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Play", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            if (onMore != null) {
+                FilledTonalIconButton(onClick = onMore) {
+                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More actions")
+                }
             }
             FilledTonalButton(
                 onClick = onShuffle,
@@ -450,6 +559,11 @@ private fun AutoPlaylistHeader(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+            }
+            if (onClear != null) {
+                FilledTonalIconButton(onClick = onClear) {
+                    Icon(MetrolistIcons.Outlined.Delete, contentDescription = "Remove all")
                 }
             }
         }
@@ -484,7 +598,9 @@ private fun AutoPlaylistSongItem(
     song: SongItem,
     index: Int,
     onClick: () -> Unit,
+    onRemove: (() -> Unit)? = null,
 ) {
+    var showMenu by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -520,6 +636,23 @@ private fun AutoPlaylistSongItem(
                 overflow = TextOverflow.Ellipsis,
             )
             SongMetadataRow(song)
+        }
+        if (onRemove != null) {
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More actions")
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Remove from device") },
+                        leadingIcon = { Icon(MetrolistIcons.Outlined.Delete, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onRemove()
+                        },
+                    )
+                }
+            }
         }
     }
 }

@@ -8,12 +8,17 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.viewmodels.SearchMode
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.launch
+import org.koin.core.context.GlobalContext
 
 object SearchState {
-    private val controller = SearchViewModel(AppState.scope)
+    private val controller by lazy {
+        SearchViewModel(GlobalContext.get().get<MusicDatabase>(), AppState.scope)
+    }
     var uiState by mutableStateOf(controller.uiState.value)
         private set
 
@@ -24,6 +29,7 @@ object SearchState {
     val currentSearchQuery get() = uiState.query
     val searchHistory get() = uiState.searchHistory
     val searchSuggestions get() = uiState.searchSuggestions
+    val searchMode get() = uiState.searchMode
 
     init {
         AppState.scope.launch { controller.uiState.collect { uiState = it } }
@@ -39,6 +45,7 @@ object SearchState {
 
     fun search(query: String) {
         if (query.isBlank()) return
+        PodcastState.clear()
         ArtistState.selectedArtistId = null
         PlaylistAlbumState.selectedPlaylistId = null
         PlaylistAlbumState.selectedAlbumId = null
@@ -51,6 +58,10 @@ object SearchState {
 
     fun updateSearchFilter(filter: SearchFilter?) {
         if (filter == null) controller.clearFilter() else controller.searchFiltered(filter)
+    }
+
+    fun setSearchMode(mode: SearchMode) {
+        if (uiState.searchMode != mode) controller.toggleSearchMode()
     }
 
     fun reset() = controller.resetSearch()

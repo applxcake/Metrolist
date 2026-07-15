@@ -19,6 +19,11 @@ import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
+import com.metrolist.shared.constants.DownloadQueueJsonKey
+import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
+import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
+import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
+import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
@@ -46,6 +51,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var contentCountry by preference("US")
     var hideExplicit by preference(false)
     var hideVideoSongs by preference(false)
+    var hidePodcasts by preference(false)
     var randomizeHomeOrder by preference(false)
 
     // --- Appearance & Theme ---
@@ -103,7 +109,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
         AutomotivePinnedPlaylistPlaybackMode.IN_ORDER,
     )
     var crossfadeEnabled by preference(false)
-    var crossfadeDuration by preference(0f)
+    var crossfadeDuration by preference(10f)
     var crossfadeGapless by preference(true)
     var skipSilence by preference(false)
     var skipSilenceInstant by preference(false)
@@ -160,6 +166,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var ytmSync by preference(true)
     var queueYouTubeHistoryWhenOffline by preference(false)
     var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey.name, "")
+    var downloadQueueJson by preference(DownloadQueueJsonKey.name, "")
     var defaultOpenTab by preference("HOME")
     var defaultLibraryChip by preference("LIBRARY")
     var topListLength by preference(50f)
@@ -262,10 +269,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var deviceConnectPairedDevices by preference("")
     var deviceConnectRequireApproval by preference(true)
 
-    // --- Local Files ---
-    var localMusicFoldersJson by preference("[]")
-    var showLocalPlaylist by preference(true)
-
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
     var swipeSensitivity by preference(73f)
@@ -305,6 +308,10 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var blockedArtistIds by preference("")
     var blockedArtistsJson by preference("[]")
     var lastLibraryItemsJson by preference("")
+    var lastLibraryRefreshEpoch by preference(LastLibraryRefreshEpochKey.name, 0L)
+    var lastLibraryRefreshAccount by preference(LastLibraryRefreshAccountKey.name, "")
+    var lastRemoteLibraryItemKeysJson by preference(LastRemoteLibraryItemKeysJsonKey.name, "[]")
+    var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey.name, "[]")
     var libraryGridView by preference(true)
     var hiddenLibraryPlaylistsJson by preference("[]")
 

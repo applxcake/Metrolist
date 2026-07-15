@@ -46,9 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +56,8 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.cursorContextMenu
+import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
@@ -341,12 +340,8 @@ private fun AlbumDesktopLayout(
                     }
                     showAlbumMenu = false
                 },
-                onShowDetailsDialog = {
-                    showAlbumMenu = false
-                },
-                onShowSleepTimerDialog = {
-                    showAlbumMenu = false
-                },
+                onShowDetailsDialog = null,
+                onShowSleepTimerDialog = null,
             )
         }
     }
@@ -463,12 +458,8 @@ private fun AlbumCompactLayout(
                     }
                     showAlbumMenu = false
                 },
-                onShowDetailsDialog = {
-                    showAlbumMenu = false
-                },
-                onShowSleepTimerDialog = {
-                    showAlbumMenu = false
-                },
+                onShowDetailsDialog = null,
+                onShowSleepTimerDialog = null,
             )
         }
     }
@@ -483,30 +474,21 @@ private fun AlbumTrackRow(
     colorScheme: ColorScheme,
     isCompact: Boolean,
 ) {
-    var showContextMenu by remember { mutableStateOf(false) }
+    val contextMenu = rememberCursorContextMenuState()
 
     // Optimized state derivation
     val isCurrentTrack by remember(song.id) {
         derivedStateOf { PlayerState.currentTrack?.id == song.id }
     }
 
-    Box {
+    Box(Modifier.cursorContextMenu(contextMenu)) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(if (isCompact) 64.dp else 56.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                    showContextMenu = true
-                                }
-                            }
-                        }
-                    }.clickable { PlayerState.playTrack(song, songs) }
+                    .clickable { PlayerState.playTrack(song, songs) }
                     .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -546,7 +528,7 @@ private fun AlbumTrackRow(
 
             // Menu button
             IconButton(
-                onClick = { showContextMenu = true },
+                onClick = contextMenu::open,
                 modifier = Modifier.size(if (isCompact) 40.dp else 32.dp),
             ) {
                 Icon(
@@ -557,6 +539,6 @@ private fun AlbumTrackRow(
                 )
             }
         }
-        SongContextMenu(song = song, expanded = showContextMenu) { showContextMenu = false }
+        SongContextMenu(song = song, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
     }
 }

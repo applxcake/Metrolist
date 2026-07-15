@@ -47,7 +47,6 @@ kotlin {
 
                 // Room KMP
                 implementation(libs.room.runtime)
-                implementation(libs.sqlite.bundled)
 
                 // QuickJS for cipher deobfuscation
                 implementation(libs.quickjs.kt)
@@ -93,6 +92,7 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.coil.network.ktor3)
                 implementation(libs.room.runtime)
+                implementation(libs.sqlite.jdbc)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.encoding)
                 implementation(libs.jna)

@@ -7,8 +7,10 @@ package com.metrolist.desktop.ui.layouts
 
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
+import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PodcastState
 
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,6 +47,30 @@ import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.SearchState
 
 object LayoutUtils {
+    var currentPageKey: String = LayoutConstants.PageKeys.HOME
+    var contentRefreshKey by mutableIntStateOf(0)
+        private set
+
+    fun refreshCurrentPage() {
+        when (currentPageKey) {
+            LayoutConstants.PageKeys.ARTIST -> ArtistState.selectedArtistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
+            LayoutConstants.PageKeys.PLAYLIST -> PlaylistAlbumState.selectedPlaylistId?.let {
+                PlaylistAlbumState.fetchPlaylistData(it, PlaylistAlbumState.pendingPlaylistThumbnail, addToHistory = false)
+            }
+            LayoutConstants.PageKeys.ALBUM -> PlaylistAlbumState.selectedAlbumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) }
+            "browse" -> BrowseState.selectedBrowseId?.let {
+                BrowseState.fetchBrowseData(it, BrowseState.selectedBrowseParams, BrowseState.selectedBrowseTitle, addToHistory = false)
+            }
+            "podcast" -> PodcastState.selectedPodcastId?.let { PodcastState.fetch(it, addToHistory = false) }
+            LayoutConstants.PageKeys.SEARCH -> SearchState.selectedSearchFilter?.let(SearchState::updateSearchFilter)
+                ?: SearchState.currentSearchQuery.takeIf { it.isNotBlank() }?.let(SearchState::search)
+            LayoutConstants.PageKeys.HOME -> HomeState.refresh()
+            LayoutConstants.NavIds.LIBRARY -> HomeState.fetchLibraryData()
+            LayoutConstants.NavIds.HISTORY -> contentRefreshKey++
+            else -> contentRefreshKey++
+        }
+    }
+
     @Composable
     fun rememberExpansionProgress(sidebarWidth: Float): State<Float> =
         remember(sidebarWidth) {
@@ -84,6 +111,7 @@ object LayoutUtils {
             PlaylistAlbumState.selectedPlaylistId,
             PlaylistAlbumState.selectedAlbumId,
             BrowseState.selectedBrowseId,
+            PodcastState.selectedPodcastId,
             SearchState.searchSummaryPage,
             SearchState.searchResultPage,
             visibleItems,
@@ -102,6 +130,8 @@ object LayoutUtils {
                     PlaylistAlbumState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
 
                     BrowseState.selectedBrowseId != null -> "browse"
+
+                    PodcastState.selectedPodcastId != null -> "podcast"
 
                     searchText.isNotEmpty() || SearchState.searchSummaryPage != null ||
                         SearchState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
@@ -123,11 +153,14 @@ object LayoutUtils {
             PlaylistAlbumState.selectedAlbumId,
             BrowseState.selectedBrowseId,
             BrowseState.selectedBrowseTitle,
+            PodcastState.selectedPodcastId,
             UiState.showIntegrations,
         ) {
             derivedStateOf {
                 when {
                     UiState.showIntegrations -> "Integrations"
+
+                    PodcastState.selectedPodcastId != null -> PodcastState.page?.podcast?.title ?: "Podcast"
 
                     BrowseState.selectedBrowseId != null &&
                         PlaylistAlbumState.selectedLocalPlaylist == null &&

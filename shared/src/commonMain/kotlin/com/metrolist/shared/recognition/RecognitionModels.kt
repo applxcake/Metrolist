@@ -1,4 +1,4 @@
-package com.metrolist.android.recognition
+package com.metrolist.shared.recognition
 
 data class RecognitionResult(
     val trackId: String,

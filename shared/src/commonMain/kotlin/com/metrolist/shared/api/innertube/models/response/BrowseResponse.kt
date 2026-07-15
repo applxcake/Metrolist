@@ -33,6 +33,7 @@ data class BrowseResponse(
         val musicImmersiveHeaderRenderer: JsonObject? = null,
         val musicDetailHeaderRenderer: JsonObject? = null,
         val musicEditablePlaylistDetailHeaderRenderer: JsonObject? = null,
+        val musicResponsiveHeaderRenderer: JsonObject? = null,
         val musicVisualHeaderRenderer: JsonObject? = null,
         val musicHeaderRenderer: JsonObject? = null,
     )

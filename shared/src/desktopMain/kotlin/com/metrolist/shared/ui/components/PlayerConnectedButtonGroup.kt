@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,8 +78,6 @@ actual fun PlayerConnectedButtonGroup(
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp
     val startShape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp)
-    val middleShape = RoundedCornerShape(4.dp)
-    val endShape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp)
 
     Row(
         modifier = modifier.height(groupHeight),
@@ -96,107 +93,33 @@ actual fun PlayerConnectedButtonGroup(
             shape = startShape,
         )
 
-        PlayerConnectedToggleButton(
-            checked = isQueueActive,
-            onClick = onQueueClick,
-            icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
-            contentDescription = "Queue",
-            btnSize = btnSize,
-            groupHeight = groupHeight,
-            iconSize = iconSize,
-            shape = middleShape,
-        )
-
-        PlayerConnectedToggleButton(
-            checked = isLyricsActive,
-            onClick = onLyricsClick,
-            icon = LyricsIcon,
-            contentDescription = "Lyrics",
-            btnSize = btnSize,
-            groupHeight = groupHeight,
-            iconSize = iconSize,
-            shape = middleShape,
-        )
-
-        if (onMiniplayerClick != null) {
-            PlayerConnectedToggleButton(
-                checked = showMiniplayer,
-                onClick = onMiniplayerClick,
-                icon = PictureInPictureIcon,
-                contentDescription = if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
-                btnSize = btnSize,
-                groupHeight = groupHeight,
-                iconSize = iconSize,
-                shape = middleShape,
-            )
-        }
-
-        if (onShuffleClick != null) {
-            PlayerConnectedToggleButton(
-                checked = isShuffled,
-                onClick = onShuffleClick,
-                icon = MetrolistIcons.Outlined.Shuffle,
-                contentDescription = "Shuffle",
-                btnSize = btnSize,
-                groupHeight = groupHeight,
-                iconSize = iconSize,
-                shape = middleShape,
-            )
-        }
-
-        if (onRepeatClick != null) {
-            val repeatIcon: ImageVector = when (repeatMode) {
-                RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
-                else -> MetrolistIcons.Outlined.Repeat
-            }
-            PlayerConnectedToggleButton(
-                checked = repeatMode != RepeatMode.OFF,
-                onClick = onRepeatClick,
-                icon = repeatIcon,
-                contentDescription = "Repeat",
-                btnSize = btnSize,
-                groupHeight = groupHeight,
-                iconSize = iconSize,
-                shape = if (onFullscreenClick == null) endShape else middleShape,
-            )
-        }
-
-        if (onFullscreenClick != null) {
-            PlayerConnectedToggleButton(
-                checked = isFullscreen,
-                onClick = onFullscreenClick,
-                icon = if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
-                btnSize = btnSize,
-                groupHeight = groupHeight,
-                iconSize = iconSize,
-                shape = endShape,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayerConnectedToggleButton(
-    checked: Boolean,
-    onClick: () -> Unit,
-    icon: ImageVector,
-    contentDescription: String,
-    btnSize: Dp,
-    groupHeight: Dp,
-    iconSize: Dp,
-    shape: RoundedCornerShape,
-) {
-    FilledTonalIconToggleButton(
-        checked = checked,
-        onCheckedChange = { onClick() },
-        shapes = expressiveConnectedToggleShapes(shape),
-        modifier = Modifier.size(width = btnSize, height = groupHeight),
-    ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(iconSize),
+        PlayerControlStrip(
+            actions = listOfNotNull(
+                PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
+                PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
+                onMiniplayerClick?.let {
+                    PlayerControlAction(PictureInPictureIcon, if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer", it, showMiniplayer)
+                },
+                onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
+                onRepeatClick?.let {
+                    PlayerControlAction(
+                        if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
+                        "Repeat",
+                        it,
+                        repeatMode != RepeatMode.OFF,
+                    )
+                },
+                onFullscreenClick?.let {
+                    PlayerControlAction(
+                        if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                        if (isFullscreen) "Exit fullscreen" else "Fullscreen",
+                        it,
+                        isFullscreen,
+                    )
+                },
+            ),
+            compact = compact,
+            roundStart = false,
         )
     }
 }

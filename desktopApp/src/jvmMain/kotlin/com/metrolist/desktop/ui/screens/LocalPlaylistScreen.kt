@@ -23,9 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,10 +35,13 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.cursorContextMenu
+import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.desktop.utils.CachedSongEntry
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -61,38 +61,9 @@ fun LocalPlaylistScreen(
         "liked" -> LikedPlaylistScreen(colorScheme)
         "top50" -> TopPlaylistScreen(colorScheme)
         "downloaded" -> DownloadedPlaylistScreen(colorScheme)
-        "device" -> DevicePlaylistScreen(colorScheme)
         "cached" -> CachedPlaylistScreen(colorScheme)
         "uploaded" -> UploadedPlaylistScreen(colorScheme)
         else -> TopPlaylistScreen(colorScheme)
-    }
-}
-
-@Composable
-private fun DevicePlaylistScreen(colorScheme: ColorScheme) {
-    var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    val repository = remember { com.metrolist.desktop.data.LocalLibraryRepository() }
-
-    LaunchedEffect(Unit) {
-        songs = repository.getLocalSongs()
-        isLoading = false
-    }
-
-    if (isLoading) {
-        LoadingScreen()
-    } else {
-        LocalPlaylistLayout(
-            title = "Device Files",
-            subtitle = "Music on your PC",
-            icon = MetrolistIcons.Outlined.LibraryMusic,
-            iconBackground = colorScheme.secondaryContainer,
-            iconTint = colorScheme.onSecondaryContainer,
-            songs = songs,
-            colorScheme = colorScheme,
-            emptyMessage = "No local songs found",
-            emptyHint = "Add music folders in settings to see your local files here."
-        )
     }
 }
 
@@ -111,7 +82,7 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
             isLoading = true
             try {
                 val playlistData = GlobalYouTubeRepository.instance.getPlaylist(ytmPlaylist.id)
-                val songs = playlistData.values.flatten().filterIsInstance<SongItem>()
+                val songs = playlistData.playlistSongs()
                 if (songs.isNotEmpty()) {
                     val distinctSongs = songs.distinctBy { it.id }
                     ytmSongs = distinctSongs
@@ -532,8 +503,8 @@ private fun LocalPlaylistDesktopLayout(
                     }
                     showMenu = false
                 },
-                onShowDetailsDialog = { showMenu = false },
-                onShowSleepTimerDialog = { showMenu = false },
+                onShowDetailsDialog = null,
+                onShowSleepTimerDialog = null,
             )
         }
     }
@@ -645,8 +616,8 @@ private fun LocalPlaylistCompactLayout(
                     }
                     showMenu = false
                 },
-                onShowDetailsDialog = { showMenu = false },
-                onShowSleepTimerDialog = { showMenu = false },
+                onShowDetailsDialog = null,
+                onShowSleepTimerDialog = null,
             )
         }
     }
@@ -661,25 +632,16 @@ private fun LocalTrackRow(
     isCompact: Boolean,
     extraInfo: @Composable (Int, SongItem) -> Unit
 ) {
-    var showContextMenu by remember { mutableStateOf(false) }
+    val contextMenu = rememberCursorContextMenuState()
     val isCurrentTrack by remember(song.id) { derivedStateOf { PlayerState.currentTrack?.id == song.id } }
 
-    Box {
+    Box(Modifier.cursorContextMenu(contextMenu)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (isCompact) 64.dp else 56.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                showContextMenu = true
-                            }
-                        }
-                    }
-                }.clickable { PlayerState.playTrack(song, songs) }
+                .clickable { PlayerState.playTrack(song, songs) }
                 .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -705,11 +667,11 @@ private fun LocalTrackRow(
 
             extraInfo(index, song)
 
-            IconButton(onClick = { showContextMenu = true }, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {
+            IconButton(onClick = contextMenu::open, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {
                 Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(if (isCompact) 20.dp else 18.dp))
             }
         }
-        SongContextMenu(song = song, expanded = showContextMenu) { showContextMenu = false }
+        SongContextMenu(song = song, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
     }
 }
 
