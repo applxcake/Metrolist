@@ -13,6 +13,7 @@ import com.metrolist.shared.settings.Settings
 private enum class MiniPlayerBg(val displayName: String) {
     DEFAULT("Default"),
     BLURRED_ARTWORK("Blurred artwork"),
+    GRADIENT("Gradient"),
     SOLID_BLACK("Solid black")
 }
 

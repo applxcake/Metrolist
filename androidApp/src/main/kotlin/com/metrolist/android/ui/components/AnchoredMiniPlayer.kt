@@ -41,7 +41,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +73,18 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.settings.Settings
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.palette.graphics.Palette
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.toBitmap
+import coil3.request.SuccessResult
+import com.metrolist.android.ui.theme.PlayerColorExtractor
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.metrolist.android.playback.LocalPlayerConnection
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -210,6 +224,47 @@ fun AnchoredMiniPlayer(
     ) {
         // Determine whether to render blurred artwork as the miniplayer background.
         val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong?.thumbnail != null
+        val useGradientMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && currentSong?.thumbnail != null
+        val context = LocalContext.current
+        var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
+        val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
+
+        LaunchedEffect(song.id, useGradientMiniPlayer) {
+            gradientColors = emptyList()
+            if (useGradientMiniPlayer) {
+                    val cached = gradientColorsCache[song.id]
+                    if (cached != null) {
+                        gradientColors = cached
+                    } else {
+                        val thumbnailUrl = song.thumbnail
+                        withContext(Dispatchers.IO) {
+                            val request = ImageRequest.Builder(context)
+                                .data(thumbnailUrl)
+                                .size(100, 100)
+                                .build()
+                        val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
+                        val bitmap = (result as? SuccessResult)?.image?.toBitmap()
+                        if (bitmap != null) {
+                            val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            if (swBitmap != null) {
+                                val palette = withContext(Dispatchers.Default) {
+                                    Palette.from(swBitmap)
+                                        .maximumColorCount(8)
+                                        .resizeBitmapArea(100 * 100)
+                                        .generate()
+                                }
+                                val extracted = PlayerColorExtractor.extractGradientColors(
+                                    palette = palette,
+                                    fallbackColor = 0xFF000000.toInt(),
+                                )
+                                gradientColorsCache[song.id] = extracted
+                                withContext(Dispatchers.Main) { gradientColors = extracted }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         Card(
             modifier =
@@ -238,7 +293,7 @@ fun AnchoredMiniPlayer(
             // and draw the artwork behind the content so it is cropped to the miniplayer.
             colors =
                 CardDefaults.cardColors(
-                    containerColor = if (useBlurMiniPlayer) Color.Transparent else backgroundColor,
+                    containerColor = if (useBlurMiniPlayer || useGradientMiniPlayer) Color.Transparent else backgroundColor,
                 ),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -257,6 +312,22 @@ fun AnchoredMiniPlayer(
                                 }
                             },
                         contentScale = ContentScale.Crop,
+                    )
+                }
+
+                if (useGradientMiniPlayer) {
+                    val colors = if (gradientColors.isNotEmpty()) gradientColors
+                    else listOf(
+                        MaterialTheme.colorScheme.surfaceContainer,
+                        MaterialTheme.colorScheme.surfaceContainer,
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(colors),
+                            )
+                            .background(Color.Black.copy(alpha = 0.15f)),
                     )
                 }
 
@@ -365,7 +436,7 @@ private fun PlayButtonWithProgress(
     onClick: () -> Unit,
     arcAlpha: Float = 1f,
 ) {
-    val trackColor = outlineColor.copy(alpha = 0.05f)
+    val trackColor = outlineColor.copy(alpha = 0.2f)
     val strokeWidth = 3.dp
 
     Box(

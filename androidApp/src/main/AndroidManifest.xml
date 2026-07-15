@@ -296,7 +296,7 @@
 
         <activity-alias
             android:name=".MainActivityDefault"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_default"
             android:label="Metrolist KMP"

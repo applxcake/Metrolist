@@ -636,8 +636,8 @@ fun MetrolistApp(
                                             Box(
                                                 modifier = Modifier
                                                     .size(24.dp)
-                                                    .align(Alignment.BottomStart)
-                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .align(Alignment.Center)
+                                                    .clip(CircleShape)
                                                     .background(
                                                         if (accountName.isNotEmpty()) {
                                                             MaterialTheme.colorScheme.primaryContainer

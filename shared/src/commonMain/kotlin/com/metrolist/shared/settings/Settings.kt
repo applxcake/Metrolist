@@ -67,7 +67,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var newPlayerDesign by preference(true)
     var showMiniplayer by preference(false)
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
-    var androidMiniPlayerAnchorToNavBar by preference(AndroidMiniPlayerAnchorToNavBarKey.name, true)
+    var androidMiniPlayerAnchorToNavBar by preference(AndroidMiniPlayerAnchorToNavBarKey.name, false)
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
