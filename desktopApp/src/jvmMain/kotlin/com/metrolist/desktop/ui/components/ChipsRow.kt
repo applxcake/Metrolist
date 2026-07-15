@@ -24,8 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
+import com.metrolist.desktop.ui.util.horizontalWheelScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -45,15 +44,7 @@ fun <E> ChipsRow(
             modifier
                 .fillMaxWidth()
                 .horizontalScroll(scrollState)
-                .onPointerEvent(PointerEventType.Scroll) { event ->
-                    val change = event.changes.firstOrNull() ?: return@onPointerEvent
-                    val delta = change.scrollDelta
-                    val horizontalDelta = if (delta.x != 0f) delta.x else delta.y
-                    if (horizontalDelta != 0f) {
-                        val consumed = scrollState.dispatchRawDelta(horizontalDelta * 48f)
-                        if (consumed != 0f) change.consume()
-                    }
-                }
+                .horizontalWheelScroll(scrollState)
                 .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

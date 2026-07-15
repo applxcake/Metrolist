@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.ui.util.horizontalWheelScroll
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.desktop.ui.components.YTGridItem
@@ -100,7 +102,7 @@ private fun BrowseCarouselSection(
 
     LazyRow(
         state = listState,
-        modifier = Modifier.fillMaxWidth().height(228.dp),
+        modifier = Modifier.fillMaxWidth().height(228.dp).horizontalWheelScroll(listState),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 32.dp),
     ) {
@@ -127,6 +129,8 @@ private fun BrowseListSection(
     colorScheme: ColorScheme,
     index: Int,
 ) {
+    val gridState = rememberLazyGridState()
+
     NavigationTitle(
         title = section.title,
         onClick = section.browseId?.let { browseId ->
@@ -143,6 +147,7 @@ private fun BrowseListSection(
                 else -> 5
             },
         ),
+        state = gridState,
         modifier = Modifier.fillMaxWidth().height(
             when {
                 items.size <= 4 -> 68.dp
@@ -150,7 +155,7 @@ private fun BrowseListSection(
                 items.size <= 16 -> 276.dp
                 else -> 344.dp
             },
-        ),
+        ).horizontalWheelScroll(gridState),
         contentPadding = PaddingValues(horizontal = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

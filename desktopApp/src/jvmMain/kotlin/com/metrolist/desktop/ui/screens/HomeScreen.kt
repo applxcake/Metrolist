@@ -3,11 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-
 package com.metrolist.desktop.ui.screens
-
-import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,9 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isShiftPressed
-import androidx.compose.ui.input.pointer.onPointerEvent
+import com.metrolist.desktop.ui.util.horizontalWheelScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -394,21 +388,6 @@ private fun openHomeItem(item: YTItem, songs: List<SongItem>) {
         else -> Unit
     }
 }
-
-private fun Modifier.horizontalWheelScroll(state: ScrollableState): Modifier =
-    onPointerEvent(PointerEventType.Scroll) { event ->
-        val change = event.changes.firstOrNull() ?: return@onPointerEvent
-        val delta = change.scrollDelta
-        val horizontalDelta = if (delta.x != 0f) delta.x else delta.y
-        
-        // Only scroll horizontally if Shift is pressed (fixes carousel hijacking vertical scroll)
-        val isModifierPressed = event.keyboardModifiers.isShiftPressed
-        
-        if (horizontalDelta != 0f && isModifierPressed) {
-            val consumed = state.dispatchRawDelta(horizontalDelta * 48f)
-            if (consumed != 0f) change.consume()
-        }
-    }
 
 @Composable
 private fun PreloadUpcomingArtwork(listState: LazyListState, shelves: List<HomeShelf>) {
