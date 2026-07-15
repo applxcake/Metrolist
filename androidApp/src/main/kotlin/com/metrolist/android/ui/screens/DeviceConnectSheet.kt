@@ -1,0 +1,264 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ *
+ * Debug bottom sheet for DeviceConnect (Phase 1). Lets you enable the local server,
+ * discover same-account devices on the LAN, run a loopback self-test, and watch the
+ * encrypted handshake / connection states + a live log.
+ */
+
+package com.metrolist.android.ui.screens
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.collectAsState
+import androidx.core.content.ContextCompat
+import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.shared.deviceconnect.DeviceConnectManager
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
+    val context = LocalContext.current
+    val manager = AndroidDeviceConnect.manager
+    val state by manager.state.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    var permissionGranted by remember { mutableStateOf(true) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            permissionGranted = granted
+            if (granted && !state.enabled) scope.launch { manager.enable(context.applicationContext) }
+        }
+
+    LaunchedEffect(Unit) {
+        permissionGranted =
+            if (Build.VERSION.SDK_INT >= 33) {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.NEARBY_WIFI_DEVICES,
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+    }
+
+    AdaptiveModalBottomSheet(onDismissRequest = onDismissRequest) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+        ) {
+            Text(stringResource(R.string.device_connect_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.device_connect_beta),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.device_connect_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (state.enabled) R.string.device_connect_disable else R.string.device_connect_enable),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.weight(1f))
+                Switch(
+                    checked = state.enabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            if (permissionGranted || Build.VERSION.SDK_INT < 33) {
+                                scope.launch { manager.enable(context.applicationContext) }
+                            } else {
+                                launcher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
+                            }
+                        } else {
+                            manager.disable()
+                        }
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            if (state.anonymous) {
+                Text(
+                    stringResource(R.string.device_connect_open_mode),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else if (state.enabled) {
+                Text(
+                    stringResource(R.string.device_connect_running, state.serverPort, state.localAddress.ifBlank { "?" }),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            if (!permissionGranted && Build.VERSION.SDK_INT >= 33) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.device_connect_permission_needed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(4.dp))
+                Button(onClick = { launcher.launch(Manifest.permission.NEARBY_WIFI_DEVICES) }) {
+                    Text(stringResource(R.string.device_connect_grant_permission))
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            Text("Devices", style = MaterialTheme.typography.titleMedium)
+
+            if (state.peers.isEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.device_connect_no_devices),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                state.peers.forEach { peer ->
+                    DeviceConnectPeerRow(
+                        peer = peer,
+                        onConnect = { manager.connectToDiscovered(peer.id) },
+                        onDisconnect = { manager.disconnect(peer.id) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { manager.loopbackTest() }) {
+                    Text(stringResource(R.string.device_connect_loopback))
+                }
+                OutlinedButton(onClick = { manager.rescan() }) {
+                    Text(stringResource(R.string.device_connect_rescan))
+                }
+                OutlinedButton(onClick = {
+                    val logText = state.log.joinToString("\n")
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("DeviceConnect logs", logText))
+                    Toast.makeText(context, R.string.device_connect_logs_copied, Toast.LENGTH_SHORT).show()
+                }) {
+                    Text(stringResource(R.string.device_connect_copy_logs))
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.device_connect_log),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            state.log.forEach { line ->
+                Text(line, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceConnectPeerRow(
+    peer: DeviceConnectManager.PeerDevice,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    val stateText =
+        when (peer.state) {
+            DeviceConnectManager.PeerState.CONNECTED -> "Connected"
+            DeviceConnectManager.PeerState.CONNECTING -> "Connecting…"
+            DeviceConnectManager.PeerState.HANDSHAKING -> "Handshaking…"
+            DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> stringResource(R.string.device_connect_account_mismatch)
+            DeviceConnectManager.PeerState.ERROR -> "Error"
+            DeviceConnectManager.PeerState.DISCONNECTED -> "Disconnected"
+            else -> "Discovered"
+        }
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(peer.name.ifBlank { peer.id }, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${peer.host}:${peer.port} · $stateText",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (peer.model.isNotBlank()) {
+                Text(
+                    peer.model,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (peer.state == DeviceConnectManager.PeerState.CONNECTED) {
+            Button(onClick = onDisconnect) { Text(stringResource(R.string.device_connect_disconnect)) }
+        } else if (peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH) {
+            Text(
+                stringResource(R.string.device_connect_account_mismatch),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else if (peer.state != DeviceConnectManager.PeerState.CONNECTING &&
+            peer.state != DeviceConnectManager.PeerState.HANDSHAKING
+        ) {
+            Button(onClick = onConnect) { Text(stringResource(R.string.device_connect_connect)) }
+        }
+    }
+}

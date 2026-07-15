@@ -800,4 +800,27 @@
     <string name="updates_release_notes_title">What’s new in Metrolist %1$s</string>
     <string name="updates_close">Close</string>
     <string name="DEFAULT">Default</string>
+
+    <!-- Device Connect (LAN P2P, Spotify Connect-like) -->
+    <string name="device_connect_title">Device Connect</string>
+    <string name="device_connect_summary">Connect devices on your network signed in to the same account. Encrypted (ECDH + AES-GCM).</string>
+    <string name="device_connect_beta">Beta</string>
+    <string name="device_connect_enable">Enable</string>
+    <string name="device_connect_disable">Disable</string>
+    <string name="device_connect_not_logged_in">Sign in to a YouTube Music account to use Device Connect.</string>
+    <string name="device_connect_open_mode">Open mode: you\'re not signed in, so any nearby device can pair with this one.</string>
+    <string name="device_connect_copy_logs">Copy logs</string>
+    <string name="device_connect_logs_copied">Logs copied to clipboard</string>
+    <string name="device_connect_running">Running · port %1$d · %2$s</string>
+    <string name="device_connect_stopped">Stopped</string>
+    <string name="device_connect_this_device">This device</string>
+    <string name="device_connect_no_devices">No devices found on the network yet.</string>
+    <string name="device_connect_connect">Connect</string>
+    <string name="device_connect_disconnect">Disconnect</string>
+    <string name="device_connect_loopback">Run loopback self-test</string>
+    <string name="device_connect_rescan">Rescan</string>
+    <string name="device_connect_account_mismatch">Different account</string>
+    <string name="device_connect_permission_needed">Nearby devices permission is required for LAN discovery.</string>
+    <string name="device_connect_grant_permission">Grant permission</string>
+    <string name="device_connect_log">Connection log</string>
 </resources>

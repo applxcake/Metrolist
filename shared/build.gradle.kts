@@ -36,6 +36,7 @@ kotlin {
                 implementation(libs.material3)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.ktor.client.websockets)
                 implementation(libs.ktor.serialization.json)
 
                 implementation(libs.kotlinx.serialization.json)
@@ -80,6 +81,9 @@ kotlin {
                 implementation(libs.coil.network.okhttp)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.encoding)
+                implementation(libs.ktor.client.websockets)
+                implementation(libs.ktor.server.cio)
+                implementation(libs.ktor.server.websockets)
                 implementation(libs.koin.android)
                 implementation(libs.timber)
             }

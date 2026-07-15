@@ -1,0 +1,43 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ *
+ * LAN service discovery (mDNS/NSD). The platform actual uses Android NsdManager /
+ * desktop JmDNS. The [context] is the platform application context (Android: Context).
+ */
+
+package com.metrolist.shared.deviceconnect
+
+expect class DeviceDiscoveryController(context: Any) {
+    /** Advertise this device's local server on the LAN. */
+    fun registerService(
+        instanceName: String,
+        port: Int,
+    )
+
+    fun unregisterService()
+
+    fun startDiscovery(
+        onFound: (DiscoveredDevice) -> Unit,
+        onLost: (DiscoveredDevice) -> Unit,
+    )
+
+    fun stopDiscovery()
+}
+
+/**
+ * A device discovered on the LAN.
+ *
+ * @param serviceName the mDNS service instance name (unique per device).
+ * @param deviceId stable per-install device id (from TXT record).
+ * @param deviceName human readable name (from TXT record).
+ * @param host resolved IPv4 address.
+ * @param port resolved port.
+ */
+data class DiscoveredDevice(
+    val serviceName: String,
+    val deviceId: String,
+    val deviceName: String,
+    val host: String,
+    val port: Int,
+)

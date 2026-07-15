@@ -252,6 +252,13 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var listenTogetherPairedRoomCode by preference("")
     var listenTogetherAutoJoinPairedRoom by preference(false)
 
+    // --- Device Connect (Spotify Connect-like, LAN P2P) ---
+    var deviceConnectEnabled by preference(false)
+    var deviceConnectDeviceId by preference("")
+    var deviceConnectDeviceName by preference("")
+    var deviceConnectPairedDevices by preference("")
+    var deviceConnectRequireApproval by preference(true)
+
     // --- Local Files ---
     var localMusicFoldersJson by preference("[]")
     var showLocalPlaylist by preference(true)

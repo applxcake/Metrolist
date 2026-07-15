@@ -19,6 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -40,6 +44,7 @@ fun IntegrationsScreen(
     onNavigateToDiscord: () -> Unit,
     onNavigateToListenTogether: () -> Unit,
 ) {
+    var showDeviceConnect by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val iconTones = rememberSettingsIconTones()
 
@@ -120,9 +125,21 @@ fun IntegrationsScreen(
                                 iconTint = tone("cyan").first,
                                 onClick = onNavigateToListenTogether,
                             ),
+                            Material3SettingsItem(
+                                MetrolistIcons.Outlined.Link,
+                                title = { Text(stringResource(R.string.device_connect_title)) },
+                                description = { Text(stringResource(R.string.device_connect_summary)) },
+                                iconContainerColor = tone("blue").second,
+                                iconTint = tone("blue").first,
+                                onClick = { showDeviceConnect = true },
+                            ),
                         ),
                 )
             }
         }
+    }
+
+    if (showDeviceConnect) {
+        DeviceConnectSheet(onDismissRequest = { showDeviceConnect = false })
     }
 }
