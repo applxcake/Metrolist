@@ -187,4 +187,49 @@ object MetrolistIconsRounded {
             }.build().also { _m_Rounded_SkipPrevious = it }
         private var _m_Rounded_SkipPrevious: ImageVector? = null
 
+        val Shuffle: ImageVector
+            get() = _m_Rounded_Shuffle ?: ImageVector.Builder(
+                name = "Shuffle",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                addPath(
+                    pathData = PathParser().parsePathString("M10.59,9.17L6.12,4.7c-0.39-0.39-1.02-0.39-1.41,0c-0.39,0.39-0.39,1.02,0,1.41l4.46,4.46L10.59,9.17z M14.89,15.55l3.13,3.13L16.03,20H20c0.55,0,1-0.45,1-1v-3.97l-1.99,1.99l-3.13-3.13L14.89,15.55z M18.02,7.48L5.41,20.09c-0.39,0.39-1.02,0.39-1.41,0c-0.39-0.39-0.39-1.02,0-1.41L16.59,6.09l-1.7-1.7C14.58,4.08,14.8,3.5,15.29,3.5H20c0.55,0,1,0.45,1,1v4.71c0,0.49-0.59,0.71-0.94,0.35L18.02,7.48z").toNodes(),
+                    fill = SolidColor(Color.Black),
+                )
+            }.build().also { _m_Rounded_Shuffle = it }
+        private var _m_Rounded_Shuffle: ImageVector? = null
+
+        val Repeat: ImageVector
+                    get() = _m_Rounded_Repeat ?: ImageVector.Builder(
+                        name = "Repeat",
+                        defaultWidth = 24.dp,
+                        defaultHeight = 24.dp,
+                        viewportWidth = 24f,
+                        viewportHeight = 24f,
+                    ).apply {
+                        addPath(
+                            pathData = PathParser().parsePathString("M7 7h10v1.79c0 .45.54.67.85.35l2.79-2.79c.2-.2.2-.51 0-.71l-2.79-2.79c-.31-.31-.85-.09-.85.36V5H6c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1s1-.45 1-1V7zm10 10H7v-1.79c0-.45-.54-.67-.85-.35l-2.79 2.79c-.2.2-.2.51 0 .71l2.79 2.79c.31.31.85.09.85-.36V19h11c.55 0 1-.45 1-1v-4c0-.55-.45-1-1-1s-1 .45-1 1v3z").toNodes(),
+                            fill = SolidColor(Color.Black),
+                        )
+                    }.build().also { _m_Rounded_Repeat = it }
+                private var _m_Rounded_Repeat: ImageVector? = null
+
+        val RepeatOne: ImageVector
+                    get() = _m_Rounded_RepeatOne ?: ImageVector.Builder(
+                        name = "RepeatOne",
+                        defaultWidth = 24.dp,
+                        defaultHeight = 24.dp,
+                        viewportWidth = 24f,
+                        viewportHeight = 24f,
+                    ).apply {
+                        addPath(
+                            pathData = PathParser().parsePathString("M7 7h10v1.79c0 .45.54.67.85.35l2.79-2.79c.2-.2.2-.51 0-.71l-2.79-2.79c-.31-.31-.85-.09-.85.36V5H6c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1s1-.45 1-1V7zm10 10H7v-1.79c0-.45-.54-.67-.85-.35l-2.79 2.79c-.2.2-.2.51 0 .71l2.79 2.79c.31.31.85.09.85-.36V19h11c.55 0 1-.45 1-1v-4c0-.55-.45-1-1-1s-1 .45-1 1v3zm-4-2.75V9.81c0-.45-.36-.81-.81-.81-.13 0-.25.03-.36.09l-1.49.74c-.21.1-.34.32-.34.55 0 .34.28.62.62.62h.88v3.25c0 .41.34.75.75.75s.75-.34.75-.75z").toNodes(),
+                            fill = SolidColor(Color.Black),
+                        )
+                    }.build().also { _m_Rounded_RepeatOne = it }
+                private var _m_Rounded_RepeatOne: ImageVector? = null
+
 }

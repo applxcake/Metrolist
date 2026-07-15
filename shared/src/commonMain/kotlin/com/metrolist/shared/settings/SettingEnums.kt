@@ -76,3 +76,8 @@ enum class AnimatedCoverResolution {
     HIGH_1080,
     ORIGINAL,
 }
+
+enum class PlayerType {
+    MODERN,
+    VINTAGE,
+}

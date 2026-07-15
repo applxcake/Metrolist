@@ -71,6 +71,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.BLURRED_ARTWORK)
     var sliderStyle by preference(SliderStyle.DEFAULT)
+    var playerType by preference(PlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
     var hidePlayerThumbnail by preference(false)
     var cropAlbumArt by preference(false)

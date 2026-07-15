@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
+import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.Settings
 
@@ -81,21 +82,28 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                     onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
                 ),
                 ListChooserSettingsItem(
-                    title = stringResource(R.string.slider_style),
-                    options = listOf(
-                        SliderStyle.DEFAULT,
-                        SliderStyle.LINEAR,
-                        SliderStyle.LINEAR_WAVY,
-                        SliderStyle.SQUIGGLY,
-                    ),
-                    selectedOption = when (Settings.shared.sliderStyle) {
-                        SliderStyle.WAVY, SliderStyle.SLIM -> SliderStyle.DEFAULT
-                        else -> Settings.shared.sliderStyle
-                    },
-                    optionToString = { it.toDisplayName() },
-                    onOptionSelected = { Settings.shared.sliderStyle = it },
-                ),
-                SwitchSettingsItem(
+                                    title = stringResource(R.string.slider_style),
+                                    options = listOf(
+                                        SliderStyle.DEFAULT,
+                                        SliderStyle.LINEAR,
+                                        SliderStyle.LINEAR_WAVY,
+                                        SliderStyle.SQUIGGLY,
+                                    ),
+                                    selectedOption = when (Settings.shared.sliderStyle) {
+                                        SliderStyle.WAVY, SliderStyle.SLIM -> SliderStyle.DEFAULT
+                                        else -> Settings.shared.sliderStyle
+                                    },
+                                    optionToString = { it.toDisplayName() },
+                                    onOptionSelected = { Settings.shared.sliderStyle = it },
+                                ),
+                                ListChooserSettingsItem(
+                                                                    title = stringResource(R.string.player_type),
+                                                                    options = PlayerType.entries,
+                                                                    selectedOption = Settings.shared.playerType,
+                                                                    optionToString = { it.toDisplayName() },
+                                                                    onOptionSelected = { Settings.shared.playerType = it },
+                                                                ),
+                                SwitchSettingsItem(
                     title = stringResource(R.string.use_rounded_rect_play_button),
                     checked = Settings.shared.useRoundedRectPlayButton,
                     onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
@@ -145,4 +153,10 @@ private fun SliderStyle.toDisplayName(): String =
         SliderStyle.SQUIGGLY -> "Squiggly"
         SliderStyle.LINEAR -> "Linear"
         SliderStyle.LINEAR_WAVY -> "Linear wavy"
+    }
+
+private fun PlayerType.toDisplayName(): String =
+    when (this) {
+        PlayerType.MODERN -> "Modern"
+        PlayerType.VINTAGE -> "Vintage"
     }
