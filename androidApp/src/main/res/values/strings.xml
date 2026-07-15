@@ -514,7 +514,9 @@
     <string name="appearance_app_icon">App icon</string>
     <string name="appearance_app_icon_description">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternate icons by Kayé (@thy_k on Discord)</string>
-    <string name="app_icon_original">Original</string>
+    <string name="app_icon_default">Default</string>
+    <string name="app_icon_dynamic">Dynamic</string>
+    <string name="app_icon_dynamic_bg">Dynamic Background</string>
     <string name="app_icon_arctic_haze">Arctic Haze</string>
     <string name="app_icon_lavender_leap">Lavender Leap</string>
     <string name="app_icon_metromallow">Metromallow</string>

@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -16,7 +18,9 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
@@ -108,6 +112,7 @@ class MusicService :
     KoinComponent {
     companion object {
         private const val TAG = "MusicService"
+        private const val NOTIFICATION_ID = 1
         private const val QUEUE_APPEND_BATCH_SIZE = 8
         private const val DISCORD_SYNC_POLL_INTERVAL_MS = 30_000L
         private const val DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE = 128
@@ -224,6 +229,22 @@ class MusicService :
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+
+        // Create notification channel for playback
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(
+            android.app.NotificationChannel(
+                "playback",
+                "Playback",
+                android.app.NotificationManager.IMPORTANCE_LOW,
+            ),
+        )
+
+        // Set up MediaSession notification provider with app icon
+        val defaultNotifProvider = DefaultMediaNotificationProvider(this@MusicService)
+        defaultNotifProvider.setSmallIcon(R.drawable.small_icon)
+        setMediaNotificationProvider(defaultNotifProvider)
+
         val onCreateStart = SystemClock.elapsedRealtime()
         Timber.tag(TAG).d("onCreate service init start")
 

@@ -20,11 +20,16 @@ enum class AppIcon(
     @DrawableRes val previewRes: Int,
     val enabledByDefault: Boolean = false,
 ) {
-    ORIGINAL(
-        aliasName = "MainActivityOriginal",
-        labelRes = R.string.app_icon_original,
-        previewRes = R.drawable.app_icon_original_preview,
+    DEFAULT(
+        aliasName = "MainActivityDefault",
+        labelRes = R.string.app_icon_default,
+        previewRes = R.drawable.app_icon_default_full,
         enabledByDefault = true,
+    ),
+    DYNAMIC(
+        aliasName = "MainActivityDynamic",
+        labelRes = R.string.app_icon_dynamic,
+        previewRes = R.drawable.app_icon_dynamic_full,
     ),
     ARCTIC_HAZE(
         aliasName = "MainActivityArcticHaze",
@@ -46,6 +51,11 @@ enum class AppIcon(
         labelRes = R.string.app_icon_pride_special,
         previewRes = R.drawable.app_icon_pride_special_full,
     ),
+    DYNAMIC_BG(
+        aliasName = "MainActivityDynamicBg",
+        labelRes = R.string.app_icon_dynamic_bg,
+        previewRes = R.drawable.app_icon_dynamic_bg_full,
+    ),
     STATIC(
         aliasName = "MainActivityKayeStatic",
         labelRes = R.string.app_icon_static,
@@ -64,7 +74,7 @@ enum class AppIcon(
     ;
 
     companion object {
-        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: ORIGINAL
+        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: DEFAULT
     }
 }
 

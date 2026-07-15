@@ -12,6 +12,8 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -22,6 +24,7 @@ import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
 import androidx.palette.graphics.Palette
@@ -29,8 +32,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-// TODO: Migrate import - R class resources may differ in KMP
-// import com.metrolist.android.R
+import com.metrolist.android.R
 // TODO: Migrate import - LyricsBackgroundStyle may not exist in KMP
 // import com.metrolist.android.ui.component.LyricsBackgroundStyle
 import kotlinx.coroutines.Dispatchers
@@ -279,37 +281,40 @@ object ComposeToImage {
             // Since it's a circle in preview: .clip(RoundedCornerShape(50)) which is usually circle for square box
             canvas.drawOval(logoBoxRect, logoBgPaint)
 
-            // TODO: Migrate import - small_icon may not exist in KMP
             // Draw Logo Icon
-            // val rawLogo = ContextCompat.getDrawable(context, R.drawable.small_icon)?.toBitmap()
-            // rawLogo?.let {
-            //     val logoPaint =
-            //         Paint().apply {
-            //             // If background is gradient/blur, tint might be tricky.
-            //             // Using bgColor for tint is safe for Solid, but for Gradient/Blur
-            //             // we might want a color that contrasts with secondaryTxtColor.
-            //             // Let's use the 'bgColor' passed in which is likely the dominant color or selected color.
-            //             // Or for simplicity, use a generic dark/light depending on theme.
-            //             colorFilter = PorterDuffColorFilter(bgColor, PorterDuff.Mode.SRC_IN)
-            //             isAntiAlias = true
-            //         }
-            //
-            //     // Center logo in box
-            //     val logoOffset = (logoBoxSize - logoIconSize) / 2f
-            //     val logoRect =
-            //         RectF(
-            //             padding + logoOffset,
-            //             footerY + logoOffset,
-            //             padding + logoBoxSize - logoOffset,
-            //             footerY + logoBoxSize - logoOffset,
-            //         )
-            //     canvas.drawBitmap(it, null, logoRect, logoPaint)
-            // }
+            val rawLogo = ContextCompat.getDrawable(context, R.drawable.small_icon)
+            if (rawLogo != null) {
+                val logoBitmap =
+                    Bitmap.createBitmap(
+                        rawLogo.intrinsicWidth.takeIf { it > 0 } ?: logoIconSize.toInt(),
+                        rawLogo.intrinsicHeight.takeIf { it > 0 } ?: logoIconSize.toInt(),
+                        Bitmap.Config.ARGB_8888,
+                    )
+                val logoCanvas = Canvas(logoBitmap)
+                rawLogo.setBounds(0, 0, logoCanvas.width, logoCanvas.height)
+                rawLogo.draw(logoCanvas)
+
+                val logoPaint =
+                    Paint().apply {
+                        colorFilter = PorterDuffColorFilter(bgColor, PorterDuff.Mode.SRC_IN)
+                        isAntiAlias = true
+                    }
+
+                // Center logo in box
+                val logoOffset = (logoBoxSize - logoIconSize) / 2f
+                val logoRect =
+                    RectF(
+                        padding + logoOffset,
+                        footerY + logoOffset,
+                        padding + logoBoxSize - logoOffset,
+                        footerY + logoBoxSize - logoOffset,
+                    )
+                canvas.drawBitmap(logoBitmap, null, logoRect, logoPaint)
+                logoBitmap.recycle()
+            }
 
             // Draw App Name
-            // TODO: Migrate import - app_name string resource may not exist in KMP
-            // val appName = context.getString(R.string.app_name)
-            val appName = "Metrolist" // Fallback
+            val appName = context.getString(R.string.app_name)
             val appNamePaint =
                 TextPaint().apply {
                     color = secondaryTxtColor
