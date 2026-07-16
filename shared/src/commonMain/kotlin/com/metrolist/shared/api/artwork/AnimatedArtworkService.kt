@@ -303,7 +303,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                     parameter("country", "US")
                 }
             }
-            val parsed = json.decodeFromString<AniTunesSearchResponse>(response.bodyAsText())
+            val body = response.bodyAsText()
+            if (!response.status.isSuccess() || body.isBlank()) {
+                YtLogger.w(TAG, "iTunes search skipped for \"$query\": status=${response.status}, emptyBody=${body.isBlank()}")
+                return emptyList()
+            }
+            val parsed = json.decodeFromString<AniTunesSearchResponse>(body)
             return parsed.results.filter { it.trackId !in seen }.also {
                 it.forEach { r -> seen.add(r.trackId) }
             }
@@ -331,7 +336,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                     parameter("country", "US")
                 }
             }
-            val parsed = json.decodeFromString<AniTunesSearchResponse>(response.bodyAsText())
+            val body = response.bodyAsText()
+            if (!response.status.isSuccess() || body.isBlank()) {
+                YtLogger.w(TAG, "Artist lookup skipped for $artistId: status=${response.status}, emptyBody=${body.isBlank()}")
+                return emptyList()
+            }
+            val parsed = json.decodeFromString<AniTunesSearchResponse>(body)
             return parsed.results.filter { it.kind == "song" && it.trackId !in seen }.also {
                 it.forEach { r -> seen.add(r.trackId) }
             }
@@ -357,7 +367,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                     parameter("country", "US")
                 }
             }
-            val parsed = json.decodeFromString<AniTunesArtistSearchResponse>(response.bodyAsText())
+            val body = response.bodyAsText()
+            if (!response.status.isSuccess() || body.isBlank()) {
+                YtLogger.w(TAG, "Artist ID lookup skipped for \"$artistName\": status=${response.status}, emptyBody=${body.isBlank()}")
+                return null
+            }
+            val parsed = json.decodeFromString<AniTunesArtistSearchResponse>(body)
             val match = parsed.results.firstOrNull {
                 normalizeArtist(it.artistName) == artistName
             }
