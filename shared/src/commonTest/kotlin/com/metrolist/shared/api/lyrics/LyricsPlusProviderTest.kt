@@ -25,7 +25,6 @@ class LyricsPlusProviderTest {
 
         assertEquals(
             listOf(
-                "lyricsplus.binimum.org",
                 "lyricsplus.prjktla.my.id",
                 "lyricsplus-seven.vercel.app",
             ),

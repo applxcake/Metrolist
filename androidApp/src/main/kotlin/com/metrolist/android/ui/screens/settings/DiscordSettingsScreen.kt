@@ -250,6 +250,7 @@ fun DiscordSettingsScreen(
     val lastErrorText = lastErrorKey?.let { key ->
         when (key) {
             "discord_error_loopback_timeout" -> stringResource(R.string.discord_error_loopback_timeout)
+            "discord_error_connection_failed" -> stringResource(R.string.discord_error_connection_failed)
             "discord_error_no_browser" -> stringResource(R.string.discord_error_no_browser)
             "discord_error_token_refresh_failed" -> stringResource(R.string.discord_error_token_refresh_failed)
             "discord_error_invalid_scope" -> stringResource(R.string.discord_error_invalid_scope)

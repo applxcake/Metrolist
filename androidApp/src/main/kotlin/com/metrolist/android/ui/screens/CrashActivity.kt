@@ -5,61 +5,89 @@
 
 package com.metrolist.android.ui.screens
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.Intent
-import android.os.Bundle
 import android.content.res.Configuration
+import android.net.Uri
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.android.R
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.ui.tv.tvHorizontalScrollFocus
 import com.metrolist.android.ui.tv.tvVerticalScrollFocus
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.utils.CrashHandler
+import com.metrolist.android.utils.CrashLogUploader
+import com.metrolist.android.utils.CrashPaste
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class CrashActivity : ComponentActivity() {
+    private val crashLog by lazy {
+        intent.getStringExtra(CrashHandler.EXTRA_CRASH_LOG) ?: getString(R.string.crash_no_log)
+    }
+    private val crashViewModel: CrashViewModel by viewModels {
+        CrashViewModel.Factory(crashLog)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        val crashLog = intent.getStringExtra(CrashHandler.EXTRA_CRASH_LOG) ?: getString(R.string.crash_no_log)
 
         setContent {
             val darkTheme = isSystemInDarkTheme()
@@ -69,8 +97,11 @@ class CrashActivity : ComponentActivity() {
                 ) {
                     CrashScreen(
                         crashLog = crashLog,
+                        uploadState = crashViewModel.uploadState,
                         onClose = { finishAffinity() },
-                        onShare = { shareCrashLog(crashLog) },
+                        onRetryUpload = crashViewModel::upload,
+                        onOpenPaste = ::openPaste,
+                        onShare = { paste -> shareCrashLog(crashLogWithPaste(crashLog, paste)) },
                     )
                 }
             }
@@ -99,6 +130,7 @@ class CrashActivity : ComponentActivity() {
                 Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, crashLog)
                     putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_subject))
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -115,17 +147,29 @@ class CrashActivity : ComponentActivity() {
             startActivity(Intent.createChooser(shareIntent, getString(R.string.crash_share_title)))
         }
     }
+
+    private fun openPaste(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            Timber.w(e, "Could not open crash paste")
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CrashScreen(
+private fun CrashScreen(
     crashLog: String,
+    uploadState: CrashUploadState,
     onClose: () -> Unit,
-    onShare: () -> Unit,
+    onRetryUpload: () -> Unit,
+    onOpenPaste: (String) -> Unit,
+    onShare: (CrashPaste?) -> Unit,
 ) {
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
+    val paste = (uploadState as? CrashUploadState.Uploaded)?.paste
     Scaffold(
         topBar = {
             TopAppBar(
@@ -151,7 +195,7 @@ fun CrashScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onShare,
+                onClick = { onShare(paste) },
                 icon = {
                     Icon(
                         MetrolistIcons.Outlined.Share,
@@ -182,6 +226,14 @@ fun CrashScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            CrashUploadStatus(
+                state = uploadState,
+                onRetry = onRetryUpload,
+                onOpenPaste = onOpenPaste,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // Crash log container
             Box(
                 modifier =
@@ -192,7 +244,7 @@ fun CrashScreen(
                         .padding(16.dp),
             ) {
                 Text(
-                    text = crashLog,
+                    text = crashLogWithPaste(crashLog, paste),
                     style =
                         MaterialTheme.typography.bodySmall.copy(
                             fontFamily = FontFamily.Monospace,
@@ -206,6 +258,137 @@ fun CrashScreen(
 
             // Bottom spacing for FAB
             Spacer(modifier = Modifier.height(88.dp))
+        }
+    }
+}
+
+@Composable
+private fun CrashUploadStatus(
+    state: CrashUploadState,
+    onRetry: () -> Unit,
+    onOpenPaste: (String) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        when (state) {
+            CrashUploadState.Uploading -> {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(R.string.crash_uploading),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            CrashUploadState.Failed -> {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.crash_upload_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
+            }
+
+            is CrashUploadState.Uploaded -> {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.crash_uploaded),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.crash_paste_id, state.paste.id),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = state.paste.url,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable { onOpenPaste(state.paste.url) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun crashLogWithPaste(
+    crashLog: String,
+    paste: CrashPaste?,
+): String =
+    if (paste == null) {
+        crashLog
+    } else {
+        buildString {
+            appendLine("Paste ID: ${paste.id}")
+            appendLine("Paste URL: ${paste.url}")
+            appendLine()
+            append(crashLog)
+        }
+    }
+
+private sealed interface CrashUploadState {
+    data object Uploading : CrashUploadState
+
+    data object Failed : CrashUploadState
+
+    data class Uploaded(
+        val paste: CrashPaste,
+    ) : CrashUploadState
+}
+
+private class CrashViewModel(
+    private val crashLog: String,
+    private val uploader: CrashLogUploader = CrashLogUploader(),
+) : ViewModel() {
+    var uploadState by mutableStateOf<CrashUploadState>(CrashUploadState.Uploading)
+        private set
+
+    private var uploadJob: Job? = null
+
+    init {
+        upload()
+    }
+
+    fun upload() {
+        if (uploadJob?.isActive == true) return
+        uploadState = CrashUploadState.Uploading
+        uploadJob =
+            viewModelScope.launch {
+                uploadState =
+                    try {
+                        CrashUploadState.Uploaded(uploader.upload(crashLog))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.w(e, "Could not upload crash log")
+                        CrashUploadState.Failed
+                    }
+            }
+    }
+
+    class Factory(
+        private val crashLog: String,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            require(modelClass.isAssignableFrom(CrashViewModel::class.java))
+            @Suppress("UNCHECKED_CAST")
+            return CrashViewModel(crashLog) as T
         }
     }
 }

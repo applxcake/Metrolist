@@ -556,6 +556,9 @@ object DiscordRpcManager {
                 _accessTokenFlow.value = token
                 DiscordTokenStore.storeAccessToken(token)
                 _connectionStatus.value = Status.Authorizing
+                _ready = false
+                _authorized = false
+                needsPresenceResend = true
                 try {
                     val refreshToken = DiscordTokenStore.getRefreshToken()
                     val expiresAt = DiscordTokenStore.getExpiresAt()
@@ -602,11 +605,12 @@ object DiscordRpcManager {
                     }
 
                     runCatching { gateway.close(4000, "reconnecting") }
+                    gateway.resetForFreshIdentify()
                     gateway.connect()
                     gateway.identify("Bearer ${accessToken ?: token}")
                 } catch (e: Throwable) {
-                    Timber.tag(TAG).e(e, "reconnectWithToken: connect/identify failed")
-                    _lastError.value = "discord_error_loopback_timeout"
+                    Timber.tag(TAG).w(e, "reconnectWithToken: connect/identify failed")
+                    _lastError.value = "discord_error_connection_failed"
                     _connectionStatus.value = Status.Disconnected
                 }
             }

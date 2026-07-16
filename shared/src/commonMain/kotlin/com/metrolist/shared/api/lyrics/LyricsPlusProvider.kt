@@ -172,7 +172,6 @@ class LyricsPlusProvider(
 
     private fun getPrioritizedBackends(): List<String> {
         val backends = listOf(
-            "https://lyricsplus.binimum.org",
             "https://lyricsplus.prjktla.my.id",
             "https://lyricsplus-seven.vercel.app",
         )

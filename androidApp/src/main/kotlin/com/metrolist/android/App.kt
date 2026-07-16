@@ -13,7 +13,9 @@ import android.os.Build
 import android.os.SystemClock
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.api.ChuckerInterceptor
+import com.chuckerteam.chucker.api.RetentionManager
 import com.metrolist.android.di.appModule
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.DownloadService
@@ -63,6 +65,13 @@ class App : Application(), SingletonImageLoader.Factory {
         SentryManager.initialize(this)
         AndroidNetworkInspector.install(
             ChuckerInterceptor.Builder(this)
+                .collector(
+                    ChuckerCollector(
+                        context = this,
+                        retentionPeriod = RetentionManager.Period.ONE_HOUR,
+                    ),
+                )
+                .maxContentLength(64L * 1024L)
                 .redactHeaders("Authorization", "Cookie", "Set-Cookie")
                 .build(),
         )

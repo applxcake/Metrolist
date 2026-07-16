@@ -459,6 +459,7 @@
     <string name="discord_status_authorized">Authorized</string>
     <string name="discord_error">Error</string>
     <string name="discord_error_loopback_timeout">Connection timed out. Please try again.</string>
+    <string name="discord_error_connection_failed">Could not connect to Discord. Metrolist will retry automatically.</string>
     <string name="discord_error_no_browser">No browser available for authorization.</string>
     <string name="discord_error_token_refresh_failed">Token refresh failed. Please log in again.</string>
     <string name="discord_error_invalid_scope">Invalid scope. Please log in again.</string>
@@ -853,4 +854,10 @@
     <string name="device_connect_permission_needed">Nearby devices permission is required for LAN discovery.</string>
     <string name="device_connect_grant_permission">Grant permission</string>
     <string name="device_connect_log">Connection log</string>
+
+    <!-- Crash report -->
+    <string name="crash_uploading">Uploading crash log...</string>
+    <string name="crash_uploaded">Crash log uploaded</string>
+    <string name="crash_upload_failed">Could not upload the crash log. You can still share it manually.</string>
+    <string name="crash_paste_id">Paste ID: %1$s</string>
 </resources>

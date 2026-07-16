@@ -69,6 +69,7 @@ class DiscordGateway(
 
     @Volatile
     private var gatewayUrl: String = DEFAULT_GATEWAY_URL
+    internal val currentGatewayUrl: String get() = gatewayUrl
 
     @Volatile
     private var reconnectAttempts: Int = 0
@@ -97,7 +98,7 @@ class DiscordGateway(
             openDeferred.await()
             Timber.tag(TAG).i("connect: WS opened (id=%d), gatewayUrl=%s", myId, gatewayUrl)
         } catch (e: Throwable) {
-            Timber.tag(TAG).e(e, "connect: failed to open WS (id=%d)", myId)
+            Timber.tag(TAG).w(e, "connect: failed to open WS (id=%d)", myId)
             runCatching { ws.cancel() }
             webSocket = null
             throw e
@@ -160,6 +161,14 @@ class DiscordGateway(
         Timber.tag(TAG).i("setGatewayUrl: %s", url)
     }
 
+    internal fun resetForFreshIdentify() {
+        _sessionId = null
+        _currentSeq = 0
+        reconnectAttempts = 0
+        gatewayUrl = DEFAULT_GATEWAY_URL
+        Timber.tag(TAG).i("resetForFreshIdentify: using canonical gateway")
+    }
+
     fun closeHttp() {
         runCatching {
             httpClient.dispatcher.executorService.shutdown()
@@ -208,7 +217,7 @@ class DiscordGateway(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (wsId != activeWebSocketId) return
-                Timber.tag(TAG).e(t, "onFailure: response=%s, wsId=%d", response?.code, wsId)
+                Timber.tag(TAG).w(t, "onFailure: response=%s, wsId=%d", response?.code, wsId)
                 if (!openDeferred.isCompleted) {
                     openDeferred.completeExceptionally(t)
                 }
@@ -287,7 +296,7 @@ class DiscordGateway(
                 val resumable = (json.opt("d") as? Boolean) ?: false
                 Timber.tag(TAG).w("INVALID_SESSION: resumable=%s", resumable)
                 if (!resumable) {
-                    _sessionId = null
+                    resetForFreshIdentify()
                 }
                 _events.emit(GatewayEvent.InvalidSession(resumable))
                 webSocket?.close(4000, "invalid session")
@@ -325,8 +334,7 @@ class DiscordGateway(
 
         if (code == 1000 && remote) {
             Timber.tag(TAG).d("handleClose: clean remote close (code=1000), resetting session")
-            _sessionId = null
-            _currentSeq = 0
+            resetForFreshIdentify()
             return
         }
 
@@ -341,8 +349,7 @@ class DiscordGateway(
         when (action) {
             is ReconnectAction.SurfaceFatal -> {
                 Timber.tag(TAG).w("SurfaceFatal for closeCode=%d, giving up", code)
-                _sessionId = null
-                _currentSeq = 0
+                resetForFreshIdentify()
             }
             is ReconnectAction.RefreshAndReIdentify -> {
                 Timber.tag(TAG).w("RefreshAndReIdentify for closeCode=%d, delegating to manager", code)
@@ -375,7 +382,7 @@ class DiscordGateway(
         try {
             connect()
         } catch (e: Throwable) {
-            Timber.tag(TAG).e(e, "performReconnect: connect failed")
+            Timber.tag(TAG).w(e, "performReconnect: connect failed")
             return
         }
 
