@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
+import com.metrolist.android.utils.SentryManager
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryPlaylists
 import com.metrolist.shared.settings.Settings
@@ -72,6 +73,18 @@ fun PrivacySettingsScreen(
                         description = stringResource(R.string.hidden_playlists_desc),
                         currentValue = stringResource(R.string.hidden_playlists_count, hiddenPlaylistCount),
                         onClick = onNavigateToHiddenPlaylists,
+                    ),
+                ),
+        )
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.privacy_diagnostics),
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.sentry_error_reporting),
+                        description = stringResource(R.string.sentry_error_reporting_desc),
+                        checked = Settings.shared.sentryEnabled,
+                        onCheckedChange = SentryManager::setEnabled,
                     ),
                 ),
         )

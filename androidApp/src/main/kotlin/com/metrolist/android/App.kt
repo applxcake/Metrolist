@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.SystemClock
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.metrolist.android.di.appModule
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.DownloadService
@@ -21,7 +22,9 @@ import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.IconUtils
+import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
+import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.state.SongLikeState
@@ -55,12 +58,18 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         val appStart = SystemClock.elapsedRealtime()
         instance = this
+        AndroidContextProvider.applicationContext = applicationContext
 
-        // Install crash handler and timber first
+        SentryManager.initialize(this)
+        AndroidNetworkInspector.install(
+            ChuckerInterceptor.Builder(this)
+                .redactHeaders("Authorization", "Cookie", "Set-Cookie")
+                .build(),
+        )
+
+        // Install the app crash handler and logging before other app services.
         CrashHandler.install(this)
         Timber.plant(Timber.DebugTree())
-
-        AndroidContextProvider.applicationContext = applicationContext
 
         val koinStart = SystemClock.elapsedRealtime()
         startKoin {

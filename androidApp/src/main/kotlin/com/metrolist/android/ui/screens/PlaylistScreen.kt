@@ -39,9 +39,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
@@ -127,10 +130,12 @@ fun PlaylistScreen(
     var galleryItems by remember { mutableStateOf<List<DetailGalleryItem>>(emptyList()) }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
+    val operationState by viewModel.operationState
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val downloadManager: SongDownloadManager = koinInject()
     val imageLoader: ImageLoader = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
@@ -215,6 +220,12 @@ fun PlaylistScreen(
         }
     }
 
+    LaunchedEffect(operationState.message) {
+        val message = operationState.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.consumeOperationMessage()
+    }
+
     fun downloadSongs(targetSongs: List<SongItem>) {
         requireDownloadNotifications {
             coroutineScope.launch {
@@ -228,6 +239,7 @@ fun PlaylistScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (isEditablePlaylist) {
                 ExtendedFloatingActionButton(
@@ -405,7 +417,6 @@ fun PlaylistScreen(
                                         onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
                                         onSwipeRemove = {
                                             viewModel.removeSong(song)
-                                            Toast.makeText(context, "Removed from playlist", Toast.LENGTH_SHORT).show()
                                         },
                                         canSwipeRemove = canRemoveFromPlaylist && !reorderMode,
                                         onArtistClick = onArtistClick,
@@ -452,6 +463,15 @@ fun PlaylistScreen(
                 ) {
                     androidx.compose.material3.ContainedLoadingIndicator()
                 }
+            }
+            if (operationState.inProgressSongIds.isNotEmpty()) {
+                LinearProgressIndicator(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(top = paddingValues.calculateTopPadding()),
+                )
             }
         }
 
@@ -555,7 +575,6 @@ fun PlaylistScreen(
                 onDismiss = { showAddSongSheet = false },
                 onAddSong = { song ->
                     viewModel.addSong(song)
-                    Toast.makeText(context, "Added ${song.title}", Toast.LENGTH_SHORT).show()
                 },
             )
         }

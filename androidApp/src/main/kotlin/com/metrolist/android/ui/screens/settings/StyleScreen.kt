@@ -32,12 +32,17 @@ fun StyleScreen(onNavigateBack: () -> Unit) {
                     ListChooserSettingsItem(
                         title = stringResource(R.string.theme_mode),
                         options = ThemeMode.entries,
-                        selectedOption = Settings.shared.themeMode,
+                        selectedOption =
+                            if (Settings.shared.pureBlack || Settings.shared.themeMode == ThemeMode.PURE_BLACK) {
+                                ThemeMode.PURE_BLACK
+                            } else {
+                                Settings.shared.themeMode
+                            },
                         optionToString = { it.toDisplayName() },
                         onOptionSelected = { mode ->
                             when (mode) {
                                 ThemeMode.PURE_BLACK -> {
-                                    Settings.shared.themeMode = ThemeMode.DARK
+                                    Settings.shared.themeMode = ThemeMode.PURE_BLACK
                                     Settings.shared.pureBlack = true
                                 }
                                 ThemeMode.DARK -> {

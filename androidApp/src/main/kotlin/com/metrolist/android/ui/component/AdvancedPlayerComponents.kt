@@ -75,7 +75,7 @@ fun AnimatedPlayerButton(
         targetValue = if (isPressed) pressScale else 1f,
         animationSpec =
             spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
+                dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessHigh,
             ),
         label = "button_scale",

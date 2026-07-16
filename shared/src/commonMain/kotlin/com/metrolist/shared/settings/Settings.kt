@@ -25,6 +25,7 @@ import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
+import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
@@ -205,6 +206,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lastNotifiedUpdateVersion by preference("")
     var pendingUpdateReleaseJson by preference("")
     var enableLogging by preference(false)
+    var sentryEnabled by preference(SentryEnabledKey.name, true)
     var blockScreenshots by preference(false)
     var keepScreenOn by preference(false)
     var enableDiscordIntegration by preference(false)

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -42,6 +44,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -68,22 +71,32 @@ fun BottomSheet(
     preserveContentWhenCollapsed: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    LocalDensity.current
+    val density = LocalDensity.current
+    val mandatoryGestureBottom = WindowInsets.mandatorySystemGestures.getBottom(density)
     val dragGestureModifier =
         if (isExpandable) {
-            Modifier.pointerInput(state) {
+            Modifier.pointerInput(state, mandatoryGestureBottom) {
                 val velocityTracker = VelocityTracker()
+                var dragAccepted = false
+                var dragStartValue = state.value
 
                 detectVerticalDragGestures(
+                    onDragStart = { offset ->
+                        val translationY = with(density) { (state.expandedBound - state.value).toPx().coerceAtLeast(0f) }
+                        dragAccepted = offset.y + translationY < size.height - mandatoryGestureBottom
+                        dragStartValue = state.value
+                    },
                     onVerticalDrag = { change, dragAmount ->
+                        if (!dragAccepted) return@detectVerticalDragGestures
                         velocityTracker.addPointerInputChange(change)
                         state.dispatchRawDelta(dragAmount)
                     },
                     onDragCancel = {
                         velocityTracker.resetTracking()
-                        state.snapTo(state.collapsedBound)
+                        if (dragAccepted) state.snapTo(dragStartValue)
                     },
                     onDragEnd = {
+                        if (!dragAccepted) return@detectVerticalDragGestures
                         val velocity = -velocityTracker.calculateVelocity().y
                         velocityTracker.resetTracking()
                         state.performFling(velocity, onDismiss)
@@ -134,6 +147,16 @@ fun BottomSheet(
             BoxWithConstraints(
                 modifier =
                     Modifier
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            if (state.isCollapsed) {
+                                layout(0, 0) { }
+                            } else {
+                                layout(placeable.width, placeable.height) {
+                                    placeable.placeRelative(0, 0)
+                                }
+                            }
+                        }
                         .fillMaxSize()
                         .focusProperties { canFocus = state.isExpanded }
                         .graphicsLayer {

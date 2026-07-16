@@ -3,6 +3,29 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.sentry.android)
+}
+
+val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
+
+sentry {
+    includeProguardMapping.set(true)
+    includeSourceContext.set(sentryAuthToken.isPresent)
+    autoUploadSourceContext.set(sentryAuthToken.isPresent)
+    autoUploadProguardMapping.set(sentryAuthToken.isPresent)
+    additionalSourceDirsForSourceContext.set(
+        setOf(
+            rootProject.file("shared/src/commonMain/kotlin").absolutePath,
+            rootProject.file("shared/src/androidMain/kotlin").absolutePath,
+        ),
+    )
+    autoInstallation {
+        sentryVersion.set(libs.versions.sentry)
+    }
+    tracingInstrumentation.enabled.set(false)
+    org.set("metrolistgroup")
+    projectName.set("kotlin")
+    authToken.set(sentryAuthToken)
 }
 
 android {
@@ -29,7 +52,13 @@ android {
     val keyAliasName = System.getenv("KEY_ALIAS") ?: ""
     val keyPasswordVal = System.getenv("KEY_PASSWORD") ?: ""
 
-    if (keystorePath.isNotBlank() && storePassword.isNotBlank() && keyAliasName.isNotBlank() && keyPasswordVal.isNotBlank()) {
+    val hasReleaseSigning =
+        keystorePath.isNotBlank() &&
+            storePassword.isNotBlank() &&
+            keyAliasName.isNotBlank() &&
+            keyPasswordVal.isNotBlank()
+
+    if (hasReleaseSigning) {
         signingConfigs {
             create("release")
         }
@@ -49,7 +78,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (keystorePath.isNotBlank()) signingConfigs["release"] else null
+            signingConfig = if (hasReleaseSigning) signingConfigs["release"] else null
         }
         debug {
             // required for debugging, DO NOT CHANGE
@@ -186,6 +215,7 @@ dependencies {
     androidTestImplementation(libs.junit4)
     testImplementation(libs.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    implementation(libs.chucker)
 
     coreLibraryDesugaring(libs.desugaring)
 }

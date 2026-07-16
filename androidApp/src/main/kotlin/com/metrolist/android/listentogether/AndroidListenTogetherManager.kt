@@ -8,6 +8,7 @@ import com.metrolist.shared.listentogether.network.*
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.HttpClient
@@ -191,6 +192,11 @@ object AndroidListenTogetherManager {
             connectTimeoutMillis = 30_000
             requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
             socketTimeoutMillis = 60_000
+        }
+        engine {
+            config {
+                AndroidNetworkInspector.configure(this)
+            }
         }
     }
 

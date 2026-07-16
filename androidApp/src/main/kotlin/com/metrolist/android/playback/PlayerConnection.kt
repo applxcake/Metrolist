@@ -137,6 +137,7 @@ class PlayerConnection(
         isBound = false
         _queueSongs.value = emptyList()
         _isQueueLoading.value = false
+        _sleepTimerState.value = SleepTimerState()
         queueTitle.value = null
         currentMediaItemIndex.value = -1
     }

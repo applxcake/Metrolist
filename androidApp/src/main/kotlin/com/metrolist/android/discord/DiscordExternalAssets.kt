@@ -1,5 +1,6 @@
 package com.metrolist.android.discord
 
+import com.metrolist.shared.network.AndroidNetworkInspector
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -29,6 +30,11 @@ object DiscordExternalAssets {
                 requestTimeoutMillis = 10_000L
                 connectTimeoutMillis = 5_000L
                 socketTimeoutMillis = 10_000L
+            }
+            engine {
+                config {
+                    AndroidNetworkInspector.configure(this)
+                }
             }
             expectSuccess = false
         }

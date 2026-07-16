@@ -20,6 +20,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,6 +52,9 @@ class PlaylistViewModel(
     private val _errorMessage = mutableStateOf<String?>(null)
     val errorMessage: State<String?> = _errorMessage
 
+    private val _operationState = mutableStateOf(PlaylistOperationState())
+    val operationState: State<PlaylistOperationState> = _operationState
+
     private val _downloadedSongIds = mutableStateOf<Set<String>>(emptySet())
     val downloadedSongIds: State<Set<String>> = _downloadedSongIds
 
@@ -58,7 +62,9 @@ class PlaylistViewModel(
     private var pendingRemoteMoveCommit = false
     private var preparingRemoteMove = false
     private var remoteMovePreparationGeneration = 0L
-    private val reorderMutex = Mutex()
+    private val mutationMutex = Mutex()
+    private val reorderMutex = mutationMutex
+    private var playlistLoadJob: kotlinx.coroutines.Job? = null
 
     init {
         loadPlaylist()
@@ -67,9 +73,16 @@ class PlaylistViewModel(
     }
 
     fun loadPlaylist(playlistId: String? = _playlistId.value) {
+        if (_playlistId.value != playlistId) {
+            _playlistInfo.value = null
+            _songs.value = emptyList()
+            _playlistTrackCount.value = 0
+        }
         _playlistId.value = playlistId
-        viewModelScope.launch {
-            _isLoading.value = true
+        playlistLoadJob?.cancel()
+        playlistLoadJob = viewModelScope.launch {
+            mutationMutex.withLock {
+            _isLoading.value = _playlistInfo.value == null && _songs.value.isEmpty()
             _errorMessage.value = null
             try {
                 val id = playlistId ?: return@launch
@@ -112,6 +125,8 @@ class PlaylistViewModel(
                 _songs.value = BlockedContent.filterSongs(songs)
                 cachePlaylist(id, playlistInfo, songs)
                 println("PlaylistViewModel: Found ${songs.size} songs")
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 if (playlistId == null || !loadLocalPlaylist(playlistId, preferBrowseId = true)) {
                     println("PlaylistViewModel: Error loading playlist: ${t.message}")
@@ -120,6 +135,7 @@ class PlaylistViewModel(
                 }
             } finally {
                 _isLoading.value = false
+            }
             }
         }
     }
@@ -163,64 +179,99 @@ class PlaylistViewModel(
 
     fun removeSong(song: SongItem) {
         val playlistId = _playlistId.value ?: return
+        if (_operationState.value.inProgressSongIds.isNotEmpty()) return
         viewModelScope.launch {
-            if (playlistId == "liked") {
-                SongLikeState.removeLike(song.id)
-                _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
-                return@launch
-            }
+            _operationState.value = PlaylistOperationState(inProgressSongIds = setOf(song.id))
+            mutationMutex.withLock {
+                try {
+                    if (playlistId == "liked") {
+                        SongLikeState.removeLike(song.id)
+                        if (_playlistId.value == playlistId) {
+                            _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
+                        }
+                    } else {
+                        val localPlaylist = localPlaylistFor(playlistId)
+                        val playlistSongs = localPlaylist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
+                        val playlistSong = playlistSongs.firstOrNull {
+                            if (song.playlistSetVideoId != null) {
+                                it.map.setVideoId == song.playlistSetVideoId
+                            } else {
+                                it.map.songId == song.id
+                            }
+                        }
+                        val remoteId = localPlaylist?.playlist?.browseId ?: playlistId.takeUnless { it.startsWith("LP") }
+                        val setVideoId = playlistSong?.map?.setVideoId ?: song.playlistSetVideoId
+                        if (remoteId != null) {
+                            checkNotNull(setVideoId) { "This song is missing its YouTube playlist identifier" }
+                            GlobalYouTubeRepository.instance.removePlaylistSong(remoteId, setVideoId, song.id).getOrThrow()
+                        }
 
-            val localPlaylist = localPlaylistFor(playlistId)
-            val playlistSongs = localPlaylist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
-            val playlistSong = playlistSongs.firstOrNull {
-                if (song.playlistSetVideoId != null) {
-                    it.map.setVideoId == song.playlistSetVideoId
-                } else {
-                    it.map.songId == song.id
+                        if (_playlistId.value == playlistId) {
+                            _songs.value = _songs.value.filterNot {
+                                if (song.playlistSetVideoId != null) {
+                                    it.playlistSetVideoId == song.playlistSetVideoId
+                                } else {
+                                    it.id == song.id
+                                }
+                            }
+                        }
+                        if (localPlaylist != null && playlistSong != null) {
+                            database.dao().delete(playlistSong.map)
+                            database.dao().decrementPositionsAfter(localPlaylist.id, playlistSong.map.position)
+                            if (_playlistId.value == playlistId) loadLocalPlaylist(playlistId, preferBrowseId = true)
+                        }
+                    }
+                    _operationState.value = PlaylistOperationState(message = "Removed from playlist")
+                } catch (e: CancellationException) {
+                    _operationState.value = PlaylistOperationState()
+                    throw e
+                } catch (e: Exception) {
+                    _operationState.value =
+                        PlaylistOperationState(message = "Couldn't finish removing the song: ${e.message ?: "Unknown error"}")
                 }
-            }
-            _songs.value = _songs.value.filterNot {
-                if (song.playlistSetVideoId != null) {
-                    it.playlistSetVideoId == song.playlistSetVideoId
-                } else {
-                    it.id == song.id
-                }
-            }
-            if (localPlaylist != null && playlistSong != null) {
-                database.dao().delete(playlistSong.map)
-                database.dao().decrementPositionsAfter(localPlaylist.id, playlistSong.map.position)
-                loadLocalPlaylist(playlistId, preferBrowseId = true)
-            }
-
-            val remoteId = localPlaylist?.playlist?.browseId ?: playlistId.takeUnless { it.startsWith("LP") }
-            val setVideoId = playlistSong?.map?.setVideoId ?: song.playlistSetVideoId
-            if (remoteId != null && setVideoId != null) {
-                GlobalYouTubeRepository.instance.removePlaylistSong(remoteId, setVideoId, song.id)
             }
         }
     }
 
     fun addSong(song: SongItem) {
         val playlistId = _playlistId.value ?: return
+        if (_operationState.value.inProgressSongIds.isNotEmpty()) return
         viewModelScope.launch {
-            if (playlistId == "liked") {
-                SongLikeState.addLike(song)
-                _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
-                return@launch
-            }
-
-            val playlist = localPlaylistFor(playlistId)
-            if (playlist != null && database.dao().checkInPlaylist(playlist.id, song.id) == 0) {
-                upsertSong(song)
-                database.dao().addSongToPlaylist(playlist, listOf(song.id))
-                loadLocalPlaylist(playlistId, preferBrowseId = true)
-            }
-            val remoteId = playlist?.playlist?.browseId ?: playlistId.takeUnless { it.startsWith("LP") }
-            if (remoteId != null) {
-                GlobalYouTubeRepository.instance.addToPlaylist(remoteId, song.id)
-                runCatching { loadPlaylist(remoteId) }
+            _operationState.value = PlaylistOperationState(inProgressSongIds = setOf(song.id))
+            mutationMutex.withLock {
+                try {
+                    if (playlistId == "liked") {
+                        SongLikeState.addLike(song)
+                        if (_playlistId.value == playlistId) {
+                            _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
+                        }
+                    } else {
+                        val playlist = localPlaylistFor(playlistId)
+                        val remoteId = playlist?.playlist?.browseId ?: playlistId.takeUnless { it.startsWith("LP") }
+                        if (remoteId != null) {
+                            GlobalYouTubeRepository.instance.addToPlaylist(remoteId, song.id).getOrThrow()
+                        }
+                        if (playlist != null && database.dao().checkInPlaylist(playlist.id, song.id) == 0) {
+                            upsertSong(song)
+                            database.dao().addSongToPlaylist(playlist, listOf(song.id))
+                            if (_playlistId.value == playlistId) loadLocalPlaylist(playlistId, preferBrowseId = true)
+                        }
+                        if (remoteId != null && _playlistId.value == playlistId) loadPlaylist(remoteId)
+                    }
+                    _operationState.value = PlaylistOperationState(message = "Added ${song.title}")
+                } catch (e: CancellationException) {
+                    _operationState.value = PlaylistOperationState()
+                    throw e
+                } catch (e: Exception) {
+                    _operationState.value =
+                        PlaylistOperationState(message = "Couldn't finish adding ${song.title}: ${e.message ?: "Unknown error"}")
+                }
             }
         }
+    }
+
+    fun consumeOperationMessage() {
+        _operationState.value = _operationState.value.copy(message = null)
     }
 
     fun moveSong(
@@ -522,6 +573,11 @@ class PlaylistViewModel(
             title.equals("New Episodes", ignoreCase = true) ||
             title.equals("Episodes for Later", ignoreCase = true)
 }
+
+data class PlaylistOperationState(
+    val inProgressSongIds: Set<String> = emptySet(),
+    val message: String? = null,
+)
 
 enum class PlaylistSongSortType(val displayName: String) {
     DATE_ADDED("Date added"),

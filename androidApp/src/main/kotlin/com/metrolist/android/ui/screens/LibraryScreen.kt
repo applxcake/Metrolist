@@ -5,6 +5,12 @@
 package com.metrolist.android.ui
 
 import android.content.res.Configuration
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -21,6 +27,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,12 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.constants.NavigationBarHeight
+import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -60,6 +70,7 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
     var selectedFilter by remember { mutableStateOf<LibraryFilter?>(null) }
@@ -71,6 +82,8 @@ fun LibraryScreen(
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
     var renameName by remember { mutableStateOf("") }
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
+    var networkAvailable by remember { mutableStateOf(context.isInternetConnected()) }
+    var observedOffline by remember { mutableStateOf(!networkAvailable) }
     val hiddenPlaylistIds = remember(hiddenPlaylistVersion) { HiddenLibraryPlaylists.ids() }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -88,6 +101,36 @@ fun LibraryScreen(
             if (Settings.shared.showTopPlaylist) add(LibraryAutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp))
             if (Settings.shared.showCachedPlaylist) add(LibraryAutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached))
             if (Settings.shared.showUploadedPlaylist) add(LibraryAutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload))
+        }
+    }
+
+    DisposableEffect(context) {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val mainHandler = Handler(Looper.getMainLooper())
+        fun publishCurrentState() {
+            mainHandler.post { networkAvailable = context.isInternetConnected() }
+        }
+        val callback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = publishCurrentState()
+
+                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = publishCurrentState()
+
+                override fun onLost(network: Network) = publishCurrentState()
+            }
+        connectivityManager.registerDefaultNetworkCallback(callback)
+        onDispose {
+            connectivityManager.unregisterNetworkCallback(callback)
+            mainHandler.removeCallbacksAndMessages(null)
+        }
+    }
+
+    LaunchedEffect(networkAvailable) {
+        if (!networkAvailable) {
+            observedOffline = true
+        } else if (observedOffline) {
+            observedOffline = false
+            viewModel.refresh(force = true)
         }
     }
 
@@ -123,7 +166,7 @@ fun LibraryScreen(
         val refreshState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
-            onRefresh = { viewModel.refresh() },
+            onRefresh = { if (networkAvailable) viewModel.refresh() },
             state = refreshState,
             indicator = {
                 PullToRefreshDefaults.Indicator(

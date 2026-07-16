@@ -51,6 +51,7 @@ fun Song.toSongItem(): SongItem =
         libraryAddToken = song.libraryAddToken,
         libraryRemoveToken = song.libraryRemoveToken,
         isUploaded = song.isUploaded,
+        year = song.year ?: album?.year,
         uploadEntityId = song.uploadEntityId,
         musicVideoType = when {
             song.isEpisode -> "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
@@ -59,6 +60,17 @@ fun Song.toSongItem(): SongItem =
         },
         podcastId = song.albumId.takeIf { song.isEpisode },
     )
+
+private fun SongItem.withLocalLibraryMetadata(local: SongItem?): SongItem =
+    if (local == null) {
+        this
+    } else {
+        copy(
+            isExplicit = isExplicit || local.isExplicit,
+            libraryAddToken = libraryAddToken ?: local.libraryAddToken,
+            libraryRemoveToken = libraryRemoveToken ?: local.libraryRemoveToken,
+        )
+    }
 
 @Stable
 @Serializable
@@ -147,8 +159,17 @@ class HomeViewModel(
                 val localKeepListening = BlockedContent.filterSongs(keepListeningDeferred.await().map { it.toSongItem() })
                 val localSpeedDial = speedDialDeferred.await()
 
-                // Map sections to specific categories based on browseId (reliable across locales)
-                val sections = BlockedContent.filterSections(homePageData.sections)
+                val localSongMetadata =
+                    (localQuickPicks + localForgottenFavorites + localKeepListening).associateBy { it.id }
+                // API home cards omit some local status fields; preserve them when the song is cached.
+                val sections =
+                    BlockedContent.filterSections(homePageData.sections).map { section ->
+                        section.copy(
+                            items = section.items.map { item ->
+                                if (item is SongItem) item.withLocalLibraryMetadata(localSongMetadata[item.id]) else item
+                            },
+                        )
+                    }
 
                 // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                 val apiQuickPicks = findSectionSongs(sections, listOf("Quick picks", "quickpick", "for you", "made for you"))

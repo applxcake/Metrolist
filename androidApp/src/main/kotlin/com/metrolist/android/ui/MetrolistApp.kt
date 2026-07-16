@@ -98,6 +98,7 @@ import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
 import com.metrolist.android.ui.component.LocalMenuState
@@ -183,7 +184,7 @@ fun MetrolistApp(
     val authManager = remember { AuthManager() }
 
     val themeMode = Settings.shared.themeMode
-    val pureBlack = Settings.shared.pureBlack
+    val pureBlack = Settings.shared.pureBlack || themeMode == ThemeMode.PURE_BLACK
     val dynamicThemeEnabled = Settings.shared.dynamicTheme
 
     val darkTheme = when (themeMode) {
@@ -377,7 +378,10 @@ fun MetrolistApp(
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
         val configuration = LocalConfiguration.current
         val isAndroidTv = remember(configuration.uiMode) { context.isAndroidTv() }
-        val useNavigationRail = shouldShowNavigationBar && (isAndroidTv || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        val useNavigationRail =
+            shouldShowNavigationBar &&
+                (isAndroidTv ||
+                    (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenWidthDp >= 600))
         val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
@@ -465,6 +469,7 @@ fun MetrolistApp(
                         initialAnchor = dismissedAnchor,
                     )
                 var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
+                var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                 val miniPlayerFocusRequester = remember { FocusRequester() }
 
                 LaunchedEffect(Unit) {
@@ -482,6 +487,7 @@ fun MetrolistApp(
                         IncomingDestination.Home -> navigationState.topLevelRoute = Screen.Home
                         IncomingDestination.Library -> navigationState.topLevelRoute = Screen.Library
                         IncomingDestination.Updates -> navigator.navigate(Screen.Updates)
+                        IncomingDestination.Player -> pendingOpenPlayer = true
                         is IncomingDestination.Search -> {
                             pendingSearchQuery = destination.query
                             navigationState.topLevelRoute = Screen.Search
@@ -533,6 +539,13 @@ fun MetrolistApp(
                         }
                     }
                     onIncomingIntentConsumed(intent)
+                }
+
+                LaunchedEffect(pendingOpenPlayer, hasMedia) {
+                    if (pendingOpenPlayer && hasMedia) {
+                        playerBottomSheetState.expandSoft()
+                        pendingOpenPlayer = false
+                    }
                 }
 
                 // When the collapsed bound changes (e.g. rotation changes insets),
@@ -1049,6 +1062,7 @@ private sealed interface IncomingDestination {
     data object Home : IncomingDestination
     data object Library : IncomingDestination
     data object Updates : IncomingDestination
+    data object Player : IncomingDestination
     data class Search(val query: String? = null) : IncomingDestination
     data class PlaySearch(val query: String) : IncomingDestination
     data class Album(val id: String) : IncomingDestination
@@ -1065,6 +1079,7 @@ private fun Intent.toIncomingDestination(): IncomingDestination? {
         MainActivity.ACTION_SEARCH -> return IncomingDestination.Search()
         MainActivity.ACTION_LIBRARY -> return IncomingDestination.Library
         MainActivity.ACTION_UPDATES -> return IncomingDestination.Updates
+        MusicService.ACTION_OPEN_PLAYER -> return IncomingDestination.Player
         MainActivity.ACTION_OPEN_WIDGET_TARGET -> return widgetTargetDestination()
         "android.media.action.MEDIA_PLAY_FROM_SEARCH" -> {
             getStringExtra(SearchManager.QUERY)

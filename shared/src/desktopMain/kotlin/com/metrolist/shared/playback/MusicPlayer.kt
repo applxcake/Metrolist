@@ -34,11 +34,13 @@ actual class MusicPlayer actual constructor() {
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
     actual val loadError: StateFlow<String?> = gstPlayer.loadError
+    val loadFailure: StateFlow<DesktopPlaybackFailure?> = gstPlayer.loadFailure
 
     var currentPlaybackResource: PlaybackResource? = null
         private set
 
     val streamError: SharedFlow<String> = gstPlayer.streamError
+    val streamFailure: SharedFlow<DesktopPlaybackFailure> = gstPlayer.streamFailure
 
     init {
         scope.launch {

@@ -85,6 +85,7 @@ import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.MemoryMonitor
 import com.metrolist.desktop.utils.SkiaCacheCleaner
@@ -357,6 +358,7 @@ private fun shutdownApp(
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
             runCatching { MemoryMonitor.shutdown() }
+            runCatching { io.sentry.Sentry.close() }
             runCatching { AppLogger.shutdown() }
             applicationScope.cancel()
         } finally {
@@ -369,6 +371,7 @@ fun main() {
     com.metrolist.desktop.backup.DesktopBackupRestoreManager.applyPendingRestore(Settings.shared)
     // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
+    SentryManager.initialize()
     val isLinux = OsUtil.isLinux
 
 

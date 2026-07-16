@@ -13,6 +13,7 @@ import androidx.core.content.FileProvider
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import java.io.File
 import java.security.MessageDigest
@@ -83,7 +84,10 @@ object AppUpdateManager {
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
-    private val client = OkHttpClient()
+    private val client =
+        OkHttpClient.Builder()
+            .apply { AndroidNetworkInspector.configure(this) }
+            .build()
     private val json = Json { ignoreUnknownKeys = true }
     private val mutableState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     private val mutableReleases = MutableStateFlow<List<GitHubRelease>>(emptyList())

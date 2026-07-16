@@ -34,6 +34,11 @@ internal fun invalidateYouTubeSession(innerTube: InnerTube) {
     Settings.shared.accountChannelHandle = ""
     Settings.shared.accountThumbnail = ""
     Settings.shared.useLoginForBrowse = false
+    Settings.shared.lastLibraryRefreshEpoch = 0L
+    Settings.shared.lastLibraryRefreshAccount = ""
+    Settings.shared.lastRemoteLibraryItemKeysJson = "[]"
+    Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]"
+    Settings.shared.queuedYouTubeHistoryJson = ""
 
     innerTube.cookie = null
     innerTube.visitorData = null

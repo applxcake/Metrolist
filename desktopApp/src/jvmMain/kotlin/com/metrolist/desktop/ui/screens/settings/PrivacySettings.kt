@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -91,6 +92,14 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
                 searchKeywords = listOf("history", "data", "privacy", "cache", "analytics"),
             ) {
+                SettingsToggle(
+                    title = "Sentry error reporting",
+                    subtitle = "Send crashes, playback failures, and diagnostic context to help improve Metrolist",
+                    checked = Settings.shared.sentryEnabled,
+                    onCheckedChange = SentryManager::setEnabled,
+                    colorScheme = colorScheme,
+                )
+
                 SettingsToggle(
                     title = "Pause listen history",
                     subtitle = "Stops recording played songs to your local history",

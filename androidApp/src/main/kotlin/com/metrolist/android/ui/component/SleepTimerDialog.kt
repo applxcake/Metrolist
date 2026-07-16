@@ -59,7 +59,7 @@ fun SleepTimerDialog(
                         if (state.stopAfterCurrentSong) {
                             stringResource(R.string.sleep_timer_end_current_song)
                         } else {
-                            stringResource(R.string.sleep_timer_remaining, formatRemainingTime(state.remainingMs))
+                            stringResource(R.string.sleep_timer_remaining, formatSleepTimerRemaining(state.remainingMs))
                         },
                         style = MaterialTheme.typography.bodyLarge,
                     )
@@ -128,7 +128,7 @@ fun SleepTimerDialog(
     )
 }
 
-private fun formatRemainingTime(remainingMs: Long?): String {
+internal fun formatSleepTimerRemaining(remainingMs: Long?): String {
     if (remainingMs == null) return "--:--"
     val totalSeconds = (remainingMs / 1000L).coerceAtLeast(0L)
     val hours = totalSeconds / 3600L
@@ -137,6 +137,6 @@ private fun formatRemainingTime(remainingMs: Long?): String {
     return if (hours > 0L) {
         "%d:%02d:%02d".format(hours, minutes, seconds)
     } else {
-        "%d:%02d".format(minutes, seconds)
+        "%02d:%02d".format(minutes, seconds)
     }
 }

@@ -17,6 +17,8 @@ import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.desktop.playback.PlaybackErrorContext
+import com.metrolist.desktop.playback.PlaybackErrorReporter
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.ArtistTiny
@@ -54,6 +56,11 @@ object PlayerState {
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRetryCount = mutableMapOf<String, Int>()
     private const val MAX_STREAM_RETRIES = 2
+
+    private data class PlaybackFetchResult(
+        val resource: com.metrolist.shared.youtube.playback.PlaybackResource? = null,
+        val failure: Throwable? = null,
+    )
     @Volatile
     private var playbackTransitionGeneration = 0L
     private var playbackTransitionJob: Job? = null
@@ -115,11 +122,23 @@ object PlayerState {
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
 
-        // Observe player load error
+        // Observe terminal player load errors.
         scope.launch {
-            player.loadError.collectLatest { error ->
-                if (error != null) {
-                    playerErrorMessage = error
+            player.loadFailure.collectLatest { failure ->
+                if (failure != null) {
+                    val resource = player.currentPlaybackResource
+                    PlaybackErrorReporter.report(
+                        failure = failure,
+                        context =
+                            PlaybackErrorContext(
+                                stage = failure.stage,
+                                videoId = currentTrack?.id,
+                                clientName = resource?.clientName,
+                                profileId = resource?.profileId,
+                                recovered = false,
+                            ),
+                    )
+                    playerErrorMessage = failure.message
                     showPlayerError = true
                 } else {
                     showPlayerError = false
@@ -129,7 +148,7 @@ object PlayerState {
 
         // Retry playback on stream URL expiry
         scope.launch {
-            player.streamError.collect { error ->
+            player.streamFailure.collect { failure ->
                 val track = currentTrack ?: return@collect
                 val videoId = track.id
                 val retries = streamRetryCount.getOrDefault(videoId, 0)
@@ -148,16 +167,70 @@ object PlayerState {
                     }
 
                     val generation = playbackTransitionGeneration
-                    val freshResource = fetchPlaybackResource(track)
+                    val resolution = resolvePlaybackResource(track.id, track.toContentHints())
+                    val freshResource = resolution.resource
                     if (freshResource != null && isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
                         player.play(track, freshResource)
+                        PlaybackErrorReporter.report(
+                            failure = failure,
+                            context =
+                                PlaybackErrorContext(
+                                    stage = "stream_refresh",
+                                    videoId = videoId,
+                                    clientName = currentResource?.clientName,
+                                    profileId = currentResource?.profileId,
+                                    recovered = true,
+                                    retryCount = retries + 1,
+                                ),
+                        )
                     } else if (isCurrentPlaybackTransition(generation) && currentTrack?.id == videoId) {
+                        val refreshFailure = resolution.failure
+                        if (refreshFailure != null) {
+                            PlaybackErrorReporter.report(
+                                error = refreshFailure,
+                                context =
+                                    PlaybackErrorContext(
+                                        stage = "stream_refresh",
+                                        videoId = videoId,
+                                        clientName = currentResource?.clientName,
+                                        profileId = currentResource?.profileId,
+                                        recovered = false,
+                                        retryCount = retries + 1,
+                                    ),
+                            )
+                        } else {
+                            PlaybackErrorReporter.report(
+                                failure = failure,
+                                context =
+                                    PlaybackErrorContext(
+                                        stage = "stream_refresh",
+                                        videoId = videoId,
+                                        clientName = currentResource?.clientName,
+                                        profileId = currentResource?.profileId,
+                                        recovered = false,
+                                        retryCount = retries + 1,
+                                    ),
+                            )
+                        }
                         showPlayerError = true
                         playerErrorMessage = "Failed to resolve stream after expiry"
                     }
                 } else {
+                    val currentResource = player.currentPlaybackResource
+                    PlaybackErrorReporter.report(
+                        failure = failure,
+                        context =
+                            PlaybackErrorContext(
+                                stage = "stream_retry_exhausted",
+                                videoId = videoId,
+                                clientName = currentResource?.clientName,
+                                profileId = currentResource?.profileId,
+                                recovered = false,
+                                retryCount = retries,
+                            ),
+                    )
                     showPlayerError = true
-                    playerErrorMessage = error
+                    playerErrorMessage = failure.message
                 }
             }
         }
@@ -594,54 +667,71 @@ object PlayerState {
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
         showError: Boolean = false,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? =
+    ): com.metrolist.shared.youtube.playback.PlaybackResource? {
+        val result = resolvePlaybackResource(videoId, hints)
+        val failure = result.failure
+        if (showError && failure != null) {
+            withContext(Dispatchers.Main) {
+                showPlaybackFetchError(failure)
+            }
+            PlaybackErrorReporter.report(
+                error = failure,
+                context = PlaybackErrorContext(stage = "stream_resolve_direct", videoId = videoId, recovered = false),
+            )
+        }
+        return result.resource
+    }
+
+    private suspend fun resolvePlaybackResource(
+        videoId: String,
+        hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
+    ): PlaybackFetchResult =
         try {
-            if (videoId.startsWith("local_")) {
-                val uri = hints.endpointParams
-                if (uri != null) {
-                    com.metrolist.shared.youtube.playback.PlaybackResource(
-                        videoId = videoId,
-                        url = uri,
-                        headers = emptyMap(),
-                        loudnessDb = null,
-                        expiresAt = null,
-                        clientName = "local",
-                        profileId = "device-file"
-                    )
-                } else null
-            } else {
-                val resolver = GlobalYouTubeRepository.streamResolver
-                if (resolver != null) {
-                    val quality =
-                        try {
-                            com.metrolist.shared.youtube.playback.AudioQuality
-                                .valueOf(Settings.shared.audioQuality)
-                        } catch (_: Exception) {
-                            com.metrolist.shared.youtube.playback.AudioQuality.AUTO
-                        }
-                    resolver.resolve(videoId, hints, quality)
-                } else {
-                    val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
-                    url?.let {
+            val resource =
+                if (videoId.startsWith("local_")) {
+                    val uri = hints.endpointParams
+                    if (uri != null) {
                         com.metrolist.shared.youtube.playback.PlaybackResource(
                             videoId = videoId,
-                            url = it,
+                            url = uri,
                             headers = emptyMap(),
                             loudnessDb = null,
                             expiresAt = null,
+                            clientName = "local",
+                            profileId = "device-file",
                         )
+                    } else {
+                        null
+                    }
+                } else {
+                    val resolver = GlobalYouTubeRepository.streamResolver
+                    if (resolver != null) {
+                        val quality =
+                            try {
+                                com.metrolist.shared.youtube.playback.AudioQuality
+                                    .valueOf(Settings.shared.audioQuality)
+                            } catch (_: Exception) {
+                                com.metrolist.shared.youtube.playback.AudioQuality.AUTO
+                            }
+                        resolver.resolve(videoId, hints, quality)
+                    } else {
+                        val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
+                        url?.let {
+                            com.metrolist.shared.youtube.playback.PlaybackResource(
+                                videoId = videoId,
+                                url = it,
+                                headers = emptyMap(),
+                                loudnessDb = null,
+                                expiresAt = null,
+                            )
+                        }
                     }
                 }
-            }
+            PlaybackFetchResult(resource = resource)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (showError) {
-                withContext(Dispatchers.Main) {
-                    showPlaybackFetchError(e)
-                }
-            }
-            null
+            PlaybackFetchResult(failure = e)
         }
 
     private fun showPlaybackFetchError(error: Throwable) {
@@ -661,6 +751,10 @@ object PlayerState {
                         }
                     StreamResolveException.Reason.NO_PLAYABLE_STREAM ->
                         "No playable audio stream was found."
+                    StreamResolveException.Reason.UNAVAILABLE ->
+                        "This track is unavailable."
+                    StreamResolveException.Reason.AGE_RESTRICTED ->
+                        "This track is age-restricted."
                     StreamResolveException.Reason.NETWORK ->
                         "Could not reach YouTube to fetch stream data."
                     StreamResolveException.Reason.UNKNOWN ->

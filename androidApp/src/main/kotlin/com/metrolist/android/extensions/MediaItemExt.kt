@@ -52,25 +52,33 @@ fun SongItem.toMediaItem() =
         .setUri(id)
         .setCustomCacheKey(id)
         .setTag(toMediaMetadata())
-        .setMediaMetadata(
-            androidx.media3.common.MediaMetadata
-                .Builder()
-                .setTitle(title)
-                .setSubtitle(artists.joinToString { it.name })
-                .setArtist(artists.joinToString { it.name })
-                .setArtworkUri(thumbnail?.toUri())
-                .setAlbumTitle(album?.name)
-                .setAlbumArtist(artists.firstOrNull()?.name)
-                .setDisplayTitle(title)
-                .setMediaType(MEDIA_TYPE_MUSIC)
-                .setIsBrowsable(false)
-                .setIsPlayable(true)
-                .setExtras(
-                    Bundle().apply {
-                        thumbnail?.let { putString("artwork_uri", it) }
-                    },
-                ).build(),
+        .setMediaMetadata(toPlatformMediaMetadata())
+        .build()
+
+fun SongItem.toPlatformMediaMetadata(artworkUrl: String? = thumbnail): androidx.media3.common.MediaMetadata {
+    val artistText = artists.joinToString(", ") { it.name }
+    return androidx.media3.common.MediaMetadata
+        .Builder()
+        .setTitle(title)
+        .setDisplayTitle(title)
+        .setSubtitle(artistText)
+        .setArtist(artistText)
+        .setAlbumTitle(album?.name)
+        .setAlbumArtist(artists.firstOrNull()?.name)
+        .setArtworkUri(artworkUrl?.toUri())
+        .setRecordingYear(year)
+        .setTrackNumber(trackNumber)
+        .setTotalTrackCount(totalTrackCount)
+        .setGenre(genre)
+        .setMediaType(MEDIA_TYPE_MUSIC)
+        .setIsBrowsable(false)
+        .setIsPlayable(true)
+        .setExtras(
+            Bundle().apply {
+                artworkUrl?.let { putString("artwork_uri", it) }
+            },
         ).build()
+}
 
 fun MediaMetadata.toMediaItem() =
     MediaItem

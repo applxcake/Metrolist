@@ -122,6 +122,9 @@ data class LibraryItemsResult(
 fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> =
     (get("Tracks").orEmpty() + get("Continuation").orEmpty()).filterIsInstance<SongItem>()
 
+internal fun podcastLikePlaylistId(podcastId: String): String =
+    podcastId.removePrefix("VL").removePrefix("MPSP")
+
 class YouTubeRepository(
     private val innerTube: InnerTube,
 ) {
@@ -1803,12 +1806,17 @@ class YouTubeRepository(
         saved: Boolean,
     ): Boolean =
         try {
-            if (saved) {
-                innerTube.likePlaylist(YouTubeClient.WEB_REMIX, podcastId.removePrefix("VL"))
+            // Podcast browse IDs use MPSP as an alias; like endpoints require the underlying PL playlist ID.
+            val playlistId = podcastLikePlaylistId(podcastId)
+            val response = if (saved) {
+                innerTube.likePlaylist(YouTubeClient.WEB_REMIX, playlistId)
             } else {
-                innerTube.unlikePlaylist(YouTubeClient.WEB_REMIX, podcastId.removePrefix("VL"))
+                innerTube.unlikePlaylist(YouTubeClient.WEB_REMIX, playlistId)
             }
+            check(response.status.isSuccess()) { "Podcast save failed with HTTP ${response.status.value}" }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "setPodcastSaved failed: ${e.message}", e)
             false
@@ -2293,7 +2301,13 @@ class YouTubeRepository(
             }
         } catch (_: Exception) {
         }
-        return songs
+        return songs.mapIndexed { index, song ->
+            song.copy(
+                year = album.year?.toIntOrNull(),
+                trackNumber = index + 1,
+                totalTrackCount = songs.size,
+            )
+        }
     }
 
     suspend fun search(query: String): List<YTItem> =

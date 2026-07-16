@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_OAUTH_AUTHORIZE
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_OAUTH_TOKEN
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_SCOPES
+import com.metrolist.shared.network.AndroidNetworkInspector
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -214,6 +215,11 @@ class DiscordAuth(
                 requestTimeoutMillis = 15_000L
                 connectTimeoutMillis = 10_000L
                 socketTimeoutMillis = 15_000L
+            }
+            engine {
+                config {
+                    AndroidNetworkInspector.configure(this)
+                }
             }
             expectSuccess = false
         }

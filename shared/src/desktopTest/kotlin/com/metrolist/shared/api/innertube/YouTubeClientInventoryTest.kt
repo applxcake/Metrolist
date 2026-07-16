@@ -50,6 +50,7 @@ class YouTubeClientInventoryTest {
         assertEquals(YouTubeClient.VISIONOS, clients.first())
         assertTrue(YouTubeClient.TVHTML5 in clients)
         assertTrue(YouTubeClient.WEB_REMIX in clients)
+        assertTrue(clients.indexOf(YouTubeClient.WEB_REMIX) < clients.indexOf(YouTubeClient.TVHTML5))
     }
 
     private fun profileKey(case: LiveInnerTubeSuite.ClientCase): String =

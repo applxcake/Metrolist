@@ -1,5 +1,6 @@
 package com.metrolist.android.discord
 
+import com.metrolist.shared.network.AndroidNetworkInspector
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -81,6 +82,7 @@ class DiscordGateway(
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .pingInterval(0, TimeUnit.MILLISECONDS)
+        .apply { AndroidNetworkInspector.configure(this) }
         .build()
 
     suspend fun connect() {

@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -27,6 +29,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,7 +78,9 @@ fun PodcastScreen(
     val requireDownloadPermission = rememberDownloadPermissionGate()
     var page by remember(podcastId) { mutableStateOf<PodcastPage?>(null) }
     var isLoading by remember(podcastId) { mutableStateOf(true) }
+    var isSaving by remember(podcastId) { mutableStateOf(false) }
     var error by remember(podcastId) { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     fun load() {
         scope.launch {
@@ -93,6 +99,7 @@ fun PodcastScreen(
         onNavigateBack = onNavigateBack,
         contentScrollable = false,
     ) {
+        Box(Modifier.fillMaxSize()) {
         when {
             isLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { LoadingIndicator() }
             error != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -106,12 +113,20 @@ fun PodcastScreen(
                     item {
                         PodcastHeader(
                             page = currentPage,
+                            isSaving = isSaving,
                             onToggleSaved = {
                                 scope.launch {
                                     val newValue = !currentPage.saved
-                                    if (GlobalYouTubeRepository.instance.setPodcastSaved(podcastId, newValue)) {
-                                        page = page?.copy(saved = newValue)
-                                    }
+                                    isSaving = true
+                                    val result = PodcastLibrary.setPodcastSaved(database, currentPage.podcast, newValue)
+                                    isSaving = false
+                                    result
+                                        .onSuccess {
+                                            page = page?.copy(saved = newValue)
+                                            snackbarHostState.showSnackbar(if (newValue) "Saved to library" else "Removed from library")
+                                        }.onFailure {
+                                            snackbarHostState.showSnackbar(it.message ?: "Unable to update podcast")
+                                        }
                                 }
                             },
                             onPlay = {
@@ -156,11 +171,13 @@ fun PodcastScreen(
                 }
             }
         }
+            SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 
 @Composable
-private fun PodcastHeader(page: PodcastPage, onToggleSaved: () -> Unit, onPlay: () -> Unit) {
+private fun PodcastHeader(page: PodcastPage, isSaving: Boolean, onToggleSaved: () -> Unit, onPlay: () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AsyncImage(
             model = page.podcast.thumbnail,
@@ -178,7 +195,13 @@ private fun PodcastHeader(page: PodcastPage, onToggleSaved: () -> Unit, onPlay: 
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), modifier = Modifier.tvFocusHighlight()) { Text("Play latest") }
-            FilledTonalButton(onClick = onToggleSaved, modifier = Modifier.tvFocusHighlight()) { Text(if (page.saved) "Saved" else "Save") }
+            FilledTonalButton(onClick = onToggleSaved, enabled = !isSaving, modifier = Modifier.tvFocusHighlight()) {
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(8.dp))
+                }
+                Text(if (page.saved) "Saved" else "Save")
+            }
         }
     }
 }

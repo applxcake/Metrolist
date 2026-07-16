@@ -51,12 +51,22 @@ jobs:
           echo "Android nightly builds require release signing secrets."
           exit 1
 
+      - name: Require Sentry mapping upload credentials
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "Android nightly builds require SENTRY_AUTH_TOKEN for R8 mapping uploads."
+            exit 1
+          fi
+
       - name: Build release APK
         env:
           KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: ./gradlew :androidApp:assembleRelease
 
       - name: Resolve release APK path

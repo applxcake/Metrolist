@@ -37,8 +37,8 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
     private fun explicitClients(): List<YouTubeClient> =
         listOf(
             YouTubeClient.VISIONOS,
-            YouTubeClient.TVHTML5,
             YouTubeClient.WEB_REMIX,
+            YouTubeClient.TVHTML5,
         )
 
     // Prefer clients that returned usable audio payloads for both sampled kids streams in the live matrix.

@@ -39,8 +39,14 @@ class GStreamerPlayer {
     private val _loadError = MutableStateFlow<String?>(null)
     val loadError = _loadError.asStateFlow()
 
+    private val _loadFailure = MutableStateFlow<DesktopPlaybackFailure?>(null)
+    val loadFailure = _loadFailure.asStateFlow()
+
     private val _streamError = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val streamError = _streamError.asSharedFlow()
+
+    private val _streamFailure = MutableSharedFlow<DesktopPlaybackFailure>(extraBufferCapacity = 1)
+    val streamFailure = _streamFailure.asSharedFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition = _currentPosition.asStateFlow()
@@ -67,6 +73,13 @@ class GStreamerPlayer {
                     Gst.main()
                 } catch (e: Exception) {
                     YtLogger.e(TAG, "GStreamer main loop error: ${e.message}")
+                    setLoadFailure(
+                        DesktopPlaybackFailure(
+                            stage = "gstreamer_main_loop",
+                            message = e.message ?: "GStreamer main loop failed.",
+                            cause = e,
+                        ),
+                    )
                     if (System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("linux") }) {
                         YtLogger.e(TAG, "Verify the bundled or locally installed GStreamer runtime")
                     }
@@ -79,7 +92,13 @@ class GStreamerPlayer {
             startPositionUpdates()
         } catch (e: Throwable) {
             YtLogger.e(TAG, "Failed to initialize GStreamer: ${e.message}")
-            _loadError.value = "GStreamer initialization failed: ${e.message}"
+            setLoadFailure(
+                DesktopPlaybackFailure(
+                    stage = "gstreamer_initialize",
+                    message = "GStreamer initialization failed: ${e.message}",
+                    cause = e,
+                ),
+            )
         }
     }
 
@@ -180,6 +199,7 @@ class GStreamerPlayer {
         stop()
         hasStreamError = false
         _loadError.value = null
+        _loadFailure.value = null
         _currentPosition.value = 0L
         playbackSpeed = 1f
 
@@ -226,11 +246,19 @@ class GStreamerPlayer {
             bin.bus.connect(Bus.ERROR { source, code, message ->
                 YtLogger.e(TAG, "GStreamer Error from ${source.name} ($code): $message")
                 _isPlaying.value = false
+                val failure =
+                    DesktopPlaybackFailure(
+                        stage = "gstreamer_bus",
+                        message = message,
+                        sourceName = source.name,
+                        code = code.toString(),
+                    )
                 if (isStreamUrlError(source.name, message)) {
                     hasStreamError = true
                     _streamError.tryEmit(message)
+                    _streamFailure.tryEmit(failure)
                 } else if (!hasStreamError) {
-                    _loadError.value = message
+                    setLoadFailure(failure)
                 }
             })
             
@@ -246,13 +274,30 @@ class GStreamerPlayer {
             YtLogger.d(TAG, "Set state to PLAYING result: $result")
             
             if (result == StateChangeReturn.FAILURE) {
-                _loadError.value = "Failed to start playback"
+                setLoadFailure(
+                    DesktopPlaybackFailure(
+                        stage = "gstreamer_start",
+                        message = "Failed to start playback",
+                        cause = IllegalStateException("GStreamer failed to enter the PLAYING state."),
+                    ),
+                )
                 _isPlaying.value = false
             }
         } catch (e: Exception) {
             YtLogger.e(TAG, "Error starting GStreamer: ${e.message}")
-            _loadError.value = e.message
+            setLoadFailure(
+                DesktopPlaybackFailure(
+                    stage = "gstreamer_start",
+                    message = e.message ?: "Failed to start playback.",
+                    cause = e,
+                ),
+            )
         }
+    }
+
+    private fun setLoadFailure(failure: DesktopPlaybackFailure) {
+        _loadFailure.value = failure
+        _loadError.value = failure.message
     }
 
     private fun findBestAudioSink(): Element? {

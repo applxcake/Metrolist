@@ -27,6 +27,11 @@ data class SongItem(
     val uploadEntityId: String? = null,
     val playlistSetVideoId: String? = null,
     val podcastId: String? = null,
+    val year: Int? = null,
+    val trackNumber: Int? = null,
+    val totalTrackCount: Int? = null,
+    val genre: String? = null,
+    val queueSourceTitle: String? = null,
 ) : YTItem()
 
 @Serializable

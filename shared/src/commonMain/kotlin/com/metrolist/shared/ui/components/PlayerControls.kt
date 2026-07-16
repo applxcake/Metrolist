@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
@@ -29,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconToggleButtonShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +43,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,6 +56,9 @@ data class PlayerControlAction(
     val onClick: () -> Unit,
     val checked: Boolean = false,
     val enabled: Boolean = true,
+    val text: String? = null,
+    val wide: Boolean = false,
+    val progress: Float? = null,
 )
 
 @Composable
@@ -73,6 +81,7 @@ fun PlayerControlStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEachIndexed { index, action ->
+            val actionWidth = if (action.wide) 64.dp else buttonWidth
             val shape = when {
                 actions.size == 1 && roundStart && roundEnd -> RoundedCornerShape(20.dp)
                 index == 0 && roundStart -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp)
@@ -84,13 +93,39 @@ fun PlayerControlStrip(
                 onCheckedChange = { action.onClick() },
                 enabled = action.enabled,
                 shapes = expressiveSegmentIconToggleShapes(shape),
-                modifier = Modifier.size(width = buttonWidth, height = buttonHeight),
+                modifier =
+                    Modifier
+                        .size(width = actionWidth, height = buttonHeight)
+                        .semantics { contentDescription = action.contentDescription },
             ) {
-                Icon(
-                    imageVector = action.icon,
-                    contentDescription = action.contentDescription,
-                    modifier = Modifier.size(iconSize),
-                )
+                if (action.progress != null) {
+                    Box(contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = { action.progress.coerceIn(0f, 1f) },
+                            modifier = Modifier.size(iconSize + 6.dp),
+                            color = LocalContentColor.current,
+                            strokeWidth = 2.dp,
+                        )
+                        Icon(
+                            imageVector = action.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(iconSize - 4.dp),
+                        )
+                    }
+                } else if (action.text != null) {
+                    Text(
+                        text = action.text,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                } else {
+                    Icon(
+                        imageVector = action.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
             }
         }
     }

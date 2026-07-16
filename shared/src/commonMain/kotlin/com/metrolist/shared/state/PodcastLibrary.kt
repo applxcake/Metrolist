@@ -10,9 +10,15 @@ import com.metrolist.shared.model.SongItem
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlin.time.Clock
 
 object PodcastLibrary {
+    private val _libraryChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val libraryChanges: SharedFlow<Unit> = _libraryChanges.asSharedFlow()
+
     suspend fun episodePosition(
         database: MusicDatabase,
         episodeId: String,
@@ -67,7 +73,44 @@ object PodcastLibrary {
         }
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         upsertEpisode(database, updated, if (saved) now else null)
+        _libraryChanges.tryEmit(Unit)
         return Result.success(updated)
+    }
+
+    suspend fun setPodcastSaved(
+        database: MusicDatabase,
+        podcast: PodcastItem,
+        saved: Boolean,
+    ): Result<PodcastItem> {
+        if (!GlobalYouTubeRepository.instance.setPodcastSaved(podcast.id, saved)) {
+            return Result.failure(IllegalStateException("Unable to update saved podcast"))
+        }
+
+        val existing = database.dao().podcast(podcast.id).first()
+        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+        if (existing != null) {
+            database.dao().upsert(
+                existing.copy(
+                    title = podcast.title,
+                    author = podcast.author,
+                    thumbnailUrl = podcast.thumbnail ?: existing.thumbnailUrl,
+                    bookmarkedAt = if (saved) existing.bookmarkedAt ?: now else null,
+                    lastUpdateTime = now,
+                ),
+            )
+        } else if (saved) {
+            database.dao().upsert(
+                PodcastEntity(
+                    id = podcast.id,
+                    title = podcast.title,
+                    author = podcast.author,
+                    thumbnailUrl = podcast.thumbnail,
+                    bookmarkedAt = now,
+                ),
+            )
+        }
+        _libraryChanges.tryEmit(Unit)
+        return Result.success(podcast)
     }
 
     suspend fun updatePlaybackPosition(

@@ -42,6 +42,7 @@ actual fun createHttpClient(): HttpClient =
         }
         engine {
             config {
+                AndroidNetworkInspector.configure(this)
                 connectionPool(
                     ConnectionPool(
                         10,
@@ -140,11 +141,16 @@ private class NetworkDiagnosticsListener : EventListener() {
     }
 
     override fun callFailed(call: okhttp3.Call, ioe: IOException) {
-        YtLogger.e(TAG, "HTTP call failed: %s — [%s] %s".format(
+        val message = "HTTP call failed: %s — [%s] %s".format(
             redactUrl(call.request().url.toString()),
             ioe.javaClass.simpleName,
             ioe.message,
-        ))
+        )
+        if (call.isCanceled()) {
+            YtLogger.d(TAG, message)
+        } else {
+            YtLogger.e(TAG, message)
+        }
     }
 
     override fun responseHeadersEnd(call: okhttp3.Call, response: okhttp3.Response) {

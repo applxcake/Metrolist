@@ -1,5 +1,6 @@
 package com.metrolist.android.recognition
 
+import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.recognition.RecognitionResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -32,6 +33,7 @@ object ShazamRecognitionClient {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(35, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
+        .apply { AndroidNetworkInspector.configure(this) }
         .build()
     private val mutex = Mutex()
     private val cache = ConcurrentHashMap<Int, Pair<Long, RecognitionResult>>()

@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +58,7 @@ fun DetailArtGallery(
     val isTv = LocalIsTv.current
     val focusRequester = androidx.compose.runtime.remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    val configuration = LocalConfiguration.current
     RequestTvFocus(focusRequester, items.isNotEmpty())
 
     LaunchedEffect(selectedId, items) {
@@ -77,6 +80,12 @@ fun DetailArtGallery(
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val pageWidth = (maxWidth - 72.dp).coerceAtLeast(220.dp)
+        val pageSize =
+            if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                minOf(pageWidth, configuration.screenHeightDp.dp * 0.72f)
+            } else {
+                pageWidth
+            }
 
         HorizontalPager(
             state = pagerState,
@@ -105,8 +114,8 @@ fun DetailArtGallery(
         ) { page ->
             val item = items.getOrNull(page)
             val itemModifier = Modifier
-                .width(pageWidth)
-                .height(pageWidth)
+                .width(pageSize)
+                .height(pageSize)
                 .clip(RoundedCornerShape(22.dp))
                 .clickable(enabled = !isTv && item != null && item.id != selectedId) {
                     item?.let(onItemSelected)

@@ -466,7 +466,11 @@ class PlayerViewModel(
     }
 
     fun setLyricsVisible(visible: Boolean) {
-        _uiState.value = _uiState.value.copy(isLyricsVisible = visible)
+        _uiState.value =
+            _uiState.value.copy(
+                isLyricsVisible = visible,
+                isLyricsExpanded = if (visible) _uiState.value.isLyricsExpanded else false,
+            )
     }
 
     fun shareSong() {
@@ -723,6 +727,7 @@ class PlayerViewModel(
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
         val isSaved: Boolean = false,
+        val sourceTitle: String? = null,
     )
 
     private fun SongItem.toQueueItemUiModel(): QueueItemUiModel {
@@ -736,6 +741,7 @@ class PlayerViewModel(
             isExplicit = isExplicit,
             isLiked = id in likedIds,
             isSaved = libraryRemoveToken != null,
+            sourceTitle = queueSourceTitle,
         )
     }
 

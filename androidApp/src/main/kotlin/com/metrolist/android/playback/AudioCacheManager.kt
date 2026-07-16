@@ -15,6 +15,7 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +41,10 @@ class AudioCacheManager(
     private val database: MusicDatabase,
     private val scope: CoroutineScope,
 ) {
-    private val client = OkHttpClient()
+    private val client =
+        OkHttpClient.Builder()
+            .apply { AndroidNetworkInspector.configure(this) }
+            .build()
     private val activeDownloads = mutableSetOf<String>()
 
     suspend fun getCachedPlaybackResource(songId: String): PlaybackResource? =

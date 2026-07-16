@@ -39,6 +39,17 @@ plugins {
     id("org.jetbrains.compose")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.sentry.jvm)
+}
+
+val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN")
+
+sentry {
+    includeSourceContext.set(true)
+    autoUploadSourceContext.set(sentryAuthToken.isPresent)
+    org.set("metrolistgroup")
+    projectName.set("kotlin")
+    authToken.set(sentryAuthToken)
 }
 
 group = "com.metrolist"
@@ -87,6 +98,7 @@ kotlin {
                 implementation(libs.discord.rpc)
                 implementation(libs.gson)
                 implementation(libs.slf4j.simple)
+                implementation(libs.sentry)
 
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)

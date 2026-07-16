@@ -632,6 +632,9 @@
     <!-- Privacy Settings -->
     <string name="privacy_settings_title">Privacy</string>
     <string name="privacy_history">History</string>
+    <string name="privacy_diagnostics">Diagnostics</string>
+    <string name="sentry_error_reporting">Sentry error reporting</string>
+    <string name="sentry_error_reporting_desc">Send crashes, playback failures, and diagnostic context to help improve Metrolist. Enabled by default.</string>
     <string name="sync_history_to_youtube">Sync history to YouTube</string>
     <string name="sync_history_to_youtube_desc">Send played songs to your YouTube Music history</string>
     <string name="history_duration_desc">Minimum playback time before saving to history</string>

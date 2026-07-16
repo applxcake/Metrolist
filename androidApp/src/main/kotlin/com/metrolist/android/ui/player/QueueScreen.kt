@@ -154,6 +154,7 @@ data class QueueTrack(
     val isSaved: Boolean,
     val isActive: Boolean,
     val isPlaying: Boolean,
+    val sourceTitle: String? = null,
     val uniqueKey: String = id,
 )
 
@@ -742,7 +743,10 @@ private fun TrackItem(
                     color = if (track.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "${track.artist} \u2022 ${track.duration}",
+                    text =
+                        listOfNotNull(track.artist, track.duration, track.sourceTitle)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" \u2022 "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -907,8 +911,11 @@ fun QueueScreen(
     val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val tracks =
-        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying) {
+        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying, uiState.queueTitle) {
             val seenIds = mutableSetOf<String>()
+            val defaultSourceTitle =
+                uiState.queueTitle?.takeIf { it.isNotBlank() }
+                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { "Started from $it" }
             uiState.queueItems.mapIndexed { index, item ->
                 val baseId = item.id
                 val uniqueKey = if (baseId in seenIds) "${baseId}_dup$index" else baseId
@@ -924,6 +931,7 @@ fun QueueScreen(
                     isSaved = item.isSaved,
                     isActive = index == uiState.currentQueueIndex,
                     isPlaying = index == uiState.currentQueueIndex && uiState.isPlaying,
+                    sourceTitle = item.sourceTitle ?: defaultSourceTitle,
                     uniqueKey = uniqueKey,
                 )
             }
@@ -944,7 +952,10 @@ fun QueueScreen(
     }
 
     val suggestedTracks =
-        remember(uiState.queueItems, uiState.currentQueueIndex) {
+        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.queueTitle) {
+            val defaultSourceTitle =
+                uiState.queueTitle?.takeIf { it.isNotBlank() }
+                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { "Started from $it" }
             uiState.queueItems
                 .drop((uiState.currentQueueIndex + 1).coerceAtLeast(0))
                 .take(8)
@@ -960,6 +971,7 @@ fun QueueScreen(
                         isSaved = item.isSaved,
                         isActive = false,
                         isPlaying = false,
+                        sourceTitle = item.sourceTitle ?: defaultSourceTitle,
                         uniqueKey = "suggested_${item.id}_$index",
                 )
                 }

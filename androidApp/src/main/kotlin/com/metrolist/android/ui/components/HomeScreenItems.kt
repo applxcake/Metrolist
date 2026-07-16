@@ -546,7 +546,13 @@ fun SpeedDialGridItem(
                     .padding(7.dp)
                     .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (item is SongItem) {
+                SongStatusBadges(item)
+            } else if (item is AlbumItem && item.isExplicit) {
+                ExplicitBadge()
+            }
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.labelSmall,
@@ -880,6 +886,32 @@ fun SongMetadataRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SongStatusBadges(song, isDownloaded)
+        Text(
+            text = buildString {
+                append(song.artists.joinToString { it.name })
+                song.duration?.let { duration ->
+                    if (isNotEmpty()) append(" · ")
+                    append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
+                }
+            },
+            style = textStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SongStatusBadges(
+    song: SongItem,
+    isDownloaded: Boolean = false,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (SongLikeState.isLiked(song.id)) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
@@ -907,19 +939,6 @@ fun SongMetadataRow(
         if (song.isExplicit) {
             ExplicitBadge()
         }
-        Text(
-            text = buildString {
-                append(song.artists.joinToString { it.name })
-                song.duration?.let { duration ->
-                    if (isNotEmpty()) append(" · ")
-                    append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
-                }
-            },
-            style = textStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -1034,6 +1053,8 @@ fun KeepListeningGrid(
         itemCount = items.size,
         title = { index -> items[index].title },
         subtitle = { index -> keepListeningSubtitle(items[index]) },
+        song = { index -> items[index] as? SongItem },
+        isExplicit = { index -> (items[index] as? AlbumItem)?.isExplicit == true },
         thumbnailUrl = { index -> items[index].thumbnail },
         height = height,
         firstItemFocusRequester = firstItemFocusRequester,
@@ -1053,6 +1074,8 @@ fun KeepListeningStyleGrid(
     title: (Int) -> String,
     subtitle: (Int) -> String,
     thumbnailUrl: (Int) -> String?,
+    song: (Int) -> SongItem? = { null },
+    isExplicit: (Int) -> Boolean = { false },
     modifier: Modifier = Modifier,
     height: Dp = 346.dp,
     firstItemFocusRequester: FocusRequester? = null,
@@ -1073,6 +1096,8 @@ fun KeepListeningStyleGrid(
             KeepListeningStyleGridItem(
                 title = title(index),
                 subtitle = subtitle(index),
+                song = song(index),
+                isExplicit = isExplicit(index),
                 thumbnailUrl = thumbnailUrl(index),
                 imageShape = imageShape(index),
                 modifier = Modifier
@@ -1095,6 +1120,8 @@ fun KeepListeningStyleGrid(
 private fun KeepListeningStyleGridItem(
     title: String,
     subtitle: String,
+    song: SongItem?,
+    isExplicit: Boolean,
     thumbnailUrl: String?,
     imageShape: Shape,
     modifier: Modifier = Modifier,
@@ -1132,22 +1159,28 @@ private fun KeepListeningStyleGridItem(
             overflow = TextOverflow.Ellipsis,
         )
 
-        if (subtitle.isNotEmpty()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (song != null) {
+            SongMetadataRow(song, modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.labelSmall)
+        } else if (subtitle.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (isExplicit) ExplicitBadge()
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
 
 private fun keepListeningSubtitle(item: YTItem): String =
     buildString {
-        val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
-        if (isExplicit) append("✱ ")
         append(
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
@@ -1581,14 +1614,7 @@ fun TrackItemCard(
             // Metadata icons
             when (item) {
                 is SongItem -> {
-                    if (item.isExplicit) {
-                        Icon(
-                            SongStatusIcons.Explicit,
-                            contentDescription = "Explicit",
-                            modifier = Modifier.size(10.dp),
-                            tint = Color.Unspecified,
-                        )
-                    }
+                    SongStatusBadges(item)
                 }
 
                 is AlbumItem -> {

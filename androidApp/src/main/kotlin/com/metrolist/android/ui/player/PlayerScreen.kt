@@ -60,8 +60,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -432,7 +434,7 @@ fun PlayerScreen(
     ) {
         val screenWidth = this.maxWidth
         val maxHeight = this.maxHeight
-        val useLandscapeLayout = isLandscape || screenWidth > maxHeight
+        val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + navigationBarBottomPadding
 
@@ -623,7 +625,7 @@ fun PlayerScreen(
                                             sideButtonContainerColor = sideButtonContainerColor,
                                             sideButtonContentColor = sideButtonContentColor,
                                             reduceVisualEffects = reduceVisualEffects,
-                                            showSleepTimer = sleepTimerState.isActive,
+                                            sleepTimerState = sleepTimerState,
                                             isShuffleOn = isShuffleOn,
                                             repeatMode = repeatMode,
                                             onNavigateToArtist = onNavigateToArtist,
@@ -1102,7 +1104,7 @@ fun PlayerScreen(
                     collapsedContent = {
                         if (!useLandscapeLayout) {
                             BottomControlButtons(
-                            showSleepTimer = sleepTimerState.isActive,
+                            sleepTimerState = sleepTimerState,
                             onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                             isShuffleOn = isShuffleOn,
                             onToggleShuffle = viewModel::toggleShuffle,
@@ -1235,7 +1237,7 @@ private fun LandscapePlayerContent(
     sideButtonContainerColor: Color,
     sideButtonContentColor: Color,
     reduceVisualEffects: Boolean,
-    showSleepTimer: Boolean,
+    sleepTimerState: SleepTimerState,
     isShuffleOn: Boolean,
     repeatMode: Int,
     onNavigateToArtist: (String) -> Unit,
@@ -1313,6 +1315,7 @@ private fun LandscapePlayerContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .then(if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .focusGroup(),
             verticalArrangement = Arrangement.Center,
         ) {
@@ -1447,7 +1450,7 @@ private fun LandscapePlayerContent(
                     }
 
                     BottomControlButtons(
-                        showSleepTimer = showSleepTimer,
+                        sleepTimerState = sleepTimerState,
                         onShowSleepTimerChange = onShowSleepTimerChange,
                         isShuffleOn = isShuffleOn,
                         onToggleShuffle = onToggleShuffle,
@@ -1548,7 +1551,7 @@ private fun FocusedPlayerActionIconButton(
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun BottomControlButtons(
-    showSleepTimer: Boolean,
+    sleepTimerState: SleepTimerState,
     onShowSleepTimerChange: (Boolean) -> Unit,
     isShuffleOn: Boolean,
     onToggleShuffle: () -> Unit,
@@ -1600,11 +1603,21 @@ private fun BottomControlButtons(
                         onOpenQueue()
                     }),
                     if (!isListenTogetherGuest) {
-                        PlayerControlAction(MetrolistIcons.Default.Bedtime, "Sleep Timer", onClick = {
+                        PlayerControlAction(MetrolistIcons.Default.Bedtime, sleepTimerContentDescription(sleepTimerState), onClick = {
                             Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                             onShowSleepTimerChange(true)
-                        }, checked = showSleepTimer)
+                        }, checked = sleepTimerState.isActive, progress = if (sleepTimerState.isActive) {
+                            val totalMs = sleepTimerState.totalDurationMs
+                            val remainingMs = sleepTimerState.remainingMs
+                            if (totalMs != null && totalMs > 0L && remainingMs != null) {
+                                remainingMs.toFloat() / totalMs
+                            } else {
+                                null
+                            }
+                        } else {
+                            null
+                        })
                     } else null,
                     if (showShuffle) {
                         PlayerControlAction(MetrolistIcons.Default.Shuffle, "Shuffle", onClick = {
@@ -1689,6 +1702,21 @@ private fun BottomControlButtons(
             }
         }
     }
+}
+
+private fun sleepTimerContentDescription(state: SleepTimerState): String {
+    val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return "Sleep timer"
+    val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    val duration =
+        when {
+            hours > 0L && minutes > 0L -> "$hours ${if (hours == 1L) "hour" else "hours"} $minutes ${if (minutes == 1L) "minute" else "minutes"}"
+            hours > 0L -> "$hours ${if (hours == 1L) "hour" else "hours"}"
+            totalMinutes > 0L -> "$totalMinutes ${if (totalMinutes == 1L) "minute" else "minutes"}"
+            else -> "less than 1 minute"
+        }
+    return "Sleep timer, $duration remaining"
 }
 
 @Composable

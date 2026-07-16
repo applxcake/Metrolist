@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.deviceconnect
 
+import com.metrolist.shared.network.AndroidNetworkInspector
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -18,5 +19,10 @@ actual fun createDeviceConnectHttpClient(): HttpClient =
             connectTimeoutMillis = 10_000
             requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
             socketTimeoutMillis = 30_000
+        }
+        engine {
+            config {
+                AndroidNetworkInspector.configure(this)
+            }
         }
     }

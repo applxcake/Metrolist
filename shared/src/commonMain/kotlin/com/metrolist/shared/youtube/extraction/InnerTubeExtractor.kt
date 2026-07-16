@@ -5,6 +5,7 @@ import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
 import kotlinx.coroutines.CancellationException
@@ -55,6 +56,7 @@ class InnerTubeExtractor(
         audioQuality: AudioQuality = AudioQuality.AUTO,
     ): ExtractedStream? {
         val totalStart = Clock.System.now().toEpochMilliseconds()
+        val diagnostics = ExtractionDiagnostics()
         YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints quality=$audioQuality")
 
         val cookieFirst = hints.isExplicit == true && innerTube.hasSapCookieAuth()
@@ -66,6 +68,7 @@ class InnerTubeExtractor(
                 useLoginCookies = cookieFirst,
                 totalStartMs = totalStart,
                 audioQuality = audioQuality,
+                diagnostics = diagnostics,
             )
         if (stream != null) return stream
 
@@ -74,14 +77,35 @@ class InnerTubeExtractor(
                 TAG,
                 "extract retry watch page with login cookies (no usable audio or empty clients) videoId=$videoId",
             )
-            return extractWithCachedConfig(
+            val authenticatedStream = extractWithCachedConfig(
                 videoId = videoId,
                 hints = hints,
                 excludedClients = excludedClients,
                 useLoginCookies = true,
                 totalStartMs = totalStart,
                 audioQuality = audioQuality,
+                diagnostics = diagnostics,
             )
+            if (authenticatedStream != null) return authenticatedStream
+        }
+        if (!diagnostics.sawPlayableResponse) {
+            classifyPlayabilityFailures(diagnostics.failures)?.let { reason ->
+                throw StreamResolveException(
+                    reason = reason,
+                    message =
+                        when (reason) {
+                            StreamResolveException.Reason.AGE_RESTRICTED -> "This track is age-restricted."
+                            else -> "This track is unavailable."
+                    },
+                )
+            }
+            diagnostics.requestFailures.lastOrNull()?.let { failure ->
+                throw StreamResolveException(
+                    reason = StreamResolveException.Reason.NETWORK,
+                    message = "Unable to fetch stream data from YouTube.",
+                    cause = failure,
+                )
+            }
         }
         return null
     }
@@ -93,6 +117,7 @@ class InnerTubeExtractor(
         useLoginCookies: Boolean,
         totalStartMs: Long,
         audioQuality: AudioQuality = AudioQuality.AUTO,
+        diagnostics: ExtractionDiagnostics,
     ): ExtractedStream? {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val cachedConfig = getCachedPlayerConfig(useLoginCookies, nowMs)
@@ -110,6 +135,7 @@ class InnerTubeExtractor(
                     playerConfig = cachedConfig.config,
                     totalStartMs = totalStartMs,
                     audioQuality = audioQuality,
+                    diagnostics = diagnostics,
                 )
             if (cachedStream != null) return cachedStream
             clearCachedPlayerConfig(useLoginCookies)
@@ -134,6 +160,7 @@ class InnerTubeExtractor(
                     totalStartMs = totalStartMs,
                     allowCipherProcessing = false,
                     audioQuality = audioQuality,
+                    diagnostics = diagnostics,
                 )
             if (optimisticStream != null) {
                 YtLogger.d(
@@ -172,6 +199,7 @@ class InnerTubeExtractor(
             playerConfig = freshConfig,
             totalStartMs = totalStartMs,
             audioQuality = audioQuality,
+            diagnostics = diagnostics,
         )
     }
 
@@ -229,6 +257,7 @@ class InnerTubeExtractor(
         totalStartMs: Long,
         allowCipherProcessing: Boolean = true,
         audioQuality: AudioQuality = AudioQuality.AUTO,
+        diagnostics: ExtractionDiagnostics,
     ): ExtractedStream? {
         YtLogger.d(
             TAG,
@@ -239,7 +268,7 @@ class InnerTubeExtractor(
         )
 
         val playerStart = Clock.System.now().toEpochMilliseconds()
-        val results =
+        val batch =
             clientDirector.fetchPlayerResponses(
                 videoId = videoId,
                 playerConfig = playerConfig,
@@ -248,6 +277,10 @@ class InnerTubeExtractor(
                 acceptCipherOnlyResponse = allowCipherProcessing,
                 directAudioOnlyClients = !allowCipherProcessing,
             )
+        diagnostics.failures += batch.failures
+        diagnostics.requestFailures += batch.requestFailures
+        val results = batch.playableResponses
+        if (results.isNotEmpty()) diagnostics.sawPlayableResponse = true
         YtLogger.d(
             TAG,
             "player responses videoId=$videoId count=${results.size} elapsed=${Clock.System.now().toEpochMilliseconds() - playerStart}ms",
@@ -441,6 +474,12 @@ class InnerTubeExtractor(
 
         YtLogger.d(TAG, "extract failed all playable client candidates produced no usable audio videoId=$videoId")
         return null
+    }
+
+    private class ExtractionDiagnostics {
+        val failures = mutableListOf<PlayabilityFailure>()
+        val requestFailures = mutableListOf<Throwable>()
+        var sawPlayableResponse = false
     }
 
     private fun extractExpire(url: String): Long? {

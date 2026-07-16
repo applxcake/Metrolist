@@ -8,6 +8,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.MainThread
+import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.youtube.logging.YtLogger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -285,7 +286,10 @@ internal class BotGuardPoTokenMinter private constructor(
         private const val INITIALIZATION_TIMEOUT_MS = 17_000L
         private const val GENERATE_TIMEOUT_MS = 5_000L
         private const val EXPIRY_MARGIN_SECONDS = 600L
-        private val httpClient = OkHttpClient()
+        private val httpClient =
+            OkHttpClient.Builder()
+                .apply { AndroidNetworkInspector.configure(this) }
+                .build()
 
         suspend fun create(context: Context): BotGuardPoTokenMinter {
             var created: BotGuardPoTokenMinter? = null

@@ -17,7 +17,7 @@ class LibraryViewModel(
     private val sharedViewModel = com.metrolist.shared.viewmodels.LibraryViewModel(viewModelScope, database)
     val uiState = sharedViewModel.uiState
 
-    fun refresh() = sharedViewModel.refresh()
+    fun refresh(force: Boolean = true) = sharedViewModel.refresh(force)
     fun refreshAfterHomeLoaded() = sharedViewModel.refreshAfterHomeLoaded()
 
     val canManagePlaylists: Boolean

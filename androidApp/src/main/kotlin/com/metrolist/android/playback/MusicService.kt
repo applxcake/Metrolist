@@ -43,6 +43,7 @@ import com.metrolist.android.discord.DiscordActivityBuilder
 import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.PresenceStatus
+import com.metrolist.android.extensions.toPlatformMediaMetadata
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.ui.utils.resize
@@ -71,6 +72,7 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,6 +90,7 @@ import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -106,6 +109,7 @@ import kotlin.time.Clock
 data class SleepTimerState(
     val isActive: Boolean = false,
     val remainingMs: Long? = null,
+    val totalDurationMs: Long? = null,
     val stopAfterCurrentSong: Boolean = false,
     val fadeOut: Boolean = false,
 )
@@ -137,6 +141,7 @@ class MusicService :
         const val ACTION_PAUSE = "action_pause"
         const val ACTION_NEXT = "action_next"
         const val ACTION_PREVIOUS = "action_previous"
+        const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
 
         @Volatile
@@ -184,6 +189,7 @@ class MusicService :
     private var queuePopulationJob: Job? = null
     private var recommendationBootstrapJob: Job? = null
     private var recommendationPrefetchJob: Job? = null
+    private var endOfQueueRecoveryJob: Job? = null
     private var sessionSkipJob: Job? = null
     private var playbackPersistenceJob: Job? = null
     private var youtubeHistoryRegistrationJob: Job? = null
@@ -230,6 +236,7 @@ class MusicService :
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
         val errorReason: String? = null,
+        val failure: Throwable? = null,
     )
 
     private data class QueueSeedResult(
@@ -283,6 +290,7 @@ class MusicService :
         val playerInitStart = SystemClock.elapsedRealtime()
         player = ExoMusicPlayer()
         player.initialize(this)
+        player.shouldCrossfade = { !_sleepTimerState.value.stopAfterCurrentSong }
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         Timber.tag(TAG).d("onCreate player init complete elapsed=%dms", SystemClock.elapsedRealtime() - playerInitStart)
@@ -333,15 +341,64 @@ class MusicService :
                         resource.profileId,
                     )
                     player.play(song, resource, currentPos)
+                    PlaybackErrorReporter.report(
+                        error = failure.error ?: IOException("Initial playback stalled before becoming ready."),
+                        context =
+                            PlaybackErrorContext(
+                                stage = "stream_refresh",
+                                videoId = failure.videoId,
+                                clientName = failure.clientName,
+                                profileId = failure.profileId,
+                                responseCode = failure.responseCode,
+                                recovered = true,
+                            ),
+                    )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "refresh failed videoId=%s", failure.videoId)
-                    Timber
-                        .tag("MusicService")
-                        .e(e, "Failed to refresh stream for ${failure.videoId}")
+                    Timber.tag(TAG).w(e, "refresh failed videoId=%s", failure.videoId)
+                    PlaybackErrorReporter.report(
+                        error = e,
+                        context =
+                            PlaybackErrorContext(
+                                stage = "stream_refresh",
+                                videoId = failure.videoId,
+                                clientName = failure.clientName,
+                                profileId = failure.profileId,
+                                responseCode = failure.responseCode,
+                                recovered = false,
+                            ),
+                    )
                     showPlaybackErrorToast(reasonFromThrowable(e))
                     skipCurrentAfterPlaybackError(failure.videoId)
                 }
             }
+        }
+        player.onPlaybackError = { mediaId, error ->
+            Timber.tag(TAG).w(
+                error,
+                "playback error mediaId=%s index=%d queueSize=%d state=%d playWhenReady=%s",
+                mediaId ?: "unknown",
+                player.currentMediaItemIndex,
+                player.mediaItemCount,
+                player.exoPlayerInstance?.playbackState ?: Player.STATE_IDLE,
+                player.exoPlayerInstance?.playWhenReady ?: false,
+            )
+            PlaybackErrorReporter.report(
+                error = error,
+                context =
+                    PlaybackErrorContext(
+                        stage = "player_runtime",
+                        videoId = mediaId,
+                        clientName = player.currentPlaybackResource?.clientName,
+                        profileId = player.currentPlaybackResource?.profileId,
+                        playerErrorCode = error.errorCode,
+                        queueIndex = player.currentMediaItemIndex,
+                        queueSize = player.mediaItemCount,
+                        recovered = false,
+                    ),
+            )
+            mediaId?.let(::skipCurrentAfterPlaybackError)
         }
 
         val listenerStart = SystemClock.elapsedRealtime()
@@ -427,6 +484,7 @@ class MusicService :
                 this,
                 0,
                 Intent(this, MainActivity::class.java).apply {
+                    action = ACTION_OPEN_PLAYER
                     flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -1405,6 +1463,7 @@ class MusicService :
         _sleepTimerState.value = SleepTimerState(
             isActive = true,
             remainingMs = durationMs,
+            totalDurationMs = durationMs,
             fadeOut = fadeOut,
         )
         sleepTimerJob = serviceScope.launch {
@@ -1424,11 +1483,14 @@ class MusicService :
 
     fun stopAfterCurrentSong(fadeOut: Boolean) {
         cancelSleepTimer()
+        player.cancelCrossfadeTransition()
         val exoPlayer = player.exoPlayerInstance ?: return
+        val remainingMs = currentTrackRemainingMs()
         exoPlayer.setPauseAtEndOfMediaItems(true)
         _sleepTimerState.value = SleepTimerState(
             isActive = true,
-            remainingMs = currentTrackRemainingMs(),
+            remainingMs = remainingMs,
+            totalDurationMs = remainingMs,
             stopAfterCurrentSong = true,
             fadeOut = fadeOut,
         )
@@ -1765,6 +1827,12 @@ class MusicService :
                         stopPlayback()
                     }
                     Timber.tag(TAG).w("playSong resolve failed songId=%s", song.id)
+                    result.failure?.let { failure ->
+                        PlaybackErrorReporter.report(
+                            error = failure,
+                            context = PlaybackErrorContext(stage = "stream_resolve_direct", videoId = song.id, recovered = false),
+                        )
+                    }
                     showPlaybackErrorToast(result.errorReason ?: "Unable to play this track.")
                 }
             }
@@ -1796,7 +1864,17 @@ class MusicService :
         finite: Boolean = false,
     ) {
         val startSongId = songs.getOrNull(startIndex)?.id
-        val playableSongs = BlockedContent.filterSongs(songs)
+        val initialQueueSource =
+            queueTitle?.takeIf { it.isNotBlank() }
+                ?: songs.getOrNull(startIndex)?.title?.takeIf { it.isNotBlank() }?.let { "Started from $it" }
+        val playableSongs =
+            BlockedContent.filterSongs(songs).map { song ->
+                if (song.queueSourceTitle == null && initialQueueSource != null) {
+                    song.copy(queueSourceTitle = initialQueueSource)
+                } else {
+                    song
+                }
+            }
         val adjustedStartIndex =
             startSongId
                 ?.let { id -> playableSongs.indexOfFirst { it.id == id } }
@@ -1886,9 +1964,10 @@ class MusicService :
             } else {
                 null
             }
+        val sourcedSong = if (song.queueSourceTitle == null) song.copy(queueSourceTitle = "Added manually") else song
         player.addToQueue(
-            item = buildQueuePlaceholderMediaItem(song),
-            song = song,
+            item = buildQueuePlaceholderMediaItem(sourcedSong),
+            song = sourcedSong,
             index = insertIndex,
         )
         registerQueuedSong(song.id)
@@ -1984,6 +2063,7 @@ class MusicService :
         startIndex: Int,
     ): QueueSeedResult? {
         if (songs.isEmpty()) return null
+        var lastReportableFailure: Pair<String, Throwable>? = null
 
         val boundedStartIndex = startIndex.coerceIn(0, songs.lastIndex)
         val probeOrder = mutableListOf<Int>()
@@ -2009,6 +2089,9 @@ class MusicService :
                     originalIndex = index,
                 )
             }
+            result.failure?.takeIf { it.shouldReportPlaybackFailure() }?.let { failure ->
+                lastReportableFailure = song.id to failure
+            }
             Timber.tag(TAG).w(
                 "playQueue seed skip songId=%s reason=%s",
                 song.id,
@@ -2016,6 +2099,18 @@ class MusicService :
             )
         }
 
+        lastReportableFailure?.let { (videoId, failure) ->
+            PlaybackErrorReporter.report(
+                error = failure,
+                context =
+                    PlaybackErrorContext(
+                        stage = "stream_resolve_queue",
+                        videoId = videoId,
+                        queueSize = songs.size,
+                        recovered = false,
+                    ),
+            )
+        }
         return null
     }
 
@@ -2163,6 +2258,13 @@ class MusicService :
                     mediaItem: MediaItem?,
                     reason: Int,
                 ) {
+                    Timber.tag(TAG).d(
+                        "media transition reason=%d mediaId=%s index=%d queueSize=%d",
+                        reason,
+                        mediaItem?.mediaId ?: "none",
+                        exoPlayer.currentMediaItemIndex,
+                        exoPlayer.mediaItemCount,
+                    )
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
                         player.currentSong.value?.let(scrobbleManager::onPlaybackInstanceStart)
                     }
@@ -2170,12 +2272,21 @@ class MusicService :
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    Timber.tag(TAG).d(
+                        "playback state=%d mediaId=%s index=%d queueSize=%d playWhenReady=%s",
+                        playbackState,
+                        exoPlayer.currentMediaItem?.mediaId ?: "none",
+                        exoPlayer.currentMediaItemIndex,
+                        exoPlayer.mediaItemCount,
+                        exoPlayer.playWhenReady,
+                    )
                     if (playbackState == Player.STATE_ENDED) {
                         serviceScope.launch {
                             player.currentSong.value?.takeIf { it.isPodcastEpisode() }?.let {
                                 PodcastLibrary.updatePlaybackPosition(database, it, null)
                             }
                         }
+                        recoverEndedQueue()
                         return
                     }
                     if (playbackState != Player.STATE_READY) return
@@ -2405,6 +2516,7 @@ class MusicService :
         queuePopulationJob?.cancel()
         recommendationBootstrapJob?.cancel()
         recommendationPrefetchJob?.cancel()
+        endOfQueueRecoveryJob?.cancel()
         sessionSkipJob?.cancel()
 
         queueSessionId += 1
@@ -2519,6 +2631,39 @@ class MusicService :
         }
     }
 
+    private fun recoverEndedQueue() {
+        if (isFiniteQueue || endOfQueueRecoveryJob?.isActive == true) return
+        val exoPlayer = player.exoPlayerInstance ?: return
+        if (!shouldAutoLoadMore(exoPlayer) || !isSimilarContentEnabled()) return
+        val sessionId = queueSessionId
+
+        endOfQueueRecoveryJob =
+            serviceScope.launch {
+                Timber.tag(TAG).d(
+                    "recover ended queue session=%d index=%d queueSize=%d bootstrapActive=%s",
+                    sessionId,
+                    exoPlayer.currentMediaItemIndex,
+                    exoPlayer.mediaItemCount,
+                    recommendationBootstrapJob?.isActive == true,
+                )
+                withTimeoutOrNull(15_000L) {
+                    recommendationBootstrapJob?.join()
+                }
+                if (sessionId != queueSessionId || exoPlayer.playbackState != Player.STATE_ENDED) return@launch
+
+                maybeRequestQueuePrefetch(sessionId, reason = "state-ended")
+                if (sessionId != queueSessionId) return@launch
+                val nextIndex = exoPlayer.nextMediaItemIndex
+                if (nextIndex >= 0 && ensureQueueItemResolved(nextIndex, showError = false)) {
+                    Timber.tag(TAG).d("resuming ended queue at index=%d", nextIndex)
+                    player.skipToQueueItem(nextIndex)
+                    player.resume()
+                } else {
+                    Timber.tag(TAG).i("queue ended: no continuation available")
+                }
+            }
+    }
+
     private fun takeRecommendationCandidates(limit: Int): List<SongItem> {
         if (limit <= 0) return emptyList()
 
@@ -2570,7 +2715,13 @@ class MusicService :
         if (sessionId != queueSessionId || candidates.isEmpty()) return
 
         withQueueLoading {
-            for (song in candidates) {
+            for (candidate in candidates) {
+                val song =
+                    if (candidate.queueSourceTitle == null) {
+                        candidate.copy(queueSourceTitle = "Recommended")
+                    } else {
+                        candidate
+                    }
                 if (sessionId != queueSessionId) return@withQueueLoading
                 if (queuedSongIds.contains(song.id) || isSongBlocked(song)) continue
 
@@ -2728,30 +2879,16 @@ class MusicService :
                     "metrolist://${resource.videoId}"
                 },
             )
-            .setMediaMetadata(
-                androidx.media3.common.MediaMetadata
-                    .Builder()
-                    .setTitle(song.title)
-                    .setArtist(song.artists.joinToString(", ") { it.name })
-                    .setAlbumTitle(song.album?.name)
-                    .setArtworkUri((player.effectiveArtworkUrl.value ?: song.thumbnail)?.toUri())
-                    .build(),
-            ).build()
+            .setMediaMetadata(song.toPlatformMediaMetadata(player.effectiveArtworkUrl.value ?: song.thumbnail))
+            .build()
 
     private fun buildQueuePlaceholderMediaItem(song: SongItem): MediaItem =
         MediaItem
             .Builder()
             .setMediaId(song.id)
             .setUri("metrolist://${song.id}")
-            .setMediaMetadata(
-                androidx.media3.common.MediaMetadata
-                    .Builder()
-                    .setTitle(song.title)
-                    .setArtist(song.artists.joinToString(", ") { it.name })
-                    .setAlbumTitle(song.album?.name)
-                    .setArtworkUri(song.thumbnail?.toUri())
-                    .build(),
-            ).build()
+            .setMediaMetadata(song.toPlatformMediaMetadata())
+            .build()
 
     private suspend fun ensureQueueItemResolved(
         index: Int,
@@ -2776,13 +2913,32 @@ class MusicService :
                 result.errorReason ?: "unknown",
             )
             if (showError) {
+                result.failure?.let { failure ->
+                    PlaybackErrorReporter.report(
+                        error = failure,
+                        context =
+                            PlaybackErrorContext(
+                                stage = "stream_resolve_queue_item",
+                                videoId = song.id,
+                                queueIndex = index,
+                                queueSize = player.mediaItemCount,
+                                recovered = false,
+                            ),
+                    )
+                }
                 showPlaybackErrorToast(result.errorReason ?: "Unable to play this queued track.")
             }
             return false
         }
 
+        if (player.songQueue.value.getOrNull(index)?.id != song.id || player.getMediaItemAt(index)?.mediaId != song.id) {
+            Timber.tag(TAG).d("discarding resolved resource after queue changed songId=%s index=%d", song.id, index)
+            return false
+        }
+
         maybeCachePlaybackResource(song, resource)
         player.rememberPlaybackResource(resource)
+        player.replaceQueueItem(index, buildStreamMediaItem(song, resource), song)
         return true
     }
 
@@ -2854,14 +3010,13 @@ class MusicService :
                 throw e
             } catch (e: Exception) {
                 val reason = reasonFromThrowable(e)
-                Timber.tag(TAG).e(
+                Timber.tag(TAG).w(
                     e,
                     "fetchPlaybackResource failed videoId=%s elapsed=%dms",
                     videoId,
                     SystemClock.elapsedRealtime() - startTime,
                 )
-                Timber.tag("MusicService").e(e, "Failed to fetch playback resource for $videoId")
-                PlaybackFetchResult(errorReason = reason)
+                PlaybackFetchResult(errorReason = reason, failure = e)
             }
         }
 
@@ -2888,6 +3043,8 @@ class MusicService :
                 when (error.reason) {
                     StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> "Explicit content is not supported yet."
                     StreamResolveException.Reason.NO_PLAYABLE_STREAM -> "No playable audio stream was found."
+                    StreamResolveException.Reason.UNAVAILABLE -> "This track is unavailable."
+                    StreamResolveException.Reason.AGE_RESTRICTED -> "This track is age-restricted."
                     StreamResolveException.Reason.NETWORK -> "Could not reach YouTube to fetch stream data."
                     StreamResolveException.Reason.UNKNOWN -> "Unknown stream resolution error."
                 }

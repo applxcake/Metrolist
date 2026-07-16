@@ -8,6 +8,16 @@ import kotlin.test.assertTrue
 
 class PortableSettingsTest {
     @Test
+    fun sentryReportingDefaultsEnabledAndPersistsOptOut() {
+        val backing = FakeSettings()
+
+        assertTrue(Settings(backing).sentryEnabled)
+        Settings(backing).sentryEnabled = false
+
+        assertFalse(Settings(backing).sentryEnabled)
+    }
+
+    @Test
     fun hidePodcastsIsPersisted() {
         val backing = FakeSettings()
 

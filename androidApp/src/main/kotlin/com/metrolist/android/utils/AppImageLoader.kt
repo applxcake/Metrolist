@@ -14,6 +14,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
 import coil3.size.Dimension
+import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.sizedArtworkUrl
 import okhttp3.OkHttpClient
@@ -38,6 +39,7 @@ fun createAppImageLoader(context: Context): ImageLoader {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
+            .apply { AndroidNetworkInspector.configure(this) }
             .addNetworkInterceptor(ResponseSizeLimitInterceptor)
             .build()
 

@@ -29,6 +29,7 @@ val RecentPlayedSearchSongsJsonKey = stringPreferencesKey("recentPlayedSearchSon
 val PromptContinuePlaybackKey = booleanPreferencesKey("promptContinuePlayback")
 val PendingContinuePlaybackKey = booleanPreferencesKey("pendingContinuePlayback")
 val VoiceSearchEnabledKey = booleanPreferencesKey("voiceSearchEnabled")
+val SentryEnabledKey = booleanPreferencesKey("sentryEnabled")
 val AndroidAutoPinnedPlaylistsJsonKey = stringPreferencesKey("androidAutoPinnedPlaylistsJson")
 val AndroidAutoPinnedPlaylistPlaybackModeKey = stringPreferencesKey("androidAutoPinnedPlaylistPlaybackMode")
 

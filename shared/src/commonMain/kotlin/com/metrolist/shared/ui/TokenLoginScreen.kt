@@ -42,12 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.utils.BlockScreenshots
-import com.metrolist.shared.utils.restartApp
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 val COOKIE_REGEX =
     Regex("""\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
@@ -295,8 +295,11 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                                 authUser = sanitizeAuthUser(authUser),
                             )
 
-                            authManager.fetchAndSaveAccountInfo()
-                            restartApp()
+                            withTimeoutOrNull(10_000L) {
+                                authManager.fetchAndSaveAccountInfo()
+                            }
+                            isSaving = false
+                            onNavigateBack()
                         } catch (e: Exception) {
                             errorMessage = Strings.token_login_error_failed.format(
                                     e.message ?: e.javaClass.simpleName,
