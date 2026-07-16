@@ -217,7 +217,13 @@ class DiscordGateway(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (wsId != activeWebSocketId) return
-                Timber.tag(TAG).w(t, "onFailure: response=%s, wsId=%d", response?.code, wsId)
+                Timber.tag(TAG).i(
+                    "onFailure: response=%s, wsId=%d, cause=[%s] %s",
+                    response?.code,
+                    wsId,
+                    t.javaClass.simpleName,
+                    t.message,
+                )
                 if (!openDeferred.isCompleted) {
                     openDeferred.completeExceptionally(t)
                 }

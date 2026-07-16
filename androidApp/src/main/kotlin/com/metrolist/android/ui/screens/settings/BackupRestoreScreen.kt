@@ -30,16 +30,20 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 @Composable
 fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val database: MusicDatabase = koinInject()
+    val applicationScope: CoroutineScope = koinInject()
     val scope = rememberCoroutineScope()
-    val manager = remember(context, database) { BackupRestoreManager(context.applicationContext, database) }
+    val manager = remember(context, database, applicationScope) {
+        BackupRestoreManager(context.applicationContext, database, applicationScope)
+    }
     var isBusy by remember { mutableStateOf(false) }
     var isRestoring by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }

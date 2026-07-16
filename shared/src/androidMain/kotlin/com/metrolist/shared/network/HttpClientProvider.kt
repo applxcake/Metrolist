@@ -125,7 +125,7 @@ private class NetworkDiagnosticsListener : EventListener() {
         protocol: Protocol?,
         ioe: IOException,
     ) {
-        YtLogger.w(TAG, "Connect failed: [%s] %s".format(
+        YtLogger.d(TAG, "Connect attempt failed: [%s] %s".format(
             ioe.javaClass.simpleName,
             ioe.message,
         ))

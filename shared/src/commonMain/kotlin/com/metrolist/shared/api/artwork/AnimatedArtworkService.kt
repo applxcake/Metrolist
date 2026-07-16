@@ -13,7 +13,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -164,6 +166,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             YtLogger.e(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}", e)
             cacheAndSave(cacheKey, null)
             return null
@@ -309,6 +312,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             YtLogger.e(TAG, "iTunes search failed for \"$query\": ${e.message}")
         }
         return emptyList()
@@ -336,6 +340,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             YtLogger.e(TAG, "Artist lookup failed for $artistId: ${e.message}")
         }
         return emptyList()
@@ -362,6 +367,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             YtLogger.e(TAG, "Artist ID lookup failed: ${e.message}")
         }
         return null

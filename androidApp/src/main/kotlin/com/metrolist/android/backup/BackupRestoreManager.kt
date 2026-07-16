@@ -25,10 +25,12 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -42,6 +44,7 @@ import java.util.zip.ZipOutputStream
 class BackupRestoreManager(
     private val context: Context,
     private val database: MusicDatabase,
+    private val applicationScope: CoroutineScope,
 ) {
     suspend fun backup(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -170,7 +173,10 @@ class BackupRestoreManager(
                     context.stopService(Intent(context, MusicService::class.java))
                 }
                 delay(500)
-                if (foundDb) database.close()
+                if (foundDb) {
+                    applicationScope.coroutineContext[Job]?.cancelAndJoin()
+                    database.close()
+                }
                 if (foundDb) databaseRollback = promoteDatabase(stagedDb, File(currentDbPath))
                 if (foundDb) verifyRestoredDatabaseOpens()
                 restoredSettings?.let(Settings.shared::importPortableSettings)
