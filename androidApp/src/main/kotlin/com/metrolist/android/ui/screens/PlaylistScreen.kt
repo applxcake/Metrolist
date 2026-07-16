@@ -124,6 +124,7 @@ fun PlaylistScreen(
 ) {
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
+    val suggestions by viewModel.suggestions
     val playlistTrackCount by viewModel.playlistTrackCount
     val downloadedSongIds by viewModel.downloadedSongIds
     val libraryPlaylists by viewModel.libraryPlaylists
@@ -445,6 +446,60 @@ fun PlaylistScreen(
                                 } else {
                                     content(Modifier)
                                 }
+                            }
+                        }
+
+                        if (suggestions.isNotEmpty()) {
+                            item(key = "suggestions_title") {
+                                Text(
+                                    text = "Suggestions",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                                )
+                            }
+                            itemsIndexed(
+                                items = suggestions,
+                                key = { index, song -> "suggestion_${song.id}_$index" },
+                            ) { index, song ->
+                                val isCurrentSong = song.id == currentSong?.id
+                                val shape = when {
+                                    suggestions.size == 1 -> RoundedCornerShape(20.dp)
+                                    index == 0 -> RoundedCornerShape(
+                                        topStart = 20.dp,
+                                        topEnd = 20.dp,
+                                        bottomStart = 5.dp,
+                                        bottomEnd = 5.dp,
+                                    )
+                                    index == suggestions.lastIndex -> RoundedCornerShape(
+                                        topStart = 5.dp,
+                                        topEnd = 5.dp,
+                                        bottomStart = 20.dp,
+                                        bottomEnd = 20.dp,
+                                    )
+                                    else -> RoundedCornerShape(5.dp)
+                                }
+                                TrackListItem(
+                                    song = song,
+                                    index = index,
+                                    isPlaying = isCurrentSong && isPlaying,
+                                    isCurrentSong = isCurrentSong,
+                                    isLiked = SongLikeState.isLiked(song.id),
+                                    isDownloaded = downloadedSongIds.contains(song.id),
+                                    shape = shape,
+                                    reduceVisualEffects = reduceVisualEffects,
+                                    reorderMode = false,
+                                    dragHandleModifier = Modifier,
+                                    onClick = { playerConnection?.playQueue(suggestions, index, "Suggestions") },
+                                    onMenuClick = { selectedSongForMenu = song },
+                                    onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
+                                    onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+                                    onSwipeRemove = {},
+                                    canSwipeRemove = false,
+                                    onArtistClick = onArtistClick,
+                                    onMoveUp = null,
+                                    onMoveDown = null,
+                                )
                             }
                         }
 

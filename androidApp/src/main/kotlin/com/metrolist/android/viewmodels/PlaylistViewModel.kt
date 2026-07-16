@@ -4,8 +4,9 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -39,6 +40,9 @@ class PlaylistViewModel(
 
     private val _songs = mutableStateOf<List<SongItem>>(emptyList())
     val songs: State<List<SongItem>> = _songs
+
+    private val _suggestions = mutableStateOf<List<SongItem>>(emptyList())
+    val suggestions: State<List<SongItem>> = _suggestions
 
     private val _playlistTrackCount = mutableStateOf(0)
     val playlistTrackCount: State<Int> = _playlistTrackCount
@@ -76,6 +80,7 @@ class PlaylistViewModel(
         if (_playlistId.value != playlistId) {
             _playlistInfo.value = null
             _songs.value = emptyList()
+            _suggestions.value = emptyList()
             _playlistTrackCount.value = 0
         }
         _playlistId.value = playlistId
@@ -96,6 +101,7 @@ class PlaylistViewModel(
                     )
                     _playlistTrackCount.value = SongLikeState.likedSongs.size
                     _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
+                    _suggestions.value = emptyList()
                     _isLoading.value = false
                     return@launch
                 }
@@ -123,6 +129,7 @@ class PlaylistViewModel(
                 val songs = data.playlistSongs()
                 _playlistTrackCount.value = songs.size
                 _songs.value = BlockedContent.filterSongs(songs)
+                _suggestions.value = BlockedContent.filterSongs(data.playlistSuggestions())
                 cachePlaylist(id, playlistInfo, songs)
                 println("PlaylistViewModel: Found ${songs.size} songs")
             } catch (e: CancellationException) {
@@ -440,6 +447,7 @@ class PlaylistViewModel(
                 localPlaylistFor(id)?.playlist?.let { database.dao().delete(it) }
                 _playlistInfo.value = null
                 _songs.value = emptyList()
+                _suggestions.value = emptyList()
             }
             onResult(result)
         }

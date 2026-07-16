@@ -122,6 +122,17 @@ data class LibraryItemsResult(
 fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> =
     (get("Tracks").orEmpty() + get("Continuation").orEmpty()).filterIsInstance<SongItem>()
 
+fun Map<String, List<YTItem>>.playlistSuggestions(): List<SongItem> {
+    val playlistSongIds = playlistSongs().mapTo(mutableSetOf()) { it.id }
+    return entries
+        .asSequence()
+        .filter { (title) -> title.contains("suggest", ignoreCase = true) }
+        .flatMap { (_, items) -> items.asSequence().filterIsInstance<SongItem>() }
+        .filterNot { it.id in playlistSongIds }
+        .distinctBy { it.id }
+        .toList()
+}
+
 internal fun podcastLikePlaylistId(podcastId: String): String =
     podcastId.removePrefix("VL").removePrefix("MPSP")
 
@@ -1275,20 +1286,17 @@ class YouTubeRepository(
         }
 
     suspend fun getPlaylist(playlistId: String): Map<String, List<YTItem>> {
-        val id =
-            if (playlistId.isPlaylistBrowseId()) {
-                playlistId
-            } else {
-                "VL$playlistId"
-            }
+        val id = playlistId.toPlaylistBrowseId()
         return try {
-            val response =
+            val httpResponse =
                 innerTube
                     .browse(
                         YouTubeClient.WEB_REMIX,
                         browseId = id,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    )
+            check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
+            val response = httpResponse.body<BrowseResponse>()
             println("YouTubeRepository: getPlaylist response received for $id")
             val parsed = parseBrowseResponse(response)
             println("YouTubeRepository: parseBrowseResponse returned ${parsed.sections.size} sections")
@@ -1595,23 +1603,25 @@ class YouTubeRepository(
         playlistId: String,
         continuation: String? = null,
     ): com.metrolist.shared.api.innertube.models.YouTubeDataPage<YTItem> {
-        val response =
+        val httpResponse =
             if (continuation == null) {
-                val browseId = if (playlistId.isPlaylistBrowseId()) playlistId else "VL$playlistId"
+                val browseId = playlistId.toPlaylistBrowseId()
                 innerTube
                     .browse(
                         YouTubeClient.WEB_REMIX,
                         browseId = browseId,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    )
             } else {
                 innerTube
                     .browse(
                         YouTubeClient.WEB_REMIX,
                         continuation = continuation,
                         setLogin = true,
-                    ).body<BrowseResponse>()
+                    )
             }
+        check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
+        val response = httpResponse.body<BrowseResponse>()
         val parsed = parseBrowseResponse(response)
         return com.metrolist.shared.api.innertube.models.YouTubeDataPage(
             items = BlockedContent.filterItems(parsed.sections.values.flatten()),
@@ -2219,7 +2229,7 @@ class YouTubeRepository(
                 innerTube
                     .browse(
                         YouTubeClient.WEB_REMIX,
-                        browseId = "VL$playlistId",
+                        browseId = playlistId.toPlaylistBrowseId(),
                         setLogin = true,
                     ).body<BrowseResponse>()
 
@@ -3504,7 +3514,8 @@ class YouTubeRepository(
                     parseItem(item)?.let(items::add)
                     continuationToken = extractContinuationItemToken(item) ?: continuationToken
                 }
-                sections["Continuation"] = items
+                val sectionTitle = musicShelf.shelfTitle(default = "Continuation")
+                sections[sectionTitle] = sections[sectionTitle].orEmpty() + items
                 continuationToken =
                     musicShelf["continuations"]
                         ?.jsonArray
@@ -3595,52 +3606,7 @@ class YouTubeRepository(
                 ?: shelfObj["gridRenderer"]?.jsonObject
                 ?: return
 
-        val title =
-            shelf["title"]
-                ?.jsonObject
-                ?.get("runs")
-                ?.jsonArray
-                ?.getOrNull(0)
-                ?.jsonObject
-                ?.get("text")
-                ?.jsonPrimitive
-                ?.contentOrNull
-                ?: shelf["title"]
-                    ?.jsonObject
-                    ?.get("simpleText")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                ?: shelf["header"]
-                    ?.jsonObject
-                    ?.get(
-                        "musicCarouselShelfBasicHeaderRenderer",
-                    )?.jsonObject
-                    ?.get(
-                        "title",
-                    )?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                ?: shelf["header"]
-                    ?.jsonObject
-                    ?.get(
-                        "gridHeaderRenderer",
-                    )?.jsonObject
-                    ?.get(
-                        "title",
-                    )?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                ?: "Tracks"
+        val title = shelf.shelfTitle(default = "Tracks")
 
         if (browseIds != null) {
             val endpoint = shelf.shelfNavigationEndpoint()
@@ -3666,6 +3632,24 @@ class YouTubeRepository(
             sections[title] = existing + items
         }
     }
+
+    private fun JsonObject.shelfTitle(default: String): String =
+        this["title"].asObject().runText()
+            ?: this["header"]
+                .asObject()
+                ?.get("musicCarouselShelfBasicHeaderRenderer")
+                .asObject()
+                ?.get("title")
+                .asObject()
+                .runText()
+            ?: this["header"]
+                .asObject()
+                ?.get("gridHeaderRenderer")
+                .asObject()
+                ?.get("title")
+                .asObject()
+                .runText()
+            ?: default
 
     private fun extractShelfContinuation(shelfObj: JsonObject): String? {
         val shelf =
@@ -4312,3 +4296,15 @@ class YouTubeRepository(
             startsWith("RD") ||
             startsWith("LM:")
 }
+
+internal fun String.toPlaylistBrowseId(): String =
+    if (
+        startsWith("FEmusic_library_") ||
+        startsWith("VL") ||
+        startsWith("RD") ||
+        startsWith("LM:")
+    ) {
+        this
+    } else {
+        "VL$this"
+    }

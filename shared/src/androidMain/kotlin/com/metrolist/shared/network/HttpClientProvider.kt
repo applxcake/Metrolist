@@ -125,7 +125,7 @@ private class NetworkDiagnosticsListener : EventListener() {
         protocol: Protocol?,
         ioe: IOException,
     ) {
-        YtLogger.e(TAG, "Connect failed: [%s] %s".format(
+        YtLogger.w(TAG, "Connect failed: [%s] %s".format(
             ioe.javaClass.simpleName,
             ioe.message,
         ))
@@ -149,7 +149,7 @@ private class NetworkDiagnosticsListener : EventListener() {
         if (call.isCanceled()) {
             YtLogger.d(TAG, message)
         } else {
-            YtLogger.e(TAG, message)
+            YtLogger.w(TAG, message)
         }
     }
 

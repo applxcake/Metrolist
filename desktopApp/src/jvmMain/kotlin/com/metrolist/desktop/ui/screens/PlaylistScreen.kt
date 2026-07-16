@@ -69,6 +69,7 @@ import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -85,6 +86,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 
     val playlistInfo = PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem
     val songs = PlaylistAlbumState.playlistData.playlistSongs()
+    val suggestions = PlaylistAlbumState.playlistData.playlistSuggestions()
     val hiddenCount = (PlaylistAlbumState.playlistTrackCount - songs.size).coerceAtLeast(0)
     var sortMode by remember(playlistInfo?.id) { mutableStateOf(PlaylistSortMode.DATE_ADDED) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
@@ -101,6 +103,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 PlaylistNarrowLayout(
                     playlistInfo,
                     displayedSongs,
+                    suggestions,
                     hiddenCount,
                     reorderMode,
                     sortMode,
@@ -116,6 +119,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 PlaylistWideLayout(
                     playlistInfo,
                     displayedSongs,
+                    suggestions,
                     hiddenCount,
                     reorderMode,
                     sortMode,
@@ -155,6 +159,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 private fun PlaylistWideLayout(
     playlistInfo: PlaylistItem?,
     songs: List<SongItem>,
+    suggestions: List<SongItem>,
     hiddenCount: Int,
     reorderMode: Boolean,
     sortMode: PlaylistSortMode,
@@ -403,6 +408,30 @@ private fun PlaylistWideLayout(
                                     isCompact = false,
                                 )
                             }
+                            if (suggestions.isNotEmpty()) {
+                                item(key = "suggestions_title") {
+                                    Text(
+                                        text = "Suggestions",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+                                    )
+                                }
+                                itemsIndexed(
+                                    suggestions,
+                                    key = { index, song -> "suggestion_${song.id}_$index" },
+                                ) { index, song ->
+                                    PlaylistTrackRow(
+                                        index = index,
+                                        song = song,
+                                        songs = suggestions,
+                                        reorderMode = false,
+                                        playlistOperationsEnabled = false,
+                                        colorScheme = colorScheme,
+                                        isCompact = false,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -435,6 +464,7 @@ private fun PlaylistWideLayout(
 private fun PlaylistNarrowLayout(
     playlistInfo: PlaylistItem?,
     songs: List<SongItem>,
+    suggestions: List<SongItem>,
     hiddenCount: Int,
     reorderMode: Boolean,
     sortMode: PlaylistSortMode,
@@ -581,6 +611,30 @@ private fun PlaylistNarrowLayout(
                     isCompact = true,
                 )
             }
+            if (suggestions.isNotEmpty()) {
+                item(key = "suggestions_title") {
+                    Text(
+                        text = "Suggestions",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+                    )
+                }
+                itemsIndexed(
+                    suggestions,
+                    key = { index, song -> "suggestion_${song.id}_$index" },
+                ) { index, song ->
+                    PlaylistTrackRow(
+                        index = index,
+                        song = song,
+                        songs = suggestions,
+                        reorderMode = false,
+                        playlistOperationsEnabled = false,
+                        colorScheme = colorScheme,
+                        isCompact = true,
+                    )
+                }
+            }
         }
 
         // Playlist Menu Panel for compact layout
@@ -694,6 +748,7 @@ private fun PlaylistTrackRow(
     reorderMode: Boolean,
     colorScheme: ColorScheme,
     isCompact: Boolean,
+    playlistOperationsEnabled: Boolean = true,
 ) {
     val contextMenu = rememberCursorContextMenuState()
 
@@ -767,7 +822,9 @@ private fun PlaylistTrackRow(
                 }
             }
         }
-        val editable = (PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem).isUserCreatedPlaylist()
+        val editable =
+            playlistOperationsEnabled &&
+                (PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem).isUserCreatedPlaylist()
         SongContextMenu(
             song = song,
             expanded = contextMenu.expanded,
