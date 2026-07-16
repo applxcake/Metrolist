@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Verify Android
 
 on:
   push:
@@ -36,8 +36,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android APKs
+    name: Build Android debug APK
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
     permissions:
       contents: read
 
@@ -50,28 +51,11 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Prepare Android signing
-        id: signing
-        uses: ./.github/actions/prepare-android-signing
-        env:
-          KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-
       - name: Build debug APK
         run: ./gradlew :androidApp:assembleDebug
-
-      - name: Build release APK
-        env:
-          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: ./gradlew :androidApp:assembleRelease

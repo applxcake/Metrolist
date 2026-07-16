@@ -12,6 +12,11 @@ on:
           - android
           - desktop
           - all
+      include_macos:
+        description: Also build macOS (uses expensive hosted runners)
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: nightly-${{ inputs.target }}-${{ github.ref }}
@@ -21,6 +26,7 @@ jobs:
   build-android:
     name: Build Android APK
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
     if: inputs.target == 'android' || inputs.target == 'all'
     steps:
       - name: Checkout code
@@ -86,6 +92,7 @@ jobs:
   build-desktop-windows:
     name: Build Desktop (Windows)
     runs-on: blacksmith-2vcpu-windows-2025
+    timeout-minutes: 30
     if: inputs.target == 'desktop' || inputs.target == 'all'
     steps:
       - name: Checkout code
@@ -130,6 +137,7 @@ jobs:
   build-desktop-linux:
     name: Build Desktop (Linux)
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
     if: inputs.target == 'desktop' || inputs.target == 'all'
     steps:
       - name: Checkout code
@@ -180,7 +188,8 @@ jobs:
   build-desktop-macos:
     name: Build Desktop (macOS ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    if: inputs.target == 'desktop' || inputs.target == 'all'
+    timeout-minutes: 30
+    if: (inputs.target == 'desktop' || inputs.target == 'all') && inputs.include_macos
     strategy:
       fail-fast: false
       matrix:
