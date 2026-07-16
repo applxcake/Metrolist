@@ -48,7 +48,7 @@ sentry {
     includeSourceContext.set(true)
     autoUploadSourceContext.set(sentryAuthToken.isPresent)
     org.set("metrolistgroup")
-    projectName.set("kotlin")
+    projectName.set("metrolist-kmp")
     authToken.set(sentryAuthToken)
 }
 

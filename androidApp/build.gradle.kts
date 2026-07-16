@@ -24,7 +24,7 @@ sentry {
     }
     tracingInstrumentation.enabled.set(false)
     org.set("metrolistgroup")
-    projectName.set("kotlin")
+    projectName.set("metrolist-kmp")
     authToken.set(sentryAuthToken)
 }
 
