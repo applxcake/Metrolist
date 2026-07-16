@@ -860,4 +860,13 @@
     <string name="crash_uploaded">Crash log uploaded</string>
     <string name="crash_upload_failed">Could not upload the crash log. You can still share it manually.</string>
     <string name="crash_paste_id">Paste ID: %1$s</string>
+
+    <!-- Side Menu -->
+    <string name="side_menu_welcome">Welcome to Metrolist</string>
+    <string name="side_menu_sign_in_prompt">Sign in to sync your library</string>
+    <string name="side_menu_view_token">View token</string>
+    <string name="side_menu_view_token_confirm">Tap again to view token</string>
+    <string name="side_menu_personalized_content">Personalized content</string>
+    <string name="side_menu_auto_sync">Auto-sync with account</string>
+    <string name="side_menu_section_app">App</string>
 </resources>

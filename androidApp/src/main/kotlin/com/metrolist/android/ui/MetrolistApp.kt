@@ -8,16 +8,24 @@ import android.os.Build
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,9 +35,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -65,6 +76,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,6 +109,8 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalShowIconContainer
+import com.metrolist.android.LocalSharedTransitionScope
+import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.component.BottomSheet
@@ -107,6 +121,7 @@ import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountPanel
 import com.metrolist.android.ui.components.AnchoredMiniPlayer
+import com.metrolist.android.ui.components.SideMenu
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.PlayerScreen
 import com.metrolist.android.ui.screens.ArtistScreen
@@ -172,7 +187,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun MetrolistApp(
     incomingIntent: Intent? = null,
@@ -451,6 +466,18 @@ fun MetrolistApp(
         val quickSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
         val quickEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
+        var sideMenuOpen by remember { mutableStateOf(false) }
+        val sideMenuProgress by animateFloatAsState(
+            targetValue = if (sideMenuOpen) 1f else 0f,
+            animationSpec = tween(durationMillis = 350),
+            label = "sideMenuProgress",
+        )
+        val screenWidth = with(LocalConfiguration.current) { screenWidthDp.dp }
+        val sideMenuWidth = minOf(340.dp, screenWidth * 0.84f)
+        val menuWidthPx = with(LocalDensity.current) { sideMenuWidth.toPx() }
+
+        BackHandler(enabled = sideMenuOpen) { sideMenuOpen = false }
+
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
             LocalListenTogetherManager provides listenTogetherManager,
@@ -576,6 +603,13 @@ fun MetrolistApp(
                     }
                 }
 
+                SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalSharedTransitionScope provides this@SharedTransitionLayout) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationX = -menuWidthPx * sideMenuProgress },
+                ) {
                 Scaffold(
                     contentWindowInsets = WindowInsets(0),
                     topBar = {
@@ -588,7 +622,10 @@ fun MetrolistApp(
                             val accountThumbnail = authManager.accountThumbnail
 
                             TopAppBar(
-                                modifier = Modifier.padding(start = navigationRailWidth),
+                                modifier = Modifier
+                                    .padding(start = navigationRailWidth),
+                                navigationIcon = {
+                                },
                                 title = {
                                     val showGreeting = Settings.shared.showHomeGreeting && navigationState.topLevelRoute == Screen.Home
                                     if (showGreeting) {
@@ -644,56 +681,13 @@ fun MetrolistApp(
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
-                                    IconButton(onClick = { navigator.navigate(Screen.Account) }) {
-                                        Box(
-                                            modifier = Modifier.size(30.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .align(Alignment.Center)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        if (accountName.isNotEmpty()) {
-                                                            MaterialTheme.colorScheme.primaryContainer
-                                                        } else {
-                                                            MaterialTheme.colorScheme.surfaceVariant
-                                                        },
-                                                    ),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                                                    AsyncImage(
-                                                        url = accountThumbnail,
-                                                        contentDescription = "Profile",
-                                                        modifier = Modifier.fillMaxSize(),
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        MetrolistIcons.Outlined.AccountCircle,
-                                                        contentDescription = "Profile",
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(24.dp),
-                                                    )
-                                                }
-                                            }
-                                            if (hasPendingUpdate) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(14.dp)
-                                                        .align(Alignment.TopEnd)
-                                                        .background(MaterialTheme.colorScheme.error, CircleShape),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        text = "!",
-                                                        color = MaterialTheme.colorScheme.onError,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                    )
-                                                }
-                                            }
-                                        }
+                                    IconButton(onClick = { sideMenuOpen = true }) {
+                                        TopBarProfileAvatar(
+                                            visible = !sideMenuOpen,
+                                            accountName = accountName,
+                                            accountThumbnail = accountThumbnail,
+                                            hasPendingUpdate = hasPendingUpdate,
+                                        )
                                     }
                                 },
                                 scrollBehavior = topAppBarScrollBehavior,
@@ -711,6 +705,10 @@ fun MetrolistApp(
                     modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                 ) { paddingValues ->
                     Box(Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize(),
+                        ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -863,6 +861,7 @@ fun MetrolistApp(
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
                         }
+                        }
                     }
                 }
 
@@ -965,6 +964,57 @@ fun MetrolistApp(
                         BottomSheetMenu(state = menuState)
                     }
                 }
+                }
+
+                if (sideMenuOpen || sideMenuProgress > 0.001f) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = sideMenuProgress }
+                                .background(Color.Black.copy(alpha = 0.5f * sideMenuProgress))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { sideMenuOpen = false },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = sideMenuOpen,
+                    // Near-instant fade so the opaque panel does not visibly cross-fade
+                    // during its translationX slide, while still keeping the panel (and
+                    // the destination shared-element avatar) composed for the full flight
+                    // so the shared-element morph never blinks.
+                    enter = fadeIn(tween(1)),
+                    exit = fadeOut(tween(350)),
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                ) {
+                    CompositionLocalProvider(LocalSideMenuVisibilityScope provides this@AnimatedVisibility) {
+                        SideMenu(
+                            visible = sideMenuOpen,
+                            onClose = { sideMenuOpen = false },
+                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                            onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                            onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                            onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                            onLogout = {
+                                coroutineScope.launch {
+                                    authManager.clearAllCredentials()
+                                    context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                    }?.let(context::startActivitySafely)
+                                }
+                            },
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .width(sideMenuWidth)
+                                    .graphicsLayer { translationX = menuWidthPx * (1f - sideMenuProgress) },
+                        )
+                    }
+                }
+                }
+                }
 
                 if (showContinuePlaybackPrompt) {
                     AlertDialog(
@@ -1006,6 +1056,82 @@ fun MetrolistApp(
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun TopBarProfileAvatar(
+    visible: Boolean,
+    accountName: String,
+    accountThumbnail: String,
+    hasPendingUpdate: Boolean,
+) {
+    Box(modifier = Modifier.size(30.dp)) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(350)),
+            exit = fadeOut(tween(350)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            val sharedScope = LocalSharedTransitionScope.current
+            val avatarModifier =
+                if (sharedScope != null) {
+                    with(sharedScope) {
+                        Modifier.sharedElement(
+                            sharedContentState = rememberSharedContentState(key = "profileAvatar"),
+                            animatedVisibilityScope = this@AnimatedVisibility,
+                            boundsTransform = { _, _ -> tween(durationMillis = 350) },
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            Box(
+                modifier = avatarModifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (accountName.isNotEmpty()) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
+                    AsyncImage(
+                        url = accountThumbnail,
+                        contentDescription = "Profile",
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        MetrolistIcons.Outlined.AccountCircle,
+                        contentDescription = "Profile",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+        if (hasPendingUpdate) {
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .align(Alignment.TopEnd)
+                    .background(MaterialTheme.colorScheme.error, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "!",
+                    color = MaterialTheme.colorScheme.onError,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }

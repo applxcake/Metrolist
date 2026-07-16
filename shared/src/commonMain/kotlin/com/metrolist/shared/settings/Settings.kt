@@ -68,6 +68,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var enableHighRefreshRate by preference(EnableHighRefreshRateKey.name, false)
     var appIcon by preference(AppIconKey.name, "ORIGINAL")
     var enableHapticFeedback by preference(true)
+    var sideMenuWelcomeSeen by preference(false)
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
