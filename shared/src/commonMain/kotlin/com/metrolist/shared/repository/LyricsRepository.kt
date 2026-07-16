@@ -1,6 +1,6 @@
 package com.metrolist.shared.repository
 
-import com.metrolist.shared.api.lyrics.LyricsClient
+import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsRomanizer
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -8,8 +8,12 @@ import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -23,7 +27,7 @@ import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
  * Centralized repository for fetching and caching lyrics.
  */
 class LyricsRepository(
-    private val lyricsClient: LyricsClient,
+    private val lyricsClient: LyricsFetcher,
     private val lyricsTranslationClient: LyricsTranslationClient,
     private val databaseDao: DatabaseDao? = null,
 ) {
@@ -81,7 +85,9 @@ class LyricsRepository(
         }
 
         for (provider in upstream) {
+            currentCoroutineContext().ensureActive()
             tryProvider(provider)
+            currentCoroutineContext().ensureActive()
             if (bestResult != null) break
         }
 
@@ -89,17 +95,83 @@ class LyricsRepository(
 
         // 3. Save to database if found
         if (finalResult != null && databaseDao != null) {
+            currentCoroutineContext().ensureActive()
+            val offsetMs = savedLyricsOffset(videoId)
             databaseDao.upsert(
                 LyricsEntity(
                     id = videoId,
                     lyrics = finalResult.lyrics,
                     provider = finalResult.provider,
+                    offsetMs = offsetMs,
                 ),
             )
         }
 
         return finalResult
     }
+
+    suspend fun getProviderResults(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
+    ): List<LyricsProviderResult> {
+        val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
+        return buildList {
+            for (provider in providers) {
+                currentCoroutineContext().ensureActive()
+                val result = runCatching {
+                    lyricsClient.getLyrics(
+                        title = title,
+                        artist = artist,
+                        duration = duration,
+                        album = album,
+                        videoId = videoId,
+                        provider = provider,
+                    )
+                }.getOrNull()
+                currentCoroutineContext().ensureActive()
+                result ?: continue
+                val parsed = LyricsUtils.parseLyrics(result.lyrics)
+                if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) continue
+                add(
+                    LyricsProviderResult(
+                        provider = provider,
+                        providerName = result.provider,
+                        lyrics = result.lyrics,
+                        timingKind = lyricsTimingKind(parsed),
+                    ),
+                )
+            }
+        }
+    }
+
+    suspend fun selectProviderResult(
+        videoId: String,
+        result: LyricsProviderResult,
+    ) {
+        val offsetMs = savedLyricsOffset(videoId)
+        databaseDao?.upsert(
+            LyricsEntity(
+                id = videoId,
+                lyrics = result.lyrics,
+                provider = result.providerName,
+                offsetMs = offsetMs,
+            ),
+        )
+    }
+
+    suspend fun getLyricsOffset(videoId: String): Int = savedLyricsOffset(videoId)
+
+    suspend fun setLyricsOffset(
+        videoId: String,
+        offsetMs: Int,
+    ): Boolean = databaseDao?.updateLyricsOffset(videoId, offsetMs.coerceIn(-3000, 3000)) == 1
+
+    private suspend fun savedLyricsOffset(videoId: String): Int =
+        databaseDao?.lyricsOffset(videoId) ?: databaseDao?.legacyLyricsOffset(videoId) ?: 0
 
     suspend fun enrichLyricsEntries(
         videoId: String,
@@ -294,6 +366,7 @@ class LyricsRepository(
      * because the edited text may differ from what was originally translated.
      */
     suspend fun saveCustomLyrics(videoId: String, lyricsText: String) {
+        val offsetMs = savedLyricsOffset(videoId)
         databaseDao?.upsert(
             LyricsEntity(
                 id = videoId,
@@ -307,6 +380,7 @@ class LyricsRepository(
                 translationSourceHash = "",
                 translationConfigKey = "",
                 translationNotNeeded = false,
+                offsetMs = offsetMs,
             ),
         )
     }
@@ -315,3 +389,10 @@ class LyricsRepository(
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
     }
 }
+
+internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
+    when {
+        entries.any { !it.words.isNullOrEmpty() } -> LyricsTimingKind.WORD_SYNCED
+        entries.any { it.time > 0L } -> LyricsTimingKind.LINE_SYNCED
+        else -> LyricsTimingKind.UNSYNCED
+    }

@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.HiddenLibraryPlaylists
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -27,7 +27,7 @@ fun PrivacySettingsScreen(
     onNavigateToBlockedSongs: () -> Unit,
     onNavigateToBlockedArtists: () -> Unit,
 ) {
-    val hiddenPlaylistCount = HiddenLibraryPlaylists.all().size
+    val hiddenPlaylistCount = HiddenLibraryItems.all().size
     val blockedSongCount = BlockedContent.songs().size
     val blockedArtistCount = BlockedContent.artists().size
     SettingsSubScreen(
@@ -112,7 +112,7 @@ fun PrivacySettingsScreen(
 @Composable
 fun HiddenPlaylistsSettingsScreen(onNavigateBack: () -> Unit) {
     var version by remember { mutableStateOf(0) }
-    val hiddenPlaylists = remember(version) { HiddenLibraryPlaylists.all() }
+    val hiddenPlaylists = remember(version) { HiddenLibraryItems.all() }
 
     SettingsSubScreen(
         title = stringResource(R.string.hidden_playlists),
@@ -129,10 +129,10 @@ fun HiddenPlaylistsSettingsScreen(onNavigateBack: () -> Unit) {
                     ),
                 )
             } else {
-                hiddenPlaylists.map { playlist ->
+                hiddenPlaylists.map { item ->
                     SettingsSubScreenItem(
-                        title = playlist.title,
-                        description = playlist.author ?: playlist.id,
+                        title = item.title,
+                        description = item.author ?: item.subtitle ?: "${item.type.name.lowercase().replaceFirstChar { it.uppercase() }} - ${item.id}",
                         trailingContent = {
                             Icon(
                                 imageVector = MetrolistIcons.Filled.Visibility,
@@ -140,7 +140,7 @@ fun HiddenPlaylistsSettingsScreen(onNavigateBack: () -> Unit) {
                             )
                         },
                         onClick = {
-                            HiddenLibraryPlaylists.restore(playlist.id)
+                            HiddenLibraryItems.restore(item.key)
                             version++
                         },
                     )

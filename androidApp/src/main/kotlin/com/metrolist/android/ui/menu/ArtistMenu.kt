@@ -50,7 +50,9 @@ fun ArtistMenu(
     onShare: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
+    onHideFromLibrary: (() -> Unit)? = null,
 ) {
+    val speedDialToggle = rememberSpeedDialToggle(artist)
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -59,14 +61,14 @@ fun ArtistMenu(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            if (onPlay != null || onShuffle != null || onShare != null) item {
+            item {
                 ArtistMenuHeader(
                     artistName = artist.title,
                     thumbnailUrl = artist.thumbnail,
                 )
             }
 
-            item {
+            if (onPlay != null || onShuffle != null || onShare != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -93,7 +95,7 @@ fun ArtistMenu(
                 }
             }
 
-            if (onPlayNext != null || onAddToQueue != null) item {
+            if (onPlayNext != null || onAddToQueue != null || speedDialToggle != null || onHideFromLibrary != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items = listOfNotNull(
@@ -108,6 +110,21 @@ fun ArtistMenu(
                             Material3CardItem(
                                 icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                 title = { Text("Add to queue") },
+                                onClick = { action(); onDismiss() },
+                            )
+                        },
+                        speedDialToggle?.let { toggle ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.Filled.PushPin,
+                                title = { Text(if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial") },
+                                description = { Text(if (toggle.isPinned) "Remove this shortcut" else "Keep this shortcut on Home") },
+                                onClick = { toggle.toggle(); onDismiss() },
+                            )
+                        },
+                        onHideFromLibrary?.let { action ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.Filled.VisibilityOff,
+                                title = { Text("Hide from library") },
                                 onClick = { action(); onDismiss() },
                             )
                         },

@@ -147,6 +147,14 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 SettingsToggle(
+                    title = "Prevent duplicate tracks in queue",
+                    subtitle = "Moves an already queued track to the new position",
+                    checked = Settings.shared.preventDuplicateTracksInQueue,
+                    onCheckedChange = { Settings.shared.preventDuplicateTracksInQueue = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
                     title = "Remember shuffle and repeat",
                     subtitle = "Remembers shuffle and repeat mode between sessions",
                     checked = Settings.shared.rememberShuffleAndRepeat,

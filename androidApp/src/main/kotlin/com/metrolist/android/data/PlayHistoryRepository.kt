@@ -1,6 +1,7 @@
 package com.metrolist.android.data
 
 import android.database.Cursor
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.shared.api.YouTubeHistoryEntry
 import com.metrolist.shared.db.MusicDatabase
@@ -258,21 +259,44 @@ class PlayHistoryRepository(
     suspend fun deleteHistoryEntry(
         id: Long,
         deleteRemote: Boolean = false,
+    ) = deleteHistoryEntries(setOf(id), deleteRemote)
+
+    suspend fun deleteHistoryEntries(
+        ids: Set<Long>,
+        deleteRemote: Boolean = false,
     ) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        val idList = ids.toList()
         if (deleteRemote) {
-            val token = remoteFeedbackTokenForEvent(id)
-            if (!token.isNullOrBlank()) {
-                GlobalYouTubeRepository.instance.removeHistoryItems(listOf(token))
+            val tokens = query(
+                "SELECT remoteFeedbackToken FROM event WHERE id IN (${placeholders(idList.size)})",
+                idList.toTypedArray(),
+            ) { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) cursor.getString(0)?.takeIf(String::isNotBlank)?.let(::add)
+                }.distinct()
             }
+            GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
         }
-        db().delete("event", "id = ?", arrayOf(id.toString()))
+        db().delete("event", "id IN (${placeholders(idList.size)})", idList.map(Long::toString).toTypedArray())
     }
 
     suspend fun updateHistoryEntry(id: Long, title: String, artists: String, album: String?) = withContext(Dispatchers.IO) {
-        db().execSQL(
-            "UPDATE song SET title = ?, albumName = ? WHERE id IN (SELECT songId FROM event WHERE id = ?)",
-            arrayOf<Any?>(title, album, id),
-        )
+        val songId = query("SELECT songId FROM event WHERE id = ?", arrayOf(id)) { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: return@withContext
+        database.withTransaction {
+            db().execSQL(
+                "UPDATE song SET title = ?, albumName = ? WHERE id = ?",
+                arrayOf<Any?>(title, album, songId),
+            )
+            dao.songArtistMap(songId).forEach { dao.delete(it) }
+            artists.trim().takeIf(String::isNotEmpty)?.let { artistName ->
+                val artistId = "LH:$songId"
+                dao.upsert(ArtistEntity(id = artistId, name = artistName, isLocal = true))
+                dao.upsert(SongArtistMap(songId = songId, artistId = artistId, position = 0))
+            }
+        }
     }
 
     suspend fun syncFromYouTubeHistory() = withContext(Dispatchers.IO) {

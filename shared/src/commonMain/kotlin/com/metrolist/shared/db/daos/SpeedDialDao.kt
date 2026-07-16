@@ -9,13 +9,17 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.metrolist.shared.db.entities.SpeedDialItem
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SpeedDialDao {
-    @Query("SELECT * FROM speed_dial ORDER BY `index` ASC")
+    @Query("SELECT * FROM speed_dial ORDER BY `index` ASC, createDate ASC, id ASC")
     fun getAll(): Flow<List<SpeedDialItem>>
+
+    @Query("SELECT * FROM speed_dial ORDER BY `index` ASC, createDate ASC, id ASC")
+    suspend fun getAllOnce(): List<SpeedDialItem>
 
     @Query("SELECT EXISTS(SELECT 1 FROM speed_dial WHERE id = :id)")
     fun isPinned(id: String): Flow<Boolean>
@@ -28,4 +32,68 @@ interface SpeedDialDao {
 
     @Query("DELETE FROM speed_dial")
     suspend fun deleteAll()
+
+    @Transaction
+    suspend fun pin(item: SpeedDialItem) {
+        val current = getAllOnce()
+        val existing = current.firstOrNull { it.id == item.id }
+        if (existing == null && current.size >= MAX_PINNED_ITEMS) return
+        val updated =
+            if (existing == null) {
+                current + item
+            } else {
+                current.map { stored ->
+                    if (stored.id == item.id) {
+                        item.copy(index = stored.index, createDate = stored.createDate)
+                    } else {
+                        stored
+                    }
+                }
+            }
+        writeOrder(updated)
+    }
+
+    @Transaction
+    suspend fun unpin(id: String) {
+        val updated = getAllOnce().filterNot { it.id == id }
+        delete(id)
+        writeOrder(updated)
+    }
+
+    @Transaction
+    suspend fun moveEarlier(id: String) {
+        move(id, -1)
+    }
+
+    @Transaction
+    suspend fun moveLater(id: String) {
+        move(id, 1)
+    }
+
+    @Transaction
+    suspend fun clearPinned() {
+        deleteAll()
+    }
+
+    private suspend fun move(id: String, offset: Int) {
+        val current = getAllOnce()
+        val fromIndex = current.indexOfFirst { it.id == id }
+        if (fromIndex == -1) return
+        val toIndex = (fromIndex + offset).coerceIn(current.indices)
+        if (fromIndex == toIndex) return
+        val updated = current.toMutableList().apply {
+            add(toIndex, removeAt(fromIndex))
+        }
+        writeOrder(updated)
+    }
+
+    private suspend fun writeOrder(items: List<SpeedDialItem>) {
+        items.forEachIndexed { index, item ->
+            insert(item.copy(index = index))
+        }
+    }
+
+    companion object {
+        const val MAX_PINNED_ITEMS = 27
+    }
 }

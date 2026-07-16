@@ -296,6 +296,7 @@ fun LyricsDrawer(
                             agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                             provider = LyricsState.currentLyricsProvider,
                             currentPosition = playerPos,
+                            timingOffsetMs = LyricsState.currentLyricsOffsetMs,
                             isPlaying = PlayerState.isPlaying,
                             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                             isLoading = LyricsState.isLyricsLoading,
@@ -335,6 +336,13 @@ private fun QueueContent(colorScheme: ColorScheme) {
     val currentIndex by PlayerState.queue.currentIndex.collectAsState()
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
+    var pendingRemoval by remember { mutableStateOf<com.metrolist.shared.playback.QueueRemoval?>(null) }
+
+    LaunchedEffect(pendingRemoval) {
+        val removal = pendingRemoval ?: return@LaunchedEffect
+        delay(5_000)
+        if (pendingRemoval == removal) pendingRemoval = null
+    }
 
     // Fetch related songs when drawer opens
     val videoId = PlayerState.currentTrack?.id
@@ -347,6 +355,21 @@ private fun QueueContent(colorScheme: ColorScheme) {
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        pendingRemoval?.let { removal ->
+            item(key = "queue_undo") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Removed ${removal.items.size} from queue")
+                    TextButton(onClick = {
+                        PlayerState.restoreQueueItems(removal)
+                        pendingRemoval = null
+                    }) { Text("Undo") }
+                }
+            }
+        }
         // Up Next section
         if (upNext.isNotEmpty()) {
             item {
@@ -382,6 +405,9 @@ private fun QueueContent(colorScheme: ColorScheme) {
                     index = index + 1,
                     isActive = false,
                     onClick = { PlayerState.playTrack(song, queueItems) },
+                    onRemove = {
+                        pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
+                    },
                 )
             }
 
@@ -453,6 +479,7 @@ internal fun QueueListItem(
     index: Int?,
     isActive: Boolean,
     showAddIcon: Boolean = false,
+    onRemove: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val contextMenu = rememberCursorContextMenuState()
@@ -559,6 +586,17 @@ internal fun QueueListItem(
                                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             )
                         }
+                    }
+                }
+
+                onRemove?.let { remove ->
+                    IconButton(onClick = remove, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            MetrolistIcons.Outlined.Delete,
+                            contentDescription = "Remove from queue",
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
 

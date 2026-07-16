@@ -136,6 +136,45 @@ fun Map<String, List<YTItem>>.playlistSuggestions(): List<SongItem> {
 internal fun podcastLikePlaylistId(podcastId: String): String =
     podcastId.removePrefix("VL").removePrefix("MPSP")
 
+internal data class SearchContinuationShelf(
+    val items: List<JsonObject>,
+    val continuation: String?,
+)
+
+internal fun JsonObject.searchContinuationShelf(): SearchContinuationShelf? {
+    val shelf =
+        this["continuationContents"]
+            ?.jsonObject
+            ?.get("musicShelfContinuation")
+            ?.jsonObject
+            ?: return null
+    val contents = shelf["contents"]?.jsonArray.orEmpty().map { it.jsonObject }
+    val continuation =
+        shelf["continuations"]
+            ?.jsonArray
+            ?.firstOrNull()
+            ?.jsonObject
+            ?.get("nextContinuationData")
+            ?.jsonObject
+            ?.get("continuation")
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?: contents.lastOrNull()
+                ?.get("continuationItemRenderer")
+                ?.jsonObject
+                ?.get("continuationEndpoint")
+                ?.jsonObject
+                ?.get("continuationCommand")
+                ?.jsonObject
+                ?.get("token")
+                ?.jsonPrimitive
+                ?.contentOrNull
+    return SearchContinuationShelf(
+        items = contents.filterNot { "continuationItemRenderer" in it },
+        continuation = continuation,
+    )
+}
+
 class YouTubeRepository(
     private val innerTube: InnerTube,
 ) {
@@ -1629,6 +1668,35 @@ class YouTubeRepository(
         )
     }
 
+    suspend fun playlistContainsSong(playlistId: String, videoId: String): Boolean {
+        var continuation: String? = null
+        val seenContinuations = mutableSetOf<String>()
+        do {
+            val response = if (continuation == null) {
+                innerTube.browse(
+                    YouTubeClient.WEB_REMIX,
+                    browseId = playlistId.toPlaylistBrowseId(),
+                    setLogin = true,
+                )
+            } else {
+                innerTube.browse(
+                    YouTubeClient.WEB_REMIX,
+                    continuation = continuation,
+                    setLogin = true,
+                )
+            }
+            check(response.status.isSuccess()) {
+                "Playlist membership check failed with HTTP ${response.status.value}"
+            }
+            val parsed = parseBrowseResponse(response.body<BrowseResponse>())
+            if (parsed.sections.values.flatten().filterIsInstance<SongItem>().any { it.id == videoId }) {
+                return true
+            }
+            continuation = parsed.continuation
+        } while (continuation != null && seenContinuations.add(continuation))
+        return false
+    }
+
     suspend fun getPodcast(podcastId: String): PodcastPage? =
         try {
             val response =
@@ -2581,6 +2649,13 @@ class YouTubeRepository(
 
             val items = mutableListOf<YTItem>()
 
+            val continuationShelf = response.searchContinuationShelf()
+            if (continuationShelf != null) {
+                continuationShelf.items.forEach { item ->
+                    parseItem(item)?.let(items::add)
+                }
+            }
+
             val contents =
                 response["contents"]
                     ?.jsonObject
@@ -2638,7 +2713,8 @@ class YouTubeRepository(
             }
 
             val nextContinuation =
-                shelf
+                continuationShelf?.continuation
+                ?: shelf
                     ?.get("continuations")
                     ?.jsonArray
                     ?.getOrNull(0)
@@ -3067,6 +3143,23 @@ class YouTubeRepository(
             runQueuedPlaylistEdit {
                 val response = innerTube.removePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, videoId)
                 check(response.status.isSuccess()) { "Remove song failed with HTTP ${response.status.value}" }
+            }
+            Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    suspend fun removePlaylistSongs(
+        playlistId: String,
+        songs: List<Pair<String, String>>,
+    ): Result<Unit> =
+        try {
+            if (songs.isEmpty()) return Result.success(Unit)
+            runQueuedPlaylistEdit {
+                val response = innerTube.removePlaylistSongs(YouTubeClient.WEB_REMIX, playlistId, songs)
+                check(response.status.isSuccess()) { "Remove songs failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
         } catch (e: kotlinx.coroutines.CancellationException) {

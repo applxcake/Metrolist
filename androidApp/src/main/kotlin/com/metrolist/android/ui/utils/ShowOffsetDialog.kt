@@ -5,12 +5,6 @@
 
 package com.metrolist.android.ui.utils
 
-// TODO: Migrate import - Local providers may not exist in KMP
-// import com.metrolist.android.LocalDatabase
-// TODO: Migrate import - R class resources may differ in KMP
-// import com.metrolist.android.R
-// TODO: Migrate import - Database entities may not exist in KMP
-// import com.metrolist.android.db.entities.SongEntity
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,41 +39,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.FlowPreview
-
-// TODO: Replace with actual entity when available
-interface SongEntity {
-    val id: String
-    val lyricsOffset: Int
-}
-
-@OptIn(FlowPreview::class)
 @Composable
-fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
-    // TODO: Uncomment when LocalDatabase is available
-    // val database = LocalDatabase.current
-    val song = songProvider()
-    var lyricsOffset by rememberSaveable { mutableIntStateOf(song?.lyricsOffset ?: 0) }
-    var textFieldValue by rememberSaveable { mutableStateOf(lyricsOffset.toString()) }
-
-    LaunchedEffect(song?.id) {
-        song?.let {
-            lyricsOffset = it.lyricsOffset
-            textFieldValue = lyricsOffset.toString()
-        }
-    }
+fun ShowOffsetDialog(
+    initialOffsetMs: Int,
+    onOffsetChange: (Int) -> Unit,
+) {
+    var lyricsOffset by rememberSaveable(initialOffsetMs) { mutableIntStateOf(initialOffsetMs.coerceIn(-3000, 3000)) }
+    var textFieldValue by rememberSaveable(initialOffsetMs) { mutableStateOf(lyricsOffset.toString()) }
 
     LaunchedEffect(lyricsOffset) {
-        songProvider()?.let { s ->
-            // TODO: Uncomment when database is available
-            // database.query {
-            //     upsert(
-            //         song.copy(
-            //             lyricsOffset = lyricsOffset
-            //         )
-            //     )
-            // }
-        }
+        onOffsetChange(lyricsOffset)
     }
 
     Column(
@@ -89,7 +58,6 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
-        // TODO: Replace with actual icon resource when available
         Icon(
             imageVector = MetrolistIcons.Default.Speed,
             contentDescription = null,
@@ -99,7 +67,6 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // TODO: Replace stringResource when R class is available
         Text(
             text = "Lyrics Offset",
             style = MaterialTheme.typography.headlineSmall,
@@ -141,7 +108,7 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
 
                         else -> {
                             limited.toIntOrNull()?.let { parsedValue ->
-                                val clampedValue = parsedValue.coerceIn(-9999, 9999)
+                                val clampedValue = parsedValue.coerceIn(-3000, 3000)
                                 lyricsOffset = clampedValue
 
                                 if (parsedValue != clampedValue) {

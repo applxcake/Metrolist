@@ -53,6 +53,7 @@ val sharedModule =
         single { com.metrolist.shared.state.GlobalYouTube.repository }
         single<YouTubeLyricsApi> { InnerTubeLyricsApi(get()) }
         single { LyricsClient(get(), get()) }
+        single<com.metrolist.shared.api.lyrics.LyricsFetcher> { get<LyricsClient>() }
         single { LyricsTranslationClient(get()) }
         single {
             com.metrolist.shared.repository

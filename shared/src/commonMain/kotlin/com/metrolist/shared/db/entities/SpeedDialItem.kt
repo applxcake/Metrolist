@@ -15,6 +15,9 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import kotlin.time.Clock
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 @Entity(tableName = "speed_dial")
 data class SpeedDialItem(
@@ -24,7 +27,7 @@ data class SpeedDialItem(
     val subtitle: String? = null,
     val subtitleIds: String? = null,
     val thumbnailUrl: String? = null,
-    val type: String, // "SONG", "ALBUM", "ARTIST", "PLAYLIST", "LOCAL_PLAYLIST"
+    val type: String, // "SONG", "ALBUM", "ARTIST", "PLAYLIST", "LOCAL_PLAYLIST", "PODCAST"
     val explicit: Boolean = false,
     val index: Int = 0,
     val createDate: Long = Clock.System.now().toEpochMilliseconds(),
@@ -38,9 +41,7 @@ data class SpeedDialItem(
                     id = id,
                     title = title,
                     thumbnail = thumbnailUrl,
-                    artists = subtitle?.split(", ")?.mapIndexed { idx, name ->
-                        ArtistTiny(id = subtitleIds?.split(", ")?.getOrNull(idx), name = name)
-                    } ?: emptyList(),
+                    artists = decodedArtists(),
                     album = if (albumId != null && albumName != null) {
                         com.metrolist.shared.model.AlbumTiny(id = albumId, name = albumName)
                     } else null,
@@ -53,9 +54,7 @@ data class SpeedDialItem(
                     id = id,
                     title = title,
                     thumbnail = thumbnailUrl,
-                    artists = subtitle?.split(", ")?.mapIndexed { idx, name ->
-                        ArtistTiny(id = subtitleIds?.split(", ")?.getOrNull(idx), name = name)
-                    } ?: emptyList(),
+                    artists = decodedArtists(),
                     playlistId = secondaryId,
                     isExplicit = explicit,
                 )
@@ -69,8 +68,26 @@ data class SpeedDialItem(
                 )
             }
 
+            "PLAYLIST" if id.startsWith("MPSP") -> {
+                PodcastItem(
+                    id = id,
+                    title = title,
+                    thumbnail = thumbnailUrl,
+                    author = subtitle,
+                )
+            }
+
             "PLAYLIST", "LOCAL_PLAYLIST" -> {
                 PlaylistItem(
+                    id = id,
+                    title = title,
+                    thumbnail = thumbnailUrl,
+                    author = subtitle,
+                )
+            }
+
+            "PODCAST" -> {
+                PodcastItem(
                     id = id,
                     title = title,
                     thumbnail = thumbnailUrl,
@@ -90,8 +107,8 @@ data class SpeedDialItem(
                     SpeedDialItem(
                         id = item.id,
                         title = item.title,
-                        subtitle = item.artists.joinToString(", ") { it.name },
-                        subtitleIds = item.artists.joinToString(", ") { it.id ?: "" },
+                        subtitle = Json.encodeToString(item.artists.map { it.name }),
+                        subtitleIds = Json.encodeToString(item.artists.map { it.id }),
                         thumbnailUrl = item.thumbnail,
                         type = "SONG",
                         explicit = item.isExplicit,
@@ -105,8 +122,8 @@ data class SpeedDialItem(
                         id = item.id,
                         secondaryId = item.playlistId,
                         title = item.title,
-                        subtitle = item.artists.joinToString(", ") { it.name },
-                        subtitleIds = item.artists.joinToString(", ") { it.id ?: "" },
+                        subtitle = Json.encodeToString(item.artists.map { it.name }),
+                        subtitleIds = Json.encodeToString(item.artists.map { it.id }),
                         thumbnailUrl = item.thumbnail,
                         type = "ALBUM",
                         explicit = item.isExplicit,
@@ -138,7 +155,7 @@ data class SpeedDialItem(
                         title = item.title,
                         subtitle = item.author,
                         thumbnailUrl = item.thumbnail,
-                        type = "PLAYLIST",
+                        type = "PODCAST",
                     )
                 }
 
@@ -147,4 +164,26 @@ data class SpeedDialItem(
                 }
             }
     }
+
+    private fun decodedArtists(): List<ArtistTiny> {
+        val names = subtitle.decodeStringList()
+        val ids = subtitleIds.decodeNullableStringList()
+        return names.mapIndexed { index, name ->
+            ArtistTiny(id = ids.getOrNull(index)?.takeIf { it.isNotBlank() }, name = name)
+        }
+    }
 }
+
+private fun String?.decodeStringList(): List<String> =
+    when {
+        this == null -> emptyList()
+        startsWith("[") -> runCatching { Json.decodeFromString<List<String>>(this) }.getOrElse { split(", ") }
+        else -> split(", ")
+    }
+
+private fun String?.decodeNullableStringList(): List<String?> =
+    when {
+        this == null -> emptyList()
+        startsWith("[") -> runCatching { Json.decodeFromString<List<String?>>(this) }.getOrElse { split(", ") }
+        else -> split(", ")
+    }

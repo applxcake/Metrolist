@@ -589,6 +589,22 @@ class InnerTube(
             )
         }
 
+    suspend fun removePlaylistSongs(
+        client: YouTubeClient,
+        playlistId: String,
+        songs: List<Pair<String, String>>,
+    ) =
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(locale, visitorData, dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    songs.map { (setVideoId, videoId) -> Action.RemoveVideoAction(setVideoId, videoId) },
+                ),
+            )
+        }
+
     suspend fun createPlaylist(
         client: YouTubeClient,
         title: String,

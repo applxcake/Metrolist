@@ -20,6 +20,7 @@ data class LyricsEntity(
     @ColumnInfo(defaultValue = "") val translationSourceHash: String = "",
     @ColumnInfo(defaultValue = "") val translationConfigKey: String = "",
     @ColumnInfo(defaultValue = "false") val translationNotNeeded: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val offsetMs: Int = 0,
 ) {
     companion object {
         const val LYRICS_NOT_FOUND = "LYRICS_NOT_FOUND"

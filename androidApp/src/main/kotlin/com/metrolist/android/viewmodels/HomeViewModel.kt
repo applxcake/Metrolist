@@ -14,6 +14,11 @@ class HomeViewModel(
     fun refresh(onComplete: () -> Unit) = sharedViewModel.refresh(onComplete)
     fun toggleChip(chip: com.metrolist.shared.model.Chip?) = sharedViewModel.toggleChip(chip)
     fun setFilter(filter: String?) = sharedViewModel.setFilter(filter)
+    fun pinSpeedDialItem(item: com.metrolist.shared.model.YTItem) = sharedViewModel.pinSpeedDialItem(item)
+    fun unpinSpeedDialItem(id: String) = sharedViewModel.unpinSpeedDialItem(id)
+    fun moveSpeedDialItemEarlier(id: String) = sharedViewModel.moveSpeedDialItemEarlier(id)
+    fun moveSpeedDialItemLater(id: String) = sharedViewModel.moveSpeedDialItemLater(id)
+    fun setSpeedDialSurprisePinned(pinned: Boolean) = sharedViewModel.setSpeedDialSurprisePinned(pinned)
 
     // Type aliases for easier access if needed
     typealias HomeUiState = com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState

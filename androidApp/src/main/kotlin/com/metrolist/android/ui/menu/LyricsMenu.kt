@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,9 +48,11 @@ import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.NewAction
 import com.metrolist.android.ui.component.NewActionGrid
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.android.ui.utils.ShowOffsetDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,10 +61,17 @@ fun LyricsMenu(
     rawLyrics: String? = null,
     songTitle: String,
     artistName: String,
+    lyricsOffsetMs: Int = 0,
+    providerResults: List<LyricsProviderResult> = emptyList(),
+    isProviderResultsLoading: Boolean = false,
+    providerResultsError: String? = null,
     manualAiTranslationEnabled: Boolean = false,
     onDismiss: () -> Unit,
     onNavigateToLyricsSettings: (() -> Unit)? = null,
     onRefetchLyrics: (() -> Unit)? = null,
+    onOpenProviderChooser: (() -> Unit)? = null,
+    onSelectProviderResult: ((LyricsProviderResult) -> Unit)? = null,
+    onLyricsOffsetChange: ((Int) -> Unit)? = null,
     onManualAiTranslationChange: (Boolean) -> Unit = {},
     onEditLyrics: ((String) -> Unit)? = null,
 ) {
@@ -72,10 +83,74 @@ fun LyricsMenu(
 
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
+    var showOffsetDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingOffsetMs by remember(lyricsOffsetMs) { mutableStateOf(lyricsOffsetMs) }
+    var showProviderDialog by rememberSaveable { mutableStateOf(false) }
 
     // Toggle states
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
+
+    if (showOffsetDialog) {
+        AlertDialog(
+            onDismissRequest = { showOffsetDialog = false },
+            title = { Text("Lyrics offset") },
+            text = {
+                ShowOffsetDialog(
+                    initialOffsetMs = lyricsOffsetMs,
+                    onOffsetChange = { pendingOffsetMs = it },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onLyricsOffsetChange?.invoke(pendingOffsetMs)
+                    showOffsetDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOffsetDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showProviderDialog) {
+        AlertDialog(
+            onDismissRequest = { showProviderDialog = false },
+            title = { Text("Choose lyrics") },
+            text = {
+                when {
+                    isProviderResultsLoading -> CircularProgressIndicator()
+                    providerResults.isEmpty() -> Text(providerResultsError ?: "No provider results found")
+                    else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                        items(providerResults.size) { index ->
+                            val result = providerResults[index]
+                            TextButton(
+                                onClick = {
+                                    onSelectProviderResult?.invoke(result)
+                                    showProviderDialog = false
+                                    onDismiss()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(result.providerName)
+                                    Text(
+                                        result.timingKind.name.lowercase().replace('_', ' '),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showProviderDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     // --- Edit Lyrics Dialog ---
     if (showEditDialog) {
@@ -193,6 +268,36 @@ fun LyricsMenu(
                             onClick = {
                                 refetch()
                                 onDismiss()
+                            },
+                        ) },
+                        onOpenProviderChooser?.let { openChooser -> NewAction(
+                            icon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Outlined.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = "Sources",
+                            onClick = {
+                                showProviderDialog = true
+                                openChooser()
+                            },
+                        ) },
+                        onLyricsOffsetChange?.takeIf { lyrics.any { it.time > 0L } }?.let { NewAction(
+                            icon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.Speed,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = "Offset",
+                            onClick = {
+                                pendingOffsetMs = lyricsOffsetMs
+                                showOffsetDialog = true
                             },
                         ) },
                         NewAction(

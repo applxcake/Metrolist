@@ -61,12 +61,11 @@ import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.android.viewmodels.AddSongToPlaylistResult
+import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
-import com.metrolist.shared.db.entities.SongArtistMap
-import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
@@ -76,6 +75,7 @@ import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,10 +154,19 @@ fun PlayerMenu(
                     val song = currentSong?.toSongItem()
                     if (song != null) {
                         coroutineScope.launch {
-                            val added = withContext(Dispatchers.IO) { addSongToPlaylistIfNeeded(database, playlist, song) }
+                            val message = try {
+                                when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
+                                    AddSongToPlaylistResult.Added -> "Added to ${playlist.title}"
+                                    AddSongToPlaylistResult.AlreadyPresent -> "Already in ${playlist.title}"
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                "Couldn't add to ${playlist.title}: ${e.message ?: "Unknown error"}"
+                            }
                             Toast.makeText(
                                 context,
-                                if (added) "Added to ${playlist.title}" else "Already in ${playlist.title}",
+                                message,
                                 Toast.LENGTH_SHORT,
                             ).show()
                             onDismiss()
@@ -470,7 +479,7 @@ private fun VolumeCard(
 }
 
 @Composable
-private fun PlaylistChooser(
+internal fun PlaylistChooser(
     playlists: List<Playlist>,
     onBack: () -> Unit,
     onChoosePlaylist: (Playlist) -> Unit,
@@ -554,34 +563,3 @@ private fun PlayerViewModel.SongUiModel.toSongItem(): SongItem =
         duration = duration / 1000L,
         isExplicit = isExplicit,
     )
-
-private suspend fun addSongToPlaylistIfNeeded(
-    database: MusicDatabase,
-    playlist: Playlist,
-    song: SongItem,
-): Boolean {
-    val dao = database.dao()
-    if (dao.checkInPlaylist(playlist.id, song.id) > 0) return false
-
-    dao.upsert(
-        SongEntity(
-            id = song.id,
-            title = song.title,
-            duration = song.duration?.toInt() ?: -1,
-            thumbnailUrl = song.thumbnail,
-            albumId = song.album?.id,
-            albumName = song.album?.name,
-            explicit = song.isExplicit,
-            libraryAddToken = song.libraryAddToken,
-            libraryRemoveToken = song.libraryRemoveToken,
-            isVideo = song.musicVideoType != null && song.musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
-        ),
-    )
-    song.artists.forEachIndexed { index, artist ->
-        val artistId = artist.id ?: return@forEachIndexed
-        dao.upsert(ArtistEntity(id = artistId, name = artist.name, thumbnailUrl = artist.thumbnail))
-        dao.upsert(SongArtistMap(songId = song.id, artistId = artistId, position = index))
-    }
-    dao.addSongToPlaylist(playlist, listOf(song.id))
-    return true
-}

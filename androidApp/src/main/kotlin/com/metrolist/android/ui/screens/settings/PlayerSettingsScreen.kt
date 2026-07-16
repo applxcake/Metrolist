@@ -182,6 +182,12 @@ fun PlayerSettingsScreen(
                         onCheckedChange = { Settings.shared.persistentShuffleAcrossQueues = it },
                     ),
                     SwitchSettingsItem(
+                        title = stringResource(R.string.prevent_duplicate_tracks_in_queue),
+                        description = stringResource(R.string.prevent_duplicate_tracks_in_queue_desc),
+                        checked = Settings.shared.preventDuplicateTracksInQueue,
+                        onCheckedChange = { Settings.shared.preventDuplicateTracksInQueue = it },
+                    ),
+                    SwitchSettingsItem(
                         title = stringResource(R.string.auto_load_more),
                         description = stringResource(R.string.auto_load_more_desc),
                         checked = Settings.shared.autoLoadMore,

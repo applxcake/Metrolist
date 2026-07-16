@@ -46,6 +46,18 @@ import com.metrolist.shared.model.PlaylistItem
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
+internal enum class PlaylistActionCardPosition { SINGLE, FIRST, MIDDLE, LAST }
+
+internal fun playlistActionCardPosition(index: Int, actionCount: Int): PlaylistActionCardPosition {
+    require(actionCount > 0 && index in 0 until actionCount)
+    return when {
+        actionCount == 1 -> PlaylistActionCardPosition.SINGLE
+        index == 0 -> PlaylistActionCardPosition.FIRST
+        index == actionCount - 1 -> PlaylistActionCardPosition.LAST
+        else -> PlaylistActionCardPosition.MIDDLE
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistMenu(
@@ -59,11 +71,13 @@ fun PlaylistMenu(
     onAddToQueue: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onHideFromLibrary: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val speedDialToggle = rememberSpeedDialToggle(playlist)
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -82,32 +96,22 @@ fun PlaylistMenu(
             }
 
             if (onPlay != null || onShuffle != null || onShare != null) item {
+                val actions = listOfNotNull(
+                    onPlay?.let { Triple(MetrolistIcons.Outlined.PlayArrow, "Play", it) },
+                    onShuffle?.let { Triple(MetrolistIcons.Outlined.Shuffle, "Shuffle", it) },
+                    onShare?.let { Triple(MetrolistIcons.Outlined.Share, "Share", it) },
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    onPlay?.let { action ->
+                    actions.forEachIndexed { index, (icon, title, action) ->
                         PlaylistMenuActionButton(
                             modifier = Modifier.weight(1f),
-                            icon = MetrolistIcons.Outlined.PlayArrow,
-                            title = "Play",
-                            onClick = { action(); onDismiss() },
-                        )
-                    }
-                    onShuffle?.let { action ->
-                        PlaylistMenuActionButton(
-                            modifier = Modifier.weight(1f),
-                            icon = MetrolistIcons.Outlined.Shuffle,
-                            title = "Shuffle",
-                            onClick = { action(); onDismiss() },
-                        )
-                    }
-                    onShare?.let { action ->
-                        PlaylistMenuActionButton(
-                            modifier = Modifier.weight(1f),
-                            icon = MetrolistIcons.Outlined.Share,
-                            title = "Share",
+                            icon = icon,
+                            title = title,
+                            position = playlistActionCardPosition(index, actions.size),
                             onClick = { action(); onDismiss() },
                         )
                     }
@@ -160,6 +164,19 @@ fun PlaylistMenu(
                             description = { Text("Delete this playlist") },
                             onClick = { action(); onDismiss() },
                         ) },
+                        onHideFromLibrary?.let { action -> Material3CardItem(
+                            icon = MetrolistIcons.Filled.VisibilityOff,
+                            title = { Text("Hide from library") },
+                            onClick = { action(); onDismiss() },
+                        ) },
+                        speedDialToggle?.let { toggle ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.Filled.PushPin,
+                                title = { Text(if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial") },
+                                description = { Text(if (toggle.isPinned) "Remove this shortcut" else "Keep this shortcut on Home") },
+                                onClick = { toggle.toggle(); onDismiss() },
+                            )
+                        },
                     ),
                 )
             }
@@ -214,13 +231,19 @@ private fun PlaylistMenuHeader(
 private fun PlaylistMenuActionButton(
     icon: ImageVector,
     title: String,
+    position: PlaylistActionCardPosition,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = when (position) {
+            PlaylistActionCardPosition.SINGLE -> RoundedCornerShape(20.dp)
+            PlaylistActionCardPosition.FIRST -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+            PlaylistActionCardPosition.MIDDLE -> RoundedCornerShape(6.dp)
+            PlaylistActionCardPosition.LAST -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+        },
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {

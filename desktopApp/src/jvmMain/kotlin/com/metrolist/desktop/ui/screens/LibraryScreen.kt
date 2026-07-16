@@ -5,7 +5,15 @@
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.OutlinedTextField
@@ -16,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
@@ -24,6 +33,9 @@ import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.ui.components.LibraryItemContextMenu
+import com.metrolist.desktop.ui.components.cursorContextMenu
+import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -32,7 +44,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
-import com.metrolist.shared.settings.HiddenLibraryPlaylists
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.state.NavigationState
@@ -51,13 +63,15 @@ fun LibraryScreen(
     var selectedFilter by remember { mutableStateOf<LibraryFilter?>(null) }
     var isGridView by remember { mutableStateOf(LibraryState.libraryViewType == LibraryViewType.GRID) }
     var sortType by remember { mutableStateOf(LibrarySortType.RECENTLY_ADDED) }
-    var hiddenPlaylistVersion by remember { mutableStateOf(0) }
+    var hiddenItemVersion by remember { mutableStateOf(0) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
     var renameName by remember { mutableStateOf("") }
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
-    val hiddenPlaylistIds = remember(hiddenPlaylistVersion) { HiddenLibraryPlaylists.ids() }
+    var showHiddenItems by remember { mutableStateOf(false) }
+    val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
+    val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
     val autoPlaylists = remember {
         buildList {
             if (Settings.shared.showLikedPlaylist) add(LibraryAutoPlaylist("liked", "Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder))
@@ -72,7 +86,7 @@ fun LibraryScreen(
         LibraryContent(
             items = sections.values.flatten(),
             autoPlaylists = autoPlaylists,
-            hiddenPlaylistIds = hiddenPlaylistIds,
+            hiddenItemKeys = hiddenItemKeys,
             isLoading = HomeState.isLibraryLoading,
             isGridView = isGridView,
             selectedFilter = selectedFilter,
@@ -90,10 +104,67 @@ fun LibraryScreen(
                 PlaylistAlbumState.selectedLocalPlaylist = type
                 NavigationState.navigateTo(localPlaylist = type)
             },
-            onHidePlaylist = { HiddenLibraryPlaylists.hide(it); hiddenPlaylistVersion++ },
-            onRenamePlaylist = { renameName = it.title; playlistToRename = it },
-            onDeletePlaylist = { playlistToDelete = it },
+            itemContainer = { hiddenItem, item, onClick, itemContent ->
+                val playlist = item as? PlaylistItem
+                val contextMenu = rememberCursorContextMenuState()
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .cursorContextMenu(contextMenu)
+                        .clickable(onClick = onClick),
+                ) {
+                    itemContent()
+                }
+                LibraryItemContextMenu(
+                    playlist = playlist,
+                    expanded = contextMenu.expanded,
+                    offset = contextMenu.offset,
+                    onDismiss = contextMenu::dismiss,
+                    onHide = {
+                        HiddenLibraryItems.hide(hiddenItem)
+                        LibraryState.refreshHiddenLibraryItems()
+                        hiddenItemVersion++
+                    },
+                    onRename = playlist?.takeIf { it.isEditable }?.let {
+                        { renameName = it.title; playlistToRename = it }
+                    },
+                    onDelete = playlist?.takeIf { it.isEditable }?.let {
+                        { playlistToDelete = it }
+                    },
+                )
+            },
             onCreatePlaylist = if (GlobalYouTubeRepository.instance.canManagePlaylists()) ({ showCreateDialog = true }) else null,
+        )
+        if (hiddenItems.isNotEmpty()) {
+            TextButton(
+                onClick = { showHiddenItems = true },
+                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+            ) {
+                Text("Hidden items (${hiddenItems.size})")
+            }
+        }
+    }
+
+    if (showHiddenItems) {
+        AlertDialog(
+            onDismissRequest = { showHiddenItems = false },
+            title = { Text("Hidden library items") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    hiddenItems.forEach { item ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.title, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                HiddenLibraryItems.restore(item.key)
+                                LibraryState.refreshHiddenLibraryItems()
+                                hiddenItemVersion++
+                                if (hiddenItems.size == 1) showHiddenItems = false
+                            }) { Text("Restore") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHiddenItems = false }) { Text("Close") } },
         )
     }
 

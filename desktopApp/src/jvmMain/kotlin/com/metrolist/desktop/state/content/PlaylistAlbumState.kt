@@ -228,24 +228,21 @@ object PlaylistAlbumState {
         }
     }
 
-    fun removeSong(song: SongItem) {
+    fun removeSong(song: SongItem) = removeSongs(listOf(song))
+
+    fun removeSongs(songs: List<SongItem>) {
         val playlistId = selectedPlaylistId ?: return
-        val setVideoId = song.playlistSetVideoId ?: return
+        val removals = songs.mapNotNull { song -> song.playlistSetVideoId?.let { it to song.id } }
+        if (removals.size != songs.size) return
         AppState.scope.launch {
             val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.removePlaylistSong(playlistId, setVideoId, song.id)
+                GlobalYouTubeRepository.instance.removePlaylistSongs(playlistId, removals)
             }
             if (result.isSuccess) {
-                playlistTrackCount = (playlistTrackCount - 1).coerceAtLeast(0)
+                playlistTrackCount = (playlistTrackCount - removals.size).coerceAtLeast(0)
+                val removedSetVideoIds = removals.mapTo(mutableSetOf()) { it.first }
                 unfilteredPlaylistData = unfilteredPlaylistData.mapValues { (_, items) ->
-                    items.filterNot {
-                        it is SongItem &&
-                            if (song.playlistSetVideoId != null) {
-                                it.playlistSetVideoId == song.playlistSetVideoId
-                            } else {
-                                it.id == song.id
-                            }
-                    }
+                    items.filterNot { it is SongItem && it.playlistSetVideoId in removedSetVideoIds }
                 }
                 playlistData = unfilteredPlaylistData.withoutBlockedContent()
             }

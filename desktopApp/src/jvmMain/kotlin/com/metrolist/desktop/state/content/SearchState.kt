@@ -8,16 +8,14 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.model.SearchFilter
-import com.metrolist.shared.viewmodels.SearchMode
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.launch
-import org.koin.core.context.GlobalContext
 
 object SearchState {
     private val controller by lazy {
-        SearchViewModel(GlobalContext.get().get<MusicDatabase>(), AppState.scope)
+        SearchViewModel(AppState.scope)
     }
     var uiState by mutableStateOf(controller.uiState.value)
         private set
@@ -26,10 +24,10 @@ object SearchState {
     val searchResultPage get() = uiState.filteredResults
     val selectedSearchFilter get() = uiState.selectedFilter
     val isSearchLoading get() = uiState.isSearching
+    val isLoadingMore get() = uiState.isLoadingMore
     val currentSearchQuery get() = uiState.query
     val searchHistory get() = uiState.searchHistory
     val searchSuggestions get() = uiState.searchSuggestions
-    val searchMode get() = uiState.searchMode
 
     init {
         AppState.scope.launch { controller.uiState.collect { uiState = it } }
@@ -43,8 +41,24 @@ object SearchState {
 
     fun clearSearchHistory() = controller.clearSearchHistory()
 
-    fun search(query: String) {
-        if (query.isBlank()) return
+    fun search(query: String): Boolean {
+        val normalized = query.trim()
+        if (normalized.isBlank()) return false
+        val parsed = YouTubeUrlParser.parse(normalized)
+        if (parsed != null) {
+            UiState.showSettings = false
+            UiState.showSignIn = false
+            UiState.showIntegrations = false
+            PlaylistAlbumState.selectedLocalPlaylist = null
+            controller.resetSearch()
+            when (parsed) {
+                is YouTubeUrlParser.ParsedUrl.Video -> PlayerState.playFromId(parsed.id)
+                is YouTubeUrlParser.ParsedUrl.Playlist -> PlaylistAlbumState.fetchPlaylistData(parsed.id)
+                is YouTubeUrlParser.ParsedUrl.Album -> PlaylistAlbumState.fetchAlbumData(parsed.id)
+                is YouTubeUrlParser.ParsedUrl.Artist -> ArtistState.fetchArtistData(parsed.id)
+            }
+            return true
+        }
         PodcastState.clear()
         ArtistState.selectedArtistId = null
         PlaylistAlbumState.selectedPlaylistId = null
@@ -53,16 +67,15 @@ object SearchState {
         UiState.showSignIn = false
         UiState.showIntegrations = false
         PlaylistAlbumState.selectedLocalPlaylist = null
-        controller.searchQuery(query)
+        controller.searchQuery(normalized)
+        return false
     }
 
     fun updateSearchFilter(filter: SearchFilter?) {
         if (filter == null) controller.clearFilter() else controller.searchFiltered(filter)
     }
 
-    fun setSearchMode(mode: SearchMode) {
-        if (uiState.searchMode != mode) controller.toggleSearchMode()
-    }
+    fun loadMoreFilteredResults() = controller.loadMoreFilteredResults()
 
     fun reset() = controller.resetSearch()
 

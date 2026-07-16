@@ -17,7 +17,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +49,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +58,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,7 +68,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -82,12 +83,14 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.android.ui.components.SongMetadataRow
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.settings.BlockedContent
@@ -101,6 +104,32 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+
+internal enum class StoredCollectionSort(val label: String) {
+    NEWEST("Newest"), OLDEST("Oldest"), TITLE("Title"), ARTIST("Artist"), SIZE("File size"), LAST_USED("Last used")
+}
+
+internal fun presentStoredSongs(
+    songs: List<SongItem>,
+    entries: Map<String, CachedAudioEntity>,
+    query: String,
+    sort: StoredCollectionSort,
+): List<SongItem> {
+    val normalized = query.trim()
+    val filtered = if (normalized.isEmpty()) songs else songs.filter { song ->
+        song.title.contains(normalized, ignoreCase = true) ||
+            song.artists.any { it.name.contains(normalized, ignoreCase = true) } ||
+            song.album?.name?.contains(normalized, ignoreCase = true) == true
+    }
+    return when (sort) {
+        StoredCollectionSort.NEWEST -> filtered.sortedByDescending { entries[it.id]?.cachedAt ?: 0L }
+        StoredCollectionSort.OLDEST -> filtered.sortedBy { entries[it.id]?.cachedAt ?: Long.MAX_VALUE }
+        StoredCollectionSort.TITLE -> filtered.sortedBy { it.title.lowercase() }
+        StoredCollectionSort.ARTIST -> filtered.sortedBy { it.artists.firstOrNull()?.name?.lowercase().orEmpty() }
+        StoredCollectionSort.SIZE -> filtered.sortedByDescending { entries[it.id]?.fileSize ?: 0L }
+        StoredCollectionSort.LAST_USED -> filtered.sortedByDescending { entries[it.id]?.lastAccessedAt ?: 0L }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,6 +145,8 @@ fun AutoPlaylistScreen(
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
 
     var currentType by remember(type) { mutableStateOf(type) }
 
@@ -157,8 +188,23 @@ fun AutoPlaylistScreen(
     var hasLoadedOnce by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showCollectionMenu by remember { mutableStateOf(false) }
+    var collectionEntries by remember { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
+    var collectionQuery by remember { mutableStateOf("") }
+    var collectionSort by remember { mutableStateOf(StoredCollectionSort.NEWEST) }
+    var selectedSongIds by remember { mutableStateOf(emptySet<String>()) }
+    var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
+    var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
-    val displayedSongs = songs
+    val collectionEntryMap = remember(collectionEntries) { collectionEntries.associateBy(CachedAudioEntity::songId) }
+    val isStoredCollection = currentType == "downloaded" || currentType == "cached"
+    val displayedSongs = remember(songs, collectionEntryMap, collectionQuery, collectionSort, isStoredCollection) {
+        if (isStoredCollection) presentStoredSongs(songs, collectionEntryMap, collectionQuery, collectionSort) else songs
+    }
+    val displayedSongIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
+
+    LaunchedEffect(songs) {
+        selectedSongIds = selectedSongIds.intersect(songs.mapTo(mutableSetOf()) { it.id })
+    }
 
     val exportLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -211,6 +257,9 @@ fun AutoPlaylistScreen(
 
     LaunchedEffect(currentType) {
         isLoading = true
+        selectedSongIds = emptySet()
+        collectionQuery = ""
+        collectionEntries = emptyList()
         when (currentType) {
             "liked" -> {
                 val remoteSongs =
@@ -242,6 +291,7 @@ fun AutoPlaylistScreen(
             }
             "downloaded" -> {
                 database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->
+                    collectionEntries = downloadedSongs
                     songs = BlockedContent.filterSongs(
                         downloadedSongs.map { entry ->
                             SongItem(
@@ -262,6 +312,7 @@ fun AutoPlaylistScreen(
             }
             "cached" -> {
                 database.dao().cachedAudioByKind(KIND_CACHE).collectLatest { cachedSongs ->
+                    collectionEntries = cachedSongs
                     songs = BlockedContent.filterSongs(
                         cachedSongs.map { entry ->
                             SongItem(
@@ -309,6 +360,36 @@ fun AutoPlaylistScreen(
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = {
+                    val action = when (currentType) {
+                        "liked" -> ({ showCollectionMenu = true })
+                        "downloaded", "cached" -> ({ showClearConfirmation = true })
+                        "uploaded" -> ({ uploadLauncher.launch(arrayOf("audio/*", "application/octet-stream")) })
+                        else -> null
+                    }
+                    if (action != null) {
+                        FilledTonalIconButton(
+                            onClick = action,
+                            enabled = currentType != "uploaded" || !isUploading,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = when (currentType) {
+                                    "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
+                                    "uploaded" -> MetrolistIcons.Outlined.CloudUpload
+                                    else -> MetrolistIcons.Default.MoreVert
+                                },
+                                contentDescription = when (currentType) {
+                                    "downloaded", "cached" -> "Clear collection"
+                                    "uploaded" -> if (isUploading) "Uploading" else "Upload"
+                                    else -> "More actions"
+                                },
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
@@ -341,64 +422,75 @@ fun AutoPlaylistScreen(
                         item {
                             AutoPlaylistHeader(
                                 title = autoPlaylistTitle(currentType),
-                                subtitle = "${songs.size} tracks",
                                 onPlayAll = {
                                     if (displayedSongs.isNotEmpty()) playerConnection?.playQueue(displayedSongs, 0, autoPlaylistTitle(currentType))
                                 },
-                                onShuffle = {
-                                    if (displayedSongs.isNotEmpty()) playerConnection?.playQueue(displayedSongs.shuffled(), 0, autoPlaylistTitle(currentType))
-                                },
-                                onMore = if (currentType == "liked") {
-                                    { showCollectionMenu = true }
-                                } else {
-                                    null
-                                },
-                                onClear = if (currentType == "downloaded" || currentType == "cached") {
-                                    { showClearConfirmation = true }
-                                } else {
-                                    null
-                                },
-                                isUploading = isUploading,
-                                onUpload = if (currentType == "uploaded") {
-                                    { uploadLauncher.launch(arrayOf("audio/*", "application/octet-stream")) }
-                                } else {
-                                    null
-                                },
-                            )
+                                 onShuffle = {
+                                     if (displayedSongs.isNotEmpty()) playerConnection?.playQueue(displayedSongs.shuffled(), 0, autoPlaylistTitle(currentType))
+                                 },
+                             )
+                        }
+
+                        if (isStoredCollection) {
+                            item(key = "stored_collection_controls") {
+                                StoredCollectionControls(
+                                    query = collectionQuery,
+                                    onQueryChange = { collectionQuery = it },
+                                    sort = collectionSort,
+                                    onSortChange = { collectionSort = it },
+                                    selectedCount = selectedSongIds.size,
+                                    allDisplayedSelected = displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains),
+                                    onSelectAll = {
+                                        selectedSongIds = if (displayedSongIds.isNotEmpty() && displayedSongIds.all(selectedSongIds::contains)) {
+                                            selectedSongIds - displayedSongIds
+                                        } else {
+                                            selectedSongIds + displayedSongIds
+                                        }
+                                    },
+                                    onRemoveSelected = { showSelectedRemovalConfirmation = true },
+                                )
+                            }
                         }
 
                         if (displayedSongs.isEmpty()) {
                             item {
-                                EmptyAutoPlaylistState(currentType)
+                                if (isStoredCollection && collectionQuery.isNotBlank() && songs.isNotEmpty()) {
+                                    Text(
+                                        "No stored songs match your search",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(24.dp),
+                                    )
+                                } else {
+                                    EmptyAutoPlaylistState(currentType)
+                                }
                             }
                         }
 
                         itemsIndexed(displayedSongs, key = { _, song -> song.id }) { index, song ->
+                            val shape = connectedSongShape(index, displayedSongs.lastIndex)
                             Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
                                 AutoPlaylistSongItem(
                                     song = song,
-                                    index = index,
-                                    onClick = { playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType)) },
-                                    onRemove = if (currentType == "downloaded" || currentType == "cached") {
-                                        {
-                                            scope.launch {
-                                                songDownloadManager.cancel(song.id)
-                                                if (currentType == "downloaded") {
-                                                    audioCacheManager.removeDownload(song.id)
-                                                } else {
-                                                    audioCacheManager.removeCache(song.id)
-                                                }
-                                            }
+                                    shape = shape,
+                                    isCurrentSong = song.id == currentSong?.id,
+                                    isDownloaded = currentType == "downloaded",
+                                    onClick = {
+                                        if (selectedSongIds.isNotEmpty() && isStoredCollection) {
+                                            selectedSongIds = if (song.id in selectedSongIds) selectedSongIds - song.id else selectedSongIds + song.id
+                                        } else {
+                                            playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
                                         }
-                                    } else {
-                                        null
                                     },
-                                )
-                            }
-                            if (index < displayedSongs.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 72.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    selected = song.id in selectedSongIds,
+                                    onToggleSelection = if (isStoredCollection) {
+                                        {
+                                            selectedSongIds = if (song.id in selectedSongIds) selectedSongIds - song.id else selectedSongIds + song.id
+                                        }
+                                     } else {
+                                         null
+                                    },
+                                    onShowMenu = { selectedMenuSong = song },
                                 )
                             }
                         }
@@ -420,6 +512,32 @@ fun AutoPlaylistScreen(
                 }
             }
         }
+    }
+
+    selectedMenuSong?.let { song ->
+        SongMenu(
+            song = song,
+            isLiked = SongLikeState.isLiked(song.id),
+            onDismiss = { selectedMenuSong = null },
+            onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+            onAddToQueue = { playerConnection?.addToQueue(song) },
+            onLike = { SongLikeState.toggleLike(song) },
+            onRemove = if (currentType == "downloaded" || currentType == "cached") {
+                {
+                    scope.launch {
+                        songDownloadManager.cancel(song.id)
+                        if (currentType == "downloaded") {
+                            audioCacheManager.removeDownload(song.id)
+                        } else {
+                            audioCacheManager.removeCache(song.id)
+                        }
+                    }
+                }
+            } else {
+                null
+            },
+            removeLabel = "Remove from device",
+        )
     }
 
     if (showCollectionMenu) {
@@ -471,6 +589,7 @@ fun AutoPlaylistScreen(
                             } else {
                                 audioCacheManager.clearCache()
                             }
+                            selectedSongIds = emptySet()
                         }
                     },
                 ) { Text("Remove all") }
@@ -478,18 +597,79 @@ fun AutoPlaylistScreen(
             dismissButton = { TextButton(onClick = { showClearConfirmation = false }) { Text("Cancel") } },
         )
     }
+
+    if (showSelectedRemovalConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showSelectedRemovalConfirmation = false },
+            title = { Text("Remove ${selectedSongIds.size} songs from this device?") },
+            text = { Text("The selected stored audio files will be deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ids = selectedSongIds
+                    showSelectedRemovalConfirmation = false
+                    scope.launch {
+                        ids.forEach { id ->
+                            songDownloadManager.cancel(id)
+                            if (currentType == "downloaded") audioCacheManager.removeDownload(id) else audioCacheManager.removeCache(id)
+                        }
+                        selectedSongIds = emptySet()
+                    }
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { showSelectedRemovalConfirmation = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun StoredCollectionControls(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sort: StoredCollectionSort,
+    onSortChange: (StoredCollectionSort) -> Unit,
+    selectedCount: Int,
+    allDisplayedSelected: Boolean,
+    onSelectAll: () -> Unit,
+    onRemoveSelected: () -> Unit,
+) {
+    var sortExpanded by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            label = { Text("Search stored songs") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                TextButton(onClick = { sortExpanded = true }) { Text("Sort: ${sort.label}") }
+                DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
+                    StoredCollectionSort.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(mode.label) },
+                            onClick = { onSortChange(mode); sortExpanded = false },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            TextButton(onClick = onSelectAll) { Text(if (allDisplayedSelected) "Deselect all" else "Select all") }
+            if (selectedCount > 0) {
+                TextButton(onClick = onRemoveSelected) { Text("Remove ($selectedCount)", color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
 }
 
 @Composable
 private fun AutoPlaylistHeader(
     title: String,
-    subtitle: String,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
-    onMore: (() -> Unit)? = null,
-    onClear: (() -> Unit)? = null,
-    isUploading: Boolean = false,
-    onUpload: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -503,11 +683,6 @@ private fun AutoPlaylistHeader(
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
         Row(
@@ -528,11 +703,6 @@ private fun AutoPlaylistHeader(
                 Spacer(Modifier.width(8.dp))
                 Text("Play", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-            if (onMore != null) {
-                FilledTonalIconButton(onClick = onMore) {
-                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More actions")
-                }
-            }
             FilledTonalButton(
                 onClick = onShuffle,
                 shape = RoundedCornerShape(100.dp),
@@ -544,27 +714,6 @@ private fun AutoPlaylistHeader(
                 Icon(MetrolistIcons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Shuffle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            if (onUpload != null) {
-                FilledTonalButton(
-                    onClick = onUpload,
-                    enabled = !isUploading,
-                    shape = RoundedCornerShape(100.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Icon(MetrolistIcons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (isUploading) "Uploading" else "Upload",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-            if (onClear != null) {
-                FilledTonalIconButton(onClick = onClear) {
-                    Icon(MetrolistIcons.Outlined.Delete, contentDescription = "Remove all")
-                }
             }
         }
     }
@@ -596,65 +745,66 @@ private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
 @Composable
 private fun AutoPlaylistSongItem(
     song: SongItem,
-    index: Int,
+    shape: RoundedCornerShape,
+    isCurrentSong: Boolean,
+    isDownloaded: Boolean,
     onClick: () -> Unit,
-    onRemove: (() -> Unit)? = null,
+    selected: Boolean = false,
+    onToggleSelection: (() -> Unit)? = null,
+    onShowMenu: () -> Unit,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-    Row(
+    Surface(
+        color = when {
+            selected -> MaterialTheme.colorScheme.primaryContainer
+            isCurrentSong -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
+        },
+        shape = shape,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 4.dp)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = { onToggleSelection?.invoke() ?: onShowMenu() },
+            ),
     ) {
-        Text(
-            text = "${index + 1}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(32.dp),
-        )
-
-        song.thumbnail?.let {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             AsyncImage(
-                url = it,
+                url = song.thumbnail ?: "",
                 contentDescription = null,
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(4.dp)),
+                    .clip(RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.width(12.dp))
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song.title.ifEmpty { "Unknown Track" },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            SongMetadataRow(song)
-        }
-        if (onRemove != null) {
-            Box {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More actions")
-                }
-                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Remove from device") },
-                        leadingIcon = { Icon(MetrolistIcons.Outlined.Delete, contentDescription = null) },
-                        onClick = {
-                            showMenu = false
-                            onRemove()
-                        },
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = song.title.ifEmpty { "Unknown Track" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SongMetadataRow(song, isDownloaded = isDownloaded)
+            }
+            IconButton(onClick = onShowMenu) {
+                Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More actions")
             }
         }
     }
+}
+
+private fun connectedSongShape(index: Int, lastIndex: Int): RoundedCornerShape = when {
+    lastIndex == 0 -> RoundedCornerShape(20.dp)
+    index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+    index == lastIndex -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+    else -> RoundedCornerShape(5.dp)
 }
 
 private fun Context.displayName(uri: Uri): String? =

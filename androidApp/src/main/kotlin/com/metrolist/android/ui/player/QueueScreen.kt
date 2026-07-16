@@ -40,6 +40,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -196,6 +199,7 @@ fun QueueScreen(
     modifier: Modifier = Modifier,
     nestedScrollConnection: NestedScrollConnection? = null,
     backHandlerEnabled: Boolean = true,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val lazyListState = rememberLazyListState()
     val isAtEnd by remember {
@@ -236,6 +240,7 @@ fun QueueScreen(
     ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -909,6 +914,7 @@ fun QueueScreen(
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val tracks =
         remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying, uiState.queueTitle) {
@@ -1081,8 +1087,14 @@ fun QueueScreen(
                 }
 
                 QueueEvent.DeleteSelected -> {
-                    viewModel.removeQueueItems(selectedIndices)
+                    val removed = viewModel.removeQueueItems(selectedIndices)
                     selectedIndices = emptySet()
+                    if (removed.isNotEmpty()) {
+                        coroutineScope.launch {
+                            val result = snackbarHostState.showSnackbar("Removed ${removed.size} from queue", "Undo")
+                            if (result == SnackbarResult.ActionPerformed) viewModel.restoreQueueItems(removed)
+                        }
+                    }
                 }
 
                 QueueEvent.DownloadSelected -> {
@@ -1146,6 +1158,7 @@ fun QueueScreen(
         modifier = modifier,
         nestedScrollConnection = nestedScrollConnection,
         backHandlerEnabled = backHandlerEnabled,
+        snackbarHostState = snackbarHostState,
     )
 
     val menuIndex = trackMenuIndex

@@ -11,6 +11,23 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+val MIGRATION_44_45 =
+    object : Migration(44, 45) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE lyrics ADD COLUMN offsetMs INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                """
+                UPDATE lyrics
+                SET offsetMs = COALESCE(
+                    (SELECT lyricsOffset FROM song WHERE song.id = lyrics.id),
+                    0
+                )
+                """.trimIndent(),
+            )
+            db.execSQL("UPDATE speed_dial SET type = 'PODCAST' WHERE type = 'PLAYLIST' AND id LIKE 'MPSP%'")
+        }
+    }
+
 val MIGRATION_39_40 =
     object : Migration(39, 40) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -380,5 +397,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
         .databaseBuilder<MusicDatabase>(
             context = appContext,
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44)
+        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45)
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.LibraryState
+import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
@@ -183,6 +184,7 @@ fun SongContextMenu(
     ) {
         val isLiked = PlayerState.isLiked(song.id)
         val isDisliked = PlayerState.isDisliked(song.id)
+        val isPinned = song.id in HomeState.uiState.speedDialPinnedIds
 
         val isDownloaded = LibraryState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED
         val isDownloading = LibraryState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING
@@ -200,6 +202,13 @@ fun SongContextMenu(
         onRemoveFromPlaylist?.let { action -> MenuItem("Remove from playlist", MetrolistIcons.Filled.Delete) { action(); onDismiss() } }
         MenuItem("Start Radio") {
             PlayerState.startRadio(song)
+            onDismiss()
+        }
+        MenuItem(
+            if (isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+            MetrolistIcons.Filled.PushPin,
+        ) {
+            if (isPinned) HomeState.unpinSpeedDialItem(song.id) else HomeState.pinSpeedDialItem(song)
             onDismiss()
         }
         HorizontalDivider()
@@ -227,7 +236,7 @@ fun SongContextMenu(
         } else if (isDownloaded) {
             MenuItem("Remove Download", leadingIcon = MetrolistIcons.Outlined.Download) {
                 com.metrolist.desktop.utils.DownloadManager
-                    .removeDownloadMetadata(song.id)
+                    .deleteDownload(song.id)
                 LibraryState.downloadedFiles =
                     com.metrolist.desktop.utils.DownloadManager
                         .getDownloadedFiles()
@@ -299,6 +308,7 @@ fun AlbumContextMenu(
         onDismissRequest = onDismiss,
         offset = offset,
     ) {
+        val isPinned = album.id in HomeState.uiState.speedDialPinnedIds
         if (songs.isNotEmpty()) {
             MenuItem("Play") {
                 PlayerState.playTrack(songs.first(), songs)
@@ -328,6 +338,13 @@ fun AlbumContextMenu(
         }
         MenuItem("Share") {
             AppState.copyToClipboard("https://music.youtube.com/playlist?list=${album.playlistId ?: album.id}")
+            onDismiss()
+        }
+        MenuItem(
+            if (isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+            MetrolistIcons.Filled.PushPin,
+        ) {
+            if (isPinned) HomeState.unpinSpeedDialItem(album.id) else HomeState.pinSpeedDialItem(album)
             onDismiss()
         }
         val navigableArtists = album.artists.filter { it.id != null }
@@ -368,8 +385,16 @@ fun ArtistContextMenu(
         onDismissRequest = onDismiss,
         offset = offset,
     ) {
+        val isPinned = artist.id in HomeState.uiState.speedDialPinnedIds
         MenuItem("Share") {
             AppState.copyToClipboard("https://music.youtube.com/channel/${artist.id}")
+            onDismiss()
+        }
+        MenuItem(
+            if (isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+            MetrolistIcons.Filled.PushPin,
+        ) {
+            if (isPinned) HomeState.unpinSpeedDialItem(artist.id) else HomeState.pinSpeedDialItem(artist)
             onDismiss()
         }
     }
@@ -382,6 +407,7 @@ fun PlaylistContextMenu(
     expanded: Boolean,
     offset: DpOffset = DpOffset.Zero,
     onDismiss: () -> Unit,
+    onSelect: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -390,6 +416,7 @@ fun PlaylistContextMenu(
         onDismissRequest = onDismiss,
         offset = offset,
     ) {
+        val isPinned = playlist.id in HomeState.uiState.speedDialPinnedIds
         if (songs.isNotEmpty()) {
             MenuItem("Play") {
                 PlayerState.playTrack(songs.first(), songs)
@@ -409,6 +436,19 @@ fun PlaylistContextMenu(
             AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id}")
             onDismiss()
         }
+        MenuItem(
+            if (isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+            MetrolistIcons.Filled.PushPin,
+        ) {
+            if (isPinned) HomeState.unpinSpeedDialItem(playlist.id) else HomeState.pinSpeedDialItem(playlist)
+            onDismiss()
+        }
+        onSelect?.let { action ->
+            MenuItem("Select songs") {
+                onDismiss()
+                action()
+            }
+        }
         if (playlist.isEditable && (onRename != null || onDelete != null)) {
             HorizontalDivider()
             onRename?.let { action ->
@@ -423,6 +463,39 @@ fun PlaylistContextMenu(
                     action()
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun LibraryItemContextMenu(
+    playlist: PlaylistItem?,
+    expanded: Boolean,
+    offset: DpOffset,
+    onDismiss: () -> Unit,
+    onHide: () -> Unit,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+) {
+    CursorDropdownMenu(expanded, offset, onDismiss) {
+        if (playlist?.isEditable == true) {
+            onRename?.let { action ->
+                MenuItem("Rename", MetrolistIcons.Outlined.Edit) {
+                    onDismiss()
+                    action()
+                }
+            }
+            onDelete?.let { action ->
+                MenuItem("Delete", MetrolistIcons.Outlined.Delete) {
+                    onDismiss()
+                    action()
+                }
+            }
+            HorizontalDivider()
+        }
+        MenuItem("Hide from library", MetrolistIcons.Filled.VisibilityOff) {
+            onDismiss()
+            onHide()
         }
     }
 }

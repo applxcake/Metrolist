@@ -27,17 +27,26 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +89,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
@@ -248,6 +258,12 @@ private fun buildHomeShelves(state: com.metrolist.shared.viewmodels.HomeViewMode
 @Composable
 private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
+    val surprisePinned = HomeState.uiState.speedDialSurprisePinned
+    val entries = remember(items, surprisePinned) {
+        items.map<YTItem, YTItem?> { it }.toMutableList().apply {
+            if (shouldShowSpeedDialSurprise(size, surprisePinned)) add(minOf(8, size), null)
+        }
+    }
     val gridState = HomeState.rememberGridState("speed_dial")
     NavigationTitle(title = "Speed dial")
     LazyHorizontalGrid(
@@ -258,9 +274,13 @@ private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        gridItemsIndexed(items, key = { index, item -> "speed_${item.id}_$index" }) { index, item ->
-            if (index == 8) {
-                SpeedDialSurprise(items) { selected -> openHomeItem(selected, songs) }
+        gridItemsIndexed(entries, key = { index, item -> item?.let { "speed_${it.id}_$index" } ?: "speed_surprise" }) { _, item ->
+            if (item == null) {
+                SpeedDialSurprise(
+                    items = items,
+                    isPinned = surprisePinned,
+                    onSetPinned = HomeState::setSpeedDialSurprisePinned,
+                ) { selected -> openHomeItem(selected, songs) }
             } else {
                 SpeedDialItem(item) { openHomeItem(item, songs) }
             }
@@ -272,6 +292,9 @@ private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
 @Composable
 private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
     val contextMenu = rememberCursorContextMenuState()
+    var speedDialMenuExpanded by remember { mutableStateOf(false) }
+    val pinnedIds = HomeState.uiState.speedDialPinnedIds
+    val pinnedIndex = pinnedIds.indexOf(item.id)
     Box(
         modifier = Modifier
             .width(156.dp)
@@ -301,6 +324,65 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (pinnedIndex >= 0) {
+            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+        }
+        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem || item is PodcastItem) {
+            Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                IconButton(
+                    onClick = { speedDialMenuExpanded = true },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        MetrolistIcons.Default.MoreVert,
+                        contentDescription = "Speed Dial options",
+                        tint = Color.White,
+                    )
+                }
+                DropdownMenu(
+                    expanded = speedDialMenuExpanded,
+                    onDismissRequest = { speedDialMenuExpanded = false },
+                ) {
+                    if (pinnedIndex == -1) {
+                        DropdownMenuItem(
+                            text = { Text("Pin to Speed Dial") },
+                            leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                            onClick = {
+                                HomeState.pinSpeedDialItem(item)
+                                speedDialMenuExpanded = false
+                            },
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text("Unpin from Speed Dial") },
+                            leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                            onClick = {
+                                HomeState.unpinSpeedDialItem(item.id)
+                                speedDialMenuExpanded = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Move earlier") },
+                            leadingIcon = { Icon(MetrolistIcons.Default.ChevronLeft, contentDescription = null) },
+                            enabled = pinnedIndex > 0,
+                            onClick = {
+                                HomeState.moveSpeedDialItemEarlier(item.id)
+                                speedDialMenuExpanded = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Move later") },
+                            leadingIcon = { Icon(MetrolistIcons.Default.ChevronRight, contentDescription = null) },
+                            enabled = pinnedIndex < pinnedIds.lastIndex,
+                            onClick = {
+                                HomeState.moveSpeedDialItemLater(item.id)
+                                speedDialMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
         when (item) {
             is SongItem -> SongContextMenu(item, contextMenu.expanded, contextMenu.offset, onDismiss = contextMenu::dismiss)
             is AlbumItem -> AlbumContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
@@ -312,7 +394,13 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SpeedDialSurprise(items: List<YTItem>, onSelected: (YTItem) -> Unit) {
+private fun SpeedDialSurprise(
+    items: List<YTItem>,
+    isPinned: Boolean,
+    onSetPinned: (Boolean) -> Unit,
+    onSelected: (YTItem) -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .width(156.dp)
@@ -328,6 +416,53 @@ private fun SpeedDialSurprise(items: List<YTItem>, onSelected: (YTItem) -> Unit)
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(44.dp),
         )
+        if (isPinned) {
+            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+        }
+        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    MetrolistIcons.Default.MoreVert,
+                    contentDescription = "Shuffle Speed Dial options",
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(if (isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial") },
+                    leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                    onClick = {
+                        onSetPinned(!isPinned)
+                        menuExpanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.size(26.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        contentColor = MaterialTheme.colorScheme.primary,
+        shadowElevation = 2.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                MetrolistIcons.Filled.PushPin,
+                contentDescription = "Pinned to Speed Dial",
+                modifier = Modifier.size(15.dp),
+            )
+        }
     }
 }
 
@@ -406,7 +541,6 @@ private fun openHomeItem(item: YTItem, songs: List<SongItem>) {
         is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
         is PodcastItem -> PodcastState.fetch(item.id)
         is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
-        else -> Unit
     }
 }
 

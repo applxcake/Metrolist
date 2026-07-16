@@ -27,6 +27,18 @@ interface CacheDao {
     @Query("SELECT * FROM lyrics WHERE id = :id")
     fun lyrics(id: String?): Flow<LyricsEntity?>
 
+    @Query("SELECT offsetMs FROM lyrics WHERE id = :id")
+    suspend fun lyricsOffset(id: String): Int?
+
+    @Query("SELECT lyricsOffset FROM song WHERE id = :id")
+    suspend fun legacyLyricsOffset(id: String): Int?
+
+    @Query("UPDATE lyrics SET offsetMs = :offsetMs WHERE id = :id")
+    suspend fun updateLyricsOffset(
+        id: String,
+        offsetMs: Int,
+    ): Int
+
     @Transaction
     @Query("SELECT * FROM cached_audio WHERE songId = :songId")
     suspend fun cachedAudio(songId: String): CachedAudioEntity?

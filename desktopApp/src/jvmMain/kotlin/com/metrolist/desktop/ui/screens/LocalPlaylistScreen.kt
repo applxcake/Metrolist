@@ -9,6 +9,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +28,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.metrolist.shared.utils.formatDurationSeconds
 import com.metrolist.shared.utils.formatFileSize
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.LibraryState
@@ -39,6 +40,7 @@ import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.desktop.utils.CachedSongEntry
+import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.api.playlistSongs
@@ -51,6 +53,36 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
+
+internal data class LocalCollectionMetadata(
+    val addedAt: Long,
+    val fileSize: Long,
+)
+
+internal enum class LocalCollectionSort(val label: String) {
+    NEWEST("Newest"), OLDEST("Oldest"), TITLE("Title"), ARTIST("Artist"), SIZE("File size")
+}
+
+internal fun presentLocalCollection(
+    songs: List<SongItem>,
+    metadata: Map<String, LocalCollectionMetadata>,
+    query: String,
+    sort: LocalCollectionSort,
+): List<SongItem> {
+    val normalized = query.trim()
+    val filtered = if (normalized.isEmpty()) songs else songs.filter { song ->
+        song.title.contains(normalized, ignoreCase = true) ||
+            song.artists.any { it.name.contains(normalized, ignoreCase = true) } ||
+            song.album?.name?.contains(normalized, ignoreCase = true) == true
+    }
+    return when (sort) {
+        LocalCollectionSort.NEWEST -> filtered.sortedByDescending { metadata[it.id]?.addedAt ?: 0L }
+        LocalCollectionSort.OLDEST -> filtered.sortedBy { metadata[it.id]?.addedAt ?: Long.MAX_VALUE }
+        LocalCollectionSort.TITLE -> filtered.sortedBy { it.title.lowercase() }
+        LocalCollectionSort.ARTIST -> filtered.sortedBy { it.artists.firstOrNull()?.name?.lowercase().orEmpty() }
+        LocalCollectionSort.SIZE -> filtered.sortedByDescending { metadata[it.id]?.fileSize ?: 0L }
+    }
+}
 
 @Composable
 fun LocalPlaylistScreen(
@@ -160,6 +192,12 @@ private fun TopPlaylistScreen(colorScheme: ColorScheme) {
 private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
     val downloadedFiles = LibraryState.downloadedFiles
     val songs = downloadedFiles.map { it.toSongItem() }
+    val metadata = downloadedFiles.associate { file ->
+        file.songId to LocalCollectionMetadata(
+            addedAt = file.downloadDate,
+            fileSize = File(file.audioFilePath).length() + (file.thumbnailFilePath?.let { File(it).length() } ?: 0L),
+        )
+    }
 
     LocalPlaylistLayout(
         title = "Downloaded Songs",
@@ -171,6 +209,9 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
         colorScheme = colorScheme,
         emptyMessage = "No downloaded songs",
         emptyHint = "Download support is now available!\nClick the download button on any song to save it for offline playback.",
+        collectionMetadata = metadata,
+        onRemoveSongs = { ids -> ids.forEach(DownloadManager::deleteDownload) },
+        onClearCollection = DownloadManager::clearAllDownloads,
         extraInfoProvider = { _, _ ->
             Icon(
                 MetrolistIcons.Outlined.Download,
@@ -187,6 +228,10 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
     val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
     val cachedEntries = remember(cachedSongIds) { getSafeCachedSongs() }
     val songs = cachedEntries.mapNotNull { it.toSafeSongItem() }
+    val metadata = cachedEntries.associate { entry ->
+        entry.songId to LocalCollectionMetadata(entry.cachedAt, entry.fileSize)
+    }
+    val sizeById = cachedEntries.associate { it.songId to it.fileSize }
 
     val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB().toDouble())
 
@@ -200,8 +245,11 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
         colorScheme = colorScheme,
         emptyMessage = "No cached songs",
         emptyHint = "Songs cached as a side effect of playback will appear here.",
-        extraInfoProvider = { index, _ ->
-            val fileSize = cachedEntries.getOrNull(index)?.fileSize
+        collectionMetadata = metadata,
+        onRemoveSongs = { ids -> ids.forEach(SongCacheManager::removeSongFromCache) },
+        onClearCollection = SongCacheManager::clearCache,
+        extraInfoProvider = { _, song ->
+            val fileSize = sizeById[song.id]
             if (fileSize != null) {
                 Text(
                     text = formatFileSize(fileSize),
@@ -293,15 +341,66 @@ private fun LocalPlaylistLayout(
     headerActionIcon: ImageVector? = null,
     isHeaderActionLoading: Boolean = false,
     onHeaderAction: (() -> Unit)? = null,
+    collectionMetadata: Map<String, LocalCollectionMetadata>? = null,
+    onRemoveSongs: ((Set<String>) -> Unit)? = null,
+    onClearCollection: (() -> Unit)? = null,
 ) {
     val listState = HomeState.rememberListState("local_${title.lowercase().replace(" ", "_")}")
+    var query by remember(title) { mutableStateOf("") }
+    var sort by remember(title) { mutableStateOf(LocalCollectionSort.NEWEST) }
+    var selectedIds by remember(title) { mutableStateOf(emptySet<String>()) }
+    var confirmSelectedRemoval by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val displayedSongs = remember(songs, collectionMetadata, query, sort) {
+        if (collectionMetadata == null) songs else presentLocalCollection(songs, collectionMetadata, query, sort)
+    }
+    val displayedIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
+    val selectionEnabled = collectionMetadata != null && onRemoveSongs != null
+    LaunchedEffect(songs) {
+        selectedIds = selectedIds.intersect(songs.mapTo(mutableSetOf()) { it.id })
+    }
+    val toggleSelection: (String) -> Unit = { id ->
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+    val removeOne: (String) -> Unit = { id -> onRemoveSongs?.invoke(setOf(id)) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {
-            LocalPlaylistCompactLayout(title, subtitle, icon, iconBackground, iconTint, songs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction)
+            LocalPlaylistCompactLayout(title, subtitle, icon, iconBackground, iconTint, displayedSongs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction, selectionEnabled, query, { query = it }, sort, { sort = it }, selectedIds, displayedIds, toggleSelection, removeOne, { confirmSelectedRemoval = true }, { confirmClear = true })
         } else {
-            LocalPlaylistDesktopLayout(title, subtitle, icon, iconBackground, iconTint, songs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction)
+            LocalPlaylistDesktopLayout(title, subtitle, icon, iconBackground, iconTint, displayedSongs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction, selectionEnabled, query, { query = it }, sort, { sort = it }, selectedIds, displayedIds, toggleSelection, removeOne, { confirmSelectedRemoval = true }, { confirmClear = true })
         }
+    }
+
+    if (confirmSelectedRemoval) {
+        AlertDialog(
+            onDismissRequest = { confirmSelectedRemoval = false },
+            title = { Text("Remove ${selectedIds.size} songs from this device?") },
+            text = { Text("The selected stored audio files will be deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRemoveSongs?.invoke(selectedIds)
+                    selectedIds = emptySet()
+                    confirmSelectedRemoval = false
+                }) { Text("Remove", color = colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSelectedRemoval = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear $title?") },
+            text = { Text("All stored audio files in this collection will be deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onClearCollection?.invoke()
+                    selectedIds = emptySet()
+                    confirmClear = false
+                }) { Text("Clear", color = colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+        )
     }
 }
 
@@ -322,6 +421,17 @@ private fun LocalPlaylistDesktopLayout(
     headerActionIcon: ImageVector?,
     isHeaderActionLoading: Boolean,
     onHeaderAction: (() -> Unit)?,
+    selectionEnabled: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sort: LocalCollectionSort,
+    onSortChange: (LocalCollectionSort) -> Unit,
+    selectedIds: Set<String>,
+    displayedIds: Set<String>,
+    onToggleSelection: (String) -> Unit,
+    onRemoveOne: (String) -> Unit,
+    onRemoveSelected: () -> Unit,
+    onClear: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -380,24 +490,6 @@ private fun LocalPlaylistDesktopLayout(
                             textAlign = TextAlign.Center,
                         )
 
-                        Spacer(Modifier.height(8.dp))
-
-                        Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-
-                        Spacer(Modifier.height(8.dp))
-
-                        Text(
-                            "${songs.size} songs",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center,
-                        )
-
                         Spacer(Modifier.height(24.dp))
 
                         // Buttons
@@ -437,29 +529,6 @@ private fun LocalPlaylistDesktopLayout(
                                 }
                             }
 
-                            if (headerActionLabel != null && headerActionIcon != null && onHeaderAction != null) {
-                                Surface(
-                                    onClick = { if (!isHeaderActionLoading) onHeaderAction() },
-                                    color = colorScheme.tertiaryContainer,
-                                    shape = RoundedCornerShape(28.dp),
-                                    modifier = Modifier.height(56.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 24.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Icon(headerActionIcon, headerActionLabel, tint = colorScheme.onTertiaryContainer, modifier = Modifier.size(24.dp))
-                                        Text(
-                                            if (isHeaderActionLoading) "Uploading" else headerActionLabel,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colorScheme.onTertiaryContainer,
-                                        )
-                                    }
-                                }
-                            }
-
                             Surface(
                                 onClick = { showMenu = true },
                                 shape = CircleShape,
@@ -471,19 +540,44 @@ private fun LocalPlaylistDesktopLayout(
                                 }
                             }
                         }
+                        if (headerActionLabel != null && headerActionIcon != null && onHeaderAction != null) {
+                            TextButton(
+                                onClick = onHeaderAction,
+                                enabled = !isHeaderActionLoading,
+                                modifier = Modifier.padding(top = 4.dp),
+                            ) {
+                                Icon(headerActionIcon, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isHeaderActionLoading) "Uploading" else headerActionLabel,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
                     }
 
-                    // Right Panel
-                    if (songs.isEmpty()) {
-                        EmptyState(icon, emptyMessage, emptyHint, colorScheme, Modifier.weight(1f))
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            contentPadding = PaddingValues(bottom = 32.dp),
-                        ) {
-                            itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
-                                LocalTrackRow(index, song, songs, colorScheme, false, extraInfoProvider)
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (selectionEnabled) {
+                            LocalCollectionControls(query, onQueryChange, sort, onSortChange, selectedIds, displayedIds, onToggleSelection = {
+                                if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                                    displayedIds.forEach(onToggleSelection)
+                                } else {
+                                    (displayedIds - selectedIds).forEach(onToggleSelection)
+                                }
+                            }, onRemoveSelected, onClear)
+                        }
+                        if (songs.isEmpty()) {
+                            EmptyState(icon, emptyMessage, emptyHint, colorScheme, Modifier.weight(1f))
+                        } else {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentPadding = PaddingValues(bottom = 32.dp),
+                            ) {
+                                itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
+                                    LocalTrackRow(index, song, songs, colorScheme, false, extraInfoProvider, song.id in selectedIds, if (selectionEnabled && selectedIds.isNotEmpty()) ({ onToggleSelection(song.id) }) else null, if (selectionEnabled) ({ onRemoveOne(song.id) }) else null)
+                                }
                             }
                         }
                     }
@@ -527,6 +621,17 @@ private fun LocalPlaylistCompactLayout(
     headerActionIcon: ImageVector?,
     isHeaderActionLoading: Boolean,
     onHeaderAction: (() -> Unit)?,
+    selectionEnabled: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sort: LocalCollectionSort,
+    onSortChange: (LocalCollectionSort) -> Unit,
+    selectedIds: Set<String>,
+    displayedIds: Set<String>,
+    onToggleSelection: (String) -> Unit,
+    onRemoveOne: (String) -> Unit,
+    onRemoveSelected: () -> Unit,
+    onClear: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -564,9 +669,6 @@ private fun LocalPlaylistCompactLayout(
                     Spacer(Modifier.width(20.dp))
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(4.dp))
-                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${songs.size} songs", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
@@ -579,27 +681,50 @@ private fun LocalPlaylistCompactLayout(
                                     Icon(MetrolistIcons.Filled.PlayArrow, "Play", tint = colorScheme.onPrimary, modifier = Modifier.size(24.dp))
                                 }
                             }
-                            if (headerActionIcon != null && onHeaderAction != null) {
-                                Surface(
-                                    onClick = { if (!isHeaderActionLoading) onHeaderAction() },
-                                    color = colorScheme.tertiaryContainer,
-                                    shape = CircleShape,
-                                    modifier = Modifier.size(48.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                        Icon(headerActionIcon, headerActionLabel, tint = colorScheme.onTertiaryContainer, modifier = Modifier.size(22.dp))
-                                    }
+                            Surface(
+                                onClick = {
+                                    val shuffled = songs.shuffled()
+                                    if (shuffled.isNotEmpty()) PlayerState.playTrack(shuffled.first(), shuffled)
+                                },
+                                color = colorScheme.secondaryContainer,
+                                shape = CircleShape,
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    Icon(MetrolistIcons.Default.Shuffle, "Shuffle", tint = colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
                                 }
                             }
                         }
+                        if (headerActionLabel != null && headerActionIcon != null && onHeaderAction != null) {
+                            TextButton(onClick = onHeaderAction, enabled = !isHeaderActionLoading) {
+                                Icon(headerActionIcon, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isHeaderActionLoading) "Uploading" else headerActionLabel,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
                     }
+                }
+            }
+            if (selectionEnabled) {
+                item(key = "collection_controls") {
+                    LocalCollectionControls(query, onQueryChange, sort, onSortChange, selectedIds, displayedIds, onToggleSelection = {
+                        if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                            displayedIds.forEach(onToggleSelection)
+                        } else {
+                            (displayedIds - selectedIds).forEach(onToggleSelection)
+                        }
+                    }, onRemoveSelected, onClear)
                 }
             }
             if (songs.isEmpty()) {
                 item { EmptyState(icon, emptyMessage, emptyHint, colorScheme, Modifier.fillMaxWidth().padding(top = 64.dp)) }
             } else {
                 itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
-                    LocalTrackRow(index, song, songs, colorScheme, true, extraInfoProvider)
+                    LocalTrackRow(index, song, songs, colorScheme, true, extraInfoProvider, song.id in selectedIds, if (selectionEnabled && selectedIds.isNotEmpty()) ({ onToggleSelection(song.id) }) else null, if (selectionEnabled) ({ onRemoveOne(song.id) }) else null)
                 }
             }
         }
@@ -624,23 +749,81 @@ private fun LocalPlaylistCompactLayout(
 }
 
 @Composable
+private fun LocalCollectionControls(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sort: LocalCollectionSort,
+    onSortChange: (LocalCollectionSort) -> Unit,
+    selectedIds: Set<String>,
+    displayedIds: Set<String>,
+    onToggleSelection: () -> Unit,
+    onRemoveSelected: () -> Unit,
+    onClear: () -> Unit,
+) {
+    var sortExpanded by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            label = { Text("Search stored songs") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                TextButton(onClick = { sortExpanded = true }) { Text("Sort: ${sort.label}") }
+                DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
+                    LocalCollectionSort.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(mode.label) },
+                            onClick = { onSortChange(mode); sortExpanded = false },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            TextButton(onClick = onToggleSelection, enabled = displayedIds.isNotEmpty()) {
+                Text(if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) "Deselect all" else "Select all")
+            }
+            if (selectedIds.isNotEmpty()) {
+                TextButton(onClick = onRemoveSelected) { Text("Remove (${selectedIds.size})", color = MaterialTheme.colorScheme.error) }
+            }
+            TextButton(onClick = onClear) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+@Composable
 private fun LocalTrackRow(
     index: Int,
     song: SongItem,
     songs: List<SongItem>,
     colorScheme: ColorScheme,
     isCompact: Boolean,
-    extraInfo: @Composable (Int, SongItem) -> Unit
+    extraInfo: @Composable (Int, SongItem) -> Unit,
+    selected: Boolean = false,
+    onToggleSelection: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
 ) {
     val contextMenu = rememberCursorContextMenuState()
     val isCurrentTrack by remember(song.id) { derivedStateOf { PlayerState.currentTrack?.id == song.id } }
+    val shape = connectedLocalSongShape(index, songs.lastIndex)
 
     Box(Modifier.cursorContextMenu(contextMenu)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (isCompact) 64.dp else 56.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .padding(bottom = 4.dp)
+                .clip(shape)
+                .background(
+                    if (selected) colorScheme.primaryContainer
+                    else if (isCurrentTrack) colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                    else colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                )
                 .clickable { PlayerState.playTrack(song, songs) }
                 .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -667,12 +850,29 @@ private fun LocalTrackRow(
 
             extraInfo(index, song)
 
+            if (onToggleSelection != null) {
+                Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
+            }
+
+            if (onRemove != null) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {
+                    Icon(MetrolistIcons.Outlined.Delete, "Remove from device", tint = colorScheme.error, modifier = Modifier.size(if (isCompact) 20.dp else 18.dp))
+                }
+            }
+
             IconButton(onClick = contextMenu::open, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {
                 Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(if (isCompact) 20.dp else 18.dp))
             }
         }
         SongContextMenu(song = song, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
     }
+}
+
+private fun connectedLocalSongShape(index: Int, lastIndex: Int): RoundedCornerShape = when {
+    lastIndex == 0 -> RoundedCornerShape(16.dp)
+    index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+    index == lastIndex -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
+    else -> RoundedCornerShape(4.dp)
 }
 
 

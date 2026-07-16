@@ -32,12 +32,14 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +62,7 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.theme.ComponentShapes
+import kotlin.math.roundToInt
 
 @Composable
 fun LyricsActionsMenuCard(
@@ -90,8 +93,7 @@ fun LyricsActionsMenuCard(
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
-                    LyricsState.currentLyrics = editText.ifBlank { null }
-                    LyricsState.currentLyricsEntries = emptyList()
+                    PlayerState.currentTrack?.let { LyricsState.saveCustomLyrics(it, editText) }
                     showEditDialog = false
                 }) { androidx.compose.material3.Text("Save") }
             },
@@ -140,6 +142,81 @@ fun LyricsActionsMenuCard(
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { showSearchDialog = false }) { androidx.compose.material3.Text("Cancel") }
+            },
+        )
+    }
+
+    var showOffsetDialog by remember { mutableStateOf(false) }
+    var pendingOffsetMs by remember(LyricsState.currentLyricsOffsetMs) {
+        mutableIntStateOf(LyricsState.currentLyricsOffsetMs)
+    }
+    if (showOffsetDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showOffsetDialog = false },
+            title = { Text("Lyrics offset") },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${pendingOffsetMs} ms", style = MaterialTheme.typography.headlineSmall)
+                    Slider(
+                        value = pendingOffsetMs.toFloat(),
+                        onValueChange = { pendingOffsetMs = (it / 50f).roundToInt() * 50 },
+                        valueRange = -3000f..3000f,
+                        steps = 119,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Positive values delay lyrics", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    LyricsState.updateLyricsOffset(pendingOffsetMs)
+                    showOffsetDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showOffsetDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    var showProviderDialog by remember { mutableStateOf(false) }
+    if (showProviderDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showProviderDialog = false },
+            title = { Text("Choose lyrics") },
+            text = {
+                when {
+                    LyricsState.isProviderResultsLoading -> Text("Loading provider results...")
+                    LyricsState.providerResults.isEmpty() -> Text(LyricsState.providerResultsError ?: "No provider results found")
+                    else -> Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    ) {
+                        LyricsState.providerResults.forEach { result ->
+                            Surface(
+                                onClick = {
+                                    PlayerState.currentTrack?.let { LyricsState.selectProviderResult(it, result) }
+                                    showProviderDialog = false
+                                    onDismiss()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = colorScheme.surfaceContainer,
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(result.providerName)
+                                    Text(
+                                        result.timingKind.name.lowercase().replace('_', ' '),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showProviderDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -206,6 +283,34 @@ fun LyricsActionsMenuCard(
                             AppState.copyToClipboard(text)
                         }
                         onDismiss()
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LyricsActionChip(
+                        icon = MetrolistIcons.Outlined.Search,
+                        label = "Sources",
+                        colorScheme = colorScheme,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        showProviderDialog = true
+                        PlayerState.currentTrack?.let(LyricsState::fetchProviderResults)
+                    }
+                    if (LyricsState.currentLyricsEntries.any { it.time > 0L }) {
+                        LyricsActionChip(
+                            icon = MetrolistIcons.Default.Speed,
+                            label = "Offset",
+                            colorScheme = colorScheme,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            pendingOffsetMs = LyricsState.currentLyricsOffsetMs
+                            showOffsetDialog = true
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
 
@@ -538,7 +643,7 @@ fun PlayerMenuPanel(
                                 colorScheme = colorScheme,
                             ) {
                                 com.metrolist.desktop.utils.DownloadManager
-                                    .removeDownloadMetadata(currentTrack.id)
+                                    .deleteDownload(currentTrack.id)
                                 LibraryState.downloadedFiles =
                                     com.metrolist.desktop.utils.DownloadManager
                                         .getDownloadedFiles()

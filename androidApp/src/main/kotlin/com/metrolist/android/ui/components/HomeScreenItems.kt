@@ -96,6 +96,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.viewmodels.HomeViewModel
+import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -237,6 +238,7 @@ private fun AnimatedChip(
 @Composable
 fun SectionTitle(
     title: String,
+    modifier: Modifier = Modifier,
     label: String? = null,
     thumbnailUrl: String? = null,
     isArtistEndpoint: Boolean = false,
@@ -247,7 +249,7 @@ fun SectionTitle(
 ) {
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .height(48.dp)
                 .then(
@@ -351,6 +353,8 @@ fun SectionTitle(
 @Composable
 fun SpeedDialGrid(
     items: List<YTItem>,
+    pinnedIds: List<String>,
+    surprisePinned: Boolean,
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
     onNavigateToAlbum: (String) -> Unit = {},
@@ -359,10 +363,15 @@ fun SpeedDialGrid(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowSpeedDialMenu: ((YTItem) -> Unit)? = null,
+    onShowSurpriseMenu: (() -> Unit)? = null,
     landscapeMaxItemSize: Dp = 136.dp,
     rightExitFocusRequester: FocusRequester? = null,
 ) {
-    val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
+    val showSurprise = shouldShowSpeedDialSurprise(items.size, surprisePinned)
+    val surpriseIndex = minOf(8, items.size)
+    val contentCount = items.size + if (showSurprise) 1 else 0
+    val pagerState = rememberPagerState(pageCount = { (contentCount + 8) / 9 })
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     HorizontalPager(
@@ -375,9 +384,6 @@ fun SpeedDialGrid(
             val maxItemSize = if (isLandscape) landscapeMaxItemSize else maxWidth
             val itemSize = ((maxWidth - itemGap * 2) / 3).coerceAtMost(maxItemSize).coerceAtLeast(0.dp)
             val gridHeight = itemSize * 3 + itemGap * 2
-
-            val pageStartIndex = page * 9
-            val pageItems = items.drop(pageStartIndex).take(9)
 
             Column(
                 modifier =
@@ -396,7 +402,8 @@ fun SpeedDialGrid(
                     ) {
                         for (col in 0..2) {
                             val index = col * 3 + row
-                            if (index < pageItems.size) {
+                            val contentIndex = page * 9 + index
+                            if (contentIndex < contentCount) {
                                 val itemModifier = Modifier
                                     .size(itemSize)
                                     .then(
@@ -406,9 +413,11 @@ fun SpeedDialGrid(
                                             Modifier
                                         },
                                     )
-                                if (page == 0 && index == 8) {
+                                if (showSurprise && contentIndex == surpriseIndex) {
                                     Dice(
                                         items,
+                                        isPinned = surprisePinned,
+                                        onShowMenu = onShowSurpriseMenu,
                                         modifier = itemModifier,
                                         playerConnection = playerConnection,
                                         scope = scope,
@@ -419,8 +428,10 @@ fun SpeedDialGrid(
                                         onNavigateToBrowse = onNavigateToBrowse,
                                     )
                                 } else {
+                                    val itemIndex = if (!showSurprise || contentIndex < surpriseIndex) contentIndex else contentIndex - 1
                                     SpeedDialGridItem(
-                                        item = pageItems[index],
+                                        item = items[itemIndex],
+                                        isPinned = items[itemIndex].id in pinnedIds,
                                         modifier = itemModifier,
                                         playerConnection = playerConnection,
                                         scope = scope,
@@ -430,6 +441,7 @@ fun SpeedDialGrid(
                                         onNavigateToPodcast = onNavigateToPodcast,
                                         onNavigateToBrowse = onNavigateToBrowse,
                                         onShowMenu = onShowMenu,
+                                        onShowSpeedDialMenu = onShowSpeedDialMenu,
                                     )
                                 }
                             }
@@ -476,6 +488,7 @@ fun SpeedDialGrid(
 @Composable
 fun SpeedDialGridItem(
     item: YTItem,
+    isPinned: Boolean,
     modifier: Modifier = Modifier,
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
@@ -485,6 +498,7 @@ fun SpeedDialGridItem(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowSpeedDialMenu: ((YTItem) -> Unit)? = null,
 ) {
     val shape =
         when (item) {
@@ -510,7 +524,11 @@ fun SpeedDialGridItem(
                         )
                     },
                     onLongClick = {
-                        if (item is SongItem && onShowMenu != null) onShowMenu(item)
+                        if (onShowSpeedDialMenu != null) {
+                            onShowSpeedDialMenu(item)
+                        } else if (item is SongItem && onShowMenu != null) {
+                            onShowMenu(item)
+                        }
                     },
                 ),
     ) {
@@ -564,12 +582,37 @@ fun SpeedDialGridItem(
             )
         }
 
+        if (isPinned) {
+            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+        }
+
+    }
+}
+
+@Composable
+private fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.size(26.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        contentColor = MaterialTheme.colorScheme.primary,
+        shadowElevation = 2.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = MetrolistIcons.Filled.PushPin,
+                contentDescription = "Pinned to Speed Dial",
+                modifier = Modifier.size(15.dp),
+            )
+        }
     }
 }
 
 @Composable
 fun Dice(
     items: List<YTItem>,
+    isPinned: Boolean,
+    onShowMenu: (() -> Unit)?,
     modifier: Modifier = Modifier,
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
@@ -606,35 +649,41 @@ fun Dice(
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.secondaryContainer)
                 .focusedItemBorder(RoundedCornerShape(12.dp))
-                .clickable {
-                    if (isRolling) return@clickable
-                    val nextFace = (1..6).filter { it != diceFace }.random()
-                    val randomItem = items.random()
-                    scope.launch {
-                        isRolling = true
-                        dotsVisible = false
-                        delay(260)
-                        showRollLoading = true
-                        delay(650)
-                        diceFace = nextFace
-                        showRollLoading = false
-                        dotsVisible = true
-                        delay(220)
-                        isRolling = false
-                        handleItemClick(
-                            randomItem,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                            onNavigateToBrowse,
-                        )
-                    }
-                },
+                .combinedClickable(
+                    onLongClick = { onShowMenu?.invoke() },
+                    onClick = onClick@{
+                        if (isRolling) return@onClick
+                        val randomItem = items.randomOrNull() ?: return@onClick
+                        val nextFace = (1..6).filter { it != diceFace }.random()
+                        scope.launch {
+                            isRolling = true
+                            dotsVisible = false
+                            delay(260)
+                            showRollLoading = true
+                            delay(650)
+                            diceFace = nextFace
+                            showRollLoading = false
+                            dotsVisible = true
+                            delay(220)
+                            isRolling = false
+                            handleItemClick(
+                                randomItem,
+                                onNavigateToAlbum,
+                                onNavigateToArtist,
+                                onNavigateToPlaylist,
+                                onNavigateToPodcast,
+                                playerConnection,
+                                scope,
+                                onNavigateToBrowse,
+                            )
+                        }
+                    },
+                ),
         contentAlignment = Alignment.Center,
     ) {
+        if (isPinned) {
+            SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+        }
         AnimatedContent(
             targetState = showRollLoading,
             transitionSpec = {

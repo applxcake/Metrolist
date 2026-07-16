@@ -96,6 +96,19 @@ data class LyricsWithProvider(
     val provider: String,
 )
 
+enum class LyricsTimingKind {
+    UNSYNCED,
+    LINE_SYNCED,
+    WORD_SYNCED,
+}
+
+data class LyricsProviderResult(
+    val provider: LyricsProvider,
+    val providerName: String,
+    val lyrics: String,
+    val timingKind: LyricsTimingKind,
+)
+
 data class LyricsResult(
     val providerName: String,
     val lyrics: String,

@@ -3,6 +3,7 @@ package com.metrolist.shared.viewmodels
 import androidx.compose.runtime.Stable
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
+import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -17,6 +18,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -87,14 +89,30 @@ class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) {
-    private val _uiState = MutableStateFlow(HomeUiState())
+    private val _uiState = MutableStateFlow(
+        HomeUiState(speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
+    )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var cachedAllContent: HomeUiState? = null
+    private var speedDialRecommendationItems: List<YTItem> = emptyList()
+    private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
+    private val initialSpeedDialPins = CompletableDeferred<Unit>()
     private var _isLoadingMore = false
     private val json = Json { ignoreUnknownKeys = true }
 
     init {
+        scope.launch {
+            database.speedDialDao().getAll().collect { pinned ->
+                latestSpeedDialPins = pinned
+                initialSpeedDialPins.complete(Unit)
+                _uiState.update { state -> state.withSpeedDialPins(pinned, speedDialRecommendationItems) }
+                cachedAllContent = cachedAllContent?.let { cached ->
+                    cached.withSpeedDialPins(pinned, cached.speedDialUnpinnedItems())
+                }
+            }
+        }
+
         scope.launch {
             BlockedContent.version.drop(1).collect {
                 loadHomeData(params = _uiState.value.selectedChip?.params, isRefresh = true)
@@ -103,7 +121,13 @@ class HomeViewModel(
 
         val restoredState = loadLastHomePage()
         if (restoredState != null) {
-            _uiState.value = restoredState.copy(isLoading = false, isRefreshing = true, isLoadingMore = false, error = null)
+            _uiState.value = restoredState.copy(
+                isLoading = false,
+                isRefreshing = true,
+                isLoadingMore = false,
+                error = null,
+                speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
+            )
             if (restoredState.selectedChip == null) {
                 cachedAllContent = _uiState.value.copy(isRefreshing = false)
             }
@@ -149,15 +173,14 @@ class HomeViewModel(
                                 limit = 20,
                             ).first()
                     }
-                val speedDialDeferred = async { database.speedDialDao().getAll().first() }
-
                 val homePageData = homePageDataDeferred.await()
                 val userPlaylists = userPlaylistsDeferred.await()
                 val accountInfo = accountInfoDeferred.await()
                 val localQuickPicks = BlockedContent.filterSongs(quickPicksDeferred.await().map { it.toSongItem() })
                 val localForgottenFavorites = BlockedContent.filterSongs(forgottenFavoritesDeferred.await().map { it.toSongItem() })
                 val localKeepListening = BlockedContent.filterSongs(keepListeningDeferred.await().map { it.toSongItem() })
-                val localSpeedDial = speedDialDeferred.await()
+                initialSpeedDialPins.await()
+                val localSpeedDial = latestSpeedDialPins
 
                 val localSongMetadata =
                     (localQuickPicks + localForgottenFavorites + localKeepListening).associateBy { it.id }
@@ -186,14 +209,20 @@ class HomeViewModel(
                 // Also collect all other item types for broader fallback
                 val allApiItems = sections.flatMap { it.items }
 
+                val speedDialRecommendations =
+                    speedDialRecommendations(
+                        apiQuickPicks = apiQuickPicks,
+                        allApiSongs = allApiSongs,
+                        keepListening = localKeepListening,
+                        quickPicks = localQuickPicks,
+                        allApiItems = allApiItems,
+                    )
+                speedDialRecommendationItems = speedDialRecommendations
+
                 val speedDialItems =
                     buildSpeedDialItems(
                         pinned = localSpeedDial,
-                        keepListening = localKeepListening,
-                        quickPicks = localQuickPicks,
-                        apiQuickPicks = apiQuickPicks,
-                        allApiSongs = allApiSongs,
-                        allApiItems = allApiItems,
+                        recommendations = speedDialRecommendations,
                     )
 
                 _uiState.update { state ->
@@ -214,6 +243,7 @@ class HomeViewModel(
                         keepListening = keepListening,
                         forgottenFavorites = forgottenFavorites,
                         speedDialItems = speedDialItems,
+                        speedDialPinnedIds = localSpeedDial.map { it.id },
                         communityPlaylist =
                             findSectionsByBrowseId(sections, "FEmusic_community")
                                 .flatMap { it.items.filterIsInstance<PlaylistItem>() },
@@ -428,6 +458,30 @@ class HomeViewModel(
         _uiState.update { it.copy(selectedFilter = filter) }
     }
 
+    fun pinSpeedDialItem(item: YTItem) {
+        scope.launch {
+            database.speedDialDao().pin(SpeedDialItem.fromYTItem(item))
+        }
+    }
+
+    fun unpinSpeedDialItem(id: String) {
+        scope.launch { database.speedDialDao().unpin(id) }
+    }
+
+    fun moveSpeedDialItemEarlier(id: String) {
+        scope.launch { database.speedDialDao().moveEarlier(id) }
+    }
+
+    fun moveSpeedDialItemLater(id: String) {
+        scope.launch { database.speedDialDao().moveLater(id) }
+    }
+
+    fun setSpeedDialSurprisePinned(pinned: Boolean) {
+        Settings.shared.speedDialSurprisePinned = pinned
+        _uiState.update { it.copy(speedDialSurprisePinned = pinned) }
+        cachedAllContent = cachedAllContent?.copy(speedDialSurprisePinned = pinned)
+    }
+
     private fun loadHomeWithParams(params: String) {
         scope.launch {
             _uiState.update { it.copy(isContentLoading = true, error = null, isLoadingMore = false) }
@@ -449,7 +503,8 @@ class HomeViewModel(
                             ).first()
                             .map { it.toSongItem() },
                     )
-                val localSpeedDial = database.speedDialDao().getAll().first()
+                initialSpeedDialPins.await()
+                val localSpeedDial = latestSpeedDialPins
 
                 // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                 val apiQuickPicks = findSectionSongs(sections, listOf("Quick picks", "quickpick", "for you", "made for you"))
@@ -466,14 +521,20 @@ class HomeViewModel(
                 // Also collect all other item types for broader fallback
                 val allApiItems = sections.flatMap { it.items }
 
+                val speedDialRecommendations =
+                    speedDialRecommendations(
+                        apiQuickPicks = apiQuickPicks,
+                        allApiSongs = allApiSongs,
+                        keepListening = localKeepListening,
+                        quickPicks = localQuickPicks,
+                        allApiItems = allApiItems,
+                    )
+                speedDialRecommendationItems = speedDialRecommendations
+
                 val speedDialItems =
                     buildSpeedDialItems(
                         pinned = localSpeedDial,
-                        keepListening = localKeepListening,
-                        quickPicks = localQuickPicks,
-                        apiQuickPicks = apiQuickPicks,
-                        allApiSongs = allApiSongs,
-                        allApiItems = allApiItems,
+                        recommendations = speedDialRecommendations,
                     )
 
                 _uiState.update { state ->
@@ -494,6 +555,7 @@ class HomeViewModel(
                         keepListening = keepListening,
                         forgottenFavorites = forgottenFavorites,
                         speedDialItems = speedDialItems,
+                        speedDialPinnedIds = localSpeedDial.map { it.id },
                         communityPlaylist =
                             findSectionsByBrowseId(sections, "FEmusic_community")
                                 .flatMap { it.items.filterIsInstance<PlaylistItem>() },
@@ -566,61 +628,25 @@ class HomeViewModel(
     }
 
     private fun buildSpeedDialItems(
-        pinned: List<com.metrolist.shared.db.entities.SpeedDialItem>,
-        keepListening: List<SongItem>,
-        quickPicks: List<SongItem>,
-        apiQuickPicks: List<SongItem> = emptyList(),
-        allApiSongs: List<SongItem> = emptyList(),
-        allApiItems: List<YTItem> = emptyList(),
-    ): List<YTItem> {
-        val targetSize = 27
-        val filled = pinned.map { it.toYTItem() }.filterNot(BlockedContent::isBlocked).toMutableList()
+        pinned: List<SpeedDialItem>,
+        recommendations: List<YTItem>,
+    ): List<YTItem> =
+        mergeSpeedDialItems(
+            pinned = pinned.map { it.toYTItem() }.filterNot(BlockedContent::isBlocked),
+            recommendations = recommendations,
+        )
 
-        // Keep account-backed recommendations ahead of device-local history so the
-        // same account produces the same unpinned Speed Dial across platforms.
-        if (filled.size < targetSize) {
-            val needed = targetSize - filled.size
-            val available =
-                apiQuickPicks
-                    .filter { song -> filled.none { it.id == song.id } }
-            filled.addAll(available.take(needed))
-        }
+    private fun HomeUiState.speedDialUnpinnedItems(): List<YTItem> =
+        speedDialItems.filterNot { it.id in speedDialPinnedIds }
 
-        if (filled.size < targetSize) {
-            val needed = targetSize - filled.size
-            val available =
-                allApiSongs
-                    .filter { song -> filled.none { it.id == song.id } }
-            filled.addAll(available.take(needed))
-        }
-
-        if (filled.size < targetSize) {
-            val needed = targetSize - filled.size
-            val available =
-                keepListening
-                    .filter { song -> filled.none { it.id == song.id } }
-            filled.addAll(available.take(needed))
-        }
-
-        if (filled.size < targetSize) {
-            val needed = targetSize - filled.size
-            val available =
-                quickPicks
-                    .filter { song -> filled.none { it.id == song.id } }
-            filled.addAll(available.take(needed))
-        }
-
-        if (filled.size < targetSize) {
-            val needed = targetSize - filled.size
-            val available =
-                allApiItems
-                    .filter { item -> filled.none { it.id == item.id } }
-                    .shuffled()
-            filled.addAll(available.take(needed))
-        }
-
-        return filled.take(targetSize)
-    }
+    private fun HomeUiState.withSpeedDialPins(
+        pinned: List<SpeedDialItem>,
+        recommendations: List<YTItem>,
+    ): HomeUiState =
+        copy(
+            speedDialItems = buildSpeedDialItems(pinned, recommendations),
+            speedDialPinnedIds = pinned.map { it.id },
+        )
 
     // Fallback helper for extracting songs from API sections by title keywords
     private fun findSectionSongs(
@@ -729,6 +755,8 @@ class HomeViewModel(
         val trending: List<SongItem> = emptyList(),
         val quickPicks: List<SongItem> = emptyList(),
         val speedDialItems: List<YTItem> = emptyList(),
+        val speedDialPinnedIds: List<String> = emptyList(),
+        val speedDialSurprisePinned: Boolean = false,
         val newReleases: List<AlbumItem> = emptyList(),
         val keepListening: List<SongItem> = emptyList(),
         val forgottenFavorites: List<SongItem> = emptyList(),

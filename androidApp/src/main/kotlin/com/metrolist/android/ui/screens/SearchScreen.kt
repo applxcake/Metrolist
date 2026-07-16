@@ -59,12 +59,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -73,11 +73,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.menu.rememberSpeedDialToggle
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.SearchBar as MaterialSearchBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -127,12 +127,13 @@ import com.metrolist.android.ui.utils.artistArtworkShape
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.PlayerViewModel
-import com.metrolist.android.viewmodels.SearchMode
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -152,6 +153,7 @@ import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -164,7 +166,6 @@ fun SearchScreen(
 ) {
     val searchUiState by searchViewModel.uiState.collectAsState()
     val query = searchUiState.query
-    val searchMode = searchUiState.searchMode
     val isSearching = searchUiState.isSearching
     val isQuerySubmitted = searchUiState.isQuerySubmitted
     val searchSummary = searchUiState.searchSummary
@@ -174,6 +175,7 @@ fun SearchScreen(
     val recentSearchItems = searchUiState.recentSearchItems
     val hasSearched = searchUiState.hasSearched
     val searchSuggestions = searchUiState.searchSuggestions
+    val isLoadingMore = searchUiState.isLoadingMore
 
     val playerUiState by playerViewModel.uiState.collectAsState()
     val currentSong = playerUiState.currentSong
@@ -211,13 +213,53 @@ fun SearchScreen(
         searchViewModel.resetSearch()
     }
 
+    val routeYouTubeUrl: (String) -> Boolean = { text ->
+        when (val parsed = YouTubeUrlParser.parse(text)) {
+            null -> false
+            is YouTubeUrlParser.ParsedUrl.Video -> {
+                scope.launch {
+                    val info = runCatching {
+                        GlobalYouTubeRepository.instance.getSongPlayerInformation(parsed.id)
+                    }.getOrNull()
+                    val song = SongItem(
+                        id = parsed.id,
+                        title = info?.title ?: parsed.id,
+                        thumbnail = info?.thumbnail,
+                        artists = listOf(ArtistTiny(id = null, name = info?.artist ?: "YouTube Music")),
+                        album = null,
+                        duration = info?.durationSeconds,
+                    )
+                    playerConnection?.playSong(song, "")
+                }
+                searchViewModel.resetSearch()
+                true
+            }
+            is YouTubeUrlParser.ParsedUrl.Playlist -> {
+                searchViewModel.resetSearch()
+                navigator.navigate(Screen.Playlist(parsed.id))
+                true
+            }
+            is YouTubeUrlParser.ParsedUrl.Album -> {
+                searchViewModel.resetSearch()
+                navigator.navigate(Screen.Album(parsed.id))
+                true
+            }
+            is YouTubeUrlParser.ParsedUrl.Artist -> {
+                searchViewModel.resetSearch()
+                navigator.navigate(Screen.Artist(parsed.id))
+                true
+            }
+        }
+    }
     val submitSearch: (String) -> Unit = { searchText ->
         val normalized = searchText.trim()
         if (normalized.isNotEmpty()) {
             keyboardController?.hide()
             focusManager.clearFocus(force = true)
-            searchViewModel.onQueryChange(normalized)
-            searchViewModel.searchQuery(normalized)
+            if (!routeYouTubeUrl(normalized)) {
+                searchViewModel.onQueryChange(normalized)
+                searchViewModel.searchQuery(normalized)
+            }
         }
     }
     val voiceSearchLauncher =
@@ -323,7 +365,6 @@ fun SearchScreen(
                     onSearch = {},
                     onClear = {},
                     onBack = {},
-                    onModeToggle = searchViewModel::toggleSearchMode,
                     onMicrophoneClick =
                         if (voiceSearchEnabled) {
                             launchVoiceSearch
@@ -334,7 +375,6 @@ fun SearchScreen(
                         stringResource(
                             if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
                         ),
-                    searchMode = searchMode,
                     isQuerySubmitted = false,
                     focusRequester = predictivePreviewFocusRequester,
                 )
@@ -394,7 +434,6 @@ fun SearchScreen(
                 searchViewModel.onQueryChange("")
             },
             onBack = returnToMainSearch,
-            onModeToggle = searchViewModel::toggleSearchMode,
             onMicrophoneClick =
                 if (voiceSearchEnabled) {
                     launchVoiceSearch
@@ -405,7 +444,6 @@ fun SearchScreen(
                 stringResource(
                     if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
                 ),
-            searchMode = searchMode,
             isQuerySubmitted = isQuerySubmitted,
             focusRequester = focusRequester,
         )
@@ -482,8 +520,6 @@ fun SearchScreen(
 
                 SearchPresentation.RESULTS -> {
                     SearchResultsList(
-                        searchMode = searchMode,
-                        onModeToggle = searchViewModel::toggleSearchMode,
                         selectedFilter = selectedFilterState,
                         onFilterSelected = { filter ->
                             if (filter == null) {
@@ -493,8 +529,10 @@ fun SearchScreen(
                             }
                         },
                         isSearching = isSearching,
+                        isLoadingMore = isLoadingMore,
                         searchSummary = searchSummary,
                         filteredResults = filteredResults,
+                        onLoadMore = searchViewModel::loadMoreFilteredResults,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                         hasSearched = hasSearched,
@@ -647,58 +685,6 @@ private fun SearchEnterMotion(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SearchModeTabs(
-    searchMode: SearchMode,
-    onModeToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tabIndex = if (searchMode == SearchMode.ONLINE) 0 else 1
-
-    val modes = listOf("YouTube Music", "Library")
-
-    Box(
-        modifier = modifier.fillMaxWidth().focusGroup().focusRestorer(),
-        contentAlignment = Alignment.Center,
-    ) {
-        ButtonGroup(
-            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
-            expandedRatio = 1f,
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            modes.forEachIndexed { index, label ->
-                customItem(
-                    buttonGroupContent = {
-                        ToggleButton(
-                            checked = tabIndex == index,
-                            onCheckedChange = { if (tabIndex != index) onModeToggle() },
-                            shapes = if (index == 0) {
-                                ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            } else {
-                                ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            },
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (tabIndex == index) FontWeight.Medium else FontWeight.Normal,
-                            )
-                        }
-                    },
-                    menuContent = {
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = { if (tabIndex != index) onModeToggle() },
-                        )
-                    },
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchBar(
@@ -707,10 +693,8 @@ private fun SearchBar(
     onSearch: (String) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
-    onModeToggle: () -> Unit,
     onMicrophoneClick: () -> Unit,
     microphoneContentDescription: String,
-    searchMode: SearchMode,
     isQuerySubmitted: Boolean,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
@@ -749,11 +733,7 @@ private fun SearchBar(
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                 placeholder = {
                     Text(
-                        text = if (searchMode == SearchMode.ONLINE) {
-                            "Search songs, artists, podcasts"
-                        } else {
-                            "Search library"
-                        },
+                        text = "Search songs, artists, podcasts",
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
                     )
@@ -794,31 +774,15 @@ private fun SearchBar(
                                 )
                             }
                         } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = onMicrophoneClick,
-                                    modifier = Modifier.size(48.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Rounded.Mic,
-                                        contentDescription = microphoneContentDescription,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = onModeToggle,
-                                    modifier = Modifier.size(48.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Equalizer,
-                                        contentDescription = if (searchMode == SearchMode.ONLINE) {
-                                            "Switch to library search"
-                                        } else {
-                                            "Switch to YouTube Music search"
-                                        },
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
+                            IconButton(
+                                onClick = onMicrophoneClick,
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = MetrolistIcons.Rounded.Mic,
+                                    contentDescription = microphoneContentDescription,
+                                    modifier = Modifier.size(24.dp),
+                                )
                             }
                         }
                     }
@@ -1323,7 +1287,6 @@ private fun searchListItemShape(index: Int, itemCount: Int): RoundedCornerShape 
 
 @Composable
 private fun SearchFilterChips(
-    searchMode: SearchMode,
     selectedFilter: SearchFilter?,
     onFilterSelected: (SearchFilter?) -> Unit,
     modifier: Modifier = Modifier,
@@ -1357,9 +1320,8 @@ private fun SearchFilterChips(
             }
         }
 
-        val filters =
-            (if (searchMode == SearchMode.LOCAL) localSearchFilterOptions else searchFilterOptions)
-                .filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs }
+        val filters = searchFilterOptions
+            .filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs }
         items(filters) { filter ->
             val isSelected = selectedFilter == filter
             Surface(
@@ -1390,13 +1352,13 @@ private fun SearchFilterChips(
 
 @Composable
 private fun SearchResultsList(
-    searchMode: SearchMode,
-    onModeToggle: () -> Unit,
     selectedFilter: SearchFilter?,
     onFilterSelected: (SearchFilter?) -> Unit,
     isSearching: Boolean,
+    isLoadingMore: Boolean,
     searchSummary: SearchSummaryPage?,
     filteredResults: com.metrolist.shared.model.SearchResultPage?,
+    onLoadMore: () -> Unit,
     currentSong: PlayerViewModel.SongUiModel?,
     isPlaying: Boolean,
     hasSearched: Boolean,
@@ -1418,21 +1380,25 @@ private fun SearchResultsList(
     val showingFilteredResults = selectedFilter != null && filteredResults != null
     val allResultsEmpty = summaries.all { it.items.isEmpty() }
     val showNoResults = hasSearched && !isSearching && if (showingFilteredResults) filteredItems.isEmpty() else allResultsEmpty
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(selectedFilter, filteredResults?.continuation, filteredItems.size, isLoadingMore) {
+        snapshotFlow {
+            listState.layoutInfo.totalItemsCount > 0 && !listState.canScrollForward
+        }.distinctUntilChanged().collect { atEnd ->
+            if (atEnd && showingFilteredResults && filteredResults.continuation != null && !isLoadingMore) {
+                onLoadMore()
+            }
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = modifier.focusGroup().focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        item(key = "search_mode_tabs") {
-            SearchModeTabs(
-                searchMode = searchMode,
-                onModeToggle = onModeToggle,
-            )
-        }
-
         item(key = "search_filter_chips") {
             SearchFilterChips(
-                searchMode = searchMode,
                 selectedFilter = selectedFilter,
                 onFilterSelected = onFilterSelected,
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -1475,6 +1441,16 @@ private fun SearchResultsList(
                         onPodcastClick = onPodcastClick,
                         onEpisodeClick = onEpisodeClick,
                     )
+                }
+            }
+            if (isLoadingMore) {
+                item(key = "filtered_results_loading") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(80.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
                 }
             }
         } else {
@@ -1837,6 +1813,7 @@ private fun SongContextMenu(
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
 ) {
+    val speedDialToggle = rememberSpeedDialToggle(song)
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -1851,6 +1828,12 @@ private fun SongContextMenu(
             MenuAction("Play next", MetrolistIcons.Filled.SkipNext, onPlayNext)
             MenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
             MenuAction("Add to playlist", MetrolistIcons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
+            speedDialToggle?.let { toggle ->
+                MenuAction(
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+                    MetrolistIcons.Filled.PushPin,
+                ) { toggle.toggle(); onDismiss() }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1866,6 +1849,7 @@ private fun AlbumContextMenu(
     onAddToQueue: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val speedDialToggle = rememberSpeedDialToggle(album)
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -1880,6 +1864,12 @@ private fun AlbumContextMenu(
             MenuAction("Play album", MetrolistIcons.Filled.PlayArrow, onPlayAlbum)
             MenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
             MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
+            speedDialToggle?.let { toggle ->
+                MenuAction(
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+                    MetrolistIcons.Filled.PushPin,
+                ) { toggle.toggle(); onDismiss() }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1895,6 +1885,7 @@ private fun ArtistContextMenu(
     onShuffleArtist: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val speedDialToggle = rememberSpeedDialToggle(artist)
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -1909,6 +1900,12 @@ private fun ArtistContextMenu(
             MenuAction("Play artist radio", MetrolistIcons.Filled.Radio, onPlayArtistRadio)
             MenuAction("Shuffle artist", MetrolistIcons.Filled.Shuffle, onShuffleArtist)
             MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
+            speedDialToggle?.let { toggle ->
+                MenuAction(
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+                    MetrolistIcons.Filled.PushPin,
+                ) { toggle.toggle(); onDismiss() }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1924,6 +1921,7 @@ private fun PlaylistContextMenu(
     onShufflePlaylist: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val speedDialToggle = rememberSpeedDialToggle(playlist)
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -1938,6 +1936,12 @@ private fun PlaylistContextMenu(
             MenuAction("Play playlist", MetrolistIcons.Filled.PlayArrow, onPlayPlaylist)
             MenuAction("Shuffle playlist", MetrolistIcons.Filled.Shuffle, onShufflePlaylist)
             MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
+            speedDialToggle?.let { toggle ->
+                MenuAction(
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
+                    MetrolistIcons.Filled.PushPin,
+                ) { toggle.toggle(); onDismiss() }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1972,11 +1976,4 @@ private val searchFilterOptions =
         SearchFilter.PODCAST,
         SearchFilter.EPISODE,
         SearchFilter.PROFILE,
-    )
-
-private val localSearchFilterOptions =
-    listOf(
-        SearchFilter.SONG,
-        SearchFilter.ALBUM,
-        SearchFilter.ARTIST,
     )

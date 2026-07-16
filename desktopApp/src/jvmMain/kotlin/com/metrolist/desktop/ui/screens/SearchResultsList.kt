@@ -22,6 +22,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -45,7 +47,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.viewmodels.SearchMode
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun SearchResultsList(
@@ -56,8 +58,20 @@ fun SearchResultsList(
     val searchResult = SearchState.searchResultPage
     val selectedFilter = SearchState.selectedSearchFilter
     val isLoading = SearchState.isSearchLoading
-    val searchMode = SearchState.searchMode
+    val isLoadingMore = SearchState.isLoadingMore
     val lazyListState = rememberLazyListState()
+
+    LaunchedEffect(lazyListState, searchResult?.continuation, selectedFilter) {
+        snapshotFlow {
+            val info = lazyListState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 3
+        }.distinctUntilChanged().collect { nearEnd ->
+            if (nearEnd && searchResult?.continuation != null && selectedFilter != null && !isLoadingMore) {
+                SearchState.loadMoreFilteredResults()
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         FilledTonalButton(
@@ -69,15 +83,7 @@ fun SearchResultsList(
             Text("Back")
         }
         ChipsRow(
-            chips = listOf(
-                SearchMode.ONLINE to "YouTube Music",
-                SearchMode.LOCAL to "Library",
-            ),
-            currentValue = searchMode,
-            onValueUpdate = SearchState::setSearchMode,
-        )
-        ChipsRow(
-            chips = searchFilters(searchMode),
+            chips = searchFilters(),
             currentValue = selectedFilter,
             onValueUpdate = { SearchState.updateSearchFilter(it) },
         )
@@ -160,7 +166,7 @@ fun SearchResultsList(
                             }
                         }
 
-                        if (isLoading) {
+                        if (isLoadingMore) {
                             item {
                                 LoadingScreen(
                                     modifier = Modifier.fillMaxWidth().height(120.dp),
@@ -175,16 +181,8 @@ fun SearchResultsList(
 }
 
 @Composable
-private fun searchFilters(searchMode: SearchMode): List<Pair<SearchFilter?, String>> =
-    if (searchMode == SearchMode.LOCAL) {
-        listOf(
-            null to "All",
-            SearchFilter.SONG to "Songs",
-            SearchFilter.ALBUM to "Albums",
-            SearchFilter.ARTIST to "Artists",
-        )
-    } else {
-        listOfNotNull(
+private fun searchFilters(): List<Pair<SearchFilter?, String>> =
+    listOfNotNull(
             null to "All",
             SearchFilter.SONG to "Songs",
             (SearchFilter.VIDEO to "Videos").takeUnless { Settings.shared.hideVideoSongs },
@@ -195,8 +193,7 @@ private fun searchFilters(searchMode: SearchMode): List<Pair<SearchFilter?, Stri
             SearchFilter.PODCAST to "Podcasts",
             SearchFilter.EPISODE to "Episodes",
             SearchFilter.PROFILE to "Profiles",
-        )
-    }
+    )
 
 private fun summaryFilter(title: String, items: List<com.metrolist.shared.model.YTItem>): SearchFilter? {
     val itemTypes = items.map { it::class }.distinct()

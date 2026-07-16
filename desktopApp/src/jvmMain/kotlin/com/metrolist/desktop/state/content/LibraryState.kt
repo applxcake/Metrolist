@@ -15,6 +15,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -77,6 +80,14 @@ object LibraryState {
     // Sidebar playlist order/visibility
     var playlistOrder by mutableStateOf(emptyList<String>())
     var hiddenPlaylistIds by mutableStateOf(emptyList<String>())
+    var hiddenLibraryItemKeys by mutableStateOf(HiddenLibraryItems.keys())
+        private set
+
+    fun refreshHiddenLibraryItems() {
+        hiddenLibraryItemKeys = HiddenLibraryItems.keys()
+    }
+
+    fun isHiddenLibraryItem(item: YTItem): Boolean = HiddenLibraryItem.from(item).key in hiddenLibraryItemKeys
 
     private fun loadSidebarNavItems(): List<NavItem> {
         val saved = Settings.shared.sidebarNavItems

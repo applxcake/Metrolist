@@ -114,6 +114,11 @@ data class SleepTimerState(
     val fadeOut: Boolean = false,
 )
 
+data class RemovedQueueItem(
+    val index: Int,
+    val song: SongItem,
+)
+
 @Serializable
 private data class QueuedYouTubeHistoryRequest(
     val videoId: String,
@@ -1956,7 +1961,11 @@ class MusicService :
             Timber.tag(TAG).d("addToQueue ignored blocked songId=%s", song.id)
             return
         }
-        if (queuedSongIds.contains(song.id)) return
+        if (Settings.shared.preventDuplicateTracksInQueue && queuedSongIds.contains(song.id)) {
+            val matchingIndices = player.songQueue.value.indices.filter { player.songQueue.value[it].id == song.id }
+            if (player.currentMediaItemIndex in matchingIndices) return
+            removeQueueItems(matchingIndices.toSet())
+        }
 
         val insertIndex =
             if (playNext) {
@@ -2033,6 +2042,29 @@ class MusicService :
     fun playNext(index: Int) {
         player.playNext(index)
         triggerQueuePrefetch(reason = "playNext")
+    }
+
+    fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
+        val removed = indices
+            .filter { it in player.songQueue.value.indices && it != player.currentMediaItemIndex }
+            .sorted()
+            .map { RemovedQueueItem(it, player.songQueue.value[it]) }
+        removed.asReversed().forEach { player.removeQueueItem(it.index) }
+        removed.map { it.song.id }.distinct().forEach { id ->
+            if (player.songQueue.value.none { it.id == id }) queuedSongIds.remove(id)
+        }
+        return removed
+    }
+
+    fun restoreQueueItems(items: List<RemovedQueueItem>) {
+        items.sortedBy { it.index }.forEach { removed ->
+            player.insertQueueItem(
+                index = removed.index,
+                item = buildQueuePlaceholderMediaItem(removed.song),
+                song = removed.song,
+            )
+            registerQueuedSong(removed.song.id)
+        }
     }
 
     fun onSongDisliked(songId: String) {

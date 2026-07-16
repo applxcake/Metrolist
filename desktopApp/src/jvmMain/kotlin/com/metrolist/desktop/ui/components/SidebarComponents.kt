@@ -214,7 +214,7 @@ private fun SidebarSearchField(
                             KeyboardActions(onSearch = {
                                 PlayerState.isExpanded = false
                                 SearchState.addSearchQuery(searchText)
-                                SearchState.search(searchText)
+                                if (SearchState.search(searchText)) onSearchChange("")
                                 focusManager.clearFocus()
                             }),
                         decorationBox = { innerTextField -> innerTextField() },
@@ -247,7 +247,7 @@ private fun SidebarSearchField(
                         PlayerState.isExpanded = false
                         onSearchChange(query)
                         SearchState.addSearchQuery(query)
-                        SearchState.search(query)
+                        if (SearchState.search(query)) onSearchChange("")
                         focusManager.clearFocus()
                     },
                     leadingIcon = { Icon(MetrolistIcons.Default.History, null, modifier = Modifier.size(18.dp)) },
@@ -416,6 +416,7 @@ private fun ColumnScope.SidebarLibrarySection(
         HomeState.librarySections["Library"]
             ?.filterIsInstance<PlaylistItem>()
             ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
+            ?.filterNot(LibraryState::isHiddenLibraryItem)
             ?.filterNot { it.isHiddenLibraryPlaylist() }
             ?: emptyList()
 
@@ -544,6 +545,7 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
             HomeState.librarySections["Library"]
                 ?.filterIsInstance<PlaylistItem>()
                 ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
+                ?.filterNot(LibraryState::isHiddenLibraryItem)
                 ?.filterNot { it.isHiddenLibraryPlaylist() }
                 ?: emptyList(),
         )

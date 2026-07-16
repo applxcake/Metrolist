@@ -166,6 +166,16 @@ object HomeState {
         homeViewModel.toggleChip(chip)
     }
 
+    fun pinSpeedDialItem(item: YTItem) = homeViewModel.pinSpeedDialItem(item)
+
+    fun unpinSpeedDialItem(id: String) = homeViewModel.unpinSpeedDialItem(id)
+
+    fun moveSpeedDialItemEarlier(id: String) = homeViewModel.moveSpeedDialItemEarlier(id)
+
+    fun moveSpeedDialItemLater(id: String) = homeViewModel.moveSpeedDialItemLater(id)
+
+    fun setSpeedDialSurprisePinned(pinned: Boolean) = homeViewModel.setSpeedDialSurprisePinned(pinned)
+
     fun fetchLibraryData(force: Boolean = false) = libraryViewModel.refresh(force)
 
     fun createPlaylist(

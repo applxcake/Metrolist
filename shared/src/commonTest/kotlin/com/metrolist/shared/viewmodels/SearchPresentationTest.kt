@@ -1,6 +1,8 @@
 package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.SearchResultPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,5 +59,53 @@ class SearchPresentationTest {
         val suggestions = queryChangeState(searching, "new query")
         assertFalse(suggestions.isQuerySubmitted)
         assertFalse(suggestions.isSearching)
+    }
+
+    @Test
+    fun continuationPagesAppendWithoutDuplicates() {
+        val current = SearchResultPage(
+            items = listOf(BrowseItem("one", "One")),
+            continuation = "requested",
+        )
+        val next = SearchResultPage(
+            items = listOf(BrowseItem("one", "One again"), BrowseItem("two", "Two")),
+            continuation = "next",
+        )
+
+        val merged = appendSearchResultPage(current, next, "requested")
+
+        assertEquals(listOf("one", "two"), merged.items.map { it.id })
+        assertEquals("next", merged.continuation)
+    }
+
+    @Test
+    fun repeatedContinuationTokenStopsPagination() {
+        val merged = appendSearchResultPage(
+            current = SearchResultPage(emptyList(), "same-token"),
+            next = SearchResultPage(emptyList(), "same-token"),
+            requestedContinuation = "same-token",
+        )
+
+        assertEquals(null, merged.continuation)
+    }
+
+    @Test
+    fun paginationRequiresIdleFilteredStateWithContinuation() {
+        val ready = SearchViewModel.SearchUiState(
+            selectedFilter = SearchFilter.SONG,
+            filteredResults = SearchResultPage(emptyList(), "next"),
+        )
+
+        assertTrue(canLoadMoreFilteredResults(ready, null))
+        assertFalse(canLoadMoreFilteredResults(ready.copy(isSearching = true), null))
+        assertFalse(canLoadMoreFilteredResults(ready.copy(isLoadingMore = true), null))
+        assertFalse(canLoadMoreFilteredResults(ready, "next"))
+    }
+
+    @Test
+    fun routedYouTubeUrlsAreNotSearchHistoryEntries() {
+        assertFalse(shouldAddSearchHistory("https://youtu.be/dQw4w9WgXcQ", paused = false))
+        assertTrue(shouldAddSearchHistory("never gonna give you up", paused = false))
+        assertFalse(shouldAddSearchHistory("never gonna give you up", paused = true))
     }
 }

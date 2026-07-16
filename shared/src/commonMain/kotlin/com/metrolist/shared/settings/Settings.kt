@@ -27,6 +27,7 @@ import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SlimNavBarKey
+import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.UseColorfulIconsKey
@@ -173,6 +174,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var defaultLibraryChip by preference("LIBRARY")
     var topListLength by preference(50f)
     var quickPicksMode by preference("QUICK_PICKS")
+    var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey.name, false)
 
     // --- Visibility Toggles ---
     var showArtistPhotos by preference(true)

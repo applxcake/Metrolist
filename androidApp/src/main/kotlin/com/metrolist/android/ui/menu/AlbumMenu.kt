@@ -58,12 +58,14 @@ fun AlbumMenu(
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onGoToArtist: (() -> Unit)? = null,
+    onHideFromLibrary: (() -> Unit)? = null,
 ) {
     val artistName = album.artists.joinToString(", ") { it.name }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val speedDialToggle = rememberSpeedDialToggle(album)
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -73,7 +75,7 @@ fun AlbumMenu(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            if (onPlay != null || onShuffle != null || onShare != null) item {
+            item {
                 AlbumMenuHeader(
                     albumTitle = album.title,
                     artistName = artistName,
@@ -81,7 +83,7 @@ fun AlbumMenu(
                 )
             }
 
-            item {
+            if (onPlay != null || onShuffle != null || onShare != null) item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -142,6 +144,21 @@ fun AlbumMenu(
                             description = { Text("Add to end of queue") },
                             onClick = { action(); onDismiss() },
                         ) },
+                        speedDialToggle?.let { toggle ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.Filled.PushPin,
+                                title = { Text(if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial") },
+                                description = { Text(if (toggle.isPinned) "Remove this shortcut" else "Keep this shortcut on Home") },
+                                onClick = { toggle.toggle(); onDismiss() },
+                            )
+                        },
+                        onHideFromLibrary?.let { action ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.Filled.VisibilityOff,
+                                title = { Text("Hide from library") },
+                                onClick = { action(); onDismiss() },
+                            )
+                        },
                     ),
                 )
             }

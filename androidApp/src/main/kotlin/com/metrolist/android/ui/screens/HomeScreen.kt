@@ -7,6 +7,7 @@ package com.metrolist.android.ui.screens
 
 import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.Button
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -53,6 +56,7 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
 import com.metrolist.android.ui.components.ChipsRow
 import com.metrolist.android.ui.components.ErrorBox
@@ -77,10 +81,14 @@ import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CoroutineScope
 import org.koin.androidx.compose.koinViewModel
 
@@ -108,6 +116,8 @@ fun HomeScreen(
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
+    var selectedSpeedDialItem by remember { mutableStateOf<YTItem?>(null) }
+    var showSpeedDialSurpriseMenu by remember { mutableStateOf(false) }
     val authManager = remember { AuthManager() }
     val isLoggedIn = authManager.isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
@@ -216,6 +226,18 @@ fun HomeScreen(
                         isLandscape = isLandscape,
                         tiledSectionFocusRequester = tiledSectionFocusRequester,
                         onShowMenu = { selectedMenuSong = it },
+                        onShowSpeedDialMenu = { item ->
+                            if (
+                                item is SongItem ||
+                                item is AlbumItem ||
+                                item is ArtistItem ||
+                                item is PlaylistItem ||
+                                item is PodcastItem
+                            ) {
+                                selectedSpeedDialItem = item
+                            }
+                        },
+                        onShowSpeedDialSurpriseMenu = { showSpeedDialSurpriseMenu = true },
                     )
                 }
             }
@@ -284,6 +306,26 @@ fun HomeScreen(
             onGoToArtist = { song.artists.firstOrNull()?.id?.let { onNavigateToArtist(it) }; selectedMenuSong = null },
         )
     }
+
+    selectedSpeedDialItem?.let { item ->
+        HomeSpeedDialItemMenu(
+            item = item,
+            pinnedIds = uiState.speedDialPinnedIds,
+            onDismiss = { selectedSpeedDialItem = null },
+            onPin = { viewModel.pinSpeedDialItem(item) },
+            onUnpin = { viewModel.unpinSpeedDialItem(item.id) },
+            onMoveEarlier = { viewModel.moveSpeedDialItemEarlier(item.id) },
+            onMoveLater = { viewModel.moveSpeedDialItemLater(item.id) },
+        )
+    }
+
+    if (showSpeedDialSurpriseMenu) {
+        HomeSpeedDialSurpriseMenu(
+            isPinned = uiState.speedDialSurprisePinned,
+            onDismiss = { showSpeedDialSurpriseMenu = false },
+            onSetPinned = viewModel::setSpeedDialSurprisePinned,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -303,6 +345,8 @@ private fun LazyListScope.renderHomeContent(
     isLandscape: Boolean,
     tiledSectionFocusRequester: FocusRequester,
     onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowSpeedDialMenu: (YTItem) -> Unit,
+    onShowSpeedDialSurpriseMenu: () -> Unit,
 ) {
     fun openBrowseSectionOrCached(
         key: String,
@@ -348,6 +392,8 @@ private fun LazyListScope.renderHomeContent(
 
                     SpeedDialGrid(
                         items = uiState.speedDialItems,
+                        pinnedIds = uiState.speedDialPinnedIds,
+                        surprisePinned = uiState.speedDialSurprisePinned,
                         playerConnection = playerConnection,
                         scope = scope,
                         onNavigateToAlbum = onNavigateToAlbum,
@@ -356,6 +402,8 @@ private fun LazyListScope.renderHomeContent(
                         onNavigateToPodcast = onNavigateToPodcast,
                         onNavigateToBrowse = onNavigateToBrowse,
                         onShowMenu = onShowMenu,
+                        onShowSpeedDialMenu = onShowSpeedDialMenu,
+                        onShowSurpriseMenu = onShowSpeedDialSurpriseMenu,
                         landscapeMaxItemSize = 144.dp,
                         rightExitFocusRequester = tiledSectionFocusRequester,
                     )
@@ -394,6 +442,8 @@ private fun LazyListScope.renderHomeContent(
 
                 SpeedDialGrid(
                     items = uiState.speedDialItems,
+                    pinnedIds = uiState.speedDialPinnedIds,
+                    surprisePinned = uiState.speedDialSurprisePinned,
                     playerConnection = playerConnection,
                     scope = scope,
                     onNavigateToAlbum = onNavigateToAlbum,
@@ -402,6 +452,8 @@ private fun LazyListScope.renderHomeContent(
                     onNavigateToPodcast = onNavigateToPodcast,
                     onNavigateToBrowse = onNavigateToBrowse,
                     onShowMenu = onShowMenu,
+                    onShowSpeedDialMenu = onShowSpeedDialMenu,
+                    onShowSurpriseMenu = onShowSpeedDialSurpriseMenu,
                 )
             }
         }
@@ -697,6 +749,91 @@ private fun LazyListScope.renderHomeContent(
             ) {
                 ContainedLoadingIndicator()
             }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun HomeSpeedDialItemMenu(
+    item: YTItem,
+    pinnedIds: List<String>,
+    onDismiss: () -> Unit,
+    onPin: () -> Unit,
+    onUnpin: () -> Unit,
+    onMoveEarlier: () -> Unit,
+    onMoveLater: () -> Unit,
+) {
+    val pinnedIndex = pinnedIds.indexOf(item.id)
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(
+                text = item.title,
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+            if (pinnedIndex == -1) {
+                ListItem(
+                    headlineContent = { Text("Pin to Speed Dial") },
+                    leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        onPin()
+                        onDismiss()
+                    },
+                )
+            } else {
+                ListItem(
+                    headlineContent = { Text("Unpin from Speed Dial") },
+                    leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        onUnpin()
+                        onDismiss()
+                    },
+                )
+                ListItem(
+                    headlineContent = { Text("Move earlier") },
+                    leadingContent = { Icon(MetrolistIcons.Default.ChevronLeft, contentDescription = null) },
+                    modifier = Modifier.clickable(enabled = pinnedIndex > 0) {
+                        onMoveEarlier()
+                        onDismiss()
+                    },
+                )
+                ListItem(
+                    headlineContent = { Text("Move later") },
+                    leadingContent = { Icon(MetrolistIcons.Default.ChevronRight, contentDescription = null) },
+                    modifier = Modifier.clickable(enabled = pinnedIndex < pinnedIds.lastIndex) {
+                        onMoveLater()
+                        onDismiss()
+                    },
+                )
+            }
+            Box(Modifier.padding(bottom = 16.dp))
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun HomeSpeedDialSurpriseMenu(
+    isPinned: Boolean,
+    onDismiss: () -> Unit,
+    onSetPinned: (Boolean) -> Unit,
+) {
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(
+                text = "Shuffle",
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+            ListItem(
+                headlineContent = { Text(if (isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial") },
+                leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                modifier = Modifier.clickable {
+                    onSetPinned(!isPinned)
+                    onDismiss()
+                },
+            )
         }
     }
 }

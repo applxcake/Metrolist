@@ -4,10 +4,21 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
 import io.ktor.client.HttpClient
 
+interface LyricsFetcher {
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        videoId: String? = null,
+        provider: LyricsProvider = LyricsProvider.AUTO,
+    ): LyricsWithProvider?
+}
+
 class LyricsClient(
     httpClient: HttpClient,
     youtubeLyricsApi: YouTubeLyricsApi,
-) {
+) : LyricsFetcher {
     private val betterLyricsProvider = BetterLyricsProvider(httpClient)
     private val unisonLyricsProvider = UnisonProvider(httpClient)
     private val lrcLibProvider = LrcLibLyricsProvider(httpClient)
@@ -18,13 +29,13 @@ class LyricsClient(
     private val youtubeLyricsProvider = YouTubeLyricsProvider(youtubeLyricsApi)
     private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(youtubeLyricsApi)
 
-    suspend fun getLyrics(
+    override suspend fun getLyrics(
         title: String,
         artist: String,
         duration: Long?,
-        album: String? = null,
-        videoId: String? = null,
-        provider: LyricsProvider = LyricsProvider.AUTO,
+        album: String?,
+        videoId: String?,
+        provider: LyricsProvider,
     ): LyricsWithProvider? {
         val durationMs = duration ?: 0L
         val durationSec = durationMs / 1000

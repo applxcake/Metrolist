@@ -12,14 +12,18 @@ import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -48,9 +53,18 @@ import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.handleItemClick
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.NewMenuItem
+import com.metrolist.android.ui.menu.AlbumMenu
+import com.metrolist.android.ui.menu.ArtistMenu
+import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.viewmodels.LibraryViewModel
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.settings.HiddenLibraryPlaylists
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
@@ -76,7 +90,8 @@ fun LibraryScreen(
     var selectedFilter by remember { mutableStateOf<LibraryFilter?>(null) }
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
     var sortType by remember { mutableStateOf(LibrarySortType.RECENTLY_ADDED) }
-    var hiddenPlaylistVersion by remember { mutableStateOf(0) }
+    var hiddenItemVersion by remember { mutableStateOf(0) }
+    var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
@@ -84,7 +99,7 @@ fun LibraryScreen(
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
     var networkAvailable by remember { mutableStateOf(context.isInternetConnected()) }
     var observedOffline by remember { mutableStateOf(!networkAvailable) }
-    val hiddenPlaylistIds = remember(hiddenPlaylistVersion) { HiddenLibraryPlaylists.ids() }
+    val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -138,7 +153,7 @@ fun LibraryScreen(
         LibraryContent(
             items = uiState.items,
             autoPlaylists = autoPlaylists,
-            hiddenPlaylistIds = hiddenPlaylistIds,
+            hiddenItemKeys = hiddenItemKeys,
             isLoading = uiState.isLoading,
             isGridView = isGridView,
             selectedFilter = selectedFilter,
@@ -152,12 +167,65 @@ fun LibraryScreen(
                 handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
             },
             onAutoPlaylistClick = { onNavigateToAutoPlaylist?.invoke(it) },
-            onHidePlaylist = { HiddenLibraryPlaylists.hide(it); hiddenPlaylistVersion++ },
-            onRenamePlaylist = { renameName = it.title; playlistToRename = it },
-            onDeletePlaylist = { playlistToDelete = it },
+             itemContainer = { hiddenItem, item, onClick, itemContent ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .combinedClickable(
+                            onClick = onClick,
+                             onLongClick = { menuItem = hiddenItem to item },
+                        ),
+                ) {
+                    itemContent()
+                }
+            },
             onCreatePlaylist = if (viewModel.canManagePlaylists) ({ showCreateDialog = true }) else null,
             bottomPadding = bottomInset,
         )
+    }
+
+    menuItem?.let { (hiddenItem, item) ->
+        val hideFromLibrary = {
+            HiddenLibraryItems.hide(hiddenItem)
+            hiddenItemVersion++
+            Unit
+        }
+        when (item) {
+            is AlbumItem -> AlbumMenu(
+                album = item,
+                onDismiss = { menuItem = null },
+                onHideFromLibrary = hideFromLibrary,
+            )
+            is ArtistItem -> ArtistMenu(
+                artist = item,
+                onDismiss = { menuItem = null },
+                onHideFromLibrary = hideFromLibrary,
+            )
+            is PlaylistItem -> PlaylistMenu(
+                playlist = item,
+                onDismiss = { menuItem = null },
+                onRename = item.takeIf { it.isEditable }?.let { playlist ->
+                    { renameName = playlist.title; playlistToRename = playlist }
+                },
+                onDelete = item.takeIf { it.isEditable }?.let { playlist ->
+                    { playlistToDelete = playlist }
+                },
+                onHideFromLibrary = hideFromLibrary,
+            )
+            else -> AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+                    NewMenuItem(
+                        headlineContent = { Text(stringResource(R.string.hide_from_library)) },
+                        leadingContent = { Icon(MetrolistIcons.Filled.VisibilityOff, contentDescription = null) },
+                        onClick = {
+                            hideFromLibrary()
+                            menuItem = null
+                        },
+                    )
+                }
+            }
+        }
     }
 
     if (isLandscape) {

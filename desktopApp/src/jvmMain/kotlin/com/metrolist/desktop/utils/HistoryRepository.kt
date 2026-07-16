@@ -455,14 +455,41 @@ object HistoryRepository {
     suspend fun deleteHistoryEntry(
         id: Long,
         deleteRemote: Boolean,
+    ) = deleteHistoryEntries(setOf(id), deleteRemote)
+
+    suspend fun deleteHistoryEntries(
+        ids: Set<Long>,
+        deleteRemote: Boolean,
     ) {
+        if (ids.isEmpty()) return
+        val idList = ids.toList()
+        val placeholders = List(idList.size) { "?" }.joinToString(",")
         if (deleteRemote) {
-            val token = remoteFeedbackTokenForEntry(id)
-            if (!token.isNullOrBlank()) {
-                GlobalYouTubeRepository.instance.removeHistoryItems(listOf(token))
+            val tokens = synchronized(this) {
+                try {
+                    connection.prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id IN ($placeholders)").use { stmt ->
+                        idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
+                        val result = stmt.executeQuery()
+                        buildList {
+                            while (result.next()) result.getString(1)?.takeIf(String::isNotBlank)?.let(::add)
+                        }.distinct()
+                    }
+                } catch (e: SQLException) {
+                    throw IllegalStateException("Failed to read remote history tokens", e)
+                }
+            }
+            GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
+        }
+        synchronized(this) {
+            try {
+                connection.prepareStatement("DELETE FROM play_history WHERE id IN ($placeholders)").use { stmt ->
+                    idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
+                    stmt.executeUpdate()
+                }
+            } catch (e: SQLException) {
+                throw IllegalStateException("Failed to delete history entries", e)
             }
         }
-        deleteHistoryEntry(id)
     }
 
     private fun importYouTubeHistoryEntry(entry: YouTubeHistoryEntry, index: Int) {

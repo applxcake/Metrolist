@@ -438,13 +438,11 @@ class ExoMusicPlayer {
         startIndex: Int = 0,
     ) {
         if (songs.isEmpty()) return
-        val seen = mutableSetOf<String>()
-        val deduped = songs.filter { seen.add(it.id) }
-        _songQueue.value = deduped
-        deduped.forEach { knownSongsByVideoId[it.id] = it }
+        _songQueue.value = songs
+        songs.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
-        _currentSong.value = deduped.getOrNull(startIndex)
+        _currentSong.value = songs.getOrNull(startIndex)
         exoPlayer?.let(::ensureQueueListener)
     }
 
@@ -457,15 +455,13 @@ class ExoMusicPlayer {
         startIndex: Int = 0,
     ) {
         if (songs.isEmpty()) return
-        val seen = mutableSetOf<String>()
-        val deduped = songs.filter { seen.add(it.id) }
-        _songQueue.value = deduped
-        deduped.forEach { knownSongsByVideoId[it.id] = it }
+        _songQueue.value = songs
+        songs.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
-        _currentSong.value = deduped.getOrNull(startIndex.coerceIn(0, deduped.lastIndex))
+        _currentSong.value = songs.getOrNull(startIndex.coerceIn(0, songs.lastIndex))
         _currentPosition.value = 0L
-        _duration.value = deduped.getOrNull(startIndex.coerceIn(0, deduped.lastIndex))?.duration?.times(1000L) ?: 0L
+        _duration.value = songs.getOrNull(startIndex.coerceIn(0, songs.lastIndex))?.duration?.times(1000L) ?: 0L
     }
 
     fun pause() {
@@ -563,24 +559,20 @@ class ExoMusicPlayer {
         playWhenReady: Boolean = true,
     ) {
         cancelCrossfade()
-        // Dedup: keep only the first occurrence of each song ID
-        val seen = mutableSetOf<String>()
-        val dedupedPairs = items.zip(songs).filter { (_, song) ->
-            seen.add(song.id)
-        }
-        val dedupedItems = dedupedPairs.map { it.first }
-        val dedupedSongs = dedupedPairs.map { it.second }
-        val adjustedStart = startIndex.coerceAtMost(dedupedSongs.lastIndex)
+        val queuePairs = items.zip(songs)
+        val queueItems = queuePairs.map { it.first }
+        val queueSongs = queuePairs.map { it.second }
+        val adjustedStart = startIndex.coerceAtMost(queueSongs.lastIndex)
 
-        _songQueue.value = dedupedSongs
-        dedupedSongs.forEach { knownSongsByVideoId[it.id] = it }
+        _songQueue.value = queueSongs
+        queueSongs.forEach { knownSongsByVideoId[it.id] = it }
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
-        _currentSong.value = dedupedSongs.getOrNull(adjustedStart)
+        _currentSong.value = queueSongs.getOrNull(adjustedStart)
 
         exoPlayer?.let { player ->
             ensureQueueListener(player)
-            player.setMediaItems(dedupedItems, adjustedStart, startPositionMs)
+            player.setMediaItems(queueItems, adjustedStart, startPositionMs)
             player.prepare()
             if (playWhenReady) {
                 player.play()
@@ -596,8 +588,6 @@ class ExoMusicPlayer {
         index: Int? = null,
     ) {
         val currentSongs = _songQueue.value
-        // Skip if song is already in queue
-        if (currentSongs.any { it.id == song.id }) return
         if (index != null && crossfadeQueueMutationTouchesActivePair(index, activeCrossfadeIncomingIndex)) {
             cancelCrossfade("queue insertion at active pair index=$index")
         }
@@ -620,11 +610,7 @@ class ExoMusicPlayer {
     ) {
         if (items.isEmpty() || songs.isEmpty()) return
         val currentSongs = _songQueue.value
-        val existingIds = currentSongs.map { it.id }.toSet()
-        // Filter out songs already in the queue
-        val pairs = items.zip(songs).filter { (_, song) ->
-            song.id !in existingIds
-        }
+        val pairs = items.zip(songs)
         if (pairs.isEmpty()) return
         if (index != null && crossfadeQueueMutationTouchesActivePair(index, activeCrossfadeIncomingIndex)) {
             cancelCrossfade("queue insertion at active pair index=$index")
@@ -759,6 +745,15 @@ class ExoMusicPlayer {
             _songQueue.value = mutableSongs
             syncCurrentSongFromPlayer()
         }
+    }
+
+    fun insertQueueItem(
+        index: Int,
+        item: MediaItem,
+        song: SongItem,
+    ) {
+        addToQueue(item, song, index.coerceIn(0, _songQueue.value.size))
+        syncCurrentSongFromPlayer()
     }
 
     fun moveQueueItem(

@@ -27,6 +27,16 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun hiddenLibraryItemsRemainPortableUnderLegacySettingKey() {
+        val settings = Settings(FakeSettings())
+        settings.hiddenLibraryPlaylistsJson = "[{\"type\":\"album\",\"id\":\"album-id\",\"title\":\"Album\"}]"
+
+        val entry = settings.exportPortableSettings().entries.single { it.key == "hiddenLibraryPlaylistsJson" }
+
+        assertEquals(settings.hiddenLibraryPlaylistsJson, entry.value)
+    }
+
+    @Test
     fun exportIncludesCredentialsAndPrivateIntegrationData() {
         val settings = Settings(FakeSettings())
         settings.dynamicTheme = false

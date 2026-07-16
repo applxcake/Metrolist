@@ -358,7 +358,17 @@ class PlayerConnection(
 
     fun removeQueueItem(index: Int) {
         if (isGuestPlaybackLocked()) return
-        service?.player?.removeQueueItem(index)
+        service?.removeQueueItems(setOf(index))
+    }
+
+    fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
+        if (isGuestPlaybackLocked()) return emptyList()
+        return service?.removeQueueItems(indices).orEmpty()
+    }
+
+    fun restoreQueueItems(items: List<RemovedQueueItem>) {
+        if (isGuestPlaybackLocked()) return
+        service?.restoreQueueItems(items)
     }
 
     fun moveQueueItem(

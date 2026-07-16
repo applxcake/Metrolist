@@ -22,6 +22,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -54,6 +57,8 @@ import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
 import kotlinx.coroutines.launch
 import com.metrolist.android.viewmodels.HistoryViewModel
+import com.metrolist.android.viewmodels.HistorySortMode
+import com.metrolist.android.viewmodels.presentHistory
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -73,6 +78,8 @@ fun HistoryScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
+    var showBulkDelete by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val isTv = LocalIsTv.current
@@ -85,7 +92,17 @@ fun HistoryScreen(
         }
     }
 
-    val grouped = remember(uiState.entries) { groupHistoryByDate(uiState.entries) }
+    val displayedEntries = remember(uiState.entries, uiState.query, uiState.sortMode) {
+        presentHistory(uiState.entries, uiState.query, uiState.sortMode)
+    }
+    val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
+    val grouped = remember(displayedEntries, uiState.sortMode) {
+        if (uiState.sortMode == HistorySortMode.NEWEST || uiState.sortMode == HistorySortMode.OLDEST) {
+            groupHistoryByDate(displayedEntries)
+        } else {
+            linkedMapOf("" to displayedEntries)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -146,15 +163,72 @@ fun HistoryScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + miniPlayerInset),
                     ) {
-                        grouped.forEach { (header, sectionEntries) ->
-                            item(key = header) {
-                                Text(
-                                    header,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+                        item(key = "history_controls") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = uiState.query,
+                                    onValueChange = viewModel::setQuery,
+                                    label = { Text("Search history") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box {
+                                        TextButton(onClick = { sortMenuExpanded = true }) {
+                                            Text("Sort: ${uiState.sortMode.label}")
+                                        }
+                                        DropdownMenu(
+                                            expanded = sortMenuExpanded,
+                                            onDismissRequest = { sortMenuExpanded = false },
+                                        ) {
+                                            HistorySortMode.entries.forEach { mode ->
+                                                DropdownMenuItem(
+                                                    text = { Text(mode.label) },
+                                                    onClick = {
+                                                        viewModel.setSortMode(mode)
+                                                        sortMenuExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(
+                                        onClick = { viewModel.selectAll(displayedIds) },
+                                        enabled = displayedIds.isNotEmpty(),
+                                    ) {
+                                        Text(if (displayedIds.isNotEmpty() && displayedIds.all(uiState.selectedIds::contains)) "Deselect all" else "Select all")
+                                    }
+                                    if (uiState.selectedIds.isNotEmpty()) {
+                                        TextButton(onClick = { showBulkDelete = true }) {
+                                            Text("Delete (${uiState.selectedIds.size})", color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                }
+                                if (displayedEntries.isEmpty()) {
+                                    Text(
+                                        "No history matches your search",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(8.dp),
+                                    )
+                                }
+                            }
+                        }
+                        grouped.forEach { (header, sectionEntries) ->
+                            if (header.isNotEmpty()) {
+                                item(key = header) {
+                                    Text(
+                                        header,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+                                    )
+                                }
                             }
                             itemsIndexed(
                                 sectionEntries,
@@ -179,6 +253,8 @@ fun HistoryScreen(
                                     },
                                     onEdit = { editingEntry = entry },
                                     onDelete = { deletingEntry = entry },
+                                    selected = entry.id in uiState.selectedIds,
+                                    onToggleSelection = { viewModel.toggleSelection(entry.id) },
                                 )
                             }
                         }
@@ -213,6 +289,24 @@ fun HistoryScreen(
                 )
             }
 
+            if (showBulkDelete) {
+                BulkDeleteHistoryDialog(
+                    count = uiState.selectedIds.size,
+                    canDeleteRemote = uiState.canDeleteRemote && uiState.entries.any {
+                        it.id in uiState.selectedIds && !it.remoteFeedbackToken.isNullOrBlank()
+                    },
+                    onDismiss = { showBulkDelete = false },
+                    onDeleteLocal = {
+                        showBulkDelete = false
+                        viewModel.deleteEntries(uiState.selectedIds, deleteRemote = false)
+                    },
+                    onDeleteRemote = {
+                        showBulkDelete = false
+                        viewModel.deleteEntries(uiState.selectedIds, deleteRemote = true)
+                    },
+                )
+            }
+
             if (uiState.isDeleting) {
                 AlertDialog(
                     onDismissRequest = {},
@@ -237,6 +331,8 @@ private fun HistoryEntryRow(
     onPlay: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    selected: Boolean,
+    onToggleSelection: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -244,7 +340,9 @@ private fun HistoryEntryRow(
             .padding(vertical = 4.dp)
             .clickable(onClick = onPlay),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -278,6 +376,7 @@ private fun HistoryEntryRow(
                 )
             }
             Spacer(Modifier.width(8.dp))
+            Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
             IconButton(onClick = onEdit) {
                 Icon(MetrolistIcons.Outlined.Edit, "Edit", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -286,6 +385,32 @@ private fun HistoryEntryRow(
             }
         }
     }
+}
+
+@Composable
+private fun BulkDeleteHistoryDialog(
+    count: Int,
+    canDeleteRemote: Boolean,
+    onDismiss: () -> Unit,
+    onDeleteLocal: () -> Unit,
+    onDeleteRemote: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete $count history items?") },
+        text = { Text("This action cannot be undone.") },
+        confirmButton = {
+            TextButton(onClick = onDeleteLocal) { Text("Delete locally") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDeleteRemote, enabled = canDeleteRemote) {
+                    Text("Delete from YouTube too", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+    )
 }
 
 @Composable

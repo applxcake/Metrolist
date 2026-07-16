@@ -666,6 +666,7 @@ fun PlayerScreen(
                                 lyrics = uiState.lyrics,
                                 agents = uiState.lyricsAgents,
                                 provider = uiState.lyricsProvider,
+                                timingOffsetMs = uiState.lyricsOffsetMs,
                                 onSeek = viewModel::seekToPosition,
                                 isLoading = uiState.isLyricsLoading,
                                 textColor = textBackgroundColor,
@@ -1177,6 +1178,10 @@ fun PlayerScreen(
                     rawLyrics = uiState.rawLyrics,
                     songTitle = currentSong?.title ?: "Unknown",
                     artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown",
+                    lyricsOffsetMs = uiState.lyricsOffsetMs,
+                    providerResults = uiState.lyricsProviderResults,
+                    isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
+                    providerResultsError = uiState.lyricsProviderResultsError,
                     manualAiTranslationEnabled = uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
                     onDismiss = { showLyricsMenu = false },
                     onNavigateToLyricsSettings = onNavigateToLyricsSettings,
@@ -1208,6 +1213,23 @@ fun PlayerScreen(
                                 forceAiTranslation = uiState.manualAiTranslationEnabled,
                             )
                         }
+                    },
+                    onOpenProviderChooser = {
+                        currentSong?.let { song ->
+                            viewModel.loadLyricsProviderResults(
+                                songId = song.id,
+                                title = song.title,
+                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
+                                duration = song.duration,
+                                album = song.album,
+                            )
+                        }
+                    },
+                    onSelectProviderResult = { result ->
+                        currentSong?.let { song -> viewModel.selectLyricsProviderResult(song.id, result) }
+                    },
+                    onLyricsOffsetChange = { offsetMs ->
+                        currentSong?.let { song -> viewModel.setLyricsOffset(song.id, offsetMs) }
                     },
                     onEditLyrics = { editedText ->
                         currentSong?.let { song ->
@@ -1293,7 +1315,9 @@ private fun LandscapePlayerContent(
                     LyricsViewWithPosition(
                         viewModel = viewModel,
                         lyrics = uiState.lyrics,
+                        agents = uiState.lyricsAgents,
                         provider = uiState.lyricsProvider,
+                        timingOffsetMs = uiState.lyricsOffsetMs,
                         onSeek = viewModel::seekToPosition,
                         isLoading = uiState.isLyricsLoading,
                         textColor = textBackgroundColor,
@@ -1725,6 +1749,7 @@ private fun LyricsViewWithPosition(
     lyrics: List<com.metrolist.shared.model.LyricsEntry>,
     agents: Map<String, com.metrolist.shared.model.AgentInfo> = emptyMap(),
     provider: String?,
+    timingOffsetMs: Int,
     onSeek: (Long) -> Unit,
     isLoading: Boolean,
     textColor: Color,
@@ -1737,6 +1762,7 @@ private fun LyricsViewWithPosition(
         agents = agents,
         provider = provider,
         currentPosition = currentPosition,
+        timingOffsetMs = timingOffsetMs,
         isPlaying = uiState.isPlaying,
         onSeek = onSeek,
         isLoading = isLoading,

@@ -62,12 +62,15 @@ fun SongMenu(
     onDownload: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     onGoToArtist: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    removeLabel: String = "Remove",
 ) {
     val artistName = song.artists.joinToString(", ") { it.name }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val speedDialToggle = rememberSpeedDialToggle(song)
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -161,6 +164,21 @@ fun SongMenu(
                                 onDismiss()
                             },
                         ),
+                        speedDialToggle?.let { toggle ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.Filled.PushPin,
+                                title = { Text(if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial") },
+                                description = { Text(if (toggle.isPinned) "Remove this shortcut" else "Keep this shortcut on Home") },
+                                onClick = { toggle.toggle(); onDismiss() },
+                            )
+                        },
+                        onRemove?.let { action ->
+                            Material3CardItem(
+                                icon = MetrolistIcons.Outlined.Delete,
+                                title = { Text(removeLabel, color = MaterialTheme.colorScheme.error) },
+                                onClick = { action(); onDismiss() },
+                            )
+                        },
                     ),
                 )
             }

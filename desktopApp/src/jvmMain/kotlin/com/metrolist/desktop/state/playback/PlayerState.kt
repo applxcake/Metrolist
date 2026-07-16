@@ -24,6 +24,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
@@ -493,12 +494,13 @@ object PlayerState {
         startIndex: Int = 0,
         resetRecommendations: Boolean = true,
     ) {
-        val startSongId = songs.getOrNull(startIndex)?.id
+        val startSong = songs.getOrNull(startIndex)
         val filteredSongs = BlockedContent.filterSongs(songs)
         if (filteredSongs.isEmpty()) return
         val adjustedStartIndex =
-            startSongId
-                ?.let { id -> filteredSongs.indexOfFirst { it.id == id }.takeIf { it >= 0 } }
+            startSong
+                ?.let { filteredSongs.indexOfQueueOccurrence(it) }
+                ?.takeIf { it >= 0 }
                 ?: startIndex.coerceIn(0, filteredSongs.lastIndex)
 
         if (resetRecommendations) {
@@ -777,7 +779,7 @@ object PlayerState {
             val playableTrack: SongItem
             // Set up queue if list is provided (like Android app)
             if (!list.isNullOrEmpty()) {
-                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
+                val startIndex = list.indexOfQueueOccurrence(track).takeIf { it >= 0 } ?: 0
                 replaceQueue(list, startIndex)
                 playableTrack = queue.currentItem()
                     ?.takeIf { current -> !isSongBlocked(current) && list.any { it.id == current.id } }
@@ -815,6 +817,17 @@ object PlayerState {
                 }
             }
         }
+    }
+
+    private fun List<SongItem>.indexOfQueueOccurrence(song: SongItem): Int {
+        indexOfFirst { it === song }.takeIf { it >= 0 }?.let { return it }
+        song.playlistSetVideoId?.let { setVideoId ->
+            indexOfFirst { it.id == song.id && it.playlistSetVideoId == setVideoId }
+                .takeIf { it >= 0 }
+                ?.let { return it }
+        }
+        indexOf(song).takeIf { it >= 0 }?.let { return it }
+        return indexOfFirst { it.id == song.id }
     }
 
     /**
@@ -1076,7 +1089,7 @@ object PlayerState {
         val filteredSongs = BlockedContent.filterSongs(songs)
         if (filteredSongs.isEmpty()) return
 
-        queue.addToQueue(filteredSongs)
+        queue.addToQueue(filteredSongs, Settings.shared.preventDuplicateTracksInQueue)
         rebuildQueuedSongIds()
     }
 
@@ -1174,11 +1187,22 @@ object PlayerState {
         val filteredSongs = BlockedContent.filterSongs(songs)
         if (filteredSongs.isEmpty()) return
 
-        queue.playNext(filteredSongs)
+        queue.playNext(filteredSongs, Settings.shared.preventDuplicateTracksInQueue)
         rebuildQueuedSongIds()
     }
 
     fun playNext(song: SongItem) = playNext(listOf(song))
+
+    fun removeQueueItems(indices: Set<Int>): QueueRemoval? {
+        if (isListenTogetherGuest()) return null
+        return queue.removeAt(indices).also { rebuildQueuedSongIds() }
+    }
+
+    fun restoreQueueItems(removal: QueueRemoval) {
+        if (isListenTogetherGuest()) return
+        queue.restore(removal)
+        rebuildQueuedSongIds()
+    }
 
     fun toggleLike(song: SongItem) {
         scope.launch {

@@ -25,6 +25,7 @@ val AndroidMiniPlayerAnchorToNavBarKey = booleanPreferencesKey("androidMiniPlaye
 val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
 val UseColorfulIconsKey = booleanPreferencesKey("useColorfulIcons")
+val SpeedDialSurprisePinnedKey = booleanPreferencesKey("speedDialSurprisePinned")
 val RecentPlayedSearchSongsJsonKey = stringPreferencesKey("recentPlayedSearchSongsJson")
 val PromptContinuePlaybackKey = booleanPreferencesKey("promptContinuePlayback")
 val PendingContinuePlaybackKey = booleanPreferencesKey("pendingContinuePlayback")

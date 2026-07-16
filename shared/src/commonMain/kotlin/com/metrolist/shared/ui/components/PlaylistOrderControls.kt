@@ -1,0 +1,136 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package com.metrolist.shared.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.PlaylistSongSort
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.ui.icons.MetrolistIcons
+
+@Composable
+fun PlaylistOrderControls(
+    sort: PlaylistSongSort,
+    sortDirection: SortDirection,
+    reorderMode: Boolean,
+    canReorder: Boolean,
+    onSortChange: (PlaylistSongSort) -> Unit,
+    onSortDirectionChange: (SortDirection) -> Unit,
+    onReorderModeChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = SplitButtonDefaults.MediumContainerHeight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box {
+            SplitButtonLayout(
+                leadingButton = {
+                    SplitButtonDefaults.TonalLeadingButton(
+                        onClick = { onSortChange(sort.next()) },
+                        enabled = !reorderMode,
+                    ) {
+                        Text(sort.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                trailingButton = {
+                    SplitButtonDefaults.TonalTrailingButton(
+                        checked = sortMenuExpanded,
+                        onCheckedChange = { sortMenuExpanded = it },
+                        enabled = !reorderMode,
+                    ) {
+                        val rotation by animateFloatAsState(
+                            targetValue = if (sortMenuExpanded) 180f else 0f,
+                            label = "Playlist sort menu icon rotation",
+                        )
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Sort options",
+                            modifier = Modifier
+                                .size(SplitButtonDefaults.TrailingIconSize)
+                                .graphicsLayer { rotationZ = rotation },
+                        )
+                    }
+                },
+            )
+            DropdownMenu(
+                expanded = sortMenuExpanded,
+                onDismissRequest = { sortMenuExpanded = false },
+            ) {
+                PlaylistSongSort.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = {
+                            onSortChange(option)
+                            sortMenuExpanded = false
+                        },
+                    )
+                }
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (sortDirection == SortDirection.ASCENDING) "Direction: Ascending" else "Direction: Descending",
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    },
+                    enabled = !reorderMode,
+                    onClick = {
+                        onSortDirectionChange(
+                            if (sortDirection == SortDirection.ASCENDING) SortDirection.DESCENDING else SortDirection.ASCENDING,
+                        )
+                        sortMenuExpanded = false
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (canReorder) {
+            FilledTonalButton(
+                onClick = { onReorderModeChange(!reorderMode) },
+                shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = if (reorderMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = if (reorderMode) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            ) {
+                Text("Reorder", maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+private fun PlaylistSongSort.next(): PlaylistSongSort {
+    val values = PlaylistSongSort.entries
+    return values[(values.indexOf(this) + 1) % values.size]
+}

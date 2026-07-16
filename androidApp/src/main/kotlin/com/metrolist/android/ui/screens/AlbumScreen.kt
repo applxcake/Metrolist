@@ -9,6 +9,7 @@ import android.widget.Toast
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -68,6 +71,7 @@ import com.metrolist.android.ui.AlbumSeed
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.model.AlbumItem
@@ -137,6 +141,7 @@ fun AlbumScreen(
     }
 
     var showMenu by remember { mutableStateOf(false) }
+    var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
     androidx.compose.runtime.LaunchedEffect(albumPage) {
         val page = albumPage ?: return@LaunchedEffect
@@ -302,7 +307,8 @@ fun AlbumScreen(
                                     },
                                     onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
                                     onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
-                                    onArtistClick = onArtistClick
+                                    onArtistClick = onArtistClick,
+                                    onShowMenu = { selectedMenuSong = song },
                                 )
                             }
                         }
@@ -374,6 +380,20 @@ fun AlbumScreen(
                 onGoToArtist = album.artists.firstOrNull()?.id?.let { artistId -> { onArtistClick(artistId) } },
             )
         }
+    }
+
+    selectedMenuSong?.let { song ->
+        SongMenu(
+            song = song,
+            isLiked = SongLikeState.isLiked(song.id),
+            onDismiss = { selectedMenuSong = null },
+            onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+            onAddToQueue = { playerConnection?.addToQueue(song) },
+            onLike = { SongLikeState.toggleLike(song) },
+            onDownload = { downloadSongs(listOf(song)) },
+            onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
+            onGoToArtist = song.artists.firstOrNull()?.id?.let { artistId -> { onArtistClick(artistId) } },
+        )
     }
 
 }
@@ -526,6 +546,7 @@ private fun TrackListItem(
     onSwipeAddToQueue: () -> Unit,
     onSwipePlayNext: () -> Unit,
     onArtistClick: (String) -> Unit,
+    onShowMenu: () -> Unit,
 ) {
     SwipeGestureHandler(
         onSwipeLeft = onSwipeAddToQueue,
@@ -533,7 +554,6 @@ private fun TrackListItem(
         enabled = Settings.shared.swipeToSong,
     ) {
         Surface(
-            onClick = onClick,
             color = if (isCurrentSong) 
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
             else 
@@ -543,6 +563,7 @@ private fun TrackListItem(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 4.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onShowMenu)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -607,23 +628,33 @@ private fun TrackListItem(
                     }
                     
                     Row(modifier = Modifier.weight(1f, fill = false)) {
-                        song.artists.forEachIndexed { i, artist ->
-                            Text(
-                                text = artist.name + (if (i < song.artists.size - 1) ", " else ""),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } }
-                            )
+                        Row(modifier = Modifier.weight(1f, fill = false).clipToBounds()) {
+                            song.artists.forEachIndexed { i, artist ->
+                                Text(
+                                    text = artist.name + (if (i < song.artists.size - 1) ", " else ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } },
+                                )
+                            }
                         }
                         song.duration?.let {
                             Text(
                                 text = " · " + formatDuration(it),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
                 }
+            }
+            IconButton(onClick = onShowMenu) {
+                Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More actions")
             }
             }
         }

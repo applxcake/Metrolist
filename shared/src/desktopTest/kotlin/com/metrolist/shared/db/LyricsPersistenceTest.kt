@@ -1,0 +1,138 @@
+package com.metrolist.shared.db
+
+import com.metrolist.shared.api.lyrics.LyricsFetcher
+import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.db.entities.LyricsEntity
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.LyricsTimingKind
+import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.repository.LyricsRepository
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import java.nio.file.Files
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+class LyricsPersistenceTest {
+    @Test
+    fun offsetSurvivesLyricsProviderReplacement() = runBlocking {
+        val path = Files.createTempFile("metrolist-lyrics", ".db")
+        Files.deleteIfExists(path)
+        val database = getDesktopDatabaseBuilder(path.toFile()).build()
+        val client = HttpClient(MockEngine { error("Translation client must not be called") })
+        try {
+            database.dao().upsert(LyricsEntity("video", "first", "First"))
+            assertEquals(1, database.dao().updateLyricsOffset("video", 750))
+            val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+            repository.selectProviderResult(
+                "video",
+                LyricsProviderResult(
+                    provider = LyricsProvider.YOUTUBE,
+                    providerName = "YouTube Music",
+                    lyrics = "second",
+                    timingKind = LyricsTimingKind.UNSYNCED,
+                ),
+            )
+
+            val stored = database.dao().lyrics("video").first()!!
+            assertEquals("second", stored.lyrics)
+            assertEquals("YouTube Music", stored.provider)
+            assertEquals(750, stored.offsetMs)
+
+            repository.saveCustomLyrics("video", "custom")
+            assertEquals(750, database.dao().lyrics("video").first()!!.offsetMs)
+        } finally {
+            client.close()
+            database.close()
+            Files.deleteIfExists(path)
+        }
+    }
+
+    @Test
+    fun migrationCopiesLegacySongOffset() {
+        val path = Files.createTempFile("metrolist-lyrics-migration", ".db")
+        try {
+            val connection = JdbcSQLiteDriver().open(path.toString())
+            connection.prepare("CREATE TABLE song (id TEXT NOT NULL PRIMARY KEY, lyricsOffset INTEGER NOT NULL DEFAULT 0)").use {
+                assertFalse(it.step())
+            }
+            connection.prepare("CREATE TABLE lyrics (id TEXT NOT NULL PRIMARY KEY, lyrics TEXT NOT NULL)").use {
+                assertFalse(it.step())
+            }
+            connection.prepare("CREATE TABLE speed_dial (id TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL)").use {
+                assertFalse(it.step())
+            }
+            connection.prepare("INSERT INTO song(id, lyricsOffset) VALUES ('video', 425)").use { assertFalse(it.step()) }
+            connection.prepare("INSERT INTO lyrics(id, lyrics) VALUES ('video', 'lyrics')").use { assertFalse(it.step()) }
+            connection.prepare("INSERT INTO speed_dial(id, type) VALUES ('MPSPpodcast', 'PLAYLIST')").use { assertFalse(it.step()) }
+
+            MIGRATION_44_45.migrate(connection)
+
+            connection.prepare("SELECT offsetMs FROM lyrics WHERE id = 'video'").use {
+                assertEquals(true, it.step())
+                assertEquals(425L, it.getLong(0))
+            }
+            connection.prepare("SELECT type FROM speed_dial WHERE id = 'MPSPpodcast'").use {
+                assertEquals(true, it.step())
+                assertEquals("PODCAST", it.getText(0))
+            }
+            connection.close()
+        } finally {
+            Files.deleteIfExists(path)
+        }
+    }
+
+
+    @Test
+    fun firstLyricsFetchPreservesLegacyOffsetWithoutCachedLyrics() = runBlocking {
+        val path = Files.createTempFile("metrolist-lyrics-legacy-offset", ".db")
+        Files.deleteIfExists(path)
+        val database = getDesktopDatabaseBuilder(path.toFile()).build()
+        val client = HttpClient(MockEngine { error("Translation client must not be called") })
+        try {
+            database.dao().upsert(SongEntity(id = "video", title = "Song", lyricsOffset = 625))
+            val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
+
+            repository.getLyrics(
+                videoId = "video",
+                title = "Song",
+                artist = "Artist",
+                duration = null,
+                preferredProviders = listOf(LyricsProvider.YOUTUBE),
+            )
+
+            assertEquals(625, database.dao().lyrics("video").first()!!.offsetMs)
+        } finally {
+            client.close()
+            database.close()
+            Files.deleteIfExists(path)
+        }
+    }
+}
+
+private object NoOpLyricsFetcher : LyricsFetcher {
+    override suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        videoId: String?,
+        provider: LyricsProvider,
+    ): LyricsWithProvider? = null
+}
+
+private object StaticLyricsFetcher : LyricsFetcher {
+    override suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        videoId: String?,
+        provider: LyricsProvider,
+    ): LyricsWithProvider = LyricsWithProvider("[00:00.00]Lyrics", "YouTube Music")
+}

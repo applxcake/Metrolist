@@ -35,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -170,6 +171,13 @@ internal fun QueueSideSheet(
     val drawerWidth = 380.dp
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
+    var pendingRemoval by remember { mutableStateOf<com.metrolist.shared.playback.QueueRemoval?>(null) }
+
+    LaunchedEffect(pendingRemoval) {
+        val removal = pendingRemoval ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(5_000)
+        if (pendingRemoval == removal) pendingRemoval = null
+    }
 
     val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
@@ -215,6 +223,20 @@ internal fun QueueSideSheet(
 
                     Spacer(Modifier.height(8.dp))
 
+                    pendingRemoval?.let { removal ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Removed ${removal.items.size} from queue")
+                            TextButton(onClick = {
+                                PlayerState.restoreQueueItems(removal)
+                                pendingRemoval = null
+                            }) { Text("Undo") }
+                        }
+                    }
+
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -253,6 +275,9 @@ internal fun QueueSideSheet(
                                     onClick = {
                                         PlayerState.playTrack(song, queueItems)
                                         onDismiss()
+                                    },
+                                    onRemove = {
+                                        pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
                                     },
                                 )
                             }

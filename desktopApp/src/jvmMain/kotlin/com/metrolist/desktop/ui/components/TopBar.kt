@@ -250,7 +250,7 @@ fun WindowScope.CustomTitleBar(
                                     if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
                                         PlayerState.isExpanded = false
                                         SearchState.addSearchQuery(searchText)
-                                        SearchState.search(searchText)
+                                        if (SearchState.search(searchText)) onSearchChange("")
                                         focusManager.clearFocus()
                                         false
                                     } else {
@@ -264,7 +264,7 @@ fun WindowScope.CustomTitleBar(
                             KeyboardActions(onSearch = {
                                 PlayerState.isExpanded = false
                                 SearchState.addSearchQuery(searchText)
-                                SearchState.search(searchText)
+                                if (SearchState.search(searchText)) onSearchChange("")
                                 focusManager.clearFocus()
                             }),
                             decorationBox = { innerTextField ->
@@ -329,7 +329,7 @@ fun WindowScope.CustomTitleBar(
                                                 PlayerState.isExpanded = false
                                                 onSearchChange(query)
                                                 SearchState.addSearchQuery(query)
-                                                SearchState.search(query)
+                                                if (SearchState.search(query)) onSearchChange("")
                                                 isSearchFocused = false
                                             }
                                             .padding(horizontal = 8.dp, vertical = 4.dp),
