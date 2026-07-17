@@ -694,7 +694,7 @@ fun LyricsView(
                                         val visible = isAutoScrollEnabled && lyricsPosition >= listItem.gapStartMs && lyricsPosition <= listItem.gapEndMs - 650L
                                         IntervalIndicator(
                                             gapStartMs = listItem.gapStartMs,
-                                            gapEndMs = listItem.gapEndMs - 650L,
+                                            gapEndMs = listItem.gapEndMs,
                                             currentPositionMs = if (isAutoScrollEnabled) lyricsPosition else listItem.gapStartMs,
                                             visible = visible,
                                             color = textColor,
