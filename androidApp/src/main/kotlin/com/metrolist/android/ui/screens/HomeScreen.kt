@@ -6,6 +6,8 @@
 package com.metrolist.android.ui.screens
 
 import android.content.res.Configuration
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -50,6 +52,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
@@ -72,25 +75,45 @@ import com.metrolist.android.ui.components.SquareImageCarousel
 import com.metrolist.android.ui.components.TiledTrackGrid
 import com.metrolist.android.ui.components.TrackItemCarousel
 import com.metrolist.android.ui.components.handleItemClick
+import com.metrolist.android.ui.menu.AlbumMenu
+import com.metrolist.android.ui.menu.ArtistMenu
+import com.metrolist.android.ui.menu.CollectionExportDialog
+import com.metrolist.android.ui.menu.PlaylistChooser
+import com.metrolist.android.ui.menu.PlaylistMenu
+import com.metrolist.android.ui.menu.PodcastMenu
+import com.metrolist.android.ui.menu.SongDetailsSheet
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.menu.editSongMetadata
+import com.metrolist.android.ui.menu.loadMediaItemSongs
+import com.metrolist.android.ui.menu.refetchSongMetadata
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.android.viewmodels.AddSongToPlaylistResult
+import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -108,16 +131,21 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
     libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
+    val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
-    var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
-    var selectedSpeedDialItem by remember { mutableStateOf<YTItem?>(null) }
+    var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
+    var detailsSong by remember { mutableStateOf<SongItem?>(null) }
+    var exportItem by remember { mutableStateOf<YTItem?>(null) }
+    var albumToAdd by remember { mutableStateOf<AlbumItem?>(null) }
     var showSpeedDialSurpriseMenu by remember { mutableStateOf(false) }
+    val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
     val authManager = remember { AuthManager() }
     val isLoggedIn = authManager.isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
@@ -225,18 +253,8 @@ fun HomeScreen(
                         isLoggedIn = isLoggedIn,
                         isLandscape = isLandscape,
                         tiledSectionFocusRequester = tiledSectionFocusRequester,
-                        onShowMenu = { selectedMenuSong = it },
-                        onShowSpeedDialMenu = { item ->
-                            if (
-                                item is SongItem ||
-                                item is AlbumItem ||
-                                item is ArtistItem ||
-                                item is PlaylistItem ||
-                                item is PodcastItem
-                            ) {
-                                selectedSpeedDialItem = item
-                            }
-                        },
+                        onShowMenu = { selectedMenuItem = it },
+                        onShowSpeedDialMenu = { selectedMenuItem = it },
                         onShowSpeedDialSurpriseMenu = { showSpeedDialSurpriseMenu = true },
                     )
                 }
@@ -277,46 +295,147 @@ fun HomeScreen(
         homeContent()
     }
 
-    // Song context menu
-    val contextForShare = androidx.compose.ui.platform.LocalContext.current
-    selectedMenuSong?.let { song ->
-        SongMenu(
-            song = song,
-            isLiked = false,
-            onDismiss = { selectedMenuSong = null },
-            onPlayNext = {
-                playerConnection?.addToQueue(song, playNext = true)
-                selectedMenuSong = null
-            },
-            onAddToQueue = {
-                playerConnection?.addToQueue(song)
-                selectedMenuSong = null
-            },
-            onShare = {
-                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                }
-                val chooser = android.content.Intent.createChooser(shareIntent, "Share Song")
-                chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                contextForShare.startActivitySafely(chooser)
-                selectedMenuSong = null
-            },
-            onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },
-            onGoToArtist = { song.artists.firstOrNull()?.id?.let { onNavigateToArtist(it) }; selectedMenuSong = null },
+    fun share(url: String, chooserTitle: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, url)
+        }
+        context.startActivitySafely(Intent.createChooser(intent, chooserTitle).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+
+    fun withCollectionSongs(item: YTItem, action: (List<SongItem>) -> Unit) {
+        scope.launch {
+            val songs = runCatching { loadMediaItemSongs(item) }.getOrElse {
+                Toast.makeText(context, "Couldn't load ${item.title}", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            if (songs.isEmpty()) {
+                Toast.makeText(context, "No playable items found", Toast.LENGTH_SHORT).show()
+            } else {
+                action(songs)
+            }
+        }
+    }
+
+    fun queueCollection(item: YTItem, playNext: Boolean) {
+        withCollectionSongs(item) { songs ->
+            val ordered = if (playNext) songs.asReversed() else songs
+            ordered.forEach { playerConnection?.addToQueue(it, playNext) }
+        }
+    }
+
+    selectedMenuItem?.let { item ->
+        when (item) {
+            is SongItem, is EpisodeItem -> {
+                val song = if (item is SongItem) item else (item as EpisodeItem).toSongItem()
+                SongMenu(
+                    song = song,
+                    isLiked = SongLikeState.isLiked(song.id),
+                    onDismiss = { selectedMenuItem = null },
+                    onPlay = { playSong(song, playerConnection, scope) },
+                    onStartRadio = { playerConnection?.startRadio(song) },
+                    onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+                    onAddToQueue = { playerConnection?.addToQueue(song) },
+                    onLike = { SongLikeState.toggleLike(song) },
+                    onShare = { share("https://music.youtube.com/watch?v=${song.id}", "Share song") },
+                    onGoToAlbum = if (item is EpisodeItem) {
+                        item.podcastId?.let { podcastId -> { onNavigateToPodcast(podcastId) } }
+                    } else {
+                        song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } }
+                    },
+                    onGoToArtist = song.artists.firstOrNull()?.id?.let { artistId -> { onNavigateToArtist(artistId) } },
+                    onShowInfo = { detailsSong = song },
+                    onRefetch = {
+                        scope.launch {
+                            val refreshed = refetchSongMetadata(database, song)
+                            Toast.makeText(context, if (refreshed) "Metadata refreshed" else "No newer metadata found", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onEdit = { title, artist ->
+                        scope.launch {
+                            editSongMetadata(database, song, title, artist)
+                            Toast.makeText(context, "Song updated", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
+
+            is PlaylistItem -> PlaylistMenu(
+                playlist = item,
+                onDismiss = { selectedMenuItem = null },
+                onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = { share("https://music.youtube.com/playlist?list=${item.id}", "Share playlist") },
+                onPlayNext = { queueCollection(item, playNext = true) },
+                onAddToQueue = { queueCollection(item, playNext = false) },
+                onExport = { exportItem = item },
+            )
+
+            is AlbumItem -> AlbumMenu(
+                album = item,
+                onDismiss = { selectedMenuItem = null },
+                onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share album") },
+                onPlayNext = { queueCollection(item, playNext = true) },
+                onAddToQueue = { queueCollection(item, playNext = false) },
+                onAddToPlaylist = { albumToAdd = item },
+                onGoToArtist = item.artists.firstOrNull()?.id?.let { artistId -> { onNavigateToArtist(artistId) } },
+                onExport = { exportItem = item },
+            )
+
+            is ArtistItem -> ArtistMenu(
+                artist = item,
+                onDismiss = { selectedMenuItem = null },
+                onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = { share("https://music.youtube.com/channel/${item.id}", "Share artist") },
+            )
+
+            is PodcastItem -> PodcastMenu(
+                podcast = item,
+                onDismiss = { selectedMenuItem = null },
+                onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share podcast") },
+                onPlayNext = { queueCollection(item, playNext = true) },
+                onAddToQueue = { queueCollection(item, playNext = false) },
+            )
+
+            else -> selectedMenuItem = null
+        }
+    }
+
+    detailsSong?.let { song ->
+        SongDetailsSheet(song = song, onDismiss = { detailsSong = null })
+    }
+
+    exportItem?.let { item ->
+        CollectionExportDialog(
+            title = item.title,
+            onDismiss = { exportItem = null },
+            loadSongs = { loadMediaItemSongs(item) },
         )
     }
 
-    selectedSpeedDialItem?.let { item ->
-        HomeSpeedDialItemMenu(
-            item = item,
-            pinnedIds = uiState.speedDialPinnedIds,
-            onDismiss = { selectedSpeedDialItem = null },
-            onPin = { viewModel.pinSpeedDialItem(item) },
-            onUnpin = { viewModel.unpinSpeedDialItem(item.id) },
-            onMoveEarlier = { viewModel.moveSpeedDialItemEarlier(item.id) },
-            onMoveLater = { viewModel.moveSpeedDialItemLater(item.id) },
-        )
+    albumToAdd?.let { album ->
+        AdaptiveModalBottomSheet(onDismissRequest = { albumToAdd = null }) {
+            PlaylistChooser(
+                playlists = editablePlaylists,
+                onBack = { albumToAdd = null },
+                onChoosePlaylist = { playlist ->
+                    scope.launch {
+                        val songs = runCatching { loadMediaItemSongs(album) }.getOrDefault(emptyList())
+                        val added = withContext(Dispatchers.IO) {
+                            songs.count { song -> addSongToPlaylist(database, playlist, song) == AddSongToPlaylistResult.Added }
+                        }
+                        Toast.makeText(context, "Added $added songs to ${playlist.title}", Toast.LENGTH_SHORT).show()
+                        albumToAdd = null
+                    }
+                },
+            )
+        }
     }
 
     if (showSpeedDialSurpriseMenu) {
@@ -344,7 +463,7 @@ private fun LazyListScope.renderHomeContent(
     isLoggedIn: Boolean,
     isLandscape: Boolean,
     tiledSectionFocusRequester: FocusRequester,
-    onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowMenu: ((YTItem) -> Unit)? = null,
     onShowSpeedDialMenu: (YTItem) -> Unit,
     onShowSpeedDialSurpriseMenu: () -> Unit,
 ) {
@@ -362,7 +481,7 @@ private fun LazyListScope.renderHomeContent(
         }
     }
 
-    val keepListeningItems = uiState.keepListening.take(6)
+    val keepListeningItems = uiState.keepListening.take(6).takeIf { it.size == 6 }.orEmpty()
     val tiledSectionIndex = if (isLandscape) uiState.sections.indexOfFirst { it.items.isNotEmpty() }.takeIf { it >= 0 } else null
     val tiledSection = tiledSectionIndex?.let { uiState.sections[it] }
 
@@ -497,6 +616,7 @@ private fun LazyListScope.renderHomeContent(
                     onPlaySong = { song ->
                         playSong(song, playerConnection, scope)
                     },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -535,6 +655,7 @@ private fun LazyListScope.renderHomeContent(
                             )
                         },
                     onItemClick = { item -> onNavigateToPlaylist(item.id) },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -556,6 +677,7 @@ private fun LazyListScope.renderHomeContent(
                             onNavigateToPlaylist(playlistId)
                         } ?: onNavigateToAlbum(uiState.newReleases.first().id)
                     },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -583,6 +705,7 @@ private fun LazyListScope.renderHomeContent(
                     onPlaySong = { song ->
                         playSong(song, playerConnection, scope)
                     },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -599,6 +722,7 @@ private fun LazyListScope.renderHomeContent(
                 SquareImageCarousel(
                     items = uiState.podcasts,
                     onItemClick = { item -> onNavigateToPodcast(item.id) },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -615,6 +739,7 @@ private fun LazyListScope.renderHomeContent(
                 SquareImageCarousel(
                     items = uiState.recapPlaylists,
                     onItemClick = { item -> onNavigateToPlaylist(item.id) },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -640,6 +765,7 @@ private fun LazyListScope.renderHomeContent(
                     artist = artist,
                     onNavigateToArtist = onNavigateToArtist,
                     onClick = { onNavigateToHomeSection("similar:$index", "Similar to ${artist.title}") },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -755,65 +881,6 @@ private fun LazyListScope.renderHomeContent(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun HomeSpeedDialItemMenu(
-    item: YTItem,
-    pinnedIds: List<String>,
-    onDismiss: () -> Unit,
-    onPin: () -> Unit,
-    onUnpin: () -> Unit,
-    onMoveEarlier: () -> Unit,
-    onMoveLater: () -> Unit,
-) {
-    val pinnedIndex = pinnedIds.indexOf(item.id)
-    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(
-                text = item.title,
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-            if (pinnedIndex == -1) {
-                ListItem(
-                    headlineContent = { Text("Pin to Speed Dial") },
-                    leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
-                    modifier = Modifier.clickable {
-                        onPin()
-                        onDismiss()
-                    },
-                )
-            } else {
-                ListItem(
-                    headlineContent = { Text("Unpin from Speed Dial") },
-                    leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
-                    modifier = Modifier.clickable {
-                        onUnpin()
-                        onDismiss()
-                    },
-                )
-                ListItem(
-                    headlineContent = { Text("Move earlier") },
-                    leadingContent = { Icon(MetrolistIcons.Default.ChevronLeft, contentDescription = null) },
-                    modifier = Modifier.clickable(enabled = pinnedIndex > 0) {
-                        onMoveEarlier()
-                        onDismiss()
-                    },
-                )
-                ListItem(
-                    headlineContent = { Text("Move later") },
-                    leadingContent = { Icon(MetrolistIcons.Default.ChevronRight, contentDescription = null) },
-                    modifier = Modifier.clickable(enabled = pinnedIndex < pinnedIds.lastIndex) {
-                        onMoveLater()
-                        onDismiss()
-                    },
-                )
-            }
-            Box(Modifier.padding(bottom = 16.dp))
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
 private fun HomeSpeedDialSurpriseMenu(
     isPinned: Boolean,
     onDismiss: () -> Unit,
@@ -858,7 +925,7 @@ private fun HomeTrackSection(
     items: List<YTItem>,
     onTitleClick: () -> Unit,
     onItemClick: (YTItem) -> Unit,
-    onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowMenu: ((YTItem) -> Unit)? = null,
     firstItemFocusRequester: FocusRequester? = null,
     useGrid: Boolean = false,
 ) {

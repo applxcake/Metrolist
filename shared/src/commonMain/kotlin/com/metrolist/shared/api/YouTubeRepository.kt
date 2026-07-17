@@ -7,6 +7,7 @@ import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.response.AccountMenuResponse
 import com.metrolist.shared.api.innertube.models.response.BrowseResponse
 import com.metrolist.shared.api.innertube.models.response.CreatePlaylistResponse
+import com.metrolist.shared.api.innertube.models.response.GetQueueResponse
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.invalidateYouTubeSession
@@ -1324,6 +1325,14 @@ class YouTubeRepository(
             ArtistPageResult(emptyMap())
         }
 
+    suspend fun getArtistSongs(channelId: String): List<SongItem> =
+        getArtist(channelId)
+            .sections
+            .values
+            .flatten()
+            .filterIsInstance<SongItem>()
+            .distinctBy { it.id }
+
     suspend fun getPlaylist(playlistId: String): Map<String, List<YTItem>> {
         val id = playlistId.toPlaylistBrowseId()
         return try {
@@ -1726,13 +1735,16 @@ class YouTubeRepository(
                     ?.firstNotNullOfOrNull { section ->
                         section.jsonObject["musicResponsiveHeaderRenderer"]?.jsonObject
                     }
-            val headerObj =
-                header?.musicDetailHeaderRenderer
-                    ?: header?.musicResponsiveHeaderRenderer
-                    ?: header?.musicVisualHeaderRenderer
-                    ?: header?.musicImmersiveHeaderRenderer
-                    ?: header?.musicHeaderRenderer
-                    ?: responsiveHeader
+            val headerCandidates =
+                listOfNotNull(
+                    responsiveHeader,
+                    header?.musicResponsiveHeaderRenderer,
+                    header?.musicDetailHeaderRenderer,
+                    header?.musicVisualHeaderRenderer,
+                    header?.musicImmersiveHeaderRenderer,
+                    header?.musicHeaderRenderer,
+                )
+            val headerObj = headerCandidates.firstOrNull()
 
             val title =
                 headerObj?.get("title")?.jsonObject.runText()
@@ -1740,14 +1752,7 @@ class YouTubeRepository(
                     ?: parsed.sections.values.flatten().filterIsInstance<PodcastItem>().firstOrNull()?.title
                     ?: "Podcast"
             val thumbnail =
-                listOfNotNull(
-                    responsiveHeader,
-                    header?.musicDetailHeaderRenderer,
-                    header?.musicResponsiveHeaderRenderer,
-                    header?.musicVisualHeaderRenderer,
-                    header?.musicImmersiveHeaderRenderer,
-                    header?.musicHeaderRenderer,
-                ).firstNotNullOfOrNull { candidate ->
+                headerCandidates.firstNotNullOfOrNull { candidate ->
                     listOf("thumbnail", "straplineThumbnail").firstNotNullOfOrNull { field ->
                         candidate[field]
                             ?.jsonObject
@@ -1766,10 +1771,28 @@ class YouTubeRepository(
                     }
                 }
                     ?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
-            val subtitleRuns =
-                headerObj?.get("subtitle")?.jsonObject?.get("runs")?.jsonArray
-                    ?: headerObj?.get("straplineTextOne")?.jsonObject?.get("runs")?.jsonArray
-            val author = subtitleRuns?.firstOrNull()?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+            val authorRun =
+                headerCandidates.firstNotNullOfOrNull { candidate ->
+                    candidate["straplineTextOne"]
+                        ?.jsonObject
+                        ?.get("runs")
+                        ?.jsonArray
+                        ?.firstOrNull()
+                        ?.jsonObject
+                }
+            val podcastAuthor =
+                authorRun
+                    ?.get("text")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { name ->
+                        ArtistTiny(
+                            authorRun["navigationEndpoint"]?.jsonObject.browseId(),
+                            name,
+                        )
+                    }
+            val author = podcastAuthor?.name
             val description =
                 headerObj?.get("description")?.jsonObject.runText()
                     ?: headerObj
@@ -1802,8 +1825,8 @@ class YouTubeRepository(
             val savedEpisodesById = getSavedEpisodes(limit = null).associateBy { it.id }
             val episodes = parsed.sections.values.flatten().mapNotNull { item ->
                 when (item) {
-                    is EpisodeItem -> item.copy(podcastId = podcastId)
-                    is SongItem -> item.toEpisodeItem(author = author, podcastId = podcastId)
+                    is EpisodeItem -> item.copy(author = item.author ?: podcastAuthor, podcastId = podcastId)
+                    is SongItem -> item.toEpisodeItem(author = podcastAuthor, podcastId = podcastId)
                     else -> null
                 }
             }.distinctBy { it.id }.map { episode ->
@@ -1935,14 +1958,14 @@ class YouTubeRepository(
         }
 
     private fun SongItem.toEpisodeItem(
-        author: String? = null,
+        author: ArtistTiny? = null,
         podcastId: String? = null,
     ): EpisodeItem =
         EpisodeItem(
             id = id,
             title = title,
             thumbnail = thumbnail,
-            author = artists.firstOrNull() ?: author?.let { ArtistTiny(null, it) },
+            author = artists.firstOrNull() ?: author,
             duration = duration,
             podcastId = podcastId,
             playlistSetVideoId = playlistSetVideoId,
@@ -3209,6 +3232,22 @@ class YouTubeRepository(
             emptyList()
         }
 
+    suspend fun getSongMetadata(videoId: String): SongItem? =
+        try {
+            innerTube
+                .getQueue(
+                    YouTubeClient.WEB_REMIX,
+                    videoIds = listOf(videoId),
+                    playlistId = null,
+                ).body<GetQueueResponse>()
+                .queueDatas
+                ?.asSequence()
+                ?.mapNotNull { it.content?.let(::parsePlaylistPanelItem) }
+                ?.firstOrNull { it.id == videoId }
+        } catch (_: Exception) {
+            null
+        }
+
     /** Fetches album metadata for a single videoId via the /next endpoint.
      *  Songs from homepage carousels and artist pages often have album = null;
      *  this call fills it in without requiring a full album page browse. */
@@ -3329,103 +3368,103 @@ class YouTubeRepository(
                 ?.get("contents")
                 ?.jsonArray
 
-        queueContents?.forEach { item ->
-            val renderer = item.jsonObject["playlistPanelVideoRenderer"]?.jsonObject ?: return@forEach
-            val videoId = renderer["videoId"]?.jsonPrimitive?.contentOrNull ?: return@forEach
-            val title =
-                renderer["title"]
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull ?: return@forEach
-            val thumbnail =
-                renderer["thumbnail"]
-                    ?.jsonObject
-                    ?.get("thumbnails")
-                    ?.jsonArray
-                    ?.lastOrNull()
-                    ?.jsonObject
-                    ?.get("url")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            val longBylineRuns =
-                renderer["longBylineText"]
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-            val artists = mutableListOf<ArtistTiny>()
-            var album: AlbumTiny? = null
-            if (longBylineRuns != null) {
-                for (run in longBylineRuns) {
-                    val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: continue
-                    val browseId = run.jsonObject["navigationEndpoint"]
-                        ?.jsonObject
-                        ?.get("browseEndpoint")
-                        ?.jsonObject
-                        ?.get("browseId")
-                        ?.jsonPrimitive
-                        ?.contentOrNull ?: continue
-                    if (browseId.startsWith("UC")) {
-                        artists.add(ArtistTiny(browseId, text))
-                    } else if (browseId.startsWith("MPREb") || browseId.contains("release_detail")) {
-                        album = AlbumTiny(browseId, text)
-                    }
-                }
-            }
-            if (artists.isEmpty()) {
-                renderer["shortBylineText"]
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.mapNotNull { run ->
-                        val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                        val artistId =
-                            run.jsonObject["navigationEndpoint"]
-                                ?.jsonObject
-                                ?.get("browseEndpoint")
-                                ?.jsonObject
-                                ?.get("browseId")
-                                ?.jsonPrimitive
-                                ?.contentOrNull
-                        ArtistTiny(artistId, text)
-                    }?.let { artists.addAll(it) }
-            }
-            val durationText =
-                renderer["lengthText"]
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            val durationSec =
-                durationText?.split(":")?.mapNotNull { it.trim().toLongOrNull() }?.let { parts ->
-                    when (parts.size) {
-                        2 -> parts[0] * 60 + parts[1]
-                        3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
-                        else -> null
-                    }
-                }
-            items.add(
-                SongItem(
-                    id = videoId,
-                    title = title,
-                    thumbnail = thumbnail,
-                    artists = artists,
-                    album = album,
-                    duration = durationSec,
-                    isExplicit = renderer.hasExplicitBadge(),
-                    musicVideoType = renderer.musicVideoType(),
-                ),
-            )
-        }
+        queueContents?.mapNotNullTo(items) { parsePlaylistPanelItem(it.jsonObject) }
         return items
+    }
+
+    private fun parsePlaylistPanelItem(item: JsonObject): SongItem? {
+        val renderer = item["playlistPanelVideoRenderer"]?.jsonObject ?: return null
+        val videoId = renderer["videoId"]?.jsonPrimitive?.contentOrNull ?: return null
+        val title =
+            renderer["title"]
+                ?.jsonObject
+                ?.get("runs")
+                ?.jsonArray
+                ?.getOrNull(0)
+                ?.jsonObject
+                ?.get("text")
+                ?.jsonPrimitive
+                ?.contentOrNull ?: return null
+        val thumbnail =
+            renderer["thumbnail"]
+                ?.jsonObject
+                ?.get("thumbnails")
+                ?.jsonArray
+                ?.lastOrNull()
+                ?.jsonObject
+                ?.get("url")
+                ?.jsonPrimitive
+                ?.contentOrNull
+        val longBylineRuns =
+            renderer["longBylineText"]
+                ?.jsonObject
+                ?.get("runs")
+                ?.jsonArray
+        val artists = mutableListOf<ArtistTiny>()
+        var album: AlbumTiny? = null
+        if (longBylineRuns != null) {
+            for (run in longBylineRuns) {
+                val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: continue
+                val browseId = run.jsonObject["navigationEndpoint"]
+                    ?.jsonObject
+                    ?.get("browseEndpoint")
+                    ?.jsonObject
+                    ?.get("browseId")
+                    ?.jsonPrimitive
+                    ?.contentOrNull ?: continue
+                if (browseId.startsWith("UC")) {
+                    artists.add(ArtistTiny(browseId, text))
+                } else if (browseId.startsWith("MPREb") || browseId.contains("release_detail")) {
+                    album = AlbumTiny(browseId, text)
+                }
+            }
+        }
+        if (artists.isEmpty()) {
+            renderer["shortBylineText"]
+                ?.jsonObject
+                ?.get("runs")
+                ?.jsonArray
+                ?.mapNotNull { run ->
+                    val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    val artistId =
+                        run.jsonObject["navigationEndpoint"]
+                            ?.jsonObject
+                            ?.get("browseEndpoint")
+                            ?.jsonObject
+                            ?.get("browseId")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    ArtistTiny(artistId, text)
+                }?.let { artists.addAll(it) }
+        }
+        val durationText =
+            renderer["lengthText"]
+                ?.jsonObject
+                ?.get("runs")
+                ?.jsonArray
+                ?.getOrNull(0)
+                ?.jsonObject
+                ?.get("text")
+                ?.jsonPrimitive
+                ?.contentOrNull
+        val durationSec =
+            durationText?.split(":")?.mapNotNull { it.trim().toLongOrNull() }?.let { parts ->
+                when (parts.size) {
+                    2 -> parts[0] * 60 + parts[1]
+                    3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+                    else -> null
+                }
+            }
+        return SongItem(
+            id = videoId,
+            title = title,
+            thumbnail = thumbnail,
+            artists = artists,
+            album = album,
+            duration = durationSec,
+            isExplicit = renderer.hasExplicitBadge(),
+            musicVideoType = renderer.musicVideoType(),
+        )
     }
 
     suspend fun fetchArtistThumbnail(browseId: String): String? =

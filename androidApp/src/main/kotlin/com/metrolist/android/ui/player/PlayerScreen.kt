@@ -160,6 +160,7 @@ import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.components.PlayerControlStrip
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
@@ -1126,6 +1127,7 @@ fun PlayerScreen(
                         onClose = { queueSheetState.collapseSoft() },
                         onNavigateToAlbum = onNavigateToAlbum,
                         onNavigateToArtist = onNavigateToArtist,
+                        onNavigateToListenTogether = onNavigateToListenTogether,
                         modifier = Modifier.fillMaxSize(),
                         nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
                         backHandlerEnabled = isPlayerBackHandlerEnabled && queueSheetState.progress > 0.2f,
@@ -1143,7 +1145,6 @@ fun PlayerScreen(
                     onDismiss = { showPlayerMenu = false },
                     onNavigateToAlbum = onNavigateToAlbum,
                     onNavigateToArtist = onNavigateToArtist,
-                    onNavigateToListenTogether = onNavigateToListenTogether,
                     onShowSongDetails = {
                         showPlayerMenu = false
                         showSongDetails = true
@@ -1153,9 +1154,11 @@ fun PlayerScreen(
 
             if (showSongDetails) {
                 val pc = LocalPlayerConnection.current
+                val detailSong by pc?.currentSong?.collectAsState()
+                    ?: remember { mutableStateOf<SongItem?>(null) }
                 val volume by pc?.volume?.collectAsState() ?: remember { mutableStateOf(1f) }
                 SongDetailsSheet(
-                    playerViewModel = viewModel,
+                    song = detailSong?.let { it.copy(thumbnail = currentSong?.displayThumbnail ?: it.thumbnail) },
                     playbackResource = pc?.getCurrentPlaybackResource(),
                     volume = volume,
                     onDismiss = { showSongDetails = false },

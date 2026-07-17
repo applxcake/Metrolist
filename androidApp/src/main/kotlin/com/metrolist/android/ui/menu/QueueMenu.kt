@@ -63,6 +63,7 @@ fun QueueMenu(
     onRefetch: (() -> Unit)? = null,
     onShowInfo: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
+    onNavigateToListenTogether: (() -> Unit)? = null,
 ) {
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -159,6 +160,23 @@ fun QueueMenu(
                                 title = { Text(stringResource(R.string.action_download)) },
                                 description = { Text(stringResource(R.string.download_desc)) },
                                 onClick = { onDownload(); onDismiss() },
+                            ),
+                        ),
+                )
+            }
+
+            if (onNavigateToListenTogether != null) item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Material3CardsGroup(
+                    items =
+                        listOf(
+                            Material3CardItem(
+                                icon = MetrolistIcons.Outlined.Group,
+                                title = { Text("Listen Together") },
+                                onClick = {
+                                    onNavigateToListenTogether()
+                                    onDismiss()
+                                },
                             ),
                         ),
                 )

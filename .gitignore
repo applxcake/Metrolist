@@ -30,6 +30,7 @@ local.properties
 
 # Secrets
 secrets.properties
+chucker-export-*
 
 # OS
 .DS_Store

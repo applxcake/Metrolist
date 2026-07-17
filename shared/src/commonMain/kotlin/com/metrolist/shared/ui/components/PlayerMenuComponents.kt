@@ -45,29 +45,32 @@ fun PlayerMenuActionGroup(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         actions.forEachIndexed { index, action ->
-            val shape = when {
-                actions.size == 1 -> ComponentShapes.MenuGroupShape
-                index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                index == actions.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-                else -> RoundedCornerShape(6.dp)
-            }
+            val shape =
+                when {
+                    actions.size == 1 -> ComponentShapes.MenuGroupShape
+                    index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+                    index == actions.lastIndex -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+                    else -> RoundedCornerShape(5.dp)
+                }
             Card(
                 modifier = Modifier.fillMaxWidth().animateContentSize(),
                 shape = shape,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                ),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                    ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (action.enabled) 1f else 0.6f)
-                        .clickable(enabled = action.enabled, onClick = action.onClick)
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .alpha(if (action.enabled) 1f else 0.6f)
+                            .clickable(enabled = action.enabled, onClick = action.onClick)
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -112,12 +115,13 @@ fun PlayerMenuPrimaryActions(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         actions.forEachIndexed { index, action ->
-            val shape = when {
-                actions.size == 1 -> ComponentShapes.MenuGroupShape
-                index == 0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 5.dp, bottomEnd = 5.dp)
-                index == actions.lastIndex -> RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 20.dp, bottomEnd = 20.dp)
-                else -> RoundedCornerShape(5.dp)
-            }
+            val shape =
+                when {
+                    actions.size == 1 -> ComponentShapes.MenuGroupShape
+                    index == 0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 5.dp, bottomEnd = 5.dp)
+                    index == actions.lastIndex -> RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                    else -> RoundedCornerShape(5.dp)
+                }
             Surface(
                 onClick = action.onClick,
                 enabled = action.enabled,

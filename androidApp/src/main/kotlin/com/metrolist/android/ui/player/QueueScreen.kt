@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.R
+import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -898,6 +899,7 @@ fun QueueScreen(
     onClose: () -> Unit,
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToListenTogether: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel(),
     nestedScrollConnection: NestedScrollConnection? = null,
@@ -911,6 +913,7 @@ fun QueueScreen(
     var trackMenuIndex by remember { mutableStateOf<Int?>(null) }
     var pendingReorder by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val context = LocalContext.current
+    val listenTogetherManager = LocalListenTogetherManager.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
@@ -1196,6 +1199,10 @@ fun QueueScreen(
                 },
                 onDownload = {
                     downloadQueueSongs(setOf(menuIndex))
+                },
+                onNavigateToListenTogether = {
+                    listenTogetherManager?.prepareQueueImport(song.title, listOf(song))
+                    onNavigateToListenTogether()
                 },
             )
         } else {

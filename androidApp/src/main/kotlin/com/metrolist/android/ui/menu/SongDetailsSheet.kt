@@ -49,11 +49,11 @@ import com.metrolist.android.data.SongListeningStats
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.utils.numberFormatter
 import com.metrolist.android.utils.makeTimeString
-import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.SongVoteInformation
 import com.metrolist.shared.api.SongWatchInformation
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -66,13 +66,11 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongDetailsSheet(
-    playerViewModel: PlayerViewModel,
-    playbackResource: PlaybackResource?,
-    volume: Float,
+    song: SongItem?,
+    playbackResource: PlaybackResource? = null,
+    volume: Float? = null,
     onDismiss: () -> Unit,
 ) {
-    val uiState by playerViewModel.uiState.collectAsState()
-    val song = uiState.currentSong
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     AdaptiveModalBottomSheet(
@@ -89,6 +87,7 @@ fun SongDetailsSheet(
             return@AdaptiveModalBottomSheet
         }
 
+        val runtimeResource = playbackResource?.takeIf { it.videoId == song.id }
         val historyRepository: PlayHistoryRepository = koinInject()
         val databaseDao: DatabaseDao = koinInject()
         val localSong by databaseDao.song(song.id).collectAsState(initial = null)
@@ -122,43 +121,50 @@ fun SongDetailsSheet(
             voteInformationLoading = false
         }
 
+        val storedSong = localSong?.song
         val storedFormat = localSong?.format
+        val title = storedSong?.title ?: song.title
         val artistText =
             localSong
                 ?.orderedArtists
                 ?.joinToString(", ") { it.name }
                 ?.takeIf { it.isNotBlank() }
                 ?: song.artists.joinToString(", ") { it.name }.orUnknown()
-        val albumText = localSong?.song?.albumName ?: song.album
-        val durationText = makeTimeString(song.duration).takeIf { it.isNotBlank() }
-        val fileSize = playbackResource?.contentLengthBytes ?: storedFormat?.contentLength?.takeIf { it > 0L }
-        val loudnessDb = playbackResource?.loudnessDb ?: storedFormat?.loudnessDb
+        val albumText = storedSong?.albumName ?: localSong?.album?.title ?: song.album?.name
+        val duration = storedSong?.duration?.takeIf { it >= 0 }?.toLong() ?: song.duration
+        val durationText = makeTimeString(duration).takeIf { it.isNotBlank() }
+        val thumbnail = storedSong?.thumbnailUrl ?: song.thumbnail
+        val isExplicit = storedSong?.explicit ?: song.isExplicit
+        val fileSize = runtimeResource?.contentLengthBytes ?: storedFormat?.contentLength?.takeIf { it > 0L }
+        val loudnessDb = runtimeResource?.loudnessDb ?: storedFormat?.loudnessDb
         val details =
             buildList {
-                add("Title" to song.title)
+                add("Title" to title)
                 add("Artist" to artistText)
                 albumText?.takeIf { it.isNotBlank() }?.let { add("Album" to it) }
                 durationText?.let { add("Duration" to it) }
                 add("Media ID" to song.id)
-                add("Explicit" to if (song.isExplicit) "Yes" else "No")
-                add("Source" to streamSource(playbackResource))
-                playbackResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Client" to it) }
-                playbackResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Profile" to it) }
-                (playbackResource?.itag ?: storedFormat?.itag)?.let { add("Itag" to it.toString()) }
-                (playbackResource?.mimeType ?: storedFormat?.mimeType)?.takeIf { it.isNotBlank() }?.let {
+                add("Explicit" to if (isExplicit) "Yes" else "No")
+                runtimeResource?.let { add("Source" to streamSource(it)) }
+                runtimeResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Client" to it) }
+                runtimeResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Profile" to it) }
+                (runtimeResource?.itag ?: storedFormat?.itag)?.let { add("Itag" to it.toString()) }
+                (runtimeResource?.mimeType ?: storedFormat?.mimeType)?.takeIf { it.isNotBlank() }?.let {
                     add("MIME type" to it)
                 }
-                (playbackResource?.codecs ?: storedFormat?.codecs)?.takeIf { it.isNotBlank() }?.let {
+                (runtimeResource?.codecs ?: storedFormat?.codecs)?.takeIf { it.isNotBlank() }?.let {
                     add("Codecs" to it)
                 }
-                (playbackResource?.bitrate ?: storedFormat?.bitrate)?.takeIf { it > 0 }?.let {
+                (runtimeResource?.bitrate ?: storedFormat?.bitrate)?.takeIf { it > 0 }?.let {
                     add("Bitrate" to "${it / 1000} Kbps")
                 }
-                (playbackResource?.sampleRate ?: storedFormat?.sampleRate)?.takeIf { it > 0 }?.let {
+                (runtimeResource?.sampleRate ?: storedFormat?.sampleRate)?.takeIf { it > 0 }?.let {
                     add("Sample rate" to "$it Hz")
                 }
                 loudnessDb?.let { add("Loudness" to String.format(Locale.US, "%.6f dB", it)) }
-                add("Volume" to "${(volume * 100).roundToInt().coerceIn(0, 100)}%")
+                if (runtimeResource != null && volume != null) {
+                    add("Volume" to "${(volume * 100).roundToInt().coerceIn(0, 100)}%")
+                }
                 fileSize?.let { add("File size" to formatFileSize(it)) }
             }
         val information =
@@ -189,9 +195,9 @@ fun SongDetailsSheet(
         ) {
             item {
                 SongDetailsHeader(
-                    title = song.title,
+                    title = title,
                     subtitle = artistText,
-                    thumbnail = song.displayThumbnail,
+                    thumbnail = thumbnail,
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }
@@ -350,9 +356,8 @@ private fun formatDetailCount(value: Long): String =
         .format(value)
         .replace(",", " ")
 
-private fun streamSource(resource: PlaybackResource?): String =
+private fun streamSource(resource: PlaybackResource): String =
     when {
-        resource == null -> "Not loaded"
         resource.profileId == "cached-audio" -> "Cached audio"
         resource.url.startsWith("file:") -> "Local file"
         else -> "YouTube Music"

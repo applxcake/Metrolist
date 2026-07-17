@@ -91,7 +91,6 @@ fun PlayerMenu(
     onDismiss: () -> Unit,
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
-    onNavigateToListenTogether: () -> Unit = {},
     onShowSongDetails: () -> Unit = onDismiss,
 ) {
     val uiState by playerViewModel.uiState.collectAsState()
@@ -348,23 +347,6 @@ fun PlayerMenu(
                                 ))
                             }
                         },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    PlayerMenuActionGroup(
-                        actions = listOf(
-                            PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.Group,
-                                title = "Listen together",
-                                onClick = {
-                                    onDismiss()
-                                    onNavigateToListenTogether()
-                                },
-                            ),
-                        ),
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }

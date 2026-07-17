@@ -621,18 +621,10 @@ fun SearchScreen(
         ArtistContextMenu(
             artist = artist,
             onDismiss = { showArtistMenu = null },
-            onPlayArtistRadio = {
-                showArtistMenu = null
-                scope.launch {
-                    GlobalYouTubeRepository.instance.startArtistRadio(artist.id).takeIf { it.isNotEmpty() }?.let {
-                        playerConnection?.playQueue(it, 0, artist.title)
-                    }
-                }
-            },
             onShuffleArtist = {
                 showArtistMenu = null
                 scope.launch {
-                    GlobalYouTubeRepository.instance.startArtistRadio(artist.id).shuffled().takeIf { it.isNotEmpty() }?.let {
+                    GlobalYouTubeRepository.instance.getArtistSongs(artist.id).shuffled().takeIf { it.isNotEmpty() }?.let {
                         playerConnection?.playQueue(it, 0, artist.title)
                     }
                 }
@@ -1881,7 +1873,6 @@ private fun AlbumContextMenu(
 private fun ArtistContextMenu(
     artist: ArtistItem,
     onDismiss: () -> Unit,
-    onPlayArtistRadio: () -> Unit,
     onShuffleArtist: () -> Unit,
     onShare: () -> Unit,
 ) {
@@ -1897,7 +1888,6 @@ private fun ArtistContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play artist radio", MetrolistIcons.Filled.Radio, onPlayArtistRadio)
             MenuAction("Shuffle artist", MetrolistIcons.Filled.Shuffle, onShuffleArtist)
             MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
             speedDialToggle?.let { toggle ->

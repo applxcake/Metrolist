@@ -1,58 +1,52 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package com.metrolist.android.ui.menu
 
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.ui.component.Material3CardItem
-import com.metrolist.android.ui.component.Material3CardsGroup
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.viewmodels.AddSongToPlaylistResult
+import com.metrolist.android.viewmodels.addSongToPlaylist
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PlayerMenuActionGroup
+import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SongMenu(
     song: SongItem,
     isLiked: Boolean,
     onDismiss: () -> Unit,
+    onPlay: (() -> Unit)? = null,
     onStartRadio: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
@@ -64,231 +58,303 @@ fun SongMenu(
     onGoToArtist: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "Remove",
+    onEdit: ((String, String) -> Unit)? = null,
+    onRefetch: (() -> Unit)? = null,
+    onShowInfo: (() -> Unit)? = null,
 ) {
-    val artistName = song.artists.joinToString(", ") { it.name }
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    val downloadManager: SongDownloadManager = koinInject()
-    val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val scope = rememberCoroutineScope()
+    val database: MusicDatabase = koinInject()
+    val downloadAction = rememberMediaDownloadAction(song, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
+    val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
+    val listenTogetherManager = LocalListenTogetherManager.current
+    val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
+        ?: remember { mutableStateOf(AndroidListenTogetherManager.RoomRole.NONE) }
+    val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
+        ?: remember { mutableStateOf(false) }
+    val isGuest = isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST
+    val artistName = song.artists.joinToString(", ") { it.name }
+    var showPlaylistChooser by remember { mutableStateOf(false) }
+    var duplicatePlaylist by remember { mutableStateOf<Playlist?>(null) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var editedTitle by remember(song.id) { mutableStateOf(song.title) }
+    var editedArtist by remember(song.id) {
+        mutableStateOf(
+            song.artists
+                .firstOrNull()
+                ?.name
+                .orEmpty(),
+        )
+    }
 
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 32.dp),
-        ) {
-            // Header with song info
-            item {
-                SongMenuHeader(
-                    songTitle = song.title,
-                    artistName = artistName,
-                    thumbnailUrl = song.thumbnail,
-                    isLiked = isLiked,
-                    onLike = onLike,
-                )
-            }
-
-            // Primary Action Grid
-            if (onStartRadio != null || onAddToPlaylist != null || onShare != null) item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    onStartRadio?.let {
-                        SongMenuActionButton(
-                            modifier = Modifier.weight(1f),
-                            icon = MetrolistIcons.Outlined.Sensors,
-                            title = "Start radio",
-                            onClick = { it(); onDismiss() },
-                        )
-                    }
-                    onAddToPlaylist?.let {
-                        SongMenuActionButton(
-                            modifier = Modifier.weight(1f),
-                            icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                            title = "Add to playlist",
-                            onClick = { it(); onDismiss() },
-                        )
-                    }
-                    onShare?.let {
-                        SongMenuActionButton(
-                            modifier = Modifier.weight(1f),
-                            icon = MetrolistIcons.Outlined.Share,
-                            title = "Share",
-                            onClick = { it(); onDismiss() },
-                        )
-                    }
+    duplicatePlaylist?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { duplicatePlaylist = null },
+            title = { Text("Duplicates") },
+            text = { Text("${song.title} is already in ${playlist.title}.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        duplicatePlaylist = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                addSongToPlaylist(database, playlist, song, allowDuplicate = true)
+                            }
+                            Toast.makeText(context, "Added to ${playlist.title}", Toast.LENGTH_SHORT).show()
+                            onDismiss()
+                        }
+                    },
+                ) { Text("Add anyway") }
+            },
+            dismissButton = {
+                androidx.compose.foundation.layout.Row {
+                    TextButton(onClick = { duplicatePlaylist = null }) { Text("Cancel") }
+                    TextButton(onClick = {
+                        duplicatePlaylist = null
+                        onDismiss()
+                    }) { Text("Skip") }
                 }
-            }
+            },
+        )
+    }
 
-            // Queue actions
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Material3CardsGroup(
-                    items = listOfNotNull(
-                        onPlayNext?.let { action -> Material3CardItem(
-                            icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            title = { Text("Play next") },
-                            description = { Text("Play this song next") },
-                            onClick = { action(); onDismiss() },
-                        ) },
-                        onAddToQueue?.let { action -> Material3CardItem(
-                            icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            title = { Text("Add to queue") },
-                            description = { Text("Add to end of queue") },
-                            onClick = { action(); onDismiss() },
-                        ) },
-                        Material3CardItem(
-                            icon = MetrolistIcons.Outlined.Download,
-                            title = { Text("Download") },
-                            description = { Text("Save original audio file") },
+    if (showEditDialog && onEdit != null) {
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text("Edit song") },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    OutlinedTextField(
+                        value = editedTitle,
+                        onValueChange = { editedTitle = it },
+                        label = { Text("Title") },
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = editedArtist,
+                        onValueChange = { editedArtist = it },
+                        label = { Text("Artist") },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editedTitle.isNotBlank() && editedArtist.isNotBlank(),
+                    onClick = {
+                        onEdit(editedTitle.trim(), editedArtist.trim())
+                        showEditDialog = false
+                        onDismiss()
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showPlaylistChooser) {
+        AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
+            PlaylistChooser(
+                playlists = editablePlaylists,
+                onBack = { showPlaylistChooser = false },
+                onChoosePlaylist = { playlist ->
+                    scope.launch {
+                        val result =
+                            try {
+                                withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                Toast
+                                    .makeText(
+                                        context,
+                                        "Couldn't add to ${playlist.title}: ${error.message ?: "Unknown error"}",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                return@launch
+                            }
+                        when (result) {
+                            AddSongToPlaylistResult.Added -> {
+                                Toast.makeText(context, "Added to ${playlist.title}", Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            }
+
+                            AddSongToPlaylistResult.AlreadyPresent -> {
+                                showPlaylistChooser = false
+                                duplicatePlaylist = playlist
+                            }
+                        }
+                    }
+                },
+            )
+        }
+        return
+    }
+
+    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
+        MediaMenuHeader(
+            title = song.title,
+            subtitle = artistName,
+            thumbnail = song.thumbnail,
+            isExplicit = song.isExplicit,
+            actions =
+                listOfNotNull(
+                    onLike?.let { action ->
+                        MediaMenuHeaderAction(
+                            icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                            contentDescription = if (isLiked) "Unlike" else "Like",
+                            tint = if (isLiked) MaterialTheme.colorScheme.primary else null,
+                            onClick = action,
+                        )
+                    },
+                    onPlay?.let { action ->
+                        MediaMenuHeaderAction(
+                            MetrolistIcons.Filled.PlayArrow,
+                            "Play",
                             onClick = {
-                                requireDownloadNotifications {
-                                    if (onDownload != null) {
-                                        onDownload()
-                                    } else {
-                                        coroutineScope.launch {
-                                            val ok = downloadManager.download(song)
-                                            Toast.makeText(
-                                                context,
-                                                if (ok) "Queued ${song.title}" else "Could not queue download",
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                    }
-                                }
+                                action()
                                 onDismiss()
                             },
-                        ),
-                        speedDialToggle?.let { toggle ->
-                            Material3CardItem(
-                                icon = MetrolistIcons.Filled.PushPin,
-                                title = { Text(if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial") },
-                                description = { Text(if (toggle.isPinned) "Remove this shortcut" else "Keep this shortcut on Home") },
-                                onClick = { toggle.toggle(); onDismiss() },
-                            )
+                            isPrimary = true,
+                        )
+                    },
+                ),
+        )
+
+        PlayerMenuPrimaryActions(
+            actions =
+                listOfNotNull(
+                    onStartRadio?.takeUnless { isGuest }?.let {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Sensors,
+                            "Start radio",
+                            onClick = it,
+                        )
+                    },
+                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                        if (onAddToPlaylist != null) onAddToPlaylist() else showPlaylistChooser = true
+                    },
+                    onShare?.let {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                            it()
+                            onDismiss()
+                        }
+                    },
+                ),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        Spacer(Modifier.height(12.dp))
+        PlayerMenuActionGroup(
+            actions =
+                if (isGuest) {
+                    listOf(
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
+                            listenTogetherManager?.suggestTrack(song)
+                            Toast.makeText(context, "Suggested to host", Toast.LENGTH_SHORT).show()
+                            onDismiss()
                         },
-                        onRemove?.let { action ->
-                            Material3CardItem(
-                                icon = MetrolistIcons.Outlined.Delete,
-                                title = { Text(removeLabel, color = MaterialTheme.colorScheme.error) },
-                                onClick = { action(); onDismiss() },
-                            )
+                    )
+                } else {
+                    listOfNotNull(
+                        onPlayNext?.let {
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                "Play next",
+                                "Add to the top of your queue",
+                            ) {
+                                it()
+                                onDismiss()
+                            }
                         },
-                    ),
-                )
-            }
+                        onAddToQueue?.let {
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                "Add to queue",
+                                "Add to the bottom of the queue",
+                            ) {
+                                it()
+                                onDismiss()
+                            }
+                        },
+                    )
+                },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
 
-            // Navigation
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Material3CardsGroup(
-                    items = listOfNotNull(
-                        onGoToArtist?.let { action -> Material3CardItem(
-                            icon = MetrolistIcons.Outlined.Person,
-                            title = { Text("View artist") },
-                            description = artistName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
-                            onClick = { action(); onDismiss() },
-                        ) },
-                        onGoToAlbum?.let { action -> song.album?.name?.takeIf { it.isNotBlank() }?.let {
-                            Material3CardItem(
-                                icon = MetrolistIcons.Outlined.Album,
-                                title = { Text("View album") },
-                                description = { Text(it) },
-                                onClick = { action(); onDismiss() },
-                            )
-                        } },
-                    ),
-                )
-            }
-        }
-    }
-}
+        Spacer(Modifier.height(12.dp))
+        PlayerMenuActionGroup(
+            actions =
+                listOfNotNull(
+                    speedDialToggle?.let { toggle ->
+                        PlayerMenuAction(
+                            MetrolistIcons.Filled.PushPin,
+                            if (toggle.isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial",
+                        ) {
+                            toggle.toggle()
+                            onDismiss()
+                        }
+                    },
+                    onRemove?.let {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel) {
+                            it()
+                            onDismiss()
+                        }
+                    },
+                    PlayerMenuAction(
+                        if (downloadAction.isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
+                        if (downloadAction.isDownloaded) "Remove download" else "Download",
+                        if (downloadAction.isDownloaded) "Delete downloaded audio" else "Make available for offline playback",
+                    ) {
+                        downloadAction.invoke()
+                        onDismiss()
+                    },
+                ),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
 
-@Composable
-private fun SongMenuHeader(
-    songTitle: String,
-    artistName: String,
-    thumbnailUrl: String?,
-    isLiked: Boolean,
-    onLike: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        thumbnailUrl?.let {
-            AsyncImage(
-                url = it,
-                contentDescription = null,
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Crop,
-            )
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = songTitle,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = artistName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        onLike?.let { action ->
-            IconButton(onClick = action) {
-                Icon(
-                    imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = "Like",
-                    tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SongMenuActionButton(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Column(
-            modifier = Modifier.padding(top = 14.dp, start = 12.dp, bottom = 14.dp, end = 12.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(icon, contentDescription = null)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false,
-                fontSize = 12.sp,
-                text = title,
-            )
-        }
+        Spacer(Modifier.height(12.dp))
+        PlayerMenuActionGroup(
+            actions =
+                listOfNotNull(
+                    onGoToArtist?.let {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Person, "View artist", artistName) {
+                            it()
+                            onDismiss()
+                        }
+                    },
+                    onGoToAlbum?.let {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Album,
+                            if (song.podcastId != null) "View podcast" else "View album",
+                            song.album?.name,
+                        ) {
+                            it()
+                            onDismiss()
+                        }
+                    },
+                    onShowInfo?.let {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Info, "Details") {
+                            it()
+                            onDismiss()
+                        }
+                    },
+                    onRefetch?.let {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Refresh, "Refetch", "Fetch the latest metadata from YouTube Music") {
+                            it()
+                            onDismiss()
+                        }
+                    },
+                    onEdit?.let {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Edit, "Edit", "Change the title and artist of the track") {
+                            showEditDialog =
+                                true
+                        }
+                    },
+                ),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
     }
 }

@@ -6,6 +6,7 @@ package com.metrolist.android.ui
 
 import android.content.res.Configuration
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -41,7 +42,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -57,13 +57,26 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.NewMenuItem
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
+import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
+import com.metrolist.android.ui.menu.PodcastMenu
+import com.metrolist.android.ui.menu.loadMediaItemSongs
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_CACHE
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -71,7 +84,11 @@ import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
+import com.metrolist.shared.viewmodels.toSongItem
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +102,7 @@ fun LibraryScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
+    val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
     var selectedFilter by remember { mutableStateOf<LibraryFilter?>(null) }
@@ -97,6 +115,8 @@ fun LibraryScreen(
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
     var renameName by remember { mutableStateOf("") }
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
+    var exportItem by remember { mutableStateOf<YTItem?>(null) }
+    var autoPlaylistToExport by remember { mutableStateOf<LibraryAutoPlaylist?>(null) }
     var networkAvailable by remember { mutableStateOf(context.isInternetConnected()) }
     var observedOffline by remember { mutableStateOf(!networkAvailable) }
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
@@ -116,6 +136,74 @@ fun LibraryScreen(
             if (Settings.shared.showTopPlaylist) add(LibraryAutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp))
             if (Settings.shared.showCachedPlaylist) add(LibraryAutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached))
             if (Settings.shared.showUploadedPlaylist) add(LibraryAutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload))
+        }
+    }
+
+    fun share(url: String, chooserTitle: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, url)
+        }
+        context.startActivitySafely(Intent.createChooser(intent, chooserTitle).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+
+    fun withSongs(item: YTItem, action: (List<SongItem>) -> Unit) {
+        scope.launch {
+            val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+            if (songs.isNotEmpty()) action(songs)
+        }
+    }
+
+    fun queue(item: YTItem, playNext: Boolean) {
+        withSongs(item) { songs ->
+            (if (playNext) songs.asReversed() else songs).forEach {
+                playerConnection?.addToQueue(it, playNext)
+            }
+        }
+    }
+
+    suspend fun loadAutoPlaylistSongs(type: String): List<SongItem> {
+        val songs = when (type) {
+            "liked" -> SongLikeState.likedSongs.ifEmpty {
+                database.dao().likedSongsByCreateDateAsc().first().map { it.toSongItem() }
+            }
+            "downloaded" -> database.dao().downloadedSongsByCreateDateAsc().first().map { it.toSongItem() }
+            "cached" -> database.dao().cachedAudioByKind(KIND_CACHE).first().map { entry ->
+                SongItem(
+                    id = entry.songId,
+                    title = entry.title,
+                    thumbnail = entry.thumbnailUrl,
+                    artists = entry.artist.split(',').mapNotNull { name ->
+                        name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let { ArtistTiny(null, it) }
+                    },
+                    album = entry.album?.let { AlbumTiny(null, it) },
+                )
+            }
+            "top50" -> database.dao().mostPlayedSongs(0L, limit = 100).first().map { it.toSongItem() }
+            "uploaded" -> runCatching {
+                GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500)
+            }.getOrElse {
+                database.dao().uploadedSongsByNameAsc().first().map { it.toSongItem() }
+            }
+            else -> emptyList()
+        }
+        return BlockedContent.filterSongs(songs)
+    }
+
+    fun withAutoPlaylistSongs(playlist: LibraryAutoPlaylist, action: (List<SongItem>) -> Unit) {
+        scope.launch {
+            val songs = runCatching { loadAutoPlaylistSongs(playlist.type) }.getOrDefault(emptyList())
+            if (songs.isNotEmpty()) action(songs)
+        }
+    }
+
+    fun queueAutoPlaylist(playlist: LibraryAutoPlaylist, playNext: Boolean) {
+        withAutoPlaylistSongs(playlist) { songs ->
+            (if (playNext) songs.asReversed() else songs).forEach {
+                playerConnection?.addToQueue(it, playNext)
+            }
         }
     }
 
@@ -167,14 +255,13 @@ fun LibraryScreen(
                 handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
             },
             onAutoPlaylistClick = { onNavigateToAutoPlaylist?.invoke(it) },
-             itemContainer = { hiddenItem, item, onClick, itemContent ->
+            itemContainer = { hiddenItem, item, onClick, itemContent ->
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                         .combinedClickable(
                             onClick = onClick,
-                             onLongClick = { menuItem = hiddenItem to item },
+                            onLongClick = { menuItem = hiddenItem to item },
                         ),
                 ) {
                     itemContent()
@@ -191,20 +278,59 @@ fun LibraryScreen(
             hiddenItemVersion++
             Unit
         }
-        when (item) {
-            is AlbumItem -> AlbumMenu(
+        val autoPlaylist = autoPlaylists.firstOrNull { item == null && it.type == hiddenItem.id }
+        when {
+            autoPlaylist != null -> {
+                val playlistItem = PlaylistItem(
+                    id = "auto:${autoPlaylist.type}",
+                    title = autoPlaylist.title,
+                    thumbnail = null,
+                    author = autoPlaylist.subtitle,
+                )
+                PlaylistMenu(
+                    playlist = playlistItem,
+                    onDismiss = { menuItem = null },
+                    onPlay = { withAutoPlaylistSongs(autoPlaylist) { playerConnection?.playQueue(it, queueTitle = autoPlaylist.title) } },
+                    onShuffle = { withAutoPlaylistSongs(autoPlaylist) { playerConnection?.playQueue(it.shuffled(), queueTitle = autoPlaylist.title) } },
+                    onPlayNext = { queueAutoPlaylist(autoPlaylist, playNext = true) },
+                    onAddToQueue = { queueAutoPlaylist(autoPlaylist, playNext = false) },
+                    onHideFromLibrary = hideFromLibrary,
+                    onExport = { autoPlaylistToExport = autoPlaylist },
+                    fallbackIcon = autoPlaylist.icon,
+                    loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
+                    showSpeedDialAction = false,
+                    hideFromLibraryLabel = "Hide from library",
+                )
+            }
+            item is AlbumItem -> AlbumMenu(
                 album = item,
                 onDismiss = { menuItem = null },
+                onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share album") },
+                onPlayNext = { queue(item, playNext = true) },
+                onAddToQueue = { queue(item, playNext = false) },
+                onGoToArtist = item.artists.firstOrNull()?.id?.let { artistId -> { onNavigateToArtist(artistId) } },
                 onHideFromLibrary = hideFromLibrary,
+                onExport = { exportItem = item },
             )
-            is ArtistItem -> ArtistMenu(
+            item is ArtistItem -> ArtistMenu(
                 artist = item,
                 onDismiss = { menuItem = null },
+                onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = { share("https://music.youtube.com/channel/${item.id}", "Share artist") },
                 onHideFromLibrary = hideFromLibrary,
             )
-            is PlaylistItem -> PlaylistMenu(
+            item is PlaylistItem -> PlaylistMenu(
                 playlist = item,
                 onDismiss = { menuItem = null },
+                onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = item.takeUnless { it.id.startsWith("LP") }?.let {
+                    { share("https://music.youtube.com/playlist?list=${item.id}", "Share playlist") }
+                },
+                onPlayNext = { queue(item, playNext = true) },
+                onAddToQueue = { queue(item, playNext = false) },
                 onRename = item.takeIf { it.isEditable }?.let { playlist ->
                     { renameName = playlist.title; playlistToRename = playlist }
                 },
@@ -212,6 +338,17 @@ fun LibraryScreen(
                     { playlistToDelete = playlist }
                 },
                 onHideFromLibrary = hideFromLibrary,
+                onExport = { exportItem = item },
+            )
+            item is PodcastItem -> PodcastMenu(
+                podcast = item,
+                onDismiss = { menuItem = null },
+                onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share podcast") },
+                onPlayNext = { queue(item, playNext = true) },
+                onAddToQueue = { queue(item, playNext = false) },
+                onRemoveFromLibrary = hideFromLibrary,
             )
             else -> AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
@@ -226,6 +363,22 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    exportItem?.let { item ->
+        CollectionExportDialog(
+            title = item.title,
+            onDismiss = { exportItem = null },
+            loadSongs = { loadMediaItemSongs(item) },
+        )
+    }
+
+    autoPlaylistToExport?.let { playlist ->
+        CollectionExportDialog(
+            title = playlist.title,
+            onDismiss = { autoPlaylistToExport = null },
+            loadSongs = { loadAutoPlaylistSongs(playlist.type) },
+        )
     }
 
     if (isLandscape) {

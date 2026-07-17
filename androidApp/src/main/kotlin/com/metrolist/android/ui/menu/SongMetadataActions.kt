@@ -1,0 +1,121 @@
+package com.metrolist.android.ui.menu
+
+import androidx.room.withTransaction
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.SongArtistMap
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
+
+internal suspend fun editSongMetadata(
+    database: MusicDatabase,
+    song: SongItem,
+    title: String,
+    artistName: String,
+) {
+    database.withTransaction {
+        val dao = database.dao()
+        val existing = dao.getSongById(song.id)
+        dao.upsert((existing?.song ?: song.toEntity()).copy(title = title))
+        ensureSongArtists(database, song, existing == null)
+
+        val firstMap = dao.songArtistMap(song.id).minByOrNull { it.position }
+        firstMap?.let { dao.delete(it) }
+        val localArtist = ArtistEntity(
+            id = ArtistEntity.generateArtistId(),
+            name = artistName,
+            isLocal = true,
+        )
+        dao.upsert(localArtist)
+        dao.upsert(SongArtistMap(song.id, localArtist.id, firstMap?.position ?: 0))
+    }
+}
+
+internal suspend fun refetchSongMetadata(
+    database: MusicDatabase,
+    song: SongItem,
+): Boolean {
+    val refreshed = GlobalYouTubeRepository.instance.getSongMetadata(song.id) ?: return false
+    database.withTransaction {
+        val dao = database.dao()
+        val existing = dao.getSongById(song.id)
+        val base = existing?.song ?: song.toEntity()
+        dao.upsert(
+            base.copy(
+                title = refreshed.title,
+                duration = refreshed.duration?.toInt() ?: base.duration,
+                thumbnailUrl = refreshed.thumbnail ?: base.thumbnailUrl,
+                albumId = refreshed.album?.id ?: base.albumId,
+                albumName = refreshed.album?.name ?: base.albumName,
+                explicit = refreshed.isExplicit,
+                libraryAddToken = refreshed.libraryAddToken ?: base.libraryAddToken,
+                libraryRemoveToken = refreshed.libraryRemoveToken ?: base.libraryRemoveToken,
+                isVideo = refreshed.musicVideoType != null && refreshed.musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+            ),
+        )
+
+        if (refreshed.artists.isNotEmpty()) {
+            dao.songArtistMap(song.id).forEach { dao.delete(it) }
+            refreshed.artists.forEachIndexed { index, artist ->
+                val artistId = artist.id ?: ArtistEntity.generateArtistId()
+                val storedArtist = dao.getArtistById(artistId)
+                dao.upsert(
+                    storedArtist?.copy(
+                        name = artist.name,
+                        thumbnailUrl = artist.thumbnail ?: storedArtist.thumbnailUrl,
+                    ) ?: ArtistEntity(
+                        id = artistId,
+                        name = artist.name,
+                        thumbnailUrl = artist.thumbnail,
+                        isLocal = artist.id == null,
+                    ),
+                )
+                dao.upsert(SongArtistMap(song.id, artistId, index))
+            }
+        }
+    }
+    return true
+}
+
+private suspend fun ensureSongArtists(
+    database: MusicDatabase,
+    song: SongItem,
+    shouldInsert: Boolean,
+) {
+    if (!shouldInsert) return
+    val dao = database.dao()
+    song.artists.forEachIndexed { index, artist ->
+        val artistId = artist.id ?: ArtistEntity.generateArtistId()
+        dao.upsert(
+            dao.getArtistById(artistId)?.copy(
+                name = artist.name,
+                thumbnailUrl = artist.thumbnail ?: dao.getArtistById(artistId)?.thumbnailUrl,
+            ) ?: ArtistEntity(
+                id = artistId,
+                name = artist.name,
+                thumbnailUrl = artist.thumbnail,
+                isLocal = artist.id == null,
+            ),
+        )
+        dao.upsert(SongArtistMap(song.id, artistId, index))
+    }
+}
+
+private fun SongItem.toEntity() =
+    SongEntity(
+        id = id,
+        title = title,
+        duration = duration?.toInt() ?: -1,
+        thumbnailUrl = thumbnail,
+        albumId = album?.id,
+        albumName = album?.name,
+        explicit = isExplicit,
+        libraryAddToken = libraryAddToken,
+        libraryRemoveToken = libraryRemoveToken,
+        isUploaded = isUploaded,
+        isLocal = isLocal,
+        uploadEntityId = uploadEntityId,
+        isVideo = musicVideoType != null && musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+        isEpisode = musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+    )

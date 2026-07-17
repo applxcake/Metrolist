@@ -131,7 +131,7 @@ fun LibraryContent(
 
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = if (compactGrid) GridCells.Fixed(3) else GridCells.Adaptive(168.dp),
+            columns = GridCells.Adaptive(if (compactGrid) 120.dp else 168.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = topPadding,
@@ -139,8 +139,8 @@ fun LibraryContent(
                 end = 16.dp,
                 bottom = bottomPadding + 96.dp,
             ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isGridView) 16.dp else 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "library_header", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryHeader(
@@ -361,7 +361,7 @@ private fun LibraryItem(
 @Composable
 private fun GridCard(title: String, subtitle: String, thumbnail: String?, icon: ImageVector?) {
     Column(Modifier.fillMaxWidth()) {
-        Artwork(thumbnail, icon, Modifier.size(120.dp).aspectRatio(1f), 56.dp)
+        Artwork(thumbnail, icon, Modifier.fillMaxWidth().aspectRatio(1f), 56.dp, 12.dp)
         Spacer(Modifier.height(6.dp))
         Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -371,10 +371,10 @@ private fun GridCard(title: String, subtitle: String, thumbnail: String?, icon: 
 @Composable
 private fun ListCard(title: String, subtitle: String, thumbnail: String?, icon: ImageVector?) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (thumbnail != null || icon != null) Artwork(thumbnail, icon, Modifier.size(48.dp), 24.dp)
+        Artwork(thumbnail, icon, Modifier.size(48.dp), 24.dp, 4.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 40.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -384,8 +384,8 @@ private fun ListCard(title: String, subtitle: String, thumbnail: String?, icon: 
 }
 
 @Composable
-private fun Artwork(thumbnail: String?, icon: ImageVector?, modifier: Modifier, iconSize: Dp) {
-    val shape = RoundedCornerShape(12.dp)
+private fun Artwork(thumbnail: String?, icon: ImageVector?, modifier: Modifier, iconSize: Dp, cornerRadius: Dp) {
+    val shape = RoundedCornerShape(cornerRadius)
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

@@ -91,6 +91,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -150,7 +151,7 @@ fun handleItemClick(
         }
 
         is EpisodeItem -> {
-            onNavigateToPodcast(item.id)
+            playSong(item.toSongItem(), playerConnection, scope)
         }
 
         is BrowseItem -> {
@@ -801,6 +802,7 @@ fun QuickPicksHorizontalGrid(
     songs: List<SongItem>,
     gridState: LazyGridState,
     onPlaySong: (SongItem) -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
     rows: Int = 4,
 ) {
     val rowSpacing = 8.dp
@@ -825,6 +827,7 @@ fun QuickPicksHorizontalGrid(
                 QuickPickSongItem(
                     song = distinctSongs[index],
                     onPlaySong = onPlaySong,
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -835,6 +838,7 @@ fun QuickPicksHorizontalGrid(
 fun QuickPickSongItem(
     song: SongItem,
     onPlaySong: (SongItem) -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -843,7 +847,10 @@ fun QuickPickSongItem(
                 .height(ListItemHeight)
                 .clip(RoundedCornerShape(ThumbnailCornerRadius))
                 .focusedItemBorder(RoundedCornerShape(ThumbnailCornerRadius))
-                .clickable { onPlaySong(song) }
+                .combinedClickable(
+                    onClick = { onPlaySong(song) },
+                    onLongClick = onShowMenu?.let { showMenu -> { showMenu(song) } },
+                )
                 .padding(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -881,6 +888,7 @@ fun ForgottenFavoritesHorizontalGrid(
     songs: List<SongItem>,
     gridState: LazyGridState,
     onPlaySong: (SongItem) -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val rows = minOf(4, songs.size)
     val rowSpacing = 8.dp
@@ -907,6 +915,7 @@ fun ForgottenFavoritesHorizontalGrid(
                 QuickPickSongItem(
                     song = distinctSongs[index],
                     onPlaySong = onPlaySong,
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -1002,6 +1011,7 @@ fun YtGridItem(
     fillWidth: Boolean = false,
     useInternalClip: Boolean = true,
     onShowMenu: ((SongItem) -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val shape =
         imageShape
@@ -1013,7 +1023,7 @@ fun YtGridItem(
     Column(
         modifier = modifier
             .focusedItemBorder(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box {
             if (item.thumbnail != null) {
@@ -1094,7 +1104,7 @@ fun YtGridItem(
 fun KeepListeningGrid(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
-    onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowMenu: ((YTItem) -> Unit)? = null,
     height: Dp = 346.dp,
     firstItemFocusRequester: FocusRequester? = null,
 ) {
@@ -1110,8 +1120,7 @@ fun KeepListeningGrid(
         onItemClick = { index -> onItemClick(items[index]) },
         onItemLongClick = onShowMenu?.let { showMenu ->
             { index ->
-                val item = items[index]
-                if (item is SongItem) showMenu(item)
+                showMenu(items[index])
             }
         },
     )
@@ -1255,6 +1264,7 @@ private fun keepListeningSubtitle(item: YTItem): String =
 fun SquareImageCarousel(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
+    onShowMenu: ((YTItem) -> Unit)? = null,
 ) {
     SquareImageStyleCarousel(
         itemCount = items.size,
@@ -1266,6 +1276,7 @@ fun SquareImageCarousel(
             (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
         },
         onItemClick = { index -> onItemClick(items[index]) },
+        onItemLongClick = onShowMenu?.let { showMenu -> { index -> showMenu(items[index]) } },
     )
 }
 
@@ -1281,6 +1292,7 @@ fun SquareImageStyleCarousel(
     isExplicit: (Int) -> Boolean = { false },
     useMultiBrowseCarousel: Boolean = true,
     onItemClick: (Int) -> Unit = {},
+    onItemLongClick: ((Int) -> Unit)? = null,
     enabled: Boolean = true,
 ) {
     if (!useMultiBrowseCarousel) {
@@ -1298,6 +1310,7 @@ fun SquareImageStyleCarousel(
                     isExplicit = isExplicit(index),
                     modifier = Modifier.width(TwoRowItemSize),
                     onClick = { onItemClick(index) },
+                    onLongClick = onItemLongClick?.let { longClick -> { longClick(index) } },
                     enabled = enabled,
                 )
             }
@@ -1323,6 +1336,7 @@ fun SquareImageStyleCarousel(
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 },
             onClick = { onItemClick(index) },
+            onLongClick = onItemLongClick?.let { longClick -> { longClick(index) } },
             enabled = enabled,
         )
     }
@@ -1337,12 +1351,17 @@ private fun SquareImageStyleItem(
     isExplicit: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
     Column(
         modifier = modifier
             .focusedItemBorder(imageShape)
-            .clickable(enabled = enabled) { onClick() },
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
         AsyncImage(
             url = thumbnailUrl,
@@ -1402,7 +1421,7 @@ private fun squareImageSubtitle(item: YTItem): String =
 fun TrackItemCarousel(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
-    onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowMenu: ((YTItem) -> Unit)? = null,
 ) {
     M3UncontainedCarousel(
         itemCount = items.size,
@@ -1417,11 +1436,7 @@ fun TrackItemCarousel(
                 .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
                 .combinedClickable(
                     onClick = { onItemClick(item) },
-                    onLongClick = {
-                        if (item is SongItem && onShowMenu != null) {
-                            onShowMenu(item)
-                        }
-                    },
+                    onLongClick = onShowMenu?.let { showMenu -> { showMenu(item) } },
                 ),
         ) {
             Box(modifier = Modifier.size(OneRowItemSize)) {
@@ -1498,7 +1513,7 @@ fun TrackItemCarousel(
 fun TiledTrackGrid(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
-    onShowMenu: ((SongItem) -> Unit)? = null,
+    onShowMenu: ((YTItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
     firstItemFocusRequester: FocusRequester? = null,
     rows: Int = 2,
@@ -1524,7 +1539,8 @@ fun TiledTrackGrid(
                     .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
                     .fillMaxWidth(),
                 fillWidth = true,
-                onShowMenu = onShowMenu,
+                onShowMenu = onShowMenu?.let { showMenu -> { song -> showMenu(song) } },
+                onLongClick = onShowMenu?.let { showMenu -> { showMenu(item) } },
             )
         }
     }
@@ -1714,6 +1730,7 @@ fun SimilarToSection(
     artist: ArtistItem,
     onNavigateToArtist: (String) -> Unit,
     onClick: (() -> Unit)? = null,
+    onShowMenu: ((ArtistItem) -> Unit)? = null,
 ) {
     val clickAction = onClick ?: { onNavigateToArtist(artist.id) }
     Row(
@@ -1721,7 +1738,10 @@ fun SimilarToSection(
             Modifier
                 .fillMaxWidth()
                 .height(72.dp) // Forced fixed height
-                .clickable { clickAction() }
+                .combinedClickable(
+                    onClick = clickAction,
+                    onLongClick = onShowMenu?.let { showMenu -> { showMenu(artist) } },
+                )
                 .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1856,12 +1876,16 @@ fun NewReleaseItem(
     album: AlbumItem,
     onClick: () -> Unit,
     onPlayClick: () -> Unit,
+    onShowMenu: ((AlbumItem) -> Unit)? = null,
 ) {
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick),
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onShowMenu?.let { showMenu -> { showMenu(album) } },
+                ),
     ) {
         if (album.thumbnail != null) {
             AsyncImage(

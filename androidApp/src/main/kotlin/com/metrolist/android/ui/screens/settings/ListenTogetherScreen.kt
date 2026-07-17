@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -105,6 +106,7 @@ fun ListenTogetherScreen(
     val connectionState by manager.connectionState.collectAsState()
     val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
     val pendingSuggestions by manager.pendingSuggestions.collectAsState()
+    val pendingQueueImport by manager.pendingQueueImport.collectAsState()
     var roomCode by remember { mutableStateOf("") }
     val usernameRequired = stringResource(R.string.listen_together_username_required)
 
@@ -143,6 +145,38 @@ fun ListenTogetherScreen(
             },
             onNavigateBack = onNavigateBack,
             onNavigateToSettings = onNavigateToSettings,
+        )
+    }
+
+    if (isInRoom && pendingQueueImport != null) {
+        val pending = pendingQueueImport!!
+        val isHost = role == RoomRole.HOST
+        AlertDialog(
+            onDismissRequest = manager::cancelQueueImport,
+            title = { Text("Add ${pending.title}?") },
+            text = {
+                Text(
+                    if (isHost) {
+                        "Add ${pending.songs.size} tracks to the room queue or replace the current queue."
+                    } else {
+                        "Suggest ${pending.songs.size} tracks to the host. Only the host can replace the room queue."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = manager::addPendingQueueImport) {
+                    Text(if (isHost) "Add" else "Suggest")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = manager::cancelQueueImport) { Text("Cancel") }
+                    TextButton(
+                        enabled = isHost,
+                        onClick = manager::replaceWithPendingQueueImport,
+                    ) { Text("Replace") }
+                }
+            },
         )
     }
 }

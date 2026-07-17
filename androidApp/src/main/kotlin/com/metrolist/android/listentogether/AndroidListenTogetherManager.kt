@@ -95,6 +95,11 @@ object AndroidListenTogetherManager {
         val trackInfo: TrackInfo,
     )
 
+    data class PendingQueueImport(
+        val title: String,
+        val songs: List<SongItem>,
+    )
+
     sealed class Event {
         data class ToastMessage(val message: String) : Event()
         data class Error(val message: String) : Event()
@@ -150,6 +155,8 @@ object AndroidListenTogetherManager {
     val pendingJoinRequests: StateFlow<List<JoinRequest>> = _pendingJoinRequests.asStateFlow()
     private val _pendingSuggestions = MutableStateFlow<List<SongSuggestion>>(emptyList())
     val pendingSuggestions: StateFlow<List<SongSuggestion>> = _pendingSuggestions.asStateFlow()
+    private val _pendingQueueImport = MutableStateFlow<PendingQueueImport?>(null)
+    val pendingQueueImport: StateFlow<PendingQueueImport?> = _pendingQueueImport.asStateFlow()
     private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
     private val _servers = MutableStateFlow(listOf(DEFAULT_SERVER))
@@ -553,6 +560,33 @@ object AndroidListenTogetherManager {
             if (_role.value != RoomRole.GUEST || !_isInRoom.value) return@launch
             sendMessage(MessageTypes.SUGGEST_TRACK, SuggestTrackPayload(song.toTrackInfo() ?: return@launch))
         }
+    }
+
+    fun prepareQueueImport(title: String, songs: List<SongItem>) {
+        _pendingQueueImport.value = PendingQueueImport(title, songs.distinctBy { it.id })
+    }
+
+    fun cancelQueueImport() {
+        _pendingQueueImport.value = null
+    }
+
+    fun addPendingQueueImport() {
+        val pending = _pendingQueueImport.value ?: return
+        when (_role.value) {
+            RoomRole.HOST -> pending.songs.forEach { playerConnection?.addToQueue(it) }
+            RoomRole.GUEST -> pending.songs.forEach(::suggestTrack)
+            RoomRole.NONE -> return
+        }
+        _pendingQueueImport.value = null
+    }
+
+    fun replaceWithPendingQueueImport() {
+        if (_role.value != RoomRole.HOST) return
+        val pending = _pendingQueueImport.value ?: return
+        if (pending.songs.isNotEmpty()) {
+            playerConnection?.playQueue(pending.songs, queueTitle = pending.title, finite = true)
+        }
+        _pendingQueueImport.value = null
     }
 
     fun copyRoomCode(): String? = _roomState.value?.roomCode
