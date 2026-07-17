@@ -1193,6 +1193,7 @@ internal fun WordLevelLyricsImpl(
         val clusterDrawX = remember(clusters) { FloatArray(clusters.size) }
         val clusterDrawY = remember(clusters) { FloatArray(clusters.size) }
         var anyGlowPossible by remember(clusters) { mutableStateOf(true) }
+        val isArabicOrRtl = remember(mainText) { isRtlText(mainText) || containsJoiningScript(mainText) }
 
         val clusterElevAnims = remember(clusters) {
             Array(clusters.size) { idx ->
@@ -1234,6 +1235,7 @@ internal fun WordLevelLyricsImpl(
         ) {
             val pastColor = if (curColorState <= 0f) expressiveAccent else lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
             val unlitColor = expressiveAccent.copy(alpha = 0.15f)
+            val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 
             val n = clusters.size
             var anyGlow = false
@@ -1245,42 +1247,46 @@ internal fun WordLevelLyricsImpl(
 
                 var scale = 1.0f; var shift = 0f; var glowAlpha = 0f; var translateY = 0f
 
-                if (vc.isHeavy && growFraction > 0f && !vc.disableScale) {
+                val disableGlowAndGrow = isArabicOrRtl || vc.isRtl || vc.isJoiningScript
 
-                    val peakP = 0.27f
-                    val scalePeak: Float
-                    val yPeak: Float
+                if (!disableGlowAndGrow) {
+                    if (vc.isHeavy && growFraction > 0f && !vc.disableScale) {
 
-                    if (growFraction <= peakP) {
-                        val t = growFraction / peakP
-                        val eased = (1f - cos(PI * t).toFloat()) / 2f
-                        scalePeak = 1.0f + (vc.charMaxScale - 1.0f) * eased
-                        yPeak = vc.charTranslateYPeak / 100f * fontSizePx * eased
-                    } else {
-                        val t = (growFraction - peakP) / (1f - peakP)
-                        val eased = 1f - (1f - t) * (1f - t)
-                        scalePeak = vc.charMaxScale + (1.0f - vc.charMaxScale) * eased
-                        val yPeakPx = vc.charTranslateYPeak / 100f * fontSizePx
-                        yPeak = yPeakPx * (1f - eased)
+                        val peakP = 0.27f
+                        val scalePeak: Float
+                        val yPeak: Float
+
+                        if (growFraction <= peakP) {
+                            val t = growFraction / peakP
+                            val eased = (1f - cos(PI * t).toFloat()) / 2f
+                            scalePeak = 1.0f + (vc.charMaxScale - 1.0f) * eased
+                            yPeak = vc.charTranslateYPeak / 100f * fontSizePx * eased
+                        } else {
+                            val t = (growFraction - peakP) / (1f - peakP)
+                            val eased = 1f - (1f - t) * (1f - t)
+                            scalePeak = vc.charMaxScale + (1.0f - vc.charMaxScale) * eased
+                            val yPeakPx = vc.charTranslateYPeak / 100f * fontSizePx
+                            yPeak = yPeakPx * (1f - eased)
+                        }
+
+                        scale = scalePeak
+                        translateY = yPeak
+
+                        val spreadT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
+                        val directionSign = if (vc.isRtl) -1f else 1f
+                        shift = directionSign * vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
+
+                        val glowT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
+                        glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
+                    } else if (vc.isHeavy && growFraction > 0f && vc.disableScale) {
+                        val glowT = if (growFraction <= 0.27f) growFraction / 0.27f else 1f - ((growFraction - 0.27f) / 0.73f)
+                        glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
                     }
-
-                    scale = scalePeak
-                    translateY = yPeak
-
-                    val spreadT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
-                    val directionSign = if (vc.isRtl) -1f else 1f
-                    shift = directionSign * vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
-
-                    val glowT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
-                    glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
-                } else if (vc.isHeavy && growFraction > 0f && vc.disableScale) {
-                    val glowT = if (growFraction <= 0.27f) growFraction / 0.27f else 1f - ((growFraction - 0.27f) / 0.73f)
-                    glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
                 }
 
                 val drawX = vc.x + shift
                 val drawY = vc.y + elevValue + translateY
-                val isGlowing = vc.isHeavy && growFraction > 0f
+                val isGlowing = !disableGlowAndGrow && vc.isHeavy && growFraction > 0f
 
                 clusterScales[idx] = scale
                 clusterGlowAlphas[idx] = glowAlpha
@@ -1344,12 +1350,12 @@ internal fun WordLevelLyricsImpl(
                 fun drawClusterBody() {
                     if (!isActiveLine) {
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = c)
+                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = c, shadow = clearShadow)
                     } else {
                         if (curGX >= cge + gradientWidth) {
-                            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush)
+                            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
                         } else if (curGX <= cgs - gradientWidth) {
-                            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush)
+                            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = clearShadow)
                         } else {
                             val localX = curGX - lgs
                             val halfGradientWidth = gradientWidth / 2f
@@ -1387,7 +1393,7 @@ internal fun WordLevelLyricsImpl(
                                     start = Offset(bandStart - cdDrawX, 0f), end = Offset(bandEnd - cdDrawX, 0f)
                                 )
                             }
-                            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush)
+                            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = clearShadow)
                         }
                     }
                 }
