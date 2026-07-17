@@ -557,8 +557,8 @@ fun LyricsView(
         val density = LocalDensity.current
         val hasSyllableTiming = remember(lyrics) { lyrics.any { !it.words.isNullOrEmpty() } }
         val keepAliveMultiplier = if (hasSyllableTiming) LYRICS_KEEP_ALIVE_SYLLABLE_SCALE else 1f
-        val keepAliveZoneDp = LYRICS_KEEP_ALIVE_ZONE_BASE_DP * keepAliveMultiplier *
-            ((Settings.shared.lyricsTextSize * textSizeMultiplier) / 36f).coerceAtLeast(1f)
+        val baseFontSize = Settings.shared.lyricsTextSize * textSizeMultiplier
+        val keepAliveZoneDp = ((baseFontSize * 4.5f) * keepAliveMultiplier).coerceAtLeast(180f).dp
         val keepAliveZonePx = with(density) { keepAliveZoneDp.roundToPx() }
 
         val topPaddingDp = with(density) { anchorY.toDp() } + keepAliveZoneDp

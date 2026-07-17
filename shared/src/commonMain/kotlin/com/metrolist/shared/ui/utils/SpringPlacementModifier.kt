@@ -40,6 +40,8 @@ class SpringPlacementModifierNode(
 
     private var isFirstFrame = true
 
+    private var currentOffset: IntOffset = IntOffset.Zero
+
     override fun isMeasurementApproachInProgress(lookaheadSize: IntSize): Boolean = false
 
     override fun Placeable.PlacementScope.isPlacementApproachInProgress(
@@ -48,10 +50,24 @@ class SpringPlacementModifierNode(
         val target = with(lookaheadScope) {
             lookaheadScopeCoordinates.localLookaheadPositionOf(lookaheadCoordinates).round()
         }
-        offsetAnimation.updateTarget(
+        if (isFirstFrame) {
+            if (!isManualScrolling) {
+                val height = with(lookaheadScope) { lookaheadScopeCoordinates.size.height }
+                val viewportHeight = if (height > 0) height else 2000
+                val initialY = if (target.y > viewportHeight / 2) {
+                    viewportHeight + 100
+                } else {
+                    -200
+                }
+                val initialValue = IntOffset(target.x, initialY)
+                offsetAnimation.updateTarget(initialValue, coroutineScope, snap())
+            }
+            isFirstFrame = false
+        }
+        currentOffset = offsetAnimation.updateTarget(
             target,
             coroutineScope,
-            if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness)
+            if (isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness)
         )
         return !offsetAnimation.isIdle
     }
@@ -64,23 +80,11 @@ class SpringPlacementModifierNode(
         return layout(placeable.width, placeable.height) {
             val coordinates = coordinates
             if (coordinates != null) {
-                val target = with(lookaheadScope) {
-                    lookaheadScopeCoordinates.localLookaheadPositionOf(coordinates).round()
-                }
-
-                val animatedOffset = offsetAnimation.updateTarget(
-                    target,
-                    coroutineScope,
-                    if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness)
-                )
-
-                isFirstFrame = false
-
                 val placementOffset = with(lookaheadScope) {
                     lookaheadScopeCoordinates.localPositionOf(coordinates, Offset.Zero).round()
                 }
 
-                val delta = animatedOffset - placementOffset
+                val delta = currentOffset - placementOffset
                 placeable.place(delta.x, delta.y)
             } else {
                 placeable.place(0, 0)
