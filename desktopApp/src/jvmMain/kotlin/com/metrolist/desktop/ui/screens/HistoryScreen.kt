@@ -93,12 +93,12 @@ fun HistoryScreen(colorScheme: ColorScheme) {
     var refreshKey by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
-    var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var isDeleting by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var sortMode by remember { mutableStateOf(DesktopHistorySortMode.NEWEST) }
     var sortExpanded by remember { mutableStateOf(false) }
+    var isSelectMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     var showBulkDelete by remember { mutableStateOf(false) }
 
@@ -200,19 +200,29 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
                                     onClick = {
-                                        selectedIds = if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                                            selectedIds - displayedIds
-                                        } else {
-                                            selectedIds + displayedIds
-                                        }
+                                        isSelectMode = !isSelectMode
+                                        if (!isSelectMode) selectedIds = emptySet()
                                     },
                                     enabled = displayedIds.isNotEmpty(),
                                 ) {
-                                    Text(if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) "Deselect all" else "Select all")
+                                    Text(if (isSelectMode) "Unselect" else "Select")
                                 }
-                                if (selectedIds.isNotEmpty()) {
-                                    TextButton(onClick = { showBulkDelete = true }) {
-                                        Text("Delete (${selectedIds.size})", color = colorScheme.error)
+                                if (isSelectMode) {
+                                    TextButton(
+                                        onClick = {
+                                            selectedIds = if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                                                selectedIds - displayedIds
+                                            } else {
+                                                selectedIds + displayedIds
+                                            }
+                                        },
+                                    ) {
+                                        Text(if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) "Deselect all" else "Select all")
+                                    }
+                                    if (selectedIds.isNotEmpty()) {
+                                        TextButton(onClick = { showBulkDelete = true }) {
+                                            Text("Delete (${selectedIds.size})", color = colorScheme.error)
+                                        }
                                     }
                                 }
                             }
@@ -238,9 +248,9 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                             key = { _, e -> "${e.id}_${e.playedAt}" },
                         ) { _, entry ->
                             HistoryEntryRow(
-                                entry,
-                                colorScheme,
-                                onEdit = { editingEntry = entry },
+                                entry = entry,
+                                colorScheme = colorScheme,
+                                isSelectMode = isSelectMode,
                                 onDelete = { deletingEntry = entry },
                                 selected = entry.id in selectedIds,
                                 onToggleSelection = {
@@ -251,24 +261,6 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                     }
                 }
             }
-        }
-
-        editingEntry?.let { entry ->
-            EditHistoryDialog(
-                entry = entry,
-                onDismiss = { editingEntry = null },
-                onSave = { title, artists, album ->
-                    scope.launch(Dispatchers.IO) {
-                        HistoryRepository.updateHistoryEntry(entry.id, title, artists, album)
-                        val fresh = HistoryRepository.getRecentHistory(500)
-                        withContext(Dispatchers.Main) {
-                            entries = fresh
-                            PlayerState.refreshHistory()
-                            editingEntry = null
-                        }
-                    }
-                },
-            )
         }
 
         deletingEntry?.let { entry ->
@@ -363,13 +355,13 @@ fun HistoryScreen(colorScheme: ColorScheme) {
 private fun HistoryEntryRow(
     entry: HistoryEntry,
     colorScheme: ColorScheme,
-    onEdit: () -> Unit,
+    isSelectMode: Boolean,
     onDelete: () -> Unit,
     selected: Boolean,
     onToggleSelection: () -> Unit,
 ) {
     Surface(
-        onClick = { PlayerState.playFromId(entry.songId) },
+        onClick = { if (isSelectMode) onToggleSelection() else PlayerState.playFromId(entry.songId) },
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         shape = RoundedCornerShape(18.dp),
         color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
@@ -405,9 +397,8 @@ private fun HistoryEntryRow(
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
             }
-            Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
-            IconButton(onClick = onEdit) {
-                Icon(MetrolistIcons.Outlined.Edit, "Edit", modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
+            if (isSelectMode) {
+                Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
             }
             IconButton(onClick = onDelete) {
                 Icon(MetrolistIcons.Outlined.Delete, "Delete", modifier = Modifier.size(18.dp), tint = colorScheme.error.copy(alpha = 0.7f))
@@ -480,54 +471,6 @@ private fun DeleteHistoryDialog(
                 ) {
                     Text("Delete from YouTube too", color = colorScheme.error)
                 }
-            }
-        },
-    )
-}
-
-@Composable
-private fun EditHistoryDialog(
-    entry: HistoryEntry,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String?) -> Unit,
-) {
-    var title by remember { mutableStateOf(entry.title) }
-    var artists by remember { mutableStateOf(entry.artists) }
-    var album by remember { mutableStateOf(entry.album ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Edit Scrobble Metadata") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Title") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = artists,
-                    onValueChange = { artists = it },
-                    label = { Text("Artists") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = album,
-                    onValueChange = { album = it },
-                    label = { Text("Album") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(title, artists, album.takeIf { it.isNotBlank() }) }) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
             }
         },
     )

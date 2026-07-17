@@ -99,7 +99,7 @@ fun Modifier.cursorContextMenu(
 }
 
 @Composable
-private fun CursorDropdownMenu(
+fun CursorDropdownMenu(
     expanded: Boolean,
     offset: DpOffset,
     onDismissRequest: () -> Unit,
@@ -154,7 +154,7 @@ private fun CursorDropdownMenu(
 }
 
 @Composable
-private fun MenuItem(
+fun MenuItem(
     text: String,
     leadingIcon: ImageVector? = null,
     onClick: () -> Unit,
@@ -476,8 +476,20 @@ fun LibraryItemContextMenu(
     onHide: () -> Unit,
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    pinnedId: String? = null,
 ) {
     CursorDropdownMenu(expanded, offset, onDismiss) {
+        if (pinnedId != null) {
+            val isPinned = pinnedId in LibraryState.pinnedPlaylistIds
+            MenuItem(
+                if (isPinned) "Unpin" else "Pin to sidebar",
+                MetrolistIcons.Filled.PushPin,
+            ) {
+                LibraryState.toggleSidebarPin(pinnedId)
+                onDismiss()
+            }
+            HorizontalDivider()
+        }
         if (playlist?.isEditable == true) {
             onRename?.let { action ->
                 MenuItem("Rename", MetrolistIcons.Outlined.Edit) {

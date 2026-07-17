@@ -93,6 +93,7 @@ class LibraryViewModel(
         refreshInProgress = true
         val generation = ++refreshGeneration
         scope.launch {
+            val previousItems = _uiState.value.items
             _uiState.update { it.copy(isLoading = it.items.isEmpty(), isRefreshing = it.items.isNotEmpty(), error = null) }
             try {
                 val repository = GlobalYouTubeRepository.instance
@@ -126,7 +127,7 @@ class LibraryViewModel(
                 } else {
                     loadedLocal
                 }
-                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, remote))
+                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, remote).ifEmpty { previousItems })
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
             } catch (e: Exception) {

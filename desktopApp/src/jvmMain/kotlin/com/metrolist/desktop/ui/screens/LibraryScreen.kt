@@ -107,6 +107,11 @@ fun LibraryScreen(
             itemContainer = { hiddenItem, item, onClick, itemContent ->
                 val playlist = item as? PlaylistItem
                 val contextMenu = rememberCursorContextMenuState()
+                val pinnedId = if (playlist != null) {
+                    playlist.id
+                } else {
+                    "auto:${hiddenItem.id}"
+                }
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -117,6 +122,7 @@ fun LibraryScreen(
                 }
                 LibraryItemContextMenu(
                     playlist = playlist,
+                    pinnedId = pinnedId,
                     expanded = contextMenu.expanded,
                     offset = contextMenu.offset,
                     onDismiss = contextMenu::dismiss,

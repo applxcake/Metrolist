@@ -65,6 +65,7 @@ object PlaylistAlbumState {
         if (addToHistory) NavigationState.navigateTo(playlistId = id)
         PlayerState.isExpanded = false
         selectedPlaylistId = id
+        selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedAlbumId = null
         pendingPlaylistThumbnail = thumbnailHint
@@ -113,6 +114,7 @@ object PlaylistAlbumState {
         if (addToHistory) NavigationState.navigateTo(albumId = id)
         PlayerState.isExpanded = false
         selectedAlbumId = id
+        selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedPlaylistId = null
         isAlbumLoading = true

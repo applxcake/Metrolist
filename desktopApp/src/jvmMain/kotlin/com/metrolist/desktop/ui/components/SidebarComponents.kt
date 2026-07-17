@@ -13,6 +13,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,10 +82,12 @@ import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @Composable
@@ -98,6 +104,10 @@ fun SidebarContent(
 ) {
     val focusManager = LocalFocusManager.current
     var isSearchFocused by remember { mutableStateOf(false) }
+
+    var isLibraryExpanded by remember { mutableStateOf(true) }
+    var librarySortMode by remember { mutableStateOf("Recents") }
+    var libraryViewMode by remember { mutableStateOf("List") }
 
     val iconMap =
         mapOf(
@@ -141,6 +151,12 @@ fun SidebarContent(
             SidebarLibrarySection(
                 expansionProgress = expansionProgress,
                 colorScheme = colorScheme,
+                isLibraryExpanded = isLibraryExpanded,
+                onToggleExpanded = { isLibraryExpanded = !isLibraryExpanded },
+                librarySortMode = librarySortMode,
+                onSortModeChange = { librarySortMode = it },
+                libraryViewMode = libraryViewMode,
+                onViewModeChange = { libraryViewMode = it },
             )
         } else if (!LibraryState.isEditingSidebar && !isSidebarExpanded) {
             CollapsedLibrarySection(colorScheme = colorScheme)
@@ -402,14 +418,17 @@ private fun StandardSidebarNavigation(
 private fun ColumnScope.SidebarLibrarySection(
     expansionProgress: Float,
     colorScheme: ColorScheme,
+    isLibraryExpanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    librarySortMode: String,
+    onSortModeChange: (String) -> Unit,
+    libraryViewMode: String,
+    onViewModeChange: (String) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
 
     Spacer(Modifier.height(8.dp))
 
-    var isLibraryExpanded by remember { mutableStateOf(true) }
-    var librarySortMode by remember { mutableStateOf("Recents") }
-    var libraryViewMode by remember { mutableStateOf("List") }
     var showSortMenu by remember { mutableStateOf(false) }
 
     val rawPlaylists =
@@ -428,10 +447,21 @@ private fun ColumnScope.SidebarLibrarySection(
             else -> LibraryState.getOrderedPlaylists(rawPlaylists)
         }
 
+    val pinnedIds = LibraryState.pinnedPlaylistIds
+    val pinnedPlaylists = sortedPlaylists.filter { it.id in pinnedIds }
+    val regularPlaylists = sortedPlaylists.filter { it.id !in pinnedIds }
+    val pinnedAutoEntries = pinnedIds
+        .filter { it.startsWith("auto:") }
+        .mapNotNull { id ->
+            val type = id.removePrefix("auto:")
+            val info = autoPlaylistInfo(type)
+            if (info != null) id to info else null
+        }
+
     SidebarSectionHeader(
         title = "Library",
         isExpanded = isLibraryExpanded,
-        onToggle = { isLibraryExpanded = !isLibraryExpanded },
+        onToggle = onToggleExpanded,
         colorScheme = colorScheme,
         trailingContent = {
             if (isLibraryExpanded) {
@@ -464,10 +494,10 @@ private fun ColumnScope.SidebarLibrarySection(
                             listOf("Recents", "Recently Added", "Alphabetical", "Creator").forEach { mode ->
                                 DropdownMenuItem(
                                     text = { Text(mode, style = MaterialTheme.typography.bodySmall) },
-                                    onClick = {
-                                        librarySortMode = mode
-                                        showSortMenu = false
-                                    },
+                                                onClick = {
+                                                        onSortModeChange(mode)
+                                                        showSortMenu = false
+                                                    },
                                     leadingIcon =
                                         if (librarySortMode == mode) {
                                             {
@@ -486,7 +516,7 @@ private fun ColumnScope.SidebarLibrarySection(
                     }
 
                     IconButton(
-                        onClick = { libraryViewMode = if (libraryViewMode == "List") "Grid" else "List" },
+                        onClick = { onViewModeChange(if (libraryViewMode == "List") "Grid" else "List") },
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
@@ -510,7 +540,83 @@ private fun ColumnScope.SidebarLibrarySection(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                gridItems(sortedPlaylists) { playlist ->
+                val hasPinned = pinnedPlaylists.isNotEmpty() || pinnedAutoEntries.isNotEmpty()
+                if (hasPinned) {
+                    pinnedAutoEntries.forEach { (id, info) ->
+                        val playlistType = id.removePrefix("auto:")
+                        item(key = "grid_pinned_$id") {
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box(Modifier.fillMaxWidth().pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) showMenu = true
+                                    }
+                                }
+                            }) {
+                                PinnedAutoGridThumb(
+                                    title = info.first,
+                                    icon = info.third,
+                                    colorScheme = colorScheme,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        PlaylistAlbumState.selectedLocalPlaylist = playlistType
+                                        NavigationState.navigateTo(localPlaylist = playlistType)
+                                    },
+                                )
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Unpin") },
+                                        leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, null) },
+                                        onClick = { LibraryState.toggleSidebarPin(id); showMenu = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    pinnedPlaylists.forEach { playlist ->
+                        item(key = "grid_pinned_${playlist.id}") {
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                                    showMenu = true
+                                                }
+                                            }
+                                        }
+                                    },
+                            ) {
+                                SidebarPlaylistGridEntry(
+                                    playlist = playlist,
+                                    colorScheme = colorScheme,
+                                    onClick = { focusManager.clearFocus() },
+                                )
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Unpin") },
+                                        leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, null) },
+                                        onClick = {
+                                            LibraryState.toggleSidebarPin(playlist.id)
+                                            showMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            color = colorScheme.outlineVariant,
+                        )
+                    }
+                }
+                gridItems(regularPlaylists) { playlist ->
                     SidebarPlaylistGridEntry(
                         playlist = playlist,
                         colorScheme = colorScheme,
@@ -520,8 +626,94 @@ private fun ColumnScope.SidebarLibrarySection(
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f).alpha(expansionProgress)) {
-                items(sortedPlaylists) { playlist ->
-                    // Scale thumbnail size between 40dp (collapsed feel) and 56dp (expanded) based on expansionProgress
+                val hasPinned = pinnedPlaylists.isNotEmpty() || pinnedAutoEntries.isNotEmpty()
+                if (hasPinned) {
+                    item {
+                        Text(
+                            "Pinned",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 20.dp, bottom = 4.dp, top = 4.dp),
+                        )
+                    }
+                    pinnedAutoEntries.forEach { (id, info) ->
+                        val playlistType = id.removePrefix("auto:")
+                        item(key = "pinned_$id") {
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box(Modifier.fillMaxWidth().pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) showMenu = true
+                                    }
+                                }
+                            }) {
+                                PinnedAutoSidebarRow(
+                                    title = info.first,
+                                    subtitle = info.second,
+                                    icon = info.third,
+                                    colorScheme = colorScheme,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        PlaylistAlbumState.selectedLocalPlaylist = playlistType
+                                        NavigationState.navigateTo(localPlaylist = playlistType)
+                                    },
+                                )
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Unpin") },
+                                        leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, null) },
+                                        onClick = { LibraryState.toggleSidebarPin(id); showMenu = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    pinnedPlaylists.forEach { playlist ->
+                        item(key = "pinned_${playlist.id}") {
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                                    showMenu = true
+                                                }
+                                            }
+                                        }
+                                    },
+                            ) {
+                                SidebarPlaylistEntry(
+                                    playlist,
+                                    colorScheme,
+                                    onClick = { focusManager.clearFocus() },
+                                    thumbSize = 40.dp
+                                )
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Unpin") },
+                                        leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, null) },
+                                        onClick = {
+                                            LibraryState.toggleSidebarPin(playlist.id)
+                                            showMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            color = colorScheme.outlineVariant,
+                        )
+                    }
+                }
+                items(regularPlaylists) { playlist ->
                     val thumbSize = androidx.compose.ui.unit.lerp(40.dp, 56.dp, expansionProgress)
                     SidebarPlaylistEntry(
                         playlist,
@@ -540,6 +732,7 @@ private fun ColumnScope.SidebarLibrarySection(
 @Composable
 private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
     val focusManager = LocalFocusManager.current
+    val pinnedIds = LibraryState.pinnedPlaylistIds
     val rawPlaylists =
         LibraryState.getOrderedPlaylists(
             HomeState.librarySections["Library"]
@@ -549,19 +742,158 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
                 ?.filterNot { it.isHiddenLibraryPlaylist() }
                 ?: emptyList(),
         )
+    val pinnedPlaylists = rawPlaylists.filter { it.id in pinnedIds }
+    val pinnedAutoEntries = pinnedIds
+        .filter { it.startsWith("auto:") }
+        .mapNotNull { id ->
+            val type = id.removePrefix("auto:")
+            val info = autoPlaylistInfo(type)
+            if (info != null) id to info else null
+        }
 
     LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = PaddingValues(vertical = 4.dp),
     ) {
-        items(rawPlaylists) { playlist ->
+        pinnedAutoEntries.forEach { (id, info) ->
+            val playlistType = id.removePrefix("auto:")
+            item(key = "collapsed_pinned_$id") {
+                var showMenu by remember { mutableStateOf(false) }
+                Box(Modifier.fillMaxWidth().pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) showMenu = true
+                        }
+                    }
+                }) {
+                    CollapsedAutoThumb(
+                        icon = info.third,
+                        colorScheme = colorScheme,
+                        onClick = {
+                            focusManager.clearFocus()
+                            PlaylistAlbumState.selectedLocalPlaylist = playlistType
+                            NavigationState.navigateTo(localPlaylist = playlistType)
+                        },
+                    )
+                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Unpin") },
+                            leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, null) },
+                            onClick = { LibraryState.toggleSidebarPin(id); showMenu = false },
+                        )
+                    }
+                }
+            }
+        }
+        pinnedPlaylists.forEach { playlist ->
+            item(key = "collapsed_pinned_${playlist.id}") {
+                var showMenu by remember { mutableStateOf(false) }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                        showMenu = true
+                                    }
+                                }
+                            }
+                        },
+                ) {
+                    CollapsedPlaylistThumb(
+                        playlist = playlist,
+                        colorScheme = colorScheme,
+                        onClick = { focusManager.clearFocus() },
+                    )
+                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Unpin") },
+                            leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, null) },
+                            onClick = {
+                                LibraryState.toggleSidebarPin(playlist.id)
+                                showMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (pinnedAutoEntries.isNotEmpty() || pinnedPlaylists.isNotEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(2.dp, 16.dp).background(colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(1.dp)))
+                }
+            }
+        }
+        items(rawPlaylists.filter { it.id !in pinnedIds }) { playlist ->
             CollapsedPlaylistThumb(
                 playlist = playlist,
                 colorScheme = colorScheme,
                 onClick = { focusManager.clearFocus() },
             )
         }
+    }
+}
+
+@Composable
+private fun CollapsedAutoThumb(
+    icon: ImageVector,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun PinnedAutoGridThumb(
+    title: String,
+    icon: ImageVector,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = colorScheme.onSecondaryContainer, modifier = Modifier.size(32.dp))
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            color = colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -667,6 +999,62 @@ fun SidebarWithPlayerAndSearch(
 
 private val MyStatsIcon = MetrolistIcons.Outlined.Whatshot
 private val MyTogetherIcon = MetrolistIcons.Outlined.Group
+
+private fun autoPlaylistInfo(type: String): Triple<String, String, ImageVector>? = when (type) {
+    "liked" -> Triple("Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder)
+    "downloaded" -> Triple("Downloaded", "Offline songs", MetrolistIcons.Outlined.Download)
+    "top50" -> Triple("My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp)
+    "cached" -> Triple("Cached", "Cached songs", MetrolistIcons.Outlined.Cached)
+    "uploaded" -> Triple("Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload)
+    else -> null
+}
+
+@Composable
+private fun PinnedAutoSidebarRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 @Composable
 fun SidebarSectionHeader(
