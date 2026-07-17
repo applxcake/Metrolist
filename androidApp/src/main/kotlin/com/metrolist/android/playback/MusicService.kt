@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
@@ -101,6 +102,7 @@ import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
 import java.io.IOException
+import java.net.MalformedURLException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
@@ -379,31 +381,39 @@ class MusicService :
                 }
             }
         }
-        player.onPlaybackError = { mediaId, error ->
-            Timber.tag(TAG).w(
-                error,
-                "playback error mediaId=%s index=%d queueSize=%d state=%d playWhenReady=%s",
-                mediaId ?: "unknown",
-                player.currentMediaItemIndex,
-                player.mediaItemCount,
-                player.exoPlayerInstance?.playbackState ?: Player.STATE_IDLE,
-                player.exoPlayerInstance?.playWhenReady ?: false,
-            )
-            PlaybackErrorReporter.report(
-                error = error,
-                context =
-                    PlaybackErrorContext(
-                        stage = "player_runtime",
-                        videoId = mediaId,
-                        clientName = player.currentPlaybackResource?.clientName,
-                        profileId = player.currentPlaybackResource?.profileId,
-                        playerErrorCode = error.errorCode,
-                        queueIndex = player.currentMediaItemIndex,
-                        queueSize = player.mediaItemCount,
-                        recovered = false,
-                    ),
-            )
-            mediaId?.let(::skipCurrentAfterPlaybackError)
+        player.onPlaybackError = playbackError@{ mediaId, error ->
+            val failedIndex = player.currentMediaItemIndex
+            val failedItem = player.getMediaItemAt(failedIndex)
+            val unresolvedPlaceholder =
+                failedItem?.localConfiguration?.uri?.scheme == "metrolist" &&
+                    generateSequence<Throwable>(error) { it.cause }.any { cause ->
+                        cause is MalformedURLException &&
+                            cause.message?.contains("unknown protocol: metrolist", ignoreCase = true) == true
+                    }
+            if (mediaId != null && failedIndex >= 0 && failedItem?.mediaId == mediaId && unresolvedPlaceholder) {
+                val sessionId = queueSessionId
+                val shouldResume = player.exoPlayerInstance?.playWhenReady == true
+                serviceScope.launch {
+                    val recovered = ensureQueueItemResolved(failedIndex, showError = false)
+                    val exoPlayer = player.exoPlayerInstance
+                    if (
+                        recovered &&
+                        sessionId == queueSessionId &&
+                        exoPlayer != null &&
+                        exoPlayer.currentMediaItemIndex == failedIndex &&
+                        exoPlayer.currentMediaItem?.mediaId == mediaId
+                    ) {
+                        Timber.tag(TAG).w("recovered unresolved queue placeholder mediaId=%s index=%d", mediaId, failedIndex)
+                        player.skipToQueueItem(failedIndex)
+                        exoPlayer.prepare()
+                        if (shouldResume) player.resume()
+                    } else if (sessionId == queueSessionId && player.currentSong.value?.id == mediaId) {
+                        handleTerminalPlaybackError(mediaId, error)
+                    }
+                }
+                return@playbackError
+            }
+            handleTerminalPlaybackError(mediaId, error)
         }
 
         val listenerStart = SystemClock.elapsedRealtime()
@@ -440,6 +450,36 @@ class MusicService :
         startQueuedYouTubeHistoryRetry()
 
         Timber.tag(TAG).d("onCreate service init complete totalElapsed=%dms", SystemClock.elapsedRealtime() - onCreateStart)
+    }
+
+    private fun handleTerminalPlaybackError(
+        mediaId: String?,
+        error: PlaybackException,
+    ) {
+        Timber.tag(TAG).w(
+            error,
+            "playback error mediaId=%s index=%d queueSize=%d state=%d playWhenReady=%s",
+            mediaId ?: "unknown",
+            player.currentMediaItemIndex,
+            player.mediaItemCount,
+            player.exoPlayerInstance?.playbackState ?: Player.STATE_IDLE,
+            player.exoPlayerInstance?.playWhenReady ?: false,
+        )
+        PlaybackErrorReporter.report(
+            error = error,
+            context =
+                PlaybackErrorContext(
+                    stage = "player_runtime",
+                    videoId = mediaId,
+                    clientName = player.currentPlaybackResource?.clientName,
+                    profileId = player.currentPlaybackResource?.profileId,
+                    playerErrorCode = error.errorCode,
+                    queueIndex = player.currentMediaItemIndex,
+                    queueSize = player.mediaItemCount,
+                    recovered = false,
+                ),
+        )
+        mediaId?.let(::skipCurrentAfterPlaybackError)
     }
 
     override fun onStartCommand(

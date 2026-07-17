@@ -25,7 +25,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -260,7 +260,7 @@ fun HomeScreen(
                         .padding(top = topPadding),
                 ) {
                     if (showTopRefreshIndicator) {
-                        ContainedLoadingIndicator()
+                        CircularProgressIndicator()
                     } else {
                         PullToRefreshDefaults.Indicator(
                             state = pullToRefreshState,
@@ -747,7 +747,7 @@ private fun LazyListScope.renderHomeContent(
                         .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                ContainedLoadingIndicator()
+                CircularProgressIndicator()
             }
         }
     }

@@ -150,7 +150,7 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
                 }
             }
         } catch (e: Exception) {
-            YtLogger.e(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}", e)
+            YtLogger.w(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}")
             null
         }
 

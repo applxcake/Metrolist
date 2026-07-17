@@ -180,7 +180,7 @@ class InnerTube(
             } catch (e: Exception) {
                 attempt++
                 if (attempt >= maxAttempts) {
-                    YtLogger.e(TAG, "$operation failed after $maxAttempts attempts", e)
+                    YtLogger.w(TAG, "$operation failed after $maxAttempts attempts: ${e.message}")
                     throw e
                 }
                 YtLogger.w(
@@ -686,7 +686,7 @@ class InnerTube(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "fetchFreshVisitorData failed", e)
+            YtLogger.w(TAG, "fetchFreshVisitorData failed: ${e.message}")
             null
         }
 }

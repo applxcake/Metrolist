@@ -38,7 +38,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -398,7 +398,7 @@ fun AutoPlaylistScreen(
             when {
                 isLoading && !hasLoadedOnce -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        ContainedLoadingIndicator()
+                        CircularProgressIndicator()
                     }
                 }
 
@@ -508,7 +508,7 @@ fun AutoPlaylistScreen(
                         .align(Alignment.TopCenter)
                         .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    ContainedLoadingIndicator()
+                    CircularProgressIndicator()
                 }
             }
         }

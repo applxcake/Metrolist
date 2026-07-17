@@ -71,7 +71,12 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         if (missingPlugins.isNotEmpty()) {
             throw GradleException("The distro GStreamer installation is missing required plugins: $missingPlugins")
         }
-        copyRuntimeDependencies(
+        val runtimeRoots =
+            pluginsDir.listFiles().orEmpty().toList() +
+                libDir.listFiles().orEmpty().toList() +
+                gioModulesDir.listFiles().orEmpty().toList()
+        copyRuntimeDependencies(runtimeRoots, libDir)
+        validateRuntimeDependencies(
             pluginsDir.listFiles().orEmpty().toList() +
                 libDir.listFiles().orEmpty().toList() +
                 gioModulesDir.listFiles().orEmpty().toList(),
@@ -113,10 +118,28 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         seeds: List<File>,
         destinationDirectory: File,
     ) {
-        val seedPaths = seeds.mapTo(mutableSetOf()) { it.canonicalPath }
-        resolveRuntimeDependencies(seeds).filterNot { it.canonicalPath in seedPaths }.forEach { dependency ->
+        val seedKeys = seeds.mapTo(mutableSetOf()) { it.name to it.canonicalPath }
+        resolveRuntimeDependencies(seeds).filterNot { (it.name to it.file.canonicalPath) in seedKeys }.forEach { dependency ->
             val destination = File(destinationDirectory, dependency.name)
-            if (!destination.exists()) dependency.canonicalFile.copyTo(destination)
+            if (!destination.exists()) dependency.file.canonicalFile.copyTo(destination)
+        }
+    }
+
+    private fun validateRuntimeDependencies(
+        runtimeFiles: List<File>,
+        libraryDirectory: File,
+    ) {
+        val missing =
+            runtimeFiles.filter(File::isFile).flatMap { file ->
+                inspectLinkedLibraries(file).mapNotNull { dependency ->
+                    dependency.name
+                        .takeIf(::shouldBundleRuntimeDependency)
+                        ?.takeUnless { File(libraryDirectory, it).isFile }
+                        ?.let { "${file.name} -> $it" }
+                }
+            }.distinct()
+        if (missing.isNotEmpty()) {
+            throw GradleException("GStreamer AppImage runtime is missing linked libraries: $missing")
         }
     }
 
@@ -171,39 +194,49 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
             return files.filter(File::exists).distinctBy(File::getAbsolutePath)
         }
 
-        private fun resolveRuntimeDependencies(seeds: List<File>): List<File> {
-            val resolved = mutableListOf<File>()
-            val visited = mutableSetOf<String>()
-            val pending = ArrayDeque(seeds.filter(File::isFile))
-        while (pending.isNotEmpty()) {
-            val file = pending.removeFirst()
-            if (!visited.add(file.canonicalPath)) continue
-            if (!shouldBundleRuntimeDependency(file)) continue
-            resolved += file
-            inspectLinkedLibraries(file).forEach { dependency ->
-                if (dependency.isFile && shouldBundleRuntimeDependency(dependency)) pending.add(dependency)
+        private fun resolveRuntimeDependencies(seeds: List<File>): List<LinkedLibrary> {
+            val resolved = mutableListOf<LinkedLibrary>()
+            val visited = mutableSetOf<Pair<String, String>>()
+            val pending = ArrayDeque(seeds.filter(File::isFile).map { LinkedLibrary(it.name, it) })
+            while (pending.isNotEmpty()) {
+                val library = pending.removeFirst()
+                if (!visited.add(library.name to library.file.canonicalPath)) continue
+                if (!shouldBundleRuntimeDependency(library.name)) continue
+                resolved += library
+                inspectLinkedLibraries(library.file).forEach { dependency ->
+                    if (shouldBundleRuntimeDependency(dependency.name)) pending.add(dependency)
+                }
             }
+            return resolved
         }
-        return resolved
-    }
 
-        private fun inspectLinkedLibraries(file: File): List<File> {
-            val process = runCatching {
-                ProcessBuilder("ldd", file.absolutePath).redirectErrorStream(true).start()
-            }.getOrNull() ?: return emptyList()
+        private fun inspectLinkedLibraries(file: File): List<LinkedLibrary> {
+            val process =
+                runCatching {
+                    ProcessBuilder("ldd", file.absolutePath).redirectErrorStream(true).start()
+                }.getOrElse { throw GradleException("Failed to inspect linked libraries for ${file.absolutePath}", it) }
             val lines = process.inputStream.bufferedReader().use { it.readLines() }
-            if (process.waitFor() != 0) return emptyList()
+            if (process.waitFor() != 0) {
+                throw GradleException("ldd failed for ${file.absolutePath}: ${lines.joinToString("; ")}")
+            }
+            lines.firstOrNull { "=> not found" in it }?.let { unresolved ->
+                throw GradleException("Unresolved runtime dependency for ${file.absolutePath}: ${unresolved.trim()}")
+            }
             return lines.mapNotNull { line ->
                 val value = line.trim()
-                val path =
-                    if ("=>" in value) value.substringAfter("=>").trim().substringBefore(' ')
-                    else value.substringBefore(' ')
-                path.takeIf { it.startsWith('/') }?.let(::File)
+                val name = if ("=>" in value) value.substringBefore("=>").trim() else value.substringBefore(' ').substringAfterLast('/')
+                val path = if ("=>" in value) value.substringAfter("=>").trim().substringBefore(' ') else value.substringBefore(' ')
+                path.takeIf { it.startsWith('/') }?.let { LinkedLibrary(name, File(it)) }
             }
         }
 
-        private fun shouldBundleRuntimeDependency(file: File): Boolean =
-            file.name !in HOST_LIBRARIES && HOST_LIBRARY_PREFIXES.none(file.name::startsWith)
+        private fun shouldBundleRuntimeDependency(name: String): Boolean =
+            name !in HOST_LIBRARIES && HOST_LIBRARY_PREFIXES.none(name::startsWith)
+
+        private data class LinkedLibrary(
+            val name: String,
+            val file: File,
+        )
 
         private val HOST_LIBRARIES =
             setOf(

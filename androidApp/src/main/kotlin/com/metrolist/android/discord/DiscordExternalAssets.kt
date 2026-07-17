@@ -114,7 +114,7 @@ object DiscordExternalAssets {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "external-assets: failed for %d urls", missing.size)
+            Timber.tag(TAG).w(e, "external-assets: failed for %d urls", missing.size)
             resolved
         }
     }

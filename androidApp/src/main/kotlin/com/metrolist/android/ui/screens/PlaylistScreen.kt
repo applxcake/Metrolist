@@ -312,7 +312,7 @@ fun PlaylistScreen(
             when {
                 isLoading && playlistInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.ContainedLoadingIndicator()
+                        androidx.compose.material3.CircularProgressIndicator()
                     }
                 }
 
@@ -579,7 +579,7 @@ fun PlaylistScreen(
                         .align(Alignment.TopCenter)
                         .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    androidx.compose.material3.ContainedLoadingIndicator()
+                    androidx.compose.material3.CircularProgressIndicator()
                 }
             }
             if (operationState.inProgressSongIds.isNotEmpty()) {
@@ -765,7 +765,7 @@ private fun AddSongSheet(
                         .padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.material3.ContainedLoadingIndicator()
+                    androidx.compose.material3.CircularProgressIndicator()
                 }
             } else {
                 LazyColumn(

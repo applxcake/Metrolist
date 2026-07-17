@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -242,7 +242,7 @@ fun LoginScreen(
             }
 
             if (tvWarningAccepted && isLoading) {
-                ContainedLoadingIndicator(
+                CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center),
                 )
             }

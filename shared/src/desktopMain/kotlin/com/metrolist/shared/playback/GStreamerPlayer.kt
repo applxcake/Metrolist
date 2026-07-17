@@ -316,6 +316,7 @@ class GStreamerPlayer {
             sourceName.contains("http", ignoreCase = true)
         ) return true
         if (message.contains("not enough data", ignoreCase = true) ||
+            message.contains("internal data stream error", ignoreCase = true) ||
             message.contains("Forbidden", ignoreCase = true) ||
             message.contains("HTTP", ignoreCase = true) ||
             message.contains("403", ignoreCase = true) ||

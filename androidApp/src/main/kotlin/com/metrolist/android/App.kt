@@ -43,6 +43,10 @@ import timber.log.Timber
 class App : Application(), SingletonImageLoader.Factory {
     companion object {
         private const val TAG = "App"
+        private const val CHUCKER_DATABASE_NAME = "chucker.db"
+        private const val CHUCKER_STORAGE_PREFERENCES = "metrolist_chucker_storage"
+        private const val CHUCKER_STORAGE_VERSION_KEY = "version"
+        private const val CHUCKER_STORAGE_VERSION = 1
         lateinit var instance: App
             private set
 
@@ -63,6 +67,7 @@ class App : Application(), SingletonImageLoader.Factory {
         AndroidContextProvider.applicationContext = applicationContext
 
         SentryManager.initialize(this)
+        migrateChuckerStorage()
         AndroidNetworkInspector.install(
             ChuckerInterceptor.Builder(this)
                 .collector(
@@ -129,6 +134,16 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
+    }
+
+    private fun migrateChuckerStorage() {
+        val preferences = getSharedPreferences(CHUCKER_STORAGE_PREFERENCES, MODE_PRIVATE)
+        if (preferences.getInt(CHUCKER_STORAGE_VERSION_KEY, 0) >= CHUCKER_STORAGE_VERSION) return
+
+        val databaseExists = getDatabasePath(CHUCKER_DATABASE_NAME).exists()
+        if (!databaseExists || deleteDatabase(CHUCKER_DATABASE_NAME)) {
+            preferences.edit().putInt(CHUCKER_STORAGE_VERSION_KEY, CHUCKER_STORAGE_VERSION).apply()
+        }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = createAppImageLoader(context)

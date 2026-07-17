@@ -168,7 +168,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.e(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}", e)
+            YtLogger.w(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}")
             cacheAndSave(cacheKey, null)
             return null
         }
@@ -314,12 +314,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                 it.forEach { r -> seen.add(r.trackId) }
             }
         } catch (e: TimeoutCancellationException) {
-            YtLogger.e(TAG, "iTunes search timed out for \"$query\": ${e.message}")
+            YtLogger.w(TAG, "iTunes search timed out for \"$query\": ${e.message}")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.e(TAG, "iTunes search failed for \"$query\": ${e.message}")
+            YtLogger.w(TAG, "iTunes search failed for \"$query\": ${e.message}")
         }
         return emptyList()
     }
@@ -347,12 +347,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                 it.forEach { r -> seen.add(r.trackId) }
             }
         } catch (e: TimeoutCancellationException) {
-            YtLogger.e(TAG, "Artist lookup timed out for $artistId: ${e.message}")
+            YtLogger.w(TAG, "Artist lookup timed out for $artistId: ${e.message}")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.e(TAG, "Artist lookup failed for $artistId: ${e.message}")
+            YtLogger.w(TAG, "Artist lookup failed for $artistId: ${e.message}")
         }
         return emptyList()
     }
@@ -379,12 +379,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             }
             return match?.artistId
         } catch (e: TimeoutCancellationException) {
-            YtLogger.e(TAG, "Artist ID lookup timed out: ${e.message}")
+            YtLogger.w(TAG, "Artist ID lookup timed out: ${e.message}")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.e(TAG, "Artist ID lookup failed: ${e.message}")
+            YtLogger.w(TAG, "Artist ID lookup failed: ${e.message}")
         }
         return null
     }
@@ -489,7 +489,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             val bundleRegex = Regex("""/assets/index[^"'\s]*\.js""")
             val bundlePath = bundleRegex.find(browseHtml)?.value
             if (bundlePath == null) {
-                YtLogger.e(TAG, "Cannot find JS bundle path in browse HTML")
+                YtLogger.w(TAG, "Cannot find JS bundle path in browse HTML")
                 return null
             }
             YtLogger.d(TAG, "Found bundle: $bundlePath")
@@ -505,7 +505,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             val jwtRegex = Regex("""eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
             val jwt = jwtRegex.find(js)?.value
             if (jwt == null) {
-                YtLogger.e(TAG, "Cannot extract JWT from JS bundle")
+                YtLogger.w(TAG, "Cannot extract JWT from JS bundle")
                 return null
             }
 
@@ -525,12 +525,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             YtLogger.d(TAG, "Dev token obtained, expires in ${(exp - now) / 3600}h")
             return jwt
         } catch (e: TimeoutCancellationException) {
-            YtLogger.e(TAG, "Dev token fetch timed out: ${e.message}")
+            YtLogger.w(TAG, "Dev token fetch timed out: ${e.message}")
             return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "Failed to get dev token: ${e.message}", e)
+            YtLogger.w(TAG, "Failed to get dev token: ${e.message}")
             return null
         }
     }
@@ -558,10 +558,10 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             val body = response.bodyAsText()
             if (response.status.value == 401) {
                 tokenMutex.withLock { tokenCache = null }
-                YtLogger.e(TAG, "AMP API 401 - token rejected")
+                YtLogger.w(TAG, "AMP API 401 - token rejected")
             }
             if (!response.status.value.toString().startsWith("2")) {
-                YtLogger.e(TAG, "AMP API returned ${response.status.value} (body omitted)")
+                YtLogger.w(TAG, "AMP API returned ${response.status.value} (body omitted)")
                 return null
             }
 
@@ -587,12 +587,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             YtLogger.d(TAG, "No video URLs in editorialVideo for collection $collectionId")
             return null
         } catch (e: TimeoutCancellationException) {
-            YtLogger.e(TAG, "AMP API request timed out: ${e.message}")
+            YtLogger.w(TAG, "AMP API request timed out: ${e.message}")
             return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "AMP API error: ${e.message}", e)
+            YtLogger.w(TAG, "AMP API error: ${e.message}")
             return null
         }
     }
@@ -639,12 +639,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
             return bestMp4
         } catch (e: TimeoutCancellationException) {
-            YtLogger.e(TAG, "M3U8 request timed out after 10s: ${e.message}")
+            YtLogger.w(TAG, "M3U8 request timed out after 10s: ${e.message}")
             return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "M3U8 parse error: ${e.message}", e)
+            YtLogger.w(TAG, "M3U8 parse error: ${e.message}")
             return null
         }
     }
