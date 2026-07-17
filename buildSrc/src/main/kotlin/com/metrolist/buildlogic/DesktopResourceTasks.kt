@@ -67,6 +67,8 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
             copyScanner(scannerDir, it)
         }
 
+        bundleMissingLinuxSystemLibraries(libDir, pluginsDir)
+
         val missingPlugins = ESSENTIAL_PLUGINS.filterNot { File(pluginsDir, it).isFile }
         if (missingPlugins.isNotEmpty()) {
             throw GradleException("The distro GStreamer installation is missing required plugins: $missingPlugins")
@@ -112,6 +114,53 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         val destination = source.copyTo(File(destinationDirectory, SCANNER_NAME), overwrite = true)
         destination.setExecutable(true, false)
         return true
+    }
+
+    private fun bundleMissingLinuxSystemLibraries(
+        libraryDirectory: File,
+        pluginDirectory: File,
+    ) {
+        val needed = mutableSetOf<String>()
+        val searchFiles = (pluginDirectory.listFiles()?.toList().orEmpty() + libraryDirectory.listFiles()?.toList().orEmpty())
+        for (file in searchFiles) {
+            if (file.isFile) {
+                for (libName in readElfNeededEntries(file)) {
+                    if ((libName.startsWith("libxml2") || libName.startsWith("libbz2")) && libName !in needed) {
+                        needed += libName
+                    }
+                }
+            }
+        }
+        if (needed.isEmpty()) return
+        logger.lifecycle("GStreamer: ensuring $needed are bundled")
+        needed.forEach { libName ->
+            val dest = File(libraryDirectory, libName)
+            if (dest.exists()) return@forEach
+            val candidates = mutableListOf<File>()
+            candidates.addAll(candidateLibraryDirectories.get().map(::File))
+            candidates.add(File("/usr/lib"))
+            candidates.add(File("/usr/lib64"))
+            for (candidate in candidates) {
+                val libFile = File(candidate, libName)
+                if (libFile.isFile) {
+                    libFile.canonicalFile.copyTo(dest)
+                    logger.debug("Bundled system library: $libName from ${libFile.parent}")
+                    break
+                }
+            }
+        }
+    }
+
+    private fun readElfNeededEntries(file: File): List<String> {
+        return runCatching {
+            val process = ProcessBuilder("readelf", "-d", file.absolutePath).redirectErrorStream(true).start()
+            val lines = process.inputStream.bufferedReader().use { it.readLines() }
+            process.waitFor()
+            lines.mapNotNull { line ->
+                val match = Regex("""NEEDED\s+\[([^\]]+)\]""").find(line)
+                match?.groupValues?.get(1)
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun copyRuntimeDependencies(
