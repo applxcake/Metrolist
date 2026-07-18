@@ -464,7 +464,6 @@ compose.desktop {
                     "-Xmx1g",
                 )
 
-            appResourcesRootDir.set(nativeResourcesDir)
 
             windows {
                 menu = true
