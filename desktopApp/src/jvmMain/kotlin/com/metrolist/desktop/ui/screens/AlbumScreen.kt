@@ -54,7 +54,7 @@ import com.metrolist.shared.utils.formatDurationSeconds
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
-import com.metrolist.desktop.ui.components.PlayerMenuPanel
+import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
@@ -96,7 +96,7 @@ private fun AlbumDesktopLayout(
     colorScheme: ColorScheme,
     listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
-    var showAlbumMenu by remember { mutableStateOf(false) }
+    val albumMenu = rememberCursorContextMenuState()
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Surface(
@@ -127,7 +127,7 @@ private fun AlbumDesktopLayout(
                 ) {
                     // Left Panel - Album Art and Buttons
                     Column(
-                        modifier = Modifier.width(400.dp),
+                        modifier = Modifier.width(400.dp).cursorContextMenu(albumMenu),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // Album Artwork
@@ -287,7 +287,7 @@ private fun AlbumDesktopLayout(
 
                             // Menu Button
                             Surface(
-                                onClick = { showAlbumMenu = true },
+                                onClick = albumMenu::open,
                                 shape = CircleShape,
                                 color = colorScheme.surfaceVariant,
                                 modifier = Modifier.size(56.dp),
@@ -327,23 +327,13 @@ private fun AlbumDesktopLayout(
             }
         }
 
-        // Album Menu Panel
-        if (showAlbumMenu) {
-            PlayerMenuPanel(
-                colorScheme = colorScheme,
-                song = songs.firstOrNull(),
-                onDismiss = { showAlbumMenu = false },
-                onShowAddToPlaylistDialog = {
-                    songs.firstOrNull()?.let { song ->
-                        PlayerState.showAddToPlaylistSong = song
-                        PlayerState.fetchUserPlaylists()
-                    }
-                    showAlbumMenu = false
-                },
-                onShowDetailsDialog = null,
-                onShowSleepTimerDialog = null,
-            )
-        }
+        AlbumContextMenu(
+            album = album,
+            songs = songs,
+            expanded = albumMenu.expanded,
+            offset = albumMenu.offset,
+            onDismiss = albumMenu::dismiss,
+        )
     }
 }
 
@@ -354,7 +344,7 @@ private fun AlbumCompactLayout(
     colorScheme: ColorScheme,
     listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
-    var showAlbumMenu by remember { mutableStateOf(false) }
+    val albumMenu = rememberCursorContextMenuState()
 
     Box {
         LazyColumn(
@@ -364,7 +354,7 @@ private fun AlbumCompactLayout(
         ) {
             item(key = "compact_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().cursorContextMenu(albumMenu),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -373,13 +363,16 @@ private fun AlbumCompactLayout(
                     }
 
                     // Three dot menu button for compact layout
-                    IconButton(onClick = { showAlbumMenu = true }) {
+                    IconButton(onClick = albumMenu::open) {
                         Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurface)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
 
-                Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 24.dp).cursorContextMenu(albumMenu),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Surface(
                         modifier = Modifier.size(160.dp).shadow(16.dp, RoundedCornerShape(8.dp)),
                         shape = RoundedCornerShape(8.dp),
@@ -445,23 +438,13 @@ private fun AlbumCompactLayout(
             }
         }
 
-        // Album Menu Panel for compact layout
-        if (showAlbumMenu) {
-            PlayerMenuPanel(
-                colorScheme = colorScheme,
-                song = songs.firstOrNull(),
-                onDismiss = { showAlbumMenu = false },
-                onShowAddToPlaylistDialog = {
-                    songs.firstOrNull()?.let { song ->
-                        PlayerState.showAddToPlaylistSong = song
-                        PlayerState.fetchUserPlaylists()
-                    }
-                    showAlbumMenu = false
-                },
-                onShowDetailsDialog = null,
-                onShowSleepTimerDialog = null,
-            )
-        }
+        AlbumContextMenu(
+            album = album,
+            songs = songs,
+            expanded = albumMenu.expanded,
+            offset = albumMenu.offset,
+            onDismiss = albumMenu::dismiss,
+        )
     }
 }
 

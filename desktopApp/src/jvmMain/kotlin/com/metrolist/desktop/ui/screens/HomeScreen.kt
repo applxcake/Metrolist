@@ -66,9 +66,11 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.ArtistContextMenu
+import com.metrolist.desktop.ui.components.EpisodeContextMenu
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
+import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
@@ -87,6 +89,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
@@ -292,9 +295,31 @@ private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
 @Composable
 private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
     val contextMenu = rememberCursorContextMenuState()
-    var speedDialMenuExpanded by remember { mutableStateOf(false) }
     val pinnedIds = HomeState.uiState.speedDialPinnedIds
     val pinnedIndex = pinnedIds.indexOf(item.id)
+    val reorderActions =
+        if (pinnedIndex >= 0) {
+            listOf(
+                PlayerMenuAction(
+                    MetrolistIcons.Default.ChevronLeft,
+                    "Move earlier",
+                    enabled = pinnedIndex > 0,
+                ) {
+                    HomeState.moveSpeedDialItemEarlier(item.id)
+                    contextMenu.dismiss()
+                },
+                PlayerMenuAction(
+                    MetrolistIcons.Default.ChevronRight,
+                    "Move later",
+                    enabled = pinnedIndex < pinnedIds.lastIndex,
+                ) {
+                    HomeState.moveSpeedDialItemLater(item.id)
+                    contextMenu.dismiss()
+                },
+            )
+        } else {
+            emptyList()
+        }
     Box(
         modifier = Modifier
             .width(156.dp)
@@ -327,10 +352,10 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
         if (pinnedIndex >= 0) {
             SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
         }
-        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem || item is PodcastItem) {
+        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem || item is PodcastItem || item is EpisodeItem) {
             Box(modifier = Modifier.align(Alignment.TopEnd)) {
                 IconButton(
-                    onClick = { speedDialMenuExpanded = true },
+                    onClick = contextMenu::open,
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
@@ -339,55 +364,51 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
                         tint = Color.White,
                     )
                 }
-                DropdownMenu(
-                    expanded = speedDialMenuExpanded,
-                    onDismissRequest = { speedDialMenuExpanded = false },
-                ) {
-                    if (pinnedIndex == -1) {
-                        DropdownMenuItem(
-                            text = { Text("Pin to Speed Dial") },
-                            leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
-                            onClick = {
-                                HomeState.pinSpeedDialItem(item)
-                                speedDialMenuExpanded = false
-                            },
-                        )
-                    } else {
-                        DropdownMenuItem(
-                            text = { Text("Unpin from Speed Dial") },
-                            leadingIcon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
-                            onClick = {
-                                HomeState.unpinSpeedDialItem(item.id)
-                                speedDialMenuExpanded = false
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Move earlier") },
-                            leadingIcon = { Icon(MetrolistIcons.Default.ChevronLeft, contentDescription = null) },
-                            enabled = pinnedIndex > 0,
-                            onClick = {
-                                HomeState.moveSpeedDialItemEarlier(item.id)
-                                speedDialMenuExpanded = false
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Move later") },
-                            leadingIcon = { Icon(MetrolistIcons.Default.ChevronRight, contentDescription = null) },
-                            enabled = pinnedIndex < pinnedIds.lastIndex,
-                            onClick = {
-                                HomeState.moveSpeedDialItemLater(item.id)
-                                speedDialMenuExpanded = false
-                            },
-                        )
-                    }
-                }
             }
         }
         when (item) {
-            is SongItem -> SongContextMenu(item, contextMenu.expanded, contextMenu.offset, onDismiss = contextMenu::dismiss)
-            is AlbumItem -> AlbumContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
-            is ArtistItem -> ArtistContextMenu(item, contextMenu.expanded, contextMenu.offset, contextMenu::dismiss)
-            is PlaylistItem -> PlaylistContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
+            is SongItem -> SongContextMenu(
+                item,
+                contextMenu.expanded,
+                contextMenu.offset,
+                additionalActions = reorderActions,
+                onDismiss = contextMenu::dismiss,
+            )
+            is AlbumItem -> AlbumContextMenu(
+                item,
+                expanded = contextMenu.expanded,
+                offset = contextMenu.offset,
+                additionalActions = reorderActions,
+                onDismiss = contextMenu::dismiss,
+            )
+            is ArtistItem -> ArtistContextMenu(
+                item,
+                contextMenu.expanded,
+                contextMenu.offset,
+                contextMenu::dismiss,
+                additionalActions = reorderActions,
+            )
+            is PlaylistItem -> PlaylistContextMenu(
+                item,
+                expanded = contextMenu.expanded,
+                offset = contextMenu.offset,
+                additionalActions = reorderActions,
+                onDismiss = contextMenu::dismiss,
+            )
+            is PodcastItem -> PodcastContextMenu(
+                item,
+                expanded = contextMenu.expanded,
+                offset = contextMenu.offset,
+                additionalActions = reorderActions,
+                onDismiss = contextMenu::dismiss,
+            )
+            is EpisodeItem -> EpisodeContextMenu(
+                item,
+                contextMenu.expanded,
+                contextMenu.offset,
+                contextMenu::dismiss,
+                additionalActions = reorderActions,
+            )
             else -> Unit
         }
     }

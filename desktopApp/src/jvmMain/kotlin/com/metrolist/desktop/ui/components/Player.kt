@@ -101,6 +101,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.state.AppState
@@ -620,6 +621,8 @@ internal fun QueueListItem(
             song = song,
             expanded = contextMenu.expanded,
             offset = contextMenu.offset,
+            onRemoveFromPlaylist = onRemove,
+            removeLabel = "Remove from queue",
             onDismiss = contextMenu::dismiss,
         )
     }
@@ -860,7 +863,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
     var isDragging by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
-    var showPlayerMenu by remember { mutableStateOf(false) }
+    val playerMenu = rememberCursorContextMenuState()
     var showSleepDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
 
@@ -875,6 +878,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
         modifier =
             Modifier
                 .fillMaxWidth()
+                .cursorContextMenu(playerMenu)
                 .background(colorScheme.surfaceContainer),
     ) {
         val width = maxWidth
@@ -1097,7 +1101,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             modifier = Modifier.size(28.dp),
                         ) {
                             IconButton(
-                                onClick = { showPlayerMenu = true },
+                                onClick = playerMenu::openAnchored,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 Icon(
@@ -1110,23 +1114,26 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         }
 
                         // Player Menu Panel
-                        if (showPlayerMenu) {
+                        if (playerMenu.expanded) {
                             PlayerMenuPanel(
-                                colorScheme = colorScheme,
-                                onDismiss = { showPlayerMenu = false },
+                                expanded = playerMenu.expanded,
+                                offset = playerMenu.offset,
+                                anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
+                                animated = false,
+                                onDismiss = playerMenu::dismiss,
                                 onShowAddToPlaylistDialog = {
-                                    showPlayerMenu = false
+                                    playerMenu.dismiss()
                                     PlayerState.currentTrack?.let { song ->
                                         PlayerState.showAddToPlaylistSong = song
                                         PlayerState.fetchUserPlaylists()
                                     }
                                 },
                                 onShowDetailsDialog = {
-                                    showPlayerMenu = false
+                                    playerMenu.dismiss()
                                     showDetailsDialog = true
                                 },
                                 onShowSleepTimerDialog = {
-                                    showPlayerMenu = false
+                                    playerMenu.dismiss()
                                     showSleepDialog = true
                                 },
                             )

@@ -34,7 +34,7 @@ import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
-import com.metrolist.desktop.ui.components.PlayerMenuPanel
+import com.metrolist.desktop.ui.components.CollectionContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
@@ -433,7 +433,7 @@ private fun LocalPlaylistDesktopLayout(
     onRemoveSelected: () -> Unit,
     onClear: () -> Unit,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    val collectionMenu = rememberCursorContextMenuState()
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Surface(
@@ -463,7 +463,7 @@ private fun LocalPlaylistDesktopLayout(
                 ) {
                     // Left Panel
                     Column(
-                        modifier = Modifier.width(400.dp),
+                        modifier = Modifier.width(400.dp).cursorContextMenu(collectionMenu),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Surface(
@@ -530,7 +530,7 @@ private fun LocalPlaylistDesktopLayout(
                             }
 
                             Surface(
-                                onClick = { showMenu = true },
+                                onClick = collectionMenu::open,
                                 shape = CircleShape,
                                 color = colorScheme.surfaceVariant,
                                 modifier = Modifier.size(56.dp),
@@ -585,22 +585,15 @@ private fun LocalPlaylistDesktopLayout(
             }
         }
 
-        if (showMenu) {
-            PlayerMenuPanel(
-                colorScheme = colorScheme,
-                song = songs.firstOrNull(),
-                onDismiss = { showMenu = false },
-                onShowAddToPlaylistDialog = {
-                    songs.firstOrNull()?.let { song ->
-                        PlayerState.showAddToPlaylistSong = song
-                        PlayerState.fetchUserPlaylists()
-                    }
-                    showMenu = false
-                },
-                onShowDetailsDialog = null,
-                onShowSleepTimerDialog = null,
-            )
-        }
+        CollectionContextMenu(
+            title = title,
+            subtitle = subtitle,
+            songs = songs,
+            fallbackIcon = icon,
+            expanded = collectionMenu.expanded,
+            offset = collectionMenu.offset,
+            onDismiss = collectionMenu::dismiss,
+        )
     }
 }
 
@@ -633,7 +626,7 @@ private fun LocalPlaylistCompactLayout(
     onRemoveSelected: () -> Unit,
     onClear: () -> Unit,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    val collectionMenu = rememberCursorContextMenuState()
 
     Box {
         LazyColumn(
@@ -643,20 +636,23 @@ private fun LocalPlaylistCompactLayout(
         ) {
             item(key = "compact_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().cursorContextMenu(collectionMenu),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
-                    IconButton(onClick = { showMenu = true }) {
+                    IconButton(onClick = collectionMenu::open) {
                         Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurface)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
 
-                Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 24.dp).cursorContextMenu(collectionMenu),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Surface(
                         modifier = Modifier.size(160.dp).shadow(16.dp, RoundedCornerShape(8.dp)),
                         shape = RoundedCornerShape(8.dp),
@@ -729,22 +725,15 @@ private fun LocalPlaylistCompactLayout(
             }
         }
 
-        if (showMenu) {
-            PlayerMenuPanel(
-                colorScheme = colorScheme,
-                song = songs.firstOrNull(),
-                onDismiss = { showMenu = false },
-                onShowAddToPlaylistDialog = {
-                    songs.firstOrNull()?.let { song ->
-                        PlayerState.showAddToPlaylistSong = song
-                        PlayerState.fetchUserPlaylists()
-                    }
-                    showMenu = false
-                },
-                onShowDetailsDialog = null,
-                onShowSleepTimerDialog = null,
-            )
-        }
+        CollectionContextMenu(
+            title = title,
+            subtitle = subtitle,
+            songs = songs,
+            fallbackIcon = icon,
+            expanded = collectionMenu.expanded,
+            offset = collectionMenu.offset,
+            onDismiss = collectionMenu::dismiss,
+        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.ui.components.EpisodeContextMenu
+import com.metrolist.desktop.ui.components.PodcastContextMenu
+import com.metrolist.desktop.ui.components.cursorContextMenu
+import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -48,13 +53,18 @@ fun PodcastScreen(colorScheme: ColorScheme) {
         }
         else -> {
             val songs = page.episodes.map { it.toSongItem(page.podcast.title) }
+            val podcastMenu = rememberCursorContextMenuState()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(32.dp, 24.dp, 32.dp, 120.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.cursorContextMenu(podcastMenu),
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         AsyncImage(
                             url = page.podcast.thumbnail,
                             contentDescription = null,
@@ -74,38 +84,63 @@ fun PodcastScreen(colorScheme: ColorScheme) {
                                 FilledTonalButton(onClick = PodcastState::togglePodcastSaved) {
                                     Text(if (page.saved) "Saved" else "Save")
                                 }
+                                IconButton(onClick = podcastMenu::open) {
+                                    Icon(MetrolistIcons.Default.MoreVert, "Podcast actions")
+                                }
                             }
                         }
                     }
+                    PodcastContextMenu(
+                        podcast = page.podcast,
+                        songs = songs,
+                        expanded = podcastMenu.expanded,
+                        offset = podcastMenu.offset,
+                        onDismiss = podcastMenu::dismiss,
+                        isSaved = page.saved,
+                        onToggleSaved = PodcastState::togglePodcastSaved,
+                    )
                     Spacer(Modifier.height(20.dp))
                 }
                 itemsIndexed(page.episodes, key = { _, episode -> episode.id }) { index, episode ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-                            PlayerState.playTrack(songs[index], songs)
-                        },
-                        color = colorScheme.surfaceContainer,
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            AsyncImage(
-                                url = episode.thumbnail,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(episode.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    listOfNotNull(episode.author?.name, episode.publishDateText).joinToString(" · "),
-                                    color = colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
+                    val episodeMenu = rememberCursorContextMenuState()
+                    Box(Modifier.cursorContextMenu(episodeMenu)) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                                PlayerState.playTrack(songs[index], songs)
+                            },
+                            color = colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                AsyncImage(
+                                    url = episode.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
                                 )
-                            }
-                            IconButton(onClick = { PodcastState.toggleEpisodeSaved(episode) }) {
-                                Icon(MetrolistIcons.Outlined.LibraryAdd, if (episode.saved) "Remove saved episode" else "Save episode")
+                                Column(Modifier.weight(1f)) {
+                                    Text(episode.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        listOfNotNull(episode.author?.name, episode.publishDateText).joinToString(" · "),
+                                        color = colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
+                                IconButton(onClick = { PodcastState.toggleEpisodeSaved(episode) }) {
+                                    Icon(MetrolistIcons.Outlined.LibraryAdd, if (episode.saved) "Remove saved episode" else "Save episode")
+                                }
+                                IconButton(onClick = episodeMenu::open) {
+                                    Icon(MetrolistIcons.Default.MoreVert, "Episode actions")
+                                }
                             }
                         }
+                        EpisodeContextMenu(
+                            episode = episode,
+                            expanded = episodeMenu.expanded,
+                            offset = episodeMenu.offset,
+                            onDismiss = episodeMenu::dismiss,
+                            onToggleSaved = { PodcastState.toggleEpisodeSaved(episode) },
+                        )
                     }
                 }
             }

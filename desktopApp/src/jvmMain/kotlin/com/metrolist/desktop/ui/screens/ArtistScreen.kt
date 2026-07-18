@@ -69,8 +69,11 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.ArtistBanner
+import com.metrolist.desktop.ui.components.ArtistContextMenu
 import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
+import com.metrolist.desktop.ui.components.cursorContextMenu
+import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -97,6 +100,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
     var descriptionExpanded by remember { mutableStateOf(false) }
     var showAllPhotosFullScreen by remember { mutableStateOf(false) }
     val lazyListState = HomeState.rememberListState("artist_$artistId")
+    val artistMenu = rememberCursorContextMenuState()
 
     LaunchedEffect(lazyListState) {
         snapshotFlow {
@@ -119,7 +123,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
             LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize()) {
                 // ── Header with banner ──────────────────────────────────────────────
                 item {
-                    Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(420.dp).cursorContextMenu(artistMenu)) {
                         // Check cached banner first to prevent flashing and ensure priority
                         val cachedBanner = artistInfo?.id?.let { ArtistState.artistBannerCache[it] }
                         val bannerUrl =
@@ -284,6 +288,12 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                             },
                                     )
+                                }
+                                IconButton(
+                                    onClick = artistMenu::open,
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "Artist actions")
                                 }
                             }
                         }
@@ -521,6 +531,16 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                 }
 
                 item { Spacer(Modifier.height(32.dp)) }
+            }
+            artistInfo?.let { artist ->
+                ArtistContextMenu(
+                    artist = artist,
+                    expanded = artistMenu.expanded,
+                    offset = artistMenu.offset,
+                    isSubscribed = isSubscribed,
+                    onToggleSubscription = ArtistState::toggleArtistSubscription,
+                    onDismiss = artistMenu::dismiss,
+                )
             }
         }
     }

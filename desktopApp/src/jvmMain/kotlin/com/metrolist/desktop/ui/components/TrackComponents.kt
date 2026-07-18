@@ -460,6 +460,14 @@ fun YTGridItem(
                 )
             }
 
+            is PodcastItem -> {
+                PodcastContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
+            }
+
+            is EpisodeItem -> {
+                EpisodeContextMenu(item, contextMenu.expanded, contextMenu.offset, contextMenu::dismiss)
+            }
+
             else -> {}
         }
     }
@@ -728,6 +736,14 @@ fun YTListItem(
                     onRename = onRenamePlaylist?.let { action -> { action(item) } },
                     onDelete = onDeletePlaylist?.let { action -> { action(item) } },
                 )
+            }
+
+            is PodcastItem -> {
+                PodcastContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = contextMenu::dismiss)
+            }
+
+            is EpisodeItem -> {
+                EpisodeContextMenu(item, contextMenu.expanded, contextMenu.offset, contextMenu::dismiss)
             }
 
             else -> {}

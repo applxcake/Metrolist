@@ -77,10 +77,10 @@ fun PlayerCoreContent(
     isPlaying: Boolean,
     artworkSize: Dp,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    val playerMenu = rememberCursorContextMenuState()
 
     Box(
-        modifier = Modifier.widthIn(max = 700.dp),
+        modifier = Modifier.widthIn(max = 700.dp).cursorContextMenu(playerMenu),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -193,7 +193,7 @@ fun PlayerCoreContent(
                             modifier = Modifier.size(36.dp),
                         ) {
                             IconButton(
-                                onClick = { showMenu = true },
+                                onClick = playerMenu::open,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 Icon(
@@ -205,16 +205,17 @@ fun PlayerCoreContent(
                             }
                         }
 
-                        if (showMenu) {
+                        if (playerMenu.expanded) {
                             PlayerMenuPanel(
-                                colorScheme = MaterialTheme.colorScheme,
-                                onDismiss = { showMenu = false },
+                                expanded = playerMenu.expanded,
+                                offset = playerMenu.offset,
+                                onDismiss = playerMenu::dismiss,
                                 onShowAddToPlaylistDialog = {
                                     PlayerState.currentTrack?.let { song ->
                                         PlayerState.showAddToPlaylistSong = song
                                         PlayerState.fetchUserPlaylists()
                                     }
-                                    showMenu = false
+                                    playerMenu.dismiss()
                                 },
                                 onShowDetailsDialog = null,
                                 onShowSleepTimerDialog = null,

@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -56,11 +53,8 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.ListenTogetherState
-import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.ui.components.PlayerMenuAction
-import com.metrolist.shared.ui.components.PlayerMenuActionGroup
-import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlin.math.roundToInt
 
@@ -450,268 +444,136 @@ private fun LyricsToggleRow(
 
 @Composable
 fun PlayerMenuPanel(
-    colorScheme: ColorScheme,
-    song: com.metrolist.shared.model.SongItem? = null,
+    expanded: Boolean = true,
+    offset: androidx.compose.ui.unit.DpOffset = androidx.compose.ui.unit.DpOffset.Zero,
+    anchorOffset: androidx.compose.ui.unit.DpOffset = androidx.compose.ui.unit.DpOffset.Zero,
+    animated: Boolean = true,
     onDismiss: () -> Unit,
     onShowAddToPlaylistDialog: () -> Unit,
     onShowDetailsDialog: (() -> Unit)?,
     onShowSleepTimerDialog: (() -> Unit)?,
 ) {
-    val currentTrack = song ?: PlayerState.currentTrack
+    val currentTrack = PlayerState.currentTrack
     val listenTogetherManager = ListenTogetherState.listenTogetherManager
     val isInListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
     val isListenTogetherHost by listenTogetherManager.isHost.collectAsState()
     val isListenTogetherGuest = isInListenTogetherRoom && !isListenTogetherHost
-
-    Popup(
-        alignment = Alignment.BottomEnd,
-        offset = IntOffset(-8, -8),
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true),
-    ) {
-        Card(
-            modifier =
-                Modifier
-                    .width(320.dp)
-                    .heightIn(max = 800.dp),
-            shape = ComponentShapes.MenuExteriorShape,
-            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                PlayerMenuPrimaryActions(
-                    actions = listOfNotNull(
-                        currentTrack?.takeUnless { isListenTogetherGuest }?.let { track ->
-                            PlayerMenuAction(MetrolistIcons.Outlined.Sensors, "Start radio") {
-                                PlayerState.startRadio(track)
-                                onDismiss()
-                            }
-                        },
-                        currentTrack?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
-                                onShowAddToPlaylistDialog()
-                                onDismiss()
-                            }
-                        },
-                        currentTrack?.let { track ->
-                            PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
-                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                                onDismiss()
-                            }
-                        },
-                    ),
-                )
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-                    shape = ComponentShapes.MenuGroupShape,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        currentTrack?.let { track ->
-
-                            track.artists.firstOrNull { it.id != null }?.let { artist ->
-                                MenuActionRow(
-                                    icon = MetrolistIcons.Outlined.Person,
-                                    title = "View Artist",
-                                    subtitle = track.artists.joinToString { it.name },
-                                    colorScheme = colorScheme,
-                                ) {
-                                    ArtistState.fetchArtistData(requireNotNull(artist.id))
-                                    onDismiss()
-                                }
-                            }
-
-                            track.album?.takeIf { it.id != null }?.let { album ->
-                                MenuActionRow(
-                                    icon = MetrolistIcons.Outlined.Album,
-                                    title = "View Album",
-                                    subtitle = album.name,
-                                    colorScheme = colorScheme,
-                                ) {
-                                    PlaylistAlbumState.fetchAlbumData(requireNotNull(album.id))
-                                    onDismiss()
-                                }
-                            }
-
-                            val isDisliked = PlayerState.isDisliked(track.id)
-                            MenuActionRow(
-                                icon = MetrolistIcons.Filled.Remove,
-                                title = if (isDisliked) "Remove dislike" else "Dislike song",
-                                subtitle = if (isDisliked) "Allow this song to be liked again" else "Dislike this song on YouTube Music",
-                                colorScheme = colorScheme,
-                            ) {
-                                PlayerState.toggleDislike(track)
-                                onDismiss()
-                            }
-
-                            track.artists.firstOrNull { it.id != null }?.let { artist ->
-                                MenuActionRow(
-                                    icon = MetrolistIcons.Outlined.Block,
-                                    title = "Block artist",
-                                    subtitle = artist.name,
-                                    colorScheme = colorScheme,
-                                ) {
-                                    PlayerState.blockArtist(artist)
-                                    onDismiss()
-                                }
-                            }
-                        }
+    val sleepActive = PlayerState.sleepTimerEnabled
+    MediaContextMenu(
+        expanded = expanded,
+        offset = offset,
+        anchorOffset = anchorOffset,
+        animated = animated,
+        onDismiss = onDismiss,
+        title = currentTrack?.title ?: "Nothing playing",
+        subtitle = currentTrack?.artists?.joinToString(", ") { it.name },
+        thumbnail = currentTrack?.thumbnail,
+        isExplicit = currentTrack?.isExplicit == true,
+        primaryActions =
+            listOfNotNull(
+                currentTrack?.let {
+                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                        onShowAddToPlaylistDialog()
+                        onDismiss()
                     }
-                }
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-                    shape = ComponentShapes.MenuGroupShape,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        if (currentTrack != null) {
-                            MenuActionRow(
-                                icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                title = "Add to playlist",
-                                colorScheme = colorScheme,
-                            ) {
-                                onShowAddToPlaylistDialog()
-                                onDismiss()
-                            }
-                        }
-
-                        if (onShowDetailsDialog != null) {
-                            MenuActionRow(
-                                icon = MetrolistIcons.Outlined.Info,
-                                title = "Details",
-                                subtitle = "View the song's information",
-                                colorScheme = colorScheme,
-                                onClick = onShowDetailsDialog,
-                            )
-                        }
-
-                        val sleepActive = PlayerState.sleepTimerEnabled
-                        if (sleepActive || onShowSleepTimerDialog != null) {
-                            MenuActionRow(
-                                icon = MetrolistIcons.Outlined.Bedtime,
-                                title =
-                                    if (sleepActive) {
-                                        when {
-                                            PlayerState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
-                                            else -> "Sleep: ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
-                                        }
-                                    } else {
-                                        "Sleep Timer"
-                                    },
-                                subtitle = if (sleepActive) "Tap to modify or cancel" else "Stop music after a set time",
-                                colorScheme = colorScheme,
-                            ) {
-                                if (sleepActive) {
-                                    PlayerState.clearSleepTimer()
-                                } else {
-                                    onShowSleepTimerDialog?.invoke()
-                                }
-                            }
-                        }
-
-                        val isDownloaded =
-                            currentTrack?.id?.let { LibraryState.downloadStates[it] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED }
-                                ?: false
-                        val isDownloading =
-                            currentTrack?.id?.let {
-                                LibraryState.downloadStates[it] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING
-                            }
-                                ?: false
-                        if (isDownloading) {
-                            val progress = LibraryState.downloadProgress[currentTrack.id] ?: 0f
-                            MenuActionRow(
-                                icon = MetrolistIcons.Outlined.Download,
-                                title = "Downloading... ${(progress * 100).toInt()}%",
-                                subtitle = "Save for offline listening",
-                                colorScheme = colorScheme,
-                                enabled = false,
-                            ) {
-                                onDismiss()
-                            }
-                        } else if (isDownloaded) {
-                            MenuActionRow(
-                                icon = MetrolistIcons.Outlined.Download,
-                                title = "Remove Download",
-                                subtitle = "Remove from offline listening",
-                                colorScheme = colorScheme,
-                            ) {
-                                com.metrolist.desktop.utils.DownloadManager
-                                    .deleteDownload(currentTrack.id)
-                                LibraryState.downloadedFiles =
-                                    com.metrolist.desktop.utils.DownloadManager
-                                        .getDownloadedFiles()
-                                LibraryState.downloadStates =
-                                    com.metrolist.desktop.utils.DownloadManager.downloadStates.value
-                                onDismiss()
-                            }
-                        } else if (currentTrack != null) {
-                            MenuActionRow(
-                                icon = MetrolistIcons.Outlined.Download,
-                                title = "Download",
-                                subtitle = "Save for offline listening",
-                                colorScheme = colorScheme,
-                            ) {
-                                com.metrolist.desktop.utils.DownloadManager
-                                    .download(currentTrack)
-                                onDismiss()
-                            }
-                        }
+                },
+                currentTrack?.let { track ->
+                    PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
+                        AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                        onDismiss()
                     }
-                }
-
-                if (isListenTogetherGuest && currentTrack != null) {
-                    PlayerMenuActionGroup(
-                        actions = listOf(
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
-                                listenTogetherManager.suggestTrack(
-                                    TrackInfo(
-                                        id = currentTrack.id,
-                                        title = currentTrack.title,
-                                        artist = currentTrack.artists.joinToString(", ") { it.name },
-                                        album = currentTrack.album?.name,
-                                        duration = currentTrack.duration?.times(1000) ?: 0L,
-                                        thumbnail = currentTrack.thumbnail,
-                                    ),
-                                )
+                },
+            ),
+        actionGroups =
+            listOf(
+                buildList {
+                    currentTrack?.artists?.filter { it.id != null }?.forEach { artist ->
+                        add(
+                            PlayerMenuAction(
+                                MetrolistIcons.Outlined.Person,
+                                if (currentTrack.artists.count { it.id != null } == 1) "View artist" else "View ${artist.name}",
+                                artist.name,
+                            ) {
+                                ArtistState.fetchArtistData(requireNotNull(artist.id))
                                 onDismiss()
                             },
-                        ),
-                    )
-                }
-
-                PlayerMenuActionGroup(
-                    actions = listOf(
-                        PlayerMenuAction(MetrolistIcons.Outlined.Group, "Listen together") {
-                            UiState.pageKey = "together"
+                        )
+                    }
+                    val album = currentTrack?.album
+                    album?.id?.let { albumId ->
+                        add(
+                            PlayerMenuAction(MetrolistIcons.Outlined.Album, "View album", album.name) {
+                                PlaylistAlbumState.fetchAlbumData(albumId)
+                                onDismiss()
+                            },
+                        )
+                    }
+                },
+                listOfNotNull(
+                    currentTrack?.let { track ->
+                        PlayerMenuAction(
+                            MetrolistIcons.Filled.Remove,
+                            if (PlayerState.isDisliked(track.id)) "Remove dislike" else "Dislike song",
+                            if (PlayerState.isDisliked(track.id)) "Allow this song to be liked again" else "Dislike this song on YouTube Music",
+                        ) {
+                            PlayerState.toggleDislike(track)
                             onDismiss()
-                        },
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuActionRow(
-    icon: ImageVector,
-    title: String,
-    colorScheme: ColorScheme,
-    subtitle: String? = null,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    PlayerMenuActionGroup(
-        actions = listOf(PlayerMenuAction(icon, title, subtitle, enabled, onClick)),
-        modifier = modifier,
+                        }
+                    },
+                    currentTrack?.artists?.firstOrNull { it.id != null }?.let { artist ->
+                        PlayerMenuAction(MetrolistIcons.Outlined.Block, "Block artist", artist.name) {
+                            PlayerState.blockArtist(artist)
+                            onDismiss()
+                        }
+                    },
+                ),
+                listOfNotNull(
+                    currentTrack?.let {
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
+                            onShowAddToPlaylistDialog()
+                            onDismiss()
+                        }
+                    },
+                    onShowDetailsDialog?.let { action ->
+                        PlayerMenuAction(MetrolistIcons.Outlined.Info, "Details", "View the song's information") {
+                            action()
+                            onDismiss()
+                        }
+                    },
+                    (onShowSleepTimerDialog != null || sleepActive).takeIf { it }?.let {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Bedtime,
+                            when {
+                                PlayerState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
+                                sleepActive -> "Sleep: ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
+                                else -> "Sleep timer"
+                            },
+                            if (sleepActive) "Select to cancel" else "Stop music after a set time",
+                        ) {
+                            if (sleepActive) PlayerState.clearSleepTimer() else onShowSleepTimerDialog?.invoke()
+                            onDismiss()
+                        }
+                    },
+                    currentTrack?.let { track -> songDownloadAction(track, onDismiss) },
+                ),
+                listOfNotNull(
+                    currentTrack?.takeIf { isListenTogetherGuest }?.let { track ->
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
+                            listenTogetherManager.suggestTrack(
+                                TrackInfo(
+                                    id = track.id,
+                                    title = track.title,
+                                    artist = track.artists.joinToString(", ") { it.name },
+                                    album = track.album?.name,
+                                    duration = track.duration?.times(1000) ?: 0L,
+                                    thumbnail = track.thumbnail,
+                                ),
+                            )
+                            onDismiss()
+                        }
+                    },
+                ),
+            ),
     )
 }
 

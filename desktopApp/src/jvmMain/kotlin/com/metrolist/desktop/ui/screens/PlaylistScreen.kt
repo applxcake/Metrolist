@@ -284,7 +284,7 @@ private fun PlaylistWideLayout(
                 ) {
                     // Left Panel - Playlist Art and Buttons
                     Column(
-                        modifier = Modifier.width(400.dp),
+                        modifier = Modifier.width(400.dp).cursorContextMenu(playlistMenu),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // Playlist Artwork
@@ -529,7 +529,7 @@ private fun PlaylistNarrowLayout(
         ) {
             item(key = "compact_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().cursorContextMenu(playlistMenu),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -544,7 +544,10 @@ private fun PlaylistNarrowLayout(
                 }
                 Spacer(Modifier.height(16.dp))
 
-                Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 24.dp).cursorContextMenu(playlistMenu),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Surface(
                         modifier = Modifier.size(160.dp).shadow(16.dp, RoundedCornerShape(8.dp)),
                         shape = RoundedCornerShape(8.dp),
