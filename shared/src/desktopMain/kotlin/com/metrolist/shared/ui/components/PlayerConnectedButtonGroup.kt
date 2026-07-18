@@ -13,8 +13,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -25,13 +25,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
-import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButtonShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,75 +76,11 @@ actual fun PlayerConnectedButtonGroup(
     onRepeatClick: (() -> Unit)?,
     repeatMode: RepeatMode,
 ) {
-    val btnSize = if (compact) 36.dp else 42.dp
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp
-    val startShape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp)
 
-    Row(
-        modifier = modifier.height(groupHeight),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        VolumeButtonWithSlider(
-            volume = volume,
-            onVolumeChange = onVolumeChange,
-            btnSize = btnSize,
-            iconSize = iconSize,
-            groupHeight = groupHeight,
-            shape = startShape,
-        )
-
-        PlayerControlStrip(
-            actions = listOfNotNull(
-                PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
-                PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
-                onMiniplayerClick?.let {
-                    PlayerControlAction(PictureInPictureIcon, if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer", it, showMiniplayer)
-                },
-                onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
-                onRepeatClick?.let {
-                    PlayerControlAction(
-                        if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
-                        "Repeat",
-                        it,
-                        repeatMode != RepeatMode.OFF,
-                    )
-                },
-                onFullscreenClick?.let {
-                    PlayerControlAction(
-                        if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                        if (isFullscreen) "Exit fullscreen" else "Fullscreen",
-                        it,
-                        isFullscreen,
-                    )
-                },
-            ),
-            compact = compact,
-            roundStart = false,
-        )
-    }
-}
-
-private fun expressiveConnectedToggleShapes(shape: RoundedCornerShape) =
-    IconToggleButtonShapes(
-        shape = shape,
-        pressedShape = shape,
-        checkedShape = shape,
-    )
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun VolumeButtonWithSlider(
-    volume: Float,
-    onVolumeChange: (Float) -> Unit,
-    btnSize: Dp,
-    iconSize: Dp,
-    groupHeight: Dp,
-    shape: RoundedCornerShape = RoundedCornerShape(4.dp),
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
+    val volumeInteractionSource = remember { MutableInteractionSource() }
+    val isHovered by volumeInteractionSource.collectIsHoveredAsState()
     val sliderInteractionSource = remember { MutableInteractionSource() }
     val isSliderHovered by sliderInteractionSource.collectIsHoveredAsState()
 
@@ -172,66 +110,148 @@ private fun VolumeButtonWithSlider(
     val popupWidth = popupContentWidth + sliderPadding * 2
     val popupHeight = sliderHeight + sliderPadding * 2
 
-    Box(
-        modifier = Modifier.size(width = btnSize, height = groupHeight),
+    val volumeIcon = when {
+        volume > 0.66f -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
+        volume > 0.33f -> MetrolistIcons.AutoMirrored.Filled.VolumeDown
+        volume > 0f -> MetrolistIcons.AutoMirrored.Filled.VolumeMute
+        else -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
+    }
+
+    val actions = listOfNotNull(
+        PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
+        PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
+        onMiniplayerClick?.let {
+            PlayerControlAction(
+                PictureInPictureIcon,
+                if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
+                it,
+                showMiniplayer,
+            )
+        },
+        onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
+        onRepeatClick?.let {
+            PlayerControlAction(
+                if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
+                "Repeat",
+                it,
+                repeatMode != RepeatMode.OFF,
+            )
+        },
+        onFullscreenClick?.let {
+            PlayerControlAction(
+                if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                if (isFullscreen) "Exit fullscreen" else "Fullscreen",
+                it,
+                isFullscreen,
+            )
+        },
+    )
+
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        modifier = modifier.height(groupHeight),
     ) {
-        FilledTonalIconToggleButton(
-            checked = volume > 0f,
-            onCheckedChange = {
-                if (volume > 0f) {
-                    previousVolume = volume
-                    onVolumeChange(0f)
-                } else {
-                    onVolumeChange(previousVolume)
+        customItem(
+            buttonGroupContent = {
+                Box(Modifier.fillMaxSize()) {
+                    ToggleButton(
+                        checked = volume > 0f,
+                        onCheckedChange = {
+                            if (volume > 0f) {
+                                previousVolume = volume
+                                onVolumeChange(0f)
+                            } else {
+                                onVolumeChange(previousVolume)
+                            }
+                        },
+                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hoverable(volumeInteractionSource)
+                            .onPointerEvent(PointerEventType.Scroll) { event ->
+                                val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                if (delta != 0f) {
+                                    isInteracting = true
+                                    onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
+                                }
+                            },
+                    ) {
+                        Icon(
+                            volumeIcon,
+                            contentDescription = "Volume",
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+
+                    if (showSlider) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .offset(y = -(popupHeight + 4.dp))
+                                .requiredSize(width = popupWidth, height = popupHeight)
+                                .shadow(8.dp, RoundedCornerShape(12.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    RoundedCornerShape(12.dp),
+                                )
+                                .hoverable(sliderInteractionSource),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MetrolistVerticalVolumeSlider(
+                                value = volume,
+                                onVolumeChange = onVolumeChange,
+                                modifier = Modifier.requiredSize(width = popupContentWidth, height = sliderHeight),
+                                isInteracting = isInteracting,
+                                onInteractionChange = { isInteracting = it },
+                            )
+                        }
+                    }
                 }
             },
-            shapes = expressiveConnectedToggleShapes(shape),
-            modifier = Modifier
-                .fillMaxSize()
-                .hoverable(interactionSource)
-                .onPointerEvent(PointerEventType.Scroll) { event ->
-                    val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                    if (delta != 0f) {
-                        isInteracting = true
-                        onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
+            menuContent = {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(volumeIcon, contentDescription = null) },
+                    text = { Text("Volume") },
+                    onClick = { if (volume > 0f) onVolumeChange(0f) else onVolumeChange(0.5f) },
+                )
+            },
+        )
+
+        actions.forEachIndexed { index, action ->
+            customItem(
+                buttonGroupContent = {
+                    val shapes = when (index) {
+                        actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    }
+                    ToggleButton(
+                        checked = action.checked,
+                        onCheckedChange = { action.onClick() },
+                        enabled = action.enabled,
+                        shapes = shapes,
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Icon(
+                            imageVector = action.icon,
+                            contentDescription = action.contentDescription,
+                            modifier = Modifier.size(iconSize),
+                        )
                     }
                 },
-        ) {
-            val icon = when {
-                volume > 0.66f -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                volume > 0.33f -> MetrolistIcons.AutoMirrored.Filled.VolumeDown
-                volume > 0f -> MetrolistIcons.AutoMirrored.Filled.VolumeMute
-                else -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
-            }
-            Icon(
-                icon,
-                contentDescription = "Volume",
-                modifier = Modifier.size(iconSize),
-            )
-        }
-
-        if (showSlider) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = -(popupHeight + 4.dp))
-                    .requiredSize(width = popupWidth, height = popupHeight)
-                    .shadow(8.dp, RoundedCornerShape(12.dp))
-                    .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        RoundedCornerShape(12.dp),
+                menuContent = {
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(action.icon, contentDescription = null) },
+                        text = { Text(action.contentDescription) },
+                        onClick = { action.onClick() },
                     )
-                    .hoverable(sliderInteractionSource),
-                contentAlignment = Alignment.Center,
-            ) {
-                MetrolistVerticalVolumeSlider(
-                    value = volume,
-                    onVolumeChange = onVolumeChange,
-                    modifier = Modifier.requiredSize(width = popupContentWidth, height = sliderHeight),
-                    isInteracting = isInteracting,
-                    onInteractionChange = { isInteracting = it },
-                )
-            }
+                },
+            )
         }
     }
 }

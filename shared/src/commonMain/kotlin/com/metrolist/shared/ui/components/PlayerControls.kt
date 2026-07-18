@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
@@ -33,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -401,58 +406,68 @@ fun PlayerLikeShareButtons(
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val btnSize = 36.dp
     val iconSize = 20.dp
     val groupHeight = 36.dp
 
-    Row(
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         modifier = modifier.height(groupHeight),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(
-                topStart = 20.dp,
-                bottomStart = 20.dp,
-                topEnd = 4.dp,
-                bottomEnd = 4.dp
-            ),
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.size(width = btnSize, height = groupHeight),
-        ) {
-            IconButton(
-                onClick = onShareClick,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Icon(
-                    MetrolistIcons.Outlined.Share,
-                    contentDescription = "Share",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(iconSize),
+        customItem(
+            buttonGroupContent = {
+                ToggleButton(
+                    checked = false,
+                    onCheckedChange = { onShareClick() },
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.Share,
+                        contentDescription = "Share",
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            },
+            menuContent = {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                    text = { Text("Share") },
+                    onClick = { onShareClick() },
                 )
-            }
-        }
-
-        FilledTonalIconToggleButton(
-            checked = isLiked,
-            onCheckedChange = { onLikeClick() },
-            shapes = expressiveSegmentIconToggleShapes(
-                RoundedCornerShape(
-                    topStart = 4.dp,
-                    bottomStart = 4.dp,
-                    topEnd = 20.dp,
-                    bottomEnd = 20.dp
-                ),
-            ),
-            modifier = Modifier.size(width = btnSize, height = groupHeight),
-        ) {
-            Icon(
-                if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = "Like",
-                modifier = Modifier.size(iconSize),
-            )
-        }
+            },
+        )
+        customItem(
+            buttonGroupContent = {
+                ToggleButton(
+                    checked = isLiked,
+                    onCheckedChange = { onLikeClick() },
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                ) {
+                    Icon(
+                        if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                        contentDescription = "Like",
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            },
+            menuContent = {
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(
+                            if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text("Like") },
+                    onClick = { onLikeClick() },
+                )
+            },
+        )
     }
 }
 
