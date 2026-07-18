@@ -67,6 +67,18 @@ class GStreamerPlayer {
             }
             
             Gst.init("Metrolist")
+            if (!elementAvailable("souphttpsrc") && !elementAvailable("curlhttpsrc")) {
+                val missingHttpsMessage =
+                    "GStreamer HTTPS plugins are missing (souphttpsrc). " +
+                        "On Arch/CachyOS install: sudo pacman -S gst-plugins-good"
+                YtLogger.e(TAG, missingHttpsMessage)
+                setLoadFailure(
+                    DesktopPlaybackFailure(
+                        stage = "gstreamer_missing_https",
+                        message = missingHttpsMessage,
+                    ),
+                )
+            }
             // Start a background thread for GStreamer's main loop to ensure signals/bus work
             val loopThread = Thread({
                 try {
@@ -246,16 +258,25 @@ class GStreamerPlayer {
             bin.bus.connect(Bus.ERROR { source, code, message ->
                 YtLogger.e(TAG, "GStreamer Error from ${source.name} ($code): $message")
                 _isPlaying.value = false
+                val missingHttpsHandler = message.contains("No URI handler", ignoreCase = true)
+                val failureMessage =
+                    if (missingHttpsHandler) {
+                        "GStreamer HTTPS plugins are missing (souphttpsrc). " +
+                            "On Arch/CachyOS install: sudo pacman -S gst-plugins-good"
+                    } else {
+                        message
+                    }
                 val failure =
                     DesktopPlaybackFailure(
-                        stage = "gstreamer_bus",
-                        message = message,
+                        stage = if (missingHttpsHandler) "gstreamer_missing_https" else "gstreamer_bus",
+                        message = failureMessage,
                         sourceName = source.name,
                         code = code.toString(),
                     )
-                if (isStreamUrlError(source.name, message)) {
+                // Missing system URI handlers are not stream/profile failures; avoid client retries.
+                if (!missingHttpsHandler && isStreamUrlError(source.name, message)) {
                     hasStreamError = true
-                    _streamError.tryEmit(message)
+                    _streamError.tryEmit(failureMessage)
                     _streamFailure.tryEmit(failure)
                 } else if (!hasStreamError) {
                     setLoadFailure(failure)
@@ -310,6 +331,13 @@ class GStreamerPlayer {
         }
         return null
     }
+
+    private fun elementAvailable(name: String): Boolean =
+        try {
+            ElementFactory.find(name) != null
+        } catch (_: Exception) {
+            false
+        }
 
     private fun isStreamUrlError(sourceName: String, message: String): Boolean {
         if (sourceName.contains("souphttpsrc", ignoreCase = true) ||
