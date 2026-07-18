@@ -270,8 +270,12 @@ val macGStreamerRoot =
 val setupMacGStreamer = tasks.register<SetupMacGStreamer>("setupMacGStreamer") {
     group = "build"
     description = "Stages the official GStreamer macOS runtime for a self-contained app bundle."
-    enabled = platform == "mac"
-    sourceDirectory.set(layout.dir(macGStreamerRoot.map(::file)))
+    val gstreamerDir = file(macGStreamerRoot.get())
+    val isEnabled = platform == "mac" && gstreamerDir.exists()
+    enabled = isEnabled
+    if (isEnabled) {
+        sourceDirectory.set(layout.dir(macGStreamerRoot.map(::file)))
+    }
     outputDirectory.set(macGStreamerResourcesDir)
     targetArchitecture.set(if (platformClassifier == "mac-aarch64") "arm64" else "x86_64")
 }
