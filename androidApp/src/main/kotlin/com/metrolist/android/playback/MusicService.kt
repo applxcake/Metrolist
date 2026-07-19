@@ -1,6 +1,5 @@
 package com.metrolist.android.playback
 
-import android.app.Notification
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
@@ -12,7 +11,6 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
 import android.widget.Toast
-import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -24,7 +22,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
-import androidx.media3.session.MediaNotification
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService

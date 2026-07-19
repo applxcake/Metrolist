@@ -8,8 +8,6 @@ import android.os.Build
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
@@ -40,7 +38,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
@@ -71,7 +68,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -994,7 +990,8 @@ fun MetrolistApp(
                 ) {
                     CompositionLocalProvider(LocalSideMenuVisibilityScope provides this@AnimatedVisibility) {
                         SideMenu(
-                            visible = sideMenuOpen,
+                            progress = sideMenuProgress,
+                            isOpen = sideMenuOpen,
                             onClose = { sideMenuOpen = false },
                             onNavigateToLogin = { navigator.navigate(Screen.Login) },
                             onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
@@ -1097,10 +1094,10 @@ private fun TopBarProfileAvatar(
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(
-                        if (accountName.isNotEmpty()) {
-                            MaterialTheme.colorScheme.primaryContainer
+                        if (Settings.shared.pureBlack) {
+                            Color.Black
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                            MaterialTheme.colorScheme.surfaceContainer
                         },
                     ),
                 contentAlignment = Alignment.Center,
