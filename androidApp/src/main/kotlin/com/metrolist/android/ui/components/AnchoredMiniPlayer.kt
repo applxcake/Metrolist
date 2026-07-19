@@ -82,7 +82,6 @@ import coil3.request.ImageRequest
 import coil3.toBitmap
 import coil3.request.SuccessResult
 import com.metrolist.android.ui.theme.PlayerColorExtractor
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

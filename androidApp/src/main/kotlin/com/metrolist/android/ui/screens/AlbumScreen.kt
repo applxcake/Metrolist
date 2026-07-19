@@ -7,7 +7,6 @@ package com.metrolist.android.ui.screens
 
 import android.widget.Toast
 import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
