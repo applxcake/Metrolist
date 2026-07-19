@@ -705,10 +705,12 @@ fun LyricsView(
                                 }
                                 else -> 120f
                             }
-                            val itemAlpha = remember(itemKey) { Animatable(0f) }
+                            val itemAlpha = remember(itemKey) { Animatable(if (isManualScrolling) 1f else 0f) }
                             LaunchedEffect(itemKey) {
-                                delay(100L)
-                                itemAlpha.animateTo(1f, tween(200))
+                                if (itemAlpha.value < 1f) {
+                                    delay(100L)
+                                    itemAlpha.animateTo(1f, tween(200))
+                                }
                             }
                             Box(
                                 modifier = Modifier

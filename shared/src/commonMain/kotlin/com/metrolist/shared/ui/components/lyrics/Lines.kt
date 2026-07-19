@@ -655,12 +655,12 @@ internal fun WordLevelLyricsImpl(
             FloatArray(lineCount) { i -> textLayoutResult.getLineRight(i) }
         }
 
-        val lineStarts = remember(textLayoutResult, lineLefts, lineRights) {
+        val lineStarts = remember(textLayoutResult, lineLefts, lineRights, gradientWidth) {
             val starts = FloatArray(lineCount)
             var cum = 0f
             for (i in 0 until lineCount) {
                 starts[i] = cum
-                cum += maxOf(1f, lineRights[i] - lineLefts[i])
+                cum += maxOf(1f, lineRights[i] - lineLefts[i]) + gradientWidth
             }
             starts
         }
@@ -671,7 +671,9 @@ internal fun WordLevelLyricsImpl(
             }
         }
 
-        val totalWidth = remember(lineWidths) { lineWidths.sum() }
+        val totalWidth = remember(lineStarts, lineWidths, lineCount) {
+            if (lineCount > 0) lineStarts[lineCount - 1] + lineWidths[lineCount - 1] else 0f
+        }
 
         val lineIsRtl = remember(textLayoutResult) {
             BooleanArray(lineCount) { i -> textLayoutResult.getParagraphDirection(i) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl }
@@ -1032,7 +1034,6 @@ internal fun WordLevelLyricsImpl(
         val effectiveEndTimeMs = adjustedEndTimeMs ?: lineEndTime
 
         val animState = remember(mainText) { LyricAnimationState() }
-
         val activeSylIdx = remember(currentPosition, alignedSyllables) {
             var lo = 0; var hi = alignedSyllables.size - 1; var ans = -1
             while (lo <= hi) {
@@ -1043,7 +1044,7 @@ internal fun WordLevelLyricsImpl(
             ans
         }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, textLayoutResult) {
             if (activeSylIdx == -1) {
                 if (animState.isFirstRun) {
                     animState.globalX.snapTo(0f)
@@ -1055,9 +1056,17 @@ internal fun WordLevelLyricsImpl(
                 val ssMs = (s.syllable.startTime * 1000).toLong()
                 val seMs = (s.syllable.endTime * 1000).toLong()
                 val sgStart = globalX(s.startOffset)
-                val isLastSyllable = activeSylIdx == alignedSyllables.lastIndex
+                
+                val currentLineIdx = textLayoutResult.getLineForOffset(s.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
+                val isLastSyllableOfLine = activeSylIdx == alignedSyllables.lastIndex || (
+                    activeSylIdx < alignedSyllables.lastIndex &&
+                    textLayoutResult.getLineForOffset(
+                        alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, mainText.length - 1))
+                    ) > currentLineIdx
+                )
+                
                 val naturalSgEnd = globalX(s.endOffset)
-                val sgEnd = naturalSgEnd + (if (isLastSyllable) gradientWidth else 0f)
+                val sgEnd = naturalSgEnd + (if (isLastSyllableOfLine) gradientWidth else 0f)
                 val dur = maxOf(1L, seMs - ssMs)
                 val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
                 val progress = elapsed.toFloat() / dur.toFloat()
@@ -1069,16 +1078,8 @@ internal fun WordLevelLyricsImpl(
                 }
 
                 val remainingMs = (dur - elapsed).toInt()
-                val durationScale = if (isLastSyllable) {
-                    val naturalDist = (naturalSgEnd - sgStart).coerceAtLeast(1f)
-                    val extendedDist = sgEnd - sgStart
-                    (extendedDist / naturalDist).coerceIn(1f, 2f)
-                } else {
-                    1f
-                }
-                val adjustedRemainingMs = (remainingMs * durationScale).toInt()
-                if (adjustedRemainingMs > 0) {
-                    animState.globalX.animateTo(sgEnd, tween(durationMillis = adjustedRemainingMs, easing = LinearEasing))
+                if (remainingMs > 0) {
+                    animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
                 }
             }
         }
@@ -1382,9 +1383,9 @@ internal fun WordLevelLyricsImpl(
 
                             val brush = if (isRtlLine) {
                                 Brush.linearGradient(
-                                    0.0f to unlitColor, 0.1f to unlitColor,
-                                    0.9f to expressiveAccent, 1.0f to expressiveAccent,
-                                    start = Offset(bandStart - cdDrawX, 0f), end = Offset(bandEnd - cdDrawX, 0f)
+                                    0.0f to expressiveAccent, 0.1f to expressiveAccent,
+                                    0.9f to unlitColor, 1.0f to unlitColor,
+                                    start = Offset(bandEnd - cdDrawX, 0f), end = Offset(bandStart - cdDrawX, 0f)
                                 )
                             } else {
                                 Brush.linearGradient(
