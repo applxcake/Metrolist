@@ -621,7 +621,7 @@ private fun MiniPlayerContent(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.Add,
-                    contentDescription = "Subscribe",
+                    contentDescription = stringResource(R.string.subscribe),
                     modifier = Modifier.size(20.dp),
                     tint = iconTint,
                 )
@@ -638,7 +638,7 @@ private fun MiniPlayerContent(
         ) {
             Icon(
                 imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = if (isLiked) "Remove from favorites" else "Add to favorites",
+                contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
                 modifier = Modifier.size(20.dp),
                 tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
             )
@@ -713,7 +713,7 @@ private fun PlayButtonWithProgress(
                 )
                 Icon(
                     imageVector = MetrolistIcons.Outlined.PlayArrow,
-                    contentDescription = "Play",
+                    contentDescription = stringResource(R.string.play),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )

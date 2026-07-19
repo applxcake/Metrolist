@@ -58,7 +58,7 @@ class DiscordAuth(
     suspend fun authorize(activity: Activity): DiscordAuthResult {
         val pkce = generatePkcePair()
         val state = generateState()
-        val loopback = LoopbackAuthServer(expectedState = state)
+        val loopback = LoopbackAuthServer(activity.applicationContext, expectedState = state)
         activeLoopback = loopback
 
         try {

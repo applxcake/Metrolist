@@ -58,6 +58,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
+import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
 
@@ -90,6 +91,7 @@ fun LibraryScreen(
 
     Box(Modifier.fillMaxSize()) {
         LibraryContent(
+            text = desktopLibraryContentText,
             items = sections.values.flatten(),
             autoPlaylists = autoPlaylists,
             hiddenItemKeys = hiddenItemKeys,
@@ -254,6 +256,30 @@ fun LibraryScreen(
         )
     }
 }
+
+private val desktopLibraryContentText =
+    LibraryContentText(
+        filterLabels =
+            mapOf(
+                LibraryFilter.PLAYLISTS to "Playlists",
+                LibraryFilter.OWNED to "Owned",
+                LibraryFilter.ARTISTS to "Artists",
+                LibraryFilter.ALBUMS to "Albums",
+                LibraryFilter.PODCASTS to "Podcasts",
+            ),
+        sortLabels =
+            mapOf(
+                LibrarySortType.RECENTLY_ADDED to "Date added",
+                LibrarySortType.NAME to "Name",
+                LibrarySortType.LAST_UPDATED to "Updated",
+            ),
+        empty = "Your library is empty",
+        newPlaylist = "New playlist",
+        sortOptions = "Sort options",
+        grid = "Grid",
+        list = "List",
+        artist = "Artist",
+    )
 
 private fun openLibraryItem(item: YTItem) {
     when (item) {

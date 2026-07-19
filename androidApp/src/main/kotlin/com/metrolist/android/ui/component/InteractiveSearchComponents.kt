@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.settings.Settings
+import com.metrolist.android.R
 
 /**
  * Interactive search result item for songs with play/pause functionality
@@ -142,7 +144,7 @@ fun InteractiveSongItem(
         ) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
-                contentDescription = "More options",
+                contentDescription = stringResource(R.string.more_options),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -222,7 +224,7 @@ fun InteractiveAlbumItem(
         ) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
-                contentDescription = "More options",
+                contentDescription = stringResource(R.string.more_options),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -293,7 +295,7 @@ fun InteractiveArtistItem(
         ) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
-                contentDescription = "More options",
+                contentDescription = stringResource(R.string.more_options),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -372,7 +374,7 @@ fun InteractivePlaylistItem(
         ) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
-                contentDescription = "More options",
+                contentDescription = stringResource(R.string.more_options),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -405,7 +407,7 @@ fun SearchFilterChips(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(filter.displayName)
+                        Text(stringResource(filter.displayNameRes))
                     }
                 },
                 selected = selectedFilter == filter.id,
@@ -421,15 +423,15 @@ fun SearchFilterChips(
 
 data class SearchFilterOption(
     val id: String,
-    val displayName: String,
+    val displayNameRes: Int,
     val iconRes: ImageVector,
 )
 
 val searchFilterOptions =
     listOf(
-        SearchFilterOption("ALL", "All", MetrolistIcons.Outlined.GridView),
-        SearchFilterOption("SONGS", "Songs", MetrolistIcons.Outlined.MusicNote),
-        SearchFilterOption("ALBUMS", "Albums", MetrolistIcons.Outlined.Album),
-        SearchFilterOption("ARTISTS", "Artists", MetrolistIcons.Outlined.Person),
-        SearchFilterOption("PLAYLISTS", "Playlists", MetrolistIcons.Outlined.LibraryMusic),
+        SearchFilterOption("ALL", R.string.filter_all, MetrolistIcons.Outlined.GridView),
+        SearchFilterOption("SONGS", R.string.songs, MetrolistIcons.Outlined.MusicNote),
+        SearchFilterOption("ALBUMS", R.string.albums, MetrolistIcons.Outlined.Album),
+        SearchFilterOption("ARTISTS", R.string.artists, MetrolistIcons.Outlined.Person),
+        SearchFilterOption("PLAYLISTS", R.string.playlists, MetrolistIcons.Outlined.LibraryMusic),
     )

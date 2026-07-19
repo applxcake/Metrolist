@@ -40,8 +40,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.R
 import com.metrolist.android.ui.component.ExpressiveSwitch
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
@@ -76,6 +79,7 @@ fun LyricsMenu(
     onEditLyrics: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var searchTitleField by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = songTitle)) }
@@ -94,7 +98,7 @@ fun LyricsMenu(
     if (showOffsetDialog) {
         AlertDialog(
             onDismissRequest = { showOffsetDialog = false },
-            title = { Text("Lyrics offset") },
+            title = { Text(stringResource(R.string.lyrics_offset)) },
             text = {
                 ShowOffsetDialog(
                     initialOffsetMs = lyricsOffsetMs,
@@ -105,10 +109,10 @@ fun LyricsMenu(
                 TextButton(onClick = {
                     onLyricsOffsetChange?.invoke(pendingOffsetMs)
                     showOffsetDialog = false
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showOffsetDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -116,11 +120,11 @@ fun LyricsMenu(
     if (showProviderDialog) {
         AlertDialog(
             onDismissRequest = { showProviderDialog = false },
-            title = { Text("Choose lyrics") },
+            title = { Text(stringResource(R.string.choose_lyrics)) },
             text = {
                 when {
                     isProviderResultsLoading -> ContainedLoadingIndicator()
-                    providerResults.isEmpty() -> Text(providerResultsError ?: "No provider results found")
+                    providerResults.isEmpty() -> Text(providerResultsError ?: stringResource(R.string.no_lyrics_provider_results))
                     else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                         items(providerResults.size) { index ->
                             val result = providerResults[index]
@@ -147,7 +151,7 @@ fun LyricsMenu(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showProviderDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -163,17 +167,17 @@ fun LyricsMenu(
                     onValueChange = { editText = it },
                     modifier = Modifier.fillMaxWidth().height(360.dp),
                     singleLine = false,
-                    label = { Text("Edit lyrics") },
+                    label = { Text(stringResource(R.string.edit_lyrics)) },
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     onEditLyrics?.invoke(editText.text)
                     showEditDialog = false
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -182,14 +186,14 @@ fun LyricsMenu(
     if (showSearchDialog) {
         AlertDialog(
             onDismissRequest = { showSearchDialog = false },
-            title = { Text("Search lyrics") },
+            title = { Text(stringResource(R.string.search_lyrics)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = searchTitleField,
                         onValueChange = { searchTitleField = it },
                         singleLine = true,
-                        label = { Text("Song title") },
+                        label = { Text(stringResource(R.string.song_title)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -197,7 +201,7 @@ fun LyricsMenu(
                         value = searchArtistField,
                         onValueChange = { searchArtistField = it },
                         singleLine = true,
-                        label = { Text("Song artists") },
+                        label = { Text(stringResource(R.string.song_artists)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -215,10 +219,10 @@ fun LyricsMenu(
                             },
                         )
                     } catch (_: Exception) { }
-                }) { Text("Search online") }
+                }) { Text(stringResource(R.string.search_online)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSearchDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showSearchDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -249,7 +253,7 @@ fun LyricsMenu(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            text = "Edit",
+                            text = stringResource(R.string.edit),
                             onClick = {
                                 editText = TextFieldValue(rawLyrics.orEmpty())
                                 showEditDialog = true
@@ -264,7 +268,7 @@ fun LyricsMenu(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            text = "Refetch",
+                            text = stringResource(R.string.refetch),
                             onClick = {
                                 refetch()
                                 onDismiss()
@@ -279,7 +283,7 @@ fun LyricsMenu(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            text = "Sources",
+                            text = stringResource(R.string.lyrics_sources),
                             onClick = {
                                 showProviderDialog = true
                                 openChooser()
@@ -294,7 +298,7 @@ fun LyricsMenu(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            text = "Offset",
+                            text = stringResource(R.string.lyrics_offset_short),
                             onClick = {
                                 pendingOffsetMs = lyricsOffsetMs
                                 showOffsetDialog = true
@@ -309,7 +313,7 @@ fun LyricsMenu(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            text = "Search",
+                            text = stringResource(R.string.search),
                             onClick = {
                                 searchTitleField = TextFieldValue(text = songTitle)
                                 searchArtistField = TextFieldValue(text = artistName)
@@ -325,13 +329,13 @@ fun LyricsMenu(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            text = "Copy",
+                            text = stringResource(R.string.copy),
                             onClick = {
                                 val text = lyrics.joinToString("\n") { it.text }
                                 if (text.isNotBlank()) {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("Lyrics", text))
-                                    Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, resources.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
                                 }
                                 onDismiss()
                             },
@@ -347,8 +351,8 @@ fun LyricsMenu(
                 Material3MenuGroup(
                     items = listOfNotNull(
                         Material3MenuItemData(
-                            title = { Text("Respect agent positioning") },
-                            description = { Text("Follow agent positioning hints in lyrics") },
+                            title = { Text(stringResource(R.string.lyrics_respect_agent_positioning)) },
+                            description = { Text(stringResource(R.string.lyrics_respect_agent_positioning_description)) },
                             icon = {
                                 Icon(
                                     imageVector = MetrolistIcons.Outlined.Edit,
@@ -370,13 +374,13 @@ fun LyricsMenu(
                             },
                         ),
                         Material3MenuItemData(
-                            title = { Text("AI translation for this track") },
+                            title = { Text(stringResource(R.string.ai_translation_for_track)) },
                             description = {
                                 Text(
                                     if (Settings.shared.lyricsAiActivationMode == "Manual") {
-                                        "Manual mode: translate or hide this track"
+                                        stringResource(R.string.ai_translation_manual_mode_description)
                                     } else {
-                                        "Automatic mode still uses cached translations first"
+                                        stringResource(R.string.ai_translation_automatic_mode_description)
                                     },
                                 )
                             },
@@ -404,8 +408,8 @@ fun LyricsMenu(
                             },
                         ),
                         onNavigateToLyricsSettings?.let { navigate -> Material3MenuItemData(
-                            title = { Text("Lyrics settings") },
-                            description = { Text("Providers, translation, and romanization") },
+                            title = { Text(stringResource(R.string.lyrics_settings)) },
+                            description = { Text(stringResource(R.string.lyrics_settings_description)) },
                             icon = {
                                 Icon(
                                     imageVector = MetrolistIcons.Outlined.Settings,

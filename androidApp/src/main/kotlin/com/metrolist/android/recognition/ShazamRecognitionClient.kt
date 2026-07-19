@@ -1,5 +1,7 @@
 package com.metrolist.android.recognition
 
+import android.content.Context
+import com.metrolist.android.R
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.recognition.RecognitionResult
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +48,7 @@ object ShazamRecognitionClient {
     )
     private val timezones = listOf("Europe/London", "Europe/Paris", "America/New_York", "America/Los_Angeles", "Asia/Tokyo")
 
-    suspend fun recognize(signature: String, sampleDurationMs: Long): Result<RecognitionResult> = withContext(Dispatchers.IO) {
+    suspend fun recognize(context: Context, signature: String, sampleDurationMs: Long): Result<RecognitionResult> = withContext(Dispatchers.IO) {
         val key = signature.hashCode()
         cache[key]?.let { (time, result) ->
             if (System.currentTimeMillis() - time < CACHE_TTL_MS) return@withContext Result.success(result)
@@ -61,20 +63,20 @@ object ShazamRecognitionClient {
 
         repeat(3) { attempt ->
             try {
-                val result = performRecognition(signature, sampleDurationMs)
+                val result = performRecognition(context, signature, sampleDurationMs)
                 cache[key] = System.currentTimeMillis() to result
                 return@withContext Result.success(result)
             } catch (e: Exception) {
-                if (attempt == 2 || e.message?.contains("No match", ignoreCase = true) == true) {
+                if (attempt == 2 || e is NoRecognitionMatchException) {
                     return@withContext Result.failure(e)
                 }
                 delay(1000L * (attempt + 1))
             }
         }
-        Result.failure(IllegalStateException("Recognition failed"))
+        Result.failure(IllegalStateException(context.getString(R.string.recognition_notification_failed)))
     }
 
-    private fun performRecognition(signature: String, sampleDurationMs: Long): RecognitionResult {
+    private fun performRecognition(context: Context, signature: String, sampleDurationMs: Long): RecognitionResult {
         val timestamp = System.currentTimeMillis() / 1000
         val body = buildJsonObject {
             put("geolocation", buildJsonObject {
@@ -99,16 +101,19 @@ object ShazamRecognitionClient {
         client.newCall(request).execute().use { response ->
             val responseText = response.body.string()
             if (!response.isSuccessful) {
+                if (response.code == 404) {
+                    throw NoRecognitionMatchException(context.getString(R.string.recognition_notification_no_match))
+                }
                 throw IllegalStateException(
                     when (response.code) {
-                        404 -> "No match found"
-                        429 -> "Too many recognition requests"
-                        in 500..599 -> "Shazam service temporarily unavailable"
-                        else -> "Recognition failed (${response.code})"
+                        429 -> context.getString(R.string.recognition_too_many_requests)
+                        in 500..599 -> context.getString(R.string.recognition_service_temporarily_unavailable)
+                        else -> context.getString(R.string.recognition_failed_with_code, response.code)
                     },
                 )
             }
-            return parseResult(responseText) ?: throw IllegalStateException("No match found")
+            return parseResult(responseText)
+                ?: throw NoRecognitionMatchException(context.getString(R.string.recognition_notification_no_match))
         }
     }
 
@@ -155,3 +160,5 @@ object ShazamRecognitionClient {
         ).takeIf { it.title.isNotBlank() }
     }
 }
+
+internal class NoRecognitionMatchException(message: String) : IllegalStateException(message)

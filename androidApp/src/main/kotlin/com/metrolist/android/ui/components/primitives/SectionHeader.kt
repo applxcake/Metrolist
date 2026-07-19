@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.metrolist.android.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -46,7 +48,7 @@ fun SectionHeader(
                 IconButton(onClick = onSeeAll) {
                     Icon(
                         imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "See all",
+                        contentDescription = stringResource(R.string.see_all),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }

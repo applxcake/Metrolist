@@ -120,7 +120,7 @@ class App : Application(), SingletonImageLoader.Factory {
             val downloadChannel =
                 NotificationChannel(
                     SongDownloadManager.CHANNEL_ID,
-                    "Downloads",
+                    getString(R.string.downloads),
                     NotificationManager.IMPORTANCE_LOW,
                 )
 

@@ -63,6 +63,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.AutoPlaylistThumbnail
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
@@ -415,6 +416,7 @@ private fun PlaylistWideLayout(
                     // Right Panel - Track List
                     Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         PlaylistOrderControls(
+                            text = desktopPlaylistOrderControlsText,
                             sort = sortMode,
                             sortDirection = sortDirection,
                             reorderMode = reorderMode,
@@ -611,6 +613,7 @@ private fun PlaylistNarrowLayout(
             }
             item(key = "playlist_controls") {
                 PlaylistOrderControls(
+                    text = desktopPlaylistOrderControlsText,
                     sort = sortMode,
                     sortDirection = sortDirection,
                     reorderMode = reorderMode,
@@ -685,6 +688,15 @@ private fun PlaylistNarrowLayout(
         }
     }
 }
+
+private val desktopPlaylistOrderControlsText =
+    PlaylistOrderControlsText(
+        sortLabels = PlaylistSongSort.entries.associateWith { it.label },
+        sortOptions = "Sort options",
+        ascending = "Direction: Ascending",
+        descending = "Direction: Descending",
+        reorder = "Reorder",
+    )
 
 @Composable
 private fun PlaylistManagementDialogs(

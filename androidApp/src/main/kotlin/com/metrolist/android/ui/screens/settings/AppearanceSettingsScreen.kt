@@ -6,6 +6,7 @@
 package com.metrolist.android.ui.screens.settings
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -14,22 +15,22 @@ import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
 
 enum class DefaultOpenTab(
-    val displayName: String,
+    @StringRes val labelRes: Int,
 ) {
-    HOME("Home"),
-    SONGS("Songs"),
-    ARTISTS("Artists"),
-    ALBUMS("Albums"),
-    PLAYLISTS("Playlists"),
+    HOME(R.string.home),
+    SONGS(R.string.songs),
+    ARTISTS(R.string.artists),
+    ALBUMS(R.string.albums),
+    PLAYLISTS(R.string.playlists),
 }
 
 enum class DefaultLibraryChip(
-    val displayName: String,
+    @StringRes val labelRes: Int,
 ) {
-    LIBRARY("Library"),
-    LIKED("Liked"),
-    DOWNLOADED("Downloaded"),
-    CACHED("Cached"),
+    LIBRARY(R.string.filter_library),
+    LIKED(R.string.liked),
+    DOWNLOADED(R.string.filter_downloaded),
+    CACHED(R.string.cached_playlist),
 }
 
 @Composable
@@ -59,7 +60,7 @@ fun AppearanceSettingsScreen(
                         enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                         description =
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                                "Dynamic theme is only available on Android 12 or higher :("
+                                stringResource(R.string.dynamic_theme_unavailable_description)
                             } else {
                                 null
                             },
@@ -113,14 +114,14 @@ fun AppearanceSettingsScreen(
                         title = stringResource(R.string.appearance_default_open_tab),
                         options = DefaultOpenTab.entries,
                         selectedOption = DefaultOpenTab.valueOf(Settings.shared.defaultOpenTab),
-                        optionToString = { it.displayName },
+                        optionToString = { stringResource(it.labelRes) },
                         onOptionSelected = { Settings.shared.defaultOpenTab = it.name },
                     ),
                     ListChooserSettingsItem(
                         title = stringResource(R.string.appearance_change_default_library_chip),
                         options = DefaultLibraryChip.entries,
                         selectedOption = DefaultLibraryChip.valueOf(Settings.shared.defaultLibraryChip),
-                        optionToString = { it.displayName },
+                        optionToString = { stringResource(it.labelRes) },
                         onOptionSelected = { Settings.shared.defaultLibraryChip = it.name },
                     ),
                     SwitchSettingsItem(
@@ -160,8 +161,8 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { Settings.shared.enableHighRefreshRate = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Show home greeting",
-                        description = "Display a personalized greeting on the home screen",
+                        title = stringResource(R.string.appearance_show_home_greeting),
+                        description = stringResource(R.string.appearance_show_home_greeting_description),
                         checked = Settings.shared.showHomeGreeting,
                         onCheckedChange = { Settings.shared.showHomeGreeting = it },
                     ),

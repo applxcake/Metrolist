@@ -39,7 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 
@@ -62,6 +65,7 @@ fun ShowMediaInfo(videoId: String) {
     // TODO: Uncomment when LocalPlayerConnection is available
     // val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     LaunchedEffect(Unit, videoId) {
         // TODO: Uncomment when YouTube/MediaInfo is available
@@ -98,7 +102,7 @@ fun ShowMediaInfo(videoId: String) {
             Column {
                 // TODO: Replace with actual implementation when dependencies are available
                 Text(
-                    text = "Media Info - Video ID: $videoId",
+                    text = stringResource(R.string.media_info_video_id, videoId),
                     modifier = Modifier.padding(16.dp),
                 )
 
@@ -108,16 +112,16 @@ fun ShowMediaInfo(videoId: String) {
 
                 cardsList +=
                     Material3SettingsItem(
-                        title = { Text("Video ID") },
+                        title = { Text(stringResource(R.string.video_id)) },
                         description = { Text(videoId) },
                         onClick = {
                             cm.setPrimaryClip(ClipData.newPlainText("text", videoId))
-                            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
                         },
                     )
 
                 Material3SettingsGroup(
-                    title = "Information",
+                    title = stringResource(R.string.information),
                     items = cardsList,
                 )
             }

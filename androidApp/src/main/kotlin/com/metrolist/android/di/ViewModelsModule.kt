@@ -69,6 +69,7 @@ val viewModelsModule =
             PlaylistViewModel(
                 params.getOrNull(),
                 get(),
+                androidContext(),
             )
         }
 

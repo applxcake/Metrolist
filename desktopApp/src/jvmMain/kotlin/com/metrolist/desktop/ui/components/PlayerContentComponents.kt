@@ -132,6 +132,8 @@ fun PlayerCoreContent(
             Box(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 PlayerPrimaryControls(
                     isPlaying = isPlaying,
+                    playText = "Play",
+                    pauseText = "Pause",
                     onSkipPrevious = { PlayerState.skipPrevious() },
                     onTogglePlay = { PlayerState.togglePlay() },
                     onSkipNext = { PlayerState.skipNext() },

@@ -293,6 +293,9 @@ fun LyricsDrawer(
                         val selectedIndices = remember { mutableStateListOf<Int>() }
 
                         LyricsView(
+                            noLyricsText = "No lyrics for this track",
+                            autoScrollText = "Auto scroll",
+                            lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
                             lyrics = lyrics,
                             agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                             provider = LyricsState.currentLyricsProvider,
@@ -1031,6 +1034,8 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 // CENTER: Playback controls (always visible)
                 PlayerPrimaryControls(
                     isPlaying = PlayerState.isPlaying,
+                    playText = "Play",
+                    pauseText = "Pause",
                     onSkipPrevious = { PlayerState.skipPrevious() },
                     onTogglePlay = { PlayerState.togglePlay() },
                     onSkipNext = { PlayerState.skipNext() },

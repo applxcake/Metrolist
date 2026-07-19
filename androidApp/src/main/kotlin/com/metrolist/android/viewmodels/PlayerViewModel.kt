@@ -18,6 +18,7 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
@@ -669,7 +670,7 @@ class PlayerViewModel(
             _uiState.value = _uiState.value.copy(
                 lyricsProviderResults = results,
                 isLyricsProviderResultsLoading = false,
-                lyricsProviderResultsError = if (results.isEmpty()) "No provider results found" else null,
+                lyricsProviderResultsError = null,
             )
         }
     }
@@ -727,7 +728,7 @@ class PlayerViewModel(
                 lyrics = parsed,
                 lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                 rawLyrics = lyricsText,
-                lyricsProvider = "Local",
+                lyricsProvider = context.getString(R.string.local),
                 currentLyricLine = 0,
             )
         }
@@ -830,7 +831,7 @@ class PlayerViewModel(
             isExplicit = isExplicit,
             isLiked = id in likedIds,
             isSaved = libraryRemoveToken != null,
-            sourceTitle = queueSourceTitle,
+            sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(context),
         )
     }
 

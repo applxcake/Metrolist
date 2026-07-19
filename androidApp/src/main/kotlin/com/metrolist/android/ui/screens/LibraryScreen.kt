@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
@@ -83,6 +84,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
+import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.viewmodels.toSongItem
@@ -103,6 +105,7 @@ fun LibraryScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
@@ -130,13 +133,34 @@ fun LibraryScreen(
         else -> systemNavigationInset + NavigationBarHeight
     }
     val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
-    val autoPlaylists = remember {
+    val likedTitle = stringResource(R.string.liked)
+    val favoriteSongsSubtitle = stringResource(R.string.library_favorite_songs)
+    val downloadedTitle = stringResource(R.string.offline)
+    val offlineSongsSubtitle = stringResource(R.string.library_offline_songs)
+    val topTitle = stringResource(R.string.my_top_100)
+    val topSongsSubtitle = stringResource(R.string.library_top_songs)
+    val cachedTitle = stringResource(R.string.cached_playlist_name)
+    val cachedSongsSubtitle = stringResource(R.string.library_cached_songs)
+    val uploadedTitle = stringResource(R.string.uploaded_playlist_name)
+    val uploadedSongsSubtitle = stringResource(R.string.library_uploaded_songs)
+    val autoPlaylists = remember(
+        likedTitle,
+        favoriteSongsSubtitle,
+        downloadedTitle,
+        offlineSongsSubtitle,
+        topTitle,
+        topSongsSubtitle,
+        cachedTitle,
+        cachedSongsSubtitle,
+        uploadedTitle,
+        uploadedSongsSubtitle,
+    ) {
         buildList {
-            if (Settings.shared.showLikedPlaylist) add(LibraryAutoPlaylist("liked", "Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder))
-            if (Settings.shared.showDownloadedPlaylist) add(LibraryAutoPlaylist("downloaded", "Downloaded", "Offline songs", MetrolistIcons.Outlined.Download))
-            if (Settings.shared.showTopPlaylist) add(LibraryAutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp))
-            if (Settings.shared.showCachedPlaylist) add(LibraryAutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached))
-            if (Settings.shared.showUploadedPlaylist) add(LibraryAutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload))
+            if (Settings.shared.showLikedPlaylist) add(LibraryAutoPlaylist("liked", likedTitle, favoriteSongsSubtitle, MetrolistIcons.Rounded.FavoriteBorder))
+            if (Settings.shared.showDownloadedPlaylist) add(LibraryAutoPlaylist("downloaded", downloadedTitle, offlineSongsSubtitle, MetrolistIcons.Outlined.Download))
+            if (Settings.shared.showTopPlaylist) add(LibraryAutoPlaylist("top50", topTitle, topSongsSubtitle, MetrolistIcons.AutoMirrored.Outlined.TrendingUp))
+            if (Settings.shared.showCachedPlaylist) add(LibraryAutoPlaylist("cached", cachedTitle, cachedSongsSubtitle, MetrolistIcons.Outlined.Cached))
+            if (Settings.shared.showUploadedPlaylist) add(LibraryAutoPlaylist("uploaded", uploadedTitle, uploadedSongsSubtitle, MetrolistIcons.Outlined.CloudUpload))
         }
     }
 
@@ -240,6 +264,29 @@ fun LibraryScreen(
 
     val content: @Composable () -> Unit = {
         LibraryContent(
+            text =
+                LibraryContentText(
+                    filterLabels =
+                        mapOf(
+                            LibraryFilter.PLAYLISTS to stringResource(R.string.playlists),
+                            LibraryFilter.OWNED to stringResource(R.string.library_filter_owned),
+                            LibraryFilter.ARTISTS to stringResource(R.string.artists),
+                            LibraryFilter.ALBUMS to stringResource(R.string.albums),
+                            LibraryFilter.PODCASTS to stringResource(R.string.podcasts),
+                        ),
+                    sortLabels =
+                        mapOf(
+                            LibrarySortType.RECENTLY_ADDED to stringResource(R.string.sort_by_create_date),
+                            LibrarySortType.NAME to stringResource(R.string.sort_by_name),
+                            LibrarySortType.LAST_UPDATED to stringResource(R.string.library_sort_updated),
+                        ),
+                    empty = stringResource(R.string.library_empty),
+                    newPlaylist = stringResource(R.string.new_playlist),
+                    sortOptions = stringResource(R.string.sort_options),
+                    grid = stringResource(R.string.grid_view),
+                    list = stringResource(R.string.list_view),
+                    artist = stringResource(R.string.artist),
+                ),
             items = uiState.items,
             autoPlaylists = autoPlaylists,
             hiddenItemKeys = hiddenItemKeys,
@@ -300,7 +347,7 @@ fun LibraryScreen(
                     fallbackIcon = autoPlaylist.icon,
                     loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
                     showSpeedDialAction = false,
-                    hideFromLibraryLabel = "Hide from library",
+                    hideFromLibraryLabel = stringResource(R.string.hide_from_library),
                 )
             }
             item is AlbumItem -> AlbumMenu(
@@ -308,7 +355,7 @@ fun LibraryScreen(
                 onDismiss = { menuItem = null },
                 onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                 onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share album") },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_album)) },
                 onPlayNext = { queue(item, playNext = true) },
                 onAddToQueue = { queue(item, playNext = false) },
                 onGoToArtist = item.artists.firstOrNull()?.id?.let { artistId -> { onNavigateToArtist(artistId) } },
@@ -319,7 +366,7 @@ fun LibraryScreen(
                 artist = item,
                 onDismiss = { menuItem = null },
                 onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                onShare = { share("https://music.youtube.com/channel/${item.id}", "Share artist") },
+                onShare = { share("https://music.youtube.com/channel/${item.id}", resources.getString(R.string.share_artist)) },
                 onHideFromLibrary = hideFromLibrary,
             )
             item is PlaylistItem -> PlaylistMenu(
@@ -328,7 +375,7 @@ fun LibraryScreen(
                 onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                 onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
                 onShare = item.takeUnless { it.id.startsWith("LP") }?.let {
-                    { share("https://music.youtube.com/playlist?list=${item.id}", "Share playlist") }
+                    { share("https://music.youtube.com/playlist?list=${item.id}", resources.getString(R.string.share_playlist)) }
                 },
                 onPlayNext = { queue(item, playNext = true) },
                 onAddToQueue = { queue(item, playNext = false) },
@@ -346,7 +393,7 @@ fun LibraryScreen(
                 onDismiss = { menuItem = null },
                 onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                 onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share podcast") },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_podcast)) },
                 onPlayNext = { queue(item, playNext = true) },
                 onAddToQueue = { queue(item, playNext = false) },
                 onRemoveFromLibrary = hideFromLibrary,
@@ -402,7 +449,13 @@ fun LibraryScreen(
     }
 
     if (showCreateDialog) {
-        PlaylistNameDialog(stringResource(R.string.create_playlist), createName, { createName = it }, { showCreateDialog = false }) {
+        PlaylistNameDialog(
+            title = stringResource(R.string.create_playlist),
+            confirmLabel = stringResource(R.string.create_playlist),
+            value = createName,
+            onValueChange = { createName = it },
+            onDismiss = { showCreateDialog = false },
+        ) {
             val name = createName
             showCreateDialog = false
             createName = ""
@@ -410,7 +463,13 @@ fun LibraryScreen(
         }
     }
     playlistToRename?.let { playlist ->
-        PlaylistNameDialog("Rename playlist", renameName, { renameName = it }, { playlistToRename = null }) {
+        PlaylistNameDialog(
+            title = stringResource(R.string.rename_playlist),
+            confirmLabel = stringResource(R.string.rename),
+            value = renameName,
+            onValueChange = { renameName = it },
+            onDismiss = { playlistToRename = null },
+        ) {
             viewModel.renamePlaylist(playlist, renameName) {}
             playlistToRename = null
         }
@@ -418,9 +477,9 @@ fun LibraryScreen(
     playlistToDelete?.let { playlist ->
         AlertDialog(
             onDismissRequest = { playlistToDelete = null },
-            title = { Text("Delete playlist?") },
-            text = { Text("This removes ${playlist.title} from YouTube Music.") },
-            confirmButton = { TextButton(onClick = { viewModel.deletePlaylist(playlist) {}; playlistToDelete = null }) { Text("Delete") } },
+            title = { Text(stringResource(R.string.delete_playlist_question)) },
+            text = { Text(stringResource(R.string.delete_playlist_youtube_message, playlist.title)) },
+            confirmButton = { TextButton(onClick = { viewModel.deletePlaylist(playlist) {}; playlistToDelete = null }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -429,6 +488,7 @@ fun LibraryScreen(
 @Composable
 private fun PlaylistNameDialog(
     title: String,
+    confirmLabel: String,
     value: String,
     onValueChange: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -438,7 +498,7 @@ private fun PlaylistNameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(R.string.playlist_name)) }, singleLine = true) },
-        confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(if (title.startsWith("Rename")) "Rename" else stringResource(R.string.create_playlist)) } },
+        confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import com.metrolist.android.ui.component.BottomSheetState
@@ -86,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.R
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -399,7 +401,7 @@ fun AnchoredMiniPlayer(
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.Default.Add,
-                                contentDescription = "Subscribe",
+                                contentDescription = stringResource(R.string.subscribe),
                                 modifier = Modifier.size(20.dp),
                                 tint = iconTint,
                             )
@@ -415,7 +417,7 @@ fun AnchoredMiniPlayer(
                     ) {
                         Icon(
                             imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = if (isLiked) "Remove from favorites" else "Add to favorites",
+                            contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
                             modifier = Modifier.size(20.dp),
                             tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
                         )
@@ -496,7 +498,7 @@ private fun PlayButtonWithProgress(
                 )
                 Icon(
                     imageVector = MetrolistIcons.Outlined.PlayArrow,
-                    contentDescription = "Play",
+                    contentDescription = stringResource(R.string.play),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )

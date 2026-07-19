@@ -70,6 +70,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +81,7 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.SwipeGestureHandler
@@ -99,6 +102,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -136,6 +140,7 @@ fun PlaylistScreen(
     val operationState by viewModel.operationState
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -172,6 +177,7 @@ fun PlaylistScreen(
     fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
     fun lazyItemKey(song: SongItem): String = playlistSongItemKey(song, songs.indexOfFirst { it === song }.coerceAtLeast(0))
     val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
+    val suggestionsTitle = stringResource(R.string.suggestions)
 
     androidx.compose.runtime.LaunchedEffect(songs, imageLoader, context) {
         snapshotFlow {
@@ -238,7 +244,12 @@ fun PlaylistScreen(
         requireDownloadNotifications {
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(targetSongs)
-                Toast.makeText(context, "Queued $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+                val total = targetSongs.distinctBy { it.id }.size
+                Toast.makeText(
+                    context,
+                    resources.getQuantityString(R.plurals.queued_songs, total, completed, total),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -253,7 +264,7 @@ fun PlaylistScreen(
                 ExtendedFloatingActionButton(
                     onClick = { showAddSongSheet = true },
                     icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                    text = { Text("Add a song") },
+                    text = { Text(stringResource(R.string.add_a_song)) },
                     expanded = true,
                 )
             }
@@ -279,7 +290,7 @@ fun PlaylistScreen(
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -292,7 +303,7 @@ fun PlaylistScreen(
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
-                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More")
+                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -319,9 +330,14 @@ fun PlaylistScreen(
                 error != null && playlistInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Error: $error")
+                            Text(
+                                stringResource(
+                                    R.string.error_with_message,
+                                    error.orEmpty(),
+                                ),
+                            )
                             TextButton(onClick = { viewModel.loadPlaylist() }) {
-                                Text("Retry")
+                                Text(stringResource(R.string.retry))
                             }
                         }
                     }
@@ -374,6 +390,22 @@ fun PlaylistScreen(
 
                         item {
                             PlaylistOrderControls(
+                                text =
+                                    PlaylistOrderControlsText(
+                                        sortLabels =
+                                            mapOf(
+                                                PlaylistSongSort.DATE_ADDED to stringResource(R.string.sort_by_create_date),
+                                                PlaylistSongSort.TITLE to stringResource(R.string.title),
+                                                PlaylistSongSort.ARTIST to stringResource(R.string.sort_by_artist),
+                                                PlaylistSongSort.ALBUM to stringResource(R.string.album),
+                                                PlaylistSongSort.DURATION to stringResource(R.string.duration),
+                                                PlaylistSongSort.YEAR to stringResource(R.string.sort_by_year),
+                                            ),
+                                        sortOptions = stringResource(R.string.sort_options),
+                                        ascending = stringResource(R.string.playlist_direction_ascending),
+                                        descending = stringResource(R.string.playlist_direction_descending),
+                                        reorder = stringResource(R.string.playlist_reorder),
+                                    ),
                                 sort = sortType,
                                 sortDirection = sortDirection,
                                 reorderMode = reorderMode,
@@ -403,27 +435,33 @@ fun PlaylistScreen(
                                     TextButton(onClick = {
                                         selectionMode = false
                                         selectedSongKeys = emptySet()
-                                    }) { Text("Done") }
+                                    }) { Text(stringResource(R.string.done)) }
                                     TextButton(onClick = {
                                         selectedSongKeys = if (selectedSongKeys.size == displayedSongs.size) emptySet()
                                         else displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
-                                    }) { Text(if (selectedSongKeys.size == displayedSongs.size) "Clear" else "Select all") }
+                                    }) {
+                                        Text(
+                                            stringResource(
+                                                if (selectedSongKeys.size == displayedSongs.size) R.string.listen_together_clear else R.string.select_all,
+                                            ),
+                                        )
+                                    }
                                     TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                         playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title)
-                                    }) { Text("Play") }
+                                    }) { Text(stringResource(R.string.play)) }
                                     TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                         selectedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
-                                    }) { Text("Play next") }
+                                    }) { Text(stringResource(R.string.play_next)) }
                                     TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                         selectedSongs.forEach { playerConnection?.addToQueue(it) }
-                                    }) { Text("Queue") }
-                                    TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { downloadSongs(selectedSongs) }) { Text("Download") }
+                                    }) { Text(stringResource(R.string.queue)) }
+                                    TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { downloadSongs(selectedSongs) }) { Text(stringResource(R.string.action_download)) }
                                     if (isEditablePlaylist) {
                                         TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                             viewModel.removeSongs(selectedSongs)
                                             selectedSongKeys = emptySet()
                                             selectionMode = false
-                                        }) { Text("Remove") }
+                                        }) { Text(stringResource(R.string.remove)) }
                                     }
                                 }
                             }
@@ -513,7 +551,7 @@ fun PlaylistScreen(
                         if (suggestions.isNotEmpty()) {
                             item(key = "suggestions_title") {
                                 Text(
-                                    text = "Suggestions",
+                                    text = suggestionsTitle,
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
@@ -552,7 +590,7 @@ fun PlaylistScreen(
                                     reduceVisualEffects = reduceVisualEffects,
                                     reorderMode = false,
                                     dragHandleModifier = Modifier,
-                                    onClick = { playerConnection?.playQueue(suggestions, index, "Suggestions") },
+                                    onClick = { playerConnection?.playQueue(suggestions, index, suggestionsTitle) },
                                     onLongClick = {},
                                     onMenuClick = { selectedSongForMenu = song },
                                     onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
@@ -606,7 +644,7 @@ fun PlaylistScreen(
                             type = "text/plain"
                             putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}")
                         }
-                        context.startActivity(android.content.Intent.createChooser(intent, "Share playlist"))
+                        context.startActivity(android.content.Intent.createChooser(intent, resources.getString(R.string.share_playlist)))
                     },
                     onPlayNext = {
                         displayedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
@@ -635,19 +673,19 @@ fun PlaylistScreen(
         if (showRenameDialog) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showRenameDialog = false },
-                title = { Text("Edit playlist") },
+                title = { Text(stringResource(R.string.edit_playlist)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
                             value = editName,
                             onValueChange = { editName = it },
-                            label = { Text("Playlist name") },
+                            label = { Text(stringResource(R.string.playlist_name)) },
                             singleLine = true,
                         )
                         OutlinedTextField(
                             value = editDescription,
                             onValueChange = { editDescription = it },
-                            label = { Text("Description") },
+                            label = { Text(stringResource(R.string.description)) },
                             minLines = 3,
                             maxLines = 6,
                         )
@@ -658,33 +696,45 @@ fun PlaylistScreen(
                         enabled = editName.isNotBlank(),
                         onClick = {
                             viewModel.updatePlaylist(editName, editDescription) { result ->
-                                result.onFailure { Toast.makeText(context, it.message ?: "Playlist update failed", Toast.LENGTH_SHORT).show() }
+                                result.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        localizePlaylistFailure(resources, it.message, R.string.playlist_update_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             }
                             showRenameDialog = false
                         },
-                    ) { Text("Save") }
+                    ) { Text(stringResource(R.string.save)) }
                 },
-                dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
 
         if (showDeleteDialog) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showDeleteDialog = false },
-                title = { Text("Delete playlist?") },
-                text = { Text("This removes the playlist from YouTube Music.") },
+                title = { Text(stringResource(R.string.delete_playlist_question)) },
+                text = { Text(stringResource(R.string.delete_playlist_description)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             showDeleteDialog = false
                             viewModel.deletePlaylist { result ->
                                 result.onSuccess { onBackClick() }
-                                result.onFailure { Toast.makeText(context, it.message ?: "Delete failed", Toast.LENGTH_SHORT).show() }
+                                result.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        localizePlaylistFailure(resources, it.message, R.string.delete_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             }
                         },
-                    ) { Text("Delete") }
+                    ) { Text(stringResource(R.string.delete)) }
                 },
-                dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
 
@@ -733,7 +783,7 @@ private fun AddSongSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Add a song",
+                text = stringResource(R.string.add_a_song),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -743,7 +793,7 @@ private fun AddSongSheet(
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    label = { Text("Search songs") },
+                    label = { Text(stringResource(R.string.search_songs)) },
                 )
                 Button(
                     onClick = {
@@ -755,7 +805,7 @@ private fun AddSongSheet(
                         }
                     },
                 ) {
-                    Text("Search")
+                    Text(stringResource(R.string.search))
                 }
             }
             if (isSearching) {
@@ -790,16 +840,16 @@ private fun AddSongSheet(
     duplicateSong?.let { song ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { duplicateSong = null },
-            title = { Text("Duplicate song") },
-            text = { Text("${song.title} is already in this playlist.") },
+            title = { Text(stringResource(R.string.duplicate_song)) },
+            text = { Text(stringResource(R.string.song_already_in_playlist, song.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     onAddSong(song, true)
                     duplicateSong = null
                     onDismiss()
-                }) { Text("Add anyway") }
+                }) { Text(stringResource(R.string.add_anyway)) }
             },
-            dismissButton = { TextButton(onClick = { duplicateSong = null }) { Text("Skip") } },
+            dismissButton = { TextButton(onClick = { duplicateSong = null }) { Text(stringResource(R.string.skip)) } },
         )
     }
 }
@@ -834,7 +884,7 @@ private fun AddSongResultRow(
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 SongMetadataRow(song)
             }
-            Icon(MetrolistIcons.Default.Add, contentDescription = "Add")
+            Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(R.string.add))
         }
     }
 }
@@ -881,7 +931,7 @@ private fun PlaylistHeaderInfo(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Play",
+                    text = stringResource(R.string.play),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -904,7 +954,7 @@ private fun PlaylistHeaderInfo(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Shuffle",
+                    text = stringResource(R.string.shuffle),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1006,7 +1056,7 @@ private fun TrackListItem(
                     if (isLiked) {
                         Icon(
                             SongStatusIcons.Liked,
-                            contentDescription = "You liked this song",
+                            contentDescription = stringResource(R.string.song_liked),
                             modifier = Modifier.size(11.dp, 10.dp),
                             tint = Color.Unspecified,
                         )
@@ -1015,7 +1065,7 @@ private fun TrackListItem(
                     if (song.libraryRemoveToken != null) {
                         Icon(
                             SongStatusIcons.Saved,
-                            contentDescription = "Saved to your library",
+                            contentDescription = stringResource(R.string.saved_to_your_library),
                             modifier = Modifier.size(10.dp),
                             tint = Color.Unspecified,
                         )
@@ -1024,7 +1074,7 @@ private fun TrackListItem(
                     if (isDownloaded) {
                         Icon(
                             SongStatusIcons.Downloaded,
-                            contentDescription = "Downloaded",
+                            contentDescription = stringResource(R.string.filter_downloaded),
                             modifier = Modifier.size(11.dp),
                             tint = Color.Unspecified,
                         )
@@ -1033,7 +1083,7 @@ private fun TrackListItem(
                     if (song.isExplicit) {
                         Icon(
                             SongStatusIcons.Explicit,
-                            contentDescription = "Explicit",
+                            contentDescription = stringResource(R.string.explicit),
                             modifier = Modifier.size(10.dp),
                             tint = Color.Unspecified,
                         )
@@ -1072,14 +1122,14 @@ private fun TrackListItem(
                     IconButton(onClick = { onMoveUp?.invoke() }, enabled = onMoveUp != null) {
                         Icon(
                             MetrolistIcons.Outlined.KeyboardArrowDown,
-                            contentDescription = "Move up",
+                            contentDescription = stringResource(R.string.move_up),
                             modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = 180f },
                         )
                     }
                     IconButton(onClick = { onMoveDown?.invoke() }, enabled = onMoveDown != null) {
                         Icon(
                             MetrolistIcons.Outlined.KeyboardArrowDown,
-                            contentDescription = "Move down",
+                            contentDescription = stringResource(R.string.move_down),
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -1090,7 +1140,7 @@ private fun TrackListItem(
                     ) {
                         Icon(
                             MetrolistIcons.Outlined.DragHandle,
-                            contentDescription = "Drag to reorder",
+                            contentDescription = stringResource(R.string.drag_to_reorder),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
                         )
@@ -1100,7 +1150,7 @@ private fun TrackListItem(
                 IconButton(onClick = onMenuClick) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = "More",
+                        contentDescription = stringResource(R.string.more),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
@@ -1117,6 +1167,9 @@ private fun formatDuration(durationSec: Long?): String {
     val seconds = durationSec % 60
     return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
+
+private fun localizePlaylistFailure(resources: android.content.res.Resources, message: String?, fallback: Int): String =
+    message ?: resources.getString(fallback)
 
 private fun playlistSongItemKey(song: SongItem, index: Int): String =
     "playlist_song:${song.playlistSetVideoId ?: song.playlistOccurrenceKey(index)}"

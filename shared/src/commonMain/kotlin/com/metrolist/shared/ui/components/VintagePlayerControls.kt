@@ -40,12 +40,22 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
+data class VintagePlayerControlsText(
+    val shuffle: String,
+    val previous: String,
+    val play: String,
+    val pause: String,
+    val next: String,
+    val repeat: String,
+)
+
 /**
  * Vintage player controls inspired by Navidrome/Navic player UI.
  * Features a row of 5 icon buttons: Shuffle, Previous, Play/Pause (large), Next, Repeat
  */
 @Composable
 fun VintagePlayerControls(
+    text: VintagePlayerControlsText,
     isPlaying: Boolean,
     isShuffled: Boolean,
     onShuffleClick: () -> Unit,
@@ -122,7 +132,7 @@ fun VintagePlayerControls(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.Shuffle,
-                    contentDescription = "Shuffle",
+                    contentDescription = text.shuffle,
                     modifier = Modifier.size(24.dp),
                     tint = if (isShuffled) containerColor else sideButtonColor.copy(alpha = 0.6f),
                 )
@@ -135,7 +145,7 @@ fun VintagePlayerControls(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
-                    contentDescription = "Previous",
+                    contentDescription = text.previous,
                     modifier = Modifier.size(32.dp),
                     tint = sideButtonColor,
                 )
@@ -160,7 +170,7 @@ fun VintagePlayerControls(
             ) {
                 Icon(
                     imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    contentDescription = if (isPlaying) text.pause else text.play,
                     modifier = Modifier.size(44.dp),
                 )
             }
@@ -172,7 +182,7 @@ fun VintagePlayerControls(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
-                    contentDescription = "Next",
+                    contentDescription = text.next,
                     modifier = Modifier.size(32.dp),
                     tint = sideButtonColor,
                 )
@@ -185,7 +195,7 @@ fun VintagePlayerControls(
             ) {
                 Icon(
                     imageVector = repeatIcon,
-                    contentDescription = "Repeat",
+                    contentDescription = text.repeat,
                     modifier = Modifier.size(24.dp),
                     tint = if (repeatEnabled) containerColor else sideButtonColor.copy(alpha = 0.6f),
                 )

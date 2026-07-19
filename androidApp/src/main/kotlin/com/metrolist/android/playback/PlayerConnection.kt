@@ -12,6 +12,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.model.SongItem
@@ -249,7 +250,7 @@ class PlayerConnection(
             val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
             if (songs.isEmpty()) return@launch
             val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-            playQueue(songs, seedIndex, "${song.title} Radio")
+            playQueue(songs, seedIndex, context.getString(R.string.song_radio_title, song.title))
         }
     }
 
