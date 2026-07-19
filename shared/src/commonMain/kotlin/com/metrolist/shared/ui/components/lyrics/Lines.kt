@@ -655,12 +655,12 @@ internal fun WordLevelLyricsImpl(
             FloatArray(lineCount) { i -> textLayoutResult.getLineRight(i) }
         }
 
-        val lineStarts = remember(textLayoutResult, lineLefts, lineRights, gradientWidth) {
+        val lineStarts = remember(textLayoutResult, lineLefts, lineRights) {
             val starts = FloatArray(lineCount)
             var cum = 0f
             for (i in 0 until lineCount) {
                 starts[i] = cum
-                cum += maxOf(1f, lineRights[i] - lineLefts[i]) + gradientWidth
+                cum += maxOf(1f, lineRights[i] - lineLefts[i])
             }
             starts
         }
@@ -671,9 +671,7 @@ internal fun WordLevelLyricsImpl(
             }
         }
 
-        val totalWidth = remember(lineStarts, lineWidths, lineCount) {
-            if (lineCount > 0) lineStarts[lineCount - 1] + lineWidths[lineCount - 1] else 0f
-        }
+        val totalWidth = remember(lineWidths) { lineWidths.sum() }
 
         val lineIsRtl = remember(textLayoutResult) {
             BooleanArray(lineCount) { i -> textLayoutResult.getParagraphDirection(i) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl }
@@ -1044,7 +1042,7 @@ internal fun WordLevelLyricsImpl(
             ans
         }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, textLayoutResult) {
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
             if (activeSylIdx == -1) {
                 if (animState.isFirstRun) {
                     animState.globalX.snapTo(0f)
@@ -1056,17 +1054,7 @@ internal fun WordLevelLyricsImpl(
                 val ssMs = (s.syllable.startTime * 1000).toLong()
                 val seMs = (s.syllable.endTime * 1000).toLong()
                 val sgStart = globalX(s.startOffset)
-                
-                val currentLineIdx = textLayoutResult.getLineForOffset(s.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
-                val isLastSyllableOfLine = activeSylIdx == alignedSyllables.lastIndex || (
-                    activeSylIdx < alignedSyllables.lastIndex &&
-                    textLayoutResult.getLineForOffset(
-                        alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, mainText.length - 1))
-                    ) > currentLineIdx
-                )
-                
-                val naturalSgEnd = globalX(s.endOffset)
-                val sgEnd = naturalSgEnd + (if (isLastSyllableOfLine) gradientWidth else 0f)
+                val sgEnd = globalX(s.endOffset)
                 val dur = maxOf(1L, seMs - ssMs)
                 val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
                 val progress = elapsed.toFloat() / dur.toFloat()
@@ -1353,13 +1341,32 @@ internal fun WordLevelLyricsImpl(
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
                         drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = c, shadow = clearShadow)
                     } else {
-                        if (curGX >= cge + gradientWidth) {
+                        val isLastClusterOfLine = (idx == n - 1) || (clusters[idx + 1].lineIdx > vc.lineIdx)
+                        val halfGradientWidth = gradientWidth / 2f
+                        val localStart = if (isRtlLine) lr - (vc.x + vc.width) else vc.x - ll
+                        val localEnd = localStart + vc.width
+
+                        val rawLocalX = curGX - lgs
+                        val brushShift = if (isLastClusterOfLine) {
+                            val rangeStart = localStart - halfGradientWidth
+                            val rangeEnd = localEnd
+                            val progress = if (rangeEnd > rangeStart) {
+                                ((rawLocalX - rangeStart) / (rangeEnd - rangeStart)).coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
+                            progress * halfGradientWidth
+                        } else {
+                            0f
+                        }
+
+                        val localX = rawLocalX + brushShift
+
+                        if (localX >= localEnd + halfGradientWidth) {
                             drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
-                        } else if (curGX <= cgs - gradientWidth) {
+                        } else if (localX <= localStart - halfGradientWidth) {
                             drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = clearShadow)
                         } else {
-                            val localX = curGX - lgs
-                            val halfGradientWidth = gradientWidth / 2f
                             val translate = if (isRtlLine) {
                                 lr - localX
                             } else {
