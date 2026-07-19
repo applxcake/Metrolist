@@ -990,7 +990,8 @@ fun MetrolistApp(
                 ) {
                     CompositionLocalProvider(LocalSideMenuVisibilityScope provides this@AnimatedVisibility) {
                         SideMenu(
-                            visible = sideMenuOpen,
+                            progress = sideMenuProgress,
+                            isOpen = sideMenuOpen,
                             onClose = { sideMenuOpen = false },
                             onNavigateToLogin = { navigator.navigate(Screen.Login) },
                             onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
@@ -1093,10 +1094,10 @@ private fun TopBarProfileAvatar(
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(
-                        if (accountName.isNotEmpty()) {
-                            MaterialTheme.colorScheme.primaryContainer
+                        if (Settings.shared.pureBlack) {
+                            Color.Black
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                            MaterialTheme.colorScheme.surfaceContainer
                         },
                     ),
                 contentAlignment = Alignment.Center,
