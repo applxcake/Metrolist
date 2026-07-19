@@ -1,6 +1,8 @@
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +65,7 @@ import com.metrolist.shared.ui.utils.modifier.springPlacement
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.delay
 
 internal const val STAGGER_BASE_DURATION_MS = 400
 internal const val STAGGER_DELAY_INCREMENT_MS = 40L
@@ -540,11 +544,12 @@ fun LyricsView(
     val lazyListState = rememberLazyListState()
 
     val scrollInCode = remember { mutableStateOf(false) }
+    val isHardJump = remember { mutableStateOf(false) }
     val isManualScrolling by remember {
-        derivedStateOf { lazyListState.isScrollInProgress && !scrollInCode.value }
+        derivedStateOf { (lazyListState.isScrollInProgress && !scrollInCode.value) || isHardJump.value }
     }
     LaunchedEffect(isManualScrolling) {
-        if (isManualScrolling) isAutoScrollEnabled = false
+        if (lazyListState.isScrollInProgress && !scrollInCode.value) isAutoScrollEnabled = false
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -592,11 +597,28 @@ fun LyricsView(
                     if (scrollOffset != null) {
                         lazyListState.scrollBy(scrollOffset.toFloat())
                     } else {
-                        lazyListState.animateScrollToItem(targetIndex, -anchorPx - keepAliveZonePx)
+                        isHardJump.value = true
+                        lazyListState.scrollToItem(targetIndex, -anchorPx - keepAliveZonePx)
+                        val landed = lazyListState.layoutInfo.visibleItemsInfo
+                        val landedBlock = landed.filter { it.index in blockListIndices }
+                        val landedCenter = if (landedBlock.isNotEmpty()) {
+                            val top = landedBlock.minOf { it.offset }
+                            val bottom = landedBlock.maxOf { it.offset + it.size }
+                            (top + bottom) / 2
+                        } else {
+                            landed.firstOrNull { it.index == targetIndex }?.let { it.offset + it.size / 2 }
+                        }
+                        if (landedCenter != null) {
+                            val correction = landedCenter - (lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx)
+                            lazyListState.scrollBy(correction.toFloat())
+                        }
+                        withFrameMillis {}
+                        withFrameMillis {}
                     }
                 } catch (_: Exception) {
                 } finally {
                     scrollInCode.value = false
+                    isHardJump.value = false
                 }
             }
         }
@@ -683,6 +705,11 @@ fun LyricsView(
                                 }
                                 else -> 120f
                             }
+                            val itemAlpha = remember(itemKey) { Animatable(0f) }
+                            LaunchedEffect(itemKey) {
+                                delay(100L)
+                                itemAlpha.animateTo(1f, tween(200))
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -691,7 +718,8 @@ fun LyricsView(
                                         itemKey = itemKey,
                                         isManualScrolling = isManualScrolling,
                                         stiffness = itemStiffness,
-                                    ),
+                                    )
+                                    .graphicsLayer { alpha = itemAlpha.value },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 when (listItem) {
