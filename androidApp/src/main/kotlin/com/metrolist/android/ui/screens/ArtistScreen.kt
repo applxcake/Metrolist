@@ -251,7 +251,10 @@ fun ArtistScreen(
                                                             handleItemClick(item, { albumId -> onNavigateToAlbum(albumId, emptyList()) }, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
                                                         }
                                                     },
-                                                    onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToPlaylist(it) } }
+                                                    onViewAllClick = sectionBrowseIds[title]
+                                                        ?.let { (browseId, params) ->
+                                                            browseId?.let { { onNavigateToBrowse(it, params, title) } }
+                                                        }
                                                 )
                                             }
                                         }
@@ -415,7 +418,7 @@ internal fun ArtistTopBar(
                 Icon(
                     MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.back_button_desc),
-                    tint = Color.White
+                    tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -428,7 +431,7 @@ internal fun ArtistTopBar(
                     Icon(
                         MetrolistIcons.Outlined.Refresh,
                         contentDescription = stringResource(R.string.artist_refresh),
-                        tint = Color.White,
+                        tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -446,7 +449,7 @@ internal fun ArtistTopBar(
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(R.string.artist_menu),
-                    tint = Color.White
+                    tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
             }
         },

@@ -28,14 +28,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,6 +71,7 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
+import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
@@ -154,6 +159,12 @@ fun PlayerMenu(
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
+                onCreatePlaylist =
+                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                        { name -> createEditablePlaylist(database, name) }
+                    } else {
+                        null
+                    },
                 onChoosePlaylist = { playlist ->
                     val song = currentSong?.toSongItem()
                     if (song != null) {
@@ -470,8 +481,59 @@ internal fun PlaylistChooser(
     playlists: List<Playlist>,
     onBack: () -> Unit,
     onChoosePlaylist: (Playlist) -> Unit,
+    onCreatePlaylist: (suspend (String) -> Result<Playlist>)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var playlistName by remember { mutableStateOf("") }
+
+    if (showCreateDialog && onCreatePlaylist != null) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text(stringResource(R.string.create_playlist)) },
+            text = {
+                OutlinedTextField(
+                    value = playlistName,
+                    onValueChange = { playlistName = it },
+                    label = { Text(stringResource(R.string.playlist_name)) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = playlistName.isNotBlank(),
+                    onClick = {
+                        val name = playlistName
+                        showCreateDialog = false
+                        playlistName = ""
+                        scope.launch {
+                            onCreatePlaylist(name)
+                                .onSuccess(onChoosePlaylist)
+                                .onFailure { error ->
+                                    Toast.makeText(
+                                        context,
+                                        resources.getString(
+                                            R.string.could_not_create_playlist,
+                                            error.message ?: resources.getString(R.string.error_unknown),
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                        }
+                    },
+                ) { Text(stringResource(R.string.create_playlist)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -499,6 +561,19 @@ internal fun PlaylistChooser(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+        }
+
+        if (onCreatePlaylist != null) {
+            item {
+                FilledTonalButton(
+                    onClick = { showCreateDialog = true },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                ) {
+                    Icon(MetrolistIcons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.create_playlist))
+                }
             }
         }
 
@@ -549,4 +624,5 @@ private fun PlayerViewModel.SongUiModel.toSongItem(): SongItem =
         album = album?.let { AlbumTiny(id = albumId, name = it) },
         duration = duration / 1000L,
         isExplicit = isExplicit,
+        isUploaded = isUploaded,
     )

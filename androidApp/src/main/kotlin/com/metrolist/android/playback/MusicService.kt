@@ -2059,30 +2059,55 @@ class MusicService :
 
     fun skipToNext() {
         val exoPlayer = player.exoPlayerInstance ?: return
-        serviceScope.launch {
-            val targetIndex = exoPlayer.nextMediaItemIndex
-            if (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) {
-                player.skipToNext()
+        if (sessionSkipJob?.isActive == true) return
+        val sessionId = queueSessionId
+        val currentIndex = exoPlayer.currentMediaItemIndex
+        val targetIndex = exoPlayer.nextMediaItemIndex
+        sessionSkipJob =
+            serviceScope.launch {
+                if (
+                    (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) &&
+                    sessionId == queueSessionId &&
+                    currentIndex == exoPlayer.currentMediaItemIndex
+                ) {
+                    player.skipToNext()
+                }
             }
-        }
     }
 
     fun skipToPrevious() {
         val exoPlayer = player.exoPlayerInstance ?: return
-        serviceScope.launch {
-            val targetIndex = exoPlayer.previousMediaItemIndex
-            if (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) {
-                player.skipToPrevious()
+        if (sessionSkipJob?.isActive == true) return
+        val sessionId = queueSessionId
+        val currentIndex = exoPlayer.currentMediaItemIndex
+        val targetIndex = exoPlayer.previousMediaItemIndex
+        sessionSkipJob =
+            serviceScope.launch {
+                if (
+                    (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) &&
+                    sessionId == queueSessionId &&
+                    currentIndex == exoPlayer.currentMediaItemIndex
+                ) {
+                    player.skipToPrevious()
+                }
             }
-        }
     }
 
     fun skipToQueueItem(index: Int) {
-        serviceScope.launch {
-            if (ensureQueueItemResolved(index, showError = true)) {
-                player.skipToQueueItem(index)
+        val exoPlayer = player.exoPlayerInstance ?: return
+        if (sessionSkipJob?.isActive == true) return
+        val sessionId = queueSessionId
+        val currentIndex = exoPlayer.currentMediaItemIndex
+        sessionSkipJob =
+            serviceScope.launch {
+                if (
+                    ensureQueueItemResolved(index, showError = true) &&
+                    sessionId == queueSessionId &&
+                    currentIndex == exoPlayer.currentMediaItemIndex
+                ) {
+                    player.skipToQueueItem(index)
+                }
             }
-        }
     }
 
     fun playNext(index: Int) {

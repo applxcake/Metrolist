@@ -67,6 +67,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
+import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.db.entities.toSongItem
@@ -229,6 +230,12 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { playlistSong = null },
+                onCreatePlaylist =
+                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                        { name -> createEditablePlaylist(database, name) }
+                    } else {
+                        null
+                    },
                 onChoosePlaylist = { playlist ->
                     playlistSong = null
                     scope.launch {

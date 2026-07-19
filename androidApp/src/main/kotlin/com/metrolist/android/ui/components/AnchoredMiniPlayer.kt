@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.components
 
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -116,6 +117,8 @@ fun AnchoredMiniPlayer(
     val isLiked = SongLikeState.isLiked(song.id)
     val buttonBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
     val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    val context = LocalContext.current
+    var subscribedChannelId by remember { mutableStateOf<String?>(null) }
 
     val layoutDirection = LocalLayoutDirection.current
     val coroutineScope = rememberCoroutineScope()
@@ -227,7 +230,6 @@ fun AnchoredMiniPlayer(
         // Determine whether to render blurred artwork as the miniplayer background.
         val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong?.thumbnail != null
         val useGradientMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && currentSong?.thumbnail != null
-        val context = LocalContext.current
         var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
         val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
 
@@ -390,17 +392,24 @@ fun AnchoredMiniPlayer(
                         .border(1.dp, buttonBorderColor, CircleShape)
 
                     if (channelId != null) {
+                        val isSubscribed = channelId == subscribedChannelId
                         Box(
                             modifier = btnModifier
-                                .clickable {
+                                .clickable(enabled = !isSubscribed) {
                                     coroutineScope.launch {
-                                        GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
+                                        val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
+                                        if (subscribed) subscribedChannelId = channelId
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(if (subscribed) R.string.subscribed else R.string.subscribe_failed),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                     }
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Default.Add,
+                                imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Default.Add,
                                 contentDescription = stringResource(R.string.subscribe),
                                 modifier = Modifier.size(20.dp),
                                 tint = iconTint,

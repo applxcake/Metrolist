@@ -98,6 +98,7 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
+import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.auth.AuthManager
@@ -112,6 +113,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -428,6 +430,12 @@ fun HomeScreen(
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { albumToAdd = null },
+                onCreatePlaylist =
+                    if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                        { name -> createEditablePlaylist(database, name) }
+                    } else {
+                        null
+                    },
                 onChoosePlaylist = { playlist ->
                     scope.launch {
                         val songs = runCatching { loadMediaItemSongs(album) }.getOrDefault(emptyList())

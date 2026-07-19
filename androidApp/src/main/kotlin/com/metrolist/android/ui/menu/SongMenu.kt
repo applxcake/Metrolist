@@ -30,6 +30,7 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
+import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.model.SongItem
@@ -163,6 +164,12 @@ fun SongMenu(
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
+                onCreatePlaylist =
+                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                        { name -> createEditablePlaylist(database, name) }
+                    } else {
+                        null
+                    },
                 onChoosePlaylist = { playlist ->
                     scope.launch {
                         val result =

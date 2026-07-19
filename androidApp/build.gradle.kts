@@ -38,7 +38,7 @@ android {
         minSdk = 23
         targetSdk = 37
         versionCode = 200 // high version code, since legacy android operates on <200 version codes
-        versionName = "14.0.0-a2"
+        versionName = "14.0.0-a3"
 
         androidResources.localeFilters += listOf("en")
 

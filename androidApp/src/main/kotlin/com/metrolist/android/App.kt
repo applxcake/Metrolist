@@ -78,7 +78,7 @@ class App : Application(), SingletonImageLoader.Factory {
                         retentionPeriod = RetentionManager.Period.ONE_HOUR,
                     ),
                 )
-                .maxContentLength(64L * 1024L)
+                .maxContentLength(16L * 1024L)
                 .redactHeaders("Authorization", "Cookie", "Set-Cookie")
                 .build(),
         )

@@ -161,6 +161,7 @@
     <string name="choose_playlist">Choose playlist</string>
     <string name="edit_playlist">Edit playlist</string>
     <string name="create_playlist">Create playlist</string>
+    <string name="could_not_create_playlist">Couldn\'t create playlist: %1$s</string>
     <string name="playlist_name">Playlist name</string>
     <string name="error_playlist_name_empty">Playlist name cannot be empty.</string>
 
@@ -1325,6 +1326,7 @@
     <string name="stored_search_songs">Search stored songs</string>
     <string name="stored_sort_last_used">Last used</string>
     <string name="subscribers">Subscribers</string>
+    <string name="subscribe_failed">Couldn\'t subscribe</string>
     <string name="suggest">Suggest</string>
     <string name="suggested_to_host">Suggested to host</string>
     <string name="suggestions">Suggestions</string>

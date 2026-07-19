@@ -43,6 +43,7 @@ class PlayerConnection(
     private var bindStartTime: Long = 0L
     private var pendingArtworkSongId: String? = null
     private var pendingArtworkUrl: String? = null
+    private var radioJob: Job? = null
 
     val isConnected = MutableStateFlow(false)
 
@@ -246,7 +247,8 @@ class PlayerConnection(
 
     fun startRadio(song: SongItem) {
         if (isGuestPlaybackLocked()) return
-        scope.launch {
+        radioJob?.cancel()
+        radioJob = scope.launch {
             val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
             if (songs.isEmpty()) return@launch
             val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
@@ -408,6 +410,7 @@ class PlayerConnection(
     }
 
     fun release() {
+        radioJob?.cancel()
         if (isBound) {
             context.unbindService(this)
             isBound = false

@@ -277,7 +277,7 @@ fun LyricsMenu(
                         onOpenProviderChooser?.let { openChooser -> NewAction(
                             icon = {
                                 Icon(
-                                    imageVector = MetrolistIcons.Outlined.Search,
+                                    imageVector = MetrolistIcons.Outlined.AccountTree,
                                     contentDescription = null,
                                     modifier = Modifier.size(28.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,

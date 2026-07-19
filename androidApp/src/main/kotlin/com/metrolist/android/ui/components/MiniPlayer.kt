@@ -142,6 +142,7 @@ fun MiniPlayer(
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
+    var subscribedChannelId by remember { mutableStateOf<String?>(null) }
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -213,9 +214,16 @@ fun MiniPlayer(
             onSubscribe = { channelId ->
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 coroutineScope.launch {
-                    GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
+                    val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
+                    if (subscribed) subscribedChannelId = channelId
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(if (subscribed) R.string.subscribed else R.string.subscribe_failed),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
                 }
             },
+            subscribedChannelId = subscribedChannelId,
             onLike = { songId ->
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 SongLikeState.toggleLike(song)
@@ -406,6 +414,7 @@ internal fun MiniPlayerCard(
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSubscribe: (channelId: String) -> Unit,
+    subscribedChannelId: String?,
     onLike: (songId: String) -> Unit,
     focusRequester: FocusRequester?,
 ) {
@@ -536,6 +545,7 @@ internal fun MiniPlayerCard(
                 arcAlpha = arcAlpha,
                 onTogglePlayPause = onTogglePlayPause,
                 onSubscribe = onSubscribe,
+                subscribedChannelId = subscribedChannelId,
                 onLike = onLike,
             )
         }
@@ -551,6 +561,7 @@ private fun MiniPlayerContent(
     arcAlpha: Float,
     onTogglePlayPause: () -> Unit,
     onSubscribe: (channelId: String) -> Unit,
+    subscribedChannelId: String?,
     onLike: (songId: String) -> Unit,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -613,14 +624,15 @@ private fun MiniPlayerContent(
             .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
 
         if (channelId != null) {
+            val isSubscribed = channelId == subscribedChannelId
             Box(
                 modifier = btnModifier
                     .testTag("mini_player_subscribe")
-                    .clickable { onSubscribe(channelId) },
+                    .clickable(enabled = !isSubscribed) { onSubscribe(channelId) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Default.Add,
+                    imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Default.Add,
                     contentDescription = stringResource(R.string.subscribe),
                     modifier = Modifier.size(20.dp),
                     tint = iconTint,
