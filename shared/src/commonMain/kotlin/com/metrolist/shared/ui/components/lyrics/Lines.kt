@@ -1042,6 +1042,39 @@ internal fun WordLevelLyricsImpl(
             ans
         }
 
+        val activeS = remember(activeSylIdx, alignedSyllables) {
+            alignedSyllables.getOrNull(activeSylIdx)
+        }
+        val activeLineIdx = remember(activeS, textLayoutResult) {
+            if (activeS != null) {
+                textLayoutResult.getLineForOffset(activeS.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
+            } else {
+                -1
+            }
+        }
+        val isActiveSylLastOfLine = remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult) {
+            if (activeSylIdx != -1 && activeSylIdx < alignedSyllables.size && activeLineIdx != -1) {
+                activeSylIdx == alignedSyllables.lastIndex || (
+                    activeSylIdx < alignedSyllables.lastIndex &&
+                    textLayoutResult.getLineForOffset(
+                        alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, mainText.length - 1))
+                    ) > activeLineIdx
+                )
+            } else {
+                false
+            }
+        }
+        val activeSylProgress = remember(currentPosition, activeS) {
+            if (activeS != null) {
+                val ssMs = (activeS.syllable.startTime * 1000).toLong()
+                val seMs = (activeS.syllable.endTime * 1000).toLong()
+                val dur = maxOf(1L, seMs - ssMs)
+                ((currentPosition - ssMs).coerceIn(0L, dur)).toFloat() / dur.toFloat()
+            } else {
+                0f
+            }
+        }
+
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
             if (activeSylIdx == -1) {
                 if (animState.isFirstRun) {
@@ -1341,26 +1374,22 @@ internal fun WordLevelLyricsImpl(
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
                         drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = c, shadow = clearShadow)
                     } else {
-                        val isLastClusterOfLine = (idx == n - 1) || (clusters[idx + 1].lineIdx > vc.lineIdx)
                         val halfGradientWidth = gradientWidth / 2f
                         val localStart = if (isRtlLine) lr - (vc.x + vc.width) else vc.x - ll
                         val localEnd = localStart + vc.width
 
                         val rawLocalX = curGX - lgs
-                        val brushShift = if (isLastClusterOfLine) {
-                            val rangeStart = localStart - halfGradientWidth
-                            val rangeEnd = localEnd
-                            val progress = if (rangeEnd > rangeStart) {
-                                ((rawLocalX - rangeStart) / (rangeEnd - rangeStart)).coerceIn(0f, 1f)
-                            } else {
-                                1f
-                            }
-                            progress * halfGradientWidth
+                        val brushShift = if (vc.lineIdx == activeLineIdx && isActiveSylLastOfLine) {
+                            activeSylProgress * halfGradientWidth
                         } else {
                             0f
                         }
 
-                        val localX = rawLocalX + brushShift
+                        val localX = when {
+                            vc.lineIdx < activeLineIdx -> lw + gradientWidth * 2f
+                            vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
+                            else -> rawLocalX + brushShift
+                        }
 
                         if (localX >= localEnd + halfGradientWidth) {
                             drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
