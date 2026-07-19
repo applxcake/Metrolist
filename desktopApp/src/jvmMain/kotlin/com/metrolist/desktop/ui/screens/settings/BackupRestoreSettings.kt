@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.CircularProgressIndicator
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -165,7 +165,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    CircularProgressIndicator()
+                    ContainedLoadingIndicator()
                     Text("Restoring your backup…\nMetrolist will restart automatically.", textAlign = TextAlign.Center)
                 }
             }

@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -100,7 +100,7 @@ fun PodcastScreen(
     ) {
         Box(Modifier.fillMaxSize()) {
         when {
-            isLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+            isLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { ContainedLoadingIndicator() }
             error != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
@@ -196,7 +196,7 @@ private fun PodcastHeader(page: PodcastPage, isSaving: Boolean, onToggleSaved: (
             Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), modifier = Modifier.tvFocusHighlight()) { Text("Play latest") }
             FilledTonalButton(onClick = onToggleSaved, enabled = !isSaving, modifier = Modifier.tvFocusHighlight()) {
                 if (isSaving) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    ContainedLoadingIndicator(modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                 }
                 Text(if (page.saved) "Saved" else "Save")

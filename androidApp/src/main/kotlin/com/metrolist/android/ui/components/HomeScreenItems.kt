@@ -50,7 +50,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.CircularProgressIndicator
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -706,9 +706,9 @@ fun Dice(
             label = "diceLoadingTransition",
         ) { loading ->
             if (loading) {
-                CircularProgressIndicator(
+                ContainedLoadingIndicator(
                     modifier = Modifier.size(48.dp),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    indicatorColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             } else {
                 AnimatedDiceFace(

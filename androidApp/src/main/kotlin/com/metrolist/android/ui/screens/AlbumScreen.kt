@@ -206,7 +206,7 @@ fun AlbumScreen(
             when {
                 isLoading && albumInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.CircularProgressIndicator()
+                        com.metrolist.shared.ui.components.ContainedLoadingIndicator()
                     }
                 }
 
@@ -350,7 +350,7 @@ fun AlbumScreen(
                         .align(Alignment.TopCenter)
                         .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    androidx.compose.material3.CircularProgressIndicator()
+                    com.metrolist.shared.ui.components.ContainedLoadingIndicator()
                 }
             }
         }

@@ -7,20 +7,41 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator as MaterialContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
-/**
- * Standard loading indicator that avoids expressive shape-morphing overhead.
- */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ContainedLoadingIndicator(
     modifier: Modifier = Modifier,
+    containerColor: Color = LoadingIndicatorDefaults.containedContainerColor,
+    indicatorColor: Color = LoadingIndicatorDefaults.containedIndicatorColor,
 ) {
-    CircularProgressIndicator(
+    MaterialContainedLoadingIndicator(
         modifier = modifier,
+        containerColor = containerColor,
+        indicatorColor = indicatorColor,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ContainedLoadingIndicator(
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    containerColor: Color = LoadingIndicatorDefaults.containedContainerColor,
+    indicatorColor: Color = LoadingIndicatorDefaults.containedIndicatorColor,
+) {
+    MaterialContainedLoadingIndicator(
+        progress = progress,
+        modifier = modifier,
+        containerColor = containerColor,
+        indicatorColor = indicatorColor,
     )
 }
 
@@ -33,26 +54,6 @@ fun LoadingScreen(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        CircularProgressIndicator()
+        ContainedLoadingIndicator()
     }
-}
-
-/**
- * Wavy circular progress indicator used for song interval display.
- * Shows a pulsing/wavy animated ring around the interval indicator.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun WavyCircularProgressIndicator(
-    progress: () -> Float,
-    modifier: Modifier = Modifier,
-    color: androidx.compose.ui.graphics.Color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-    trackColor: androidx.compose.ui.graphics.Color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant,
-) {
-    androidx.compose.material3.CircularWavyProgressIndicator(
-        progress = progress,
-        modifier = modifier,
-        color = color,
-        trackColor = trackColor,
-    )
 }

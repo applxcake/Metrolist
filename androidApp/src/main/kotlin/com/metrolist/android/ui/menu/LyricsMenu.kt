@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -119,7 +119,7 @@ fun LyricsMenu(
             title = { Text("Choose lyrics") },
             text = {
                 when {
-                    isProviderResultsLoading -> CircularProgressIndicator()
+                    isProviderResultsLoading -> ContainedLoadingIndicator()
                     providerResults.isEmpty() -> Text(providerResultsError ?: "No provider results found")
                     else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                         items(providerResults.size) { index ->

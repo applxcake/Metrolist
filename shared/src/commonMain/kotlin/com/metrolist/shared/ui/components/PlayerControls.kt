@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -104,11 +103,10 @@ fun PlayerControlStrip(
             ) {
                 if (action.progress != null) {
                     Box(contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
+                        ContainedLoadingIndicator(
                             progress = { action.progress.coerceIn(0f, 1f) },
                             modifier = Modifier.size(iconSize + 6.dp),
-                            color = LocalContentColor.current,
-                            strokeWidth = 2.dp,
+                            indicatorColor = LocalContentColor.current,
                         )
                         Icon(
                             imageVector = action.icon,

@@ -9,6 +9,7 @@ gradle/gradle-daemon-jvm.properties
 .idea/
 *.iml
 *.iws
+*.bak
 
 # Android
 local.properties

@@ -29,8 +29,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.CircularProgressIndicator
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -83,6 +85,7 @@ fun HistoryScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val isTv = LocalIsTv.current
+    val pullToRefreshState = rememberPullToRefreshState()
 
     val refresh: () -> Unit = {
         isRefreshing = true
@@ -128,6 +131,14 @@ fun HistoryScreen(
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = refresh,
+            state = pullToRefreshState,
+            indicator = {
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
             modifier = Modifier.fillMaxSize().padding(paddingValues),
         ) {
             when {
@@ -313,7 +324,7 @@ fun HistoryScreen(
                     title = { Text("Deleting history item") },
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                            ContainedLoadingIndicator(modifier = Modifier.size(32.dp))
                             Spacer(Modifier.width(16.dp))
                             Text("Please wait while the history entry is removed.")
                         }
