@@ -20,8 +20,9 @@ sentry {
         ),
     )
     autoInstallation {
-        sentryVersion.set(libs.versions.sentry)
+        enabled.set(false)
     }
+    ignoredBuildTypes.set(setOf("debug"))
     tracingInstrumentation.enabled.set(false)
     org.set("metrolistgroup")
     projectName.set("metrolist-kmp")
@@ -210,6 +211,8 @@ dependencies {
     implementation(libs.markdown.renderer.m3)
     implementation(libs.markdown.renderer.coil3)
     implementation(libs.splashscreen)
+
+    releaseImplementation(libs.sentry.android)
 
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.junit4)

@@ -11,7 +11,6 @@ import android.content.Intent
 import android.os.Build
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.ui.screens.CrashActivity
-import io.sentry.Sentry
 import timber.log.Timber
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -28,7 +27,6 @@ class CrashHandler private constructor(
     ) {
         try {
             val crashLog = buildCrashLog(throwable)
-            Sentry.captureException(throwable)
             Timber.e(throwable, "App crashed")
 
             // Launch crash activity
@@ -39,8 +37,8 @@ class CrashHandler private constructor(
                 }
             applicationContext.startActivity(intent)
         } catch (e: Exception) {
-            // If we fail to handle the crash, fall back to default handler
             Timber.e(e, "Error handling crash")
+        } finally {
             defaultHandler?.uncaughtException(thread, throwable)
         }
     }

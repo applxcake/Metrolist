@@ -66,6 +66,8 @@ class App : Application(), SingletonImageLoader.Factory {
         instance = this
         AndroidContextProvider.applicationContext = applicationContext
 
+        // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
+        CrashHandler.install(this)
         SentryManager.initialize(this)
         migrateChuckerStorage()
         AndroidNetworkInspector.install(
@@ -81,8 +83,6 @@ class App : Application(), SingletonImageLoader.Factory {
                 .build(),
         )
 
-        // Install the app crash handler and logging before other app services.
-        CrashHandler.install(this)
         Timber.plant(Timber.DebugTree())
 
         val koinStart = SystemClock.elapsedRealtime()

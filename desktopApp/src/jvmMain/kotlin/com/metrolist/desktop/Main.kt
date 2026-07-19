@@ -371,7 +371,6 @@ fun main() {
     com.metrolist.desktop.backup.DesktopBackupRestoreManager.applyPendingRestore(Settings.shared)
     // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
-    SentryManager.initialize()
     val isLinux = OsUtil.isLinux
 
 
@@ -384,6 +383,7 @@ fun main() {
     // Initialize logging only after settings migration to avoid java.util.prefs/JUL class-init deadlocks.
     AppLogger.initialize(applicationScope)
     AppLogger.setEnabled(settings.enableLogging)
+    SentryManager.initialize()
 
     if (isLinux) {
         MprisManager.initialize()

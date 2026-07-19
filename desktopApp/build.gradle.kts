@@ -82,8 +82,12 @@ kotlin {
             dependencies {
                 implementation(project(":shared"))
                 implementation(compose.desktop.currentOs)
-                implementation(libs.coil)
-                implementation(libs.coil.network.okhttp)
+                implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
+                    exclude(group = "org.jetbrains.skiko", module = "skiko")
+                }
+                implementation("io.coil-kt.coil3:coil-network-okhttp:${libs.versions.coil.get()}") {
+                    exclude(group = "org.jetbrains.skiko", module = "skiko")
+                }
                 implementation(libs.okhttp)
                 implementation(libs.room.runtime)
                 api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")

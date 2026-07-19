@@ -62,7 +62,9 @@ kotlin {
                 // MaterialKolor for dynamic theming
                 implementation(libs.materialKolor)
 
-                implementation(libs.coil)
+                implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
+                    exclude(group = "org.jetbrains.skiko", module = "skiko")
+                }
             }
         }
         getByName("commonTest") {
@@ -90,7 +92,9 @@ kotlin {
         getByName("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
-                implementation(libs.coil.network.ktor3)
+                implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
+                    exclude(group = "org.jetbrains.skiko", module = "skiko")
+                }
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.jdbc)
                 implementation(libs.ktor.client.okhttp)

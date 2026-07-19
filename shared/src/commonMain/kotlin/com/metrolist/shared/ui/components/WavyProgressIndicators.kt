@@ -3,33 +3,29 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ContainedLoadingIndicator as M3ContainedLoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 /**
- * Contained loading indicator using the Material3 Expressive component.
- * Shows a circular spinner with a track circle behind it.
- * Delegates to the platform's M3E ContainedLoadingIndicator.
+ * Standard loading indicator that avoids expressive shape-morphing overhead.
  */
 @Composable
 fun ContainedLoadingIndicator(
     modifier: Modifier = Modifier,
 ) {
-    M3ContainedLoadingIndicator(
+    CircularProgressIndicator(
         modifier = modifier,
     )
 }
 
 /**
- * Full-screen loading state with a contained loading indicator centered.
+ * Full-screen loading state with a loading indicator centered.
  */
 @Composable
 fun LoadingScreen(modifier: Modifier = Modifier) {
@@ -37,7 +33,7 @@ fun LoadingScreen(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        M3ContainedLoadingIndicator()
+        CircularProgressIndicator()
     }
 }
 

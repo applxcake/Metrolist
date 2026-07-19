@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.utils
 
-import io.sentry.Sentry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -74,12 +73,14 @@ object AppLogger {
             }
         }
 
-        // Set up uncaught exception handler
+        val defaultUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            error("UncaughtException", "Thread '${thread.name}' crashed", throwable)
-            Sentry.captureException(throwable)
-            Sentry.flush(2_000)
-            flush()
+            try {
+                error("UncaughtException", "Thread '${thread.name}' crashed", throwable)
+                flush()
+            } finally {
+                defaultUncaughtExceptionHandler?.uncaughtException(thread, throwable)
+            }
         }
     }
 

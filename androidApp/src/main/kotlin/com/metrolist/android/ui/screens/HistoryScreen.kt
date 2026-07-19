@@ -30,7 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -313,7 +313,7 @@ fun HistoryScreen(
                     title = { Text("Deleting history item") },
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            LoadingIndicator(modifier = Modifier.size(32.dp))
+                            CircularProgressIndicator(modifier = Modifier.size(32.dp))
                             Spacer(Modifier.width(16.dp))
                             Text("Please wait while the history entry is removed.")
                         }
