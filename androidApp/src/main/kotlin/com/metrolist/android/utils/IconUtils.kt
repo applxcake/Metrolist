@@ -74,7 +74,7 @@ enum class AppIcon(
     ;
 
     companion object {
-        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: DEFAULT
+        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: DYNAMIC
     }
 }
 

@@ -7,10 +7,12 @@ package com.metrolist.android.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.metrolist.android.utils.AppFontManager
 import com.metrolist.shared.settings.Settings
 
 // TODO: Define or import actual M3 Expressive font families if needed.
@@ -22,7 +24,12 @@ import com.metrolist.shared.settings.Settings
 // Referencing standard M3 roles for now, adjust if Expressive spec differs significantly.
 @Composable
 fun getAppTypography(): Typography {
-    val font = if (Settings.shared.useGoogleSans) googleSans else FontFamily.Default
+    val context = LocalContext.current
+    val customFontFile = Settings.shared.androidCustomFontFile
+    val font =
+        remember(context, customFontFile) {
+            AppFontManager.loadFontFamily(context, customFontFile)
+        }
 
     val appTypography =
         Typography(

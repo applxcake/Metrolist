@@ -15,6 +15,8 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 val AppIconKey = stringPreferencesKey("appIcon")
+val AndroidCustomFontFileKey = stringPreferencesKey("androidCustomFontFile")
+val AndroidCustomFontNameKey = stringPreferencesKey("androidCustomFontName")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame")
@@ -50,9 +52,6 @@ val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemote
 
 // Cache settings
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
-
-// Font
-val useGoogleSans = booleanPreferencesKey("useGoogleSans")
 
 enum class LibrarySortOrder {
     NAME_ASC,

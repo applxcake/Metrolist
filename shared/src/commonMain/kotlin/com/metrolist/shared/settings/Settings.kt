@@ -11,6 +11,8 @@ import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AndroidMiniPlayerAnchorToNavBarKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
+import com.metrolist.shared.constants.AndroidCustomFontFileKey
+import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
@@ -64,10 +66,11 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var pureBlack by preference(false)
 
     var appFont by preference(FontOption.SYSTEM)
-    var useGoogleSans by preference(false)
+    var androidCustomFontFile by preference(AndroidCustomFontFileKey.name, "")
+    var androidCustomFontName by preference(AndroidCustomFontNameKey.name, "")
     var animatedGradient by preference(true)
     var enableHighRefreshRate by preference(EnableHighRefreshRateKey.name, false)
-    var appIcon by preference(AppIconKey.name, "ORIGINAL")
+    var appIcon by preference(AppIconKey.name, "DYNAMIC")
     var enableHapticFeedback by preference(true)
     var sideMenuWelcomeSeen by preference(false)
 

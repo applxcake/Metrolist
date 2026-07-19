@@ -9,8 +9,3 @@ val bbhBartle =
     FontFamily(
         Font(R.font.bbh_bartle_regular, FontWeight.Normal),
     )
-
-val googleSans =
-    FontFamily(
-        Font(R.font.google_sans_regular, FontWeight.Normal),
-    )

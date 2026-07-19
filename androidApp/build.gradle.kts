@@ -212,7 +212,7 @@ dependencies {
     implementation(libs.markdown.renderer.coil3)
     implementation(libs.splashscreen)
 
-    releaseImplementation(libs.sentry.android)
+    releaseImplementation(libs.sentry.android.ndk)
 
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.junit4)
