@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -544,10 +543,8 @@ fun LyricsView(
     val isManualScrolling by remember {
         derivedStateOf { lazyListState.isScrollInProgress && !scrollInCode.value }
     }
-    val isUserDragging by lazyListState.interactionSource.collectIsDraggedAsState()
-
-    LaunchedEffect(isUserDragging) {
-        if (isUserDragging) isAutoScrollEnabled = false
+    LaunchedEffect(isManualScrolling) {
+        if (isManualScrolling) isAutoScrollEnabled = false
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
