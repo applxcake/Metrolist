@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
 
 @Composable
 internal fun IntervalIndicator(
@@ -67,14 +67,14 @@ internal fun IntervalIndicator(
                 },
         contentAlignment = Alignment.Center,
     ) {
-        ContainedLoadingIndicator(
+        WavyCircularProgressIndicator(
             progress = { animatedProgress },
             modifier =
                 Modifier
                     .size(36.dp)
                     .graphicsLayer { this.alpha = animAlpha.value },
-            containerColor = color.copy(alpha = 0.2f),
-            indicatorColor = color,
+            color = color,
+            trackColor = color.copy(alpha = 0.2f),
         )
     }
 }
