@@ -51,9 +51,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
@@ -654,21 +658,43 @@ fun LyricsView(
                 }
                 else -> if (!isLrcSynced) {
                     val plainScrollState = rememberScrollState()
+                    val lineStyle = TextStyle(
+                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
+                        ),
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(plainScrollState)
-                            .padding(horizontal = 24.dp, vertical = 32.dp),
+                            .padding(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
+                        verticalArrangement = Arrangement.spacedBy(LYRICS_ITEM_GAP_DP),
                     ) {
-                        Text(
-                            text = lyrics.joinToString("\n") { it.text },
-                            color = textColor,
-                            textAlign = when (Settings.shared.lyricsTextPosition.uppercase()) {
-                                "LEFT" -> TextAlign.Start
-                                "RIGHT" -> TextAlign.End
-                                else -> TextAlign.Center
-                            },
-                        )
+                        lyrics.forEachIndexed { idx, entry ->
+                            val alignment = lineAlignments.getOrNull(idx) ?: providerTextAlign
+                            Text(
+                                text = entry.text,
+                                modifier = Modifier.fillMaxWidth(),
+                                style = lineStyle.copy(textAlign = alignment),
+                                color = textColor,
+                            )
+                        }
+
+                        if (!provider.isNullOrEmpty()) {
+                            Text(
+                                text = lyricsProvidedBy(provider),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.onSurface.copy(alpha = 0.4f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                textAlign = providerTextAlign,
+                            )
+                        }
                     }
                 } else {
                   LookaheadScope {
