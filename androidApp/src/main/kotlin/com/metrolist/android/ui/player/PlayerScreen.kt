@@ -1834,7 +1834,7 @@ private fun PlayerProgressSlider(
     // displayedProgress each frame to actually drive the Slider.
     val animatedProgress = remember { Animatable(0f) }
 
-    LaunchedEffect(progress, isDraggingSlider) {
+    LaunchedEffect(progress) {
         if (isDraggingSlider) return@LaunchedEffect
         if (abs(progress - sliderValue) <= SeekAnimationThreshold) {
             animatedProgress.snapTo(progress)
