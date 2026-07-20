@@ -40,6 +40,9 @@ object SentryManager {
             options.environment = "production"
             options.isEnableUncaughtExceptionHandler = true
             options.isAnrEnabled = true
+            options.isAttachAnrThreadDump = true
+            options.isTombstoneEnabled = true
+            options.isAttachRawTombstone = true
             options.addInAppInclude("com.metrolist")
         }
     }

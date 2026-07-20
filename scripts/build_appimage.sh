@@ -16,7 +16,7 @@ if [[ ! -f "$appimagetool" ]]; then
     echo "appimagetool downloaded successfully"
 fi
 
-./gradlew :desktopApp:createAppImageLocal --no-daemon --no-configuration-cache "$@"
+./gradlew clean :desktopApp:createAppImageLocal --no-daemon --no-configuration-cache "$@"
 
 if [[ -f "$app_image" ]]; then
   chmod +x "$app_image"
