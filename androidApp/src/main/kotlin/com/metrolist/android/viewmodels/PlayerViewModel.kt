@@ -76,7 +76,7 @@ class PlayerViewModel(
                     lyricsProviderResultsJob?.cancel()
                 }
 
-                val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toSet()
+                val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
                 val previousAppleMusicUrl = if (Settings.shared.enableAppleMusicArtwork && !isNewSong) {
                     _uiState.value.currentSong?.appleMusicArtworkUrl
                 } else {
@@ -92,6 +92,7 @@ class PlayerViewModel(
                 }
                 _uiState.value =
                     _uiState.value.copy(
+                        isLiked = isSongLiked,
                         currentSong =
                             song?.let {
                                 SongUiModel(
@@ -103,7 +104,7 @@ class PlayerViewModel(
                                     albumId = it.album?.id,
                                     album = it.album?.name,
                                     isExplicit = it.isExplicit,
-                                    isLiked = it.id in likedIds,
+                                    isLiked = isSongLiked,
                                     appleMusicArtworkUrl = previousAppleMusicUrl,
                                     animatedCoverUrl = previousAnimatedCoverUrl,
                                 )
@@ -820,7 +821,6 @@ class PlayerViewModel(
     )
 
     private fun SongItem.toQueueItemUiModel(): QueueItemUiModel {
-        val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toSet()
         return QueueItemUiModel(
             id = id,
             title = title,
@@ -828,7 +828,7 @@ class PlayerViewModel(
             thumbnail = thumbnail,
             duration = duration.toDurationMillis(),
             isExplicit = isExplicit,
-            isLiked = id in likedIds,
+            isLiked = SongLikeState.isLiked(id),
             isSaved = libraryRemoveToken != null,
             sourceTitle = queueSourceTitle,
         )
