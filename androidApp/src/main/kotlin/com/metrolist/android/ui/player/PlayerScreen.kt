@@ -13,6 +13,9 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -128,6 +131,7 @@ import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import com.metrolist.android.LocalListenTogetherManager
@@ -1804,6 +1808,12 @@ private fun vintagePlayerControlsText() =
         repeat = stringResource(R.string.repeat),
     )
 
+private const val SeekAnimationThreshold = 0.01f
+private const val SeekAnimationMinMillis = 140
+private const val SeekAnimationMaxMillis = 340
+private const val SeekAnimationDurationPerFraction = 420f
+private val SeekEasing: Easing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
+
 @Composable
 private fun PlayerProgressSlider(
     viewModel: PlayerViewModel,
@@ -1817,11 +1827,35 @@ private fun PlayerProgressSlider(
     val progress by viewModel.progress.collectAsState()
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
+    var displayedProgress by remember { mutableFloatStateOf(0f) }
     val hapticManager = rememberHapticManager()
 
+    // Animatable.value isn't observable in composition, so we mirror it into
+    // displayedProgress each frame to actually drive the Slider.
+    val animatedProgress = remember { Animatable(0f) }
+
     LaunchedEffect(progress, isDraggingSlider) {
-        if (!isDraggingSlider) sliderValue = progress
+        if (isDraggingSlider) return@LaunchedEffect
+        if (abs(progress - sliderValue) <= SeekAnimationThreshold) {
+            animatedProgress.snapTo(progress)
+            displayedProgress = progress
+            return@LaunchedEffect
+        }
+        val delta = abs(progress - animatedProgress.value)
+        if (delta > SeekAnimationThreshold) {
+            val duration = (SeekAnimationMinMillis + delta * SeekAnimationDurationPerFraction)
+                .toInt()
+                .coerceIn(SeekAnimationMinMillis, SeekAnimationMaxMillis)
+            animatedProgress.animateTo(progress, tween(duration, easing = SeekEasing)) {
+                displayedProgress = animatedProgress.value
+            }
+        } else {
+            animatedProgress.snapTo(progress)
+            displayedProgress = progress
+        }
     }
+
+    val sliderDisplayValue = if (isDraggingSlider) sliderValue else displayedProgress
 
     val requestedSliderStyle = Settings.shared.sliderStyle
     val sliderStyle = if (reduceVisualEffects) {
@@ -1852,10 +1886,17 @@ private fun PlayerProgressSlider(
         }
     }
 
+    LaunchedEffect(isDraggingSlider) {
+        if (!isDraggingSlider) {
+            animatedProgress.snapTo(sliderValue)
+            displayedProgress = sliderValue
+        }
+    }
+
     when (sliderStyle) {
         SliderStyle.LINEAR -> {
             Slider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1874,7 +1915,7 @@ private fun PlayerProgressSlider(
 
         SliderStyle.LINEAR_WAVY -> {
             WavySlider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1886,7 +1927,7 @@ private fun PlayerProgressSlider(
 
         SliderStyle.SQUIGGLY -> {
             SquigglySlider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1898,7 +1939,7 @@ private fun PlayerProgressSlider(
 
         SliderStyle.DEFAULT, SliderStyle.WAVY, SliderStyle.SLIM -> {
             Slider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1913,7 +1954,7 @@ private fun PlayerProgressSlider(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = formatTime((sliderValue * duration).toLong()),
+            text = formatTime((sliderDisplayValue * duration).toLong()),
             style = MaterialTheme.typography.labelMedium,
             color = textBackgroundColor,
         )
