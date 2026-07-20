@@ -12,12 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import com.metrolist.android.R
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItems
-import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -56,9 +54,7 @@ fun PrivacySettingsScreen(
                         description = stringResource(R.string.history_duration_desc),
                         options = listOf(5f, 10f, 15f, 30f, 60f),
                         selectedOption = Settings.shared.historyDuration,
-                        optionToString = {
-                            pluralStringResource(R.plurals.seconds, it.toInt(), it.toInt())
-                        },
+                        optionToString = { "${it.toInt()} seconds" },
                         onOptionSelected = { Settings.shared.historyDuration = it },
                     ),
                     SwitchSettingsItem(
@@ -136,11 +132,7 @@ fun HiddenPlaylistsSettingsScreen(onNavigateBack: () -> Unit) {
                 hiddenPlaylists.map { item ->
                     SettingsSubScreenItem(
                         title = item.title,
-                        description = item.author ?: item.subtitle ?: stringResource(
-                            R.string.hidden_item_fallback,
-                            stringResource(item.type.labelRes),
-                            item.id,
-                        ),
+                        description = item.author ?: item.subtitle ?: "${item.type.name.lowercase().replaceFirstChar { it.uppercase() }} - ${item.id}",
                         trailingContent = {
                             Icon(
                                 imageVector = MetrolistIcons.Filled.Visibility,
@@ -157,16 +149,6 @@ fun HiddenPlaylistsSettingsScreen(onNavigateBack: () -> Unit) {
         )
     }
 }
-
-private val HiddenLibraryItemType.labelRes: Int
-    get() = when (this) {
-        HiddenLibraryItemType.AUTO -> R.string.hidden_item_type_auto
-        HiddenLibraryItemType.PLAYLIST -> R.string.hidden_item_type_playlist
-        HiddenLibraryItemType.ALBUM -> R.string.hidden_item_type_album
-        HiddenLibraryItemType.ARTIST -> R.string.hidden_item_type_artist
-        HiddenLibraryItemType.PODCAST -> R.string.hidden_item_type_podcast
-        HiddenLibraryItemType.OTHER -> R.string.hidden_item_type_other
-    }
 
 @Composable
 fun BlockedSongsSettingsScreen(onNavigateBack: () -> Unit) {

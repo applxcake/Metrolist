@@ -46,12 +46,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
@@ -74,7 +71,6 @@ fun PodcastScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val resources = LocalResources.current
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
     val downloadManager: SongDownloadManager = koinInject()
@@ -90,7 +86,7 @@ fun PodcastScreen(
             isLoading = true
             error = null
             page = GlobalYouTubeRepository.instance.getPodcast(podcastId)
-            if (page == null) error = resources.getString(R.string.unable_to_load_podcast)
+            if (page == null) error = "Unable to load podcast"
             isLoading = false
         }
     }
@@ -98,7 +94,7 @@ fun PodcastScreen(
     LaunchedEffect(podcastId) { load() }
 
     SettingsSubScreen(
-        title = page?.podcast?.title ?: stringResource(R.string.podcast),
+        title = page?.podcast?.title ?: "Podcast",
         onNavigateBack = onNavigateBack,
         contentScrollable = false,
     ) {
@@ -108,7 +104,7 @@ fun PodcastScreen(
             error != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = ::load, modifier = Modifier.tvFocusHighlight()) { Text(stringResource(R.string.retry)) }
+                Button(onClick = ::load, modifier = Modifier.tvFocusHighlight()) { Text("Retry") }
             }
             page != null -> {
                 val currentPage = page!!
@@ -126,11 +122,9 @@ fun PodcastScreen(
                                     result
                                         .onSuccess {
                                             page = page?.copy(saved = newValue)
-                                            snackbarHostState.showSnackbar(
-                                                resources.getString(if (newValue) R.string.saved_to_library else R.string.removed_from_library),
-                                            )
+                                            snackbarHostState.showSnackbar(if (newValue) "Saved to library" else "Removed from library")
                                         }.onFailure {
-                                            snackbarHostState.showSnackbar(it.message ?: resources.getString(R.string.unable_to_update_podcast))
+                                            snackbarHostState.showSnackbar(it.message ?: "Unable to update podcast")
                                         }
                                 }
                             },
@@ -199,13 +193,13 @@ private fun PodcastHeader(page: PodcastPage, isSaving: Boolean, onToggleSaved: (
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), modifier = Modifier.tvFocusHighlight()) { Text(stringResource(R.string.play_latest)) }
+            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), modifier = Modifier.tvFocusHighlight()) { Text("Play latest") }
             FilledTonalButton(onClick = onToggleSaved, enabled = !isSaving, modifier = Modifier.tvFocusHighlight()) {
                 if (isSaving) {
                     ContainedLoadingIndicator(modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                 }
-                Text(stringResource(if (page.saved) R.string.saved else R.string.save))
+                Text(if (page.saved) "Saved" else "Save")
             }
         }
     }
@@ -242,18 +236,18 @@ private fun EpisodeRow(
             }
             androidx.compose.foundation.layout.Box {
                 IconButton(onClick = { showMenu = true }, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50))) {
-                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.episode_actions))
+                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "Episode actions")
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(if (episode.saved) R.string.remove_from_saved_episodes else R.string.save_episode)) },
+                        text = { Text(if (episode.saved) "Remove from saved episodes" else "Save episode") },
                         leadingIcon = { Icon(MetrolistIcons.Outlined.LibraryAdd, null) },
                         onClick = { showMenu = false; onToggleSaved() },
                     )
-                    DropdownMenuItem(text = { Text(stringResource(R.string.play_next)) }, onClick = { showMenu = false; onPlayNext() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.add_to_queue)) }, onClick = { showMenu = false; onAddToQueue() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_download)) }, onClick = { showMenu = false; onDownload() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { showMenu = false; onShare() })
+                    DropdownMenuItem(text = { Text("Play next") }, onClick = { showMenu = false; onPlayNext() })
+                    DropdownMenuItem(text = { Text("Add to queue") }, onClick = { showMenu = false; onAddToQueue() })
+                    DropdownMenuItem(text = { Text("Download") }, onClick = { showMenu = false; onDownload() })
+                    DropdownMenuItem(text = { Text("Share") }, onClick = { showMenu = false; onShare() })
                 }
             }
         }

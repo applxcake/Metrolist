@@ -101,16 +101,7 @@ class CrashActivity : ComponentActivity() {
                         onClose = { finishAffinity() },
                         onRetryUpload = crashViewModel::upload,
                         onOpenPaste = ::openPaste,
-                        onShare = { paste ->
-                            shareCrashLog(
-                                crashLogWithPaste(
-                                    crashLog,
-                                    paste,
-                                    getString(R.string.crash_paste_id, paste?.id.orEmpty()),
-                                    getString(R.string.crash_paste_url, paste?.url.orEmpty()),
-                                ),
-                            )
-                        },
+                        onShare = { paste -> shareCrashLog(crashLogWithPaste(crashLog, paste)) },
                     )
                 }
             }
@@ -179,8 +170,6 @@ private fun CrashScreen(
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
     val paste = (uploadState as? CrashUploadState.Uploaded)?.paste
-    val pasteIdLine = stringResource(R.string.crash_paste_id, paste?.id.orEmpty())
-    val pasteUrlLine = stringResource(R.string.crash_paste_url, paste?.url.orEmpty())
     Scaffold(
         topBar = {
             TopAppBar(
@@ -255,7 +244,7 @@ private fun CrashScreen(
                         .padding(16.dp),
             ) {
                 Text(
-                    text = crashLogWithPaste(crashLog, paste, pasteIdLine, pasteUrlLine),
+                    text = crashLogWithPaste(crashLog, paste),
                     style =
                         MaterialTheme.typography.bodySmall.copy(
                             fontFamily = FontFamily.Monospace,
@@ -340,15 +329,13 @@ private fun CrashUploadStatus(
 internal fun crashLogWithPaste(
     crashLog: String,
     paste: CrashPaste?,
-    pasteIdLine: String,
-    pasteUrlLine: String,
 ): String =
     if (paste == null) {
         crashLog
     } else {
         buildString {
-            appendLine(pasteIdLine)
-            appendLine(pasteUrlLine)
+            appendLine("Paste ID: ${paste.id}")
+            appendLine("Paste URL: ${paste.url}")
             appendLine()
             append(crashLog)
         }

@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -48,7 +47,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import timber.log.Timber
@@ -186,7 +184,7 @@ fun AnimatedPlayPauseButton(
                 } else {
                     MetrolistIcons.Default.PlayArrow
                 },
-            contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+            contentDescription = if (isPlaying) "Pause" else "Play",
             tint = iconColor,
             modifier =
                 Modifier

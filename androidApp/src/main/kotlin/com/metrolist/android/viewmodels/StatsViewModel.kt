@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 
-enum class StatsPeriod {
-    WEEK,
-    MONTH,
-    THREE_MONTHS,
-    SIX_MONTHS,
-    YEAR,
-    ALL;
+enum class StatsPeriod(val label: String) {
+    WEEK("1 week"),
+    MONTH("1 month"),
+    THREE_MONTHS("3 months"),
+    SIX_MONTHS("6 months"),
+    YEAR("1 year"),
+    ALL("Lifetime");
 
     fun getRange(): Pair<Long, Long> {
         val now = ZonedDateTime.now()

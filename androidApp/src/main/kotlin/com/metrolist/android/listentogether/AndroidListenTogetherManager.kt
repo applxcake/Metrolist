@@ -3,7 +3,6 @@ package com.metrolist.android.listentogether
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.listentogether.network.*
 import com.metrolist.shared.model.AlbumTiny
@@ -107,6 +106,7 @@ object AndroidListenTogetherManager {
     }
 
     private const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
+    private val DEFAULT_SERVER = ListenTogetherServer("The Meowery", DEFAULT_SERVER_URL, "Poland", "Nyx")
     private const val MAX_RECONNECT_ATTEMPTS = 10
     private const val INITIAL_PING_INTERVAL_MS = 2_000L
     private const val STEADY_PING_INTERVAL_MS = 15_000L
@@ -159,11 +159,10 @@ object AndroidListenTogetherManager {
     val pendingQueueImport: StateFlow<PendingQueueImport?> = _pendingQueueImport.asStateFlow()
     private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
-    private val _servers = MutableStateFlow<List<ListenTogetherServer>>(emptyList())
+    private val _servers = MutableStateFlow(listOf(DEFAULT_SERVER))
     val servers: StateFlow<List<ListenTogetherServer>> = _servers.asStateFlow()
 
     private var playerConnection: PlayerConnection? = null
-    private lateinit var applicationContext: Context
     private var webSocketSession: DefaultClientWebSocketSession? = null
     private var listenerJob: Job? = null
     private var pingJob: Job? = null
@@ -209,7 +208,6 @@ object AndroidListenTogetherManager {
     }
 
     fun initialize(context: Context, playerConnection: PlayerConnection) {
-        applicationContext = context.applicationContext
         val samePlayer = this.playerConnection === playerConnection
         val replacedPlayer = this.playerConnection?.takeIf { it !== playerConnection }
         if (replacedPlayer != null) {
@@ -220,9 +218,7 @@ object AndroidListenTogetherManager {
         if (!initialized) {
             _username.value = Settings.shared.listenTogetherUsername.ifBlank {
                 Settings.shared.accountName.ifBlank { Settings.shared.accountChannelHandle }.ifBlank {
-                    Settings.shared.accountEmail.substringBefore('@').ifBlank {
-                        applicationContext.getString(R.string.listen_together_android_user)
-                    }
+                    Settings.shared.accountEmail.substringBefore('@').ifBlank { "AndroidUser" }
                 }
             }
             _serverUrl.value = Settings.shared.listenTogetherServerUrl.ifBlank { DEFAULT_SERVER_URL }
@@ -344,22 +340,8 @@ object AndroidListenTogetherManager {
                 .map { it.trim() }
                 .filter { it.startsWith("ws://") || it.startsWith("wss://") }
                 .distinct()
-                .map {
-                    ListenTogetherServer(
-                        applicationContext.getString(R.string.listen_together_custom_server),
-                        it,
-                        applicationContext.getString(R.string.listen_together_custom),
-                        applicationContext.getString(R.string.listen_together_user),
-                        isCustom = true,
-                    )
-                }
-        val defaultServer = ListenTogetherServer(
-            "The Meowery",
-            DEFAULT_SERVER_URL,
-            applicationContext.getString(R.string.country_poland),
-            "Nyx",
-        )
-        _servers.value = listOf(defaultServer) + customServers
+                .map { ListenTogetherServer("Custom server", it, "Custom", "User", isCustom = true) }
+        _servers.value = listOf(DEFAULT_SERVER) + customServers
     }
 
     private fun log(level: LogLevel, message: String, details: String? = null) {
@@ -482,7 +464,7 @@ object AndroidListenTogetherManager {
             } catch (e: Exception) {
                 Log.e(TAG, "connect failed", e)
                 _connectionState.value = ConnectionState.ERROR
-                _events.emit(Event.Error(e.message ?: applicationContext.getString(R.string.scrobble_connection_failed)))
+                _events.emit(Event.Error(e.message ?: "Connection failed"))
             }
         }
     }
@@ -556,9 +538,7 @@ object AndroidListenTogetherManager {
 
     fun blockUser(user: UserInfo) {
         blockUser(user.username)
-        if (_role.value == RoomRole.HOST) {
-            kickUser(user.userId, applicationContext.getString(R.string.listen_together_blocked_by_host))
-        }
+        if (_role.value == RoomRole.HOST) kickUser(user.userId, "Blocked by host")
     }
 
     fun approveSuggestion(suggestionId: String) {
@@ -684,26 +664,22 @@ object AndroidListenTogetherManager {
                 _isInRoom.value = true
                 lastPlaybackRevision = 0L
                 _roomState.value = RoomState(payload.roomCode, payload.userId, listOf(UserInfo(payload.userId, _username.value, true)), null, false, 0L, System.currentTimeMillis(), playerConnection?.volume?.value ?: 1f, emptyList())
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_room_created), payload.roomCode)
-                _events.emit(Event.ToastMessage(applicationContext.getString(R.string.listen_together_room_created, payload.roomCode)))
+                log(LogLevel.INFO, "Room created", payload.roomCode)
+                _events.emit(Event.ToastMessage("Room created: ${payload.roomCode}"))
             }
             MessageTypes.JOIN_REQUEST -> {
                 val payload = decodePayload(type, payloadBytes) as? JoinRequestPayload ?: return
                 if (_blockedUsernames.value.any { it.equals(payload.username, ignoreCase = true) }) {
-                    rejectJoin(payload.userId, applicationContext.getString(R.string.listen_together_you_are_blocked))
-                    log(
-                        LogLevel.INFO,
-                        applicationContext.getString(R.string.listen_together_log_rejected_blocked_join),
-                        payload.username,
-                    )
+                    rejectJoin(payload.userId, "You are blocked")
+                    log(LogLevel.INFO, "Rejected blocked join request", payload.username)
                     return
                 }
                 if (_autoApproveJoinRequests.value) {
                     approveJoin(payload.userId)
-                    log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_auto_approved_join), payload.username)
+                    log(LogLevel.INFO, "Auto-approved join request", payload.username)
                 } else {
                     _pendingJoinRequests.value = (_pendingJoinRequests.value.filterNot { it.userId == payload.userId } + JoinRequest(payload.userId, payload.username))
-                    log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_join_request_received), payload.username)
+                    log(LogLevel.INFO, "Join request received", payload.username)
                 }
             }
             MessageTypes.JOIN_APPROVED -> {
@@ -714,12 +690,12 @@ object AndroidListenTogetherManager {
                 _isInRoom.value = true
                 _roomState.value = payload.state
                 lastPlaybackRevision = payload.state.revision
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_joined_room), payload.roomCode)
+                log(LogLevel.INFO, "Joined room", payload.roomCode)
                 applyRoomState(payload.state)
             }
             MessageTypes.JOIN_REJECTED -> {
                 val payload = decodePayload(type, payloadBytes) as? JoinRejectedPayload ?: return
-                log(LogLevel.WARNING, applicationContext.getString(R.string.listen_together_log_join_rejected), payload.reason)
+                log(LogLevel.WARNING, "Join rejected", payload.reason)
                 _events.emit(Event.Error(payload.reason))
             }
             MessageTypes.USER_JOINED -> {
@@ -728,14 +704,14 @@ object AndroidListenTogetherManager {
                 if (state != null) {
                     _roomState.value = state.copy(users = state.users.filterNot { it.userId == payload.userId } + UserInfo(payload.userId, payload.username, false))
                     _pendingJoinRequests.value = _pendingJoinRequests.value.filterNot { it.userId == payload.userId }
-                    log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_user_joined), payload.username)
+                    log(LogLevel.INFO, "User joined", payload.username)
                 }
             }
             MessageTypes.USER_LEFT -> {
                 val payload = decodePayload(type, payloadBytes) as? UserLeftPayload ?: return
                 val state = _roomState.value
                 if (state != null) _roomState.value = state.copy(users = state.users.filterNot { it.userId == payload.userId })
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_user_left), payload.username)
+                log(LogLevel.INFO, "User left", payload.username)
             }
             MessageTypes.HOST_CHANGED -> {
                 val payload = decodePayload(type, payloadBytes) as? HostChangedPayload ?: return
@@ -765,7 +741,7 @@ object AndroidListenTogetherManager {
                     }
                     playerConnection?.let(::startPlayerSyncObserver)
                 }
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_host_changed), payload.newHostName)
+                log(LogLevel.INFO, "Host changed", payload.newHostName)
             }
             MessageTypes.SYNC_PLAYBACK -> {
                 val payload = decodePayload(type, payloadBytes) as? PlaybackActionPayload ?: return
@@ -796,11 +772,7 @@ object AndroidListenTogetherManager {
             }
             MessageTypes.BUFFER_WAIT -> {
                 val payload = decodePayload(type, payloadBytes) as? BufferWaitPayload ?: return
-                log(
-                    LogLevel.DEBUG,
-                    applicationContext.getString(R.string.listen_together_log_waiting_for_buffers),
-                    payload.waitingFor.joinToString(),
-                )
+                log(LogLevel.DEBUG, "Waiting for playback buffers", payload.waitingFor.joinToString())
             }
             MessageTypes.BUFFER_COMPLETE -> {
                 decodePayload(type, payloadBytes) as? BufferCompletePayload ?: return
@@ -812,7 +784,7 @@ object AndroidListenTogetherManager {
                 _isInRoom.value = true
                 _roomState.value = payload.state
                 lastPlaybackRevision = payload.state.revision
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_reconnected_to_room), payload.roomCode)
+                log(LogLevel.INFO, "Reconnected to room", payload.roomCode)
                 if (!payload.isHost) applyRoomState(payload.state)
             }
             MessageTypes.USER_RECONNECTED -> {
@@ -820,53 +792,45 @@ object AndroidListenTogetherManager {
                 _roomState.value = _roomState.value?.let { state ->
                     state.copy(users = state.users.map { if (it.userId == payload.userId) it.copy(isConnected = true) else it })
                 }
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_user_reconnected), payload.username)
+                log(LogLevel.INFO, "User reconnected", payload.username)
             }
             MessageTypes.USER_DISCONNECTED -> {
                 val payload = decodePayload(type, payloadBytes) as? UserDisconnectedPayload ?: return
                 _roomState.value = _roomState.value?.let { state ->
                     state.copy(users = state.users.map { if (it.userId == payload.userId) it.copy(isConnected = false) else it })
                 }
-                log(LogLevel.WARNING, applicationContext.getString(R.string.listen_together_log_user_disconnected), payload.username)
+                log(LogLevel.WARNING, "User disconnected", payload.username)
             }
             MessageTypes.SUGGESTION_RECEIVED -> {
                 val payload = decodePayload(type, payloadBytes) as? SuggestionReceivedPayload ?: return
                 if (_autoApproveSongSuggestions.value && _role.value == RoomRole.HOST) {
                     approveSuggestion(payload.suggestionId)
-                    log(
-                        LogLevel.INFO,
-                        applicationContext.getString(R.string.listen_together_log_auto_approved_suggestion),
-                        payload.trackInfo.title,
-                    )
+                    log(LogLevel.INFO, "Auto-approved song suggestion", payload.trackInfo.title)
                 } else {
                     _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId } +
                         SongSuggestion(payload.suggestionId, payload.fromUserId, payload.fromUsername, payload.trackInfo)
-                    log(
-                        LogLevel.INFO,
-                        applicationContext.getString(R.string.listen_together_log_suggestion_received),
-                        "${payload.fromUsername}: ${payload.trackInfo.title}",
-                    )
+                    log(LogLevel.INFO, "Song suggestion received", "${payload.fromUsername}: ${payload.trackInfo.title}")
                 }
             }
             MessageTypes.SUGGESTION_APPROVED -> {
                 val payload = decodePayload(type, payloadBytes) as? SuggestionApprovedPayload ?: return
                 _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId }
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_suggestion_approved), payload.trackInfo.title)
+                log(LogLevel.INFO, "Song suggestion approved", payload.trackInfo.title)
             }
             MessageTypes.SUGGESTION_REJECTED -> {
                 val payload = decodePayload(type, payloadBytes) as? SuggestionRejectedPayload ?: return
                 _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId }
-                log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_suggestion_rejected), payload.reason)
+                log(LogLevel.INFO, "Song suggestion rejected", payload.reason)
             }
             MessageTypes.KICKED -> {
                 val payload = decodePayload(type, payloadBytes) as? KickedPayload ?: return
                 cleanupRoomState(true)
-                log(LogLevel.WARNING, applicationContext.getString(R.string.listen_together_log_kicked_from_room), payload.reason)
+                log(LogLevel.WARNING, "Kicked from room", payload.reason)
                 _events.emit(Event.Error(payload.reason))
             }
             MessageTypes.ERROR -> {
                 val payload = decodePayload(type, payloadBytes) as? ErrorPayload ?: return
-                log(LogLevel.ERROR, applicationContext.getString(R.string.listen_together_log_server_error), "${payload.code}: ${payload.message}")
+                log(LogLevel.ERROR, "Server error", "${payload.code}: ${payload.message}")
                 _events.emit(Event.Error(payload.message))
             }
         }
@@ -918,11 +882,7 @@ object AndroidListenTogetherManager {
     private fun acceptRevision(revision: Long): Boolean {
         if (revision <= 0L) return true
         if (revision < lastPlaybackRevision) {
-            log(
-                LogLevel.DEBUG,
-                applicationContext.getString(R.string.listen_together_log_ignored_stale_revision),
-                "$revision < $lastPlaybackRevision",
-            )
+            log(LogLevel.DEBUG, "Ignored stale playback revision", "$revision < $lastPlaybackRevision")
             return false
         }
         lastPlaybackRevision = maxOf(lastPlaybackRevision, revision)
@@ -1164,7 +1124,7 @@ object AndroidListenTogetherManager {
         readinessRecoveryJob = null
         val playbackQueue = listOf(currentTrack) + queue.filterNot { it.id == currentTrack.id }
         val songs = playbackQueue.map { it.toSongItem() }
-        player.playQueue(songs, startIndex = 0, queueTitle = applicationContext.getString(R.string.listen_together_title), finite = true)
+        player.playQueue(songs, startIndex = 0, queueTitle = "Listen together", finite = true)
         player.setPlayingFromRemote(false)
         if (!awaitPlayerReady(player, currentTrack.id)) return false
         player.seekToFromRemote(serverClock.positionAt(positionMs, effectiveAtServerTime, shouldPlay, player.duration.value))
@@ -1362,7 +1322,7 @@ object AndroidListenTogetherManager {
             id = id,
             title = title,
             thumbnail = thumbnail,
-            artists = listOf(ArtistTiny(id = null, name = artist.ifBlank { applicationContext.getString(R.string.unknown_artist) })),
+            artists = listOf(ArtistTiny(id = null, name = artist.ifBlank { "Unknown" })),
             album = album?.let { AlbumTiny(id = null, name = it) },
             duration = (duration / 1000L).takeIf { it > 0 },
         )

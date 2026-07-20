@@ -316,7 +316,7 @@ fun AboutScreen(
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
                             ) {
                                 Text(
-                                    text = android.os.Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: stringResource(R.string.unknown),
+                                    text = android.os.Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: "UNKNOWN",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -330,7 +330,7 @@ fun AboutScreen(
                                     color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.build_type_debug),
+                                        text = "DEBUG",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onTertiaryContainer,

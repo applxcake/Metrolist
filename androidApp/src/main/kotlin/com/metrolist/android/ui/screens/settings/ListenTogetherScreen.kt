@@ -58,9 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,36 +153,28 @@ fun ListenTogetherScreen(
         val isHost = role == RoomRole.HOST
         AlertDialog(
             onDismissRequest = manager::cancelQueueImport,
-            title = { Text(stringResource(R.string.listen_together_add_queue_title, pending.title)) },
+            title = { Text("Add ${pending.title}?") },
             text = {
                 Text(
                     if (isHost) {
-                        pluralStringResource(
-                            R.plurals.listen_together_add_tracks_to_queue,
-                            pending.songs.size,
-                            pending.songs.size,
-                        )
+                        "Add ${pending.songs.size} tracks to the room queue or replace the current queue."
                     } else {
-                        pluralStringResource(
-                            R.plurals.listen_together_suggest_tracks_to_host,
-                            pending.songs.size,
-                            pending.songs.size,
-                        )
+                        "Suggest ${pending.songs.size} tracks to the host. Only the host can replace the room queue."
                     },
                 )
             },
             confirmButton = {
                 TextButton(onClick = manager::addPendingQueueImport) {
-                    Text(stringResource(if (isHost) R.string.add else R.string.suggest))
+                    Text(if (isHost) "Add" else "Suggest")
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = manager::cancelQueueImport) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = manager::cancelQueueImport) { Text("Cancel") }
                     TextButton(
                         enabled = isHost,
                         onClick = manager::replaceWithPendingQueueImport,
-                    ) { Text(stringResource(R.string.replace)) }
+                    ) { Text("Replace") }
                 }
             },
         )
@@ -214,50 +204,48 @@ fun ListenTogetherSettingsScreen(
     var showUsernameDialog by remember { mutableStateOf(false) }
 
     SettingsSubScreen(
-        title = stringResource(R.string.listen_together),
+        title = "Listen together",
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = stringResource(R.string.account),
+            title = "Account",
             items = listOf(
                 SettingsSubScreenItem(
-                    title = stringResource(R.string.username),
-                    description = username.ifBlank { stringResource(R.string.not_set) },
+                    title = "Username",
+                    description = username.ifBlank { "Not set" },
                     onClick = { showUsernameDialog = true },
                 ),
                 SettingsSubScreenItem(
-                    title = stringResource(R.string.listen_together_blocked_users),
-                    description = blockedUsers.size.takeIf { it > 0 }?.let {
-                        stringResource(R.string.listen_together_blocked_users_count, it)
-                    },
+                    title = "Blocked users",
+                    description = blockedUsers.size.takeIf { it > 0 }?.let { "$it blocked" },
                     onClick = onNavigateToBlockedUsers,
                 ),
             ),
         )
 
         SettingsSubScreenGroup(
-            title = stringResource(R.string.general),
+            title = "General",
             items = listOf(
                 SettingsSubScreenItem(
-                    title = stringResource(R.string.listen_together_server),
+                    title = "Server",
                     description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
                     onClick = onNavigateToServer,
                 ),
                 SwitchSettingsItem(
-                    title = stringResource(R.string.listen_together_auto_approval_joins),
-                    description = stringResource(R.string.listen_together_auto_approval_joins_desc),
+                    title = "Auto-approve join requests",
+                    description = "Automatically approve join requests without reviewing them manually",
                     checked = autoApproveJoinRequests,
                     onCheckedChange = manager::setAutoApproveJoinRequests,
                 ),
                 SwitchSettingsItem(
-                    title = stringResource(R.string.listen_together_auto_approval_suggestions),
-                    description = stringResource(R.string.listen_together_auto_approval_suggestions_desc),
+                    title = "Auto-approve song suggestions",
+                    description = "Automatically approve and queue song suggestions from guests",
                     checked = autoApproveSongSuggestions,
                     onCheckedChange = manager::setAutoApproveSongSuggestions,
                 ),
                 SwitchSettingsItem(
-                    title = stringResource(R.string.listen_together_sync_volume),
-                    description = stringResource(R.string.listen_together_sync_volume_desc),
+                    title = "Sync host volume",
+                    description = "Guests will match the host's volume level",
                     checked = syncHostVolume,
                     onCheckedChange = manager::setSyncHostVolume,
                 ),
@@ -265,10 +253,10 @@ fun ListenTogetherSettingsScreen(
         )
 
         SettingsSubScreenGroup(
-            title = stringResource(R.string.listen_together_logs),
+            title = "Logs",
             items = listOf(
                 SettingsSubScreenItem(
-                    title = stringResource(R.string.listen_together_server),
+                    title = "Server",
                     description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
                     onClick = onNavigateToLogs,
                 ),
@@ -278,10 +266,10 @@ fun ListenTogetherSettingsScreen(
 
     if (showUsernameDialog) {
         ListenTogetherTextDialog(
-            title = stringResource(R.string.username),
-            label = stringResource(R.string.username),
+            title = "Username",
+            label = "Username",
             value = username,
-            confirmText = stringResource(R.string.ok),
+            confirmText = "OK",
             onDismiss = { showUsernameDialog = false },
             onConfirm = {
                 manager.setUsername(it)
@@ -304,18 +292,18 @@ fun ListenTogetherServerScreen(onNavigateBack: () -> Unit) {
     var showCustomServerDialog by remember { mutableStateOf(false) }
 
     SettingsSubScreen(
-        title = stringResource(R.string.listen_together_server),
+        title = "Server",
         onNavigateBack = onNavigateBack,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showCustomServerDialog = true },
                 shape = ButtonRadius,
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.listen_together_add_custom_server)) },
+                text = { Text("Add a custom server") },
             )
         },
     ) {
-        SettingsSubScreenGroup(title = stringResource(R.string.listen_together_servers)) {
+        SettingsSubScreenGroup(title = "Servers") {
             servers.forEach { server ->
                 ServerRow(
                     server = server,
@@ -328,10 +316,10 @@ fun ListenTogetherServerScreen(onNavigateBack: () -> Unit) {
 
     if (showCustomServerDialog) {
         ListenTogetherTextDialog(
-            title = stringResource(R.string.listen_together_add_custom_server),
-            label = stringResource(R.string.listen_together_server_url),
+            title = "Add a custom server",
+            label = "Server URL",
             value = "",
-            confirmText = stringResource(R.string.save),
+            confirmText = "Save",
             onDismiss = { showCustomServerDialog = false },
             onConfirm = {
                 manager.addCustomServer(it)
@@ -352,7 +340,7 @@ fun ListenTogetherBlockedUsersScreen(onNavigateBack: () -> Unit) {
     val blockedUsers by manager.blockedUsernames.collectAsState()
 
     SettingsSubScreen(
-        title = stringResource(R.string.listen_together_blocked_users),
+        title = "Blocked users",
         onNavigateBack = onNavigateBack,
     ) {
         if (blockedUsers.isEmpty()) {
@@ -373,20 +361,20 @@ fun ListenTogetherBlockedUsersScreen(onNavigateBack: () -> Unit) {
                     )
                 }
                 Text(
-                    text = stringResource(R.string.listen_together_no_blocked_users),
+                    text = "No blocked users",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
         } else {
             SettingsSubScreenGroup(
-                title = stringResource(R.string.listen_together_users),
+                title = "Users",
                 items = blockedUsers.sorted().map { username ->
                     SettingsSubScreenItem(
                         title = username,
                         trailingContent = {
                             IconButton(onClick = { manager.unblockUser(username) }) {
-                                Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = stringResource(R.string.unblock))
+                                Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = "Unblock")
                             }
                         },
                     )
@@ -405,20 +393,19 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
     }
 
     val context = LocalContext.current
-    val resources = LocalResources.current
     val logs by manager.logs.collectAsState()
     val logText = remember(logs) { logs.toShareText() }
     val logScrollState = rememberScrollState()
 
     SettingsSubScreen(
-        title = stringResource(R.string.listen_together_logs),
+        title = "Logs",
         onNavigateBack = onNavigateBack,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { manager.clearLogs() },
                 shape = ButtonRadius,
                 icon = { Icon(MetrolistIcons.Filled.Close, contentDescription = null) },
-                text = { Text(stringResource(R.string.clear)) },
+                text = { Text("Clear") },
             )
         },
     ) {
@@ -433,22 +420,20 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
                         type = "text/plain"
                         putExtra(android.content.Intent.EXTRA_TEXT, logText)
                     }
-                    context.startActivitySafely(
-                        android.content.Intent.createChooser(shareIntent, resources.getString(R.string.listen_together_share_logs)),
-                    )
+                    context.startActivitySafely(android.content.Intent.createChooser(shareIntent, "Share logs"))
                 },
                 modifier = Modifier.weight(1f).height(64.dp),
                 shape = ButtonRadius,
             ) {
                 Icon(MetrolistIcons.Outlined.Share, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.listen_together_share_logs))
+                Text("Share logs")
             }
             IconButton(
-                onClick = { context.copyToClipboard(resources.getString(R.string.listen_together_logs), logText) },
+                onClick = { context.copyToClipboard("Listen Together Logs", logText) },
                 modifier = Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
             ) {
-                Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(R.string.listen_together_copy_logs))
+                Icon(MetrolistIcons.Default.ContentCopy, contentDescription = "Copy logs")
             }
         }
         Surface(
@@ -458,7 +443,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
             tonalElevation = 1.dp,
         ) {
             Text(
-                text = logText.ifBlank { stringResource(R.string.listen_together_no_logs) },
+                text = logText.ifBlank { "No logs yet" },
                 modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(logScrollState).tvVerticalScrollFocus(logScrollState),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface,
@@ -634,7 +619,6 @@ private fun ListenTogetherRoomScreen(
     onNavigateToSettings: () -> Unit,
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val isHost = role == RoomRole.HOST
 
     ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
@@ -658,8 +642,8 @@ private fun ListenTogetherRoomScreen(
             item {
                 RoomCodeCard(
                     roomCode = roomState.roomCode,
-                    onCopyLink = { manager.roomLink()?.let { context.copyToClipboard(resources.getString(R.string.listen_together_copy_link), it) } },
-                    onCopyCode = { context.copyToClipboard(resources.getString(R.string.listen_together_copy_code), roomState.roomCode) },
+                    onCopyLink = { manager.roomLink()?.let { context.copyToClipboard("Listen Together Link", it) } },
+                    onCopyCode = { context.copyToClipboard("Listen Together Code", roomState.roomCode) },
                 )
             }
             item {
@@ -671,9 +655,7 @@ private fun ListenTogetherRoomScreen(
             }
             item {
                 ConnectedUsersCard(
-                    users = roomState.users.ifEmpty {
-                        listOf(UserInfo(roomState.hostId, stringResource(R.string.listen_together_host), true))
-                    },
+                    users = roomState.users.ifEmpty { listOf(UserInfo(roomState.hostId, "Host", true)) },
                     hostId = roomState.hostId,
                     isHost = isHost,
                     currentUserId = manager.userId.collectAsState().value,
@@ -750,7 +732,7 @@ private fun ListenTogetherScaffold(
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -889,7 +871,7 @@ private fun ConnectedUserAvatar(
                 Text(user.username, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
                 if (showKick) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.kick_user)) },
+                        text = { Text("Kick") },
                         leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
@@ -898,7 +880,7 @@ private fun ConnectedUserAvatar(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.block)) },
+                    text = { Text("Block") },
                     leadingIcon = { Icon(MetrolistIcons.Outlined.Block, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
@@ -971,7 +953,7 @@ private fun PendingActionRow(
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             shape = RoundedCornerShape(PendingButtonInnerRadius),
         ) {
-            Icon(MetrolistIcons.Filled.Check, contentDescription = stringResource(R.string.approve))
+            Icon(MetrolistIcons.Filled.Check, contentDescription = "Approve")
         }
         PendingButton(
             onClick = onReject,
@@ -979,7 +961,7 @@ private fun PendingActionRow(
             contentColor = MaterialTheme.colorScheme.onError,
             shape = RoundedCornerShape(topStart = PendingButtonInnerRadius, bottomStart = PendingButtonInnerRadius, topEnd = PendingButtonOuterRadius, bottomEnd = PendingButtonOuterRadius),
         ) {
-            Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(R.string.reject))
+            Icon(MetrolistIcons.Filled.Close, contentDescription = "Reject")
         }
     }
 }
@@ -1075,7 +1057,7 @@ private fun ListenTogetherTextDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismiss, shape = ButtonRadius) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = onDismiss, shape = ButtonRadius) { Text("Cancel") }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(onClick = { onConfirm(text) }, shape = ButtonRadius) { Text(confirmText) }
                 }
@@ -1087,11 +1069,11 @@ private fun ListenTogetherTextDialog(
 @Composable
 private fun ListenTogetherUnavailable(onNavigateBack: () -> Unit) {
     SettingsSubScreen(
-        title = stringResource(R.string.listen_together),
+        title = "Listen together",
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup {
-            Text(stringResource(R.string.listen_together_not_configured), modifier = Modifier.padding(24.dp))
+            Text("Listen Together is not configured.", modifier = Modifier.padding(24.dp))
         }
     }
 }
@@ -1112,7 +1094,7 @@ private fun ListenTogetherEvents(manager: AndroidListenTogetherManager) {
 private fun Context.copyToClipboard(label: String, text: String) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
 }
 
 private fun List<LogEntry>.toShareText(): String =

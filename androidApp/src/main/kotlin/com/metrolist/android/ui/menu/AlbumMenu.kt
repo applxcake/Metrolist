@@ -7,9 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
@@ -46,7 +44,7 @@ fun AlbumMenu(
                     onPlay?.let {
                         MediaMenuHeaderAction(
                             MetrolistIcons.Filled.PlayArrow,
-                            stringResource(R.string.play),
+                            "Play",
                             onClick = {
                                 it()
                                 onDismiss()
@@ -61,13 +59,13 @@ fun AlbumMenu(
             actions =
                 listOfNotNull(
                     onShuffle?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, stringResource(R.string.shuffle), onClick = {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", onClick = {
                             it()
                             onDismiss()
                         })
                     },
                     onShare?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share), onClick = {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share", onClick = {
                             it()
                             onDismiss()
                         })
@@ -82,19 +80,19 @@ fun AlbumMenu(
                 actions =
                     listOfNotNull(
                         onPlayNext?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.play_next), stringResource(R.string.play_next_desc), onClick = {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Play next", "Add to the top of your queue", onClick = {
                                 it()
                                 onDismiss()
                             })
                         },
                         onAddToQueue?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.add_to_queue), stringResource(R.string.add_to_queue_desc), onClick = {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Add to queue", "Add to the bottom of the queue", onClick = {
                                 it()
                                 onDismiss()
                             })
                         },
                         onAddToPlaylist?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.add_to_playlist), onClick = {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist", onClick = {
                                 it()
                                 onDismiss()
                             })
@@ -111,7 +109,7 @@ fun AlbumMenu(
                     speedDialToggle?.let { toggle ->
                         PlayerMenuAction(
                             MetrolistIcons.Filled.PushPin,
-                            stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),
+                            if (toggle.isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial",
                             onClick = {
                                 toggle.toggle()
                                 onDismiss()
@@ -119,15 +117,15 @@ fun AlbumMenu(
                         )
                     },
                     onHideFromLibrary?.let {
-                        PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, stringResource(R.string.remove_from_library), onClick = {
+                        PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, "Remove from library", onClick = {
                             it()
                             onDismiss()
                         })
                     },
                     PlayerMenuAction(
                         if (downloadAction.isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
-                        stringResource(if (downloadAction.isDownloaded) R.string.remove_download else R.string.action_download),
-                        stringResource(if (downloadAction.isDownloaded) R.string.delete_downloaded_audio else R.string.download_desc),
+                        if (downloadAction.isDownloaded) "Remove download" else "Download",
+                        if (downloadAction.isDownloaded) "Delete downloaded audio" else "Make available for offline playback",
                     ) {
                         downloadAction.invoke()
                         onDismiss()
@@ -142,7 +140,7 @@ fun AlbumMenu(
                 actions =
                     listOf(
                         onExport.let {
-                            PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.export_album), onClick = {
+                            PlayerMenuAction(MetrolistIcons.Outlined.Share, "Export album", onClick = {
                                 it()
                                 onDismiss()
                             })
@@ -157,7 +155,7 @@ fun AlbumMenu(
             PlayerMenuActionGroup(
                 actions =
                     listOf(
-                        PlayerMenuAction(MetrolistIcons.Outlined.Person, stringResource(R.string.view_artist), artistName, onClick = {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Person, "View artist", artistName, onClick = {
                             onGoToArtist()
                             onDismiss()
                         }),

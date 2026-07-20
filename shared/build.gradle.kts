@@ -167,7 +167,7 @@ val generateBuildConfig = tasks.register("generateBuildConfig") {
             object BuildConfig {
                 const val LASTFM_API_KEY = "$lastFmKey"
                 const val LASTFM_SECRET = "$lastFmSecret"
-                const val APP_VERSION = "14.0.0-a3"
+                const val APP_VERSION = "14.0.0-a1"
             }
             """.trimIndent(),
         )

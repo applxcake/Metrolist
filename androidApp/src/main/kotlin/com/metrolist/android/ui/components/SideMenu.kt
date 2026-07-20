@@ -6,10 +6,13 @@
 package com.metrolist.android.ui.components
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -64,12 +67,12 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SideMenu(
-    progress: Float,
-    isOpen: Boolean,
+    visible: Boolean,
     onClose: () -> Unit,
     onNavigateToLogin: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
@@ -95,10 +98,7 @@ fun SideMenu(
         }
 
     var showLogoutDialog by remember { mutableStateOf(false) }
-
-    // Only morph the avatar while open; on close let it ride out with the panel
-    // so it doesn't shrink mid-slide (reads as a snap, especially for guests).
-    val morphAvatar = isOpen
+    var showToken by remember { mutableStateOf(false) }
 
     val scrimColor = if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainerLow
 
@@ -107,13 +107,22 @@ fun SideMenu(
         Settings.shared.sideMenuWelcomeSeen = true
     }
 
+    val enterProgress by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 260),
+        label = "menuEnter",
+    )
+
     Column(
         modifier =
             modifier
                 .fillMaxHeight()
                 .background(scrimColor)
                 .verticalScroll(rememberScrollState())
-                .graphicsLayer { alpha = progress }
+                .graphicsLayer {
+                    alpha = enterProgress
+                    translationY = (1f - enterProgress) * 28.dp.toPx()
+                }
                 .padding(top = 64.dp, bottom = 28.dp),
     ) {
         // Header
@@ -128,7 +137,7 @@ fun SideMenu(
                 val sharedScope = LocalSharedTransitionScope.current
                 val menuVisibilityScope = LocalSideMenuVisibilityScope.current
                 val avatarSharedModifier =
-                    if (sharedScope != null && menuVisibilityScope != null && morphAvatar) {
+                    if (sharedScope != null && menuVisibilityScope != null) {
                         with(sharedScope) {
                             Modifier.sharedElement(
                                 sharedContentState = rememberSharedContentState(key = "profileAvatar"),
@@ -144,13 +153,8 @@ fun SideMenu(
                         avatarSharedModifier
                             .size(80.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (Settings.shared.pureBlack) {
-                                    Color.Black
-                                } else {
-                                    palette.surfaceContainer
-                                },
-                            )
+                            .background(palette.primaryContainer)
+                            .border(2.dp, palette.primary.copy(alpha = 0.35f), CircleShape)
                             .clickable { if (!isLoggedIn) { onClose(); onNavigateToLogin() } },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -164,7 +168,7 @@ fun SideMenu(
                         Icon(
                             MetrolistIcons.Outlined.AccountCircle,
                             contentDescription = null,
-                            tint = palette.onSurfaceVariant,
+                            tint = palette.onPrimaryContainer,
                             modifier = Modifier.size(48.dp),
                         )
                     }
@@ -273,20 +277,94 @@ fun SideMenu(
         )
         Spacer(Modifier.height(12.dp))
 
+        // Account section
+        var itemIndex = 0
+        SectionLabel(stringResource(R.string.account))
+        AnimatedItem(index = itemIndex++, visible = visible) {
+            SideMenuItem(
+                icon = MetrolistIconsBrand.Token,
+                iconTint = tone("rose").first,
+                label =
+                    when {
+                        !isLoggedIn -> stringResource(R.string.advanced_login)
+                        showToken -> stringResource(R.string.side_menu_view_token_confirm)
+                        else -> stringResource(R.string.side_menu_view_token)
+                    },
+                onClick = {
+                    if (!isLoggedIn) {
+                        onClose()
+                        onNavigateToTokenLogin()
+                    } else if (!showToken) {
+                        showToken = true
+                    } else {
+                        onClose()
+                        onNavigateToTokenLogin()
+                    }
+                },
+            )
+        }
+        if (isLoggedIn) {
+            AnimatedItem(index = itemIndex++, visible = visible) {
+                SideMenuItem(
+                    icon = MetrolistIcons.Outlined.Person,
+                    iconTint = tone("blue").first,
+                    label = stringResource(R.string.side_menu_personalized_content),
+                    trailing = {
+                        ExpressiveSwitch(
+                            checked = Settings.shared.useLoginForBrowse,
+                            onCheckedChange = {
+                                Settings.shared.useLoginForBrowse = it
+                                authManager.setUseLoginForBrowse(it)
+                            },
+                        )
+                    },
+                    onClick = {
+                        Settings.shared.useLoginForBrowse = !Settings.shared.useLoginForBrowse
+                        authManager.setUseLoginForBrowse(Settings.shared.useLoginForBrowse)
+                    },
+                )
+            }
+            AnimatedItem(index = itemIndex++, visible = visible) {
+                SideMenuItem(
+                    icon = MetrolistIcons.Outlined.Sync,
+                    iconTint = tone("teal").first,
+                    label = stringResource(R.string.side_menu_auto_sync),
+                    trailing = {
+                        ExpressiveSwitch(
+                            checked = Settings.shared.ytmSync,
+                            onCheckedChange = { Settings.shared.ytmSync = it },
+                        )
+                    },
+                    onClick = { Settings.shared.ytmSync = !Settings.shared.ytmSync },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(
+            color = palette.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+
         // App section
         SectionLabel(stringResource(R.string.side_menu_section_app))
-        SideMenuItem(
-            icon = MetrolistIcons.Outlined.Extension,
-            iconTint = tone("cyan").first,
-            label = stringResource(R.string.integrations),
-            onClick = { onClose(); onNavigateToIntegrations() },
-        )
-        SideMenuItem(
-            icon = MetrolistIcons.Outlined.Settings,
-            iconTint = tone("neutral").first,
-            label = stringResource(R.string.settings),
-            onClick = { onClose(); onNavigateToSettings() },
-        )
+        AnimatedItem(index = itemIndex++, visible = visible) {
+            SideMenuItem(
+                icon = MetrolistIcons.Outlined.Extension,
+                iconTint = tone("cyan").first,
+                label = stringResource(R.string.integrations),
+                onClick = { onClose(); onNavigateToIntegrations() },
+            )
+        }
+        AnimatedItem(index = itemIndex++, visible = visible) {
+            SideMenuItem(
+                icon = MetrolistIcons.Outlined.Settings,
+                iconTint = tone("neutral").first,
+                label = stringResource(R.string.settings),
+                onClick = { onClose(); onNavigateToSettings() },
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
     }
@@ -329,6 +407,33 @@ private fun SectionLabel(text: String) {
         letterSpacing = 0.8.sp,
         modifier = Modifier.padding(start = 28.dp, bottom = 6.dp, top = 4.dp),
     )
+}
+
+@Composable
+private fun AnimatedItem(
+    index: Int,
+    visible: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val progress by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec =
+            tween(
+                durationMillis = 300,
+                delayMillis = if (visible) 60 + index * 45 else 0,
+            ),
+        label = "itemEnter",
+    )
+    Column(
+        modifier =
+            Modifier
+                .graphicsLayer {
+                    alpha = progress
+                    translationX = (1f - progress) * 32.dp.toPx()
+                },
+    ) {
+        content()
+    }
 }
 
 @Composable

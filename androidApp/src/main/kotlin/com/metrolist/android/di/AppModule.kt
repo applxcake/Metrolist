@@ -79,10 +79,7 @@ val appModule =
         }
 
         single<PlayerConnection> {
-            PlayerConnection(
-                context = androidContext(),
-                scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-            )
+            PlayerConnection(androidContext(), scope = get())
         }
 
         single<PlaylistWidgetManager> {

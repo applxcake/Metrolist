@@ -23,7 +23,6 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
-import com.metrolist.shared.ui.screens.StatisticsScreenText
 import com.metrolist.shared.ui.screens.StatisticsUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -83,7 +82,6 @@ fun StatsScreen(colorScheme: ColorScheme) {
     }
 
     StatisticsScreen(
-        text = desktopStatisticsText,
         state =
             StatisticsUiState(
                 period = period,
@@ -130,48 +128,6 @@ fun StatsScreen(colorScheme: ColorScheme) {
         },
     )
 }
-
-private val desktopStatisticsText =
-    StatisticsScreenText(
-        title = "Statistics",
-        back = "Back",
-        refresh = "Refresh statistics",
-        overview = "Overview",
-        detailed = "Detailed",
-        activity = "Activity",
-        listeningHabits = "Listening habits",
-        tracks = "Tracks",
-        time = "Time",
-        artists = "Artists",
-        albums = "Albums",
-        noData = "No data",
-        periodLabels =
-            mapOf(
-                StatisticsPeriod.WEEK to "1 week",
-                StatisticsPeriod.MONTH to "1 month",
-                StatisticsPeriod.THREE_MONTHS to "3 months",
-                StatisticsPeriod.SIX_MONTHS to "6 months",
-                StatisticsPeriod.YEAR to "1 year",
-                StatisticsPeriod.ALL to "Lifetime",
-            ),
-        mondayShort = "Mon",
-        wednesdayShort = "Wed",
-        fridayShort = "Fri",
-        midnight = "12 AM",
-        noon = "12 PM",
-        elevenPm = "11 PM",
-        formatDuration = { milliseconds ->
-            val hours = milliseconds / 3_600_000
-            val minutes = (milliseconds % 3_600_000) / 60_000
-            if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
-        },
-        formatTrackCount = { count -> "$count ${if (count == 1) "track" else "tracks"}" },
-        formatAlbumCount = { count -> "$count ${if (count == 1) "album" else "albums"}" },
-        formatArtistCount = { count -> "$count ${if (count == 1) "artist" else "artists"}" },
-        formatPeriodSummary = { period, tracks, duration ->
-            "In $period you listened through $tracks, $duration."
-        },
-    )
 
 private fun StatisticsPeriod.range(): Pair<Long, Long> {
     val now = ZonedDateTime.now()

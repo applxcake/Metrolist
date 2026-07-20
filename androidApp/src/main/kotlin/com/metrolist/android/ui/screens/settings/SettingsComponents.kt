@@ -50,11 +50,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.metrolist.android.R
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
 
@@ -200,7 +198,7 @@ fun TextInputDialog(
                     shape = RoundedCornerShape(100.dp),
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
                 ) {
-                    Text(stringResource(R.string.cancel))
+                    Text("Cancel")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -208,7 +206,7 @@ fun TextInputDialog(
                     shape = RoundedCornerShape(100.dp),
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
                 ) {
-                    Text(stringResource(R.string.save))
+                    Text("Save")
                 }
             }
         }
@@ -491,13 +489,13 @@ private fun IntegerChooserDialog(
                 horizontalArrangement = Arrangement.End,
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
+                    Text("Cancel")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
                     onClick = { onConfirm(sliderValue.toInt()) },
                 ) {
-                    Text(stringResource(R.string.ok))
+                    Text("OK")
                 }
             }
         }
@@ -623,7 +621,7 @@ fun <T> ListChooserDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
+                Text("Cancel")
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

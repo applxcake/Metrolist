@@ -300,7 +300,7 @@ fun DiscordSettingsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors =
@@ -527,9 +527,8 @@ fun DiscordSettingsScreen(
                     )
 
                     RichPresencePreview(
-                        songTitle = currentSong?.title ?: stringResource(R.string.discord_preview_song_title),
-                        artistName = currentSong?.artists?.joinToString(", ") { it.name }
-                            ?: stringResource(R.string.discord_preview_artist),
+                        songTitle = currentSong?.title ?: "Song Title",
+                        artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Artist",
                         albumName = currentSong?.album?.name,
                         thumbnailUrl = effectiveArtworkUrl ?: currentSong?.thumbnail,
                         artistThumbnailUrl = resolvedArtistThumbnail,
@@ -1082,8 +1081,8 @@ private fun RadioButton(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RichPresencePreview(
-    songTitle: String,
-    artistName: String,
+    songTitle: String = "Song Title",
+    artistName: String = "Artist",
     albumName: String? = null,
     thumbnailUrl: String? = null,
     artistThumbnailUrl: String? = null,

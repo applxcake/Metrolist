@@ -74,14 +74,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.AlbumItem
@@ -316,7 +314,7 @@ fun SectionTitle(
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.ChevronRight,
-                        contentDescription = stringResource(R.string.see_all),
+                        contentDescription = "See all",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(18.dp),
                     )
@@ -335,7 +333,7 @@ fun SectionTitle(
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.Shuffle,
-                        contentDescription = stringResource(R.string.shuffle),
+                        contentDescription = "Shuffle",
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onPrimary,
                     )
@@ -345,7 +343,7 @@ fun SectionTitle(
             IconButton(onClick = onPlayAllClick) {
                 Icon(
                     MetrolistIcons.Default.PlayArrow,
-                    contentDescription = stringResource(R.string.play_all),
+                    contentDescription = "Play all",
                 )
             }
         }
@@ -604,7 +602,7 @@ private fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = MetrolistIcons.Filled.PushPin,
-                contentDescription = stringResource(R.string.pinned_to_speed_dial),
+                contentDescription = "Pinned to Speed Dial",
                 modifier = Modifier.size(15.dp),
             )
         }
@@ -928,7 +926,7 @@ fun ForgottenFavoritesHorizontalGrid(
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(
         imageVector = SongStatusIcons.Explicit,
-        contentDescription = stringResource(R.string.explicit),
+        contentDescription = "Explicit",
         tint = Color.Unspecified,
         modifier = modifier.size(10.dp),
     )
@@ -975,7 +973,7 @@ private fun SongStatusBadges(
         if (SongLikeState.isLiked(song.id)) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
-                contentDescription = stringResource(R.string.song_liked),
+                contentDescription = "You liked this song",
                 tint = Color.Unspecified,
                 modifier = Modifier.size(11.dp, 10.dp),
             )
@@ -983,7 +981,7 @@ private fun SongStatusBadges(
         if (song.libraryRemoveToken != null) {
             Icon(
                 imageVector = SongStatusIcons.Saved,
-                contentDescription = stringResource(R.string.saved_to_library),
+                contentDescription = "Saved to your library",
                 tint = Color.Unspecified,
                 modifier = Modifier.size(10.dp),
             )
@@ -991,7 +989,7 @@ private fun SongStatusBadges(
         if (isDownloaded) {
             Icon(
                 imageVector = SongStatusIcons.Downloaded,
-                contentDescription = stringResource(R.string.filter_downloaded),
+                contentDescription = "Downloaded",
                 tint = Color.Unspecified,
                 modifier = Modifier.size(11.dp),
             )
@@ -1051,7 +1049,7 @@ fun YtGridItem(
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.more_options),
+                        contentDescription = "More options",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
@@ -1080,11 +1078,11 @@ fun YtGridItem(
                 ?: when (item) {
                     is SongItem -> item.artists.joinToString { it.name }
                     is AlbumItem -> item.artists.joinToString { it.name }
-                    is ArtistItem -> stringResource(R.string.media_type_artist)
-                    is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                    is PodcastItem -> stringResource(R.string.media_type_podcast)
-                    is EpisodeItem -> stringResource(R.string.media_type_episode)
-                    is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                    is ArtistItem -> "Artist"
+                    is PlaylistItem -> item.author ?: "Playlist"
+                    is PodcastItem -> "Podcast"
+                    is EpisodeItem -> "Episode"
+                    is BrowseItem -> item.subtitle ?: "Browse"
                 }
 
         if (item is SongItem) {
@@ -1132,7 +1130,7 @@ fun KeepListeningGrid(
 fun KeepListeningStyleGrid(
     itemCount: Int,
     title: (Int) -> String,
-    subtitle: @Composable (Int) -> String,
+    subtitle: (Int) -> String,
     thumbnailUrl: (Int) -> String?,
     song: (Int) -> SongItem? = { null },
     isExplicit: (Int) -> Boolean = { false },
@@ -1239,18 +1237,17 @@ private fun KeepListeningStyleGridItem(
     }
 }
 
-@Composable
 private fun keepListeningSubtitle(item: YTItem): String =
     buildString {
         append(
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
                 is AlbumItem -> item.artists.joinToString { it.name }
-                is ArtistItem -> stringResource(R.string.media_type_artist)
-                is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                is PodcastItem -> stringResource(R.string.media_type_podcast)
-                is EpisodeItem -> stringResource(R.string.media_type_episode)
-                is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                is ArtistItem -> "Artist"
+                is PlaylistItem -> item.author ?: "Playlist"
+                is PodcastItem -> "Podcast"
+                is EpisodeItem -> "Episode"
+                is BrowseItem -> item.subtitle ?: "Browse"
             },
         )
         if (item is SongItem) {
@@ -1288,7 +1285,7 @@ fun SquareImageCarousel(
 fun SquareImageStyleCarousel(
     itemCount: Int,
     title: (Int) -> String,
-    subtitle: @Composable (Int) -> String,
+    subtitle: (Int) -> String,
     thumbnailUrl: (Int) -> String?,
     modifier: Modifier = Modifier,
     imageShape: @Composable (Int) -> Shape = { RoundedCornerShape(LargeItemCornerRadius) },
@@ -1408,16 +1405,15 @@ private fun SquareImageStyleItem(
     }
 }
 
-@Composable
 private fun squareImageSubtitle(item: YTItem): String =
     when (item) {
         is SongItem -> item.artists.joinToString { it.name }
         is AlbumItem -> item.artists.joinToString { it.name }
-        is ArtistItem -> stringResource(R.string.media_type_artist)
-        is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-        is PodcastItem -> stringResource(R.string.media_type_podcast)
-        is EpisodeItem -> stringResource(R.string.media_type_episode)
-        is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+        is ArtistItem -> "Artist"
+        is PlaylistItem -> item.author ?: "Playlist"
+        is PodcastItem -> "Podcast"
+        is EpisodeItem -> "Episode"
+        is BrowseItem -> item.subtitle ?: "Browse"
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1492,11 +1488,11 @@ fun TrackItemCarousel(
                 val subtitle = when (item) {
                     is SongItem -> item.artists.joinToString { it.name }
                     is AlbumItem -> item.artists.joinToString { it.name }
-                    is ArtistItem -> stringResource(R.string.media_type_artist)
-                    is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                    is PodcastItem -> item.author ?: stringResource(R.string.media_type_podcast)
-                    is EpisodeItem -> item.author?.name ?: stringResource(R.string.media_type_episode)
-                    is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                    is ArtistItem -> "Artist"
+                    is PlaylistItem -> item.author ?: "Playlist"
+                    is PodcastItem -> item.author ?: "Podcast"
+                    is EpisodeItem -> item.author?.name ?: "Episode"
+                    is BrowseItem -> item.subtitle ?: "Browse"
                 }
                 if (subtitle.isNotEmpty()) {
                     Text(
@@ -1690,7 +1686,7 @@ fun TrackItemCard(
                     if (item.isExplicit) {
                         Icon(
                             SongStatusIcons.Explicit,
-                            contentDescription = stringResource(R.string.explicit),
+                            contentDescription = "Explicit",
                             modifier = Modifier.size(10.dp),
                             tint = Color.Unspecified,
                         )
@@ -1705,11 +1701,11 @@ fun TrackItemCard(
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
                 is AlbumItem -> item.artists.joinToString { it.name }
-                is ArtistItem -> stringResource(R.string.media_type_artist)
-                is PlaylistItem -> item.author ?: stringResource(R.string.media_type_playlist)
-                is PodcastItem -> item.author ?: stringResource(R.string.media_type_podcast)
-                is EpisodeItem -> item.author?.name ?: stringResource(R.string.media_type_episode)
-                is BrowseItem -> item.subtitle ?: stringResource(R.string.media_type_browse)
+                is ArtistItem -> "Artist"
+                is PlaylistItem -> item.author ?: "Playlist"
+                is PodcastItem -> item.author ?: "Podcast"
+                is EpisodeItem -> item.author?.name ?: "Episode"
+                is BrowseItem -> item.subtitle ?: "Browse"
             }
 
         if (subtitle.isNotEmpty()) {
@@ -1782,7 +1778,7 @@ fun SimilarToSection(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.similar_to),
+                text = "Similar to",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1809,7 +1805,7 @@ fun SimilarToSection(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.ChevronRight,
-                    contentDescription = stringResource(R.string.see_all),
+                    contentDescription = "See all",
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(20.dp),
                 )
@@ -1919,7 +1915,7 @@ fun NewReleaseItem(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(R.string.artist_and_media_type, album.artists.joinToString { it.name }, stringResource(R.string.media_type_album)),
+                    text = album.artists.joinToString { it.name } + " · Album",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1930,7 +1926,7 @@ fun NewReleaseItem(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.PlayArrow,
-                    contentDescription = stringResource(R.string.play),
+                    contentDescription = "Play",
                 )
             }
         }

@@ -34,17 +34,8 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
-data class PlaylistOrderControlsText(
-    val sortLabels: Map<PlaylistSongSort, String>,
-    val sortOptions: String,
-    val ascending: String,
-    val descending: String,
-    val reorder: String,
-)
-
 @Composable
 fun PlaylistOrderControls(
-    text: PlaylistOrderControlsText,
     sort: PlaylistSongSort,
     sortDirection: SortDirection,
     reorderMode: Boolean,
@@ -69,7 +60,7 @@ fun PlaylistOrderControls(
                         onClick = { onSortChange(sort.next()) },
                         enabled = !reorderMode,
                     ) {
-                        Text(text.sortLabels.getValue(sort), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        Text(sort.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 trailingButton = {
@@ -84,7 +75,7 @@ fun PlaylistOrderControls(
                         )
                         Icon(
                             imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
-                            contentDescription = text.sortOptions,
+                            contentDescription = "Sort options",
                             modifier = Modifier
                                 .size(SplitButtonDefaults.TrailingIconSize)
                                 .graphicsLayer { rotationZ = rotation },
@@ -98,7 +89,7 @@ fun PlaylistOrderControls(
             ) {
                 PlaylistSongSort.entries.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(text.sortLabels.getValue(option)) },
+                        text = { Text(option.label) },
                         onClick = {
                             onSortChange(option)
                             sortMenuExpanded = false
@@ -108,7 +99,7 @@ fun PlaylistOrderControls(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            if (sortDirection == SortDirection.ASCENDING) text.ascending else text.descending,
+                            if (sortDirection == SortDirection.ASCENDING) "Direction: Ascending" else "Direction: Descending",
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -133,7 +124,7 @@ fun PlaylistOrderControls(
                     contentColor = if (reorderMode) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
             ) {
-                Text(text.reorder, maxLines = 1, softWrap = false)
+                Text("Reorder", maxLines = 1, softWrap = false)
             }
         }
     }

@@ -18,7 +18,6 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
@@ -104,7 +103,6 @@ class PlayerViewModel(
                                     albumId = it.album?.id,
                                     album = it.album?.name,
                                     isExplicit = it.isExplicit,
-                                    isUploaded = it.isUploaded,
                                     isLiked = it.id in likedIds,
                                     appleMusicArtworkUrl = previousAppleMusicUrl,
                                     animatedCoverUrl = previousAnimatedCoverUrl,
@@ -671,7 +669,7 @@ class PlayerViewModel(
             _uiState.value = _uiState.value.copy(
                 lyricsProviderResults = results,
                 isLyricsProviderResultsLoading = false,
-                lyricsProviderResultsError = null,
+                lyricsProviderResultsError = if (results.isEmpty()) "No provider results found" else null,
             )
         }
     }
@@ -729,7 +727,7 @@ class PlayerViewModel(
                 lyrics = parsed,
                 lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                 rawLyrics = lyricsText,
-                lyricsProvider = context.getString(R.string.local),
+                lyricsProvider = "Local",
                 currentLyricLine = 0,
             )
         }
@@ -795,7 +793,6 @@ class PlayerViewModel(
         val albumId: String? = null,
         val album: String? = null,
         val isExplicit: Boolean = false,
-        val isUploaded: Boolean = false,
         val isLiked: Boolean = false,
         val isSaved: Boolean = false,
         val appleMusicArtworkUrl: String? = null,
@@ -833,7 +830,7 @@ class PlayerViewModel(
             isExplicit = isExplicit,
             isLiked = id in likedIds,
             isSaved = libraryRemoveToken != null,
-            sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(context),
+            sourceTitle = queueSourceTitle,
         )
     }
 

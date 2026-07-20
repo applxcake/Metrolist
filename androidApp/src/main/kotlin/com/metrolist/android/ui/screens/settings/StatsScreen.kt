@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,17 +43,18 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -64,10 +67,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import com.metrolist.android.R
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.ui.tv.tvFocusHighlight
@@ -87,24 +88,19 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.screens.StatisticsPeriod
-import com.metrolist.shared.ui.screens.StatisticsScreenText
 import org.koin.androidx.compose.koinViewModel
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
-private enum class StatsTab {
-    OVERVIEW,
-    DETAILED,
+private enum class StatsTab(val label: String) {
+    OVERVIEW("Overview"),
+    DETAILED("Detailed"),
 }
 
-private enum class StatsDetail {
-    TRACKS,
-    ALBUMS,
-    ARTISTS,
+private enum class StatsDetail(val title: String) {
+    TRACKS("Top tracks"),
+    ALBUMS("Top albums"),
+    ARTISTS("Top artists"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -115,59 +111,7 @@ fun StatsScreen(
     viewModel: StatsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val resources = LocalResources.current
     com.metrolist.shared.ui.screens.StatisticsScreen(
-        text =
-            StatisticsScreenText(
-                title = stringResource(R.string.statistics_title),
-                back = stringResource(R.string.back),
-                refresh = stringResource(R.string.statistics_refresh),
-                overview = stringResource(R.string.statistics_overview),
-                detailed = stringResource(R.string.statistics_detailed),
-                activity = stringResource(R.string.statistics_activity),
-                listeningHabits = stringResource(R.string.statistics_listening_habits),
-                tracks = stringResource(R.string.statistics_tracks_label),
-                time = stringResource(R.string.statistics_time),
-                artists = stringResource(R.string.artists),
-                albums = stringResource(R.string.albums),
-                noData = stringResource(R.string.statistics_no_data),
-                periodLabels =
-                    mapOf(
-                        StatisticsPeriod.WEEK to resources.getQuantityString(R.plurals.n_week, 1, 1),
-                        StatisticsPeriod.MONTH to resources.getQuantityString(R.plurals.n_month, 1, 1),
-                        StatisticsPeriod.THREE_MONTHS to resources.getQuantityString(R.plurals.n_month, 3, 3),
-                        StatisticsPeriod.SIX_MONTHS to resources.getQuantityString(R.plurals.n_month, 6, 6),
-                        StatisticsPeriod.YEAR to resources.getQuantityString(R.plurals.n_year, 1, 1),
-                        StatisticsPeriod.ALL to resources.getString(R.string.statistics_lifetime),
-                    ),
-                mondayShort = stringResource(R.string.statistics_weekday_monday_short),
-                wednesdayShort = stringResource(R.string.statistics_weekday_wednesday_short),
-                fridayShort = stringResource(R.string.statistics_weekday_friday_short),
-                midnight = stringResource(R.string.statistics_hour_midnight),
-                noon = stringResource(R.string.statistics_hour_noon),
-                elevenPm = stringResource(R.string.statistics_hour_eleven_pm),
-                formatDuration = { milliseconds ->
-                    val hours = milliseconds / 3_600_000
-                    val minutes = (milliseconds % 3_600_000) / 60_000
-                    if (hours > 0) {
-                        resources.getString(R.string.statistics_duration_hours_minutes, hours, minutes)
-                    } else {
-                        resources.getString(R.string.statistics_duration_minutes, minutes)
-                    }
-                },
-                formatTrackCount = { count ->
-                    resources.getQuantityString(R.plurals.statistics_tracks, count, count)
-                },
-                formatAlbumCount = { count ->
-                    resources.getQuantityString(R.plurals.n_album, count, count)
-                },
-                formatArtistCount = { count ->
-                    resources.getQuantityString(R.plurals.n_artist, count, count)
-                },
-                formatPeriodSummary = { period, tracks, duration ->
-                    resources.getString(R.string.statistics_period_summary, period, tracks, duration)
-                },
-            ),
         state =
             com.metrolist.shared.ui.screens.StatisticsUiState(
                 period = com.metrolist.shared.ui.screens.StatisticsPeriod.valueOf(uiState.period.name),
@@ -182,7 +126,7 @@ fun StatsScreen(
                         com.metrolist.shared.ui.screens.StatisticsItem(
                             id = "track:${item.songId}",
                             title = "${index + 1}. ${item.title}",
-                            subtitle = playCountDuration(item.playCount, item.totalPlayTimeMs),
+                            subtitle = "${item.playCount} times · ${formatDuration(item.totalPlayTimeMs)}",
                             thumbnailUrl = item.thumbnailUrl,
                         )
                     },
@@ -200,7 +144,7 @@ fun StatsScreen(
                         com.metrolist.shared.ui.screens.StatisticsItem(
                             id = "artist:$index:${item.name}",
                             title = "${index + 1}. ${item.name}",
-                            subtitle = playCountDuration(item.playCount, item.totalPlayTimeMs),
+                            subtitle = "${item.playCount} times · ${formatDuration(item.totalPlayTimeMs)}",
                             thumbnailUrl = item.thumbnailUrl,
                             circularArtwork = true,
                         )
@@ -262,16 +206,16 @@ private fun MainStatsContent(
             .background(MaterialTheme.colorScheme.background),
     ) {
         TopAppBar(
-            title = { Text(stringResource(R.string.statistics)) },
+            title = { Text("Statistics") },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {
                 if (isTv) {
                     IconButton(onClick = onRefresh, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) {
-                        Icon(MetrolistIcons.Outlined.Refresh, contentDescription = stringResource(R.string.statistics_refresh))
+                        Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh statistics")
                     }
                 }
             },
@@ -282,7 +226,7 @@ private fun MainStatsContent(
                 Tab(
                     selected = selectedTab == index,
                     onClick = { onTabSelected(index) },
-                    text = { Text(stringResource(tab.labelRes)) },
+                    text = { Text(tab.label) },
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(12.dp)),
                 )
             }
@@ -350,17 +294,17 @@ private fun OverviewTab(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            StatsCard(title = stringResource(R.string.statistics_overview)) {
+            StatsCard(title = "Overview") {
                 SummaryStatsGrid(totalScrobbles, artistCount, albumCount, totalTimeMs)
             }
         }
         item {
-            StatsCard(title = stringResource(R.string.statistics_activity)) {
+            StatsCard(title = "Activity") {
                 ActivityHeatmap(dailyStats)
             }
         }
         item {
-            StatsCard(title = stringResource(R.string.statistics_listening_habits)) {
+            StatsCard(title = "Listening habits") {
                 HourlyActivityChart(hourlyStats)
             }
         }
@@ -386,19 +330,14 @@ private fun DetailedTab(
     ) {
         item {
             ChipsRow(
-                chips = StatsPeriod.entries.map { statisticsPeriodLabel(it) },
+                chips = StatsPeriod.entries.map { it.label },
                 selectedIndex = StatsPeriod.entries.indexOf(period),
                 onChipSelected = { index -> onPeriodSelected(StatsPeriod.entries[index]) },
             )
         }
         item {
             Text(
-                text = stringResource(
-                    R.string.statistics_period_summary,
-                    statisticsPeriodLabel(period),
-                    pluralStringResource(R.plurals.statistics_tracks, totalScrobbles, totalScrobbles),
-                    formatLongDuration(totalTimeMs),
-                ),
+                text = "In ${period.label.lowercase()} you listened through $totalScrobbles tracks, ${formatLongDuration(totalTimeMs)}.",
                 modifier = Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Medium,
@@ -407,7 +346,7 @@ private fun DetailedTab(
         }
         item {
             HorizontalStatsSection(
-                title = pluralStringResource(R.plurals.statistics_tracks, totalScrobbles, totalScrobbles),
+                title = "$totalScrobbles tracks",
                 onClick = { onOpenDetail(StatsDetail.TRACKS) },
             ) {
                 TrackStatsCarousel(topSongs)
@@ -415,7 +354,7 @@ private fun DetailedTab(
         }
         item {
             HorizontalStatsSection(
-                title = pluralStringResource(R.plurals.n_album, topAlbums.size, topAlbums.size),
+                title = "${topAlbums.size} albums",
                 onClick = { onOpenDetail(StatsDetail.ALBUMS) },
             ) {
                 AlbumStatsCarousel(topAlbums)
@@ -423,7 +362,7 @@ private fun DetailedTab(
         }
         item {
             HorizontalStatsSection(
-                title = pluralStringResource(R.plurals.n_artist, topArtists.size, topArtists.size),
+                title = "${topArtists.size} artists",
                 onClick = { onOpenDetail(StatsDetail.ARTISTS) },
             ) {
                 ArtistStatsCarousel(topArtists)
@@ -502,7 +441,7 @@ private fun HorizontalStatsSection(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
                         MetrolistIcons.Outlined.ChevronRight,
-                        contentDescription = stringResource(R.string.statistics_view_all, title),
+                        contentDescription = "View all $title",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(18.dp),
                     )
@@ -517,11 +456,10 @@ private fun HorizontalStatsSection(
 @Composable
 private fun TrackStatsCarousel(items: List<HistorySongStat>) {
     val sectionItems = items.take(12)
-    val subtitles = sectionItems.map { playCountDuration(it.playCount, it.totalPlayTimeMs) }
     SquareImageStyleCarousel(
         itemCount = sectionItems.size,
         title = { index -> "${index + 1}. ${sectionItems[index].title}" },
-        subtitle = { index -> subtitles[index] },
+        subtitle = { index -> "${sectionItems[index].playCount} times · ${formatDuration(sectionItems[index].totalPlayTimeMs)}" },
         thumbnailUrl = { index -> sectionItems[index].thumbnailUrl },
         useMultiBrowseCarousel = false,
         enabled = false,
@@ -544,11 +482,10 @@ private fun AlbumStatsCarousel(items: List<HistoryAlbumStat>) {
 @Composable
 private fun ArtistStatsCarousel(items: List<HistoryArtistStat>) {
     val sectionItems = items.take(12)
-    val subtitles = sectionItems.map { playCountDuration(it.playCount, it.totalPlayTimeMs) }
     SquareImageStyleCarousel(
         itemCount = sectionItems.size,
         title = { index -> "${index + 1}. ${sectionItems[index].name}" },
-        subtitle = { index -> subtitles[index] },
+        subtitle = { index -> "${sectionItems[index].playCount} times · ${formatDuration(sectionItems[index].totalPlayTimeMs)}" },
         thumbnailUrl = { index -> sectionItems[index].thumbnailUrl },
         imageShape = { index -> artistArtworkShape(index, sectionItems[index].name) },
         useMultiBrowseCarousel = false,
@@ -573,10 +510,10 @@ private fun DetailStatsContent(
             .background(MaterialTheme.colorScheme.background),
     ) {
         TopAppBar(
-            title = { Text(stringResource(detail.titleRes)) },
+            title = { Text(detail.title) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
         )
@@ -603,7 +540,7 @@ private fun DetailDrillDown(
         StatsDetail.TRACKS -> songs.mapIndexed { index, item ->
             StatsGridItem(
                 item = item.toSongItem(index),
-                subtitle = playCountDuration(item.playCount, item.totalPlayTimeMs),
+                subtitle = "${item.playCount} times · ${formatDuration(item.totalPlayTimeMs)}",
                 imageShape = RoundedCornerShape(12.dp),
             )
         }
@@ -617,7 +554,7 @@ private fun DetailDrillDown(
         StatsDetail.ARTISTS -> artists.mapIndexed { index, item ->
             StatsGridItem(
                 item = item.toArtistItem(index),
-                subtitle = playCountDuration(item.playCount, item.totalPlayTimeMs),
+                subtitle = "${item.playCount} times · ${formatDuration(item.totalPlayTimeMs)}",
                 imageShape = artistArtworkShape(index, item.name),
             )
         }
@@ -651,7 +588,6 @@ private data class StatsGridItem(
     val imageShape: Shape,
 )
 
-@Composable
 private fun HistorySongStat.toSongItem(index: Int): SongItem =
     SongItem(
         id = songId,
@@ -661,7 +597,6 @@ private fun HistorySongStat.toSongItem(index: Int): SongItem =
         album = null,
     )
 
-@Composable
 private fun HistoryAlbumStat.toAlbumItem(index: Int): AlbumItem =
     AlbumItem(
         id = "stats_album_${index}_${name}",
@@ -677,12 +612,11 @@ private fun HistoryArtistStat.toArtistItem(index: Int): ArtistItem =
         thumbnail = thumbnailUrl,
     )
 
-@Composable
 private fun String.toArtistTinyList(): List<ArtistTiny> =
     split(",")
         .map { it.trim() }
         .filter { it.isNotBlank() }
-        .ifEmpty { listOf(stringResource(R.string.widget_recognizer_unknown_artist)) }
+        .ifEmpty { listOf("Unknown artist") }
         .map { ArtistTiny(id = null, name = it) }
 
 @Composable
@@ -700,12 +634,12 @@ private fun SectionHeader(title: String) {
 private fun SummaryStatsGrid(totalScrobbles: Int, artistCount: Int, albumCount: Int, totalTimeMs: Long) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(stringResource(R.string.statistics_tracks_label), totalScrobbles.toString(), Modifier.weight(1f))
-            StatCard(stringResource(R.string.statistics_time), formatLongDuration(totalTimeMs), Modifier.weight(1f))
+            StatCard("Tracks", totalScrobbles.toString(), Modifier.weight(1f))
+            StatCard("Time", formatLongDuration(totalTimeMs), Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(stringResource(R.string.artists), artistCount.toString(), Modifier.weight(1f))
-            StatCard(stringResource(R.string.albums), albumCount.toString(), Modifier.weight(1f))
+            StatCard("Artists", artistCount.toString(), Modifier.weight(1f))
+            StatCard("Albums", albumCount.toString(), Modifier.weight(1f))
         }
     }
 }
@@ -715,10 +649,7 @@ private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
     val maxScrobbles = dailyStats.values.maxOrNull() ?: 1
     val today = LocalDate.now()
     val startDate = today.minusWeeks(14).with(java.time.DayOfWeek.MONDAY)
-    val weekdayFormatter = remember { DateTimeFormatter.ofPattern("EEE", Locale.getDefault()) }
-    val weekdayLabels = remember(startDate) {
-        List(7) { day -> if (day % 2 == 0) startDate.plusDays(day.toLong()).format(weekdayFormatter) else "" }
-    }
+    val weekdayLabels = listOf("Mon", "", "Wed", "", "Fri", "", "")
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -770,11 +701,7 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Text(
-                text = stringResource(
-                    R.string.statistics_hour_track_count,
-                    formatHourRange(selectedHour),
-                    pluralStringResource(R.plurals.statistics_tracks, selectedCount, selectedCount),
-                ),
+                text = "${formatHourRange(selectedHour)} · $selectedCount ${if (selectedCount == 1) "track" else "tracks"}",
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
@@ -867,19 +794,27 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 42.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(0, 6, 12, 18, 23).forEach { hour ->
-                Text(formatHour(hour), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text("12 AM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("6 AM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("12 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("6 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("11 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 private fun formatHourRange(hour: Int): String {
+    fun formatHour(value: Int): String {
+        val hour12 = when (val normalized = value % 12) {
+            0 -> 12
+            else -> normalized
+        }
+        val suffix = if (value < 12) "AM" else "PM"
+        return "$hour12 $suffix"
+    }
+
     return "${formatHour(hour)}-${formatHour((hour + 1) % 24)}"
 }
-
-private fun formatHour(hour: Int): String =
-    LocalTime.of(hour, 0).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
@@ -904,48 +839,11 @@ private fun lerp(start: Color, stop: Color, fraction: Float): Color =
         alpha = start.alpha + (stop.alpha - start.alpha) * fraction,
     )
 
-@Composable
 private fun formatLongDuration(timeMs: Long): String {
     val hours = timeMs / 3_600_000
     val minutes = (timeMs % 3_600_000) / 60_000
-    return if (hours > 0) {
-        stringResource(R.string.statistics_duration_hours_minutes, hours, minutes)
-    } else {
-        stringResource(R.string.statistics_duration_minutes, minutes)
-    }
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
-
-@Composable
-private fun playCountDuration(playCount: Int, timeMs: Long): String =
-    stringResource(
-        R.string.statistics_play_count_duration,
-        pluralStringResource(R.plurals.n_time, playCount, playCount),
-        formatDuration(timeMs),
-    )
-
-private val StatsTab.labelRes: Int
-    get() = when (this) {
-        StatsTab.OVERVIEW -> R.string.statistics_overview
-        StatsTab.DETAILED -> R.string.statistics_detailed
-    }
-
-private val StatsDetail.titleRes: Int
-    get() = when (this) {
-        StatsDetail.TRACKS -> R.string.statistics_top_tracks
-        StatsDetail.ALBUMS -> R.string.statistics_top_albums
-        StatsDetail.ARTISTS -> R.string.statistics_top_artists
-    }
-
-@Composable
-private fun statisticsPeriodLabel(period: StatsPeriod): String =
-    when (period) {
-        StatsPeriod.WEEK -> pluralStringResource(R.plurals.n_week, 1, 1)
-        StatsPeriod.MONTH -> pluralStringResource(R.plurals.n_month, 1, 1)
-        StatsPeriod.THREE_MONTHS -> pluralStringResource(R.plurals.n_month, 3, 3)
-        StatsPeriod.SIX_MONTHS -> pluralStringResource(R.plurals.n_month, 6, 6)
-        StatsPeriod.YEAR -> pluralStringResource(R.plurals.n_year, 1, 1)
-        StatsPeriod.ALL -> stringResource(R.string.statistics_lifetime)
-    }
 
 private fun formatDuration(timeMs: Long): String {
     val totalSeconds = (timeMs / 1000).coerceAtLeast(0)

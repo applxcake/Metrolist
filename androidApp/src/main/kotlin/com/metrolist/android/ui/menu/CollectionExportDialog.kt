@@ -19,10 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.utils.startActivitySafely
@@ -38,7 +35,6 @@ fun CollectionExportDialog(
     loadSongs: suspend () -> List<SongItem>,
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var format by remember { mutableStateOf(ExportFormat.CSV) }
     var exporting by remember { mutableStateOf(false) }
@@ -56,7 +52,7 @@ fun CollectionExportDialog(
                 }
             }.isSuccess
             exporting = false
-            Toast.makeText(context, resources.getString(if (success) R.string.export_saved else R.string.export_failed), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (success) "Export saved" else "Export failed", Toast.LENGTH_SHORT).show()
             if (success) onDismiss()
         }
     }
@@ -67,7 +63,7 @@ fun CollectionExportDialog(
             val text = runCatching { format.render(loadSongs()) }.getOrNull()
             exporting = false
             if (text == null) {
-                Toast.makeText(context, resources.getString(R.string.export_failed), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
                 return@launch
             }
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -75,7 +71,7 @@ fun CollectionExportDialog(
                 putExtra(Intent.EXTRA_SUBJECT, title)
                 putExtra(Intent.EXTRA_TEXT, text)
             }
-            context.startActivitySafely(Intent.createChooser(intent, resources.getString(R.string.share_export)).apply {
+            context.startActivitySafely(Intent.createChooser(intent, "Share export").apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
             onDismiss()
@@ -84,13 +80,13 @@ fun CollectionExportDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.export_collection, title)) },
+        title = { Text("Export $title") },
         text = {
             Material3MenuGroup(
                 items = ExportFormat.entries.map { option ->
                     Material3MenuItemData(
-                        title = { Text(stringResource(option.labelRes)) },
-                        description = { Text(stringResource(option.descriptionRes)) },
+                        title = { Text(option.label) },
+                        description = { Text(option.description) },
                         trailingContent = {
                             RadioButton(selected = format == option, onClick = null)
                         },
@@ -101,28 +97,28 @@ fun CollectionExportDialog(
         },
         confirmButton = {
             Row {
-                TextButton(enabled = !exporting, onClick = ::shareExport) { Text(stringResource(R.string.share)) }
+                TextButton(enabled = !exporting, onClick = ::shareExport) { Text("Share") }
                 Spacer(Modifier.width(4.dp))
                 TextButton(
                     enabled = !exporting,
                     onClick = {
                         saveLauncher.launch("${title.toSafeFilename()}.${format.extension}")
                     },
-                ) { Text(stringResource(R.string.save)) }
+                ) { Text("Save") }
             }
         },
-        dismissButton = { TextButton(enabled = !exporting, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(enabled = !exporting, onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
 private enum class ExportFormat(
-    val labelRes: Int,
-    val descriptionRes: Int,
+    val label: String,
+    val description: String,
     val extension: String,
     val mimeType: String,
 ) {
-    CSV(R.string.export_format_csv, R.string.export_format_csv_description, "csv", "text/csv"),
-    M3U(R.string.export_format_m3u, R.string.export_format_m3u_description, "m3u", "audio/x-mpegurl"),
+    CSV("CSV", "Song list for spreadsheets", "csv", "text/csv"),
+    M3U("M3U", "Playlist file with YouTube Music links", "m3u", "audio/x-mpegurl"),
     ;
 
     fun render(songs: List<SongItem>): String = when (this) {

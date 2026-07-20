@@ -47,13 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.LocalIsTv
-import com.metrolist.android.R
 import com.metrolist.android.ui.screens.SettingsSearchHighlightState
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -91,7 +89,7 @@ fun SettingsSubScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors =
@@ -146,7 +144,7 @@ fun SettingsSubScreenGroup(
     ) {
         title?.let {
             Text(
-                text = if (isBeta) "$it ${stringResource(R.string.beta_tag)}" else it,
+                text = if (isBeta) "$it [BETA]" else it,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = titleColor,
                 modifier =
@@ -321,7 +319,7 @@ internal fun SettingsSubScreenItemRow(
             modifier = Modifier.weight(1f),
         ) {
             Text(
-                text = if (item.isBeta) "${item.title} ${stringResource(R.string.beta_tag)}" else item.title,
+                text = if (item.isBeta) "${item.title} [BETA]" else item.title,
                 style =
                     MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.W500,

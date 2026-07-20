@@ -68,24 +68,6 @@ data class ParsedToken(
     val authUser: String,
 )
 
-data class TokenLoginText(
-    val title: String,
-    val back: String,
-    val parsedCookieMissingAuthError: String,
-    val emptyCookieError: String,
-    val missingAuthCookieError: String,
-    val loginFailed: (String) -> String,
-    val sensitiveWarningTitle: String,
-    val sensitiveWarning: String,
-    val dismiss: String,
-    val description: String,
-    val doNotShare: String,
-    val showToken: String,
-    val tokenLabel: String,
-    val tokenPlaceholder: String,
-    val saveChanges: String,
-)
-
 fun sanitizeCookie(cookie: String): String {
     val withoutPrefix =
         cookie
@@ -178,10 +160,7 @@ fun buildTokenText(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TokenLoginScreen(
-    text: TokenLoginText,
-    onNavigateBack: () -> Unit,
-) {
+fun TokenLoginScreen(onNavigateBack: () -> Unit) {
     BlockScreenshots()
 
     val authManager = remember { AuthManager() }
@@ -237,7 +216,7 @@ fun TokenLoginScreen(
                 TopAppBar(
                 title = {
                     Text(
-                        text = text.title,
+                        text = Strings.token_login_title,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Medium,
                         lineHeight = 32.sp,
@@ -247,7 +226,7 @@ fun TokenLoginScreen(
                     FilledTonalIconButton(onClick = onNavigateBack) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = text.back,
+                            contentDescription = Strings.back,
                         )
                     }
                 },
@@ -272,7 +251,6 @@ fun TokenLoginScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 TokenLoginBody(
-                text = text,
                 rawToken = rawToken,
                 onRawTokenChange = { newValue ->
                     rawToken = newValue
@@ -285,7 +263,7 @@ fun TokenLoginScreen(
                     authUser = parsedToken.authUser
 
                     if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
-                        errorMessage = text.parsedCookieMissingAuthError
+                        errorMessage = Strings.token_login_error_parsed_missing_auth
                     }
                 },
                 showToken = showToken,
@@ -297,12 +275,12 @@ fun TokenLoginScreen(
                 onSave = {
                     val normalizedCookie = sanitizeCookie(cookie)
                     if (normalizedCookie.isBlank()) {
-                        errorMessage = text.emptyCookieError
+                        errorMessage = Strings.token_login_error_empty_cookie
                         return@TokenLoginBody
                     }
 
                     if (!hasAuthCookie(normalizedCookie)) {
-                        errorMessage = text.missingAuthCookieError
+                        errorMessage = Strings.token_login_error_missing_auth_cookie
                         return@TokenLoginBody
                     }
 
@@ -313,7 +291,7 @@ fun TokenLoginScreen(
                                 cookie = normalizedCookie,
                                 visitorData = sanitizeVisitorData(visitorData),
                                 dataSyncId = sanitizeDataSyncId(dataSyncId),
-                                accountInfo = AccountInfo("", null, null, null),
+                                accountInfo = AccountInfo("Loading...", null, null, null),
                                 authUser = sanitizeAuthUser(authUser),
                             )
 
@@ -323,7 +301,9 @@ fun TokenLoginScreen(
                             isSaving = false
                             onNavigateBack()
                         } catch (e: Exception) {
-                            errorMessage = text.loginFailed(e.message ?: e.javaClass.simpleName)
+                            errorMessage = Strings.token_login_error_failed.format(
+                                    e.message ?: e.javaClass.simpleName,
+                                )
                             isSaving = false
                         }
                     }
@@ -344,7 +324,6 @@ fun TokenLoginScreen(
 
 @Composable
 fun TokenLoginBody(
-    text: TokenLoginText,
     modifier: Modifier = Modifier,
     rawToken: String,
     onRawTokenChange: (String) -> Unit,
@@ -380,13 +359,13 @@ fun TokenLoginBody(
                         tint = MaterialTheme.colorScheme.error,
                     )
                     Text(
-                        text = text.sensitiveWarningTitle,
+                        text = Strings.token_login_sensitive_warning_title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = text.sensitiveWarning,
+                        text = Strings.token_login_sensitive_warning,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Row(
@@ -397,7 +376,7 @@ fun TokenLoginBody(
                             onClick = onDismissSensitiveWarning,
                         ) {
                             Text(
-                                text.dismiss,
+                                Strings.dismiss,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
@@ -416,12 +395,12 @@ fun TokenLoginBody(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = text.description,
+                text = Strings.token_adv_login_description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = text.doNotShare,
+                text = Strings.token_login_do_not_share,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -440,7 +419,7 @@ fun TokenLoginBody(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = text.showToken,
+                        text = Strings.token_login_show_token,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -460,8 +439,8 @@ fun TokenLoginBody(
                     OutlinedTextField(
                         value = rawToken,
                         onValueChange = onRawTokenChange,
-                        label = { Text(text.tokenLabel) },
-                        placeholder = { Text(text.tokenPlaceholder) },
+                        label = { Text(Strings.token_login_token_label) },
+                        placeholder = { Text(Strings.token_login_token_placeholder) },
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -495,7 +474,7 @@ fun TokenLoginBody(
                         ),
                 ) {
                     Text(
-                        text = text.saveChanges,
+                        text = Strings.save_changes,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Start,
                     )

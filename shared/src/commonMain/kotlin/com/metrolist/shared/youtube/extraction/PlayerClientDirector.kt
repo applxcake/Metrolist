@@ -44,10 +44,7 @@ class PlayerClientDirector(
         val clients =
             fallbackStrategy
                 .resolveClients(hints)
-                .filterNot {
-                    it.clientName in excludedClients ||
-                        (!it.useWebPoTokens && it.profileId(usedPoToken = false) in excludedClients)
-                }
+                .filterNot { !it.useWebPoTokens && it.profileId(usedPoToken = false) in excludedClients }
                 .let { resolvedClients ->
                     if (directAudioOnlyClients) resolvedClients.filterNot { it.useWebPoTokens } else resolvedClients
                 }

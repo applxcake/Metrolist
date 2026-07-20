@@ -142,7 +142,6 @@ fun MiniPlayer(
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
-    var subscribedChannelId by remember { mutableStateOf<String?>(null) }
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -214,16 +213,9 @@ fun MiniPlayer(
             onSubscribe = { channelId ->
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 coroutineScope.launch {
-                    val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
-                    if (subscribed) subscribedChannelId = channelId
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(if (subscribed) R.string.subscribed else R.string.subscribe_failed),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
                 }
             },
-            subscribedChannelId = subscribedChannelId,
             onLike = { songId ->
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 SongLikeState.toggleLike(song)
@@ -414,7 +406,6 @@ internal fun MiniPlayerCard(
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSubscribe: (channelId: String) -> Unit,
-    subscribedChannelId: String?,
     onLike: (songId: String) -> Unit,
     focusRequester: FocusRequester?,
 ) {
@@ -545,7 +536,6 @@ internal fun MiniPlayerCard(
                 arcAlpha = arcAlpha,
                 onTogglePlayPause = onTogglePlayPause,
                 onSubscribe = onSubscribe,
-                subscribedChannelId = subscribedChannelId,
                 onLike = onLike,
             )
         }
@@ -561,7 +551,6 @@ private fun MiniPlayerContent(
     arcAlpha: Float,
     onTogglePlayPause: () -> Unit,
     onSubscribe: (channelId: String) -> Unit,
-    subscribedChannelId: String?,
     onLike: (songId: String) -> Unit,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -624,16 +613,15 @@ private fun MiniPlayerContent(
             .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
 
         if (channelId != null) {
-            val isSubscribed = channelId == subscribedChannelId
             Box(
                 modifier = btnModifier
                     .testTag("mini_player_subscribe")
-                    .clickable(enabled = !isSubscribed) { onSubscribe(channelId) },
+                    .clickable { onSubscribe(channelId) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Default.Add,
-                    contentDescription = stringResource(R.string.subscribe),
+                    imageVector = MetrolistIcons.Default.Add,
+                    contentDescription = "Subscribe",
                     modifier = Modifier.size(20.dp),
                     tint = iconTint,
                 )
@@ -650,7 +638,7 @@ private fun MiniPlayerContent(
         ) {
             Icon(
                 imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
+                contentDescription = if (isLiked) "Remove from favorites" else "Add to favorites",
                 modifier = Modifier.size(20.dp),
                 tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
             )
@@ -725,7 +713,7 @@ private fun PlayButtonWithProgress(
                 )
                 Icon(
                     imageVector = MetrolistIcons.Outlined.PlayArrow,
-                    contentDescription = stringResource(R.string.play),
+                    contentDescription = "Play",
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )

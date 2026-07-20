@@ -1,8 +1,5 @@
 package com.metrolist.android.discord
 
-import android.content.Context
-import android.text.TextUtils
-import com.metrolist.android.R
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.io.BufferedReader
@@ -16,11 +13,7 @@ import kotlin.concurrent.thread
 
 data class AuthCodeResult(val code: String, val state: String)
 
-class LoopbackAuthServer(
-    context: Context,
-    private val expectedState: String,
-) {
-    private val resources = context.applicationContext.resources
+class LoopbackAuthServer(private val expectedState: String) {
 
     private companion object {
         const val TAG = "DiscordSvc"
@@ -95,7 +88,7 @@ class LoopbackAuthServer(
 
                 val body = when {
                     path.startsWith("/callback") -> handleCallback(queryParams)
-                    else -> resources.getString(R.string.discord_oauth_loopback_page)
+                    else -> "<html><body><h1>Metrolist</h1><p>Discord OAuth loopback.</p></body></html>"
                 }
 
                 val bytes = body.toByteArray(Charsets.UTF_8)
@@ -129,10 +122,7 @@ class LoopbackAuthServer(
                 error = CancellationException("Authorization denied: $errorParam")
                 completion.countDown()
             }
-            return resources.getString(
-                R.string.discord_oauth_denied_page,
-                TextUtils.htmlEncode(errorParam),
-            )
+            return "<html><body><h1>Authorization Denied</h1><p>Discord returned: $errorParam</p></body></html>"
         }
 
         if (code == null) {
@@ -141,7 +131,7 @@ class LoopbackAuthServer(
                 error = DiscordAuthException.InvalidGrant("Missing authorization code")
                 completion.countDown()
             }
-            return resources.getString(R.string.discord_oauth_missing_code_page)
+            return "<html><body><h1>Authorization Failed</h1><p>Missing authorization code.</p></body></html>"
         }
 
         if (state != expectedState) {
@@ -151,7 +141,7 @@ class LoopbackAuthServer(
                 error = DiscordAuthException.StateMismatch()
                 completion.countDown()
             }
-            return resources.getString(R.string.discord_oauth_state_failed_page)
+            return "<html><body><h1>Authorization Failed</h1><p>State validation failed.</p></body></html>"
         }
 
         Timber.tag(TAG).i("loopback: callback valid code (length=%d)", code.length)
@@ -159,7 +149,7 @@ class LoopbackAuthServer(
             result = AuthCodeResult(code = code, state = state)
             completion.countDown()
         }
-        return resources.getString(R.string.discord_oauth_complete_page)
+        return "<html><body><h1>Authorization Complete</h1><p>You can close this tab and return to Metrolist.</p></body></html>"
     }
 
     private fun parseQueryString(query: String): Map<String, String> {

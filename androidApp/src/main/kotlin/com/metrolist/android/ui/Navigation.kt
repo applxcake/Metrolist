@@ -45,11 +45,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import com.metrolist.android.R
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
@@ -71,25 +69,25 @@ data class AlbumSeed(
 
 @Serializable
 sealed class Screen(
-    @Transient val labelRes: Int? = null,
+    val label: String? = null,
     @Transient val icon: ImageVector? = null,
     @Transient val iconFilled: ImageVector? = null,
 ) : NavKey {
     // Navigation bar items
     @Serializable
-    data object Home : Screen(R.string.home, MetrolistIcons.Outlined.Home, MetrolistIcons.Filled.Home)
+    data object Home : Screen("Home", MetrolistIcons.Outlined.Home, MetrolistIcons.Filled.Home)
 
     @Serializable
-    data object Library : Screen(R.string.filter_library, MetrolistIcons.Outlined.LibraryMusic, MetrolistIcons.Filled.LibraryMusic)
+    data object Library : Screen("Library", MetrolistIcons.Outlined.LibraryMusic, MetrolistIcons.Filled.LibraryMusic)
 
     @Serializable
-    data object Search : Screen(R.string.search, MetrolistIcons.Outlined.Search, MetrolistIcons.Filled.Search)
+    data object Search : Screen("Search", MetrolistIcons.Outlined.Search, MetrolistIcons.Filled.Search)
 
     @Serializable
-    data object Settings : Screen(R.string.settings, MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings)
+    data object Settings : Screen("Settings", MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings)
 
     @Serializable
-    data object Account : Screen(R.string.account, MetrolistIcons.Outlined.AccountCircle, MetrolistIcons.Filled.AccountCircle)
+    data object Account : Screen("Account", MetrolistIcons.Outlined.AccountCircle, MetrolistIcons.Filled.AccountCircle)
 
     @Serializable
     data object Statistics : Screen()
@@ -321,7 +319,6 @@ fun BottomBar(
 
     @Composable
     fun ItemIcon(screen: Screen, isSelected: Boolean) {
-        val label = screen.labelRes?.let { stringResource(it) }
         AnimatedContent(
             targetState = isSelected,
             transitionSpec = {
@@ -332,7 +329,7 @@ fun BottomBar(
         ) { selected ->
             val icon = if (selected) screen.iconFilled else screen.icon
             if (icon != null) {
-                Icon(icon, contentDescription = label)
+                Icon(icon, contentDescription = screen.label)
             }
         }
     }
@@ -342,7 +339,7 @@ fun BottomBar(
             suppressSearchClick = false
             return
         }
-        Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen)
+        Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
         navigator.navigate(screen)
     }
@@ -385,7 +382,7 @@ fun BottomBar(
                 val isSelected = navigationState.topLevelRoute == screen
                 NavigationBarItem(
                     icon = { ItemIcon(screen, isSelected) },
-                    label = { screen.labelRes?.let { Text(stringResource(it)) } },
+                    label = { screen.label?.let { Text(it) } },
                     selected = isSelected,
                     onClick = { onItemClick(screen) },
                     modifier = searchLongPressModifier(screen),
@@ -431,7 +428,6 @@ fun SideNavigationRail(
 
     @Composable
     fun ItemIcon(screen: Screen, isSelected: Boolean) {
-        val label = screen.labelRes?.let { stringResource(it) }
         AnimatedContent(
             targetState = isSelected,
             transitionSpec = {
@@ -442,7 +438,7 @@ fun SideNavigationRail(
         ) { selected ->
             val icon = if (selected) screen.iconFilled else screen.icon
             if (icon != null) {
-                Icon(icon, contentDescription = label)
+                Icon(icon, contentDescription = screen.label)
             }
         }
     }
@@ -460,12 +456,12 @@ fun SideNavigationRail(
                         suppressSearchClick = false
                         return@WideNavigationRailItem
                     }
-                    Timber.tag("Haptics").d("Trigger SideNavigationRail navigation click screen=%s", screen)
+                    Timber.tag("Haptics").d("Trigger SideNavigationRail navigation click screen=%s", screen.label)
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     navigator.navigate(screen)
                 },
                 icon = { ItemIcon(screen, isSelected) },
-                label = { screen.labelRes?.let { Text(stringResource(it)) } },
+                label = { screen.label?.let { Text(it) } },
                 railExpanded = false,
                 modifier = Modifier
                     .padding(horizontal = 12.dp)

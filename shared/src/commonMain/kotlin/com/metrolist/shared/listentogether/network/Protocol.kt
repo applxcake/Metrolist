@@ -53,11 +53,6 @@ object MessageTypes {
     const val SUGGESTION_REJECTED = "suggestion_rejected"
 }
 
-object RejectionReasons {
-    const val BLOCKED_BY_HOST = "blocked_by_host"
-    const val USER_IS_BLOCKED = "user_is_blocked"
-}
-
 /**
  * Playback action types
  */

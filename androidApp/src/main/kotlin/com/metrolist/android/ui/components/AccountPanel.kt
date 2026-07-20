@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,7 +119,7 @@ fun AccountPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = stringResource(R.string.app_name),
+                            text = "Metrolist",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 16.dp)
@@ -214,8 +215,8 @@ fun AccountPanel(
                                         Text(
                                             when {
                                                 !isLoggedIn -> stringResource(R.string.advanced_login)
-                                                showToken -> stringResource(R.string.side_menu_view_token_confirm)
-                                                else -> stringResource(R.string.side_menu_view_token)
+                                                showToken -> "Tap again to view token"
+                                                else -> "View token"
                                             }
                                         )
                                     },
@@ -238,7 +239,7 @@ fun AccountPanel(
                                         icon = MetrolistIcons.Outlined.Person,
                                         iconContainerColor = tone("blue").second,
                                         iconTint = tone("blue").first,
-                                        title = { Text(stringResource(R.string.side_menu_personalized_content)) },
+                                        title = { Text("Personalized content") },
                                         trailingContent = {
                                             ExpressiveSwitch(
                                                 checked = Settings.shared.useLoginForBrowse,
@@ -259,7 +260,7 @@ fun AccountPanel(
                                         icon = MetrolistIcons.Outlined.Sync,
                                         iconContainerColor = tone("teal").second,
                                         iconTint = tone("teal").first,
-                                        title = { Text(stringResource(R.string.side_menu_auto_sync)) },
+                                        title = { Text("Auto-sync with account") },
                                         trailingContent = {
                                             ExpressiveSwitch(
                                                 checked = Settings.shared.ytmSync,

@@ -78,7 +78,7 @@ class App : Application(), SingletonImageLoader.Factory {
                         retentionPeriod = RetentionManager.Period.ONE_HOUR,
                     ),
                 )
-                .maxContentLength(16L * 1024L)
+                .maxContentLength(64L * 1024L)
                 .redactHeaders("Authorization", "Cookie", "Set-Cookie")
                 .build(),
         )
@@ -120,7 +120,7 @@ class App : Application(), SingletonImageLoader.Factory {
             val downloadChannel =
                 NotificationChannel(
                     SongDownloadManager.CHANNEL_ID,
-                    getString(R.string.downloads),
+                    "Downloads",
                     NotificationManager.IMPORTANCE_LOW,
                 )
 

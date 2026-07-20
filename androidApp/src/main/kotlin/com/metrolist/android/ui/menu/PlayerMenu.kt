@@ -28,18 +28,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,13 +50,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
@@ -71,7 +63,6 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
-import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
@@ -104,13 +95,12 @@ fun PlayerMenu(
 ) {
     val uiState by playerViewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
-    val songTitle = currentSong?.title ?: stringResource(R.string.unknown)
-    val artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist)
+    val songTitle = currentSong?.title ?: "Unknown"
+    val artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist"
     val thumbnail = currentSong?.displayThumbnail
     val firstArtistId = currentSong?.artists?.firstOrNull()?.id
     val isDisliked = currentSong?.id?.let(SongLikeState::isDisliked) == true
     val context = LocalContext.current
-    val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
     val downloadManager: SongDownloadManager = koinInject()
@@ -159,25 +149,19 @@ fun PlayerMenu(
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
-                onCreatePlaylist =
-                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
-                        { name -> createEditablePlaylist(database, name) }
-                    } else {
-                        null
-                    },
                 onChoosePlaylist = { playlist ->
                     val song = currentSong?.toSongItem()
                     if (song != null) {
                         coroutineScope.launch {
                             val message = try {
                                 when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
-                                    AddSongToPlaylistResult.Added -> resources.getString(R.string.added_to_named_playlist, playlist.title)
-                                    AddSongToPlaylistResult.AlreadyPresent -> resources.getString(R.string.already_in_playlist_name, playlist.title)
+                                    AddSongToPlaylistResult.Added -> "Added to ${playlist.title}"
+                                    AddSongToPlaylistResult.AlreadyPresent -> "Already in ${playlist.title}"
                                 }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                resources.getString(R.string.could_not_add_to_playlist, playlist.title, e.message ?: resources.getString(R.string.error_unknown))
+                                "Couldn't add to ${playlist.title}: ${e.message ?: "Unknown error"}"
                             }
                             Toast.makeText(
                                 context,
@@ -225,15 +209,15 @@ fun PlayerMenu(
                             currentSong
                             ?.takeUnless { isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST }
                             ?.let { song ->
-                                PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(R.string.start_radio), onClick = {
+                                PlayerMenuAction(MetrolistIcons.Outlined.Sensors, "Start radio", onClick = {
                                     playerViewModel.startRadio(song.toSongItem())
                                     onDismiss()
                                 })
                             },
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.add_to_playlist)) {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
                                 showPlaylistChooser = true
                             },
-                            PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share)) {
+                            PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
                                 playerViewModel.shareSong()
                                 onDismiss()
                             },
@@ -249,10 +233,10 @@ fun PlayerMenu(
                             actions = listOf(
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                    title = stringResource(R.string.suggest_to_host),
+                                    title = "Suggest to host",
                                     onClick = {
                                         currentSong?.toSongItem()?.let { listenTogetherManager?.suggestTrack(it) }
-                                        Toast.makeText(context, resources.getString(R.string.suggested_to_host), Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Suggested to host", Toast.LENGTH_SHORT).show()
                                         onDismiss()
                                     },
                                 ),
@@ -268,7 +252,7 @@ fun PlayerMenu(
                             actions = listOfNotNull(
                             firstArtistId?.let { artistId -> PlayerMenuAction(
                                 icon = MetrolistIcons.Outlined.Person,
-                                title = stringResource(R.string.view_artist),
+                                title = "View artist",
                                 description = artistName,
                                 onClick = {
                                     onNavigateToArtist(artistId)
@@ -277,7 +261,7 @@ fun PlayerMenu(
                             ) },
                             currentSong?.albumId?.let { albumId -> PlayerMenuAction(
                                 icon = MetrolistIcons.Outlined.Album,
-                                title = stringResource(R.string.view_album),
+                                title = "View album",
                                 description = currentSong.album?.takeIf { it.isNotBlank() },
                                 onClick = {
                                     onNavigateToAlbum(albumId)
@@ -286,7 +270,7 @@ fun PlayerMenu(
                             ) },
                             PlayerMenuAction(
                                 icon = MetrolistIcons.Outlined.Info,
-                                title = stringResource(R.string.song_details),
+                                title = "Song details",
                                 onClick = onShowSongDetails,
                             ),
                         ),
@@ -300,13 +284,13 @@ fun PlayerMenu(
                         actions = buildList {
                             add(PlayerMenuAction(
                                 icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                title = stringResource(R.string.add_to_playlist),
+                                title = "Add to playlist",
                                 description = containingPlaylistName,
                                 onClick = { showPlaylistChooser = true },
                             ))
                             add(PlayerMenuAction(
                                 icon = if (isDownloaded) MetrolistIcons.Outlined.LibraryAddCheck else MetrolistIcons.Outlined.Download,
-                                title = stringResource(if (isDownloaded) R.string.remove_download else R.string.action_download),
+                                title = if (isDownloaded) "Remove download" else "Download",
                                 onClick = {
                                     val song = currentSong?.toSongItem()
                                     if (song != null) {
@@ -315,7 +299,7 @@ fun PlayerMenu(
                                                 val removed = audioCacheManager.removeDownload(song.id)
                                                 Toast.makeText(
                                                     context,
-                                                    resources.getString(if (removed) R.string.removed_download else R.string.download_not_found),
+                                                    if (removed) "Removed download" else "Download not found",
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                                 downloadRefreshKey++
@@ -327,7 +311,7 @@ fun PlayerMenu(
                                                     val ok = downloadManager.download(song)
                                                     Toast.makeText(
                                                         context,
-                                                        if (ok) resources.getString(R.string.queued_song, song.title) else resources.getString(R.string.could_not_queue_download),
+                                                        if (ok) "Queued ${song.title}" else "Could not queue download",
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                     if (ok) downloadRefreshKey++
@@ -340,12 +324,12 @@ fun PlayerMenu(
                             ))
                             add(PlayerMenuAction(
                                 icon = MetrolistIcons.Filled.Remove,
-                                title = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike_song),
+                                title = if (isDisliked) "Remove dislike" else "Dislike song",
                                 onClick = {
                                     playerViewModel.toggleDislikeCurrentSong()
                                     Toast.makeText(
                                         context,
-                                        resources.getString(if (isDisliked) R.string.removed_dislike else R.string.disliked_song),
+                                        if (isDisliked) "Removed dislike" else "Disliked song",
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                     onDismiss()
@@ -354,7 +338,7 @@ fun PlayerMenu(
                             if (firstArtistId != null) {
                                 add(PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Block,
-                                    title = stringResource(R.string.block_artist),
+                                    title = "Block artist",
                                     description = artistName,
                                     onClick = {
                                         playerViewModel.blockCurrentArtist()
@@ -450,7 +434,7 @@ private fun VolumeCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.volume),
+                    text = "Volume",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Medium,
                 )
@@ -481,59 +465,8 @@ internal fun PlaylistChooser(
     playlists: List<Playlist>,
     onBack: () -> Unit,
     onChoosePlaylist: (Playlist) -> Unit,
-    onCreatePlaylist: (suspend (String) -> Result<Playlist>)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var playlistName by remember { mutableStateOf("") }
-
-    if (showCreateDialog && onCreatePlaylist != null) {
-        AlertDialog(
-            onDismissRequest = { showCreateDialog = false },
-            title = { Text(stringResource(R.string.create_playlist)) },
-            text = {
-                OutlinedTextField(
-                    value = playlistName,
-                    onValueChange = { playlistName = it },
-                    label = { Text(stringResource(R.string.playlist_name)) },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = playlistName.isNotBlank(),
-                    onClick = {
-                        val name = playlistName
-                        showCreateDialog = false
-                        playlistName = ""
-                        scope.launch {
-                            onCreatePlaylist(name)
-                                .onSuccess(onChoosePlaylist)
-                                .onFailure { error ->
-                                    Toast.makeText(
-                                        context,
-                                        resources.getString(
-                                            R.string.could_not_create_playlist,
-                                            error.message ?: resources.getString(R.string.error_unknown),
-                                        ),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                        }
-                    },
-                ) { Text(stringResource(R.string.create_playlist)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -552,28 +485,15 @@ internal fun PlaylistChooser(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
+                        contentDescription = "Back",
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.add_to_playlist),
+                    text = "Add to playlist",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
-            }
-        }
-
-        if (onCreatePlaylist != null) {
-            item {
-                FilledTonalButton(
-                    onClick = { showCreateDialog = true },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                ) {
-                    Icon(MetrolistIcons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.create_playlist))
-                }
             }
         }
 
@@ -585,7 +505,7 @@ internal fun PlaylistChooser(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 ) {
                     Text(
-                        text = stringResource(R.string.no_editable_playlists),
+                        text = "No editable playlists",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(24.dp),
@@ -605,7 +525,7 @@ internal fun PlaylistChooser(
                                 )
                             },
                             title = { Text(playlist.title) },
-                            description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
+                            description = { Text("${playlist.songCount} songs") },
                             onClick = { onChoosePlaylist(playlist) },
                         )
                     },
@@ -624,5 +544,4 @@ private fun PlayerViewModel.SongUiModel.toSongItem(): SongItem =
         album = album?.let { AlbumTiny(id = albumId, name = it) },
         duration = duration / 1000L,
         isExplicit = isExplicit,
-        isUploaded = isUploaded,
     )

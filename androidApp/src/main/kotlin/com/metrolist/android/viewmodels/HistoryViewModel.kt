@@ -21,12 +21,12 @@ data class HistoryUiState(
     val canDeleteRemote: Boolean = false,
 )
 
-enum class HistorySortMode {
-    NEWEST,
-    OLDEST,
-    TITLE,
-    ARTIST,
-    PLAY_TIME,
+enum class HistorySortMode(val label: String) {
+    NEWEST("Newest"),
+    OLDEST("Oldest"),
+    TITLE("Title"),
+    ARTIST("Artist"),
+    PLAY_TIME("Listening time"),
 }
 
 internal fun presentHistory(

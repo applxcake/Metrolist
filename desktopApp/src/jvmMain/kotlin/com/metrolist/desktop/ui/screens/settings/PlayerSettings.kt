@@ -108,7 +108,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                     colorScheme = colorScheme,
                 )
                 CrossfadePreview(
-                    durationText = "${Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1)} seconds",
+                    durationSeconds = Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
                 Slider(

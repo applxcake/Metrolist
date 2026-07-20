@@ -34,13 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 @Composable
 fun ShowOffsetDialog(
     initialOffsetMs: Int,
@@ -70,7 +68,7 @@ fun ShowOffsetDialog(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = stringResource(R.string.lyrics_offset),
+            text = "Lyrics Offset",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -169,7 +167,7 @@ fun ShowOffsetDialog(
                     Icon(
                         imageVector = MetrolistIcons.Default.Refresh,
                         tint = MaterialTheme.colorScheme.primary,
-                        contentDescription = stringResource(R.string.reset),
+                        contentDescription = "Reset",
                     )
                 }
             }
@@ -189,7 +187,7 @@ fun ShowOffsetDialog(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.Remove,
-                    contentDescription = stringResource(R.string.decrease),
+                    contentDescription = "Decrease",
                 )
             }
 
@@ -213,7 +211,7 @@ fun ShowOffsetDialog(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.Add,
-                    contentDescription = stringResource(R.string.increase),
+                    contentDescription = "Increase",
                 )
             }
         }

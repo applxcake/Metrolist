@@ -53,7 +53,7 @@ sentry {
 }
 
 group = "com.metrolist"
-val appVersion = "14.0.0-a3"
+val appVersion = "14.0.0-a1"
 version = appVersion
 
 

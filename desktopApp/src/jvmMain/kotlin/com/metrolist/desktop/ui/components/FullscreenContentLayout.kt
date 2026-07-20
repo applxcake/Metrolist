@@ -151,9 +151,6 @@ fun FullscreenContentLayout(
 
                           Box(modifier = Modifier.fillMaxSize()) {
                                LyricsView(
-                                    noLyricsText = "No lyrics for this track",
-                                    autoScrollText = "Auto scroll",
-                                    lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
                                     lyrics = lyrics,
                                     agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
                                     provider = LyricsState.currentLyricsProvider,

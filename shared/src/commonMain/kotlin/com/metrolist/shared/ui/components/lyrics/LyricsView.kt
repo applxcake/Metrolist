@@ -362,9 +362,6 @@ internal fun calculateLyricsPlaybackListIndex(
 
 @Composable
 fun LyricsView(
-    noLyricsText: String,
-    autoScrollText: String,
-    lyricsProvidedBy: (String) -> String,
     lyrics: List<LyricsEntry>,
     agents: Map<String, AgentInfo> = emptyMap(),
     provider: String? = null,
@@ -377,6 +374,8 @@ fun LyricsView(
     isSelectionMode: Boolean = false,
     selectedIndices: Set<Int> = emptySet(),
     onToggleSelection: (Int) -> Unit = {},
+    noLyricsText: String = "No lyrics for this track",
+    autoScrollText: String = "Auto scroll",
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
     onLyricsClosed: () -> Unit = {},
@@ -782,7 +781,7 @@ fun LyricsView(
                                     }
                                     is LyricsListItem.Provider -> {
                                         Text(
-                                            text = lyricsProvidedBy(listItem.name),
+                                            text = "Lyrics provided by ${listItem.name}",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = colorScheme.onSurface.copy(alpha = 0.4f),
                                             modifier = Modifier

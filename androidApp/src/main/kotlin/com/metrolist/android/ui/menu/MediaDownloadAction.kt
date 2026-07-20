@@ -10,8 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -36,7 +34,6 @@ internal fun rememberMediaDownloadAction(
     loadSongs: suspend () -> List<SongItem> = { loadMediaItemSongs(item) },
 ): MediaDownloadAction {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
     val downloadManager: SongDownloadManager = koinInject()
@@ -58,7 +55,7 @@ internal fun rememberMediaDownloadAction(
         if (downloadedIds.isNotEmpty()) {
             scope.launch {
                 val removed = downloadedIds.count { audioCacheManager.removeDownload(it) }
-                Toast.makeText(context, resources.getQuantityString(R.plurals.removed_downloads, removed, removed), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Removed $removed downloads", Toast.LENGTH_SHORT).show()
                 refreshKey++
             }
         } else {
@@ -68,7 +65,7 @@ internal fun rememberMediaDownloadAction(
                 } else {
                     scope.launch {
                         val count = downloadManager.downloadAll(loadSongs())
-                        Toast.makeText(context, resources.getQuantityString(R.plurals.queued_downloads, count, count), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Queued $count downloads", Toast.LENGTH_SHORT).show()
                         refreshKey++
                     }
                 }

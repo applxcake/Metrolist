@@ -19,17 +19,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
-import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.model.SongItem
@@ -60,13 +57,12 @@ fun SongMenu(
     onGoToAlbum: (() -> Unit)? = null,
     onGoToArtist: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
-    removeLabel: String? = null,
+    removeLabel: String = "Remove",
     onEdit: ((String, String) -> Unit)? = null,
     onRefetch: (() -> Unit)? = null,
     onShowInfo: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
     val downloadAction = rememberMediaDownloadAction(song, onDownload)
@@ -95,8 +91,8 @@ fun SongMenu(
     duplicatePlaylist?.let { playlist ->
         AlertDialog(
             onDismissRequest = { duplicatePlaylist = null },
-            title = { Text(stringResource(R.string.duplicates)) },
-            text = { Text(stringResource(R.string.song_already_in_named_playlist, song.title, playlist.title)) },
+            title = { Text("Duplicates") },
+            text = { Text("${song.title} is already in ${playlist.title}.") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -105,19 +101,19 @@ fun SongMenu(
                             withContext(Dispatchers.IO) {
                                 addSongToPlaylist(database, playlist, song, allowDuplicate = true)
                             }
-                            Toast.makeText(context, resources.getString(R.string.added_to_named_playlist, playlist.title), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Added to ${playlist.title}", Toast.LENGTH_SHORT).show()
                             onDismiss()
                         }
                     },
-                ) { Text(stringResource(R.string.add_anyway)) }
+                ) { Text("Add anyway") }
             },
             dismissButton = {
                 androidx.compose.foundation.layout.Row {
-                    TextButton(onClick = { duplicatePlaylist = null }) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { duplicatePlaylist = null }) { Text("Cancel") }
                     TextButton(onClick = {
                         duplicatePlaylist = null
                         onDismiss()
-                    }) { Text(stringResource(R.string.skip)) }
+                    }) { Text("Skip") }
                 }
             },
         )
@@ -126,20 +122,20 @@ fun SongMenu(
     if (showEditDialog && onEdit != null) {
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { Text(stringResource(R.string.edit_song)) },
+            title = { Text("Edit song") },
             text = {
                 androidx.compose.foundation.layout.Column {
                     OutlinedTextField(
                         value = editedTitle,
                         onValueChange = { editedTitle = it },
-                        label = { Text(stringResource(R.string.song_title_short)) },
+                        label = { Text("Title") },
                         singleLine = true,
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = editedArtist,
                         onValueChange = { editedArtist = it },
-                        label = { Text(stringResource(R.string.song_artist_short)) },
+                        label = { Text("Artist") },
                         singleLine = true,
                     )
                 }
@@ -152,9 +148,9 @@ fun SongMenu(
                         showEditDialog = false
                         onDismiss()
                     },
-                ) { Text(stringResource(R.string.save)) }
+                ) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text("Cancel") } },
         )
     }
 
@@ -163,12 +159,6 @@ fun SongMenu(
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
-                onCreatePlaylist =
-                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
-                        { name -> createEditablePlaylist(database, name) }
-                    } else {
-                        null
-                    },
                 onChoosePlaylist = { playlist ->
                     scope.launch {
                         val result =
@@ -180,14 +170,14 @@ fun SongMenu(
                                 Toast
                                     .makeText(
                                         context,
-                                        resources.getString(R.string.could_not_add_to_playlist, playlist.title, error.message ?: resources.getString(R.string.error_unknown)),
+                                        "Couldn't add to ${playlist.title}: ${error.message ?: "Unknown error"}",
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 return@launch
                             }
                         when (result) {
                             AddSongToPlaylistResult.Added -> {
-                                Toast.makeText(context, resources.getString(R.string.added_to_named_playlist, playlist.title), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Added to ${playlist.title}", Toast.LENGTH_SHORT).show()
                                 onDismiss()
                             }
 
@@ -214,7 +204,7 @@ fun SongMenu(
                     onLike?.let { action ->
                         MediaMenuHeaderAction(
                             icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.like),
+                            contentDescription = if (isLiked) "Unlike" else "Like",
                             tint = if (isLiked) MaterialTheme.colorScheme.primary else null,
                             onClick = action,
                         )
@@ -222,7 +212,7 @@ fun SongMenu(
                     onPlay?.let { action ->
                         MediaMenuHeaderAction(
                             MetrolistIcons.Filled.PlayArrow,
-                            stringResource(R.string.play),
+                            "Play",
                             onClick = {
                                 action()
                                 onDismiss()
@@ -239,15 +229,15 @@ fun SongMenu(
                     onStartRadio?.takeUnless { isGuest }?.let {
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Sensors,
-                            stringResource(R.string.start_radio),
+                            "Start radio",
                             onClick = it,
                         )
                     },
-                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.add_to_playlist)) {
+                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, "Add to playlist") {
                         if (onAddToPlaylist != null) onAddToPlaylist() else showPlaylistChooser = true
                     },
                     onShare?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share)) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share") {
                             it()
                             onDismiss()
                         }
@@ -261,9 +251,9 @@ fun SongMenu(
             actions =
                 if (isGuest) {
                     listOf(
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.suggest_to_host)) {
+                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Suggest to host") {
                             listenTogetherManager?.suggestTrack(song)
-                            Toast.makeText(context, resources.getString(R.string.suggested_to_host), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Suggested to host", Toast.LENGTH_SHORT).show()
                             onDismiss()
                         },
                     )
@@ -272,8 +262,8 @@ fun SongMenu(
                         onPlayNext?.let {
                             PlayerMenuAction(
                                 MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                stringResource(R.string.play_next),
-                                stringResource(R.string.play_next_desc),
+                                "Play next",
+                                "Add to the top of your queue",
                             ) {
                                 it()
                                 onDismiss()
@@ -282,8 +272,8 @@ fun SongMenu(
                         onAddToQueue?.let {
                             PlayerMenuAction(
                                 MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                stringResource(R.string.add_to_queue),
-                                stringResource(R.string.add_to_queue_desc),
+                                "Add to queue",
+                                "Add to the bottom of the queue",
                             ) {
                                 it()
                                 onDismiss()
@@ -301,22 +291,22 @@ fun SongMenu(
                     speedDialToggle?.let { toggle ->
                         PlayerMenuAction(
                             MetrolistIcons.Filled.PushPin,
-                            stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),
+                            if (toggle.isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial",
                         ) {
                             toggle.toggle()
                             onDismiss()
                         }
                     },
                     onRemove?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel ?: stringResource(R.string.remove)) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel) {
                             it()
                             onDismiss()
                         }
                     },
                     PlayerMenuAction(
                         if (downloadAction.isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
-                        stringResource(if (downloadAction.isDownloaded) R.string.remove_download else R.string.action_download),
-                        stringResource(if (downloadAction.isDownloaded) R.string.delete_downloaded_audio else R.string.download_desc),
+                        if (downloadAction.isDownloaded) "Remove download" else "Download",
+                        if (downloadAction.isDownloaded) "Delete downloaded audio" else "Make available for offline playback",
                     ) {
                         downloadAction.invoke()
                         onDismiss()
@@ -330,7 +320,7 @@ fun SongMenu(
             actions =
                 listOfNotNull(
                     onGoToArtist?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Person, stringResource(R.string.view_artist), artistName) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Person, "View artist", artistName) {
                             it()
                             onDismiss()
                         }
@@ -338,7 +328,7 @@ fun SongMenu(
                     onGoToAlbum?.let {
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Album,
-                            stringResource(if (song.podcastId != null) R.string.view_podcast else R.string.view_album),
+                            if (song.podcastId != null) "View podcast" else "View album",
                             song.album?.name,
                         ) {
                             it()
@@ -346,19 +336,19 @@ fun SongMenu(
                         }
                     },
                     onShowInfo?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Info, stringResource(R.string.details)) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Info, "Details") {
                             it()
                             onDismiss()
                         }
                     },
                     onRefetch?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Refresh, stringResource(R.string.refetch), stringResource(R.string.refetch_desc)) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Refresh, "Refetch", "Fetch the latest metadata from YouTube Music") {
                             it()
                             onDismiss()
                         }
                     },
                     onEdit?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Edit, stringResource(R.string.edit), stringResource(R.string.edit_song_description)) {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Edit, "Edit", "Change the title and artist of the track") {
                             showEditDialog =
                                 true
                         }

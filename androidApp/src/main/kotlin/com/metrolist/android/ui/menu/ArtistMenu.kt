@@ -7,9 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
@@ -39,19 +37,19 @@ fun ArtistMenu(
             actions =
                 listOfNotNull(
                     onPlay?.let {
-                        PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, stringResource(R.string.play), onClick = {
+                        PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", onClick = {
                             it()
                             onDismiss()
                         })
                     },
                     onShuffle?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, stringResource(R.string.shuffle), onClick = {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", onClick = {
                             it()
                             onDismiss()
                         })
                     },
                     onShare?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share), onClick = {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share", onClick = {
                             it()
                             onDismiss()
                         })
@@ -65,13 +63,13 @@ fun ArtistMenu(
                 actions =
                     listOfNotNull(
                         onPlayNext?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.play_next), onClick = {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Play next", onClick = {
                                 it()
                                 onDismiss()
                             })
                         },
                         onAddToQueue?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.add_to_queue), onClick = {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Add to queue", onClick = {
                                 it()
                                 onDismiss()
                             })
@@ -88,7 +86,7 @@ fun ArtistMenu(
                         speedDialToggle?.let { toggle ->
                             PlayerMenuAction(
                                 MetrolistIcons.Filled.PushPin,
-                                stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),
+                                if (toggle.isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial",
                                 onClick = {
                                     toggle.toggle()
                                     onDismiss()
@@ -96,7 +94,7 @@ fun ArtistMenu(
                             )
                         },
                         onHideFromLibrary?.let {
-                            PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, stringResource(R.string.remove_from_library), onClick = {
+                            PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, "Remove from library", onClick = {
                                 it()
                                 onDismiss()
                             })

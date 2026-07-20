@@ -11,8 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.metrolist.android.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -38,7 +36,7 @@ fun PlayOverlayButton(
     ) {
         Icon(
             imageVector = MetrolistIcons.Default.PlayArrow,
-            contentDescription = stringResource(R.string.play),
+            contentDescription = "Play",
             tint = contentColor,
             modifier = Modifier.size(iconSize),
         )

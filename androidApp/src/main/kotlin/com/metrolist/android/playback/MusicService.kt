@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
@@ -11,6 +12,7 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -22,6 +24,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
@@ -278,7 +281,7 @@ class MusicService :
         nm.createNotificationChannel(
             android.app.NotificationChannel(
                 "playback",
-                getString(R.string.playback_notification_channel_name),
+                "Playback",
                 android.app.NotificationManager.IMPORTANCE_LOW,
             ),
         )
@@ -1610,7 +1613,7 @@ class MusicService :
         serviceScope.launch {
             val songs = withContext(Dispatchers.IO) { loadWidgetTargetSongs(targetType, targetId) }
             if (songs.isEmpty()) {
-                showPlaybackErrorToast(getString(R.string.playback_no_playable_songs))
+                showPlaybackErrorToast("No playable songs found.")
             } else {
                 playQueue(songs, queueTitle = targetTitle, finite = true)
             }
@@ -1875,7 +1878,7 @@ class MusicService :
                             context = PlaybackErrorContext(stage = "stream_resolve_direct", videoId = song.id, recovered = false),
                         )
                     }
-                    showPlaybackErrorToast(result.errorReason ?: getString(R.string.playback_unable_to_play_track))
+                    showPlaybackErrorToast(result.errorReason ?: "Unable to play this track.")
                 }
             }
         } else {
@@ -1908,8 +1911,7 @@ class MusicService :
         val startSongId = songs.getOrNull(startIndex)?.id
         val initialQueueSource =
             queueTitle?.takeIf { it.isNotBlank() }
-                ?: songs.getOrNull(startIndex)?.title?.takeIf { it.isNotBlank() }
-                    ?.let(::queueSourceStartedFrom)
+                ?: songs.getOrNull(startIndex)?.title?.takeIf { it.isNotBlank() }?.let { "Started from $it" }
         val playableSongs =
             BlockedContent.filterSongs(songs).map { song ->
                 if (song.queueSourceTitle == null && initialQueueSource != null) {
@@ -1940,7 +1942,7 @@ class MusicService :
                     stopPlayback()
                 }
                 Timber.tag(TAG).w("playQueue failed: no playable items")
-                showPlaybackErrorToast(getString(R.string.playback_queue_no_playable_tracks))
+                showPlaybackErrorToast("Unable to play this queue: no playable tracks were found.")
                 return@launch
             }
             if (sessionId != queueSessionId) return@launch
@@ -2011,12 +2013,7 @@ class MusicService :
             } else {
                 null
             }
-        val sourcedSong =
-            if (song.queueSourceTitle == null) {
-                song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
-            } else {
-                song
-            }
+        val sourcedSong = if (song.queueSourceTitle == null) song.copy(queueSourceTitle = "Added manually") else song
         player.addToQueue(
             item = buildQueuePlaceholderMediaItem(sourcedSong),
             song = sourcedSong,
@@ -2056,55 +2053,30 @@ class MusicService :
 
     fun skipToNext() {
         val exoPlayer = player.exoPlayerInstance ?: return
-        if (sessionSkipJob?.isActive == true) return
-        val sessionId = queueSessionId
-        val currentIndex = exoPlayer.currentMediaItemIndex
-        val targetIndex = exoPlayer.nextMediaItemIndex
-        sessionSkipJob =
-            serviceScope.launch {
-                if (
-                    (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) &&
-                    sessionId == queueSessionId &&
-                    currentIndex == exoPlayer.currentMediaItemIndex
-                ) {
-                    player.skipToNext()
-                }
+        serviceScope.launch {
+            val targetIndex = exoPlayer.nextMediaItemIndex
+            if (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) {
+                player.skipToNext()
             }
+        }
     }
 
     fun skipToPrevious() {
         val exoPlayer = player.exoPlayerInstance ?: return
-        if (sessionSkipJob?.isActive == true) return
-        val sessionId = queueSessionId
-        val currentIndex = exoPlayer.currentMediaItemIndex
-        val targetIndex = exoPlayer.previousMediaItemIndex
-        sessionSkipJob =
-            serviceScope.launch {
-                if (
-                    (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) &&
-                    sessionId == queueSessionId &&
-                    currentIndex == exoPlayer.currentMediaItemIndex
-                ) {
-                    player.skipToPrevious()
-                }
+        serviceScope.launch {
+            val targetIndex = exoPlayer.previousMediaItemIndex
+            if (targetIndex < 0 || ensureQueueItemResolved(targetIndex, showError = true)) {
+                player.skipToPrevious()
             }
+        }
     }
 
     fun skipToQueueItem(index: Int) {
-        val exoPlayer = player.exoPlayerInstance ?: return
-        if (sessionSkipJob?.isActive == true) return
-        val sessionId = queueSessionId
-        val currentIndex = exoPlayer.currentMediaItemIndex
-        sessionSkipJob =
-            serviceScope.launch {
-                if (
-                    ensureQueueItemResolved(index, showError = true) &&
-                    sessionId == queueSessionId &&
-                    currentIndex == exoPlayer.currentMediaItemIndex
-                ) {
-                    player.skipToQueueItem(index)
-                }
+        serviceScope.launch {
+            if (ensureQueueItemResolved(index, showError = true)) {
+                player.skipToQueueItem(index)
             }
+        }
     }
 
     fun playNext(index: Int) {
@@ -2818,7 +2790,7 @@ class MusicService :
             for (candidate in candidates) {
                 val song =
                     if (candidate.queueSourceTitle == null) {
-                        candidate.copy(queueSourceTitle = QUEUE_SOURCE_RECOMMENDED)
+                        candidate.copy(queueSourceTitle = "Recommended")
                     } else {
                         candidate
                     }
@@ -3026,7 +2998,7 @@ class MusicService :
                             ),
                     )
                 }
-                showPlaybackErrorToast(result.errorReason ?: getString(R.string.playback_unable_to_play_queued_track))
+                showPlaybackErrorToast(result.errorReason ?: "Unable to play this queued track.")
             }
             return false
         }
@@ -3064,8 +3036,7 @@ class MusicService :
             val startTime = SystemClock.elapsedRealtime()
             try {
                 if (videoId.startsWith("local_")) {
-                    val uri = hints.endpointParams
-                        ?: return@withContext PlaybackFetchResult(errorReason = getString(R.string.playback_no_local_uri))
+                    val uri = hints.endpointParams ?: return@withContext PlaybackFetchResult(errorReason = "No local URI found.")
                     return@withContext PlaybackFetchResult(
                         resource = PlaybackResource(
                             videoId = videoId,
@@ -3104,7 +3075,7 @@ class MusicService :
                     ) {
                         PlaybackFetchResult(resource = resource)
                     } else {
-                        PlaybackFetchResult(errorReason = getString(R.string.playback_no_stream_url))
+                        PlaybackFetchResult(errorReason = "No stream URL returned for this track.")
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -3133,7 +3104,7 @@ class MusicService :
         Toast
             .makeText(
                 applicationContext,
-                getString(R.string.playback_error_message, reason),
+                "Playback error: $reason",
                 Toast.LENGTH_LONG,
             ).show()
     }
@@ -3142,29 +3113,29 @@ class MusicService :
         when (error) {
             is StreamResolveException -> {
                 when (error.reason) {
-                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> getString(R.string.playback_explicit_not_supported)
-                    StreamResolveException.Reason.NO_PLAYABLE_STREAM -> getString(R.string.playback_no_playable_stream)
-                    StreamResolveException.Reason.UNAVAILABLE -> getString(R.string.playback_track_unavailable)
-                    StreamResolveException.Reason.AGE_RESTRICTED -> getString(R.string.playback_track_age_restricted)
-                    StreamResolveException.Reason.NETWORK -> getString(R.string.playback_youtube_unreachable)
-                    StreamResolveException.Reason.UNKNOWN -> getString(R.string.playback_unknown_stream_error)
+                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> "Explicit content is not supported yet."
+                    StreamResolveException.Reason.NO_PLAYABLE_STREAM -> "No playable audio stream was found."
+                    StreamResolveException.Reason.UNAVAILABLE -> "This track is unavailable."
+                    StreamResolveException.Reason.AGE_RESTRICTED -> "This track is age-restricted."
+                    StreamResolveException.Reason.NETWORK -> "Could not reach YouTube to fetch stream data."
+                    StreamResolveException.Reason.UNKNOWN -> "Unknown stream resolution error."
                 }
             }
 
             is UnknownHostException -> {
-                getString(R.string.error_no_internet)
+                "No internet connection."
             }
 
             is SocketTimeoutException -> {
-                getString(R.string.playback_audio_timeout)
+                "Connection timed out while loading audio."
             }
 
             is IOException -> {
-                getString(R.string.playback_audio_network_error)
+                "Network I/O error while loading audio."
             }
 
             else -> {
-                error.message?.takeIf { it.isNotBlank() } ?: getString(R.string.playback_unknown_error)
+                error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
             }
         }
 

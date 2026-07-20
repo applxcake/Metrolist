@@ -1,6 +1,5 @@
 package com.metrolist.android.ui.components
 
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -60,7 +59,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import com.metrolist.android.ui.component.BottomSheetState
@@ -83,11 +81,11 @@ import coil3.request.ImageRequest
 import coil3.toBitmap
 import coil3.request.SuccessResult
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.R
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -116,8 +114,6 @@ fun AnchoredMiniPlayer(
     val isLiked = SongLikeState.isLiked(song.id)
     val buttonBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
     val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-    val context = LocalContext.current
-    var subscribedChannelId by remember { mutableStateOf<String?>(null) }
 
     val layoutDirection = LocalLayoutDirection.current
     val coroutineScope = rememberCoroutineScope()
@@ -229,6 +225,7 @@ fun AnchoredMiniPlayer(
         // Determine whether to render blurred artwork as the miniplayer background.
         val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong?.thumbnail != null
         val useGradientMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && currentSong?.thumbnail != null
+        val context = LocalContext.current
         var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
         val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
 
@@ -391,25 +388,18 @@ fun AnchoredMiniPlayer(
                         .border(1.dp, buttonBorderColor, CircleShape)
 
                     if (channelId != null) {
-                        val isSubscribed = channelId == subscribedChannelId
                         Box(
                             modifier = btnModifier
-                                .clickable(enabled = !isSubscribed) {
+                                .clickable {
                                     coroutineScope.launch {
-                                        val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
-                                        if (subscribed) subscribedChannelId = channelId
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(if (subscribed) R.string.subscribed else R.string.subscribe_failed),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
+                                        GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
                                     }
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Default.Add,
-                                contentDescription = stringResource(R.string.subscribe),
+                                imageVector = MetrolistIcons.Default.Add,
+                                contentDescription = "Subscribe",
                                 modifier = Modifier.size(20.dp),
                                 tint = iconTint,
                             )
@@ -425,7 +415,7 @@ fun AnchoredMiniPlayer(
                     ) {
                         Icon(
                             imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
+                            contentDescription = if (isLiked) "Remove from favorites" else "Add to favorites",
                             modifier = Modifier.size(20.dp),
                             tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
                         )
@@ -506,7 +496,7 @@ private fun PlayButtonWithProgress(
                 )
                 Icon(
                     imageVector = MetrolistIcons.Outlined.PlayArrow,
-                    contentDescription = stringResource(R.string.play),
+                    contentDescription = "Play",
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )

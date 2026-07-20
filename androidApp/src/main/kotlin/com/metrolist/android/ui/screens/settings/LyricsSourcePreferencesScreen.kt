@@ -154,7 +154,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowDown,
-                                        contentDescription = stringResource(R.string.move_up),
+                                        contentDescription = "Move up",
                                         modifier = Modifier.graphicsLayer { rotationZ = 180f },
                                     )
                                 }
@@ -167,7 +167,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowDown,
-                                        contentDescription = stringResource(R.string.move_down),
+                                        contentDescription = "Move down",
                                     )
                                 }
                             }

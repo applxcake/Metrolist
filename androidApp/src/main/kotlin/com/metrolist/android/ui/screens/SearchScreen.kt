@@ -65,7 +65,9 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -102,7 +104,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -130,6 +131,7 @@ import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
@@ -181,7 +183,6 @@ fun SearchScreen(
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val resources = LocalResources.current
 
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
@@ -224,7 +225,7 @@ fun SearchScreen(
                         id = parsed.id,
                         title = info?.title ?: parsed.id,
                         thumbnail = info?.thumbnail,
-                        artists = listOf(ArtistTiny(id = null, name = info?.artist ?: resources.getString(R.string.youtube_music))),
+                        artists = listOf(ArtistTiny(id = null, name = info?.artist ?: "YouTube Music")),
                         album = null,
                         duration = info?.durationSeconds,
                     )
@@ -274,7 +275,7 @@ fun SearchScreen(
         val intent =
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_PROMPT, resources.getString(R.string.voice_search_prompt))
+                putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.voice_search_prompt))
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
         if (intent.resolveActivity(context.packageManager) != null) {
@@ -580,7 +581,7 @@ fun SearchScreen(
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                 }
-                val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
+                val chooser = Intent.createChooser(shareIntent, "Share Song")
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
             },
@@ -611,7 +612,7 @@ fun SearchScreen(
             },
             onShare = {
                 showAlbumMenu = null
-                context.copyTextToClipboard(resources.getString(R.string.album_link), "https://music.youtube.com/browse/${album.id}")
+                context.copyTextToClipboard("Album Link", "https://music.youtube.com/browse/${album.id}")
             },
         )
     }
@@ -630,7 +631,7 @@ fun SearchScreen(
             },
             onShare = {
                 showArtistMenu = null
-                context.copyTextToClipboard(resources.getString(R.string.artist_link), "https://music.youtube.com/channel/${artist.id}")
+                context.copyTextToClipboard("Artist Link", "https://music.youtube.com/channel/${artist.id}")
             },
         )
     }
@@ -655,7 +656,7 @@ fun SearchScreen(
             },
             onShare = {
                 showPlaylistMenu = null
-                context.copyTextToClipboard(resources.getString(R.string.playlist_link), "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}")
+                context.copyTextToClipboard("Playlist Link", "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}")
             },
         )
     }
@@ -724,7 +725,7 @@ private fun SearchBar(
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                 placeholder = {
                     Text(
-                        text = stringResource(R.string.search_songs_artists_podcasts),
+                        text = "Search songs, artists, podcasts",
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
                     )
@@ -737,7 +738,7 @@ private fun SearchBar(
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
+                                contentDescription = "Back",
                                 modifier = Modifier.size(24.dp),
                             )
                         }
@@ -761,7 +762,7 @@ private fun SearchBar(
                             ) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.Clear,
-                                    contentDescription = stringResource(R.string.listen_together_clear),
+                                    contentDescription = "Clear",
                                 )
                             }
                         } else {
@@ -821,8 +822,8 @@ private fun SearchEmptyState(
 
     historyItemToRemove?.let { item ->
         ConfirmDeleteDialog(
-            title = stringResource(R.string.remove_recent_search_question),
-            text = stringResource(R.string.remove_recent_search_description, item),
+            title = "Remove recent search?",
+            text = "Remove \"$item\" from recent searches?",
             onConfirm = {
                 onRemoveHistoryItem(item)
                 historyItemToRemove = null
@@ -833,8 +834,8 @@ private fun SearchEmptyState(
 
     recentItemToRemove?.let { item ->
         ConfirmDeleteDialog(
-            title = stringResource(R.string.remove_from_recent_question),
-            text = stringResource(R.string.remove_recent_search_item_description, item.title),
+            title = "Remove from recent?",
+            text = "Remove \"${item.title}\" from recent from searches?",
             onConfirm = {
                 onRemoveRecentItem(item)
                 recentItemToRemove = null
@@ -845,8 +846,8 @@ private fun SearchEmptyState(
 
     if (confirmClearHistory) {
         ConfirmDeleteDialog(
-            title = stringResource(R.string.clear_recent_searches_question),
-            text = stringResource(R.string.delete_all_recent_searches_question),
+            title = "Clear recent searches?",
+            text = "Delete all recent searches?",
             onConfirm = {
                 onClearHistory()
                 confirmClearHistory = false
@@ -857,8 +858,8 @@ private fun SearchEmptyState(
 
     if (confirmClearRecent) {
         ConfirmDeleteDialog(
-            title = stringResource(R.string.clear_recent_from_searches_question),
-            text = stringResource(R.string.delete_all_recent_from_searches_question),
+            title = "Clear recent from searches?",
+            text = "Delete all songs from recent from searches?",
             onConfirm = {
                 onClearRecentItems()
                 confirmClearRecent = false
@@ -875,7 +876,7 @@ private fun SearchEmptyState(
         if (recentSearchItems.isNotEmpty()) {
             item {
                 RecentSectionTitle(
-                    title = stringResource(R.string.recent_from_searches),
+                    title = "Recent from searches",
                     onClearClick = { confirmClearRecent = true },
                 )
                 Spacer(Modifier.height(12.dp))
@@ -898,7 +899,7 @@ private fun SearchEmptyState(
         if (searchHistory.isNotEmpty()) {
             item {
                 RecentSectionTitle(
-                    title = stringResource(R.string.recent_searches),
+                    title = "Recent searches",
                     onClearClick = { confirmClearHistory = true },
                 )
                 Spacer(Modifier.height(12.dp))
@@ -939,7 +940,7 @@ private fun SearchEmptyState(
                             ) {
                                 Icon(
                                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.use_search_text),
+                                    contentDescription = "Use search text",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp).rotate(45f),
                                 )
@@ -955,7 +956,7 @@ private fun SearchEmptyState(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.start_typing_to_search_music),
+                        text = "Start typing to search your music",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -985,7 +986,7 @@ private fun RecentSectionTitle(
         IconButton(onClick = onClearClick) {
             Icon(
                 imageVector = MetrolistIcons.Default.Close,
-                contentDescription = stringResource(R.string.clear_section, title),
+                contentDescription = "Clear $title",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1005,12 +1006,12 @@ private fun ConfirmDeleteDialog(
         text = { Text(text) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.delete))
+                Text("Delete")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
+                Text("Cancel")
             }
         },
     )
@@ -1078,7 +1079,7 @@ private fun SearchSuggestionsList(
         if (querySuggestions.isNotEmpty()) {
             item {
                 Text(
-                    text = stringResource(R.string.suggestions),
+                    text = "Suggestions",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary,
@@ -1099,7 +1100,7 @@ private fun SearchSuggestionsList(
         if (recommendedItems.isNotEmpty()) {
             item {
                 Text(
-                    text = stringResource(R.string.recommended),
+                    text = "Recommended",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary,
@@ -1190,7 +1191,7 @@ private fun SearchSuggestionRow(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.use_suggestion),
+                    contentDescription = "Use suggestion",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp).rotate(45f),
                 )
@@ -1302,7 +1303,7 @@ private fun SearchFilterChips(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        stringResource(R.string.filter_all),
+                        "All",
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1674,7 +1675,7 @@ private fun SearchResultItem(
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.more_options),
+                    contentDescription = "More options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1704,29 +1705,15 @@ private fun SectionHeader(
     }
 }
 
-@Composable
 private fun searchSectionTitle(title: String, index: Int): String =
     when {
-        index == 0 -> stringResource(R.string.top_results)
-        title.equals("Songs", ignoreCase = true) -> stringResource(R.string.tracks)
+        index == 0 -> "Top results"
+        title.equals("Songs", ignoreCase = true) -> "Tracks"
         else -> title
     }
 
-@Composable
 private fun searchFilterLabel(filter: SearchFilter): String =
-    stringResource(
-        when (filter) {
-            SearchFilter.SONG -> R.string.tracks
-            SearchFilter.VIDEO -> R.string.filter_videos
-            SearchFilter.ALBUM -> R.string.filter_albums
-            SearchFilter.ARTIST -> R.string.filter_artists
-            SearchFilter.FEATURED_PLAYLIST -> R.string.filter_featured_playlists
-            SearchFilter.COMMUNITY_PLAYLIST -> R.string.filter_community_playlists
-            SearchFilter.PODCAST -> R.string.podcasts
-            SearchFilter.EPISODE -> R.string.episodes
-            SearchFilter.PROFILE -> R.string.profiles
-        },
-    )
+    if (filter == SearchFilter.SONG) "Tracks" else filter.label
 
 private fun searchItemSubtitle(item: YTItem): String =
     when (item) {
@@ -1749,15 +1736,14 @@ private fun searchItemSubtitle(item: YTItem): String =
         else -> ""
     }
 
-@Composable
 private fun quickSearchItemSubtitle(item: YTItem): String {
     val type = when (item) {
-        is SongItem -> stringResource(R.string.track)
-        is AlbumItem -> stringResource(R.string.album)
-        is ArtistItem -> stringResource(R.string.artist)
-        is PlaylistItem -> stringResource(R.string.playlist)
-        is PodcastItem -> stringResource(R.string.podcast)
-        is EpisodeItem -> stringResource(R.string.episode)
+        is SongItem -> "Track"
+        is AlbumItem -> "Album"
+        is ArtistItem -> "Artist"
+        is PlaylistItem -> "Playlist"
+        is PodcastItem -> "Podcast"
+        is EpisodeItem -> "Episode"
         else -> null
     }
     return listOfNotNull(type, searchItemSubtitle(item).takeIf { it.isNotBlank() }).joinToString(" · ")
@@ -1799,7 +1785,7 @@ private fun NoResultsFound(
                 }
             }
             Text(
-                text = stringResource(R.string.no_results),
+                text = "No results",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -1831,12 +1817,12 @@ private fun SongContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction(stringResource(R.string.play_next), MetrolistIcons.Filled.SkipNext, onPlayNext)
-            MenuAction(stringResource(R.string.add_to_queue), MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
-            MenuAction(stringResource(R.string.add_to_playlist), MetrolistIcons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
+            MenuAction("Play next", MetrolistIcons.Filled.SkipNext, onPlayNext)
+            MenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Add to playlist", MetrolistIcons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
             speedDialToggle?.let { toggle ->
                 MenuAction(
-                    stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
                     MetrolistIcons.Filled.PushPin,
                 ) { toggle.toggle(); onDismiss() }
             }
@@ -1867,12 +1853,12 @@ private fun AlbumContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction(stringResource(R.string.play_album), MetrolistIcons.Filled.PlayArrow, onPlayAlbum)
-            MenuAction(stringResource(R.string.add_to_queue), MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
-            MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
+            MenuAction("Play album", MetrolistIcons.Filled.PlayArrow, onPlayAlbum)
+            MenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
             speedDialToggle?.let { toggle ->
                 MenuAction(
-                    stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
                     MetrolistIcons.Filled.PushPin,
                 ) { toggle.toggle(); onDismiss() }
             }
@@ -1902,11 +1888,11 @@ private fun ArtistContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction(stringResource(R.string.shuffle_artist), MetrolistIcons.Filled.Shuffle, onShuffleArtist)
-            MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
+            MenuAction("Shuffle artist", MetrolistIcons.Filled.Shuffle, onShuffleArtist)
+            MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
             speedDialToggle?.let { toggle ->
                 MenuAction(
-                    stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
                     MetrolistIcons.Filled.PushPin,
                 ) { toggle.toggle(); onDismiss() }
             }
@@ -1937,12 +1923,12 @@ private fun PlaylistContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction(stringResource(R.string.play_playlist), MetrolistIcons.Filled.PlayArrow, onPlayPlaylist)
-            MenuAction(stringResource(R.string.shuffle_playlist), MetrolistIcons.Filled.Shuffle, onShufflePlaylist)
-            MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
+            MenuAction("Play playlist", MetrolistIcons.Filled.PlayArrow, onPlayPlaylist)
+            MenuAction("Shuffle playlist", MetrolistIcons.Filled.Shuffle, onShufflePlaylist)
+            MenuAction("Share", MetrolistIcons.Outlined.Share, onShare)
             speedDialToggle?.let { toggle ->
                 MenuAction(
-                    stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
+                    if (toggle.isPinned) "Remove from Speed Dial" else "Pin to Speed Dial",
                     MetrolistIcons.Filled.PushPin,
                 ) { toggle.toggle(); onDismiss() }
             }

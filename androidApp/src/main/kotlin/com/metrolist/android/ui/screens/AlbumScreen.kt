@@ -7,6 +7,7 @@ package com.metrolist.android.ui.screens
 
 import android.widget.Toast
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -58,16 +59,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.AlbumSeed
@@ -107,7 +104,6 @@ fun AlbumScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
-    val resources = LocalResources.current
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
@@ -139,12 +135,7 @@ fun AlbumScreen(
         requireDownloadNotifications {
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(targetSongs)
-                val total = targetSongs.distinctBy { it.id }.size
-                Toast.makeText(
-                    context,
-                    resources.getQuantityString(R.plurals.queued_songs, total, completed, total),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                Toast.makeText(context, "Queued $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -186,7 +177,7 @@ fun AlbumScreen(
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button_desc))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
@@ -199,7 +190,7 @@ fun AlbumScreen(
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
-                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
+                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -227,9 +218,9 @@ fun AlbumScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(text = error ?: stringResource(R.string.album_load_error))
+                        Text(text = error ?: "Error loading album")
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { viewModel.refresh() }) { Text(stringResource(R.string.retry)) }
+                        TextButton(onClick = { viewModel.refresh() }) { Text("Retry") }
                     }
                 }
 
@@ -241,7 +232,7 @@ fun AlbumScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(stringResource(R.string.album_no_songs))
+                        Text("No songs in this album")
                     }
                 }
 
@@ -327,7 +318,7 @@ fun AlbumScreen(
                             item {
                                 Column(modifier = Modifier.padding(top = 24.dp)) {
                                     Text(
-                                        text = stringResource(R.string.other_versions),
+                                        text = "Other versions",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
@@ -421,8 +412,6 @@ private fun AlbumHeaderInfo(
 ) {
     var isDescriptionExpanded by remember { mutableStateOf(false) }
 
-    val trackCount = pluralStringResource(R.plurals.n_track, songs.size, songs.size)
-
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(
             text = albumInfo.title,
@@ -443,11 +432,10 @@ private fun AlbumHeaderInfo(
             modifier = Modifier.clickable { albumInfo.artists.firstOrNull()?.id?.let { onArtistClick(it) } }
         )
 
-        val defaultGenre = stringResource(R.string.album_default_genre)
         val metadata = buildString {
-            append(defaultGenre) // The album model does not expose genre yet.
+            append("Pop") // Hardcoded for now as I don't see genre in Models.kt
             albumInfo.year?.let { append(" • $it") }
-            append(" • $trackCount")
+            append(" • ${songs.size} tracks")
             val totalDuration = songs.sumOf { it.duration ?: 0L }
             if (totalDuration > 0) {
                 val mins = totalDuration / 60
@@ -490,7 +478,7 @@ private fun AlbumHeaderInfo(
             ) {
                 Icon(
                     if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                    contentDescription = stringResource(R.string.album_favorite),
+                    contentDescription = "Favorite",
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -513,7 +501,7 @@ private fun AlbumHeaderInfo(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.play),
+                    text = "Play",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -536,7 +524,7 @@ private fun AlbumHeaderInfo(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.shuffle),
+                    text = "Shuffle",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -614,7 +602,7 @@ private fun TrackListItem(
                     if (isLiked) {
                         Icon(
                             SongStatusIcons.Liked,
-                            contentDescription = stringResource(R.string.song_liked),
+                            contentDescription = "You liked this song",
                             modifier = Modifier.size(11.dp, 10.dp),
                             tint = Color.Unspecified,
                         )
@@ -623,7 +611,7 @@ private fun TrackListItem(
                     if (song.libraryRemoveToken != null) {
                         Icon(
                             SongStatusIcons.Saved,
-                            contentDescription = stringResource(R.string.song_saved_to_library_description),
+                            contentDescription = "Saved to your library",
                             modifier = Modifier.size(10.dp),
                             tint = Color.Unspecified,
                         )
@@ -632,7 +620,7 @@ private fun TrackListItem(
                     if (song.isExplicit) {
                         Icon(
                             SongStatusIcons.Explicit,
-                            contentDescription = stringResource(R.string.song_explicit_description),
+                            contentDescription = "Explicit",
                             modifier = Modifier.size(10.dp),
                             tint = Color.Unspecified,
                         )
@@ -666,7 +654,7 @@ private fun TrackListItem(
                 }
             }
             IconButton(onClick = onShowMenu) {
-                Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
+                Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More actions")
             }
             }
         }
@@ -700,7 +688,7 @@ private fun OtherVersionItem(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = stringResource(R.string.album_type_with_year, album.year ?: ""),
+            text = "Album • ${album.year ?: ""}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

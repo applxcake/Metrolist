@@ -2,7 +2,6 @@ package com.metrolist.android.ui.screens.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -11,11 +10,11 @@ import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.Settings
 
-private enum class MiniPlayerBg(@StringRes val labelRes: Int) {
-    DEFAULT(R.string.default_value),
-    BLURRED_ARTWORK(R.string.blurred_artwork),
-    GRADIENT(R.string.gradient),
-    SOLID_BLACK(R.string.solid_black),
+private enum class MiniPlayerBg(val displayName: String) {
+    DEFAULT("Default"),
+    BLURRED_ARTWORK("Blurred artwork"),
+    GRADIENT("Gradient"),
+    SOLID_BLACK("Solid black")
 }
 
 @Composable
@@ -46,7 +45,7 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                     title = stringResource(R.string.player_thumbnail_style),
                     options = PlayerThumbnailStyle.entries,
                     selectedOption = Settings.shared.playerThumbnailStyle,
-                    optionToString = { stringResource(it.labelRes()) },
+                    optionToString = { it.toDisplayName() },
                     onOptionSelected = { style ->
                         Settings.shared.playerThumbnailStyle = style
                         if (
@@ -69,7 +68,7 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                         } else {
                             Settings.shared.playerBackgroundStyle
                         },
-                    optionToString = { stringResource(it.labelRes()) },
+                    optionToString = { it.toDisplayName() },
                     onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
                 ),
                 ListChooserSettingsItem(
@@ -80,7 +79,7 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                     } catch (e: Exception) {
                         MiniPlayerBg.DEFAULT
                     },
-                    optionToString = { stringResource(it.labelRes) },
+                    optionToString = { it.displayName },
                     onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
                 ),
                 ListChooserSettingsItem(
@@ -95,14 +94,14 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                                         SliderStyle.WAVY, SliderStyle.SLIM -> SliderStyle.DEFAULT
                                         else -> Settings.shared.sliderStyle
                                     },
-                                    optionToString = { stringResource(it.labelRes()) },
+                                    optionToString = { it.toDisplayName() },
                                     onOptionSelected = { Settings.shared.sliderStyle = it },
                                 ),
                                 ListChooserSettingsItem(
                                                                     title = stringResource(R.string.player_type),
                                                                     options = PlayerType.entries,
                                                                     selectedOption = Settings.shared.playerType,
-                                                                    optionToString = { stringResource(it.labelRes()) },
+                                                                    optionToString = { it.toDisplayName() },
                                                                     onOptionSelected = { Settings.shared.playerType = it },
                                                                 ),
                                 SwitchSettingsItem(
@@ -133,36 +132,32 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
     }
 }
 
-@StringRes
-private fun PlayerBackgroundStyle.labelRes(): Int =
+private fun PlayerBackgroundStyle.toDisplayName(): String =
     when (this) {
-        PlayerBackgroundStyle.BLURRED_ARTWORK -> R.string.blurred_artwork
-        PlayerBackgroundStyle.SOLID -> R.string.solid_color
-        PlayerBackgroundStyle.GRADIENT -> R.string.gradient
-        PlayerBackgroundStyle.ANIMATED_GRADIENT -> R.string.animated_gradient
+        PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+        PlayerBackgroundStyle.SOLID -> "Solid color"
+        PlayerBackgroundStyle.GRADIENT -> "Gradient"
+        PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
     }
 
-@StringRes
-private fun PlayerThumbnailStyle.labelRes(): Int =
+private fun PlayerThumbnailStyle.toDisplayName(): String =
     when (this) {
-        PlayerThumbnailStyle.COMPACT -> R.string.compact_rounded
-        PlayerThumbnailStyle.FULLSCREEN -> R.string.full_screen
+        PlayerThumbnailStyle.COMPACT -> "Compact rounded"
+        PlayerThumbnailStyle.FULLSCREEN -> "Full screen"
     }
 
-@StringRes
-private fun SliderStyle.labelRes(): Int =
+private fun SliderStyle.toDisplayName(): String =
     when (this) {
-        SliderStyle.DEFAULT -> R.string.slider
-        SliderStyle.WAVY -> R.string.slider
-        SliderStyle.SLIM -> R.string.slider
-        SliderStyle.SQUIGGLY -> R.string.squiggly
-        SliderStyle.LINEAR -> R.string.linear
-        SliderStyle.LINEAR_WAVY -> R.string.linear_wavy
+        SliderStyle.DEFAULT -> "Slider"
+        SliderStyle.WAVY -> "Slider"
+        SliderStyle.SLIM -> "Slider"
+        SliderStyle.SQUIGGLY -> "Squiggly"
+        SliderStyle.LINEAR -> "Linear"
+        SliderStyle.LINEAR_WAVY -> "Linear wavy"
     }
 
-@StringRes
-private fun PlayerType.labelRes(): Int =
+private fun PlayerType.toDisplayName(): String =
     when (this) {
-        PlayerType.MODERN -> R.string.player_type_modern
-        PlayerType.VINTAGE -> R.string.player_type_vintage
+        PlayerType.MODERN -> "Modern"
+        PlayerType.VINTAGE -> "Vintage"
     }

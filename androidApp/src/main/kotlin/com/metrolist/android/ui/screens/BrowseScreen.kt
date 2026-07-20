@@ -38,13 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
@@ -70,7 +67,7 @@ fun BrowseScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
 ) {
-    var pageTitle by remember(browseId, params, title) { mutableStateOf(title) }
+    var pageTitle by remember(browseId, params, title) { mutableStateOf(title ?: "Browse") }
     var sections by remember(browseId, params) { mutableStateOf<List<HomeSection>>(emptyList()) }
     var continuation by remember(browseId, params) { mutableStateOf<String?>(null) }
     var isLoading by remember(browseId, params) { mutableStateOf(true) }
@@ -113,7 +110,7 @@ fun BrowseScreen(
             LargeTopAppBar(
                 title = {
                     Text(
-                        text = pageTitle ?: stringResource(R.string.browse),
+                        text = pageTitle,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -127,7 +124,7 @@ fun BrowseScreen(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button_desc))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -167,7 +164,7 @@ fun BrowseScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = stringResource(R.string.nothing_to_show),
+                            text = "Nothing to show",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -230,7 +227,6 @@ fun BrowseScreen(
     }
 
     val context = LocalContext.current
-    val resources = LocalResources.current
     selectedMenuSong?.let { song ->
         SongMenu(
             song = song,
@@ -249,7 +245,7 @@ fun BrowseScreen(
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                 }
-                val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
+                val chooser = Intent.createChooser(shareIntent, "Share Song")
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
                 selectedMenuSong = null

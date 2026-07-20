@@ -37,13 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalIsTv
-import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.startActivitySafely
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,7 +60,6 @@ fun LoginScreen(
     BlockScreenshots()
 
     val context = LocalContext.current
-    val resources = LocalResources.current
     val authManager = AuthManager()
     val coroutineScope = rememberCoroutineScope()
     var hasCompletedLogin by remember { mutableStateOf(false) }
@@ -79,10 +75,10 @@ fun LoginScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.sign_in_to_youtube_music)) },
+                title = { Text("Sign in to YouTube Music") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors =
@@ -157,7 +153,7 @@ fun LoginScreen(
                                             val authUser = authUserDeferred.await() ?: "0"
 
                                             if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
-                                                errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                                                errorMessage = "Failed to extract authentication data. Please try again."
                                                 hasCompletedLogin = false
                                                 return@launch
                                             }
@@ -167,7 +163,7 @@ fun LoginScreen(
                                                     cookie = cookie,
                                                     visitorData = visitorData,
                                                     dataSyncId = dataSyncId,
-                                                    accountInfo = AccountInfo("", null, null, null),
+                                                    accountInfo = AccountInfo("Loading...", null, null, null),
                                                     authUser = authUser,
                                                 )
 
@@ -186,7 +182,7 @@ fun LoginScreen(
                                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                                                     }?.let(context::startActivitySafely)
                                             } catch (e: Exception) {
-                                                errorMessage = resources.getString(R.string.login_failed_with_error, e.message)
+                                                errorMessage = "Login failed: ${e.message}"
                                                 hasCompletedLogin = false
                                             }
                                         }
@@ -200,7 +196,7 @@ fun LoginScreen(
                                 ) {
                                     super.onReceivedError(view, request, error)
                                     android.util.Log.e("LoginScreen", "WebView error: ${error.description} (${error.errorCode}) for ${request?.url}")
-                                    errorMessage = resources.getString(R.string.page_load_failed_with_error, error.description)
+                                    errorMessage = "Failed to load page: ${error.description}"
                                     isLoading = false
                                 }
                             }
@@ -225,22 +221,22 @@ fun LoginScreen(
             if (!tvWarningAccepted) {
                 AlertDialog(
                     onDismissRequest = onNavigateBack,
-                    title = { Text(stringResource(R.string.sign_in_on_tv)) },
-                    text = { Text(stringResource(R.string.tv_sign_in_warning)) },
+                    title = { Text("Sign in on TV") },
+                    text = { Text("Google sign-in pages may be difficult to use with a remote. Connect a keyboard or mouse if D-pad navigation does not reach a field.") },
                     dismissButton = {
                         Row {
                             TextButton(
                                 onClick = onNavigateToTokenLogin,
                                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                            ) { Text(stringResource(R.string.token_login)) }
+                            ) { Text("Token login") }
                             TextButton(
                                 onClick = onNavigateBack,
                                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                            ) { Text(stringResource(R.string.cancel)) }
+                            ) { Text("Cancel") }
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { tvWarningAccepted = true }, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text(stringResource(R.string.continue_action)) }
+                        Button(onClick = { tvWarningAccepted = true }, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text("Continue") }
                     },
                 )
             }
@@ -272,7 +268,7 @@ fun LoginScreen(
                         },
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
-                        Text(stringResource(R.string.retry))
+                        Text("Retry")
                     }
                 }
             }

@@ -21,8 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.metrolist.android.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.tv.tvFocusHighlight
@@ -67,7 +65,7 @@ fun VolumeSlider(
     ) {
         Icon(
             imageVector = currentIcon,
-            contentDescription = stringResource(R.string.volume),
+            contentDescription = "Volume",
             modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )

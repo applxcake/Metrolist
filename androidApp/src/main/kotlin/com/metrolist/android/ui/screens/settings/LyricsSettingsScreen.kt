@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -246,17 +245,48 @@ fun LyricsSettingsScreen(
 
 @Composable
 private fun LyricsSettingsPreview() {
-    val resources = LocalResources.current
     var positionMs by remember { mutableLongStateOf(41_000L) }
     val durationMs = 55_000L
-    val firstLine = stringResource(R.string.lyrics_preview_line_one)
-    val secondLine = stringResource(R.string.lyrics_preview_line_two)
-    val thirdLine = stringResource(R.string.lyrics_preview_line_three)
-    val lyrics = remember(firstLine, secondLine, thirdLine) {
+    val lyrics = remember {
         listOf(
-            previewLyricsEntry(firstLine, 41_000L, 43_200L),
-            previewLyricsEntry(secondLine, 44_000L, 46_250L),
-            previewLyricsEntry(thirdLine, 47_000L, 50_350L),
+            LyricsEntry(
+                time = 41_000L,
+                text = "Never gonna give you up",
+                words = listOf(
+                    WordTimestamp("Never", 41.0, 41.5),
+                    WordTimestamp("gonna", 41.5, 42.0),
+                    WordTimestamp("give", 42.0, 42.35),
+                    WordTimestamp("you", 42.35, 42.65),
+                    WordTimestamp("up", 42.65, 43.2, hasTrailingSpace = false),
+                ),
+                endTime = 43_200L,
+            ),
+            LyricsEntry(
+                time = 44_000L,
+                text = "Never gonna let you down",
+                words = listOf(
+                    WordTimestamp("Never", 44.0, 44.5),
+                    WordTimestamp("gonna", 44.5, 45.0),
+                    WordTimestamp("let", 45.0, 45.3),
+                    WordTimestamp("you", 45.3, 45.65),
+                    WordTimestamp("down", 45.65, 46.25, hasTrailingSpace = false),
+                ),
+                endTime = 46_250L,
+            ),
+            LyricsEntry(
+                time = 47_000L,
+                text = "Never gonna run around and desert you",
+                words = listOf(
+                    WordTimestamp("Never", 47.0, 47.45),
+                    WordTimestamp("gonna", 47.45, 47.9),
+                    WordTimestamp("run", 47.9, 48.25),
+                    WordTimestamp("around", 48.25, 48.85),
+                    WordTimestamp("and", 48.85, 49.15),
+                    WordTimestamp("desert", 49.15, 49.8),
+                    WordTimestamp("you", 49.8, 50.35, hasTrailingSpace = false),
+                ),
+                endTime = 50_350L,
+            ),
         )
     }
 
@@ -291,38 +321,16 @@ private fun LyricsSettingsPreview() {
                 .padding(horizontal = 10.dp, vertical = 12.dp),
         ) {
             LyricsView(
-                noLyricsText = stringResource(R.string.lyrics_not_found),
-                autoScrollText = stringResource(R.string.lyrics_auto_scroll_btn),
-                lyricsProvidedBy = { providerName ->
-                    resources.getString(R.string.lyrics_provided_by, providerName)
-                },
                 lyrics = lyrics,
-                provider = stringResource(R.string.preview),
+                provider = "Preview",
                 currentPosition = positionMs,
                 isPlaying = true,
                 onSeek = { positionMs = it },
                 modifier = Modifier.fillMaxSize(),
                 textSizeMultiplier = 0.42f,
                 textColor = Color.White,
+                noLyricsText = "",
             )
         }
     }
-}
-
-private fun previewLyricsEntry(text: String, startTimeMs: Long, endTimeMs: Long): LyricsEntry {
-    val tokens = text.split(Regex("\\s+")).filter(String::isNotBlank)
-    val wordDurationMs = (endTimeMs - startTimeMs).toDouble() / tokens.size.coerceAtLeast(1)
-    return LyricsEntry(
-        time = startTimeMs,
-        text = text,
-        words = tokens.mapIndexed { index, token ->
-            WordTimestamp(
-                text = token,
-                startTime = (startTimeMs + wordDurationMs * index) / 1000.0,
-                endTime = (startTimeMs + wordDurationMs * (index + 1)) / 1000.0,
-                hasTrailingSpace = index < tokens.lastIndex,
-            )
-        },
-        endTime = endTimeMs,
-    )
 }

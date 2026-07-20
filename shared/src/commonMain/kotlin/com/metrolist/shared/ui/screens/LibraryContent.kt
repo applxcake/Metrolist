@@ -71,30 +71,19 @@ import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
-enum class LibraryFilter {
-    PLAYLISTS,
-    OWNED,
-    ARTISTS,
-    ALBUMS,
-    PODCASTS,
+enum class LibraryFilter(val label: String) {
+    PLAYLISTS("Playlists"),
+    OWNED("Owned"),
+    ARTISTS("Artists"),
+    ALBUMS("Albums"),
+    PODCASTS("Podcasts"),
 }
 
-enum class LibrarySortType {
-    RECENTLY_ADDED,
-    NAME,
-    LAST_UPDATED,
+enum class LibrarySortType(val label: String) {
+    RECENTLY_ADDED("Date added"),
+    NAME("Name"),
+    LAST_UPDATED("Updated"),
 }
-
-data class LibraryContentText(
-    val filterLabels: Map<LibraryFilter, String>,
-    val sortLabels: Map<LibrarySortType, String>,
-    val empty: String,
-    val newPlaylist: String,
-    val sortOptions: String,
-    val grid: String,
-    val list: String,
-    val artist: String,
-)
 
 data class LibraryAutoPlaylist(
     val type: String,
@@ -105,7 +94,6 @@ data class LibraryAutoPlaylist(
 
 @Composable
 fun LibraryContent(
-    text: LibraryContentText,
     items: List<YTItem>,
     autoPlaylists: List<LibraryAutoPlaylist>,
     hiddenItemKeys: Set<HiddenLibraryItemKey>,
@@ -156,7 +144,6 @@ fun LibraryContent(
         ) {
             item(key = "library_header", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryHeader(
-                    text = text,
                     selectedFilter = selectedFilter,
                     isGridView = isGridView,
                     sortType = sortType,
@@ -182,7 +169,7 @@ fun LibraryContent(
             if (visibleItems.isEmpty()) {
                 item(key = "library_empty", span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                        if (!isLoading) Text(text.empty, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!isLoading) Text("Your library is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {
@@ -198,7 +185,6 @@ fun LibraryContent(
                         { onItemClick(item) },
                     ) {
                         LibraryItem(
-                            text = text,
                             item = item,
                             isGridView = isGridView,
                         )
@@ -211,7 +197,7 @@ fun LibraryContent(
             ExtendedFloatingActionButton(
                 onClick = create,
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(text.newPlaylist) },
+                text = { Text("New playlist") },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = bottomPadding + 16.dp),
@@ -223,7 +209,6 @@ fun LibraryContent(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LibraryHeader(
-    text: LibraryContentText,
     selectedFilter: LibraryFilter?,
     isGridView: Boolean,
     sortType: LibrarySortType,
@@ -255,7 +240,7 @@ private fun LibraryHeader(
                     modifier = Modifier.height(36.dp),
                 ) {
                     Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        Text(text.filterLabels.getValue(filter), style = MaterialTheme.typography.labelLarge, color = contentColor)
+                        Text(filter.label, style = MaterialTheme.typography.labelLarge, color = contentColor)
                     }
                 }
             }
@@ -268,7 +253,7 @@ private fun LibraryHeader(
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(onClick = { onSortTypeChange(sortType.next()) }) {
-                            Text(text.sortLabels.getValue(sortType), maxLines = 1)
+                            Text(sortType.label, maxLines = 1)
                         }
                     },
                     trailingButton = {
@@ -279,7 +264,7 @@ private fun LibraryHeader(
                             val rotation by animateFloatAsState(if (sortExpanded) 180f else 0f)
                             Icon(
                                 MetrolistIcons.Outlined.KeyboardArrowDown,
-                                contentDescription = text.sortOptions,
+                                contentDescription = "Sort options",
                                 modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer { rotationZ = rotation },
                             )
                         }
@@ -288,7 +273,7 @@ private fun LibraryHeader(
                 DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
                     LibrarySortType.entries.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(text.sortLabels.getValue(option)) },
+                            text = { Text(option.label) },
                             onClick = { onSortTypeChange(option); sortExpanded = false },
                         )
                     }
@@ -302,7 +287,7 @@ private fun LibraryHeader(
             ) {
                 listOf(false, true).forEachIndexed { index, grid ->
                     val icon = if (grid) MetrolistIcons.Default.GridView else MetrolistIcons.AutoMirrored.Outlined.List
-                    val label = if (grid) text.grid else text.list
+                    val label = if (grid) "Grid" else "List"
                     customItem(
                         buttonGroupContent = {
                             ToggleButton(
@@ -351,14 +336,13 @@ private fun AutoPlaylistItem(playlist: LibraryAutoPlaylist, isGridView: Boolean)
 
 @Composable
 private fun LibraryItem(
-    text: LibraryContentText,
     item: YTItem,
     isGridView: Boolean,
 ) {
     val subtitle = when (item) {
         is SongItem -> item.artists.joinToString { it.name }
         is AlbumItem -> item.artists.joinToString { it.name }
-        is ArtistItem -> text.artist
+        is ArtistItem -> "Artist"
         is PlaylistItem -> item.author.orEmpty()
         is PodcastItem -> item.author.orEmpty()
         is EpisodeItem -> item.author?.name.orEmpty()
