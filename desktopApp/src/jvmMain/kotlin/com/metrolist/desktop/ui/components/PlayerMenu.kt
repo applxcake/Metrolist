@@ -452,6 +452,12 @@ fun PlayerMenuPanel(
     onShowAddToPlaylistDialog: () -> Unit,
     onShowDetailsDialog: (() -> Unit)?,
     onShowSleepTimerDialog: (() -> Unit)?,
+    onToggleQueue: (() -> Unit)? = null,
+    isQueueActive: Boolean = false,
+    onToggleLyrics: (() -> Unit)? = null,
+    isLyricsActive: Boolean = false,
+    onToggleFullscreen: (() -> Unit)? = null,
+    isFullscreen: Boolean = false,
 ) {
     val currentTrack = PlayerState.currentTrack
     val listenTogetherManager = ListenTogetherState.listenTogetherManager
@@ -569,6 +575,35 @@ fun PlayerMenuPanel(
                                     thumbnail = track.thumbnail,
                                 ),
                             )
+                            onDismiss()
+                        }
+                    },
+                ),
+                listOfNotNull(
+                    onToggleQueue?.let { toggle ->
+                        PlayerMenuAction(
+                            if (isQueueActive) MetrolistIcons.AutoMirrored.Filled.QueueMusic else MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                            if (isQueueActive) "Hide queue" else "Show queue"
+                        ) {
+                            toggle()
+                            onDismiss()
+                        }
+                    },
+                    onToggleLyrics?.let { toggle ->
+                        PlayerMenuAction(
+                            com.metrolist.shared.ui.icons.LyricsIcon,
+                            if (isLyricsActive) "Hide lyrics" else "Show lyrics"
+                        ) {
+                            toggle()
+                            onDismiss()
+                        }
+                    },
+                    onToggleFullscreen?.let { toggle ->
+                        PlayerMenuAction(
+                            if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                            if (isFullscreen) "Exit fullscreen" else "Fullscreen"
+                        ) {
+                            toggle()
                             onDismiss()
                         }
                     },

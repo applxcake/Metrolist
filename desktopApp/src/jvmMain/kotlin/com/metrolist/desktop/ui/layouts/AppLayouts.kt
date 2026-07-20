@@ -19,6 +19,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -36,7 +37,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,10 +50,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
+import com.metrolist.desktop.constants.SideRailCollapsedWidth
+import com.metrolist.desktop.constants.SideRailExpandThreshold
 import com.metrolist.desktop.constants.SideRailWidth
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.HomeState
@@ -66,6 +73,7 @@ import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.WindowControls
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
+import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -87,16 +95,41 @@ private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
 private var selectedNavIndex by mutableIntStateOf(LayoutUtils.getDefaultNavIndex())
 private var isSidebarVisible by mutableStateOf(Settings.shared.desktopSidebarVisible)
-private var sidebarWidth by mutableFloatStateOf(Settings.shared.desktopSidebarWidth)
+private var sidebarWidth by mutableFloatStateOf(
+    Settings.shared.desktopSidebarWidth.coerceIn(
+        SideRailCollapsedWidth.value,
+        SideRailWidth.value,
+    ),
+)
+private var lastExpandedSidebarWidth by mutableFloatStateOf(
+    Settings.shared.desktopSidebarWidth.coerceIn(
+        SideRailExpandThreshold.value + 1f,
+        SideRailWidth.value,
+    ),
+)
 private var showAccountPanel by mutableStateOf(false)
+private fun isCompactWidth(width: Dp): Boolean = width < 600.dp
 
 private fun updateSidebarWidth(width: Float) {
-    sidebarWidth = width
+    sidebarWidth = width.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value)
+    if (LayoutUtils.isSidebarExpanded(sidebarWidth)) {
+        lastExpandedSidebarWidth = sidebarWidth
+    }
+    Settings.shared.desktopSidebarWidth = sidebarWidth
 }
 
 private fun toggleSidebarVisibility() {
-    isSidebarVisible = !isSidebarVisible
+    if (!isSidebarVisible) {
+        isSidebarVisible = true
+        sidebarWidth = lastExpandedSidebarWidth
+    } else if (LayoutUtils.isSidebarExpanded(sidebarWidth)) {
+        sidebarWidth = SideRailCollapsedWidth.value
+        LibraryState.isEditingSidebar = false
+    } else {
+        sidebarWidth = lastExpandedSidebarWidth
+    }
     Settings.shared.desktopSidebarVisible = isSidebarVisible
+    Settings.shared.desktopSidebarWidth = sidebarWidth
 }
 
 private fun refreshActionFor(pageKey: String): (() -> Unit)? =
@@ -106,9 +139,49 @@ private fun refreshActionFor(pageKey: String): (() -> Unit)? =
         else -> null
     }
 
+private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
+    when (navId) {
+        LayoutConstants.NavIds.HOME -> MetrolistIcons.Outlined.Home to MetrolistIcons.Default.Home
+        LayoutConstants.NavIds.LIBRARY -> MetrolistIcons.Outlined.LibraryMusic to MetrolistIcons.Default.LibraryMusic
+        LayoutConstants.NavIds.HISTORY -> MetrolistIcons.Outlined.History to MetrolistIcons.Default.History
+        LayoutConstants.NavIds.STATS -> MetrolistIcons.Outlined.Whatshot to MetrolistIcons.Outlined.Whatshot
+        LayoutConstants.NavIds.TOGETHER -> MetrolistIcons.Outlined.Group to MetrolistIcons.Outlined.Group
+        else -> MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark
+    }
+
+@Composable
+private fun CompactBottomNavigation(
+    visibleItems: List<NavItem>,
+    selectedNavIndex: Int,
+    onNavSelect: (Int) -> Unit,
+    colorScheme: ColorScheme,
+) {
+    NavigationBar(
+        containerColor = colorScheme.surfaceContainer,
+    ) {
+        visibleItems.forEachIndexed { idx, navItem ->
+            val icons = navIcons(navItem.id)
+            NavigationBarItem(
+                selected = idx == selectedNavIndex,
+                onClick = { onNavSelect(idx) },
+                icon = {
+                    Icon(
+                        imageVector = if (idx == selectedNavIndex) icons.second else icons.first,
+                        contentDescription = navItem.label,
+                    )
+                },
+                label = { Text(navItem.label) },
+            )
+        }
+    }
+}
+
 fun persistDesktopLayoutState() {
     Settings.shared.desktopSidebarVisible = isSidebarVisible
-    Settings.shared.desktopSidebarWidth = sidebarWidth
+    Settings.shared.desktopSidebarWidth = sidebarWidth.coerceIn(
+        SideRailCollapsedWidth.value,
+        SideRailWidth.value,
+    )
 }
 
 @Composable
@@ -236,128 +309,148 @@ private fun WindowScope.SidebarPriorityLayout(
             onSidebarWidthChange = ::updateSidebarWidth,
         )
 
-    Column(Modifier.fillMaxSize()) {
-        // Main content area with sidebar priority
-        Row(modifier = Modifier.weight(1f).fillMaxSize()) {
-            // Sidebar with drag handle inside
-            AnimatedVisibility(
-                visible = isSidebarVisible,
-                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
-            ) {
-                Row {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
+
+        val isNarrowWindow = maxWidth < 840.dp
+        val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else sidebarWidth
+        val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
+
+        Column(Modifier.fillMaxSize()) {
+            // Main content area with sidebar priority
+            Row(modifier = Modifier.weight(1f).fillMaxSize()) {
+                // Sidebar with drag handle inside
+                AnimatedVisibility(
+                    visible = effectiveSidebarVisible,
+                    enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
+                    exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
+                ) {
+                    Row {
+                        Surface(
+                            modifier = Modifier.fillMaxHeight().width(effectiveSidebarWidth.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Row {
+                                // Sidebar content
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    SidebarContent(
+                                        selectedNavIndex = layoutState.selectedNavIndex,
+                                        isSidebarExpanded = LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
+                                        expansionProgress = effectiveExpansionProgress,
+                                        colorScheme = MaterialTheme.colorScheme,
+                                        onNavSelect = layoutState.onNavSelect,
+                                        showSearchInSidebar = true,
+                                        searchText = layoutState.searchText,
+                                        onSearchChange = layoutState.onSearchChange,
+                                        onShowAccountPanel = layoutState.onShowAccountPanel,
+                                    )
+                                }
+                                // Drag handle on right edge of sidebar
+                                if (!isNarrowWindow) {
+                                    SidebarDragHandle(
+                                        sidebarWidth = sidebarWidth,
+                                        onWidthChange = ::updateSidebarWidth,
+                                        colorScheme = MaterialTheme.colorScheme,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Main content area with top bar
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    // Account panel overlay
+                    if (layoutState.showAccountPanel) {
+                        FloatingAccountPanel(
+                            colorScheme = MaterialTheme.colorScheme,
+                            onDismiss = layoutState.onDismissAccountPanel,
+                        )
+                    }
+
+                    // Top bar (normal, with window controls on right)
+                    CustomTitleBar(
+                        title = currentTitle,
+                        colorScheme = MaterialTheme.colorScheme,
+                        searchText = "",
+                        onSearchChange = {},
+                        onSearchFocusChange = {},
+                        onClose = onClose,
+                        onMinimize = onMinimize,
+                        onMaximize = onMaximize,
+                        isSidebarExpanded = effectiveSidebarVisible && LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
+                        onToggleSidebar = {
+                            toggleSidebarVisibility()
+                            if (!isSidebarVisible) LibraryState.isEditingSidebar = false
+                            focusManager.clearFocus()
+                        },
+                        isEditingSidebar = LibraryState.isEditingSidebar,
+                        onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                        hideSearch = true,
+                        onRefresh = refreshActionFor(pageKey),
+                    )
+
+                    // Content surface - no rounded corners on left when sidebar is visible
                     Surface(
-                        modifier = Modifier.fillMaxHeight().width(sidebarWidth.dp),
+                        modifier =
+                            Modifier.weight(1f).fillMaxWidth().padding(
+                                start = if (!effectiveSidebarVisible) 8.dp else 0.dp,
+                                end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                            ),
+                        shape =
+                            RoundedCornerShape(
+                                topStart = if (effectiveSidebarVisible) 0.dp else 16.dp,
+                                topEnd = 16.dp,
+                            ),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
-                        Row {
-                            // Sidebar content
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                SidebarContent(
-                                    selectedNavIndex = layoutState.selectedNavIndex,
-                                    isSidebarExpanded = LayoutUtils.isSidebarExpanded(sidebarWidth),
-                                    expansionProgress = expansionProgress,
-                                    colorScheme = MaterialTheme.colorScheme,
-                                    onNavSelect = layoutState.onNavSelect,
-                                    showSearchInSidebar = true,
-                                    searchText = layoutState.searchText,
-                                    onSearchChange = layoutState.onSearchChange,
-                                    onShowAccountPanel = layoutState.onShowAccountPanel,
-                                )
-                            }
-                            // Drag handle on right edge of sidebar
-                            SidebarDragHandle(
-                                sidebarWidth = sidebarWidth,
-                                onWidthChange = ::updateSidebarWidth,
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            AppContentHost(
+                                pageKey = pageKey,
+                                searchText = layoutState.searchText,
+                                isSearchFocused = layoutState.isSearchFocused,
+                                onSearchChange = layoutState.onSearchChange,
                                 colorScheme = MaterialTheme.colorScheme,
+                                modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
+                                showFloatingControls = true,
                             )
                         }
                     }
                 }
-            }
 
-            // Main content area with top bar
-            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                // Account panel overlay
-                if (layoutState.showAccountPanel) {
-                    FloatingAccountPanel(
-                        colorScheme = MaterialTheme.colorScheme,
-                        onDismiss = layoutState.onDismissAccountPanel,
-                    )
-                }
-
-                // Top bar (normal, with window controls on right)
-                CustomTitleBar(
-                    title = currentTitle,
+                // Persistent player drawer
+                PersistentPlayerDrawer(
                     colorScheme = MaterialTheme.colorScheme,
-                    searchText = "",
-                    onSearchChange = {},
-                    onSearchFocusChange = {},
-                    onClose = onClose,
-                    onMinimize = onMinimize,
-                    onMaximize = onMaximize,
-                    isSidebarExpanded = isSidebarVisible,
-                    onToggleSidebar = {
-                        toggleSidebarVisibility()
-                        if (!isSidebarVisible) LibraryState.isEditingSidebar = false
-                        focusManager.clearFocus()
-                    },
-                    isEditingSidebar = LibraryState.isEditingSidebar,
-                    onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
-                    hideSearch = true,
-                    onRefresh = refreshActionFor(pageKey),
+                    modifier = Modifier.fillMaxHeight(),
                 )
 
-                // Content surface - no rounded corners on left when sidebar is visible
-                Surface(
-                    modifier =
-                        Modifier.weight(1f).fillMaxWidth().padding(
-                            start = if (!isSidebarVisible) 8.dp else 0.dp,
-                            end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
-                        ),
-                    shape =
-                        RoundedCornerShape(
-                            topStart = if (isSidebarVisible) 0.dp else 16.dp,
-                            topEnd = 16.dp,
-                        ),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        AppContentHost(
-                            pageKey = pageKey,
-                            searchText = layoutState.searchText,
-                            isSearchFocused = layoutState.isSearchFocused,
-                            onSearchChange = layoutState.onSearchChange,
-                            colorScheme = MaterialTheme.colorScheme,
-                            modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
-                            showFloatingControls = true,
-                        )
-                    }
-                }
+                // Lyrics drawer
+                LyricsDrawer(
+                    colorScheme = MaterialTheme.colorScheme,
+                    modifier = Modifier.fillMaxHeight(),
+                )
             }
 
-            // Persistent player drawer
-            PersistentPlayerDrawer(
-                colorScheme = MaterialTheme.colorScheme,
-                modifier = Modifier.fillMaxHeight(),
-            )
+            if (isCompactBreakpoint) {
+                CompactBottomNavigation(
+                    visibleItems = visibleItems,
+                    selectedNavIndex = layoutState.selectedNavIndex,
+                    onNavSelect = layoutState.onNavSelect,
+                    colorScheme = MaterialTheme.colorScheme,
+                )
+            }
 
-            // Lyrics drawer
-            LyricsDrawer(
-                colorScheme = MaterialTheme.colorScheme,
-                modifier = Modifier.fillMaxHeight(),
-            )
-        }
+            // Bottom player
+            if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
+                StandardBottomPlayer(MaterialTheme.colorScheme)
+            }
 
-        // Bottom player
-        if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
-            StandardBottomPlayer(MaterialTheme.colorScheme)
-        }
+            AddToPlaylistDialog()
 
-        AddToPlaylistDialog()
-
-        if (UiState.showSettings) {
-            SettingsOverlay(MaterialTheme.colorScheme)
+            if (UiState.showSettings) {
+                SettingsOverlay(MaterialTheme.colorScheme)
+            }
         }
     }
 }
@@ -404,115 +497,135 @@ private fun WindowScope.TopBarPlayerLayout(
             onSidebarWidthChange = ::updateSidebarWidth,
         )
 
-    Column(Modifier.fillMaxSize()) {
-        // Top bar with player
-        TopBarWithPlayer(
-            colorScheme = MaterialTheme.colorScheme,
-            searchText = "",
-            onSearchChange = {},
-            onSearchFocusChange = {},
-            onClose = onClose,
-            onMinimize = onMinimize,
-            onMaximize = onMaximize,
-            showSearchInTopBar = false,
-            showAccountPanel = layoutState.showAccountPanel,
-            onShowAccountPanel = layoutState.onShowAccountPanel,
-            onDismissAccountPanel = layoutState.onDismissAccountPanel,
-            onRefresh = refreshActionFor(pageKey),
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
 
-        // Account panel overlay
-        if (layoutState.showAccountPanel) {
-            FloatingAccountPanel(
+        val isNarrowWindow = maxWidth < 840.dp
+        val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else sidebarWidth
+        val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
+
+        Column(Modifier.fillMaxSize()) {
+            // Top bar with player
+            TopBarWithPlayer(
                 colorScheme = MaterialTheme.colorScheme,
-                onDismiss = layoutState.onDismissAccountPanel,
+                searchText = "",
+                onSearchChange = {},
+                onSearchFocusChange = {},
+                onClose = onClose,
+                onMinimize = onMinimize,
+                onMaximize = onMaximize,
+                showSearchInTopBar = false,
+                showAccountPanel = layoutState.showAccountPanel,
+                onShowAccountPanel = layoutState.onShowAccountPanel,
+                onDismissAccountPanel = layoutState.onDismissAccountPanel,
+                onRefresh = refreshActionFor(pageKey),
             )
-        }
 
-        // Main content area
-        Row(modifier = Modifier.weight(1f).fillMaxSize()) {
-            // Sidebar with search
-            AnimatedVisibility(
-                visible = isSidebarVisible,
-                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
-            ) {
-                Row {
-                    Surface(
-                        modifier = Modifier.fillMaxHeight().width(sidebarWidth.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                    ) {
-                        Row {
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                SidebarContent(
-                                    selectedNavIndex = layoutState.selectedNavIndex,
-                                    isSidebarExpanded = LayoutUtils.isSidebarExpanded(sidebarWidth),
-                                    expansionProgress = expansionProgress,
-                                    colorScheme = MaterialTheme.colorScheme,
-                                    onNavSelect = layoutState.onNavSelect,
-                                    showSearchInSidebar = true,
-                                    searchText = layoutState.searchText,
-                                    onSearchChange = layoutState.onSearchChange,
-                                    onShowAccountPanel = layoutState.onShowAccountPanel,
-                                )
+            // Account panel overlay
+            if (layoutState.showAccountPanel) {
+                FloatingAccountPanel(
+                    colorScheme = MaterialTheme.colorScheme,
+                    onDismiss = layoutState.onDismissAccountPanel,
+                )
+            }
+
+            // Main content area
+            Row(modifier = Modifier.weight(1f).fillMaxSize()) {
+                // Sidebar with search
+                AnimatedVisibility(
+                    visible = effectiveSidebarVisible,
+                    enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
+                    exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
+                ) {
+                    Row {
+                        Surface(
+                            modifier = Modifier.fillMaxHeight().width(effectiveSidebarWidth.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Row {
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    SidebarContent(
+                                        selectedNavIndex = layoutState.selectedNavIndex,
+                                        isSidebarExpanded = LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
+                                        expansionProgress = effectiveExpansionProgress,
+                                        colorScheme = MaterialTheme.colorScheme,
+                                        onNavSelect = layoutState.onNavSelect,
+                                        showSearchInSidebar = true,
+                                        searchText = layoutState.searchText,
+                                        onSearchChange = layoutState.onSearchChange,
+                                        onShowAccountPanel = layoutState.onShowAccountPanel,
+                                    )
+                                }
+                                if (!isNarrowWindow) {
+                                    SidebarDragHandle(
+                                        sidebarWidth = sidebarWidth,
+                                        onWidthChange = ::updateSidebarWidth,
+                                        colorScheme = MaterialTheme.colorScheme,
+                                    )
+                                }
                             }
-                            SidebarDragHandle(
-                                sidebarWidth = sidebarWidth,
-                                onWidthChange = ::updateSidebarWidth,
-                                colorScheme = MaterialTheme.colorScheme,
-                            )
                         }
                     }
                 }
-            }
 
-            // Main content surface
-            Surface(
-                modifier =
-                    Modifier.weight(1f).fillMaxHeight().padding(
-                        start = if (!isSidebarVisible) 8.dp else 0.dp,
-                        end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
-                    ),
-                shape =
-                    RoundedCornerShape(
-                        topStart = if (isSidebarVisible) 0.dp else 16.dp,
-                        topEnd = 16.dp,
-                        bottomStart = 0.dp,
-                        bottomEnd = 0.dp,
-                    ),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AppContentHost(
-                        pageKey = pageKey,
-                        searchText = layoutState.searchText,
-                        isSearchFocused = layoutState.isSearchFocused,
-                        onSearchChange = layoutState.onSearchChange,
-                        colorScheme = MaterialTheme.colorScheme,
-                        modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
-                        showFloatingControls = true,
-                    )
+                // Main content surface
+                Surface(
+                    modifier =
+                        Modifier.weight(1f).fillMaxHeight().padding(
+                            start = if (!effectiveSidebarVisible) 8.dp else 0.dp,
+                            end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                        ),
+                    shape =
+                        RoundedCornerShape(
+                            topStart = if (effectiveSidebarVisible) 0.dp else 16.dp,
+                            topEnd = 16.dp,
+                            bottomStart = 0.dp,
+                            bottomEnd = 0.dp,
+                        ),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AppContentHost(
+                            pageKey = pageKey,
+                            searchText = layoutState.searchText,
+                            isSearchFocused = layoutState.isSearchFocused,
+                            onSearchChange = layoutState.onSearchChange,
+                            colorScheme = MaterialTheme.colorScheme,
+                            modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
+                            showFloatingControls = true,
+                        )
+                    }
                 }
+
+                // Persistent player drawer
+                PersistentPlayerDrawer(
+                    colorScheme = MaterialTheme.colorScheme,
+                    modifier = Modifier.fillMaxHeight(),
+                )
+
+                // Lyrics drawer
+                LyricsDrawer(
+                    colorScheme = MaterialTheme.colorScheme,
+                    modifier = Modifier.fillMaxHeight(),
+                )
             }
 
-            // Persistent player drawer
-            PersistentPlayerDrawer(
-                colorScheme = MaterialTheme.colorScheme,
-                modifier = Modifier.fillMaxHeight(),
-            )
+            if (isCompactBreakpoint) {
+                CompactBottomNavigation(
+                    visibleItems = visibleItems,
+                    selectedNavIndex = layoutState.selectedNavIndex,
+                    onNavSelect = layoutState.onNavSelect,
+                    colorScheme = MaterialTheme.colorScheme,
+                )
+            }
 
-            // Lyrics drawer
-            LyricsDrawer(
-                colorScheme = MaterialTheme.colorScheme,
-                modifier = Modifier.fillMaxHeight(),
-            )
-        }
+            // Bottom player hidden for these layouts
+            AddToPlaylistDialog()
 
-        // Bottom player hidden for these layouts
-        AddToPlaylistDialog()
-
-        if (UiState.showSettings) {
-            SettingsOverlay(MaterialTheme.colorScheme)
+            if (UiState.showSettings) {
+                SettingsOverlay(MaterialTheme.colorScheme)
+            }
         }
     }
 }
@@ -560,55 +673,69 @@ private fun WindowScope.SidebarSearchLayout(
             onSidebarWidthChange = ::updateSidebarWidth,
         )
 
-    Column(Modifier.fillMaxSize()) {
-        // Top bar without search
-        CustomTitleBar(
-            title = currentTitle,
-            colorScheme = MaterialTheme.colorScheme,
-            searchText = "",
-            onSearchChange = {},
-            onSearchFocusChange = {},
-            onClose = onClose,
-            onMinimize = onMinimize,
-            onMaximize = onMaximize,
-            isSidebarExpanded = isSidebarVisible,
-            onToggleSidebar = {
-                toggleSidebarVisibility()
-                if (!isSidebarVisible) LibraryState.isEditingSidebar = false
-                focusManager.clearFocus()
-            },
-            isEditingSidebar = LibraryState.isEditingSidebar,
-            onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
-            hideSearch = true,
-            onRefresh = refreshActionFor(pageKey),
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
 
-        // Account panel overlay
-        if (layoutState.showAccountPanel) {
-            FloatingAccountPanel(
+        Column(Modifier.fillMaxSize()) {
+            // Top bar without search
+            CustomTitleBar(
+                title = currentTitle,
                 colorScheme = MaterialTheme.colorScheme,
-                onDismiss = layoutState.onDismissAccountPanel,
+                searchText = "",
+                onSearchChange = {},
+                onSearchFocusChange = {},
+                onClose = onClose,
+                onMinimize = onMinimize,
+                onMaximize = onMaximize,
+                isSidebarExpanded = effectiveSidebarVisible && LayoutUtils.isSidebarExpanded(sidebarWidth),
+                onToggleSidebar = {
+                    toggleSidebarVisibility()
+                    if (!isSidebarVisible) LibraryState.isEditingSidebar = false
+                    focusManager.clearFocus()
+                },
+                isEditingSidebar = LibraryState.isEditingSidebar,
+                onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                hideSearch = true,
+                onRefresh = refreshActionFor(pageKey),
             )
-        }
 
-        // Main content area with sidebar search
-        SidebarSearchLayoutContent(
-            layoutState = layoutState,
-            colorScheme = MaterialTheme.colorScheme,
-            pageKey = pageKey,
-            isSidebarVisible = isSidebarVisible,
-            expansionProgress = expansionProgress,
-        )
+            // Account panel overlay
+            if (layoutState.showAccountPanel) {
+                FloatingAccountPanel(
+                    colorScheme = MaterialTheme.colorScheme,
+                    onDismiss = layoutState.onDismissAccountPanel,
+                )
+            }
 
-        // Bottom player
-        if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
-            StandardBottomPlayer(MaterialTheme.colorScheme)
-        }
+            // Main content area with sidebar search
+            SidebarSearchLayoutContent(
+                layoutState = layoutState,
+                colorScheme = MaterialTheme.colorScheme,
+                pageKey = pageKey,
+                isSidebarVisible = effectiveSidebarVisible,
+                expansionProgress = expansionProgress,
+            )
 
-        AddToPlaylistDialog()
+            if (isCompactBreakpoint) {
+                CompactBottomNavigation(
+                    visibleItems = visibleItems,
+                    selectedNavIndex = layoutState.selectedNavIndex,
+                    onNavSelect = layoutState.onNavSelect,
+                    colorScheme = MaterialTheme.colorScheme,
+                )
+            }
 
-        if (UiState.showSettings) {
-            SettingsOverlay(MaterialTheme.colorScheme)
+            // Bottom player
+            if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
+                StandardBottomPlayer(MaterialTheme.colorScheme)
+            }
+
+            AddToPlaylistDialog()
+
+            if (UiState.showSettings) {
+                SettingsOverlay(MaterialTheme.colorScheme)
+            }
         }
     }
 }
@@ -750,54 +877,73 @@ private fun WindowScope.StandardLayoutWithSidebar(
     hasTopBar: Boolean,
     showPlayer: Boolean = false,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        // Top bar (if enabled)
-        if (hasTopBar) {
-            CustomTitleBar(
-                title = currentTitle,
+    val visibleItems by LayoutUtils.rememberVisibleNavItems()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
+
+        val isNarrowWindow = maxWidth < 840.dp
+        val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else layoutState.sidebarWidth
+        val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
+
+        Column(Modifier.fillMaxSize()) {
+            // Top bar (if enabled)
+            if (hasTopBar) {
+                CustomTitleBar(
+                    title = currentTitle,
+                    colorScheme = colorScheme,
+                    searchText = layoutState.searchText,
+                    onSearchChange = layoutState.onSearchChange,
+                    onSearchFocusChange = layoutState.onSearchFocusChange,
+                    onClose = onClose,
+                    onMinimize = onMinimize,
+                    onMaximize = onMaximize,
+                    isSidebarExpanded = effectiveSidebarVisible && LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
+                    onToggleSidebar = onToggleSidebar,
+                    isEditingSidebar = LibraryState.isEditingSidebar,
+                    onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                    onRefresh = refreshActionFor(pageKey),
+                )
+            }
+
+            // Account panel overlay
+            if (layoutState.showAccountPanel) {
+                FloatingAccountPanel(
+                    colorScheme = colorScheme,
+                    onDismiss = layoutState.onDismissAccountPanel,
+                )
+            }
+
+            // Main content area
+            MainLayoutContent(
+                layoutState = layoutState.copy(sidebarWidth = effectiveSidebarWidth),
                 colorScheme = colorScheme,
-                searchText = layoutState.searchText,
-                onSearchChange = layoutState.onSearchChange,
-                onSearchFocusChange = layoutState.onSearchFocusChange,
-                onClose = onClose,
-                onMinimize = onMinimize,
-                onMaximize = onMaximize,
-                isSidebarExpanded = isSidebarVisible,
-                onToggleSidebar = onToggleSidebar,
-                isEditingSidebar = LibraryState.isEditingSidebar,
-                onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
-                onRefresh = refreshActionFor(pageKey),
+                pageKey = pageKey,
+                isSidebarVisible = effectiveSidebarVisible,
+                expansionProgress = effectiveExpansionProgress,
+                showDragHandle = !isNarrowWindow,
+                showPlayer = showPlayer,
             )
-        }
 
-        // Account panel overlay
-        if (layoutState.showAccountPanel) {
-            FloatingAccountPanel(
-                colorScheme = colorScheme,
-                onDismiss = layoutState.onDismissAccountPanel,
-            )
-        }
+            if (isCompactBreakpoint) {
+                CompactBottomNavigation(
+                    visibleItems = visibleItems,
+                    selectedNavIndex = layoutState.selectedNavIndex,
+                    onNavSelect = layoutState.onNavSelect,
+                    colorScheme = colorScheme,
+                )
+            }
 
-        // Main content area
-        MainLayoutContent(
-            layoutState = layoutState,
-            colorScheme = colorScheme,
-            pageKey = pageKey,
-            isSidebarVisible = isSidebarVisible,
-            expansionProgress = expansionProgress,
-            showDragHandle = true,
-            showPlayer = showPlayer,
-        )
+            // Bottom player at Column level so it overlays everything
+            if (showPlayer) {
+                StandardBottomPlayer(colorScheme)
+            }
 
-        // Bottom player at Column level so it overlays everything
-        if (showPlayer) {
-            StandardBottomPlayer(colorScheme)
-        }
+            AddToPlaylistDialog()
 
-        AddToPlaylistDialog()
-
-        if (UiState.showSettings) {
-            SettingsOverlay(colorScheme)
+            if (UiState.showSettings) {
+                SettingsOverlay(colorScheme)
+            }
         }
     }
 }
