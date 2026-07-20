@@ -790,6 +790,23 @@ fun main() {
             }
             LaunchedEffect(windowState.placement) {
                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+                // On Windows with undecorated windows, set maximizedBounds so the
+                // window doesn't cover the taskbar when maximized.
+                if (windowState.placement == WindowPlacement.Maximized && window.isUndecorated) {
+                    try {
+                        val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                        val config = ge.defaultScreenDevice.defaultConfiguration
+                        val screenBounds = config.bounds
+                        val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                        window.maximizedBounds = java.awt.Rectangle(
+                            screenBounds.x + insets.left,
+                            screenBounds.y + insets.top,
+                            screenBounds.width - insets.left - insets.right,
+                            screenBounds.height - insets.top - insets.bottom,
+                        )
+                    } catch (_: Exception) {
+                    }
+                }
             }
 
             LaunchedEffect(UiState.restartRequested) {

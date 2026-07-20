@@ -36,9 +36,11 @@ object WindowRestore {
         return Modifier.pointerInput(isMaximized) {
             var dragStartX = 0
             var dragStartY = 0
+            var restored = false
 
             detectDragGestures(
                 onDragStart = {
+                    restored = false
                     val mouseLocation = MouseInfo.getPointerInfo().location
                     dragStartX = mouseLocation.x - window.x
                     dragStartY = mouseLocation.y - window.y
@@ -47,7 +49,8 @@ object WindowRestore {
                     change.consume()
                     val mouseLocation = MouseInfo.getPointerInfo().location
 
-                    if (isMaximized) {
+                    if (isMaximized && !restored) {
+                        restored = true
                         onRestoreFromMaximized()
                         dragStartX = window.width / 2
                         dragStartY = 20
