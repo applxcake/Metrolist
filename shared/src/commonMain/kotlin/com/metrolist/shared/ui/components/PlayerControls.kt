@@ -5,7 +5,6 @@ package com.metrolist.shared.ui.components
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -19,21 +18,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.IconToggleButtonShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -78,57 +71,84 @@ fun PlayerControlStrip(
     val buttonHeight = if (compact) 36.dp else 40.dp
     val iconSize = if (compact) 20.dp else 22.dp
 
-    Row(
-        modifier = modifier.height(buttonHeight),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    val interactionSources = remember(actions.size) {
+        List(actions.size) { MutableInteractionSource() }
+    }
+
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.height(buttonHeight),
     ) {
         actions.forEachIndexed { index, action ->
-            val actionWidth = if (action.wide) 64.dp else buttonWidth
-            val shape = when {
-                actions.size == 1 && roundStart && roundEnd -> RoundedCornerShape(20.dp)
-                index == 0 && roundStart -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp)
-                index == actions.lastIndex && roundEnd -> RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp)
-                else -> RoundedCornerShape(4.dp)
-            }
-            FilledTonalIconToggleButton(
-                checked = action.checked,
-                onCheckedChange = { action.onClick() },
-                enabled = action.enabled,
-                shapes = expressiveSegmentIconToggleShapes(shape),
-                modifier =
-                    Modifier
-                        .size(width = actionWidth, height = buttonHeight)
-                        .semantics { contentDescription = action.contentDescription },
-            ) {
-                if (action.progress != null) {
-                    Box(contentAlignment = Alignment.Center) {
-                        ContainedLoadingIndicator(
-                            progress = { action.progress.coerceIn(0f, 1f) },
-                            modifier = Modifier.size(iconSize + 6.dp),
-                            indicatorColor = LocalContentColor.current,
-                        )
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(iconSize - 4.dp),
-                        )
+            customItem(
+                buttonGroupContent = {
+                    val actionWidth = if (action.wide) 64.dp else buttonWidth
+
+                    val shapes = when {
+                        actions.size == 1 && roundStart && roundEnd -> ToggleButtonDefaults.shapes()
+                        index == 0 -> {
+                            if (roundStart) ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            else ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                        index == actions.lastIndex -> {
+                            if (roundEnd) ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     }
-                } else if (action.text != null) {
-                    Text(
-                        text = action.text,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+
+                    ToggleButton(
+                        checked = action.checked,
+                        onCheckedChange = { action.onClick() },
+                        enabled = action.enabled,
+                        shapes = shapes,
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        interactionSource = interactionSources[index],
+                        modifier = Modifier
+                            .size(width = actionWidth, height = buttonHeight)
+                            .semantics { contentDescription = action.contentDescription },
+                    ) {
+                        if (action.progress != null) {
+                            Box(contentAlignment = Alignment.Center) {
+                                ContainedLoadingIndicator(
+                                    progress = { action.progress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.size(iconSize + 6.dp),
+                                    indicatorColor = LocalContentColor.current,
+                                )
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(iconSize - 4.dp),
+                                )
+                            }
+                        } else if (action.text != null) {
+                            Text(
+                                text = action.text,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = action.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(iconSize),
+                            )
+                        }
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(action.icon, contentDescription = null) },
+                        text = { Text(action.contentDescription) },
+                        onClick = { action.onClick(); menuState.dismiss() },
                     )
-                } else {
-                    Icon(
-                        imageVector = action.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
+                },
+            )
         }
     }
 }
@@ -288,111 +308,103 @@ fun PlayerUtilityControls(
     compact: Boolean = false,
     showLikeShare: Boolean = true,
 ) {
-    val iconSize = if (compact) 18.dp else 20.dp
-    val btnSize = if (compact) 32.dp else 40.dp
-    val toggleShapes = expressiveRoundIconToggleShapes(compact)
+    val iconSize = if (compact) 20.dp else 22.dp
+    val buttonHeight = if (compact) 32.dp else 40.dp
 
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp),
-    ) {
+    val actions = buildList {
         if (showLikeShare) {
-            Surface(
-                shape = RoundedCornerShape(
-                    topStart = 20.dp,
-                    bottomStart = 20.dp,
-                    topEnd = 4.dp,
-                    bottomEnd = 4.dp
-                ),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.size(width = btnSize, height = btnSize),
-            ) {
-                IconButton(
+            add(
+                PlayerControlAction(
+                    icon = MetrolistIcons.Outlined.Share,
+                    contentDescription = "Share",
                     onClick = onShareClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.Share,
-                        contentDescription = "Share",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
-
-            FilledTonalIconToggleButton(
-                checked = isLiked,
-                onCheckedChange = { onLikeClick() },
-                shapes = expressiveSegmentIconToggleShapes(
-                    RoundedCornerShape(
-                        topStart = 4.dp,
-                        bottomStart = 4.dp,
-                        topEnd = 20.dp,
-                        bottomEnd = 20.dp
-                    ),
                 ),
-                modifier = Modifier.size(width = btnSize, height = btnSize),
-            ) {
-                Icon(
-                    if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+            )
+            add(
+                PlayerControlAction(
+                    icon = if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                     contentDescription = "Like",
-                    modifier = Modifier.size(iconSize),
-                )
-            }
-
-            Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+                    onClick = onLikeClick,
+                    checked = isLiked,
+                ),
+            )
         }
-
-        IconToggleButton(
-            checked = isShuffled,
-            onCheckedChange = { onShuffleClick() },
-            shapes = toggleShapes,
-            modifier = Modifier.size(btnSize),
-        ) {
-            Icon(
-                MetrolistIcons.Outlined.Shuffle,
+        add(
+            PlayerControlAction(
+                icon = MetrolistIcons.Outlined.Shuffle,
                 contentDescription = "Shuffle",
-                modifier = Modifier.size(iconSize),
-            )
-        }
-
-        val repeatIcon: ImageVector = when (repeatMode) {
-            RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
-            else -> MetrolistIcons.Outlined.Repeat
-        }
-        IconToggleButton(
-            checked = repeatMode != RepeatMode.OFF,
-            onCheckedChange = { onRepeatClick() },
-            shapes = toggleShapes,
-            modifier = Modifier.size(btnSize),
-        ) {
-            Icon(
-                repeatIcon,
+                onClick = onShuffleClick,
+                checked = isShuffled,
+            ),
+        )
+        add(
+            PlayerControlAction(
+                icon = when (repeatMode) {
+                    RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
+                    else -> MetrolistIcons.Outlined.Repeat
+                },
                 contentDescription = "Repeat",
-                modifier = Modifier.size(iconSize),
-            )
-        }
-
-        Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
-
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.size(btnSize),
-        ) {
-            IconButton(
+                onClick = onRepeatClick,
+                checked = repeatMode != RepeatMode.OFF,
+            ),
+        )
+        add(
+            PlayerControlAction(
+                icon = MetrolistIcons.Outlined.MoreVert,
+                contentDescription = "More",
                 onClick = onMoreClick,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Icon(
-                    MetrolistIcons.Outlined.MoreVert,
-                    contentDescription = "More",
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-                )
-            }
+            ),
+        )
+    }
+
+    if (actions.isEmpty()) return
+
+    val interactionSources = remember(actions.size) {
+        List(actions.size) { MutableInteractionSource() }
+    }
+
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.height(buttonHeight),
+    ) {
+        actions.forEachIndexed { index, action ->
+            customItem(
+                buttonGroupContent = {
+                    val shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    }
+                    ToggleButton(
+                        checked = action.checked,
+                        onCheckedChange = { action.onClick() },
+                        enabled = action.enabled,
+                        shapes = shapes,
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                         interactionSource = interactionSources[index],
+                         modifier = Modifier
+                             .size(width = buttonHeight, height = buttonHeight)
+                             .semantics { contentDescription = action.contentDescription },
+                    ) {
+                        Icon(
+                            imageVector = action.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(action.icon, contentDescription = null) },
+                        text = { Text(action.contentDescription) },
+                        onClick = { action.onClick(); menuState.dismiss() },
+                    )
+                },
+            )
         }
     }
 }
@@ -403,14 +415,19 @@ fun PlayerLikeShareButtons(
     onLikeClick: () -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
+    likeIconTint: Color? = null,
 ) {
     val iconSize = 20.dp
     val groupHeight = 36.dp
+
+    val shareInteractionSource = remember { MutableInteractionSource() }
+    val likeInteractionSource = remember { MutableInteractionSource() }
 
     ButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
         expandedRatio = 1f,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.height(groupHeight),
     ) {
         customItem(
@@ -421,19 +438,23 @@ fun PlayerLikeShareButtons(
                     shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                     contentPadding = PaddingValues(0.dp),
                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                    interactionSource = shareInteractionSource,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics { contentDescription = "Share" },
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Share,
-                        contentDescription = "Share",
+                        contentDescription = null,
                         modifier = Modifier.size(iconSize),
                     )
                 }
             },
-            menuContent = {
+            menuContent = { menuState ->
                 DropdownMenuItem(
                     leadingIcon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
                     text = { Text("Share") },
-                    onClick = { onShareClick() },
+                    onClick = { onShareClick(); menuState.dismiss() },
                 )
             },
         )
@@ -445,15 +466,20 @@ fun PlayerLikeShareButtons(
                     shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                     contentPadding = PaddingValues(0.dp),
                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                    interactionSource = likeInteractionSource,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics { contentDescription = "Like" },
                 ) {
                     Icon(
                         if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        contentDescription = "Like",
+                        contentDescription = null,
                         modifier = Modifier.size(iconSize),
+                        tint = if (isLiked && likeIconTint != null) likeIconTint else LocalContentColor.current,
                     )
                 }
             },
-            menuContent = {
+            menuContent = { menuState ->
                 DropdownMenuItem(
                     leadingIcon = {
                         Icon(
@@ -462,23 +488,11 @@ fun PlayerLikeShareButtons(
                         )
                     },
                     text = { Text("Like") },
-                    onClick = { onLikeClick() },
+                    onClick = { onLikeClick(); menuState.dismiss() },
                 )
             },
         )
     }
 }
 
-private fun expressiveRoundIconToggleShapes(compact: Boolean) =
-    IconToggleButtonShapes(
-        shape = RoundedCornerShape(if (compact) 14.dp else 20.dp),
-        pressedShape = RoundedCornerShape(if (compact) 10.dp else 14.dp),
-        checkedShape = RoundedCornerShape(if (compact) 18.dp else 24.dp),
-    )
 
-private fun expressiveSegmentIconToggleShapes(shape: RoundedCornerShape) =
-    IconToggleButtonShapes(
-        shape = shape,
-        pressedShape = RoundedCornerShape(12.dp),
-        checkedShape = shape,
-    )

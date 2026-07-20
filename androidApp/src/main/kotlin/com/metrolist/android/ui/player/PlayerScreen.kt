@@ -67,10 +67,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -121,6 +124,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import coil3.request.SuccessResult
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
@@ -155,6 +160,7 @@ import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.components.PlayerControlStrip
@@ -870,119 +876,35 @@ fun PlayerScreen(
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (uiState.isLyricsVisible) {
-                                // Expand/Collapse Button
-                                FilledIconButton(
-                                    onClick = {
-                                        Timber.tag("Haptics").d(
-                                            "Trigger PlayerScreen lyrics expand click expanded=%s",
-                                            uiState.isLyricsExpanded
-                                        )
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                        viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
-                                    },
-                                    shape = RoundedCornerShape(
-                                        topStart = 50.dp,
-                                        bottomStart = 50.dp,
-                                        topEnd = 3.dp,
-                                        bottomEnd = 3.dp
-                                    ),
-                                    colors =
-                                        IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        ),
-                                    modifier = Modifier.size(42.dp),
-                                ) {
-                                    Icon(
-                                        if (uiState.isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
-                                        contentDescription = "Expand",
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                                // More Lyrics Options Button
-                                // More Lyrics Options Button - Opens LyricsMenu bottom sheet
-                                FilledIconButton(
-                                    onClick = {
-                                        Timber.tag("Haptics").d("Trigger PlayerScreen lyrics menu click")
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                        showLyricsMenu = true
-                                    },
-                                    shape = RoundedCornerShape(
-                                        topStart = 3.dp,
-                                        bottomStart = 3.dp,
-                                        topEnd = 50.dp,
-                                        bottomEnd = 50.dp
-                                    ),
-                                    colors =
-                                        IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        ),
-                                    modifier = Modifier.size(42.dp),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Default.MoreHoriz,
-                                        contentDescription = "More lyrics options",
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                            } else {
-                                // Fast action buttons: Share, Add to Playlist, Like
-                                FilledIconButton(
-                                    onClick = {
-                                        Timber.tag("Haptics").d("Trigger PlayerScreen share click")
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                        viewModel.shareSong()
-                                    },
-                                    shape = RoundedCornerShape(
-                                        topStart = 50.dp,
-                                        bottomStart = 50.dp,
-                                        topEnd = 3.dp,
-                                        bottomEnd = 3.dp
-                                    ),
-                                    colors =
-                                        IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        ),
-                                    modifier = Modifier.size(42.dp),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Default.Share,
-                                        contentDescription = "Share",
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                                FilledIconButton(
-                                    onClick = {
-                                        Timber.tag("Haptics").d("Trigger PlayerScreen like click liked=%s", isLiked)
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                        viewModel.toggleLike()
-                                    },
-                                    shape = RoundedCornerShape(
-                                        topStart = 3.dp,
-                                        bottomStart = 3.dp,
-                                        topEnd = 50.dp,
-                                        bottomEnd = 50.dp
-                                    ),
-                                    colors =
-                                        IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        ),
-                                    modifier = Modifier.size(42.dp),
-                                ) {
-                                    Icon(
-                                        if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                                        contentDescription = if (isLiked) "Unlike" else "Like",
-                                        modifier = Modifier.size(24.dp),
-                                        tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
-                                    )
-                                }
-                            }
-                        }
+                        PlayerActionRow(
+                            isLyricsVisible = uiState.isLyricsVisible,
+                            isLyricsExpanded = uiState.isLyricsExpanded,
+                            onToggleLyricsExpanded = {
+                                Timber.tag("Haptics").d(
+                                    "Trigger PlayerScreen lyrics expand click expanded=%s",
+                                    !uiState.isLyricsExpanded
+                                )
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
+                            },
+                            onShowLyricsMenu = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen lyrics menu click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                showLyricsMenu = true
+                            },
+                            isLiked = isLiked,
+                            onLikeClick = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen like click liked=%s", isLiked)
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                viewModel.toggleLike()
+                            },
+                            onShareClick = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen share click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                viewModel.shareSong()
+                            },
+                            likeIconTint = if (isLiked) MaterialTheme.colorScheme.error else null,
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -1509,8 +1431,6 @@ private fun PlayerActionButtons(
     onShowLyricsMenu: () -> Unit,
 ) {
     val hapticManager = rememberHapticManager()
-    val leadingShape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp)
-    val trailingShape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp)
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (uiState.isLyricsVisible) {
@@ -1524,28 +1444,18 @@ private fun PlayerActionButtons(
                 Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = "More lyrics options")
             }
         } else {
-            FocusedPlayerActionIconButton(
-                onClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    onShareSong()
-                },
-                shape = leadingShape,
-            ) {
-                Icon(MetrolistIcons.Default.Share, contentDescription = "Share")
-            }
-            FocusedPlayerActionIconButton(
-                onClick = {
+            PlayerLikeShareButtons(
+                isLiked = isLiked,
+                onLikeClick = {
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     onToggleLike()
                 },
-                shape = trailingShape,
-            ) {
-                Icon(
-                    if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = if (isLiked) "Unlike" else "Like",
-                    tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
-                )
-            }
+                onShareClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onShareSong()
+                },
+                likeIconTint = if (isLiked) MaterialTheme.colorScheme.error else null,
+            )
         }
     }
 }
@@ -1571,6 +1481,103 @@ private fun FocusedPlayerActionIconButton(
             interactionSource = interactionSource,
             modifier = Modifier.fillMaxSize(),
             content = content,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PlayerActionRow(
+    isLyricsVisible: Boolean,
+    isLyricsExpanded: Boolean,
+    onToggleLyricsExpanded: () -> Unit,
+    onShowLyricsMenu: () -> Unit,
+    isLiked: Boolean,
+    onLikeClick: () -> Unit,
+    onShareClick: () -> Unit,
+    likeIconTint: Color?,
+    modifier: Modifier = Modifier,
+) {
+    if (isLyricsVisible) {
+        val expandInteractionSource = remember { MutableInteractionSource() }
+        val menuInteractionSource = remember { MutableInteractionSource() }
+
+        ButtonGroup(
+            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+            expandedRatio = 1f,
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier.height(36.dp),
+        ) {
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = isLyricsExpanded,
+                        onCheckedChange = { onToggleLyricsExpanded() },
+                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        interactionSource = expandInteractionSource,
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 36.dp)
+                            .semantics { contentDescription = "Expand" },
+                    ) {
+                        Icon(
+                            if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                                contentDescription = null,
+                            )
+                        },
+                        text = { Text(if (isLyricsExpanded) "Collapse" else "Expand") },
+                        onClick = { onToggleLyricsExpanded(); menuState.dismiss() },
+                    )
+                },
+            )
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = false,
+                        onCheckedChange = { onShowLyricsMenu() },
+                        shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        interactionSource = menuInteractionSource,
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 36.dp)
+                            .semantics { contentDescription = "More lyrics options" },
+                    ) {
+                        Icon(
+                            MetrolistIcons.Default.MoreHoriz,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = null) },
+                        text = { Text("Lyrics options") },
+                        onClick = { onShowLyricsMenu(); menuState.dismiss() },
+                    )
+                },
+            )
+        }
+    } else {
+        PlayerLikeShareButtons(
+            isLiked = isLiked,
+            onLikeClick = onLikeClick,
+            onShareClick = onShareClick,
+            likeIconTint = likeIconTint,
+            modifier = modifier,
         )
     }
 }
