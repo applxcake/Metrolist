@@ -392,13 +392,14 @@ tasks.withType<JavaExec>().configureEach {
             return null
         }
 
-        detectCursorTheme()?.let { theme ->
-            environment("XCURSOR_THEME", theme)
-            // Also set GDK variant for GTK-based components
-            environment("GDK_CURSOR_THEME", theme)
-        }
-        detectCursorSize()?.let { size ->
-            environment("XCURSOR_SIZE", size)
+        doFirst {
+            detectCursorTheme()?.let { theme ->
+                environment("XCURSOR_THEME", theme)
+                environment("GDK_CURSOR_THEME", theme)
+            }
+            detectCursorSize()?.let { size ->
+                environment("XCURSOR_SIZE", size)
+            }
         }
     }
 

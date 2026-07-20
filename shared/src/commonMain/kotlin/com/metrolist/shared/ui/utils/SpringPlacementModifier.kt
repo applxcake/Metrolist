@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.utils.modifier
 
 import androidx.compose.animation.core.DeferredTargetAnimation
+import androidx.compose.animation.core.ExperimentalAnimatableApi
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.round
  * so item placement tracks the finger exactly; once a programmatic re-flow happens
  * again, the spring resumes.
  */
+@OptIn(ExperimentalAnimatableApi::class)
 class SpringPlacementModifierNode(
     var lookaheadScope: LookaheadScope,
     var itemKey: Any,
