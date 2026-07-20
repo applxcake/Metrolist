@@ -31,10 +31,6 @@ class PlayerConnection(
     private val context: Context,
     private val scope: CoroutineScope,
 ) : ServiceConnection {
-    companion object {
-        private const val TAG = "PlayerConnection"
-    }
-
     private var service: MusicService? = null
     private var binder: MusicService.MusicBinder? = null
     private var isBound = false
@@ -325,12 +321,19 @@ class PlayerConnection(
 
     fun setRepeatMode(mode: Int) {
         if (isGuestPlaybackLocked()) return
-        service?.player?.setRepeatMode(mode)
+        val player = service?.player
+        if (player == null) return
+        if (repeatMode.value != mode) {
+            repeatMode.value = mode
+            updateCanSkip()
+        }
+        player.setRepeatMode(mode)
     }
 
     fun cycleRepeatMode() {
+        val currentMode = repeatMode.value
         val nextMode =
-            when (repeatMode.value) {
+            when (currentMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                 Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF

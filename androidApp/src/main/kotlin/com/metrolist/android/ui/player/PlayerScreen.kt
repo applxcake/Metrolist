@@ -958,7 +958,6 @@ fun PlayerScreen(
                                             else -> RepeatMode.OFF
                                         },
                                         onRepeatClick = {
-                                            Timber.tag("Haptics").d("Trigger PlayerScreen repeat click")
                                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                             viewModel.toggleRepeat()
                                         },
@@ -1360,7 +1359,6 @@ private fun LandscapePlayerContent(
                                     else -> RepeatMode.OFF
                                 },
                                 onRepeatClick = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen repeat click")
                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                     onToggleRepeat()
                                 },
@@ -1670,7 +1668,6 @@ private fun BottomControlButtons(
                             if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
                             "Repeat",
                             onClick = {
-                                Timber.tag("Haptics").d("Trigger PlayerScreen repeat button click")
                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                 onToggleRepeat()
                             },
