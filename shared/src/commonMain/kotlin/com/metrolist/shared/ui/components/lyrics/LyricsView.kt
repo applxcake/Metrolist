@@ -410,18 +410,26 @@ fun LyricsView(
             smoothPosition = currentPositionState.value
             return@LaunchedEffect
         }
-        var lastPosition = currentPositionState.value
-        var lastPositionChangeTime = -1L
+        var lastFrameTime = -1L
+        var estimate = currentPositionState.value.toDouble()
         while (true) {
             withFrameMillis { frameTime ->
-                val currentPos = currentPositionState.value
-                if (currentPos != lastPosition || lastPositionChangeTime == -1L) {
-                    lastPosition = currentPos
-                    lastPositionChangeTime = frameTime
+                if (lastFrameTime == -1L) lastFrameTime = frameTime
+                val dtMs = (frameTime - lastFrameTime).coerceIn(0L, 100L)
+                lastFrameTime = frameTime
+
+                estimate += dtMs
+
+                val real = currentPositionState.value.toDouble()
+                val error = real - estimate
+                val absError = kotlin.math.abs(error)
+                estimate += when {
+                    absError > 300.0 -> error
+                    absError > 60.0 -> error * 0.25
+                    else -> error * 0.08
                 }
-                val elapsed = frameTime - lastPositionChangeTime
-                val clampedElapsed = elapsed.coerceAtMost(300L)
-                smoothPosition = currentPos + clampedElapsed
+
+                smoothPosition = estimate.toLong()
             }
         }
     }
@@ -546,6 +554,7 @@ fun LyricsView(
 
     val scrollInCode = remember { mutableStateOf(false) }
     val isHardJump = remember { mutableStateOf(false) }
+    val hardJumpGeneration = remember { mutableIntStateOf(0) }
     val isManualScrolling by remember {
         derivedStateOf { (lazyListState.isScrollInProgress && !scrollInCode.value) || isHardJump.value }
     }
@@ -599,6 +608,7 @@ fun LyricsView(
                         lazyListState.scrollBy(scrollOffset.toFloat())
                     } else {
                         isHardJump.value = true
+                        hardJumpGeneration.intValue++
                         lazyListState.scrollToItem(targetIndex, -anchorPx - keepAliveZonePx)
                         val landed = lazyListState.layoutInfo.visibleItemsInfo
                         val landedBlock = landed.filter { it.index in blockListIndices }
@@ -709,6 +719,13 @@ fun LyricsView(
                             val itemAlpha = remember(itemKey) { Animatable(if (isManualScrolling) 1f else 0f) }
                             LaunchedEffect(itemKey) {
                                 if (itemAlpha.value < 1f) {
+                                    delay(100L)
+                                    itemAlpha.animateTo(1f, tween(200))
+                                }
+                            }
+                            LaunchedEffect(hardJumpGeneration.intValue) {
+                                if (hardJumpGeneration.intValue > 0) {
+                                    itemAlpha.snapTo(0f)
                                     delay(100L)
                                     itemAlpha.animateTo(1f, tween(200))
                                 }

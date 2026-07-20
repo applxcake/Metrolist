@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -160,6 +161,7 @@ internal fun InlineLyricsLine(
             textAlign     = alignment,
             textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
             fontFamily    = bodyFontFamily,
+            textMotion    = TextMotion.Animated,
             lineHeightStyle = LineHeightStyle(
                 alignment = LineHeightStyle.Alignment.Center,
                 trim      = LineHeightStyle.Trim.Both,
@@ -1252,7 +1254,7 @@ internal fun WordLevelLyricsImpl(
                 }
                 .graphicsLayer {
                     clip = false
-                    compositingStrategy = if (anyGlowPossible && isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                 }
         ) {
             val pastColor = if (curColorState <= 0f) expressiveAccent else lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
