@@ -21,6 +21,8 @@ fun Throwable.shouldReportPlaybackFailure(): Boolean {
     var current: Throwable? = this
     while (current != null) {
         if (current is CancellationException) return false
+        // Network exception types differ between Ktor and each platform.
+        if (current::class.simpleName in TRANSIENT_CONNECTIVITY_FAILURES) return false
         if (current is StreamResolveException &&
             current.reason in
             setOf(
@@ -34,3 +36,14 @@ fun Throwable.shouldReportPlaybackFailure(): Boolean {
     }
     return true
 }
+
+private val TRANSIENT_CONNECTIVITY_FAILURES =
+    setOf(
+        "ConnectException",
+        "ConnectTimeoutException",
+        "HttpRequestTimeoutException",
+        "NoRouteToHostException",
+        "SocketTimeoutException",
+        "UnknownHostException",
+        "UnresolvedAddressException",
+    )

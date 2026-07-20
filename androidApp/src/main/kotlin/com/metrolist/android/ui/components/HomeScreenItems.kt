@@ -1423,86 +1423,81 @@ fun TrackItemCarousel(
     onItemClick: (YTItem) -> Unit,
     onShowMenu: ((YTItem) -> Unit)? = null,
 ) {
-    M3UncontainedCarousel(
-        itemCount = items.size,
-        itemWidth = OneRowItemSize,
-        itemSpacing = 5.dp,
-        contentPadding = PaddingValues(horizontal = 0.dp),
-        modifier = Modifier.fillMaxWidth().height(170.dp),
-    ) { index ->
-        val item = items[index]
-        Column(
-            modifier = Modifier
-                .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
-                .combinedClickable(
-                    onClick = { onItemClick(item) },
-                    onLongClick = onShowMenu?.let { showMenu -> { showMenu(item) } },
-                ),
-        ) {
-            Box(modifier = Modifier.size(OneRowItemSize)) {
-                if (item.thumbnail != null) {
-                    AsyncImage(
-                        url = item.thumbnail,
-                        contentDescription = item.title,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .maskClip(RoundedCornerShape(LargeItemCornerRadius)),
-                        contentScale = ContentScale.Crop,
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .maskClip(RoundedCornerShape(ThumbnailCornerRadius))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                    )
-                }
-            }
-        Column(
-            modifier = Modifier
-                .graphicsLayer {
-                    alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
-                }
-        ) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
-                    if (isExplicit) {
-                        Text(
-                            text = "✱ ",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        contentPadding = PaddingValues(horizontal = 1.dp),
+        modifier = Modifier.fillMaxWidth().height(170.dp).focusGroup(),
+    ) {
+        itemsIndexed(items) { _, item ->
+            Column(
+                modifier = Modifier
+                    .width(OneRowItemSize)
+                    .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
+                    .combinedClickable(
+                        onClick = { onItemClick(item) },
+                        onLongClick = onShowMenu?.let { showMenu -> { showMenu(item) } },
+                    ),
+            ) {
+                Box(modifier = Modifier.size(OneRowItemSize)) {
+                    if (item.thumbnail != null) {
+                        AsyncImage(
+                            url = item.thumbnail,
+                            contentDescription = item.title,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(LargeItemCornerRadius)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
                     }
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
-                val subtitle = when (item) {
-                    is SongItem -> item.artists.joinToString { it.name }
-                    is AlbumItem -> item.artists.joinToString { it.name }
-                    is ArtistItem -> "Artist"
-                    is PlaylistItem -> item.author ?: "Playlist"
-                    is PodcastItem -> item.author ?: "Podcast"
-                    is EpisodeItem -> item.author?.name ?: "Episode"
-                    is BrowseItem -> item.subtitle ?: "Browse"
-                }
-                if (subtitle.isNotEmpty()) {
-                    Text(
-                        text = subtitle,
+                Column {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
                         modifier = Modifier.padding(horizontal = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
+                        if (isExplicit) {
+                            Text(
+                                text = "✱ ",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val subtitle = when (item) {
+                        is SongItem -> item.artists.joinToString { it.name }
+                        is AlbumItem -> item.artists.joinToString { it.name }
+                        is ArtistItem -> "Artist"
+                        is PlaylistItem -> item.author ?: "Playlist"
+                        is PodcastItem -> item.author ?: "Podcast"
+                        is EpisodeItem -> item.author?.name ?: "Episode"
+                        is BrowseItem -> item.subtitle ?: "Browse"
+                    }
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            text = subtitle,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

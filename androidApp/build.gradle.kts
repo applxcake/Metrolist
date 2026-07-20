@@ -13,6 +13,8 @@ sentry {
     includeSourceContext.set(sentryAuthToken.isPresent)
     autoUploadSourceContext.set(sentryAuthToken.isPresent)
     autoUploadProguardMapping.set(sentryAuthToken.isPresent)
+    uploadNativeSymbols.set(sentryAuthToken.isPresent)
+    autoUploadNativeSymbols.set(sentryAuthToken.isPresent)
     additionalSourceDirsForSourceContext.set(
         setOf(
             rootProject.file("shared/src/commonMain/kotlin").absolutePath,
@@ -218,7 +220,8 @@ dependencies {
     androidTestImplementation(libs.junit4)
     testImplementation(libs.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
-    implementation(libs.chucker)
+    debugImplementation(libs.chucker)
+    releaseImplementation(libs.chucker.no.op)
 
     coreLibraryDesugaring(libs.desugaring)
 }

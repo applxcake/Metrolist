@@ -7,8 +7,8 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ContainedLoadingIndicator as MaterialContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
+@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ContainedLoadingIndicator(
@@ -24,13 +25,13 @@ fun ContainedLoadingIndicator(
     containerColor: Color = LoadingIndicatorDefaults.containedContainerColor,
     indicatorColor: Color = LoadingIndicatorDefaults.containedIndicatorColor,
 ) {
-    MaterialContainedLoadingIndicator(
+    CircularProgressIndicator(
         modifier = modifier,
-        containerColor = containerColor,
-        indicatorColor = indicatorColor,
+        color = indicatorColor,
     )
 }
 
+@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ContainedLoadingIndicator(
@@ -39,11 +40,10 @@ fun ContainedLoadingIndicator(
     containerColor: Color = LoadingIndicatorDefaults.containedContainerColor,
     indicatorColor: Color = LoadingIndicatorDefaults.containedIndicatorColor,
 ) {
-    MaterialContainedLoadingIndicator(
+    CircularProgressIndicator(
         progress = progress,
         modifier = modifier,
-        containerColor = containerColor,
-        indicatorColor = indicatorColor,
+        color = indicatorColor,
     )
 }
 
@@ -79,4 +79,3 @@ fun WavyCircularProgressIndicator(
         trackColor = trackColor,
     )
 }
-

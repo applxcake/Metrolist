@@ -123,6 +123,7 @@ splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "spla
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
 chucker = { module = "com.github.chuckerteam.chucker:library", version.ref = "chucker" }
+chucker-no-op = { module = "com.github.chuckerteam.chucker:library-no-op", version.ref = "chucker" }
 markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "markdownRenderer" }
 markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 markdown-renderer-coil3 = { module = "com.mikepenz:multiplatform-markdown-renderer-coil3", version.ref = "markdownRenderer" }

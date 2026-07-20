@@ -99,6 +99,8 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
+import java.nio.file.Files
+import java.sql.DriverManager
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -339,6 +341,40 @@ private val isShuttingDown = AtomicBoolean(false)
 private val applicationScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 private val shutdownScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
+private fun startupRuntimeAvailable(): Boolean {
+    var probe: java.nio.file.Path? = null
+    return try {
+        probe = Files.createTempFile("metrolist-startup-", ".tmp")
+        Files.write(probe, ByteArray(4096))
+        Class.forName("org.sqlite.JDBC")
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { }
+        true
+    } catch (error: Throwable) {
+        if (error !is Exception && error !is LinkageError) throw error
+        val location = System.getProperty("java.io.tmpdir")
+        val message =
+            "Metrolist cannot initialize its native runtime or temporary storage.\n\n" +
+                "Location: $location\n" +
+                "Error: ${error.message ?: error::class.simpleName}\n\n" +
+                "Free disk space or adjust the temporary directory, then restart Metrolist."
+        System.err.println(message)
+        error.printStackTrace(System.err)
+        if (!GraphicsEnvironment.isHeadless()) {
+            runCatching {
+                javax.swing.JOptionPane.showMessageDialog(
+                    null,
+                    message,
+                    "Metrolist startup error",
+                    javax.swing.JOptionPane.ERROR_MESSAGE,
+                )
+            }
+        }
+        false
+    } finally {
+        probe?.let { runCatching { Files.deleteIfExists(it) } }
+    }
+}
+
 private fun shutdownApp(
     windowState: WindowState?,
     placementBeforeFullscreen: WindowPlacement? = null,
@@ -368,6 +404,7 @@ private fun shutdownApp(
 }
 
 fun main() {
+    if (!startupRuntimeAvailable()) return
     com.metrolist.desktop.backup.DesktopBackupRestoreManager.applyPendingRestore(Settings.shared)
     // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
@@ -410,7 +447,8 @@ fun main() {
     }
 
     CoroutineScope(Dispatchers.Default).launch {
-        org.koin.core.context.GlobalContext.get().get<StreamResolver>().prewarm()
+        runCatching { org.koin.core.context.GlobalContext.get().get<StreamResolver>().prewarm() }
+            .onFailure { AppLogger.warning("Main", "Stream resolver prewarm failed", it) }
     }
 
     LastFM.initialize(
@@ -451,6 +489,7 @@ fun main() {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true
     }
+    val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
     // Initialize system theme detection for auto dark/light mode
     @Suppress("UNUSED_EXPRESSION")
@@ -577,11 +616,11 @@ fun main() {
 
         Window(
             onCloseRequest = {
-                shutdownApp(windowState, placementBeforeFullscreen.value) { exitApplication() }
+                shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
             },
             title = "Metrolist",
             state = windowState,
-            undecorated = !Settings.shared.enableSystemWindowFrame,
+            undecorated = !useSystemWindowFrame,
             icon = dynamicIcon,
         ) {
             LaunchedEffect(Unit) {
@@ -639,12 +678,12 @@ fun main() {
 
             LaunchedEffect(window) {
                 ComposeTrayManager.initialize(windowState) {
-                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitApplication() }
+                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
                 }
             }
 
             // Apply native window shape clipping for rounded corners on Windows/Mac
-            if (!isLinux && !Settings.shared.enableSystemWindowFrame) {
+            if (!isLinux && !useSystemWindowFrame) {
                 LaunchedEffect(UiState.isMaximized, window) {
                     try {
                         if (!window.isUndecorated) return@LaunchedEffect
@@ -699,7 +738,7 @@ fun main() {
             // On Linux: use window.shape to clip rounded corners instead of transparency.
             // This lets tiling WMs (i3, sway, Hyprland, etc.) treat the window as a normal
             // tileable window rather than force-floating it.
-            if (isLinux && !Settings.shared.enableSystemWindowFrame) {
+            if (isLinux && !useSystemWindowFrame) {
                 DisposableEffect(window) {
                     fun applyShape() {
                         try {
@@ -763,7 +802,7 @@ fun main() {
             App(
                 onClose = {
                     AppLogger.info("Main", "Application shutting down")
-                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitApplication() }
+                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
                 },
                 onMinimize = { windowState.isMinimized = true },
                 onMaximize = {

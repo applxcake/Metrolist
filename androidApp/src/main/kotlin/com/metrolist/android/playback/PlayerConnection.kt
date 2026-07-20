@@ -18,6 +18,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @UnstableApi
 class PlayerConnection(
@@ -96,7 +98,11 @@ class PlayerConnection(
             Intent(context, MusicService::class.java).apply {
                 putExtra("internal_bind", true)
             }
-        context.startService(intent)
+        try {
+            context.startService(intent)
+        } catch (_: IllegalStateException) {
+            // Binding is allowed when Android rejects starting a background service.
+        }
         context.bindService(intent, this, Context.BIND_AUTO_CREATE)
     }
 
@@ -245,7 +251,9 @@ class PlayerConnection(
             val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
             if (songs.isEmpty()) return@launch
             val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-            playQueue(songs, seedIndex, "${song.title} Radio")
+            withContext(Dispatchers.Main.immediate) {
+                playQueue(songs, seedIndex, "${song.title} Radio")
+            }
         }
     }
 

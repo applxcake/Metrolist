@@ -9,10 +9,11 @@ internal object PlaybackErrorReporter {
         error: Throwable,
         context: PlaybackErrorContext,
     ) {
+        if (context.recovered == true) return
         if (!error.shouldReportPlaybackFailure()) return
 
         Sentry.captureException(error) { scope ->
-            scope.level = if (context.recovered == true) SentryLevel.WARNING else SentryLevel.ERROR
+            scope.level = SentryLevel.ERROR
             scope.setTag("error.domain", "playback")
             scope.setTag("playback.stage", context.stage)
             context.clientName?.let { scope.setTag("playback.client", it) }

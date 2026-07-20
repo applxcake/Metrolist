@@ -26,6 +26,19 @@ class PlaybackReportingPolicyTest {
     }
 
     @Test
+    fun transientConnectivityFailuresAreNotReported() {
+        assertFalse(UnknownHostException().shouldReportPlaybackFailure())
+        assertFalse(IllegalStateException("source error", SocketTimeoutException()).shouldReportPlaybackFailure())
+        assertFalse(
+            StreamResolveException(
+                StreamResolveException.Reason.NETWORK,
+                "Unable to fetch stream data from YouTube.",
+                HttpRequestTimeoutException(),
+            ).shouldReportPlaybackFailure(),
+        )
+    }
+
+    @Test
     fun playabilityResponsesMapToExpectedAvailabilityReasons() {
         assertEquals(
             StreamResolveException.Reason.AGE_RESTRICTED,
@@ -41,3 +54,9 @@ class PlaybackReportingPolicyTest {
     private fun streamFailure(reason: StreamResolveException.Reason) =
         StreamResolveException(reason, "playback failed")
 }
+
+private class UnknownHostException : Exception()
+
+private class SocketTimeoutException : Exception()
+
+private class HttpRequestTimeoutException : Exception()
