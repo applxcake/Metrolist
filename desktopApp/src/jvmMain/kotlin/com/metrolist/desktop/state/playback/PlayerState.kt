@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
@@ -118,7 +119,8 @@ object PlayerState {
     init {
         // Legacy rows have no account owner and must never be submitted to a later account.
         scope.launch(Dispatchers.IO) {
-            HistoryRepository.clearQueuedScrobbles()
+            runCatching { HistoryRepository.clearQueuedScrobbles() }
+                .onFailure { AppLogger.warning("PlayerState", "Failed to clear legacy queued scrobbles", it) }
         }
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())

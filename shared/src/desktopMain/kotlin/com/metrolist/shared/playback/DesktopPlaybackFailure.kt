@@ -6,4 +6,5 @@ data class DesktopPlaybackFailure(
     val cause: Throwable? = null,
     val sourceName: String? = null,
     val code: String? = null,
+    val isReportable: Boolean = true,
 )

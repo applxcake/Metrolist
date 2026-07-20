@@ -21,6 +21,7 @@ internal object PlaybackErrorReporter {
         error: Throwable,
         context: PlaybackErrorContext,
     ) {
+        if (context.recovered == true) return
         if (!error.shouldReportPlaybackFailure()) return
         capture(error, context)
     }
@@ -29,6 +30,8 @@ internal object PlaybackErrorReporter {
         failure: DesktopPlaybackFailure,
         context: PlaybackErrorContext,
     ) {
+        if (context.recovered == true) return
+        if (!failure.isReportable) return
         val error = failure.cause ?: DesktopPlaybackException(failure.message)
         if (!error.shouldReportPlaybackFailure()) return
         capture(
@@ -46,7 +49,7 @@ internal object PlaybackErrorReporter {
         context: PlaybackErrorContext,
     ) {
         Sentry.captureException(error) { scope ->
-            scope.level = if (context.recovered == true) SentryLevel.WARNING else SentryLevel.ERROR
+            scope.level = SentryLevel.ERROR
             scope.setTag("error.domain", "playback")
             scope.setTag("playback.stage", context.stage)
             context.clientName?.let { scope.setTag("playback.client", it) }

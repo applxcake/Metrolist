@@ -152,6 +152,24 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity-alias
+            android:name=".MainActivityOriginal"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Metrolist KMP"
+            android:targetActivity="com.metrolist.android.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
             android:name=".MainActivityArcticHaze"
             android:enabled="false"
             android:exported="true"
@@ -227,7 +245,7 @@
             android:name=".MainActivityDynamicBg"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_dynamic_bg"
+            android:icon="@mipmap/ic_launcher"
             android:label="Metrolist KMP"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -297,9 +315,9 @@
 
         <activity-alias
             android:name=".MainActivityDefault"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_default"
+            android:icon="@mipmap/ic_launcher"
             android:label="Metrolist KMP"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>
@@ -317,7 +335,7 @@
             android:name=".MainActivityDynamic"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_dynamic"
+            android:icon="@mipmap/ic_launcher"
             android:label="Metrolist KMP"
             android:targetActivity="com.metrolist.android.MainActivity">
             <intent-filter>

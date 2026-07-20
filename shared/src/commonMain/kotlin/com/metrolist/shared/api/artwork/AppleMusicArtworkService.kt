@@ -12,6 +12,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -151,7 +152,7 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             }
         } catch (e: Exception) {
             YtLogger.w(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}")
-            null
+            return null
         }
 
         cacheMutex.withLock { cache[cacheKey] = result }
@@ -179,6 +180,7 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
 
         val seen = mutableSetOf<Long>()
         val allResults = mutableListOf<ITunesSearchResult>()
+        var hadFailedResponse = false
 
         val queries = buildList {
             add("$cleanArtist $cleanTitle")
@@ -196,7 +198,16 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
                 parameter("limit", 50)
                 parameter("country", "US")
             }
-            val parsed = json.decodeFromString<ITunesSearchResponse>(response.bodyAsText())
+            val body = response.bodyAsText()
+            if (!response.status.isSuccess() || body.isBlank()) {
+                YtLogger.w(
+                    TAG,
+                    "iTunes search skipped for \"$query\": status=${response.status}, emptyBody=${body.isBlank()}",
+                )
+                hadFailedResponse = true
+                continue
+            }
+            val parsed = json.decodeFromString<ITunesSearchResponse>(body)
             val newResults = parsed.results.filter {
                 it.artworkUrl100 != null && it.kind == "song" && it.trackId !in seen
             }
@@ -226,6 +237,10 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             }
         }
 
+        if (allResults.isEmpty() && hadFailedResponse) {
+            throw IllegalStateException("iTunes search returned no usable response.")
+        }
+
         return allResults
     }
 
@@ -243,7 +258,15 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             parameter("limit", 200)
             parameter("country", "US")
         }
-        val parsed = json.decodeFromString<ITunesLookupResponse>(response.bodyAsText())
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess() || body.isBlank()) {
+            YtLogger.w(
+                TAG,
+                "Artist lookup skipped for $artistId: status=${response.status}, emptyBody=${body.isBlank()}",
+            )
+            throw IllegalStateException("iTunes artist lookup returned no usable response.")
+        }
+        val parsed = json.decodeFromString<ITunesLookupResponse>(body)
         return parsed.results.filter {
             it.artworkUrl100 != null && it.kind == "song" && it.trackId !in seen
         }
@@ -261,7 +284,15 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             parameter("limit", 3)
             parameter("country", "US")
         }
-        val parsed = json.decodeFromString<ITunesArtistSearchResponse>(response.bodyAsText())
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess() || body.isBlank()) {
+            YtLogger.w(
+                TAG,
+                "Artist ID lookup skipped for \"$artistName\": status=${response.status}, emptyBody=${body.isBlank()}",
+            )
+            throw IllegalStateException("iTunes artist search returned no usable response.")
+        }
+        val parsed = json.decodeFromString<ITunesArtistSearchResponse>(body)
         val match = parsed.results.firstOrNull {
             cleanArtist(it.artistName).equals(artistName, ignoreCase = true)
         }

@@ -76,6 +76,7 @@ class GStreamerPlayer {
                     DesktopPlaybackFailure(
                         stage = "gstreamer_missing_https",
                         message = missingHttpsMessage,
+                        isReportable = false,
                     ),
                 )
             }
@@ -109,6 +110,7 @@ class GStreamerPlayer {
                     stage = "gstreamer_initialize",
                     message = "GStreamer initialization failed: ${e.message}",
                     cause = e,
+                    isReportable = !e.hasUnsatisfiedNativeDependency(),
                 ),
             )
         }
@@ -272,6 +274,7 @@ class GStreamerPlayer {
                         message = failureMessage,
                         sourceName = source.name,
                         code = code.toString(),
+                        isReportable = !missingHttpsHandler,
                     )
                 // Missing system URI handlers are not stream/profile failures; avoid client retries.
                 if (!missingHttpsHandler && isStreamUrlError(source.name, message)) {
@@ -300,6 +303,7 @@ class GStreamerPlayer {
                         stage = "gstreamer_start",
                         message = "Failed to start playback",
                         cause = IllegalStateException("GStreamer failed to enter the PLAYING state."),
+                        isReportable = false,
                     ),
                 )
                 _isPlaying.value = false
@@ -319,6 +323,15 @@ class GStreamerPlayer {
     private fun setLoadFailure(failure: DesktopPlaybackFailure) {
         _loadFailure.value = failure
         _loadError.value = failure.message
+    }
+
+    private fun Throwable.hasUnsatisfiedNativeDependency(): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            if (current is UnsatisfiedLinkError) return true
+            current = current.cause?.takeUnless { it === current }
+        }
+        return false
     }
 
     private fun findBestAudioSink(): Element? {

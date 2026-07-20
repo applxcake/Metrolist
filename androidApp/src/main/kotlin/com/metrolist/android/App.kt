@@ -46,7 +46,7 @@ class App : Application(), SingletonImageLoader.Factory {
         private const val CHUCKER_DATABASE_NAME = "chucker.db"
         private const val CHUCKER_STORAGE_PREFERENCES = "metrolist_chucker_storage"
         private const val CHUCKER_STORAGE_VERSION_KEY = "version"
-        private const val CHUCKER_STORAGE_VERSION = 1
+        private const val CHUCKER_STORAGE_VERSION = 2
         lateinit var instance: App
             private set
 

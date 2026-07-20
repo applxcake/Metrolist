@@ -70,7 +70,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var androidCustomFontName by preference(AndroidCustomFontNameKey.name, "")
     var animatedGradient by preference(true)
     var enableHighRefreshRate by preference(EnableHighRefreshRateKey.name, false)
-    var appIcon by preference(AppIconKey.name, "DYNAMIC")
+    var appIcon by preference(AppIconKey.name, "ORIGINAL")
     var enableHapticFeedback by preference(true)
     var sideMenuWelcomeSeen by preference(false)
 

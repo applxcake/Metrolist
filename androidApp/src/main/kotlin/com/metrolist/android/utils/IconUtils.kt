@@ -13,6 +13,7 @@ import androidx.annotation.StringRes
 import com.metrolist.android.R
 
 private const val MANIFEST_PACKAGE = "com.metrolist.android"
+private val LEGACY_ALIAS_NAMES = listOf("MainActivityDefault", "MainActivityDynamic", "MainActivityDynamicBg")
 
 enum class AppIcon(
     val aliasName: String,
@@ -20,16 +21,11 @@ enum class AppIcon(
     @DrawableRes val previewRes: Int,
     val enabledByDefault: Boolean = false,
 ) {
-    DEFAULT(
-        aliasName = "MainActivityDefault",
-        labelRes = R.string.app_icon_default,
-        previewRes = R.drawable.app_icon_default_full,
+    ORIGINAL(
+        aliasName = "MainActivityOriginal",
+        labelRes = R.string.app_icon_original,
+        previewRes = R.drawable.app_icon_original_preview,
         enabledByDefault = true,
-    ),
-    DYNAMIC(
-        aliasName = "MainActivityDynamic",
-        labelRes = R.string.app_icon_dynamic,
-        previewRes = R.drawable.app_icon_dynamic_full,
     ),
     ARCTIC_HAZE(
         aliasName = "MainActivityArcticHaze",
@@ -51,11 +47,6 @@ enum class AppIcon(
         labelRes = R.string.app_icon_pride_special,
         previewRes = R.drawable.app_icon_pride_special_full,
     ),
-    DYNAMIC_BG(
-        aliasName = "MainActivityDynamicBg",
-        labelRes = R.string.app_icon_dynamic_bg,
-        previewRes = R.drawable.app_icon_dynamic_bg_full,
-    ),
     STATIC(
         aliasName = "MainActivityKayeStatic",
         labelRes = R.string.app_icon_static,
@@ -74,7 +65,7 @@ enum class AppIcon(
     ;
 
     companion object {
-        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: DYNAMIC
+        fun fromPreference(value: String): AppIcon = entries.firstOrNull { it.name == value } ?: ORIGINAL
     }
 }
 
@@ -97,6 +88,17 @@ object IconUtils {
         AppIcon.entries.filterNot { it == icon }.forEach { other ->
             val component = other.componentName(context)
             if (pm.isEnabled(component, other.enabledByDefault)) {
+                pm.setComponentEnabledSetting(
+                    component,
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+
+        LEGACY_ALIAS_NAMES.forEach { aliasName ->
+            val component = ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
+            if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
                 pm.setComponentEnabledSetting(
                     component,
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
