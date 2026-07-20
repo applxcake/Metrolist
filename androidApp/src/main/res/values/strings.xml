@@ -927,7 +927,6 @@
     <string name="album_load_error">Error loading album</string>
     <string name="album_no_songs">No songs in this album</string>
     <string name="album_type_with_year">Album • %1$s</string>
-    <string name="album_year_and_type">%1$s • Album</string>
     <string name="already_in_playlist_name">Already in %1$s</string>
     <string name="animated_gradient">Animated gradient</string>
     <string name="appearance_show_home_greeting">Show home greeting</string>

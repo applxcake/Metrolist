@@ -58,6 +58,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.booleanOrNull
 
+private val YEAR_REGEX = Regex("\\d{4}")
+
 // Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
     artistName: String,
@@ -3991,6 +3993,12 @@ class YouTubeRepository(
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() }
 
+            fun extractYear(runs: JsonArray?): String? =
+                runs?.firstNotNullOfOrNull { run ->
+                    val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull?.trim()
+                    if (text != null && text.matches(YEAR_REGEX)) text else null
+                }
+
             fun JsonObject.isPodcastEpisodeRenderer(): Boolean =
                 toString().contains("MUSIC_VIDEO_TYPE_PODCAST_EPISODE") ||
                     toString().contains("MUSIC_PAGE_TYPE_PODCAST_EPISODE_DETAIL_PAGE")
@@ -4005,6 +4013,7 @@ class YouTubeRepository(
                 subtitle: String? = null,
                 songCount: String? = null,
                 isEditable: Boolean = false,
+                year: String? = null,
             ): YTItem =
                 when {
                     pageType.isPodcastPageType() || browseId.startsWith("MPSP") ->
@@ -4014,7 +4023,7 @@ class YouTubeRepository(
                         ArtistItem(browseId, title, thumbnail)
 
                     pageType.isAlbumPageType() || browseId.startsWith("MPREb") || browseId.contains("release_detail") ->
-                        AlbumItem(browseId, title, thumbnail, artists)
+                        AlbumItem(browseId, title, thumbnail, artists, year = year)
 
                     pageType.isPlaylistPageType() || browseId.isPlaylistBrowseId() ->
                         PlaylistItem(browseId, title, thumbnail, songCount = songCount, isEditable = isEditable)
@@ -4322,6 +4331,7 @@ class YouTubeRepository(
                             subtitle = browseSubtitle,
                             songCount = browseSubtitle,
                             isEditable = item.toString().contains("editPlaylistEndpoint"),
+                            year = extractYear(subtitleRuns ?: flexSubtitleRuns),
                         )
                     }
 
@@ -4406,6 +4416,7 @@ class YouTubeRepository(
                             subtitle = browseSubtitle,
                             songCount = browseSubtitle,
                             isEditable = item.toString().contains("editPlaylistEndpoint"),
+                            year = extractYear(subtitleRuns),
                         )
                     }
 

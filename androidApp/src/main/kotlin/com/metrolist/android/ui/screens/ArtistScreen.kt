@@ -563,11 +563,14 @@ private fun LatestReleaseSection(
                     )
 
                     if (item is AlbumItem) {
-                        Text(
-                            text = stringResource(R.string.album_year_and_type, item.year ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val releaseYear = item.year
+                        if (!releaseYear.isNullOrEmpty()) {
+                            Text(
+                                text = releaseYear,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -726,7 +729,7 @@ private fun ArtistGridItem(
         )
 
         val subtitle = when (item) {
-            is AlbumItem -> stringResource(R.string.album_year_and_type, item.year ?: "")
+            is AlbumItem -> item.year ?: ""
             is SongItem -> item.artists.joinToString { it.name }
             else -> ""
         }
