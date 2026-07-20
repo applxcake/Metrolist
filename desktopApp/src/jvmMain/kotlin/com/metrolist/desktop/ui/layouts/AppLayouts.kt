@@ -108,10 +108,7 @@ private var lastExpandedSidebarWidth by mutableFloatStateOf(
     ),
 )
 private var showAccountPanel by mutableStateOf(false)
-private val CompactMinWidth = 0.dp
-private val CompactMaxWidth = 599.dp
-
-private fun isCompactWidth(width: Dp): Boolean = width in CompactMinWidth..CompactMaxWidth
+private fun isCompactWidth(width: Dp): Boolean = width < 600.dp
 
 private fun updateSidebarWidth(width: Float) {
     sidebarWidth = width.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value)
