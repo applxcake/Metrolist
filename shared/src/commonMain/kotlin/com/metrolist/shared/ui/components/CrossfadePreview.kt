@@ -23,7 +23,7 @@ import kotlin.math.sin
 
 @Composable
 fun CrossfadePreview(
-    durationSeconds: Int,
+    durationText: String,
     modifier: Modifier = Modifier,
 ) {
     val incoming = MaterialTheme.colorScheme.primary
@@ -58,7 +58,7 @@ fun CrossfadePreview(
             drawLine(incoming, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 2f)
         }
         Text(
-            text = "$durationSeconds seconds",
+            text = durationText,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier

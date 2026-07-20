@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.metrolist.android.BuildConfig
+import com.metrolist.android.R
 import com.metrolist.android.ui.screens.CrashActivity
 import timber.log.Timber
 import java.io.PrintWriter
@@ -51,16 +52,28 @@ class CrashHandler private constructor(
                 }.toString()
 
         return buildString {
-            appendLine("Metrolist Crash Report")
+            appendLine(applicationContext.getString(R.string.crash_report_subject))
             appendLine("=".repeat(50))
             appendLine()
-            appendLine("Manufacturer: ${Build.MANUFACTURER}")
-            appendLine("Device: ${Build.MODEL}")
-            appendLine("Android version: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
-            appendLine("App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            appendLine(applicationContext.getString(R.string.crash_report_manufacturer, Build.MANUFACTURER))
+            appendLine(applicationContext.getString(R.string.crash_report_device, Build.MODEL))
+            appendLine(
+                applicationContext.getString(
+                    R.string.crash_report_android_version,
+                    Build.VERSION.RELEASE,
+                    Build.VERSION.SDK_INT,
+                ),
+            )
+            appendLine(
+                applicationContext.getString(
+                    R.string.crash_report_app_version,
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE,
+                ),
+            )
             appendLine()
             appendLine("=".repeat(50))
-            appendLine("Stacktrace:")
+            appendLine(applicationContext.getString(R.string.crash_report_stacktrace))
             appendLine("=".repeat(50))
             appendLine()
             append(stackTrace)

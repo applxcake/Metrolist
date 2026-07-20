@@ -1,6 +1,5 @@
 package com.metrolist.android.ui.screens.settings
 
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun StyleScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val selectedAppIcon = AppIcon.fromPreference(Settings.shared.appIcon)
@@ -44,7 +45,7 @@ fun StyleScreen(onNavigateBack: () -> Unit) {
                     Settings.shared.androidCustomFontName = font.displayName
                     Toast.makeText(
                         context,
-                        context.getString(R.string.app_font_applied, font.displayName),
+                        resources.getString(R.string.app_font_applied, font.displayName),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }.onFailure {
@@ -69,7 +70,7 @@ fun StyleScreen(onNavigateBack: () -> Unit) {
                             } else {
                                 Settings.shared.themeMode
                             },
-                        optionToString = { it.toDisplayName() },
+                        optionToString = { stringResource(it.labelRes()) },
                         onOptionSelected = { mode ->
                             when (mode) {
                                 ThemeMode.PURE_BLACK -> {
@@ -184,10 +185,10 @@ fun StyleScreen(onNavigateBack: () -> Unit) {
     }
 }
 
-private fun ThemeMode.toDisplayName(): String =
+private fun ThemeMode.labelRes(): Int =
     when (this) {
-        ThemeMode.AUTO -> "Auto"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.DARK -> "Dark"
-        ThemeMode.PURE_BLACK -> "Pure black"
+        ThemeMode.AUTO -> R.string.theme_mode_auto
+        ThemeMode.LIGHT -> R.string.theme_mode_light
+        ThemeMode.DARK -> R.string.theme_mode_dark
+        ThemeMode.PURE_BLACK -> R.string.pure_black
     }

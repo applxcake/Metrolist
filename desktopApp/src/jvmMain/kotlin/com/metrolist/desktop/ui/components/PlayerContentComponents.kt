@@ -48,8 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 @Composable
 fun PlayerContentColumn(
@@ -132,6 +130,8 @@ fun PlayerCoreContent(
             Box(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 PlayerPrimaryControls(
                     isPlaying = isPlaying,
+                    playText = "Play",
+                    pauseText = "Pause",
                     onSkipPrevious = { PlayerState.skipPrevious() },
                     onTogglePlay = { PlayerState.togglePlay() },
                     onSkipNext = { PlayerState.skipNext() },

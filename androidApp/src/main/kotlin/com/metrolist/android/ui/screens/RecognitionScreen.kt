@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.menu.PlaylistChooser
 import com.metrolist.android.ui.tv.tvFocusHighlight
@@ -64,6 +67,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
+import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.db.entities.toSongItem
@@ -83,6 +87,7 @@ import kotlin.time.Clock
 @Composable
 fun RecognitionScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
@@ -144,7 +149,7 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
         }
     }
 
-    SettingsSubScreen(title = "Song recognition", onNavigateBack = onNavigateBack) {
+    SettingsSubScreen(title = stringResource(R.string.song_recognition), onNavigateBack = onNavigateBack) {
         if (showHistory) {
             RecognitionHistoryContent(
                 history = recognitionHistory,
@@ -165,18 +170,28 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                TextButton(onClick = { showHistory = true }) { Text("Recognition history") }
+                TextButton(onClick = { showHistory = true }) { Text(stringResource(R.string.recognition_history)) }
                 AnimatedContent(status, label = "recognition_status") { current ->
                     when (current) {
                         RecognitionStatus.Ready -> if (hasMicrophone) {
                             ReadyRecognition(::startRecognition)
                         } else {
-                            MessageRecognition("Microphone unavailable", "This device does not provide a microphone.", null)
+                            MessageRecognition(
+                                stringResource(R.string.microphone_unavailable),
+                                stringResource(R.string.device_has_no_microphone),
+                                null,
+                            )
                         }
-                        RecognitionStatus.Listening -> BusyRecognition("Listening", "Keep the microphone close to the music.")
-                        RecognitionStatus.Processing -> BusyRecognition("Matching", "Generating a fingerprint and checking Shazam.")
-                        is RecognitionStatus.NoMatch -> MessageRecognition("No match", current.message, ::startRecognition)
-                        is RecognitionStatus.Error -> MessageRecognition("Recognition failed", current.message, ::startRecognition)
+                        RecognitionStatus.Listening -> BusyRecognition(
+                            stringResource(R.string.listening),
+                            stringResource(R.string.keep_microphone_close),
+                        )
+                        RecognitionStatus.Processing -> BusyRecognition(
+                            stringResource(R.string.matching),
+                            stringResource(R.string.checking_shazam_fingerprint),
+                        )
+                        is RecognitionStatus.NoMatch -> MessageRecognition(stringResource(R.string.no_match), current.message, ::startRecognition)
+                        is RecognitionStatus.Error -> MessageRecognition(stringResource(R.string.recognition_failed), current.message, ::startRecognition)
                         is RecognitionStatus.Success -> {
                             val song = current.result.toSongItem()
                             ResultRecognition(
@@ -198,15 +213,15 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
     if (confirmClearHistory) {
         AlertDialog(
             onDismissRequest = { confirmClearHistory = false },
-            title = { Text("Clear recognition history?") },
-            text = { Text("All recognized songs will be removed from this device.") },
+            title = { Text(stringResource(R.string.clear_recognition_history_question)) },
+            text = { Text(stringResource(R.string.clear_recognition_history_description)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClearHistory = false
                     scope.launch(Dispatchers.IO) { database.dao().clearRecognitionHistory() }
-                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.listen_together_clear), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -215,18 +230,28 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { playlistSong = null },
+                onCreatePlaylist =
+                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                        { name -> createEditablePlaylist(database, name) }
+                    } else {
+                        null
+                    },
                 onChoosePlaylist = { playlist ->
                     playlistSong = null
                     scope.launch {
                         val message = try {
                             when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
-                                AddSongToPlaylistResult.Added -> "Added to ${playlist.title}"
-                                AddSongToPlaylistResult.AlreadyPresent -> "Already in ${playlist.title}"
+                                AddSongToPlaylistResult.Added -> resources.getString(R.string.added_to_named_playlist, playlist.title)
+                                AddSongToPlaylistResult.AlreadyPresent -> resources.getString(R.string.already_in_playlist_name, playlist.title)
                             }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            "Couldn't add to ${playlist.title}: ${e.message ?: "Unknown error"}"
+                            resources.getString(
+                                R.string.could_not_add_to_playlist,
+                                playlist.title,
+                                e.message ?: resources.getString(R.string.error_unknown),
+                            )
                         }
                         Toast.makeText(
                             context,
@@ -252,21 +277,24 @@ private fun RecognitionHistoryContent(
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Recognition history", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onClose) { Text("Recognize") }
-            TextButton(onClick = onClear, enabled = history.isNotEmpty()) { Text("Clear") }
+            Text(stringResource(R.string.recognition_history), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose) { Text(stringResource(R.string.recognize)) }
+            TextButton(onClick = onClear, enabled = history.isNotEmpty()) { Text(stringResource(R.string.listen_together_clear)) }
         }
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            label = { Text("Search recognized songs") },
+            label = { Text(stringResource(R.string.search_recognized_songs)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(if (query.isBlank()) "No recognized songs yet" else "No matches", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(if (query.isBlank()) R.string.no_recognized_songs_yet else R.string.no_matches),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -289,10 +317,10 @@ private fun RecognitionHistoryContent(
                                 Text(entry.recognizedAt.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(onClick = { onPlay(entry) }, enabled = entry.toSongItem() != null) {
-                                Icon(MetrolistIcons.Rounded.PlayArrow, contentDescription = "Play")
+                                Icon(MetrolistIcons.Rounded.PlayArrow, contentDescription = stringResource(R.string.play))
                             }
                             IconButton(onClick = { onDelete(entry) }) {
-                                Icon(MetrolistIcons.Outlined.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                Icon(MetrolistIcons.Outlined.Delete, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -306,9 +334,9 @@ private fun RecognitionHistoryContent(
 private fun ReadyRecognition(onStart: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Icon(MetrolistIcons.Outlined.Equalizer, null, modifier = Modifier.size(80.dp), tint = MaterialTheme.colorScheme.primary)
-        Text("Recognize nearby music", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Metrolist records a short local sample, fingerprints it on-device, then sends only the fingerprint for matching.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onStart, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text("Start listening") }
+        Text(stringResource(R.string.recognize_nearby_music), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.recognition_privacy_description), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onStart, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text(stringResource(R.string.start_listening)) }
     }
 }
 
@@ -327,7 +355,7 @@ private fun MessageRecognition(title: String, message: String, onRetry: (() -> U
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (onRetry != null) Button(onClick = onRetry, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text("Try again") }
+        if (onRetry != null) Button(onClick = onRetry, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text(stringResource(R.string.updates_retry)) }
     }
 }
 
@@ -355,8 +383,8 @@ private fun ResultRecognition(
             result.album?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Again") }
-                FilledTonalButton(onClick = onPlay, enabled = song != null, modifier = Modifier.weight(1f)) { Text("Play") }
+                OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.again)) }
+                FilledTonalButton(onClick = onPlay, enabled = song != null, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.play)) }
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -366,12 +394,12 @@ private fun ResultRecognition(
                         contentDescription = null,
                     )
                     Spacer(Modifier.size(8.dp))
-                    Text(if (isLiked) "Liked" else "Like")
+                    Text(stringResource(if (isLiked) R.string.filter_liked else R.string.action_like))
                 }
                 FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.weight(1.2f)) {
                     Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text("Add to playlist")
+                    Text(stringResource(R.string.add_to_playlist))
                 }
             }
         }

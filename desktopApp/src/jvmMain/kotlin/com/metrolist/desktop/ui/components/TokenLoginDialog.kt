@@ -22,6 +22,7 @@ import com.metrolist.desktop.state.AuthState
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.Strings
 import com.metrolist.shared.ui.TokenLoginBody
+import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.buildTokenText
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.ui.parseToken
@@ -97,6 +98,7 @@ fun TokenLoginDialog(
                         .padding(top = 8.dp),
             ) {
                 TokenLoginBody(
+                    text = desktopTokenLoginText,
                     rawToken = rawToken,
                     onRawTokenChange = { newValue ->
                         rawToken = newValue
@@ -163,3 +165,22 @@ fun TokenLoginDialog(
         },
     )
 }
+
+private val desktopTokenLoginText =
+    TokenLoginText(
+        title = Strings.token_login_title,
+        back = Strings.back,
+        parsedCookieMissingAuthError = Strings.token_login_error_parsed_missing_auth,
+        emptyCookieError = Strings.token_login_error_empty_cookie,
+        missingAuthCookieError = Strings.token_login_error_missing_auth_cookie,
+        loginFailed = { reason -> Strings.token_login_error_failed.format(reason) },
+        sensitiveWarningTitle = Strings.token_login_sensitive_warning_title,
+        sensitiveWarning = Strings.token_login_sensitive_warning,
+        dismiss = Strings.dismiss,
+        description = Strings.token_adv_login_description,
+        doNotShare = Strings.token_login_do_not_share,
+        showToken = Strings.token_login_show_token,
+        tokenLabel = Strings.token_login_token_label,
+        tokenPlaceholder = Strings.token_login_token_placeholder,
+        saveChanges = Strings.save_changes,
+    )

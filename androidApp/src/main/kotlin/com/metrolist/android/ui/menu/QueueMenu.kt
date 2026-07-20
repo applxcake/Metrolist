@@ -172,7 +172,7 @@ fun QueueMenu(
                         listOf(
                             Material3CardItem(
                                 icon = MetrolistIcons.Outlined.Group,
-                                title = { Text("Listen Together") },
+                                title = { Text(stringResource(R.string.listen_together)) },
                                 onClick = {
                                     onNavigateToListenTogether()
                                     onDismiss()

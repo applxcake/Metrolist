@@ -18,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.metrolist.android.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,10 +28,11 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ErrorBox(error: String) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     Box {
-        Text("An error occurred :(")
+        Text(stringResource(R.string.error_occurred))
 
         Spacer(Modifier.height(8.dp))
 
@@ -42,7 +46,7 @@ fun ErrorBox(error: String) {
                 .clickable(
                     onClick = {
                         cm.setPrimaryClip(ClipData.newPlainText("text", error))
-                        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
                     },
                 ),
         ) {

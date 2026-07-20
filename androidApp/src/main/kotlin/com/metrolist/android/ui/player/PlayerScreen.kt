@@ -13,6 +13,9 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -112,9 +115,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -126,6 +131,7 @@ import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import com.metrolist.android.LocalListenTogetherManager
@@ -159,6 +165,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.components.PlayerControlStrip
 import com.metrolist.shared.ui.components.VintagePlayerControls
+import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -716,7 +723,7 @@ fun PlayerScreen(
                                         with(sharedTransitionScope) {
                                             AsyncImage(
                                                 url = currentSong.displayThumbnail,
-                                                contentDescription = "Album Art",
+                                                contentDescription = stringResource(R.string.album_art),
                                                 modifier =
                                                     Modifier
                                                         .sharedElement(
@@ -783,7 +790,7 @@ fun PlayerScreen(
                                     if (usesFullscreenThumbnail) {
                                         AsyncImage(
                                             url = currentSong?.displayThumbnail,
-                                            contentDescription = "Small Art",
+                                            contentDescription = stringResource(R.string.small_album_art),
                                             modifier =
                                                 Modifier
                                                     .size(48.dp)
@@ -794,7 +801,7 @@ fun PlayerScreen(
                                         with(sharedTransitionScope) {
                                             AsyncImage(
                                                 url = currentSong?.displayThumbnail,
-                                                contentDescription = "Small Art",
+                                                contentDescription = stringResource(R.string.small_album_art),
                                                 modifier =
                                                     Modifier
                                                     .sharedElement(
@@ -817,7 +824,7 @@ fun PlayerScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 AnimatedContent(
-                                    targetState = currentSong?.title ?: "Unknown",
+                                    targetState = currentSong?.title ?: stringResource(R.string.unknown),
                                     transitionSpec = { fadeIn() togetherWith fadeOut() },
                                     label = "titleAnimation",
                                 ) { title ->
@@ -843,7 +850,7 @@ fun PlayerScreen(
                                     )
                                 }
                                 Text(
-                                    text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
+                                    text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = textBackgroundColor.copy(alpha = 0.7f),
                                     maxLines = 1,
@@ -897,7 +904,7 @@ fun PlayerScreen(
                                 ) {
                                     Icon(
                                         if (uiState.isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
-                                        contentDescription = "Expand",
+                                        contentDescription = stringResource(R.string.expand),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -924,7 +931,7 @@ fun PlayerScreen(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Default.MoreHoriz,
-                                        contentDescription = "More lyrics options",
+                                        contentDescription = stringResource(R.string.more_lyrics_options),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -951,7 +958,7 @@ fun PlayerScreen(
                                 ) {
                                     Icon(
                                         MetrolistIcons.Default.Share,
-                                        contentDescription = "Share",
+                                        contentDescription = stringResource(R.string.share),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -976,7 +983,7 @@ fun PlayerScreen(
                                 ) {
                                     Icon(
                                         if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                                        contentDescription = if (isLiked) "Unlike" else "Like",
+                                        contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.like),
                                         modifier = Modifier.size(24.dp),
                                         tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
                                     )
@@ -1008,6 +1015,7 @@ fun PlayerScreen(
 
                                 if (playerType == PlayerType.VINTAGE) {
                                     VintagePlayerControls(
+                                        text = vintagePlayerControlsText(),
                                         isPlaying = isPlaying,
                                         isShuffled = isShuffleOn,
                                         onShuffleClick = {
@@ -1046,6 +1054,8 @@ fun PlayerScreen(
                                 } else {
                                     PlayerPrimaryControls(
                                         isPlaying = isPlaying,
+                                        playText = stringResource(R.string.play),
+                                        pauseText = stringResource(R.string.pause),
                                         onSkipPrevious = {
                                             Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1179,8 +1189,8 @@ fun PlayerScreen(
                 LyricsMenu(
                     lyrics = uiState.lyrics,
                     rawLyrics = uiState.rawLyrics,
-                    songTitle = currentSong?.title ?: "Unknown",
-                    artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown",
+                    songTitle = currentSong?.title ?: stringResource(R.string.unknown),
+                    artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),
                     lyricsOffsetMs = uiState.lyricsOffsetMs,
                     providerResults = uiState.lyricsProviderResults,
                     isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
@@ -1328,7 +1338,7 @@ private fun LandscapePlayerContent(
                 } else if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
                     AsyncImage(
                         url = currentSong.thumbnail,
-                        contentDescription = "Album Art",
+                        contentDescription = stringResource(R.string.album_art),
                         modifier = Modifier
                             .requiredSize(artworkSize)
                             .clip(RoundedCornerShape(28.dp)),
@@ -1353,7 +1363,7 @@ private fun LandscapePlayerContent(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = currentSong?.title ?: "Unknown",
+                        text = currentSong?.title ?: stringResource(R.string.unknown),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = textBackgroundColor,
@@ -1362,7 +1372,7 @@ private fun LandscapePlayerContent(
                         modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
                     )
                     Text(
-                        text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
+                        text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist),
                         style = MaterialTheme.typography.titleMedium,
                         color = textBackgroundColor.copy(alpha = 0.72f),
                         maxLines = 1,
@@ -1410,6 +1420,7 @@ private fun LandscapePlayerContent(
                     if (!isListenTogetherGuest) {
                         if (playerType == PlayerType.VINTAGE) {
                             VintagePlayerControls(
+                                text = vintagePlayerControlsText(),
                                 isPlaying = isPlaying,
                                 isShuffled = isShuffleOn,
                                 onShuffleClick = {
@@ -1448,6 +1459,8 @@ private fun LandscapePlayerContent(
                         } else {
                             PlayerPrimaryControls(
                                 isPlaying = isPlaying,
+                                playText = stringResource(R.string.play),
+                                pauseText = stringResource(R.string.pause),
                                 onSkipPrevious = {
                                     Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1521,7 +1534,7 @@ private fun PlayerActionButtons(
                 },
                 shape = CircleShape,
             ) {
-                Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = "More lyrics options")
+                Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = stringResource(R.string.more_lyrics_options))
             }
         } else {
             FocusedPlayerActionIconButton(
@@ -1531,7 +1544,7 @@ private fun PlayerActionButtons(
                 },
                 shape = leadingShape,
             ) {
-                Icon(MetrolistIcons.Default.Share, contentDescription = "Share")
+                Icon(MetrolistIcons.Default.Share, contentDescription = stringResource(R.string.share))
             }
             FocusedPlayerActionIconButton(
                 onClick = {
@@ -1542,7 +1555,7 @@ private fun PlayerActionButtons(
             ) {
                 Icon(
                     if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = if (isLiked) "Unlike" else "Like",
+                    contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.like),
                     tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
                 )
             }
@@ -1624,7 +1637,7 @@ private fun BottomControlButtons(
         ) {
             PlayerControlStrip(
                 actions = listOfNotNull(
-                    PlayerControlAction(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, "Queue", onClick = {
+                    PlayerControlAction(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.queue), onClick = {
                         Timber.tag("Haptics").d("Trigger PlayerScreen queue button click")
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onOpenQueue()
@@ -1647,13 +1660,13 @@ private fun BottomControlButtons(
                         })
                     } else null,
                     if (showShuffle) {
-                        PlayerControlAction(MetrolistIcons.Default.Shuffle, "Shuffle", onClick = {
+                        PlayerControlAction(MetrolistIcons.Default.Shuffle, stringResource(R.string.shuffle), onClick = {
                             Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                             onToggleShuffle()
                         }, checked = isShuffleOn)
                     } else null,
-                    PlayerControlAction(LyricsIcon, "Lyrics", onClick = {
+                    PlayerControlAction(LyricsIcon, stringResource(R.string.lyrics), onClick = {
                         Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onIsLyricsVisibleChange(!isLyricsVisible)
@@ -1661,7 +1674,7 @@ private fun BottomControlButtons(
                     if (showRepeat) {
                         PlayerControlAction(
                             if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                            "Repeat",
+                            stringResource(R.string.sleep_timer_repeat),
                             onClick = {
                                 Timber.tag("Haptics").d("Trigger PlayerScreen repeat button click")
                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1700,7 +1713,7 @@ private fun BottomControlButtons(
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (volume > 0.01f) "Mute" else "Unmute")
+                    Text(stringResource(if (volume > 0.01f) R.string.mute else R.string.unmute))
                 }
             }
 
@@ -1721,7 +1734,7 @@ private fun BottomControlButtons(
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
-                        contentDescription = "More",
+                        contentDescription = stringResource(R.string.more_options),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(22.dp),
                     )
@@ -1731,19 +1744,24 @@ private fun BottomControlButtons(
     }
 }
 
+@Composable
 private fun sleepTimerContentDescription(state: SleepTimerState): String {
-    val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return "Sleep timer"
+    val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return stringResource(R.string.sleep_timer)
     val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L
     val duration =
         when {
-            hours > 0L && minutes > 0L -> "$hours ${if (hours == 1L) "hour" else "hours"} $minutes ${if (minutes == 1L) "minute" else "minutes"}"
-            hours > 0L -> "$hours ${if (hours == 1L) "hour" else "hours"}"
-            totalMinutes > 0L -> "$totalMinutes ${if (totalMinutes == 1L) "minute" else "minutes"}"
-            else -> "less than 1 minute"
+            hours > 0L && minutes > 0L -> stringResource(
+                R.string.hours_and_minutes,
+                pluralStringResource(R.plurals.hours, hours.toInt(), hours),
+                pluralStringResource(R.plurals.minutes, minutes.toInt(), minutes),
+            )
+            hours > 0L -> pluralStringResource(R.plurals.hours, hours.toInt(), hours)
+            totalMinutes > 0L -> pluralStringResource(R.plurals.minutes, totalMinutes.toInt(), totalMinutes)
+            else -> stringResource(R.string.less_than_one_minute)
         }
-    return "Sleep timer, $duration remaining"
+    return stringResource(R.string.sleep_timer_remaining, duration)
 }
 
 @Composable
@@ -1757,10 +1775,16 @@ private fun LyricsViewWithPosition(
     isLoading: Boolean,
     textColor: Color,
 ) {
+    val resources = LocalResources.current
     val currentPosition by viewModel.currentPosition.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
 
     LyricsView(
+        noLyricsText = stringResource(R.string.lyrics_not_found),
+        autoScrollText = stringResource(R.string.lyrics_auto_scroll_btn),
+        lyricsProvidedBy = { providerName ->
+            resources.getString(R.string.lyrics_provided_by, providerName)
+        },
         lyrics = lyrics,
         agents = agents,
         provider = provider,
@@ -1772,6 +1796,23 @@ private fun LyricsViewWithPosition(
         textColor = textColor,
     )
 }
+
+@Composable
+private fun vintagePlayerControlsText() =
+    VintagePlayerControlsText(
+        shuffle = stringResource(R.string.shuffle),
+        previous = stringResource(R.string.previous),
+        play = stringResource(R.string.play),
+        pause = stringResource(R.string.pause),
+        next = stringResource(R.string.next),
+        repeat = stringResource(R.string.repeat),
+    )
+
+private const val SeekAnimationThreshold = 0.01f
+private const val SeekAnimationMinMillis = 140
+private const val SeekAnimationMaxMillis = 340
+private const val SeekAnimationDurationPerFraction = 420f
+private val SeekEasing: Easing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
 
 @Composable
 private fun PlayerProgressSlider(
@@ -1786,11 +1827,35 @@ private fun PlayerProgressSlider(
     val progress by viewModel.progress.collectAsState()
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
+    var displayedProgress by remember { mutableFloatStateOf(0f) }
     val hapticManager = rememberHapticManager()
 
-    LaunchedEffect(progress, isDraggingSlider) {
-        if (!isDraggingSlider) sliderValue = progress
+    // Animatable.value isn't observable in composition, so we mirror it into
+    // displayedProgress each frame to actually drive the Slider.
+    val animatedProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(progress) {
+        if (isDraggingSlider) return@LaunchedEffect
+        if (abs(progress - sliderValue) <= SeekAnimationThreshold) {
+            animatedProgress.snapTo(progress)
+            displayedProgress = progress
+            return@LaunchedEffect
+        }
+        val delta = abs(progress - animatedProgress.value)
+        if (delta > SeekAnimationThreshold) {
+            val duration = (SeekAnimationMinMillis + delta * SeekAnimationDurationPerFraction)
+                .toInt()
+                .coerceIn(SeekAnimationMinMillis, SeekAnimationMaxMillis)
+            animatedProgress.animateTo(progress, tween(duration, easing = SeekEasing)) {
+                displayedProgress = animatedProgress.value
+            }
+        } else {
+            animatedProgress.snapTo(progress)
+            displayedProgress = progress
+        }
     }
+
+    val sliderDisplayValue = if (isDraggingSlider) sliderValue else displayedProgress
 
     val requestedSliderStyle = Settings.shared.sliderStyle
     val sliderStyle = if (reduceVisualEffects) {
@@ -1821,10 +1886,17 @@ private fun PlayerProgressSlider(
         }
     }
 
+    LaunchedEffect(isDraggingSlider) {
+        if (!isDraggingSlider) {
+            animatedProgress.snapTo(sliderValue)
+            displayedProgress = sliderValue
+        }
+    }
+
     when (sliderStyle) {
         SliderStyle.LINEAR -> {
             Slider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1843,7 +1915,7 @@ private fun PlayerProgressSlider(
 
         SliderStyle.LINEAR_WAVY -> {
             WavySlider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1855,7 +1927,7 @@ private fun PlayerProgressSlider(
 
         SliderStyle.SQUIGGLY -> {
             SquigglySlider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1867,7 +1939,7 @@ private fun PlayerProgressSlider(
 
         SliderStyle.DEFAULT, SliderStyle.WAVY, SliderStyle.SLIM -> {
             Slider(
-                value = sliderValue,
+                value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
@@ -1882,7 +1954,7 @@ private fun PlayerProgressSlider(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = formatTime((sliderValue * duration).toLong()),
+            text = formatTime((sliderDisplayValue * duration).toLong()),
             style = MaterialTheme.typography.labelMedium,
             color = textBackgroundColor,
         )

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -151,7 +152,10 @@ fun PlayerSettingsScreen(
                     SettingsSubScreenItemRow(item = item, isFirst = index == 0, isLast = false)
                 }
                 CrossfadePreview(
-                    durationSeconds = Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1),
+                    durationText =
+                        Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1).let { seconds ->
+                            pluralStringResource(R.plurals.seconds, seconds, seconds)
+                        },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }

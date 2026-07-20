@@ -8,7 +8,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.R
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -34,7 +36,7 @@ fun PlaylistMenu(
     fallbackIcon: ImageVector? = null,
     loadSongs: suspend () -> List<SongItem> = { loadMediaItemSongs(playlist) },
     showSpeedDialAction: Boolean = true,
-    hideFromLibraryLabel: String = "Remove from library",
+    hideFromLibraryLabel: String? = null,
 ) {
     val downloadAction = rememberMediaDownloadAction(playlist, onDownload, loadSongs)
     val speedDialToggle = rememberSpeedDialToggle(playlist).takeIf { showSpeedDialAction }
@@ -51,7 +53,7 @@ fun PlaylistMenu(
                     onPlay?.let {
                         MediaMenuHeaderAction(
                             MetrolistIcons.Filled.PlayArrow,
-                            "Play",
+                            stringResource(R.string.play),
                             onClick = {
                                 it()
                                 onDismiss()
@@ -66,13 +68,13 @@ fun PlaylistMenu(
             actions =
                 listOfNotNull(
                     onShuffle?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", onClick = {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, stringResource(R.string.shuffle), onClick = {
                             it()
                             onDismiss()
                         })
                     },
                     shareAction?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Share, "Share", onClick = {
+                        PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share), onClick = {
                             it()
                             onDismiss()
                         })
@@ -87,13 +89,13 @@ fun PlaylistMenu(
                 actions =
                     listOfNotNull(
                         onPlayNext?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Play next", "Add to the top of your queue", onClick = {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.play_next), stringResource(R.string.play_next_desc), onClick = {
                                 it()
                                 onDismiss()
                             })
                         },
                         onAddToQueue?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Add to queue", "Add to the bottom of the queue", onClick = {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.add_to_queue), stringResource(R.string.add_to_queue_desc), onClick = {
                                 it()
                                 onDismiss()
                             })
@@ -110,7 +112,7 @@ fun PlaylistMenu(
                     speedDialToggle?.let { toggle ->
                         PlayerMenuAction(
                             MetrolistIcons.Filled.PushPin,
-                            if (toggle.isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial",
+                            stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),
                             onClick = {
                                 toggle.toggle()
                                 onDismiss()
@@ -118,15 +120,15 @@ fun PlaylistMenu(
                         )
                     },
                     onHideFromLibrary?.let {
-                        PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, hideFromLibraryLabel, onClick = {
+                        PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, hideFromLibraryLabel ?: stringResource(R.string.remove_from_library), onClick = {
                             it()
                             onDismiss()
                         })
                     },
                     PlayerMenuAction(
                         if (downloadAction.isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
-                        if (downloadAction.isDownloaded) "Remove download" else "Download",
-                        if (downloadAction.isDownloaded) "Delete downloaded audio" else "Make available for offline playback",
+                        stringResource(if (downloadAction.isDownloaded) R.string.remove_download else R.string.action_download),
+                        stringResource(if (downloadAction.isDownloaded) R.string.delete_downloaded_audio else R.string.download_desc),
                     ) {
                         downloadAction.invoke()
                         onDismiss()
@@ -141,7 +143,7 @@ fun PlaylistMenu(
                 actions =
                     listOf(
                         onExport.let {
-                            PlayerMenuAction(MetrolistIcons.Outlined.Share, "Export playlist", onClick = {
+                            PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.export_playlist), onClick = {
                                 it()
                                 onDismiss()
                             })
@@ -157,13 +159,13 @@ fun PlaylistMenu(
                 actions =
                     listOfNotNull(
                         onRename?.let {
-                            PlayerMenuAction(MetrolistIcons.Outlined.Edit, "Rename", "Change playlist name", onClick = {
+                            PlayerMenuAction(MetrolistIcons.Outlined.Edit, stringResource(R.string.rename), stringResource(R.string.rename_playlist_description), onClick = {
                                 it()
                                 onDismiss()
                             })
                         },
                         onDelete?.let {
-                            PlayerMenuAction(MetrolistIcons.Outlined.Delete, "Delete playlist", onClick = {
+                            PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(R.string.delete_playlist), onClick = {
                                 it()
                                 onDismiss()
                             })

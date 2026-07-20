@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
@@ -58,6 +59,7 @@ import com.metrolist.shared.deviceconnect.DeviceConnectManager
 @Composable
 fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val manager = AndroidDeviceConnect.manager
     val state by manager.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -156,7 +158,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
-            Text("Devices", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.device_connect_devices), style = MaterialTheme.typography.titleMedium)
 
             if (state.peers.isEmpty()) {
                 Spacer(Modifier.height(4.dp))
@@ -186,7 +188,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 OutlinedButton(onClick = {
                     val logText = state.log.joinToString("\n")
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("DeviceConnect logs", logText))
+                    cm.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.device_connect_logs_clip_label), logText))
                     Toast.makeText(context, R.string.device_connect_logs_copied, Toast.LENGTH_SHORT).show()
                 }) {
                     Text(stringResource(R.string.device_connect_copy_logs))
@@ -216,13 +218,13 @@ private fun DeviceConnectPeerRow(
 ) {
     val stateText =
         when (peer.state) {
-            DeviceConnectManager.PeerState.CONNECTED -> "Connected"
-            DeviceConnectManager.PeerState.CONNECTING -> "Connecting…"
-            DeviceConnectManager.PeerState.HANDSHAKING -> "Handshaking…"
+            DeviceConnectManager.PeerState.CONNECTED -> stringResource(R.string.listen_together_connected)
+            DeviceConnectManager.PeerState.CONNECTING -> stringResource(R.string.listen_together_connecting)
+            DeviceConnectManager.PeerState.HANDSHAKING -> stringResource(R.string.device_connect_handshaking)
             DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> stringResource(R.string.device_connect_account_mismatch)
-            DeviceConnectManager.PeerState.ERROR -> "Error"
-            DeviceConnectManager.PeerState.DISCONNECTED -> "Disconnected"
-            else -> "Discovered"
+            DeviceConnectManager.PeerState.ERROR -> stringResource(R.string.error_title)
+            DeviceConnectManager.PeerState.DISCONNECTED -> stringResource(R.string.listen_together_disconnected)
+            else -> stringResource(R.string.device_connect_discovered)
         }
     Row(
         modifier =
@@ -235,7 +237,7 @@ private fun DeviceConnectPeerRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(peer.name.ifBlank { peer.id }, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "${peer.host}:${peer.port} · $stateText",
+                stringResource(R.string.device_connect_peer_status, peer.host, peer.port, stateText),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

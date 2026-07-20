@@ -136,6 +136,8 @@ fun PlayerControlStrip(
 @Composable
 fun PlayerPrimaryControls(
     isPlaying: Boolean,
+    playText: String,
+    pauseText: String,
     onSkipPrevious: () -> Unit,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
@@ -246,7 +248,7 @@ fun PlayerPrimaryControls(
                 if (showLabels) {
                     Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
                     Text(
-                        if (isPlaying) "Pause" else "Play",
+                        if (isPlaying) pauseText else playText,
                         style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

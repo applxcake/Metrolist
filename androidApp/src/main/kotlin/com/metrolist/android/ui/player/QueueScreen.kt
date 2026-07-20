@@ -65,6 +65,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -72,7 +73,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.metrolist.android.R
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalIsTv
@@ -534,6 +534,8 @@ private fun PlaybackControls(
 
     PlayerPrimaryControls(
         isPlaying = isPlaying,
+        playText = stringResource(R.string.play),
+        pauseText = stringResource(R.string.pause),
         onSkipPrevious = {
             Timber.tag("Haptics").d("Trigger QueueScreen previous click")
             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -618,7 +620,7 @@ private fun PlaylistHeader(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Clear selection",
+                            contentDescription = stringResource(R.string.clear_selection),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -636,7 +638,7 @@ private fun PlaylistHeader(
                 ) {
                     Icon(
                         imageVector = if (isQueueLocked) MetrolistIcons.Rounded.Lock else MetrolistIcons.Rounded.LockOpen,
-                        contentDescription = if (isQueueLocked) "Unlock queue" else "Lock queue",
+                        contentDescription = stringResource(if (isQueueLocked) R.string.unlock_queue else R.string.lock_queue),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -674,6 +676,11 @@ private fun TrackItem(
         )
 
     val interactionSource = remember { MutableInteractionSource() }
+    val trackActionDescription = stringResource(
+        if (isUnlocked) R.string.select_track_by_artist else R.string.play_track_by_artist,
+        track.title,
+        track.artist.toString(),
+    )
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.98f else 1f,
@@ -704,8 +711,7 @@ private fun TrackItem(
                     indication = null,
                     onClick = onClick,
                 ).semantics {
-                    contentDescription =
-                        if (isUnlocked) "Select ${track.title} by ${track.artist}" else "Play ${track.title} by ${track.artist}"
+                    contentDescription = trackActionDescription
                 },
     ) {
         Row(
@@ -765,20 +771,20 @@ private fun TrackItem(
                     IconButton(onClick = { onMoveUp?.invoke() }, enabled = onMoveUp != null) {
                         Icon(
                             imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Move up",
+                            contentDescription = stringResource(R.string.move_up),
                             modifier = Modifier.graphicsLayer { rotationZ = 180f },
                         )
                     }
                     IconButton(onClick = { onMoveDown?.invoke() }, enabled = onMoveDown != null) {
                         Icon(
                             imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Move down",
+                            contentDescription = stringResource(R.string.move_down),
                         )
                     }
                 } else {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.DragHandle,
-                        contentDescription = "Drag to reorder",
+                        contentDescription = stringResource(R.string.drag_to_reorder),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp).then(dragHandleModifier),
                     )
@@ -789,7 +795,7 @@ private fun TrackItem(
             if (isSelected && isUnlocked) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.Favorite,
-                    contentDescription = "Selected",
+                    contentDescription = stringResource(R.string.selected),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp),
                 )
@@ -804,7 +810,7 @@ private fun TrackItem(
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Rounded.MoreVert,
-                        contentDescription = "More options",
+                        contentDescription = stringResource(R.string.more_options),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -826,7 +832,7 @@ private fun MetadataIcons(
         if (track.isLiked) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
-                contentDescription = "Liked",
+                contentDescription = stringResource(R.string.liked),
                 tint = Color.Unspecified,
                 modifier = Modifier.size(11.dp, 10.dp),
             )
@@ -834,7 +840,7 @@ private fun MetadataIcons(
         if (track.isSaved) {
             Icon(
                 imageVector = SongStatusIcons.Saved,
-                contentDescription = "Saved to your library",
+                contentDescription = stringResource(R.string.saved_to_library),
                 tint = Color.Unspecified,
                 modifier = Modifier.size(10.dp),
             )
@@ -849,7 +855,7 @@ private fun MetadataIcons(
 private fun ExplicitTag(modifier: Modifier = Modifier) {
     Icon(
         imageVector = SongStatusIcons.Explicit,
-        contentDescription = "Explicit",
+        contentDescription = stringResource(R.string.explicit),
         tint = Color.Unspecified,
         modifier = modifier.size(10.dp),
     )
@@ -913,18 +919,20 @@ fun QueueScreen(
     var trackMenuIndex by remember { mutableStateOf<Int?>(null) }
     var pendingReorder by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val listenTogetherManager = LocalListenTogetherManager.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     val snackbarHostState = remember { SnackbarHostState() }
+    val startedFromFormat = stringResource(R.string.started_from_track)
 
     val tracks =
-        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying, uiState.queueTitle) {
+        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying, uiState.queueTitle, startedFromFormat) {
             val seenIds = mutableSetOf<String>()
             val defaultSourceTitle =
                 uiState.queueTitle?.takeIf { it.isNotBlank() }
-                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { "Started from $it" }
+                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { startedFromFormat.format(it) }
             uiState.queueItems.mapIndexed { index, item ->
                 val baseId = item.id
                 val uniqueKey = if (baseId in seenIds) "${baseId}_dup$index" else baseId
@@ -955,16 +963,25 @@ fun QueueScreen(
         requireDownloadNotifications {
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(songs)
-                Toast.makeText(context, "Queued $completed/${songs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    resources.getQuantityString(
+                        R.plurals.queued_songs,
+                        songs.distinctBy { it.id }.size,
+                        completed,
+                        songs.distinctBy { it.id }.size,
+                    ),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
 
     val suggestedTracks =
-        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.queueTitle) {
+        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.queueTitle, startedFromFormat) {
             val defaultSourceTitle =
                 uiState.queueTitle?.takeIf { it.isNotBlank() }
-                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { "Started from $it" }
+                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { startedFromFormat.format(it) }
             uiState.queueItems
                 .drop((uiState.currentQueueIndex + 1).coerceAtLeast(0))
                 .take(8)
@@ -1026,7 +1043,7 @@ fun QueueScreen(
                         name =
                             uiState.queueTitle?.takeIf { it.isNotBlank() }
                                 ?: uiState.currentSong?.title?.takeIf { it.isNotBlank() }
-                                ?: "Queue",
+                                ?: resources.getString(R.string.queue),
                         trackCount = uiState.queueItems.size,
                         totalDuration = formatQueueDuration(totalDuration),
                     ),
@@ -1094,7 +1111,10 @@ fun QueueScreen(
                     selectedIndices = emptySet()
                     if (removed.isNotEmpty()) {
                         coroutineScope.launch {
-                            val result = snackbarHostState.showSnackbar("Removed ${removed.size} from queue", "Undo")
+                            val result = snackbarHostState.showSnackbar(
+                                resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
+                                resources.getString(R.string.undo),
+                            )
                             if (result == SnackbarResult.ActionPerformed) viewModel.restoreQueueItems(removed)
                         }
                     }

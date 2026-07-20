@@ -8,6 +8,7 @@ package com.metrolist.android.ui.download
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
+import com.metrolist.android.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -16,12 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 
 @Composable
 fun rememberDownloadPermissionGate(): (() -> Unit) -> Unit {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var pendingDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -30,7 +33,7 @@ fun rememberDownloadPermissionGate(): (() -> Unit) -> Unit {
             if (granted) {
                 action?.invoke()
             } else {
-                Toast.makeText(context, "Notifications are required for downloads", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.download_notifications_required), Toast.LENGTH_SHORT).show()
             }
         }
 
