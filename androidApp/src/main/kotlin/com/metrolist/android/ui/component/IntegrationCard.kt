@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.tv.tvFocusHighlight
 
@@ -114,10 +117,14 @@ fun IntegrationCard(
  */
 @Composable
 private fun IntegrationCardItemRow(item: IntegrationCardItem) {
+    val badgeDescription = item.badgeDescription ?: stringResource(com.metrolist.android.R.string.update_available_title)
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .semantics {
+                    if (item.showBadge) stateDescription = badgeDescription
+                }
                 .tvFocusHighlight(RoundedCornerShape(16.dp))
                 .clickable(
                     enabled = item.onClick != null,
@@ -216,6 +223,7 @@ data class IntegrationCardItem(
     val description: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
     val showBadge: Boolean = false,
+    val badgeDescription: String? = null,
     val isHighlighted: Boolean = false,
     val onClick: (() -> Unit)? = null,
 )

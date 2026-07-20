@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,8 +37,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -74,6 +73,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -406,20 +407,26 @@ internal fun ArtistTopBar(
                 onClick = onBackClick,
                 modifier = Modifier
                     .padding(start = 8.dp)
-                    .size(40.dp)
-                    .background(
-                        if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
-                        CircleShape
-                    )
+                    .size(48.dp)
                     .focusRequester(backFocusRequester)
                     .testTag("artist_back")
                     .tvFocusHighlight(CircleShape, scale = 1.08f)
             ) {
-                Icon(
-                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back_button_desc),
-                    tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(
+                            if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back_button_desc),
+                        tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         },
         actions = {
@@ -439,18 +446,24 @@ internal fun ArtistTopBar(
                 onClick = onShareClick,
                 modifier = Modifier
                     .padding(end = 8.dp)
-                    .size(40.dp)
-                    .background(
-                        if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
-                        CircleShape
-                    )
+                    .size(48.dp)
                     .tvFocusHighlight(CircleShape, scale = 1.08f)
             ) {
-                Icon(
-                    MetrolistIcons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.artist_menu),
-                    tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(
+                            if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        MetrolistIcons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.artist_menu),
+                        tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -478,7 +491,7 @@ private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
             text = info?.title ?: stringResource(R.string.unknown),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -491,14 +504,13 @@ private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
             Surface(
                 onClick = {
                     val id = info?.id ?: return@Surface
-                    if (info.isSubscribed) {
-                        viewModel.subscribe(id, false)
-                        isSubscribed = false
-                    } else {
-                        viewModel.subscribe(id, true)
-                        isSubscribed = true
-                    }
+                    val subscribe = !isSubscribed
+                    viewModel.subscribe(id, subscribe)
+                    isSubscribed = subscribe
                 },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { selected = isSubscribed },
                 shape = RoundedCornerShape(100.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -575,16 +587,17 @@ private fun LatestReleaseSection(
 
                     Spacer(Modifier.height(8.dp))
 
-                    Button(
-                        onClick = { onItemClick(item) },
+                    Surface(
                         shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.height(32.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
                             Text(stringResource(R.string.play), style = MaterialTheme.typography.labelMedium)
                         }
@@ -632,6 +645,7 @@ private fun ArtistSongListItem(
     onLikeClick: () -> Unit,
     onMenuClick: () -> Unit,
 ) {
+    val likeAction = stringResource(if (isLiked) R.string.unlike else R.string.action_like)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -653,23 +667,31 @@ private fun ArtistSongListItem(
                 text = song.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             SongMetadataRow(song)
         }
 
-        IconButton(onClick = onLikeClick) {
+        IconButton(
+            onClick = onLikeClick,
+            modifier = Modifier.semantics { selected = isLiked },
+        ) {
             Icon(
                 if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                null,
+                likeAction,
                 modifier = Modifier.size(20.dp),
                 tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         IconButton(onClick = onMenuClick) {
-            Icon(MetrolistIcons.Default.MoreVert, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                MetrolistIcons.Default.MoreVert,
+                stringResource(R.string.more_options),
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -724,7 +746,7 @@ private fun ArtistGridItem(
             text = item.title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
 
@@ -811,7 +833,7 @@ private fun SimilarArtistItem(
             text = artist.title,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
@@ -897,16 +919,24 @@ fun ArtistSectionHeader(
             Surface(
                 onClick = onViewAllClick,
                 shape = RoundedCornerShape(100.dp),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(40.dp, 32.dp)
+                color = Color.Transparent,
+                modifier = Modifier.size(48.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.ChevronRight,
-                        contentDescription = stringResource(R.string.view_all),
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onPrimary
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(40.dp, 32.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.ChevronRight,
+                                contentDescription = stringResource(R.string.view_all),
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
                 }
             }
         }

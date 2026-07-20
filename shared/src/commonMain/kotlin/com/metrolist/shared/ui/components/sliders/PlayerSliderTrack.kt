@@ -30,12 +30,16 @@ fun PlayerSliderTrack(
     modifier: Modifier = Modifier,
     colors: SliderColors = SliderDefaults.colors(),
     trackHeight: Dp = 10.dp,
+    enabled: Boolean = true,
 ) {
-    val inactiveTrackColor = colors.inactiveTrackColor
-    val activeTrackColor = colors.activeTrackColor
-    val inactiveTickColor = colors.inactiveTickColor
-    val activeTickColor = colors.activeTickColor
+    val inactiveTrackColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+    val activeTrackColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val inactiveTickColor = if (enabled) colors.inactiveTickColor else colors.disabledInactiveTickColor
+    val activeTickColor = if (enabled) colors.activeTickColor else colors.disabledActiveTickColor
     val valueRange = sliderState.valueRange
+    val hasValidRange = valueRange.start.isFinite() &&
+        valueRange.endInclusive.isFinite() &&
+        valueRange.endInclusive > valueRange.start
     Canvas(
         modifier
             .fillMaxWidth()
@@ -44,11 +48,15 @@ fun PlayerSliderTrack(
         drawTrack(
             stepsToTickFractions(sliderState.steps),
             0f,
-            calcFraction(
-                valueRange.start,
-                valueRange.endInclusive,
-                sliderState.value.coerceIn(valueRange.start, valueRange.endInclusive),
-            ),
+            if (hasValidRange) {
+                calcFraction(
+                    valueRange.start,
+                    valueRange.endInclusive,
+                    sliderState.value.coerceIn(valueRange.start, valueRange.endInclusive),
+                )
+            } else {
+                0f
+            },
             inactiveTrackColor,
             activeTrackColor,
             inactiveTickColor,

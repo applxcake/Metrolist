@@ -229,7 +229,7 @@ actual fun PlayerConnectedButtonGroup(
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     }
                     ToggleButton(
-                        checked = action.checked,
+                        checked = action.checked == true,
                         onCheckedChange = { action.onClick() },
                         enabled = action.enabled,
                         shapes = shapes,

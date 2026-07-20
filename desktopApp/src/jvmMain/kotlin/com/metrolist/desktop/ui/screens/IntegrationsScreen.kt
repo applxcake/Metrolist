@@ -5,9 +5,10 @@
 
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +46,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -110,21 +115,22 @@ private fun DiscordSection(colorScheme: ColorScheme) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text("App ID", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                 Spacer(Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = appIdInput,
                         onValueChange = {
                             appIdInput = it
                             DiscordRpcState.updateDiscordRpcAppId(it)
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Discord application ID") },
                         placeholder = { Text("Leave empty for default (Metrolist)") },
                         singleLine = true,
                     )
-                    Button(onClick = { DiscordRpcState.applyDiscordRpcAppId() }) {
+                    Button(
+                        onClick = { DiscordRpcState.applyDiscordRpcAppId() },
+                        modifier = Modifier.align(Alignment.End),
+                    ) {
                         Text("Apply")
                     }
                 }
@@ -151,7 +157,10 @@ private fun DiscordSection(colorScheme: ColorScheme) {
                         "WATCHING" to "Watching",
                         "COMPETING" to "Competing",
                     )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     activityTypes.forEach { (key, label) ->
                         FilterChip(
                             selected = DiscordRpcState.discordRpcActivityType == key,
@@ -423,13 +432,12 @@ fun LastFmSection(colorScheme: ColorScheme) {
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Button(
-                    onClick = { },
+                Text(
+                    "Changes save automatically.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.End),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Text("Save Config", style = MaterialTheme.typography.labelMedium)
-                }
+                )
             }
         }
     }
@@ -464,15 +472,28 @@ fun LastFmSection(colorScheme: ColorScheme) {
                         trailingIcon = {
                             val image = if (passwordVisible) MetrolistIcons.Filled.Visibility else MetrolistIcons.Filled.VisibilityOff
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(imageVector = image, contentDescription = null)
+                                Icon(
+                                    imageVector = image,
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                )
                             }
                         },
                     )
-                    errorMsg?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    errorMsg?.let { message ->
+                        Text(
+                            text = message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                     if (isLoggingIn) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                contentDescription = "Logging in to Last.fm"
+                            },
+                        )
                     }
                 }
             },

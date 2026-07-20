@@ -74,7 +74,7 @@ internal fun IntervalIndicator(
                     .size(36.dp)
                     .graphicsLayer { this.alpha = animAlpha.value },
             color = color,
-            trackColor = color.copy(alpha = 0.2f),
+            trackColor = color.copy(alpha = 0.4f),
         )
     }
 }

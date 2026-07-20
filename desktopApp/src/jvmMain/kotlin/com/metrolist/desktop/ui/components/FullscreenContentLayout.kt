@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,22 +94,20 @@ fun FullscreenContentLayout(
                 ) {
                     Spacer(Modifier.height(24.dp))
 
-                    Icon(
-                        imageVector = MetrolistIcons.Default.Close,
-                        contentDescription = "Close",
+                    IconButton(
+                        onClick = { PlayerState.isExpanded = false },
                         modifier = Modifier
                             .align(Alignment.End)
                             .padding(end = 24.dp)
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { PlayerState.isExpanded = false },
-                            )
-                            .padding(4.dp),
-                        tint = Color.White.copy(alpha = 0.7f),
-                    )
+                            .size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Close,
+                            contentDescription = "Close fullscreen player",
+                            tint = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
 
                     Spacer(Modifier.height(16.dp))
 

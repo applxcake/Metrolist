@@ -8,6 +8,7 @@ package com.metrolist.android.ui.component
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,14 +74,22 @@ fun BigSeekBar(
             .focusable()
             .onPlaced {
                 width = it.size.width.toFloat()
-            }.pointerInput(progressProvider) {
+            }.pointerInput(width) {
+                detectTapGestures { offset ->
+                    if (width > 0f) {
+                        onProgressChange((offset.x / width).coerceIn(0f, 1f))
+                    }
+                }
+            }.pointerInput(progressProvider, width) {
                 detectHorizontalDragGestures { _, dragAmount ->
-                    onProgressChange(
-                        (progressProvider() + dragAmount * 1.2f / width).coerceIn(
-                            0f,
-                            1f,
-                        ),
-                    )
+                    if (width > 0f) {
+                        onProgressChange(
+                            (progressProvider() + dragAmount * 1.2f / width).coerceIn(
+                                0f,
+                                1f,
+                            ),
+                        )
+                    }
                 }
             },
     ) {
@@ -88,7 +97,7 @@ fun BigSeekBar(
 
         drawRect(
             color = color,
-            size = size.copy(width = size.width * progressProvider()),
+            size = size.copy(width = size.width * progressProvider().coerceIn(0f, 1f)),
         )
     }
 }

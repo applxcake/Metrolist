@@ -46,6 +46,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -296,6 +299,7 @@ fun BottomBar(
     val scope = rememberCoroutineScope()
     var suppressSearchClick by remember { mutableStateOf(false) }
     val slimNavBar = Settings.shared.slimNavBar
+    val recognizeNearbyMusic = stringResource(R.string.recognize_nearby_music)
 
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarTotalHeight = navigationBarBottomPadding + navigationBarContentHeight
@@ -349,19 +353,29 @@ fun BottomBar(
 
     fun searchLongPressModifier(screen: Screen): Modifier =
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
-            Modifier.navigationLongPress(
-                onLongPress = {
-                    suppressSearchClick = true
-                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                    onSearchLongClick()
-                },
-                onLongPressRelease = {
-                    scope.launch {
-                        delay(100)
-                        suppressSearchClick = false
-                    }
-                },
-            )
+            Modifier
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(recognizeNearbyMusic) {
+                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                            onSearchLongClick()
+                            true
+                        },
+                    )
+                }
+                .navigationLongPress(
+                    onLongPress = {
+                        suppressSearchClick = true
+                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                        onSearchLongClick()
+                    },
+                    onLongPressRelease = {
+                        scope.launch {
+                            delay(100)
+                            suppressSearchClick = false
+                        }
+                    },
+                )
         } else {
             Modifier
         }
@@ -409,22 +423,33 @@ fun SideNavigationRail(
     val hapticManager = rememberHapticManager()
     val scope = rememberCoroutineScope()
     var suppressSearchClick by remember { mutableStateOf(false) }
+    val recognizeNearbyMusic = stringResource(R.string.recognize_nearby_music)
 
     fun searchLongPressModifier(screen: Screen): Modifier =
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
-            Modifier.navigationLongPress(
-                onLongPress = {
-                    suppressSearchClick = true
-                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                    onSearchLongClick()
-                },
-                onLongPressRelease = {
-                    scope.launch {
-                        delay(100)
-                        suppressSearchClick = false
-                    }
-                },
-            )
+            Modifier
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(recognizeNearbyMusic) {
+                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                            onSearchLongClick()
+                            true
+                        },
+                    )
+                }
+                .navigationLongPress(
+                    onLongPress = {
+                        suppressSearchClick = true
+                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                        onSearchLongClick()
+                    },
+                    onLongPressRelease = {
+                        scope.launch {
+                            delay(100)
+                            suppressSearchClick = false
+                        }
+                    },
+                )
         } else {
             Modifier
         }

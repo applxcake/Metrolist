@@ -44,6 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,18 +146,20 @@ fun StatisticsScreen(
             }
             Text(
                 text.title,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
-            IconButton(onClick = onRefresh) {
+            IconButton(onClick = onRefresh, enabled = !state.isLoading) {
                 Icon(MetrolistIcons.Outlined.Refresh, contentDescription = text.refresh)
             }
         }
 
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val useSplitLayout = maxWidth >= 900.dp
-            if (useSplitLayout) {
+            if (state.isLoading) {
+                LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
+            } else if (useSplitLayout) {
                 Row(Modifier.fillMaxSize()) {
                     OverviewPane(text, state, Modifier.weight(1f).fillMaxHeight())
                     VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
@@ -178,12 +188,6 @@ fun StatisticsScreen(
                         DetailedPane(text, state, onPeriodSelected, onItemClick, Modifier.weight(1f))
                     }
                 }
-            }
-
-            if (state.isLoading) {
-                LoadingScreen(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)),
-                )
             }
         }
     }
@@ -237,7 +241,7 @@ private fun DetailedPane(
                     text.formatTrackCount(state.totalTracks),
                     text.formatDuration(state.totalTimeMs),
                 ),
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Medium,
             )
@@ -285,7 +289,7 @@ private fun StatisticsCard(title: String, content: @Composable () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 title,
-                modifier = Modifier.padding(bottom = 10.dp),
+                modifier = Modifier.padding(bottom = 10.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -329,7 +333,14 @@ private fun ActivityHeatmap(text: StatisticsScreenText, dailyStats: Map<String, 
     val start = remember(today) { today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY) }
     val maxCount = dailyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = "${text.activity}: ${text.formatTrackCount(dailyStats.values.sum())}"
+            },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(text.mondayShort, "", text.wednesdayShort, "", text.fridayShort, "", "").forEach { label ->
                 Box(Modifier.size(width = 28.dp, height = 12.dp), contentAlignment = Alignment.CenterStart) {
@@ -366,7 +377,12 @@ private fun ActivityHeatmap(text: StatisticsScreenText, dailyStats: Map<String, 
 @Composable
 private fun HourlyActivityChart(text: StatisticsScreenText, hourlyStats: Map<Int, Int>) {
     val maxCount = hourlyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = "${text.listeningHabits}: ${text.formatTrackCount(hourlyStats.values.sum())}"
+        },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().height(124.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -403,17 +419,25 @@ private fun StatisticsCarousel(
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             title,
+            modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.primary,
         )
         if (items.isEmpty()) {
-            Text(noDataText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                noDataText,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(
+                modifier = Modifier.semantics { role = Role.Carousel },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 items(items.take(12), key = { it.id }) { item ->
                     Column(
-                        Modifier.width(150.dp).clickable { onItemClick(item) },
+                        Modifier.width(150.dp).clickable(role = Role.Button) { onItemClick(item) },
                     ) {
                         val shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(12.dp)
                         AsyncImage(

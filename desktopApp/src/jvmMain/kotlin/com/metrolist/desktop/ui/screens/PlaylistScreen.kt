@@ -9,6 +9,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +51,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
@@ -109,7 +121,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (maxWidth < 700.dp) {
+            if (maxWidth < 960.dp || maxHeight < 700.dp) {
                 PlaylistNarrowLayout(
                     playlistInfo,
                     displayedSongs,
@@ -767,11 +779,12 @@ private fun PlaylistManagementDialogs(
             title = { Text("Delete playlist?") },
             text = { Text("This removes ${playlist.title} from YouTube Music.") },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         PlaylistAlbumState.deleteSelectedPlaylist {}
                         onDismissDelete()
                     },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = onDismissDelete) { Text("Cancel") } },
@@ -811,6 +824,27 @@ private fun PlaylistTrackRow(
                         if (isSelected) colorScheme.primaryContainer
                         else if (isCurrentTrack) colorScheme.secondaryContainer.copy(alpha = 0.5f)
                         else colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                    )
+                    .semantics {
+                        if (selectionMode) selected = isSelected
+                        if (reorderMode) {
+                            customActions =
+                                buildList {
+                                    if (index > 0) add(CustomAccessibilityAction("Move up") { PlaylistAlbumState.moveSong(song, -1); true })
+                                    if (index < songs.lastIndex) add(CustomAccessibilityAction("Move down") { PlaylistAlbumState.moveSong(song, 1); true })
+                                }
+                        }
+                    }.then(
+                        if (reorderMode) {
+                            Modifier.onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
+                                when {
+                                    event.key == Key.DirectionUp && index > 0 -> { PlaylistAlbumState.moveSong(song, -1); true }
+                                    event.key == Key.DirectionDown && index < songs.lastIndex -> { PlaylistAlbumState.moveSong(song, 1); true }
+                                    else -> false
+                                }
+                            }
+                        } else Modifier,
                     )
                     .clickable { if (selectionMode) onToggleSelection() else PlayerState.playTrack(song, songs) }
                     .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
@@ -925,7 +959,7 @@ private fun AddSongDialog(existingSongIds: Set<String>, onDismiss: () -> Unit) {
                     ) { Text(if (isSearching) "Searching..." else "Search") }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                LazyColumn(modifier = Modifier.fillMaxWidth().height(360.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     itemsIndexed(results, key = { index, song -> "add_${song.id}_$index" }) { _, song ->
                         Row(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
@@ -952,6 +986,7 @@ private fun AddSongDialog(existingSongIds: Set<String>, onDismiss: () -> Unit) {
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 720.dp).heightIn(max = 600.dp),
     )
     duplicateSong?.let { song ->
         AlertDialog(

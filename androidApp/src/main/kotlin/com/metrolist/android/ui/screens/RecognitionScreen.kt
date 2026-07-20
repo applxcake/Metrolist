@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -47,8 +49,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,7 +156,11 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
         }
     }
 
-    SettingsSubScreen(title = stringResource(R.string.song_recognition), onNavigateBack = onNavigateBack) {
+    SettingsSubScreen(
+        title = stringResource(R.string.song_recognition),
+        onNavigateBack = onNavigateBack,
+        contentScrollable = false,
+    ) {
         if (showHistory) {
             RecognitionHistoryContent(
                 history = recognitionHistory,
@@ -166,12 +177,17 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 TextButton(onClick = { showHistory = true }) { Text(stringResource(R.string.recognition_history)) }
-                AnimatedContent(status, label = "recognition_status") { current ->
+                AnimatedContent(
+                    targetState = status,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    label = "recognition_status",
+                ) { current ->
                     when (current) {
                         RecognitionStatus.Ready -> if (hasMicrophone) {
                             ReadyRecognition(::startRecognition)
@@ -369,6 +385,7 @@ private fun ResultRecognition(
     onLike: () -> Unit,
     onAddToPlaylist: () -> Unit,
 ) {
+    val useStackedActions = LocalConfiguration.current.fontScale >= 1.3f
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             AsyncImage(
@@ -382,24 +399,61 @@ private fun ResultRecognition(
             Text(result.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             result.album?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
             Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.again)) }
-                FilledTonalButton(onClick = onPlay, enabled = song != null, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.play)) }
+            if (useStackedActions) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.again)) }
+                    FilledTonalButton(onClick = onPlay, enabled = song != null, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.play)) }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.again)) }
+                    FilledTonalButton(onClick = onPlay, enabled = song != null, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.play)) }
+                }
             }
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(onClick = onLike, enabled = song != null, modifier = Modifier.weight(0.8f)) {
-                    Icon(
-                        if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        contentDescription = null,
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(if (isLiked) R.string.filter_liked else R.string.action_like))
+            if (useStackedActions) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalButton(
+                        onClick = onLike,
+                        enabled = song != null,
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            selected = isLiked
+                        },
+                    ) {
+                        Icon(
+                            if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(if (isLiked) R.string.filter_liked else R.string.action_like))
+                    }
+                    FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.fillMaxWidth()) {
+                        Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.add_to_playlist))
+                    }
                 }
-                FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.weight(1.2f)) {
-                    Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.add_to_playlist))
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalButton(
+                        onClick = onLike,
+                        enabled = song != null,
+                        modifier = Modifier.weight(0.8f).semantics {
+                            selected = isLiked
+                        },
+                    ) {
+                        Icon(
+                            if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(if (isLiked) R.string.filter_liked else R.string.action_like))
+                    }
+                    FilledTonalButton(onClick = onAddToPlaylist, enabled = song != null, modifier = Modifier.weight(1.2f)) {
+                        Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.add_to_playlist))
+                    }
                 }
             }
         }

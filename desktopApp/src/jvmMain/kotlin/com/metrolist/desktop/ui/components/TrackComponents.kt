@@ -10,7 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.ListItemHeight
 import com.metrolist.desktop.constants.ListThumbnailSize
@@ -160,8 +163,10 @@ fun YTGridItem(
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
-    val hoverAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "hoverAlpha")
-    val playButtonScale by animateFloatAsState(if (isHovered) 1.08f else 1f, label = "playButtonScale")
+    val isFocused by hoverIS.collectIsFocusedAsState()
+    val showActions = isHovered || isFocused
+    val hoverAlpha by animateFloatAsState(if (showActions) 1f else 0f, label = "hoverAlpha")
+    val playButtonScale by animateFloatAsState(if (showActions) 1.08f else 1f, label = "playButtonScale")
 
     val finalOnClick = {
         when (item) {
@@ -198,8 +203,8 @@ fun YTGridItem(
                     .hoverable(hoverIS)
                     .clickable(
                         onClick = finalOnClick,
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
+                        indication = LocalIndication.current,
+                        interactionSource = hoverIS,
                     ),
             horizontalAlignment = if (item is ArtistItem) Alignment.CenterHorizontally else Alignment.Start,
         ) {
@@ -285,7 +290,7 @@ fun YTGridItem(
                                         .padding(4.dp)
                                         .size(32.dp),
                             ) {
-                                Icon(MetrolistIcons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(MetrolistIcons.Default.MoreVert, "More options for ${item.title}", tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         } else {
                             IconButton(
@@ -296,7 +301,7 @@ fun YTGridItem(
                                         .padding(4.dp)
                                         .size(32.dp),
                             ) {
-                                Icon(MetrolistIcons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(MetrolistIcons.Default.MoreVert, "More options for ${item.title}", tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -329,7 +334,7 @@ fun YTGridItem(
                                     withLink(link) {
                                         withStyle(
                                             SpanStyle(
-                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                                textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
                                             ),
                                         ) {
                                             append(artist.name)
@@ -354,7 +359,7 @@ fun YTGridItem(
                                     withLink(link) {
                                         withStyle(
                                             SpanStyle(
-                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                                textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
                                             ),
                                         ) {
                                             append(
@@ -380,7 +385,7 @@ fun YTGridItem(
                                     withLink(link) {
                                         withStyle(
                                             SpanStyle(
-                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                                textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
                                             ),
                                         ) {
                                             append(
@@ -485,7 +490,9 @@ fun YTListItem(
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
-    val iconAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "iconAlpha")
+    val isFocused by hoverIS.collectIsFocusedAsState()
+    val showActions = isHovered || isFocused
+    val iconAlpha by animateFloatAsState(if (showActions) 1f else 0f, label = "iconAlpha")
 
     val finalOnClick = {
         when (item) {
@@ -523,7 +530,11 @@ fun YTListItem(
                     .height(ListItemHeight)
                     .clip(RoundedCornerShape(8.dp))
                     .hoverable(hoverIS)
-                    .clickable(onClick = finalOnClick)
+                    .clickable(
+                        interactionSource = hoverIS,
+                        indication = LocalIndication.current,
+                        onClick = finalOnClick,
+                    )
                     .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -596,7 +607,7 @@ fun YTListItem(
                                         withLink(link) {
                                             withStyle(
                                             SpanStyle(
-                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                                 textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
                                             ),
                                         ) {
                                                 append(artist.name)
@@ -621,7 +632,7 @@ fun YTListItem(
                                         withLink(link) {
                                             withStyle(
                                             SpanStyle(
-                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                                 textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
                                             ),
                                         ) {
                                                 append(
@@ -647,7 +658,7 @@ fun YTListItem(
                                         withLink(link) {
                                             withStyle(
                                             SpanStyle(
-                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                                 textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
                                             ),
                                         ) {
                                                 append(
@@ -699,9 +710,9 @@ fun YTListItem(
 
             IconButton(
                 onClick = contextMenu::open,
-                modifier = Modifier.alpha(iconAlpha),
+                modifier = Modifier.alpha(iconAlpha).size(48.dp),
             ) {
-                Icon(MetrolistIcons.Default.MoreVert, null, tint = colorScheme.onSurfaceVariant)
+                Icon(MetrolistIcons.Default.MoreVert, "More options for ${item.title}", tint = colorScheme.onSurfaceVariant)
             }
         }
 

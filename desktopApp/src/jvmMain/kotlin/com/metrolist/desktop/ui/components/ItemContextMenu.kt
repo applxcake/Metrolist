@@ -48,6 +48,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -124,6 +130,15 @@ fun Modifier.cursorContextMenu(
     val density = LocalDensity.current
     var windowOrigin by remember(state) { mutableStateOf(Offset.Zero) }
     onGloballyPositioned { coordinates -> windowOrigin = coordinates.localToWindow(Offset.Zero) }
+        .onPreviewKeyEvent { event ->
+            val opensMenu = event.key == Key.Menu || event.key == Key.F10 && event.isShiftPressed
+            if (event.type == KeyEventType.KeyDown && opensMenu) {
+                state.openAnchored()
+                true
+            } else {
+                false
+            }
+        }
         .pointerInput(state, density, windowOrigin) {
             awaitPointerEventScope {
                 while (true) {

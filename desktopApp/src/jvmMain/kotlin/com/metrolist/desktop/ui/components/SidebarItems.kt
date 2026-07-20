@@ -11,8 +11,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -46,6 +48,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -60,12 +71,28 @@ fun EditingSidebarNavItem(
     onToggleVisibility: () -> Unit,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(56.dp)
+                .semantics {
+                    customActions = listOfNotNull(
+                        onMoveUp?.let { action -> CustomAccessibilityAction("Move ${navItem.label} up") { action(); true } },
+                        onMoveDown?.let { action -> CustomAccessibilityAction("Move ${navItem.label} down") { action(); true } },
+                    )
+                }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionUp -> onMoveUp?.let { it(); true } ?: false
+                        Key.DirectionDown -> onMoveDown?.let { it(); true } ?: false
+                        else -> false
+                    }
+                }
                 .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -105,12 +132,28 @@ fun EditingPlaylistItem(
     onToggleVisibility: () -> Unit,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(52.dp)
+                .semantics {
+                    customActions = listOfNotNull(
+                        onMoveUp?.let { action -> CustomAccessibilityAction("Move ${playlist.title} up") { action(); true } },
+                        onMoveDown?.let { action -> CustomAccessibilityAction("Move ${playlist.title} down") { action(); true } },
+                    )
+                }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionUp -> onMoveUp?.let { it(); true } ?: false
+                        Key.DirectionDown -> onMoveDown?.let { it(); true } ?: false
+                        else -> false
+                    }
+                }
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -151,7 +194,8 @@ fun SidebarPlaylistEntry(
     val isLikedMusic = playlist.title.contains("Liked", ignoreCase = true)
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
-    val hoverAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "playlistHover")
+    val isFocused by hoverIS.collectIsFocusedAsState()
+    val hoverAlpha by animateFloatAsState(if (isHovered || isFocused) 1f else 0f, label = "playlistHover")
     val thumbShape = RoundedCornerShape(6.dp)
 
     Row(
@@ -160,9 +204,12 @@ fun SidebarPlaylistEntry(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 2.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
+                .background(if (isHovered || isFocused) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
                 .hoverable(hoverIS)
-                .clickable {
+                .clickable(
+                    interactionSource = hoverIS,
+                    indication = LocalIndication.current,
+                ) {
                     PlayerState.isExpanded = false
                     PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                     onClick()
@@ -219,7 +266,8 @@ fun SidebarPlaylistGridEntry(
 ) {
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
-    val hoverAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "gridHover")
+    val isFocused by hoverIS.collectIsFocusedAsState()
+    val hoverAlpha by animateFloatAsState(if (isHovered || isFocused) 1f else 0f, label = "gridHover")
     val thumbShape = RoundedCornerShape(8.dp)
 
     Column(
@@ -227,9 +275,9 @@ fun SidebarPlaylistGridEntry(
             modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
+                .background(if (isHovered || isFocused) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
                 .hoverable(hoverIS)
-                .clickable {
+                .clickable(interactionSource = hoverIS, indication = LocalIndication.current) {
                     PlayerState.isExpanded = false
                     PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                     onClick()
@@ -271,7 +319,8 @@ fun CollapsedPlaylistThumb(
 ) {
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
-    val hoverAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "collapsedThumbHover")
+    val isFocused by hoverIS.collectIsFocusedAsState()
+    val hoverAlpha by animateFloatAsState(if (isHovered || isFocused) 1f else 0f, label = "collapsedThumbHover")
     val thumbShape = RoundedCornerShape(8.dp)
 
     Box(
@@ -280,7 +329,7 @@ fun CollapsedPlaylistThumb(
                 .padding(horizontal = 14.dp, vertical = 4.dp)
                 .fillMaxWidth()
                 .hoverable(hoverIS)
-                .clickable {
+                .clickable(interactionSource = hoverIS, indication = LocalIndication.current) {
                     PlayerState.isExpanded = false
                     PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                     onClick()

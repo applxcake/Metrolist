@@ -31,7 +31,7 @@ fun NavigationTitle(
             modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clickable(enabled = onClick != null, onClick = onClick ?: {})
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -61,7 +61,7 @@ fun NavigationTitleWithCarousel(
             modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clickable(enabled = onClick != null, onClick = onClick ?: {})
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -78,7 +78,7 @@ fun NavigationTitleWithCarousel(
 
         IconButton(
             onClick = onPrevious,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(MetrolistIcons.Default.ChevronLeft, contentDescription = "Previous")
         }
@@ -87,7 +87,7 @@ fun NavigationTitleWithCarousel(
 
         IconButton(
             onClick = onNext,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(MetrolistIcons.Default.ChevronRight, contentDescription = "Next")
         }

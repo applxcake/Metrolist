@@ -73,6 +73,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,13 +91,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
@@ -128,14 +129,20 @@ import kotlin.math.roundToInt
 @Composable
 fun PersistentPlayerDrawer(
     colorScheme: ColorScheme,
+    availableWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val drawerWidth = if (windowWidth < 700.dp) 240.dp else if (windowWidth < 900.dp) 280.dp else 380.dp
+    val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
+    val preferredWidth = if (widthClass < 600) 240.dp else if (widthClass < 840) 280.dp else 380.dp
+    val lyricsRequested = UiState.showLyricsDrawer && PlayerState.currentTrack != null
+    val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
+    val drawerWidth =
+        minOf(preferredWidth, if (lyricsRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
     val drawerOpen =
         UiState.showPersistentPlayerDrawer &&
             PlayerState.currentTrack != null &&
-            (windowWidth >= 900.dp || !UiState.showLyricsDrawer)
+            availableWidth >= LayoutConstants.MinimumSupportingPaneWidth &&
+            (!lyricsRequested || canShareSupportingSpace)
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -195,11 +202,19 @@ fun PersistentPlayerDrawer(
 @Composable
 fun LyricsDrawer(
     colorScheme: ColorScheme,
+    availableWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val drawerWidth = if (windowWidth < 700.dp) 260.dp else if (windowWidth < 900.dp) 300.dp else 420.dp
-    val drawerOpen = UiState.showLyricsDrawer && PlayerState.currentTrack != null
+    val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
+    val preferredWidth = if (widthClass < 600) 260.dp else if (widthClass < 840) 300.dp else 420.dp
+    val queueRequested = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
+    val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
+    val drawerWidth =
+        minOf(preferredWidth, if (queueRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+    val drawerOpen =
+        UiState.showLyricsDrawer &&
+            PlayerState.currentTrack != null &&
+            availableWidth >= LayoutConstants.MinimumSupportingPaneWidth
 
     AnimatedVisibility(
         visible = drawerOpen,

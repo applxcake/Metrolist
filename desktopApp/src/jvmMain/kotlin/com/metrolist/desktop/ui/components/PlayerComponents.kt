@@ -51,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.state.AppState
@@ -81,7 +83,7 @@ fun TopBarWithPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 onRefresh?.let { refresh ->
-                    IconButton(onClick = refresh, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = refresh, modifier = Modifier.size(48.dp)) {
                         Icon(
                             MetrolistIcons.Outlined.Refresh,
                             contentDescription = "Refresh Home",
@@ -103,7 +105,7 @@ fun TopBarWithPlayer(
 
                 IconButton(
                     onClick = onShowAccountPanel,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.MoreVert,
@@ -168,7 +170,7 @@ private fun TopBarSearchField(
                     value = searchText,
                     onValueChange = onSearchChange,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = "Search music" },
                     singleLine = true,
                     cursorBrush = SolidColor(colorScheme.primary),
                     decorationBox = { innerTextField -> innerTextField() },
@@ -236,12 +238,12 @@ private fun PlayerControls(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp)) {
             Icon(MetrolistIcons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(18.dp))
         }
         IconButton(
             onClick = onPlayPause,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
@@ -249,7 +251,7 @@ private fun PlayerControls(
                 modifier = Modifier.size(22.dp),
             )
         }
-        IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
             Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(18.dp))
         }
     }
@@ -330,7 +332,7 @@ fun ExpandedControls(
                     .height(52.dp)
                     .weight(expandedBackButtonWeight),
         ) {
-            Icon(MetrolistIcons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
+            Icon(MetrolistIcons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(24.dp))
         }
 
         Spacer(Modifier.width(8.dp))
@@ -396,7 +398,7 @@ fun ExpandedControls(
                     .height(52.dp)
                     .weight(expandedNextButtonWeight),
         ) {
-            Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
+            Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(24.dp))
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -29,13 +30,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -51,15 +65,38 @@ fun SquigglySlider(
     colors: SliderColors = SliderDefaults.colors(),
     isPlaying: Boolean = true,
 ) {
-    val primaryColor = colors.activeTrackColor
-    val inactiveColor = colors.inactiveTrackColor
+    val hasValidRange = valueRange.start.isFinite() &&
+        valueRange.endInclusive.isFinite() &&
+        valueRange.endInclusive > valueRange.start
+    val effectiveEnabled = enabled && hasValidRange
+    val primaryColor = if (effectiveEnabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val inactiveColor = if (effectiveEnabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+    val layoutDirection = LocalLayoutDirection.current
 
     var isDragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(value) }
 
-    val currentValue = if (isDragging) dragPosition else value
-    val duration = valueRange.endInclusive - valueRange.start
+    val duration = if (hasValidRange) valueRange.endInclusive - valueRange.start else 0f
+    val safeValue = if (hasValidRange && value.isFinite()) {
+        value.coerceIn(valueRange.start, valueRange.endInclusive)
+    } else {
+        valueRange.start.takeIf { it.isFinite() } ?: 0f
+    }
+    val currentValue = if (isDragging) dragPosition else safeValue
     val position = currentValue - valueRange.start
+
+    fun valueForX(x: Float, width: Int): Float {
+        if (!hasValidRange || width <= 0) return safeValue
+        val visualFraction = (x / width).coerceIn(0f, 1f)
+        val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - visualFraction else visualFraction
+        return valueRange.start + fraction * duration
+    }
+
+    fun updateValue(newValue: Float, finished: Boolean = false) {
+        if (!effectiveEnabled) return
+        onValueChange(newValue.coerceIn(valueRange.start, valueRange.endInclusive))
+        if (finished) onValueChangeFinished?.invoke()
+    }
 
     // Animation state
     var phaseOffset by remember { mutableFloatStateOf(0f) }
@@ -116,22 +153,46 @@ fun SquigglySlider(
             modifier
                 .fillMaxWidth()
                 .height(48.dp)
+                .semantics {
+                    progressBarRangeInfo = if (hasValidRange) {
+                        ProgressBarRangeInfo(safeValue, valueRange)
+                    } else {
+                        ProgressBarRangeInfo(0f, 0f..1f)
+                    }
+                    if (effectiveEnabled) {
+                        setProgress { targetValue ->
+                            updateValue(targetValue, finished = true)
+                            true
+                        }
+                    } else {
+                        disabled()
+                    }
+                }
+                .onKeyEvent { event ->
+                    if (!effectiveEnabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    val direction = when (event.key) {
+                        Key.DirectionLeft -> if (layoutDirection == LayoutDirection.Rtl) 1f else -1f
+                        Key.DirectionRight -> if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+                        Key.DirectionDown -> -1f
+                        Key.DirectionUp -> 1f
+                        else -> return@onKeyEvent false
+                    }
+                    updateValue(safeValue + direction * duration / 100f, finished = true)
+                    true
+                }
+                .focusable(effectiveEnabled)
                 .then(
-                    if (enabled) {
+                    if (effectiveEnabled) {
                         Modifier
-                            .pointerInput(valueRange) {
+                            .pointerInput(valueRange, layoutDirection, onValueChange, onValueChangeFinished) {
                                 detectTapGestures { offset ->
-                                    val newPosition = (offset.x / size.width) * duration
-                                    val mappedValue = valueRange.start + newPosition.coerceIn(0f, duration)
-                                    onValueChange(mappedValue)
-                                    onValueChangeFinished?.invoke()
+                                    updateValue(valueForX(offset.x, size.width), finished = true)
                                 }
-                            }.pointerInput(valueRange) {
+                            }.pointerInput(valueRange, layoutDirection, onValueChange, onValueChangeFinished) {
                                 detectDragGestures(
                                     onDragStart = { offset ->
                                         isDragging = true
-                                        val newPosition = (offset.x / size.width) * duration
-                                        dragPosition = valueRange.start + newPosition.coerceIn(0f, duration)
+                                        dragPosition = valueForX(offset.x, size.width)
                                         onValueChange(dragPosition)
                                     },
                                     onDragEnd = {
@@ -143,8 +204,7 @@ fun SquigglySlider(
                                     },
                                     onDrag = { change, _ ->
                                         change.consume()
-                                        val newPosition = (change.position.x / size.width) * duration
-                                        dragPosition = valueRange.start + newPosition.coerceIn(0f, duration)
+                                        dragPosition = valueForX(change.position.x, size.width)
                                         onValueChange(dragPosition)
                                     },
                                 )
@@ -159,7 +219,10 @@ fun SquigglySlider(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(48.dp)
+                    .graphicsLayer {
+                        scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+                    },
         ) {
             val strokeWidth = 5.dp.toPx()
             val progress = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f
@@ -223,8 +286,6 @@ fun SquigglySlider(
             // Draw path up to progress position using clipping
             val clipTop = lineAmplitude + strokeWidth
 
-            val disabledAlpha = 77f / 255f
-            val inactiveTrackColor = primaryColor.copy(alpha = disabledAlpha)
             val capRadius = strokeWidth / 2f
 
             fun drawPathSegment(
@@ -251,7 +312,7 @@ fun SquigglySlider(
             drawPathSegment(0f, totalProgressPx, primaryColor)
 
             // Unplayed segment
-            drawPathSegment(totalProgressPx, totalWidth, inactiveTrackColor)
+            drawPathSegment(totalProgressPx, totalWidth, inactiveColor)
 
             // Helper function to get wave Y position at any X
             fun getWaveY(x: Float): Float {
@@ -287,7 +348,7 @@ fun SquigglySlider(
                 bottom = centerY + clipTop,
             ) {
                 drawCircle(
-                    color = inactiveTrackColor,
+                    color = inactiveColor,
                     radius = capRadius,
                     center = Offset(totalWidth, endWaveY),
                 )

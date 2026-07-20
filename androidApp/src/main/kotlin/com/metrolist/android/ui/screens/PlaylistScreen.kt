@@ -72,6 +72,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -493,6 +495,7 @@ fun PlaylistScreen(
                                         isLiked = isLiked,
                                         isDownloaded = downloadedSongIds.contains(song.id),
                                         isSelected = occurrenceKey in selectedSongKeys,
+                                        selectionEnabled = !reorderMode,
                                         shape = shape,
                                         reduceVisualEffects = reduceVisualEffects,
                                         reorderMode = reorderMode,
@@ -583,9 +586,10 @@ fun PlaylistScreen(
                                     index = index,
                                     isPlaying = isCurrentSong && isPlaying,
                                     isCurrentSong = isCurrentSong,
-                                    isLiked = SongLikeState.isLiked(song.id),
-                                    isDownloaded = downloadedSongIds.contains(song.id),
-                                    isSelected = false,
+                                     isLiked = SongLikeState.isLiked(song.id),
+                                     isDownloaded = downloadedSongIds.contains(song.id),
+                                     isSelected = false,
+                                     selectionEnabled = false,
                                     shape = shape,
                                     reduceVisualEffects = reduceVisualEffects,
                                     reorderMode = false,
@@ -918,7 +922,7 @@ private fun PlaylistHeaderInfo(
                 shape = RoundedCornerShape(100.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -942,7 +946,7 @@ private fun PlaylistHeaderInfo(
                 shape = RoundedCornerShape(100.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
                 )
@@ -972,6 +976,7 @@ private fun TrackListItem(
     isLiked: Boolean,
     isDownloaded: Boolean,
     isSelected: Boolean,
+    selectionEnabled: Boolean,
     shape: Shape,
     reduceVisualEffects: Boolean,
     reorderMode: Boolean,
@@ -1009,6 +1014,13 @@ private fun TrackListItem(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 4.dp)
+                .then(
+                    if (selectionEnabled) {
+                        Modifier.semantics { selected = isSelected }
+                    } else {
+                        Modifier
+                    },
+                )
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
         ) {
             Row(
@@ -1100,7 +1112,9 @@ private fun TrackListItem(
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } },
+                                    modifier = artist.id?.let { artistId ->
+                                        Modifier.clickable { onArtistClick(artistId) }
+                                    } ?: Modifier,
                                 )
                             }
                         }

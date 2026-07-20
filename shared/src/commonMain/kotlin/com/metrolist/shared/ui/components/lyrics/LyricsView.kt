@@ -51,13 +51,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
@@ -653,7 +652,8 @@ fun LyricsView(
                     Text(
                         text = noLyricsText,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
                 else -> if (!isLrcSynced) {
@@ -674,7 +674,7 @@ fun LyricsView(
                             Text(
                                 text = lyricsProvidedBy(provider),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = colorScheme.onSurface.copy(alpha = 0.4f),
+                                color = colorScheme.onSurfaceVariant,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 16.dp),
@@ -778,6 +778,7 @@ fun LyricsView(
                                         val staggerDelayMs = (lineDistance * STAGGER_DELAY_INCREMENT_MS).coerceAtMost(200L)
                                         val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
                                         val lineCurrentPosition = if (renderSyncedHighlights && isActive && !entry.words.isNullOrEmpty() && !isSelectionMode) lyricsPosition else 0L
+                                        val isInteractive = isSelectionMode || Settings.shared.lyricsClickToSeek
                                         
                                         val seekLine = remember(isSelectionMode, idx, entry.time, timingOffsetMs, onSeek, onToggleSelection) {
                                             {
@@ -801,6 +802,7 @@ fun LyricsView(
                                             isAutoScrollEnabled = renderSyncedHighlights,
                                             isLrcSynced = renderSyncedHighlights,
                                             onSeek = seekLine,
+                                            isInteractive = isInteractive,
                                             isSelected = selectedIndices.contains(idx),
                                             isSelectionMode = isSelectionMode,
                                             alignment = lineAlignments[idx] ?: TextAlign.Start,
@@ -813,7 +815,7 @@ fun LyricsView(
                                         Text(
                                             text = lyricsProvidedBy(listItem.name),
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = colorScheme.onSurface.copy(alpha = 0.4f),
+                                            color = colorScheme.onSurfaceVariant,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 12.dp)

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,6 +74,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -711,7 +714,7 @@ private fun AutoPlaylistHeader(
             Button(
                 onClick = onPlayAll,
                 shape = RoundedCornerShape(100.dp),
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -724,7 +727,7 @@ private fun AutoPlaylistHeader(
             FilledTonalButton(
                 onClick = onShuffle,
                 shape = RoundedCornerShape(100.dp),
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                 ),
@@ -771,6 +774,13 @@ private fun AutoPlaylistSongItem(
     onToggleSelection: (() -> Unit)? = null,
     onShowMenu: () -> Unit,
 ) {
+    val artist = song.artists.joinToString(", ") { it.name }
+    val selectionLabel =
+        stringResource(
+            if (selected) R.string.deselect_track_by_artist else R.string.select_track_by_artist,
+            song.title,
+            artist,
+        )
     Surface(
         color = when {
             selected -> MaterialTheme.colorScheme.primaryContainer
@@ -782,8 +792,16 @@ private fun AutoPlaylistSongItem(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .padding(bottom = 4.dp)
+            .then(
+                if (onToggleSelection != null) {
+                    Modifier.semantics { this.selected = selected }
+                } else {
+                    Modifier
+                },
+            )
             .combinedClickable(
                 onClick = onClick,
+                onLongClickLabel = if (onToggleSelection != null) selectionLabel else stringResource(R.string.more_actions),
                 onLongClick = { onToggleSelection?.invoke() ?: onShowMenu() },
             ),
     ) {

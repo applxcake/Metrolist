@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlayerState
@@ -111,10 +114,15 @@ private fun BrowseCarouselSection(
         contentPadding = PaddingValues(horizontal = 32.dp),
     ) {
         itemsIndexed(section.items, key = { itemIndex, item -> "${item::class.simpleName}_${item.id}_$itemIndex" }) { _, item ->
+            val bringIntoViewRequester = remember { BringIntoViewRequester() }
             YTGridItem(
                 item = item,
                 colorScheme = colorScheme,
-                modifier = Modifier.width(160.dp),
+                modifier =
+                    Modifier
+                        .width(160.dp)
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                        .onFocusChanged { if (it.hasFocus) scope.launch { bringIntoViewRequester.bringIntoView() } },
                 imageShape = RoundedCornerShape(12.dp),
             ) {
                 openBrowseItem(item, sectionSongs)

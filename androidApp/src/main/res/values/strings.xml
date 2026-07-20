@@ -832,6 +832,7 @@
     <string name="updates_available_message">Tap Update to download the update and continue to Android’s installer.</string>
     <string name="updates_changelog_preview">What’s new</string>
     <string name="updates_pending_parenthetical">(update pending)</string>
+    <string name="update_pending">Update pending</string>
     <string name="updates_action">Update</string>
     <string name="updates_not_now">Not now</string>
     <string name="updates_notification_title">Metrolist %1$s is ready</string>
@@ -1026,6 +1027,9 @@
     <string name="error_occurred">An error occurred :(</string>
     <string name="error_with_message">Error: %1$s</string>
     <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
+    <string name="expanded">Expanded</string>
+    <string name="collapsed">Collapsed</string>
     <string name="explicit">Explicit</string>
     <string name="export_album">Export album</string>
     <string name="export_collection">Export %1$s</string>
@@ -1245,6 +1249,8 @@
     <string name="remove_recent_search_description">Remove &quot;%1$s&quot; from recent searches?</string>
     <string name="remove_recent_search_item_description">Remove &quot;%1$s&quot; from recent from searches?</string>
     <string name="remove_recent_search_question">Remove recent search?</string>
+    <string name="remove_recent_search_action">Remove recent search</string>
+    <string name="remove_recent_search_item_action">Remove from recent searches</string>
     <string name="remove_selected_count">Remove (%1$d)</string>
     <string name="rename">Rename</string>
     <string name="rename_playlist">Rename playlist</string>
@@ -1252,6 +1258,8 @@
     <string name="replace">Replace</string>
     <string name="required">Required</string>
     <string name="lyrics_respect_agent_positioning_description">Follow agent positioning hints in lyrics</string>
+    <string name="lyrics_offset_invalid_format">Enter an offset in milliseconds</string>
+    <string name="lyrics_offset_out_of_range">Offset must be between -3000 and 3000 milliseconds</string>
     <string name="saved">Saved</string>
     <string name="saved_to_library">Saved to library</string>
     <string name="saved_to_your_library">Saved to your library</string>
@@ -1264,6 +1272,7 @@
     <string name="select_all">Select all</string>
     <string name="selected">Selected</string>
     <string name="select_track_by_artist">Select %1$s by %2$s</string>
+    <string name="deselect_track_by_artist">Deselect %1$s by %2$s</string>
     <string name="settings_integrations_description">Discord, scrobbling, and Listen Together</string>
     <string name="settings_storage_used">%1$s used</string>
     <string name="share_album">Share album</string>

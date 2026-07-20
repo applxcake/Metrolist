@@ -24,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -60,7 +63,7 @@ fun PlayerMenuActionGroup(
                 shape = shape,
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
@@ -69,7 +72,7 @@ fun PlayerMenuActionGroup(
                         Modifier
                             .fillMaxWidth()
                             .alpha(if (action.enabled) 1f else 0.6f)
-                            .clickable(enabled = action.enabled, onClick = action.onClick)
+                            .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
                             .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -125,7 +128,7 @@ fun PlayerMenuPrimaryActions(
             Surface(
                 onClick = action.onClick,
                 enabled = action.enabled,
-                modifier = Modifier.weight(1f).height(86.dp),
+                modifier = Modifier.weight(1f).height(86.dp).semantics { role = Role.Button },
                 shape = shape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

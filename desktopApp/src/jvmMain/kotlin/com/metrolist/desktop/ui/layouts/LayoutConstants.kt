@@ -5,10 +5,24 @@
 
 package com.metrolist.desktop.ui.layouts
 
+import androidx.compose.ui.unit.dp
+
 /**
  * Constants for layout-related functionality to replace magic strings
  */
 object LayoutConstants {
+    enum class WidthClass {
+        COMPACT,
+        MEDIUM,
+        EXPANDED,
+        LARGE,
+        EXTRA_LARGE,
+    }
+
+    val MinimumPrimaryPaneWidth = 560.dp
+    val MinimumSupportingPaneWidth = 240.dp
+    val SidebarResizeHandleWidth = 12.dp
+
     // Page keys - replacing stringly-typed identifiers
     object PageKeys {
         const val SIGN_IN = "signIn"

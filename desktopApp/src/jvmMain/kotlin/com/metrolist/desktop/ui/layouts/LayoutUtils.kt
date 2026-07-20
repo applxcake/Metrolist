@@ -13,6 +13,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PodcastState
 
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
@@ -31,12 +32,24 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import com.metrolist.desktop.constants.SideRailCollapsedWidth
 import com.metrolist.desktop.constants.SideRailExpandThreshold
 import com.metrolist.desktop.constants.SideRailWidth
@@ -84,6 +97,16 @@ object LayoutUtils {
         }
 
     fun isSidebarExpanded(sidebarWidth: Float): Boolean = sidebarWidth > SideRailExpandThreshold.value
+
+    @Composable
+    fun currentWidthClass(): LayoutConstants.WidthClass =
+        when (currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp) {
+            in 0 until 600 -> LayoutConstants.WidthClass.COMPACT
+            in 600 until 840 -> LayoutConstants.WidthClass.MEDIUM
+            in 840 until 1200 -> LayoutConstants.WidthClass.EXPANDED
+            in 1200 until 1600 -> LayoutConstants.WidthClass.LARGE
+            else -> LayoutConstants.WidthClass.EXTRA_LARGE
+        }
 
     @Composable
     fun rememberVisibleNavItems(): State<List<NavItem>> =
@@ -156,6 +179,8 @@ object LayoutUtils {
             BrowseState.selectedBrowseTitle,
             PodcastState.selectedPodcastId,
             UiState.showIntegrations,
+            visibleItems,
+            selectedNavIndex,
         ) {
             derivedStateOf {
                 when {
@@ -223,6 +248,7 @@ fun SidebarDragHandle(
     modifier: Modifier = Modifier,
 ) {
     var isHovering by remember { mutableStateOf(false) }
+    var isFocused by remember { mutableStateOf(false) }
     val currentSidebarWidth by rememberUpdatedState(sidebarWidth)
     val currentOnWidthChange by rememberUpdatedState(onWidthChange)
     var dragStartWidth by remember { mutableFloatStateOf(sidebarWidth) }
@@ -233,6 +259,33 @@ fun SidebarDragHandle(
                 .fillMaxHeight()
                 .width(12.dp)
                 .offset(x = (-6).dp)
+                .onFocusChanged { isFocused = it.isFocused }
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    val targetWidth =
+                        when (event.key) {
+                            Key.DirectionLeft -> currentSidebarWidth - 8f
+                            Key.DirectionRight -> currentSidebarWidth + 8f
+                            Key.MoveHome -> SideRailCollapsedWidth.value
+                            Key.MoveEnd -> SideRailWidth.value
+                            else -> return@onKeyEvent false
+                        }
+                    currentOnWidthChange(targetWidth.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value))
+                    true
+                }
+                .semantics {
+                    contentDescription = "Resize navigation sidebar"
+                    progressBarRangeInfo =
+                        ProgressBarRangeInfo(
+                            current = sidebarWidth,
+                            range = SideRailCollapsedWidth.value..SideRailWidth.value,
+                        )
+                    setProgress { targetWidth ->
+                        currentOnWidthChange(targetWidth.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value))
+                        true
+                    }
+                }
+                .focusable()
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -252,7 +305,7 @@ fun SidebarDragHandle(
                     }
                 }.pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
                 .drawBehind {
-                    if (isHovering) {
+                    if (isHovering || isFocused) {
                         val lineX = size.width / 2
                         drawLine(
                             color = colorScheme.primary,

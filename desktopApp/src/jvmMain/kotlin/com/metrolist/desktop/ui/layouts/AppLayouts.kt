@@ -93,6 +93,13 @@ data class LayoutState(
 private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
 private var selectedNavIndex by mutableIntStateOf(LayoutUtils.getDefaultNavIndex())
+private var selectedNavId by
+    mutableStateOf(
+        LibraryState.sidebarNavItems
+            .filter(NavItem::visible)
+            .getOrNull(selectedNavIndex)
+            ?.id,
+    )
 private var isSidebarVisible by mutableStateOf(Settings.shared.desktopSidebarVisible)
 private var sidebarWidth by mutableFloatStateOf(
     Settings.shared.desktopSidebarWidth.coerceIn(
@@ -107,7 +114,35 @@ private var lastExpandedSidebarWidth by mutableFloatStateOf(
     ),
 )
 private var showAccountPanel by mutableStateOf(false)
-private fun isCompactWidth(width: Dp): Boolean = width < 600.dp
+
+private val LayoutConstants.WidthClass.isCompact: Boolean
+    get() = this == LayoutConstants.WidthClass.COMPACT
+
+private val LayoutConstants.WidthClass.usesCollapsedNavigation: Boolean
+    get() = this == LayoutConstants.WidthClass.COMPACT || this == LayoutConstants.WidthClass.MEDIUM
+
+@Composable
+private fun currentSelectedNavIndex(visibleItems: List<NavItem>): Int {
+    val index = visibleItems.indexOfFirst { it.id == selectedNavId }.coerceAtLeast(0)
+    val normalizedId = visibleItems.getOrNull(index)?.id
+    androidx.compose.runtime.LaunchedEffect(index, normalizedId) {
+        selectedNavIndex = index
+        selectedNavId = normalizedId
+    }
+    return index
+}
+
+private fun supportingPaneBudget(
+    windowWidth: Dp,
+    sidebarVisible: Boolean,
+    sidebarWidth: Float,
+    resizeHandleWidth: Dp = 0.dp,
+): Dp =
+    (
+        windowWidth -
+            (if (sidebarVisible) sidebarWidth.dp + resizeHandleWidth else 0.dp) -
+            LayoutConstants.MinimumPrimaryPaneWidth
+    ).coerceAtLeast(0.dp)
 
 private fun updateSidebarWidth(width: Float) {
     sidebarWidth = width.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value)
@@ -151,21 +186,28 @@ private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
 @Composable
 private fun CompactBottomNavigation(
     visibleItems: List<NavItem>,
-    selectedNavIndex: Int,
+    selectedNavId: String?,
+    onSelectedNavIdChange: (String) -> Unit,
     onNavSelect: (Int) -> Unit,
     colorScheme: ColorScheme,
 ) {
+    // Keep the custom suite: it also owns sidebar editing, persisted width, search, and window chrome.
+    val compactItems = visibleItems.filter(NavItem::visible)
     NavigationBar(
         containerColor = colorScheme.surfaceContainer,
     ) {
-        visibleItems.forEachIndexed { idx, navItem ->
+        compactItems.forEachIndexed { idx, navItem ->
             val icons = navIcons(navItem.id)
             NavigationBarItem(
-                selected = idx == selectedNavIndex,
-                onClick = { onNavSelect(idx) },
+                selected = navItem.id == selectedNavId,
+                onClick = {
+                    onSelectedNavIdChange(navItem.id)
+                    LibraryState.isEditingSidebar = false
+                    onNavSelect(idx)
+                },
                 icon = {
                     Icon(
-                        imageVector = if (idx == selectedNavIndex) icons.second else icons.first,
+                        imageVector = if (navItem.id == selectedNavId) icons.second else icons.first,
                         contentDescription = navItem.label,
                     )
                 },
@@ -193,8 +235,9 @@ fun WindowScope.ExpressLayout(
     val focusManager = LocalFocusManager.current
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
-    val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, selectedNavIndex)
-    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
+    val currentNavIndex = currentSelectedNavIndex(visibleItems)
+    val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
+    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
 
     val layoutState =
@@ -206,8 +249,9 @@ fun WindowScope.ExpressLayout(
                 isSearchFocused = it
                 UiState.isSearchFocused = it
             },
-            selectedNavIndex = selectedNavIndex,
+            selectedNavIndex = currentNavIndex,
             onNavSelect = { idx ->
+                selectedNavId = visibleItems.getOrNull(idx)?.id
                 LayoutUtils.clearNavigationAndReturn(
                     mainTabIndex = idx,
                     clearSearch = { searchText = "" },
@@ -279,9 +323,11 @@ private fun WindowScope.SidebarPriorityLayout(
 
     // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
-    val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, selectedNavIndex)
-    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
+    val currentNavIndex = currentSelectedNavIndex(visibleItems)
+    val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
+    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
+    val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
         LayoutState(
@@ -292,8 +338,9 @@ private fun WindowScope.SidebarPriorityLayout(
                 isSearchFocused = it
                 UiState.isSearchFocused = it
             },
-            selectedNavIndex = selectedNavIndex,
+            selectedNavIndex = currentNavIndex,
             onNavSelect = { idx ->
+                selectedNavId = visibleItems.getOrNull(idx)?.id
                 LayoutUtils.clearNavigationAndReturn(
                     mainTabIndex = idx,
                     clearSearch = { searchText = "" },
@@ -309,12 +356,14 @@ private fun WindowScope.SidebarPriorityLayout(
         )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val isCompactBreakpoint = widthClass.isCompact
         val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
 
-        val isNarrowWindow = maxWidth < 840.dp
+        val isNarrowWindow = widthClass.usesCollapsedNavigation
         val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else sidebarWidth
         val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
+        val availableSupportingWidth =
+            supportingPaneBudget(maxWidth, effectiveSidebarVisible, effectiveSidebarWidth)
 
         Column(Modifier.fillMaxSize()) {
             // Main content area with sidebar priority
@@ -421,12 +470,14 @@ private fun WindowScope.SidebarPriorityLayout(
                 // Persistent player drawer
                 PersistentPlayerDrawer(
                     colorScheme = MaterialTheme.colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
 
                 // Lyrics drawer
                 LyricsDrawer(
                     colorScheme = MaterialTheme.colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
@@ -434,7 +485,8 @@ private fun WindowScope.SidebarPriorityLayout(
             if (isCompactBreakpoint) {
                 CompactBottomNavigation(
                     visibleItems = visibleItems,
-                    selectedNavIndex = layoutState.selectedNavIndex,
+                    selectedNavId = visibleItems.getOrNull(layoutState.selectedNavIndex)?.id,
+                    onSelectedNavIdChange = { selectedNavId = it },
                     onNavSelect = layoutState.onNavSelect,
                     colorScheme = MaterialTheme.colorScheme,
                 )
@@ -468,8 +520,10 @@ private fun WindowScope.TopBarPlayerLayout(
     // Shared state
     // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
-    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
+    val currentNavIndex = currentSelectedNavIndex(visibleItems)
+    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
+    val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
         LayoutState(
@@ -480,8 +534,9 @@ private fun WindowScope.TopBarPlayerLayout(
                 isSearchFocused = it
                 UiState.isSearchFocused = it
             },
-            selectedNavIndex = selectedNavIndex,
+            selectedNavIndex = currentNavIndex,
             onNavSelect = { idx ->
+                selectedNavId = visibleItems.getOrNull(idx)?.id
                 LayoutUtils.clearNavigationAndReturn(
                     mainTabIndex = idx,
                     clearSearch = { searchText = "" },
@@ -497,12 +552,14 @@ private fun WindowScope.TopBarPlayerLayout(
         )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val isCompactBreakpoint = widthClass.isCompact
         val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
 
-        val isNarrowWindow = maxWidth < 840.dp
+        val isNarrowWindow = widthClass.usesCollapsedNavigation
         val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else sidebarWidth
         val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
+        val availableSupportingWidth =
+            supportingPaneBudget(maxWidth, effectiveSidebarVisible, effectiveSidebarWidth)
 
         Column(Modifier.fillMaxSize()) {
             // Top bar with player
@@ -600,12 +657,14 @@ private fun WindowScope.TopBarPlayerLayout(
                 // Persistent player drawer
                 PersistentPlayerDrawer(
                     colorScheme = MaterialTheme.colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
 
                 // Lyrics drawer
                 LyricsDrawer(
                     colorScheme = MaterialTheme.colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
@@ -613,7 +672,8 @@ private fun WindowScope.TopBarPlayerLayout(
             if (isCompactBreakpoint) {
                 CompactBottomNavigation(
                     visibleItems = visibleItems,
-                    selectedNavIndex = layoutState.selectedNavIndex,
+                    selectedNavId = visibleItems.getOrNull(layoutState.selectedNavIndex)?.id,
+                    onSelectedNavIdChange = { selectedNavId = it },
                     onNavSelect = layoutState.onNavSelect,
                     colorScheme = MaterialTheme.colorScheme,
                 )
@@ -643,9 +703,11 @@ private fun WindowScope.SidebarSearchLayout(
     // Shared state using utilities
     // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
-    val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, selectedNavIndex)
-    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
+    val currentNavIndex = currentSelectedNavIndex(visibleItems)
+    val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
+    val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
+    val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
         LayoutState(
@@ -656,8 +718,9 @@ private fun WindowScope.SidebarSearchLayout(
                 isSearchFocused = it
                 UiState.isSearchFocused = it
             },
-            selectedNavIndex = selectedNavIndex,
+            selectedNavIndex = currentNavIndex,
             onNavSelect = { idx ->
+                selectedNavId = visibleItems.getOrNull(idx)?.id
                 LayoutUtils.clearNavigationAndReturn(
                     mainTabIndex = idx,
                     clearSearch = { searchText = "" },
@@ -673,8 +736,9 @@ private fun WindowScope.SidebarSearchLayout(
         )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val isCompactBreakpoint = widthClass.isCompact
         val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
+        val effectiveSidebarWidth = if (widthClass.usesCollapsedNavigation) SideRailCollapsedWidth.value else sidebarWidth
 
         Column(Modifier.fillMaxSize()) {
             // Top bar without search
@@ -709,17 +773,18 @@ private fun WindowScope.SidebarSearchLayout(
 
             // Main content area with sidebar search
             SidebarSearchLayoutContent(
-                layoutState = layoutState,
+                layoutState = layoutState.copy(sidebarWidth = effectiveSidebarWidth),
                 colorScheme = MaterialTheme.colorScheme,
                 pageKey = pageKey,
                 isSidebarVisible = effectiveSidebarVisible,
-                expansionProgress = expansionProgress,
+                expansionProgress = if (widthClass.usesCollapsedNavigation) 0f else expansionProgress,
             )
 
             if (isCompactBreakpoint) {
                 CompactBottomNavigation(
                     visibleItems = visibleItems,
-                    selectedNavIndex = layoutState.selectedNavIndex,
+                    selectedNavId = visibleItems.getOrNull(currentNavIndex)?.id,
+                    onSelectedNavIdChange = { selectedNavId = it },
                     onNavSelect = layoutState.onNavSelect,
                     colorScheme = MaterialTheme.colorScheme,
                 )
@@ -750,7 +815,9 @@ private fun ColumnScope.SidebarSearchLayoutContent(
     isSidebarVisible: Boolean,
     expansionProgress: Float,
 ) {
-    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        val availableSupportingWidth =
+            supportingPaneBudget(maxWidth, isSidebarVisible, layoutState.sidebarWidth)
         Row(
             modifier =
                 Modifier
@@ -819,6 +886,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
             ) {
                 PersistentPlayerDrawer(
                     colorScheme = colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
@@ -826,6 +894,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
             // Lyrics drawer
             LyricsDrawer(
                 colorScheme = colorScheme,
+                availableWidth = availableSupportingWidth,
                 modifier = Modifier.fillMaxHeight(),
             )
         }
@@ -846,6 +915,14 @@ private fun rememberLayoutState(): LayoutState {
         },
         selectedNavIndex = selectedNavIndex,
         onNavSelect = { idx ->
+            selectedNavId =
+                (
+                    if (LibraryState.isEditingSidebar) {
+                        LibraryState.sidebarNavItems
+                    } else {
+                        LibraryState.sidebarNavItems.filter(NavItem::visible)
+                    }
+                ).getOrNull(idx)?.id
             LayoutUtils.clearNavigationAndReturn(
                 mainTabIndex = idx,
                 clearSearch = { searchText = "" },
@@ -877,11 +954,12 @@ private fun WindowScope.StandardLayoutWithSidebar(
     showPlayer: Boolean = false,
 ) {
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
+    val widthClass = LayoutUtils.currentWidthClass()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isCompactBreakpoint = isCompactWidth(maxWidth)
+        val isCompactBreakpoint = widthClass.isCompact
         val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
 
-        val isNarrowWindow = maxWidth < 840.dp
+        val isNarrowWindow = widthClass.usesCollapsedNavigation
         val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else layoutState.sidebarWidth
         val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
 
@@ -927,7 +1005,8 @@ private fun WindowScope.StandardLayoutWithSidebar(
             if (isCompactBreakpoint) {
                 CompactBottomNavigation(
                     visibleItems = visibleItems,
-                    selectedNavIndex = layoutState.selectedNavIndex,
+                    selectedNavId = visibleItems.getOrNull(layoutState.selectedNavIndex)?.id,
+                    onSelectedNavIdChange = { selectedNavId = it },
                     onNavSelect = layoutState.onNavSelect,
                     colorScheme = colorScheme,
                 )
@@ -972,13 +1051,15 @@ private fun FloatingContentLayout(
             )
         }
 
-        Box(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .weight(1f)
                     .fillMaxSize()
                     .background(colorScheme.surfaceContainer),
         ) {
+            val availableSupportingWidth =
+                supportingPaneBudget(maxWidth, sidebarVisible = true, layoutState.sidebarWidth)
             Row(modifier = Modifier.fillMaxSize()) {
                 // Expanded sidebar
                 Surface(
@@ -1009,12 +1090,14 @@ private fun FloatingContentLayout(
                 // Player drawer
                 PersistentPlayerDrawer(
                     colorScheme = colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
 
                 // Lyrics drawer
                 LyricsDrawer(
                     colorScheme = colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
@@ -1102,7 +1185,19 @@ private fun ColumnScope.MainLayoutContent(
     showDragHandle: Boolean,
     showPlayer: Boolean = false,
 ) {
-    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        val availableSupportingWidth =
+            supportingPaneBudget(
+                windowWidth = maxWidth,
+                sidebarVisible = isSidebarVisible,
+                sidebarWidth = layoutState.sidebarWidth,
+                resizeHandleWidth =
+                    if (showDragHandle && isSidebarVisible) {
+                        LayoutConstants.SidebarResizeHandleWidth
+                    } else {
+                        0.dp
+                    },
+            )
         // Main content area with bottom padding for player
         Row(
             modifier =
@@ -1158,6 +1253,7 @@ private fun ColumnScope.MainLayoutContent(
             ) {
                 PersistentPlayerDrawer(
                     colorScheme = colorScheme,
+                    availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
             }
@@ -1165,6 +1261,7 @@ private fun ColumnScope.MainLayoutContent(
             // Lyrics drawer
             LyricsDrawer(
                 colorScheme = colorScheme,
+                availableWidth = availableSupportingWidth,
                 modifier = Modifier.fillMaxHeight(),
             )
         }

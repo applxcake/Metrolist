@@ -6,6 +6,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.SearchState
@@ -90,7 +98,12 @@ fun FloatingSearchOverlay(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .semantics {
+                paneTitle = "Search"
+                isTraversalGroup = true
+            },
         contentAlignment = Alignment.Center,
     ) {
         // Scrim / Background Dim
@@ -103,11 +116,12 @@ fun FloatingSearchOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = animateDismiss
-                    )
+                     .clickable(
+                         interactionSource = remember { MutableInteractionSource() },
+                         indication = null,
+                         onClickLabel = "Close search",
+                         onClick = animateDismiss
+                     )
             )
         }
 
@@ -125,7 +139,10 @@ fun FloatingSearchOverlay(
         ) {
             Surface(
                 modifier = Modifier
-                    .width(640.dp)
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .focusGroup()
                     .onKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown) {
                             when (event.key) {
@@ -184,9 +201,10 @@ fun FloatingSearchOverlay(
                                     color = colorScheme.onSurface,
                                     fontWeight = FontWeight.Normal,
                                 ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequester),
+                                 modifier = Modifier
+                                     .fillMaxWidth()
+                                     .semantics { contentDescription = "Search music" }
+                                     .focusRequester(focusRequester),
                                 singleLine = true,
                                 cursorBrush = SolidColor(colorScheme.primary),
                                 decorationBox = { inner ->
@@ -204,7 +222,7 @@ fun FloatingSearchOverlay(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = ""; SearchState.onQueryChange("") }, modifier = Modifier.size(28.dp)) {
+                            IconButton(onClick = { query = ""; SearchState.onQueryChange("") }, modifier = Modifier.size(40.dp)) {
                                 Icon(MetrolistIcons.Default.Close, "Clear", Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                             }
                         }
@@ -237,8 +255,12 @@ fun FloatingSearchOverlay(
                                         .fillMaxWidth()
                                         .padding(horizontal = 6.dp, vertical = 1.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(bg)
-                                        .clickable {
+                                         .background(bg)
+                                         .semantics {
+                                             selected = isSelected
+                                             role = Role.RadioButton
+                                         }
+                                         .clickable {
                                             SearchState.addSearchQuery(entry)
                                             SearchState.search(entry)
                                             animateDismiss()
@@ -263,11 +285,11 @@ fun FloatingSearchOverlay(
                                     if (isHistory) {
                                         IconButton(
                                             onClick = { SearchState.removeSearchQuery(entry) },
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(40.dp)
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.Close,
-                                                "Remove",
+                                                "Remove $entry from search history",
                                                 Modifier.size(14.dp),
                                                 tint = colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                             )

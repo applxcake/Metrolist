@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,10 +52,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,6 +84,7 @@ import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.LoadingScreen
+import kotlinx.coroutines.launch
 
 @Composable
 fun ArtistScreen(colorScheme: ColorScheme) {
@@ -500,9 +505,20 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     }
                                 }
                             } else {
+                                val focusScrollScope = rememberCoroutineScope()
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     items(sectionItems) { item ->
-                                        YTGridItem(item, colorScheme, Modifier.width(160.dp)) {
+                                        val bringIntoViewRequester = remember { BringIntoViewRequester() }
+                                        YTGridItem(
+                                            item,
+                                            colorScheme,
+                                            Modifier
+                                                .width(160.dp)
+                                                .bringIntoViewRequester(bringIntoViewRequester)
+                                                .onFocusChanged {
+                                                    if (it.hasFocus) focusScrollScope.launch { bringIntoViewRequester.bringIntoView() }
+                                                },
+                                        ) {
                                             when (item) {
                                                 is SongItem -> {
                                                     PlayerState.playTrack(item)

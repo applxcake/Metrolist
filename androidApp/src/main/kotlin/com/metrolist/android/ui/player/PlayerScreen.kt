@@ -1810,6 +1810,9 @@ private fun vintagePlayerControlsText() =
         pause = stringResource(R.string.pause),
         next = stringResource(R.string.next),
         repeat = stringResource(R.string.repeat),
+        repeatOff = stringResource(R.string.repeat_mode_off),
+        repeatOne = stringResource(R.string.repeat_mode_one),
+        repeatAll = stringResource(R.string.repeat_mode_all),
     )
 
 private const val SeekAnimationThreshold = 0.01f

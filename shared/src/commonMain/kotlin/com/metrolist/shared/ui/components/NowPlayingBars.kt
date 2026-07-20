@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -29,9 +31,15 @@ fun NowPlayingBars(
     color: Color,
     modifier: Modifier = Modifier,
     animated: Boolean = true,
+    playbackStateDescription: String? = null,
 ) {
     if (!isPlaying) {
-        Icon(MetrolistIcons.Default.Pause, contentDescription = null, tint = color, modifier = modifier.size(20.dp))
+        Icon(
+            MetrolistIcons.Default.Pause,
+            contentDescription = playbackStateDescription,
+            tint = color,
+            modifier = modifier.size(20.dp),
+        )
         return
     }
     val heights = if (animated) {
@@ -59,7 +67,13 @@ fun NowPlayingBars(
         listOf(0.45f, 1f, 0.7f)
     }
 
-    Row(modifier.size(20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceEvenly) {
+    Row(
+        modifier
+            .size(20.dp)
+            .semantics { playbackStateDescription?.let { contentDescription = it } },
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
         heights.forEach { h ->
             Box(
                 modifier =

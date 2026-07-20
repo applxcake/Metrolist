@@ -139,7 +139,7 @@ fun BrowseScreen(
         },
     ) { paddingValues ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Adaptive(minSize = 140.dp),
             state = gridState,
             modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
             contentPadding = PaddingValues(

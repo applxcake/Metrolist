@@ -19,6 +19,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -53,8 +54,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
+import com.metrolist.android.R
 import com.metrolist.android.ui.screens.SettingsSearchHighlightState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
@@ -186,6 +192,7 @@ private fun Material3SettingsItemRow(
             },
         label = "backgroundColor",
     )
+    val badgeDescription = item.badgeDescription ?: stringResource(R.string.update_available_title)
 
     Row(
         modifier =
@@ -200,16 +207,38 @@ private fun Material3SettingsItemRow(
                     color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = shape,
                 )
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = item.enabled && item.onClick != null,
-                    onClick = {
-                        Timber.tag("Haptics").d("Trigger Material3SettingsGroup item click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        item.onClick?.invoke()
+                .then(
+                    if (item.checked != null) {
+                        Modifier.toggleable(
+                            value = item.checked,
+                            enabled = item.enabled && item.onClick != null,
+                            role = Role.Switch,
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onValueChange = {
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                item.onClick?.invoke()
+                            },
+                        )
+                    } else {
+                        Modifier.clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            enabled = item.enabled && item.onClick != null,
+                            onClick = {
+                                Timber.tag("Haptics").d("Trigger Material3SettingsGroup item click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                item.onClick?.invoke()
+                            },
+                        )
                     },
-                ).padding(horizontal = 16.dp, vertical = 16.dp),
+                )
+                .semantics {
+                    if (item.showBadge) {
+                        stateDescription = badgeDescription
+                    }
+                }
+                .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.leadingContent != null) {
@@ -346,6 +375,7 @@ data class Material3SettingsItem(
     val description: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
     val showBadge: Boolean = false,
+    val badgeDescription: String? = null,
     val isHighlighted: Boolean = false,
     val enabled: Boolean = true,
     val iconContainerColor: Color? = null,
@@ -353,5 +383,6 @@ data class Material3SettingsItem(
     val searchTitle: String? = null,
     val searchDescription: String? = null,
     val modifier: Modifier = Modifier,
+    val checked: Boolean? = null,
     val onClick: (() -> Unit)? = null,
 )

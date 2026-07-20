@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.PlaylistSongSort
@@ -108,7 +110,7 @@ fun PlaylistOrderControls(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            if (sortDirection == SortDirection.ASCENDING) text.ascending else text.descending,
+                            if (sortDirection == SortDirection.ASCENDING) text.descending else text.ascending,
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -127,6 +129,7 @@ fun PlaylistOrderControls(
         if (canReorder) {
             FilledTonalButton(
                 onClick = { onReorderModeChange(!reorderMode) },
+                modifier = Modifier.semantics { selected = reorderMode },
                 shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = if (reorderMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,

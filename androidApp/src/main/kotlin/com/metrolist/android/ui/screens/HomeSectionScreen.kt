@@ -126,7 +126,7 @@ fun HomeSectionScreen(
         },
     ) { paddingValues ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Adaptive(minSize = 140.dp),
             modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
             contentPadding = PaddingValues(
                 top = paddingValues.calculateTopPadding() + if (showSongActions) 16.dp else 0.dp,

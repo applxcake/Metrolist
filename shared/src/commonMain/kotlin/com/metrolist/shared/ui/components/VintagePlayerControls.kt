@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -36,6 +37,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -47,6 +50,9 @@ data class VintagePlayerControlsText(
     val pause: String,
     val next: String,
     val repeat: String,
+    val repeatOff: String,
+    val repeatOne: String,
+    val repeatAll: String,
 )
 
 /**
@@ -126,8 +132,9 @@ fun VintagePlayerControls(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = { onShuffleClick() },
+            IconToggleButton(
+                checked = isShuffled,
+                onCheckedChange = { onShuffleClick() },
                 enabled = enabled,
             ) {
                 Icon(
@@ -190,8 +197,17 @@ fun VintagePlayerControls(
 
             // Repeat button
             IconButton(
-                onClick = { onRepeatClick() },
+                onClick = onRepeatClick,
                 enabled = enabled,
+                modifier =
+                    Modifier.semantics {
+                        stateDescription =
+                            when (repeatMode) {
+                                RepeatMode.OFF -> text.repeatOff
+                                RepeatMode.ONE -> text.repeatOne
+                                RepeatMode.ALL -> text.repeatAll
+                            }
+                    },
             ) {
                 Icon(
                     imageVector = repeatIcon,

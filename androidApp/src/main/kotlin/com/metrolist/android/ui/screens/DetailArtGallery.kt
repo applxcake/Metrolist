@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +32,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +96,7 @@ fun DetailArtGallery(
             pageSpacing = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
+                .selectableGroup()
                 .focusRequester(focusRequester)
                 .tvFocusHighlight(RoundedCornerShape(22.dp), bringIntoView = false)
                 .onPreviewKeyEvent { event ->
@@ -117,6 +121,7 @@ fun DetailArtGallery(
                 .width(pageSize)
                 .height(pageSize)
                 .clip(RoundedCornerShape(22.dp))
+                .semantics { selected = item?.id == selectedId }
                 .clickable(enabled = !isTv && item != null && item.id != selectedId) {
                     item?.let(onItemSelected)
                 }

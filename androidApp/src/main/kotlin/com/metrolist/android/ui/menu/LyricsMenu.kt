@@ -89,6 +89,7 @@ fun LyricsMenu(
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
     var showOffsetDialog by rememberSaveable { mutableStateOf(false) }
     var pendingOffsetMs by remember(lyricsOffsetMs) { mutableStateOf(lyricsOffsetMs) }
+    var pendingOffsetValid by rememberSaveable { mutableStateOf(true) }
     var showProviderDialog by rememberSaveable { mutableStateOf(false) }
 
     // Toggle states
@@ -103,13 +104,19 @@ fun LyricsMenu(
                 ShowOffsetDialog(
                     initialOffsetMs = lyricsOffsetMs,
                     onOffsetChange = { pendingOffsetMs = it },
+                    onValidityChange = { pendingOffsetValid = it },
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onLyricsOffsetChange?.invoke(pendingOffsetMs)
-                    showOffsetDialog = false
-                }) { Text(stringResource(R.string.save)) }
+                TextButton(
+                    onClick = {
+                        onLyricsOffsetChange?.invoke(pendingOffsetMs)
+                        showOffsetDialog = false
+                    },
+                    enabled = pendingOffsetValid,
+                ) {
+                    Text(stringResource(R.string.save))
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(R.string.cancel)) }
@@ -165,7 +172,7 @@ fun LyricsMenu(
                 OutlinedTextField(
                     value = editText,
                     onValueChange = { editText = it },
-                    modifier = Modifier.fillMaxWidth().height(360.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     singleLine = false,
                     label = { Text(stringResource(R.string.edit_lyrics)) },
                 )
@@ -301,6 +308,7 @@ fun LyricsMenu(
                             text = stringResource(R.string.lyrics_offset_short),
                             onClick = {
                                 pendingOffsetMs = lyricsOffsetMs
+                                pendingOffsetValid = true
                                 showOffsetDialog = true
                             },
                         ) },

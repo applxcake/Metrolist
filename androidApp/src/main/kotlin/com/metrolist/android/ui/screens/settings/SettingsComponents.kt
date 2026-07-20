@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -289,10 +290,12 @@ fun SwitchSettingsItem(
         trailingContent = {
             ExpressiveSwitch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
                 enabled = enabled,
+                modifier = Modifier.clearAndSetSemantics { },
             )
         },
+        checked = checked,
         onClick =
             if (enabled) {
                 { onCheckedChange(!checked) }
@@ -307,7 +310,7 @@ fun SwitchSettingsItem(
 @Composable
 internal fun ExpressiveSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {

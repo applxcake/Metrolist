@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -35,6 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -233,6 +241,7 @@ fun TokenLoginScreen(
 
     Box {
         Scaffold(
+            modifier = if (isSaving) Modifier.clearAndSetSemantics { } else Modifier,
             topBar = {
                 TopAppBar(
                 title = {
@@ -336,7 +345,7 @@ fun TokenLoginScreen(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             ) {
-                LoadingScreen()
+                LoadingScreen(label = text.saveChanges)
             }
         }
     }
@@ -432,7 +441,14 @@ fun TokenLoginBody(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = showToken,
+                            role = Role.Switch,
+                            onValueChange = onShowTokenChange,
+                        ),
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Row(
@@ -447,7 +463,8 @@ fun TokenLoginBody(
                     )
                     ExpressiveSwitch(
                         checked = showToken,
-                        onCheckedChange = onShowTokenChange,
+                        onCheckedChange = null,
+                        modifier = Modifier.clearAndSetSemantics { },
                     )
                 }
             }
@@ -462,21 +479,18 @@ fun TokenLoginBody(
                         onValueChange = onRawTokenChange,
                         label = { Text(text.tokenLabel) },
                         placeholder = { Text(text.tokenPlaceholder) },
+                        isError = errorMessage != null,
+                        supportingText = errorMessage?.let { message ->
+                            { Text(message) }
+                        },
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(12.dp)
+                                .semantics { errorMessage?.let { error(it) } },
                         minLines = 8,
                         maxLines = 12,
                         shape = RoundedCornerShape(5.dp),
-                    )
-                }
-
-                errorMessage?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
 

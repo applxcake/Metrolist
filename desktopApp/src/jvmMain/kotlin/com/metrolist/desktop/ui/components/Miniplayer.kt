@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -43,16 +44,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.state.PlayerState
@@ -106,6 +115,7 @@ private fun StandardMiniplayer(
     colorScheme: ColorScheme,
     isNightMode: Boolean,
 ) {
+    var progressFocused by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(16.dp),
@@ -143,7 +153,7 @@ private fun StandardMiniplayer(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+                        .padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Album Art
@@ -163,9 +173,13 @@ private fun StandardMiniplayer(
                         color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(end = 84.dp),
                     )
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(end = 84.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         val artists = PlayerState.currentTrack?.artists ?: emptyList()
                         Text(
                             text = artists.joinToString { it.name },
@@ -206,22 +220,22 @@ private fun StandardMiniplayer(
             ) {
                 IconButton(
                     onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Fullscreen,
-                        null,
+                        "Enter focus mode",
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(
                     onClick = { PlayerState.showMiniplayer = false },
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Close,
-                        null,
+                        "Close miniplayer",
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.onSurfaceVariant,
                     )
@@ -229,15 +243,25 @@ private fun StandardMiniplayer(
             }
 
             // Playbar at the bottom with enough height to prevent wavy/squiggles from clipping
-            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp)) {
+            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)) {
                 PlayerSlider(
                     value = PlayerState.progress,
                     onValueChange = { PlayerState.seekTo(it) },
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
-                    modifier = Modifier.fillMaxSize(),
-                    isFocused = false,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onFocusChanged { progressFocused = it.isFocused }
+                        .semantics {
+                            contentDescription = "Playback position"
+                            progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
+                            setProgress { target ->
+                                PlayerState.seekTo(target.coerceIn(0f, 1f))
+                                true
+                            }
+                        },
+                    isFocused = progressFocused,
                 )
             }
         }
@@ -251,9 +275,15 @@ private fun FocusModeMiniplayer(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    var hasFocus by remember { mutableStateOf(false) }
+    val showControls = isHovered || hasFocus
 
     Surface(
-        modifier = Modifier.fillMaxSize().hoverable(interactionSource),
+        modifier = Modifier
+            .fillMaxSize()
+            .hoverable(interactionSource)
+            .onFocusChanged { hasFocus = it.hasFocus }
+            .focusable(interactionSource = interactionSource),
         shape = RoundedCornerShape(12.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.2f)),
@@ -263,13 +293,13 @@ private fun FocusModeMiniplayer(
                 url = PlayerState.currentTrack?.thumbnail ?: "",
                 modifier =
                     Modifier.fillMaxSize().then(
-                        if (isHovered) Modifier.blur(150.dp) else Modifier,
+                        if (showControls) Modifier.blur(150.dp) else Modifier,
                     ),
                 shape = RoundedCornerShape(0.dp),
             )
 
             // Overlay only when hovered
-            if (isHovered) {
+            if (showControls) {
                 Box(
                     modifier =
                         Modifier
@@ -285,7 +315,7 @@ private fun FocusModeMiniplayer(
             }
 
             AnimatedVisibility(
-                visible = isHovered,
+                visible = showControls,
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -296,20 +326,20 @@ private fun FocusModeMiniplayer(
                     ) {
                         IconButton(
                             onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(40.dp),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.FullscreenExit,
-                                null,
+                                "Exit focus mode",
                                 modifier = Modifier.size(18.dp),
                                 tint = Color.White,
                             )
                         }
                         IconButton(
                             onClick = { PlayerState.showMiniplayer = false },
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(40.dp),
                         ) {
-                            Icon(MetrolistIcons.Outlined.Close, null, modifier = Modifier.size(18.dp), tint = Color.White)
+                            Icon(MetrolistIcons.Outlined.Close, "Close miniplayer", modifier = Modifier.size(18.dp), tint = Color.White)
                         }
                     }
 
@@ -345,7 +375,7 @@ private fun FocusModeMiniplayer(
                             IconButton(onClick = { PlayerState.skipPrevious() }, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     MetrolistIcons.Rounded.SkipPrevious,
-                                    null,
+                                    "Previous",
                                     modifier = Modifier.size(28.dp),
                                     tint = Color.White,
                                 )
@@ -360,7 +390,7 @@ private fun FocusModeMiniplayer(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        null,
+                                        if (PlayerState.isPlaying) "Pause" else "Play",
                                         modifier = Modifier.size(32.dp),
                                         tint = Color.White,
                                     )
@@ -368,7 +398,7 @@ private fun FocusModeMiniplayer(
                             }
 
                             IconButton(onClick = { PlayerState.skipNext() }, modifier = Modifier.size(40.dp)) {
-                                Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(28.dp), tint = Color.White)
+                                Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(28.dp), tint = Color.White)
                             }
                         }
                     }
@@ -379,8 +409,19 @@ private fun FocusModeMiniplayer(
                         style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp),
-                        isFocused = false,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(24.dp)
+                            .semantics {
+                                contentDescription = "Playback position"
+                                progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
+                                setProgress { target ->
+                                    PlayerState.seekTo(target.coerceIn(0f, 1f))
+                                    true
+                                }
+                            },
+                        isFocused = hasFocus,
                     )
                 }
             }
@@ -449,7 +490,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                     contentColor = colorScheme.onSurface,
                 ),
             modifier = Modifier.fillMaxHeight().weight(backButtonWeight),
-        ) { Icon(MetrolistIcons.Rounded.SkipPrevious, null, modifier = Modifier.size(20.dp)) }
+        ) { Icon(MetrolistIcons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(20.dp)) }
 
         Spacer(Modifier.width(8.dp))
 
@@ -459,7 +500,10 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             colorScheme = colorScheme,
             isWide = false,
             interactionSource = playPauseInteractionSource,
-            modifier = Modifier.fillMaxHeight().weight(playPauseWeight),
+            modifier = Modifier
+                .fillMaxHeight()
+                .weight(playPauseWeight)
+                .semantics { contentDescription = if (PlayerState.isPlaying) "Pause" else "Play" },
         )
 
         Spacer(Modifier.width(8.dp))
@@ -477,6 +521,6 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                     contentColor = colorScheme.onSurface,
                 ),
             modifier = Modifier.fillMaxHeight().weight(nextButtonWeight),
-        ) { Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(20.dp)) }
+        ) { Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(20.dp)) }
     }
 }

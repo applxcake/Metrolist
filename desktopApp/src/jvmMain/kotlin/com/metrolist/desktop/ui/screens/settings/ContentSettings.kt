@@ -8,6 +8,10 @@ package com.metrolist.desktop.ui.screens.settings
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +44,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,7 +120,13 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     onToggle = { countryExpanded = !countryExpanded },
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 360.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp)
+                                .semantics { selectableGroup() },
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         val sortedCountries = CountryCodeToName.toList().sortedBy { it.second }
@@ -114,19 +136,20 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                     Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
+                                        .selectable(
+                                            selected = Settings.shared.contentCountry == code,
+                                            role = Role.RadioButton,
+                                            onClick = {
                                             Settings.shared.contentCountry = code
                                             countryExpanded = false
-                                        }
+                                            },
+                                        )
                                         .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
                                     selected = Settings.shared.contentCountry == code,
-                                    onClick = {
-                                        Settings.shared.contentCountry = code
-                                        countryExpanded = false
-                                    },
+                                    onClick = null,
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -456,7 +479,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     onToggle = { quickPicksExpanded = !quickPicksExpanded },
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(16.dp).semantics { selectableGroup() },
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val options =
@@ -470,19 +493,20 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                     Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
+                                        .selectable(
+                                            selected = Settings.shared.quickPicksMode == code,
+                                            role = Role.RadioButton,
+                                            onClick = {
                                             Settings.shared.quickPicksMode = code
                                             quickPicksExpanded = false
-                                        }
+                                            },
+                                        )
                                         .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
                                     selected = Settings.shared.quickPicksMode == code,
-                                    onClick = {
-                                        Settings.shared.quickPicksMode = code
-                                        quickPicksExpanded = false
-                                    },
+                                    onClick = null,
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -514,16 +538,21 @@ fun HomeSectionOrderList(colorScheme: ColorScheme) {
 
     LazyColumn(
         state = listState,
-        userScrollEnabled = false,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height((currentOrder.size * 56).dp),
+                .heightIn(max = 336.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(currentOrder, key = { it }) { sectionIndex ->
             val section = sections.getOrNull(sectionIndex)
             if (section != null) {
+                val orderIndex = currentOrder.indexOf(sectionIndex)
+                fun moveSection(toIndex: Int) {
+                    Settings.shared.setHomeSectionOrderList(
+                        currentOrder.toMutableList().apply { add(toIndex, removeAt(orderIndex)) },
+                    )
+                }
                 ReorderableItem(reorderableState, key = sectionIndex) { isDragging ->
                     val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
                     Surface(
@@ -532,7 +561,24 @@ fun HomeSectionOrderList(colorScheme: ColorScheme) {
                         color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow,
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .semantics {
+                                        customActions =
+                                            buildList {
+                                                if (orderIndex > 0) add(CustomAccessibilityAction("Move up") { moveSection(orderIndex - 1); true })
+                                                if (orderIndex < currentOrder.lastIndex) add(CustomAccessibilityAction("Move down") { moveSection(orderIndex + 1); true })
+                                            }
+                                    }.onPreviewKeyEvent { event ->
+                                        if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
+                                        when {
+                                            event.key == Key.DirectionUp && orderIndex > 0 -> { moveSection(orderIndex - 1); true }
+                                            event.key == Key.DirectionDown && orderIndex < currentOrder.lastIndex -> { moveSection(orderIndex + 1); true }
+                                            else -> false
+                                        }
+                                    }.focusable()
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -613,7 +659,7 @@ fun SectionVisibilityDialog(
             Text("Home Page Sections")
         },
         text = {
-            LazyColumn {
+            LazyColumn(modifier = Modifier.heightIn(max = 440.dp)) {
                 item {
                     Text(
                         "Show or hide sections on the home page (${sections.size} sections available)",

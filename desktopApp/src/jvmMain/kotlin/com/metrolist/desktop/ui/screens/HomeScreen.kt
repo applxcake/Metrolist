@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -49,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import com.metrolist.desktop.ui.util.horizontalWheelScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -512,10 +515,15 @@ private fun CarouselSection(shelf: HomeShelf, colorScheme: ColorScheme, index: I
         contentPadding = PaddingValues(horizontal = 32.dp),
     ) {
         itemsIndexed(shelf.items, key = { itemIndex, item -> "${shelf.key}_${item.id}_$itemIndex" }) { _, item ->
+            val bringIntoViewRequester = remember { BringIntoViewRequester() }
             YTGridItem(
                 item = item,
                 colorScheme = colorScheme,
-                modifier = Modifier.width(160.dp),
+                modifier =
+                    Modifier
+                        .width(160.dp)
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                        .onFocusChanged { if (it.hasFocus) scope.launch { bringIntoViewRequester.bringIntoView() } },
                 imageShape = RoundedCornerShape(12.dp),
             ) { openHomeItem(item, songs) }
         }

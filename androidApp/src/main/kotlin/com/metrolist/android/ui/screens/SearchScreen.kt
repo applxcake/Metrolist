@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -60,6 +61,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -106,6 +109,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -818,6 +822,8 @@ private fun SearchEmptyState(
     var recentItemToRemove by remember { mutableStateOf<YTItem?>(null) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     var confirmClearRecent by remember { mutableStateOf(false) }
+    val removeRecentSearchLabel = stringResource(R.string.remove_recent_search_action)
+    val removeRecentItemLabel = stringResource(R.string.remove_recent_search_item_action)
 
     historyItemToRemove?.let { item ->
         ConfirmDeleteDialog(
@@ -888,6 +894,7 @@ private fun SearchEmptyState(
                         RecentSearchItemCard(
                             item = item,
                             onClick = { onRecentItemClick(item) },
+                            onLongClickLabel = removeRecentItemLabel,
                             onLongClick = { recentItemToRemove = item },
                         )
                     }
@@ -910,9 +917,10 @@ private fun SearchEmptyState(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(60.dp)
+                                .heightIn(min = 60.dp)
                                 .combinedClickable(
                                     onClick = { onHistoryItemClick(historyItem) },
+                                    onLongClickLabel = removeRecentSearchLabel,
                                     onLongClick = { historyItemToRemove = historyItem },
                                 )
                                 .padding(horizontal = 16.dp),
@@ -935,7 +943,7 @@ private fun SearchEmptyState(
                             )
                             IconButton(
                                 onClick = { onHistoryItemInsert(historyItem) },
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -1021,6 +1029,7 @@ private fun ConfirmDeleteDialog(
 private fun RecentSearchItemCard(
     item: YTItem,
     onClick: () -> Unit,
+    onLongClickLabel: String,
     onLongClick: () -> Unit,
 ) {
     Column(
@@ -1028,6 +1037,7 @@ private fun RecentSearchItemCard(
             .width(115.dp)
             .combinedClickable(
                 onClick = onClick,
+                onLongClickLabel = onLongClickLabel,
                 onLongClick = onLongClick,
             ),
     ) {
@@ -1136,7 +1146,7 @@ private fun SearchSuggestionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .tvFocusHighlight(shape)
                 .border(
                     width = if (isFocused) 2.dp else 0.dp,
@@ -1186,7 +1196,7 @@ private fun SearchSuggestionRow(
             )
             IconButton(
                 onClick = onInsertClick,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -1220,7 +1230,7 @@ private fun SearchRecommendationRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .heightIn(min = 72.dp)
                 .tvFocusHighlight(shape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 10.dp),
@@ -1283,7 +1293,7 @@ private fun SearchFilterChips(
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
-        modifier = modifier.focusGroup().focusRestorer(),
+        modifier = modifier.focusGroup().focusRestorer().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
@@ -1293,11 +1303,15 @@ private fun SearchFilterChips(
                 shape = RoundedCornerShape(100.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.height(40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
+                modifier = Modifier.heightIn(min = 40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
             ) {
                 Row(
                     modifier = Modifier
-                        .clickable { onFilterSelected(null) }
+                        .selectable(
+                            selected = isSelected,
+                            onClick = { onFilterSelected(null) },
+                            role = Role.Tab,
+                        )
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1319,13 +1333,17 @@ private fun SearchFilterChips(
                 shape = RoundedCornerShape(100.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.height(40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
+                modifier = Modifier.heightIn(min = 40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
             ) {
                 Row(
                     modifier = Modifier
-                        .clickable {
-                            if (isSelected) onFilterSelected(null) else onFilterSelected(filter)
-                        }
+                        .selectable(
+                            selected = isSelected,
+                            onClick = {
+                                if (isSelected) onFilterSelected(null) else onFilterSelected(filter)
+                            },
+                            role = Role.Tab,
+                        )
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1630,7 +1648,7 @@ private fun SearchResultItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1670,7 +1688,7 @@ private fun SearchResultItem(
         if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem) {
             IconButton(
                 onClick = onMenuClick,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.MoreVert,
@@ -1690,7 +1708,7 @@ private fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .heightIn(min = 36.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

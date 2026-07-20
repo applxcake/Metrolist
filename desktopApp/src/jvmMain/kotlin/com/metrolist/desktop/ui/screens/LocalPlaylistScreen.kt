@@ -25,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -365,7 +367,7 @@ private fun LocalPlaylistLayout(
     val removeOne: (String) -> Unit = { id -> onRemoveSongs?.invoke(setOf(id)) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth < 700.dp) {
+        if (maxWidth < 960.dp || maxHeight < 700.dp) {
             LocalPlaylistCompactLayout(title, subtitle, icon, iconBackground, iconTint, displayedSongs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction, selectionEnabled, query, { query = it }, sort, { sort = it }, selectedIds, displayedIds, toggleSelection, removeOne, { confirmSelectedRemoval = true }, { confirmClear = true })
         } else {
             LocalPlaylistDesktopLayout(title, subtitle, icon, iconBackground, iconTint, displayedSongs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction, selectionEnabled, query, { query = it }, sort, { sort = it }, selectedIds, displayedIds, toggleSelection, removeOne, { confirmSelectedRemoval = true }, { confirmClear = true })
@@ -378,11 +380,14 @@ private fun LocalPlaylistLayout(
             title = { Text("Remove ${selectedIds.size} songs from this device?") },
             text = { Text("The selected stored audio files will be deleted.") },
             confirmButton = {
-                TextButton(onClick = {
-                    onRemoveSongs?.invoke(selectedIds)
-                    selectedIds = emptySet()
-                    confirmSelectedRemoval = false
-                }) { Text("Remove", color = colorScheme.error) }
+                Button(
+                    onClick = {
+                        onRemoveSongs?.invoke(selectedIds)
+                        selectedIds = emptySet()
+                        confirmSelectedRemoval = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                ) { Text("Remove") }
             },
             dismissButton = { TextButton(onClick = { confirmSelectedRemoval = false }) { Text("Cancel") } },
         )
@@ -393,11 +398,14 @@ private fun LocalPlaylistLayout(
             title = { Text("Clear $title?") },
             text = { Text("All stored audio files in this collection will be deleted.") },
             confirmButton = {
-                TextButton(onClick = {
-                    onClearCollection?.invoke()
-                    selectedIds = emptySet()
-                    confirmClear = false
-                }) { Text("Clear", color = colorScheme.error) }
+                Button(
+                    onClick = {
+                        onClearCollection?.invoke()
+                        selectedIds = emptySet()
+                        confirmClear = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                ) { Text("Clear") }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
@@ -813,7 +821,8 @@ private fun LocalTrackRow(
                     else if (isCurrentTrack) colorScheme.secondaryContainer.copy(alpha = 0.5f)
                     else colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
                 )
-                .clickable { PlayerState.playTrack(song, songs) }
+                .semantics { if (onToggleSelection != null) this.selected = selected }
+                .clickable { if (onToggleSelection != null) onToggleSelection() else PlayerState.playTrack(song, songs) }
                 .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -840,7 +849,7 @@ private fun LocalTrackRow(
             extraInfo(index, song)
 
             if (onToggleSelection != null) {
-                Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
+                Checkbox(checked = selected, onCheckedChange = null)
             }
 
             if (onRemove != null) {

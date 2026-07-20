@@ -6,8 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,11 +34,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
@@ -54,6 +52,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,6 +69,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -94,6 +96,7 @@ data class LibraryContentText(
     val grid: String,
     val list: String,
     val artist: String,
+    val loading: String = "Loading",
 )
 
 data class LibraryAutoPlaylist(
@@ -182,7 +185,22 @@ fun LibraryContent(
             if (visibleItems.isEmpty()) {
                 item(key = "library_empty", span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                        if (!isLoading) Text(text.empty, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (isLoading) {
+                            Column(
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                ContainedLoadingIndicator()
+                                Text(text.loading, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            Text(
+                                text.empty,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                     }
                 }
             } else {
@@ -240,24 +258,11 @@ private fun LibraryHeader(
         ) {
             items(LibraryFilter.entries) { filter ->
                 val selected = selectedFilter == filter
-                val backgroundColor by animateColorAsState(
-                    if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    tween(200),
-                )
-                val contentColor by animateColorAsState(
-                    if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                    tween(200),
-                )
-                Surface(
+                FilterChip(
+                    selected = selected,
                     onClick = { onFilterChange(filter.takeUnless { selected }) },
-                    shape = RoundedCornerShape(50.dp),
-                    color = backgroundColor,
-                    modifier = Modifier.height(36.dp),
-                ) {
-                    Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        Text(text.filterLabels.getValue(filter), style = MaterialTheme.typography.labelLarge, color = contentColor)
-                    }
-                }
+                    label = { Text(text.filterLabels.getValue(filter)) },
+                )
             }
         }
         Row(

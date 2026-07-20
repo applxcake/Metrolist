@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,11 +50,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -72,8 +81,12 @@ fun FullscreenPlayerView(
     val playerBackgroundStyle = Settings.shared.playerBackgroundStyle
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
+    val fullscreenFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         UiState.showLyricsDrawer = true
+    }
+    LaunchedEffect(PlayerState.isExpanded) {
+        if (PlayerState.isExpanded) fullscreenFocusRequester.requestFocus()
     }
 
     // Smooth fade transition for fullscreen enter/exit
@@ -82,7 +95,21 @@ fun FullscreenPlayerView(
         enter = fadeIn(animationSpec = tween(300)),
         exit = fadeOut(animationSpec = tween(300)),
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .focusRequester(fullscreenFocusRequester)
+                .onPreviewKeyEvent {
+                    if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
+                        PlayerState.isExpanded = false
+                        true
+                    } else {
+                        false
+                    }
+                }
+                .focusable(),
+        ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val maxW = maxWidth
                 val maxH = maxHeight
@@ -100,22 +127,20 @@ fun FullscreenPlayerView(
 
                 val closeButton = @Composable {
                     if (isWide) {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Close,
-                            contentDescription = "Close",
-                            tint = Color.White.copy(alpha = 0.7f),
+                        IconButton(
+                            onClick = { PlayerState.isExpanded = false },
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(24.dp)
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { PlayerState.isExpanded = false },
-                                )
-                                .padding(4.dp),
-                        )
+                                .size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Default.Close,
+                                contentDescription = "Close fullscreen player",
+                                tint = Color.White.copy(alpha = 0.8f),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                 }
 
@@ -184,7 +209,8 @@ internal fun QueueSideSheet(
         if (videoId != null) PlayerState.fetchRelated(videoId)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val sheetWidth = minOf(drawerWidth, maxWidth * 0.85f)
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.CenterEnd),
@@ -192,7 +218,7 @@ internal fun QueueSideSheet(
             exit = slideOutHorizontally { it } + fadeOut(animationSpec = tween(250)),
         ) {
             Surface(
-                modifier = Modifier.fillMaxHeight().width(drawerWidth),
+                modifier = Modifier.fillMaxHeight().width(sheetWidth),
                 shape = RectangleShape,
                 color = colorScheme.surfaceContainer,
                 tonalElevation = 2.dp,
@@ -210,11 +236,11 @@ internal fun QueueSideSheet(
                         )
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = "Close queue",
                                 modifier = Modifier.size(20.dp),
                                 tint = colorScheme.onSurfaceVariant,
                             )

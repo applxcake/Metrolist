@@ -492,6 +492,8 @@ private fun EditHistoryDialog(
     var title by remember { mutableStateOf(entry.title) }
     var artists by remember { mutableStateOf(entry.artists) }
     var album by remember { mutableStateOf(entry.album ?: "") }
+    var showValidationErrors by remember { mutableStateOf(false) }
+    val required = stringResource(R.string.required)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -502,6 +504,12 @@ private fun EditHistoryDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text(stringResource(R.string.title)) },
+                    isError = showValidationErrors && title.isBlank(),
+                    supportingText = if (showValidationErrors && title.isBlank()) {
+                        { Text(required) }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -519,7 +527,13 @@ private fun EditHistoryDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(title, artists, album.takeIf { it.isNotBlank() }) }) {
+            Button(onClick = {
+                if (title.isBlank()) {
+                    showValidationErrors = true
+                } else {
+                    onSave(title.trim(), artists.trim(), album.trim().takeIf { it.isNotBlank() })
+                }
+            }) {
                 Text(stringResource(R.string.save))
             }
         },

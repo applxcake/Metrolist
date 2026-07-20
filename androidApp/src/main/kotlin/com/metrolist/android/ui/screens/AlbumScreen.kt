@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +62,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -434,13 +438,18 @@ private fun AlbumHeaderInfo(
             overflow = TextOverflow.Ellipsis,
         )
 
+        val firstArtistId = albumInfo.artists.firstOrNull()?.id
         Text(
             text = albumInfo.artists.joinToString(", ") { it.name },
             style = MaterialTheme.typography.titleLarge.copy(
                 lineHeight = 26.sp
             ),
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.clickable { albumInfo.artists.firstOrNull()?.id?.let { onArtistClick(it) } }
+            modifier = if (firstArtistId != null) {
+                Modifier.clickable { onArtistClick(firstArtistId) }
+            } else {
+                Modifier
+            },
         )
 
         val defaultGenre = stringResource(R.string.album_default_genre)
@@ -463,6 +472,7 @@ private fun AlbumHeaderInfo(
         )
 
         if (!description.isNullOrBlank()) {
+            val descriptionState = stringResource(if (isDescriptionExpanded) R.string.expanded else R.string.collapsed)
             Spacer(Modifier.height(8.dp))
             Text(
                 text = description,
@@ -472,7 +482,10 @@ private fun AlbumHeaderInfo(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .then(if (isLoading) Modifier.shimmer() else Modifier)
-                    .clickable { isDescriptionExpanded = !isDescriptionExpanded }
+                    .semantics { stateDescription = descriptionState }
+                    .clickable(
+                        onClickLabel = stringResource(if (isDescriptionExpanded) R.string.collapse else R.string.expand),
+                    ) { isDescriptionExpanded = !isDescriptionExpanded }
             )
         }
 
@@ -485,12 +498,16 @@ private fun AlbumHeaderInfo(
         ) {
             FilledTonalIconButton(
                 onClick = onFavorite,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { selected = isFavorite },
                 shape = CircleShape
             ) {
                 Icon(
                     if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                    contentDescription = stringResource(R.string.album_favorite),
+                    contentDescription = stringResource(
+                        if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites,
+                    ),
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -500,7 +517,7 @@ private fun AlbumHeaderInfo(
                 shape = RoundedCornerShape(100.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -524,7 +541,7 @@ private fun AlbumHeaderInfo(
                 shape = RoundedCornerShape(100.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
                 )
@@ -649,7 +666,9 @@ private fun TrackListItem(
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } },
+                                    modifier = artist.id?.let { artistId ->
+                                        Modifier.clickable { onArtistClick(artistId) }
+                                    } ?: Modifier,
                                 )
                             }
                         }

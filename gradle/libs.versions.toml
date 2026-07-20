@@ -8,6 +8,7 @@ jsystemthemedetector = "3.9"
 kotlin = "2.4.0"
 compose = "1.11.1"
 composeMaterial3 = "1.11.0-alpha07"
+composeMaterial3Adaptive = "1.3.0-alpha07"
 appcompat = "1.8.0-alpha01"
 nav3Core = "1.2.0-alpha06"
 media3 = "1.10.1"
@@ -79,6 +80,7 @@ slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4jSimple" 
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
 ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
+material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "composeMaterial3Adaptive" }
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }

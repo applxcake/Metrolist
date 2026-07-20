@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 @Composable
 fun ExpressiveSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
@@ -32,9 +32,9 @@ fun ExpressiveSwitch(
         enabled = enabled,
         colors =
             SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedThumbColor = MaterialTheme.colorScheme.primaryContainer,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                uncheckedThumbColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                 checkedBorderColor = MaterialTheme.colorScheme.primary,
                 uncheckedBorderColor = MaterialTheme.colorScheme.outline,
@@ -45,7 +45,7 @@ fun ExpressiveSwitch(
                     imageVector = MetrolistIcons.Filled.Check,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             } else {
                 Icon(

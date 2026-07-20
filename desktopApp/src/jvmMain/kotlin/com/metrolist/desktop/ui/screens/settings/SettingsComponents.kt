@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +54,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +98,11 @@ fun SettingsToggleWithIcon(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
+                .toggleable(
+                    value = checked,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                )
                 .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -95,7 +114,7 @@ fun SettingsToggleWithIcon(
         ) {
             Icon(
                 icon,
-                contentDescription = title,
+                contentDescription = null,
                 tint = colorScheme.onSecondaryContainer,
                 modifier =
                     Modifier
@@ -121,7 +140,7 @@ fun SettingsToggleWithIcon(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             thumbContent = {
                 Icon(
                     imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
@@ -146,17 +165,11 @@ fun SettingsTextField(
             .fillMaxWidth()
             .padding(16.dp),
     ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(8.dp))
         androidx.compose.material3.OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
+            label = { Text(title) },
             placeholder = placeholder?.let { { Text(it) } },
             shape = RoundedCornerShape(12.dp),
             singleLine = true,
@@ -263,7 +276,11 @@ fun SettingsToggle(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
+                .toggleable(
+                    value = checked,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                )
                 .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -288,7 +305,7 @@ fun SettingsToggle(
 
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             thumbContent = {
                 Icon(
                     imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
@@ -442,9 +459,9 @@ fun LyricsProviderPriorityDialog(
                         newMutableList.add(toIndex, item)
                         localOrder = newMutableList
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) { _, provider, isDragging ->
+                ) { index, provider, isDragging ->
                     ReorderableItem {
                         val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
                         Surface(
@@ -453,7 +470,40 @@ fun LyricsProviderPriorityDialog(
                             color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow,
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .semantics {
+                                            customActions =
+                                                buildList {
+                                                    if (index > 0) {
+                                                        add(CustomAccessibilityAction("Move up") {
+                                                            localOrder = localOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                                                            true
+                                                        })
+                                                    }
+                                                    if (index < localOrder.lastIndex) {
+                                                        add(CustomAccessibilityAction("Move down") {
+                                                            localOrder = localOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                                                            true
+                                                        })
+                                                    }
+                                                }
+                                        }.onPreviewKeyEvent { event ->
+                                            if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
+                                            when {
+                                                event.key == Key.DirectionUp && index > 0 -> {
+                                                    localOrder = localOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                                                    true
+                                                }
+                                                event.key == Key.DirectionDown && index < localOrder.lastIndex -> {
+                                                    localOrder = localOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                                                    true
+                                                }
+                                                else -> false
+                                            }
+                                        }.focusable()
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
@@ -501,20 +551,24 @@ fun LanguageDialog(
         },
         text = {
             LazyColumn(
-                modifier = Modifier.height(400.dp),
+                modifier = Modifier.heightIn(max = 400.dp).semantics { selectableGroup() },
             ) {
                 items(sortedLanguages) { (code, name) ->
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelect(code) }
+                                .selectable(
+                                    selected = current == code,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(code) },
+                                )
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = current == code,
-                            onClick = { onSelect(code) },
+                            onClick = null,
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(name, style = MaterialTheme.typography.bodyMedium)
@@ -556,20 +610,24 @@ fun CountryDialog(
         },
         text = {
             LazyColumn(
-                modifier = Modifier.height(400.dp),
+                modifier = Modifier.heightIn(max = 400.dp).semantics { selectableGroup() },
             ) {
                 items(sortedCountries) { (code, name) ->
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelect(code) }
+                                .selectable(
+                                    selected = current == code,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(code) },
+                                )
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = current == code,
-                            onClick = { onSelect(code) },
+                            onClick = null,
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(name, style = MaterialTheme.typography.bodyMedium)
@@ -689,13 +747,17 @@ fun QuickPicksDialog(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelect(code) }
+                                .selectable(
+                                    selected = current == code,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(code) },
+                                )
                                 .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = current == code,
-                            onClick = { onSelect(code) },
+                            onClick = null,
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(name, style = MaterialTheme.typography.bodyMedium)
@@ -900,6 +962,7 @@ fun PlayerBackgroundStyleDialog(
         },
         text = {
             Column(
+                modifier = Modifier.semantics { selectableGroup() },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PlayerBackgroundStyle.entries.forEach { style ->
@@ -907,14 +970,18 @@ fun PlayerBackgroundStyleDialog(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onStyleSelected(style) }
+                                .selectable(
+                                    selected = Settings.shared.playerBackgroundStyle == style,
+                                    role = Role.RadioButton,
+                                    onClick = { onStyleSelected(style) },
+                                )
                                 .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         RadioButton(
                             selected = Settings.shared.playerBackgroundStyle == style,
-                            onClick = { onStyleSelected(style) },
+                            onClick = null,
                         )
                         Column {
                             Text(

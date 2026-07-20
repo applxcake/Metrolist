@@ -27,6 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.metrolist.android.R
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
@@ -186,30 +189,45 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
 
                 OutlinedTextField(
                     value = username,
-                    onValueChange = { username = it },
+                    onValueChange = {
+                        username = it
+                        loginError = null
+                    },
                     label = { Text(stringResource(R.string.username)) },
+                    isError = loginError != null && username.isBlank(),
+                    supportingText = loginError?.takeIf { username.isBlank() }?.let { error ->
+                        {
+                            Text(
+                                text = error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        loginError = null
+                    },
                     label = { Text(stringResource(R.string.password)) },
+                    isError = loginError != null,
+                    supportingText = loginError?.takeIf { password.isBlank() || username.isNotBlank() }?.let { error ->
+                        {
+                            Text(
+                                text = error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-
-                loginError?.let {
-                    Text(
-                        it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
 
                 Spacer(Modifier.height(16.dp))
 
@@ -241,7 +259,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                         }
                     },
                     enabled = !isLoading,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Text(if (isLoading) stringResource(R.string.scrobble_connecting) else stringResource(R.string.connect))
                 }

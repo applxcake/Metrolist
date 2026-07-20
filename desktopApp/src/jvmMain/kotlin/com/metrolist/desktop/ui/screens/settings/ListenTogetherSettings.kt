@@ -7,16 +7,21 @@ package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -46,6 +51,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.AnnotatedString
@@ -172,24 +181,13 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-join paired room")
-                            Text(
-                                "Join the saved room code on startup when a username is set.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = autoJoinPairedRoom,
-                            onCheckedChange = { manager.setAutoJoinPairedRoom(it) },
-                        )
-                    }
+                    SettingsToggle(
+                        title = "Auto-join paired room",
+                        subtitle = "Join the saved room code on startup when a username is set.",
+                        checked = autoJoinPairedRoom,
+                        onCheckedChange = { manager.setAutoJoinPairedRoom(it) },
+                        colorScheme = colorScheme,
+                    )
                 }
             }
         }
@@ -304,6 +302,7 @@ private fun LogsDialog(
     val logs by manager.logs.collectAsState()
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    var statusMessage by remember { mutableStateOf<String?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -312,7 +311,11 @@ private fun LogsDialog(
         Card(
             modifier =
                 Modifier
-                    .size(width = 800.dp, height = 600.dp),
+                    .padding(16.dp)
+                    .widthIn(max = 800.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 600.dp)
+                    .fillMaxHeight(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         ) {
@@ -341,13 +344,17 @@ private fun LogsDialog(
                                     }
                                 scope.launch {
                                     clipboardManager.setClipEntry(ClipEntry(AnnotatedString(logText)))
+                                    statusMessage = "Logs copied to clipboard"
                                 }
                             },
                         ) {
                             Icon(MetrolistIcons.Default.ContentCopy, contentDescription = "Copy All", tint = colorScheme.onSurfaceVariant)
                         }
 
-                        IconButton(onClick = { manager.clearLogs() }) {
+                        IconButton(onClick = {
+                            manager.clearLogs()
+                            statusMessage = "Logs cleared"
+                        }) {
                             Icon(MetrolistIcons.Default.Delete, contentDescription = "Clear Logs", tint = colorScheme.onSurfaceVariant)
                         }
 
@@ -358,6 +365,16 @@ private fun LogsDialog(
                 }
 
                 HorizontalDivider(color = colorScheme.outlineVariant)
+
+                statusMessage?.let { message ->
+                    Text(
+                        message,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 if (logs.isEmpty()) {
                     Box(
@@ -469,10 +486,30 @@ private fun BlockedUsersDialog(
         title = { Text("Blocked Users") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                BoxWithConstraints {
+                    val compact = maxWidth < 360.dp
+                    if (compact) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = newUsername,
+                                onValueChange = { newUsername = it },
+                                label = { Text("Username to block") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Button(
+                                onClick = {
+                                    manager.blockUser(newUsername.trim())
+                                    newUsername = ""
+                                },
+                                enabled = newUsername.isNotBlank(),
+                                modifier = Modifier.align(Alignment.End),
+                            ) { Text("Block") }
+                        }
+                    } else Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                     OutlinedTextField(
                         value = newUsername,
                         onValueChange = { newUsername = it },
@@ -492,6 +529,7 @@ private fun BlockedUsersDialog(
                     ) {
                         Icon(MetrolistIcons.Default.Add, contentDescription = "Block")
                     }
+                    }
                 }
 
                 if (blockedUsers.isEmpty()) {
@@ -502,8 +540,11 @@ private fun BlockedUsersDialog(
                         modifier = Modifier.padding(vertical = 16.dp),
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        blockedUsers.forEach { username ->
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(blockedUsers.toList()) { username ->
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors =
@@ -562,6 +603,7 @@ private fun BlockedUsersDialog(
                 Text("Close")
             }
         },
+        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 560.dp).heightIn(max = 560.dp),
     )
 }
 
@@ -598,6 +640,7 @@ private fun UsernameDialog(
                 Text("Cancel")
             }
         },
+        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 480.dp),
     )
 }
 
@@ -622,8 +665,11 @@ private fun ServerDialog(
                     color = colorScheme.onSurfaceVariant,
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    servers.forEach { server ->
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 300.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(servers) { server ->
                         ServerRow(
                             server = server,
                             selected = selectedUrl == server.url,
@@ -665,6 +711,7 @@ private fun ServerDialog(
                 Text("Close")
             }
         },
+        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 640.dp).heightIn(max = 600.dp),
     )
 }
 
@@ -677,7 +724,14 @@ private fun ServerRow(
     onRemove: (() -> Unit)?,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = onSelect,
+                ),
         colors =
             CardDefaults.cardColors(
                 containerColor = if (selected) colorScheme.secondaryContainer else colorScheme.surfaceVariant.copy(alpha = 0.3f),

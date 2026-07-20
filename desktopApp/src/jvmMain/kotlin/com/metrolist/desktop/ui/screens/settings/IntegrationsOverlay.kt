@@ -5,6 +5,8 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -16,8 +18,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,9 +29,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,6 +68,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -99,6 +110,7 @@ private enum class IntegrationSection(
 @Composable
 fun IntegrationsOverlay(colorScheme: ColorScheme) {
     var selectedSection by remember { mutableStateOf(IntegrationSection.DISCORD) }
+    var showCompactDetail by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = { UiState.showIntegrationsSettings = false },
@@ -107,17 +119,23 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
         Card(
             modifier =
                 Modifier
-                    .width(900.dp)
-                    .height(640.dp),
+                    .padding(16.dp)
+                    .widthIn(max = 900.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 640.dp)
+                    .fillMaxHeight(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
-            Row(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val compact = maxWidth < 680.dp
+                Row(modifier = Modifier.fillMaxSize()) {
+                if (!compact || !showCompactDetail) {
                 Column(
                     modifier =
                         Modifier
-                            .width(240.dp)
+                            .then(if (compact) Modifier.fillMaxWidth() else Modifier.width(240.dp))
                             .fillMaxHeight()
                             .background(colorScheme.surfaceContainerLowest)
                             .padding(16.dp),
@@ -161,7 +179,14 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                                     Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .clickable { selectedSection = section }
+                                        .selectable(
+                                            selected = isSelected,
+                                            role = Role.Tab,
+                                            onClick = {
+                                                selectedSection = section
+                                                showCompactDetail = true
+                                            },
+                                        )
                                         .padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -198,7 +223,9 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                         }
                     }
                 }
+                }
 
+                if (!compact) {
                 Box(
                     modifier =
                         Modifier
@@ -206,7 +233,9 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                             .width(1.dp)
                             .background(colorScheme.outlineVariant),
                 )
+                }
 
+                if (!compact || showCompactDetail) {
                 Box(
                     modifier =
                         Modifier
@@ -214,6 +243,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                             .fillMaxHeight(),
                 ) {
                     AnimatedContent(
+                        modifier = Modifier.padding(top = if (compact) 56.dp else 0.dp),
                         targetState = selectedSection,
                         transitionSpec = {
                             val isForward = targetState.ordinal > initialState.ordinal
@@ -255,6 +285,28 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                             modifier = Modifier.size(20.dp),
                         )
                     }
+                    if (compact) {
+                        IconButton(
+                            onClick = { showCompactDetail = false },
+                            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                        ) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back to integration categories",
+                                tint = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                }
+                }
+                if (compact && !showCompactDetail) {
+                    IconButton(
+                        onClick = { UiState.showIntegrationsSettings = false },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                    ) {
+                        Icon(MetrolistIcons.Default.Close, contentDescription = "Close", tint = colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -293,21 +345,22 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("App ID", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = appIdInput,
                             onValueChange = {
                                 appIdInput = it
                                 DiscordRpcState.updateDiscordRpcAppId(it)
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Discord application ID") },
                             placeholder = { Text("Leave empty for default (Metrolist)") },
                             singleLine = true,
                         )
-                        Button(onClick = { DiscordRpcState.applyDiscordRpcAppId() }) {
+                        Button(
+                            onClick = { DiscordRpcState.applyDiscordRpcAppId() },
+                            modifier = Modifier.align(Alignment.End),
+                        ) {
                             Text("Apply")
                         }
                     }
@@ -334,7 +387,10 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                             "WATCHING" to "Watching",
                             "COMPETING" to "Competing",
                         )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         activityTypes.forEach { (key, label) ->
                             FilterChip(
                                 selected = DiscordRpcState.discordRpcActivityType == key,
@@ -679,15 +735,28 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                         trailingIcon = {
                             val image = if (passwordVisible) MetrolistIcons.Filled.Visibility else MetrolistIcons.Filled.VisibilityOff
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(imageVector = image, contentDescription = null)
+                                Icon(
+                                    imageVector = image,
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                )
                             }
                         },
                     )
-                    errorMsg?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    errorMsg?.let { message ->
+                        Text(
+                            text = message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                     if (isLoggingIn) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                contentDescription = "Logging in to Last.fm"
+                            },
+                        )
                     }
                 }
             },
@@ -815,8 +884,18 @@ fun ListenBrainzSettingsScreen(colorScheme: ColorScheme) {
                         label = { Text("User token") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = error != null,
+                        supportingText = error?.let { message -> { Text(message) } },
                     )
-                    error?.let { Text(it, color = colorScheme.error) }
+                    if (isConnecting) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                contentDescription = "Connecting to ListenBrainz"
+                            },
+                        )
+                    }
                 }
             },
             confirmButton = {

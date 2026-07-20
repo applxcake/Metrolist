@@ -35,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,12 +48,19 @@ import com.metrolist.android.R
 fun ShowOffsetDialog(
     initialOffsetMs: Int,
     onOffsetChange: (Int) -> Unit,
+    onValidityChange: (Boolean) -> Unit = {},
 ) {
     var lyricsOffset by rememberSaveable(initialOffsetMs) { mutableIntStateOf(initialOffsetMs.coerceIn(-3000, 3000)) }
-    var textFieldValue by rememberSaveable(initialOffsetMs) { mutableStateOf(lyricsOffset.toString()) }
+    var textFieldValue by rememberSaveable(initialOffsetMs) { mutableStateOf(initialOffsetMs.toString()) }
+    val parsedOffset = textFieldValue.toIntOrNull()
+    val inputError = when {
+        parsedOffset == null -> stringResource(R.string.lyrics_offset_invalid_format)
+        parsedOffset !in -3000..3000 -> stringResource(R.string.lyrics_offset_out_of_range)
+        else -> null
+    }
 
-    LaunchedEffect(lyricsOffset) {
-        onOffsetChange(lyricsOffset)
+    LaunchedEffect(inputError) {
+        onValidityChange(inputError == null)
     }
 
     Column(
@@ -85,43 +95,20 @@ fun ShowOffsetDialog(
             TextField(
                 value = textFieldValue,
                 onValueChange = { newText ->
-                    val sanitized =
-                        newText.filter {
-                            it.isDigit() || (it == '-' && newText.indexOf('-') == 0)
-                        }
-
-                    val limited =
-                        if (sanitized.startsWith('-')) {
-                            sanitized.take(6)
-                        } else {
-                            sanitized.take(5)
-                        }
-
-                    textFieldValue = limited
-
-                    when {
-                        limited.isEmpty() -> {
-                            lyricsOffset = 0
-                            textFieldValue = "0"
-                        }
-
-                        limited == "-" -> {
-                        }
-
-                        else -> {
-                            limited.toIntOrNull()?.let { parsedValue ->
-                                val clampedValue = parsedValue.coerceIn(-3000, 3000)
-                                lyricsOffset = clampedValue
-
-                                if (parsedValue != clampedValue) {
-                                    textFieldValue = clampedValue.toString()
-                                }
-
-                                if (clampedValue == 0 && limited.startsWith('-')) {
-                                    textFieldValue = "0"
-                                }
-                            }
-                        }
+                    textFieldValue = newText
+                    newText.toIntOrNull()?.takeIf { it in -3000..3000 }?.let {
+                        lyricsOffset = it
+                        onOffsetChange(it)
+                    }
+                },
+                isError = inputError != null,
+                supportingText = inputError?.let { error ->
+                    {
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                 },
                 singleLine = true,
@@ -164,6 +151,7 @@ fun ShowOffsetDialog(
                     onClick = {
                         lyricsOffset = 0
                         textFieldValue = "0"
+                        onOffsetChange(0)
                     },
                 ) {
                     Icon(
@@ -185,6 +173,7 @@ fun ShowOffsetDialog(
                 onClick = {
                     lyricsOffset = (lyricsOffset - 50).coerceIn(-3000, 3000)
                     textFieldValue = lyricsOffset.toString()
+                    onOffsetChange(lyricsOffset)
                 },
             ) {
                 Icon(
@@ -199,6 +188,7 @@ fun ShowOffsetDialog(
                     val rounded = (newValue / 100).toInt() * 100
                     lyricsOffset = rounded
                     textFieldValue = rounded.toString()
+                    onOffsetChange(rounded)
                 },
                 valueRange = -3000f..3000f,
                 steps = 59,
@@ -209,6 +199,7 @@ fun ShowOffsetDialog(
                 onClick = {
                     lyricsOffset = (lyricsOffset + 50).coerceIn(-3000, 3000)
                     textFieldValue = lyricsOffset.toString()
+                    onOffsetChange(lyricsOffset)
                 },
             ) {
                 Icon(

@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +68,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -233,12 +239,16 @@ private fun ListenTogetherWelcomeScreen(
     val roomCodeValid = roomCode.length == 8
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.widthIn(max = 420.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ElevatedCard(
@@ -293,6 +303,7 @@ private fun ListenTogetherWelcomeScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = connectionState != ConnectionState.CONNECTING,
+                        isError = username.isNotEmpty() && !usernameValid,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -310,6 +321,8 @@ private fun ListenTogetherWelcomeScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = usernameValid,
+                        isError = roomCode.isNotEmpty() && !roomCodeValid,
+                        supportingText = if (roomCode.isEmpty() || roomCodeValid) null else { { Text("Room codes contain 8 characters") } },
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -351,10 +364,22 @@ private fun ListenTogetherWelcomeScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                    val compactActions = maxWidth < 340.dp
+                                    if (compactActions) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilledTonalButton(
+                                            onClick = {
+                                                roomCode = pairedRoomCode
+                                                if (usernameValid && pairedRoomCode.length == 8) manager.joinRoom(pairedRoomCode)
+                                            },
+                                            enabled = usernameValid && pairedRoomCode.length == 8 && connectionState != ConnectionState.CONNECTING,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text("Join paired room") }
+                                        OutlinedButton(
+                                            onClick = { AppState.copyToClipboard(pairedRoomCode) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text("Copy") }
+                                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilledTonalButton(
                                         onClick = {
                                             roomCode = pairedRoomCode
@@ -375,15 +400,26 @@ private fun ListenTogetherWelcomeScreen(
                                         Spacer(Modifier.width(6.dp))
                                         Text("Copy")
                                     }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val compactActions = maxWidth < 340.dp
+                        if (compactActions) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { if (usernameValid) manager.createRoom() },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
+                            ) { Text("Create Room") }
+                            Button(
+                                onClick = { if (roomCodeValid && usernameValid) manager.joinRoom(roomCode) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
+                            ) { Text("Join Room") }
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
                             onClick = { if (usernameValid) manager.createRoom() },
                             modifier = Modifier.weight(1f),
@@ -407,6 +443,7 @@ private fun ListenTogetherWelcomeScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Join Room")
                         }
+                        }
                     }
                 }
             }
@@ -416,7 +453,7 @@ private fun ListenTogetherWelcomeScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.width(160.dp),
+                        modifier = Modifier.width(160.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     ) {
                         ContainedLoadingIndicator()
                         Text(
@@ -428,6 +465,7 @@ private fun ListenTogetherWelcomeScreen(
                 }
                 ConnectionState.ERROR -> {
                     Row(
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {

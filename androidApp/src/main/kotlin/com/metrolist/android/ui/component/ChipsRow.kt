@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import com.metrolist.android.ui.tv.tvFocusHighlight
 
 @Composable
@@ -30,7 +33,7 @@ fun ChipsRow(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
 ) {
     LazyRow(
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 68.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = contentPadding,
     ) {
@@ -54,7 +57,7 @@ inline fun <reified T : Enum<T>> EnumChipsRow(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
 ) {
     LazyRow(
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 68.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = contentPadding,
     ) {
@@ -91,10 +94,16 @@ fun AnimatedChip(
     )
 
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(50.dp),
         color = backgroundColor,
-        modifier = Modifier.height(36.dp).tvFocusHighlight(RoundedCornerShape(50.dp)),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            )
+            .tvFocusHighlight(RoundedCornerShape(50.dp)),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 16.dp),

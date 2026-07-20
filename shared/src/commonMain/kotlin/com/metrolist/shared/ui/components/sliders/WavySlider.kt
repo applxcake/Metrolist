@@ -35,6 +35,16 @@ fun WavySlider(
     wavelength: Dp = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
     waveSpeed: Dp = wavelength,
 ) {
+    val hasValidRange = valueRange.start.isFinite() &&
+        valueRange.endInclusive.isFinite() &&
+        valueRange.endInclusive > valueRange.start
+    val effectiveEnabled = enabled && hasValidRange
+    val safeRange = if (hasValidRange) valueRange else 0f..1f
+    val safeValue = if (hasValidRange && value.isFinite()) {
+        value.coerceIn(valueRange.start, valueRange.endInclusive)
+    } else {
+        safeRange.start
+    }
     val density = LocalDensity.current
     val strokeWidthPx = with(density) { strokeWidth.toPx() }
     val stroke =
@@ -45,12 +55,12 @@ fun WavySlider(
     val interactionSource = remember { MutableInteractionSource() }
 
     Slider(
-        value = value,
+        value = safeValue,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
         modifier = modifier.fillMaxWidth(),
-        enabled = enabled,
-        valueRange = valueRange,
+        enabled = effectiveEnabled,
+        valueRange = safeRange,
         colors = colors,
         interactionSource = interactionSource,
         thumb = { state ->
@@ -58,16 +68,23 @@ fun WavySlider(
                 interactionSource = interactionSource,
                 sliderState = state,
                 colors = colors,
-                enabled = enabled,
+                enabled = effectiveEnabled,
                 thumbSize = DpSize(thumbRadius * 2, thumbRadius * 2),
             )
         },
         track = { state ->
             LinearWavyProgressIndicator(
-                progress = { (state.value - state.valueRange.start) / (state.valueRange.endInclusive - state.valueRange.start) },
+                progress = {
+                    val duration = state.valueRange.endInclusive - state.valueRange.start
+                    if (duration > 0f) {
+                        ((state.value - state.valueRange.start) / duration).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
-                color = colors.activeTrackColor,
-                trackColor = colors.inactiveTrackColor,
+                color = if (effectiveEnabled) colors.activeTrackColor else colors.disabledActiveTrackColor,
+                trackColor = if (effectiveEnabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor,
                 stroke = stroke,
                 trackStroke = stroke,
                 gapSize = thumbRadius + 4.dp,

@@ -89,6 +89,12 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 
 @Composable
 fun SidebarContent(
@@ -214,10 +220,10 @@ private fun SidebarSearchField(
                         modifier =
                             Modifier
                                 .fillMaxSize()
+                                .semantics { contentDescription = "Search music" }
                                 .onFocusChanged {
                                     if (Settings.shared.floatingSearch && it.isFocused) {
                                         UiState.showFloatingSearch = true
-                                        focusManager.clearFocus()
                                     } else {
                                         onSearchFocusChange(it.isFocused)
                                         UiState.isSearchFocused = it.isFocused
@@ -242,7 +248,7 @@ private fun SidebarSearchField(
                         contentDescription = "Clear",
                         modifier =
                             Modifier
-                                .size(16.dp)
+                                .size(32.dp)
                                 .clickable { onSearchChange("") },
                         tint = colorScheme.onSurfaceVariant,
                     )
@@ -270,9 +276,9 @@ private fun SidebarSearchField(
                     trailingIcon = {
                         IconButton(
                             onClick = { SearchState.removeSearchQuery(query) },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(MetrolistIcons.Default.Close, null, modifier = Modifier.size(14.dp))
+                            Icon(MetrolistIcons.Default.Close, "Remove $query from search history", modifier = Modifier.size(14.dp))
                         }
                     },
                 )
@@ -300,6 +306,13 @@ private fun ColumnScope.EditableSidebarNavigation(
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(LibraryState.sidebarNavItems, key = { it.id }) { navItem ->
+            val index = LibraryState.sidebarNavItems.indexOf(navItem)
+            fun moveTo(target: Int) {
+                val newList = LibraryState.sidebarNavItems.toMutableList()
+                val moved = newList.removeAt(index)
+                newList.add(target, moved)
+                LibraryState.saveSidebarNavItems(newList)
+            }
             ReorderableItem(reorderableState, key = navItem.id) {
                 val icons =
                     iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
@@ -315,6 +328,8 @@ private fun ColumnScope.EditableSidebarNavigation(
                     },
                     colorScheme = colorScheme,
                     modifier = Modifier.draggableHandle(),
+                    onMoveUp = if (index > 0) ({ moveTo(index - 1) }) else null,
+                    onMoveDown = if (index < LibraryState.sidebarNavItems.lastIndex) ({ moveTo(index + 1) }) else null,
                 )
             }
         }
@@ -362,14 +377,14 @@ private fun StandardSidebarNavigation(
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                             .clip(RoundedCornerShape(28.dp))
                             .background(if (selected) colorScheme.secondaryContainer else Color.Transparent)
-                            .clickable(onClick = onClick)
+                            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Icon(
                         if (selected) icons.second else icons.first,
-                        navItem.label,
+                        null,
                         tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
                     )
@@ -386,11 +401,7 @@ private fun StandardSidebarNavigation(
                         Modifier
                             .fillMaxWidth()
                             .height(56.dp)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = onClick,
-                            ),
+                            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -403,7 +414,7 @@ private fun StandardSidebarNavigation(
                     ) {
                         Icon(
                             if (selected) icons.second else icons.first,
-                            navItem.label,
+                            null,
                             tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
                         )
@@ -493,6 +504,10 @@ private fun ColumnScope.SidebarLibrarySection(
                         ) {
                             listOf("Recents", "Recently Added", "Alphabetical", "Creator").forEach { mode ->
                                 DropdownMenuItem(
+                                    modifier = Modifier.semantics {
+                                        selected = librarySortMode == mode
+                                        role = Role.RadioButton
+                                    },
                                     text = { Text(mode, style = MaterialTheme.typography.bodySmall) },
                                                 onClick = {
                                                         onSortModeChange(mode)
@@ -517,11 +532,11 @@ private fun ColumnScope.SidebarLibrarySection(
 
                     IconButton(
                         onClick = { onViewModeChange(if (libraryViewMode == "List") "Grid" else "List") },
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             if (libraryViewMode == "Grid") MetrolistIcons.AutoMirrored.Outlined.FormatListBulleted else MetrolistIcons.Outlined.GridView,
-                            null,
+                            if (libraryViewMode == "Grid") "Show list view" else "Show grid view",
                             modifier = Modifier.size(17.dp),
                             tint = colorScheme.onSurfaceVariant,
                         )
@@ -931,7 +946,15 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
             state = playlistListState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            items(LibraryState.getOrderedPlaylists(editPlaylists), key = { it.id }) { playlist ->
+            val orderedPlaylists = LibraryState.getOrderedPlaylists(editPlaylists)
+            items(orderedPlaylists, key = { it.id }) { playlist ->
+                val index = orderedPlaylists.indexOf(playlist)
+                fun moveTo(target: Int) {
+                    val ids = orderedPlaylists.map { it.id }.toMutableList()
+                    val moved = ids.removeAt(index)
+                    ids.add(target, moved)
+                    LibraryState.savePlaylistOrder(ids)
+                }
                 ReorderableItem(playlistReorderState, key = playlist.id) {
                     EditingPlaylistItem(
                         playlist = playlist,
@@ -939,6 +962,8 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
                         onToggleVisibility = { LibraryState.togglePlaylistVisibility(playlist.id) },
                         colorScheme = colorScheme,
                         modifier = Modifier.draggableHandle(),
+                        onMoveUp = if (index > 0) ({ moveTo(index - 1) }) else null,
+                        onMoveDown = if (index < orderedPlaylists.lastIndex) ({ moveTo(index + 1) }) else null,
                     )
                 }
             }
@@ -1082,10 +1107,7 @@ fun SidebarSectionHeader(
                     } else {
                         Color.Transparent
                     },
-                ).clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onToggle() }
+                ).clickable { onToggle() }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

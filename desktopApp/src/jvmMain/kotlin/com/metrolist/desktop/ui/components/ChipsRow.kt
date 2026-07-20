@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -25,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.metrolist.desktop.ui.util.horizontalWheelScroll
+import com.metrolist.desktop.ui.util.bringIntoViewOnFocus
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -43,6 +46,7 @@ fun <E> ChipsRow(
         modifier =
             modifier
                 .fillMaxWidth()
+                .selectableGroup()
                 .horizontalScroll(scrollState)
                 .horizontalWheelScroll(scrollState)
                 .padding(vertical = 8.dp),
@@ -67,6 +71,7 @@ fun <E> ChipsRow(
                 onClick = { onValueUpdate(value) },
                 shape = RoundedCornerShape(cornerRadius),
                 border = null,
+                modifier = Modifier.heightIn(min = 48.dp).bringIntoViewOnFocus(),
             )
         }
 

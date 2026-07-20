@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +62,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,8 +98,6 @@ fun ListenTogetherScreen(
     onNavigateToSettings: () -> Unit,
 ) {
     val manager = LocalListenTogetherManager.current
-    val context = LocalContext.current
-
     if (manager == null) {
         ListenTogetherUnavailable(onNavigateBack)
         return
@@ -110,7 +112,10 @@ fun ListenTogetherScreen(
     val pendingSuggestions by manager.pendingSuggestions.collectAsState()
     val pendingQueueImport by manager.pendingQueueImport.collectAsState()
     var roomCode by remember { mutableStateOf("") }
+    var usernameError by remember { mutableStateOf<String?>(null) }
+    var roomCodeError by remember { mutableStateOf<String?>(null) }
     val usernameRequired = stringResource(R.string.listen_together_username_required)
+    val invalidRoomCode = stringResource(R.string.invalid_room_code)
 
     ListenTogetherEvents(manager)
 
@@ -129,20 +134,30 @@ fun ListenTogetherScreen(
             username = username,
             roomCode = roomCode,
             connectionState = connectionState,
-            onUsernameChange = manager::setUsername,
-            onRoomCodeChange = { roomCode = it.filter { char -> char.isLetterOrDigit() }.take(8).uppercase() },
+            usernameError = usernameError,
+            roomCodeError = roomCodeError,
+            onUsernameChange = {
+                usernameError = null
+                manager.setUsername(it)
+            },
+            onRoomCodeChange = {
+                roomCodeError = null
+                roomCode = it.filter { char -> char.isLetterOrDigit() }.take(8).uppercase()
+            },
             onCreateRoom = {
                 if (username.isBlank()) {
-                    Toast.makeText(context, usernameRequired, Toast.LENGTH_SHORT).show()
+                    usernameError = usernameRequired
                 } else {
                     manager.createRoom()
                 }
             },
             onJoinRoom = {
                 if (username.isBlank()) {
-                    Toast.makeText(context, usernameRequired, Toast.LENGTH_SHORT).show()
+                    usernameError = usernameRequired
                 } else if (roomCode.length == 8) {
                     manager.joinRoom(roomCode)
+                } else {
+                    roomCodeError = invalidRoomCode
                 }
             },
             onNavigateBack = onNavigateBack,
@@ -452,7 +467,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
             }
         }
         Surface(
-            modifier = Modifier.fillMaxWidth().height(560.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
             shape = RoundedCornerShape(4.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 1.dp,
@@ -472,6 +487,8 @@ private fun ListenTogetherCreateJoinScreen(
     username: String,
     roomCode: String,
     connectionState: AndroidListenTogetherManager.ConnectionState,
+    usernameError: String?,
+    roomCodeError: String?,
     onUsernameChange: (String) -> Unit,
     onRoomCodeChange: (String) -> Unit,
     onCreateRoom: () -> Unit,
@@ -505,22 +522,24 @@ private fun ListenTogetherCreateJoinScreen(
                         value = username,
                         onValueChange = onUsernameChange,
                         label = stringResource(R.string.listen_together_username),
+                        error = usernameError,
                         onClear = { onUsernameChange("") },
                     )
                     ListenTogetherTextField(
                         value = roomCode,
                         onValueChange = onRoomCodeChange,
                         label = stringResource(R.string.listen_together_lobby_code),
+                        error = roomCodeError,
                         onClear = { onRoomCodeChange("") },
                     )
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Button(
                             onClick = onJoinRoom,
-                            enabled = roomCode.length == 8 && !isConnecting,
-                            modifier = Modifier.weight(1f).height(60.dp),
+                            enabled = !isConnecting,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
                             shape = ButtonRadius,
                             contentPadding = PaddingValues(horizontal = 12.dp),
                             colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -534,7 +553,7 @@ private fun ListenTogetherCreateJoinScreen(
                         Button(
                             onClick = onCreateRoom,
                             enabled = !isConnecting,
-                            modifier = Modifier.weight(1f).height(60.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
                             shape = ButtonRadius,
                             contentPadding = PaddingValues(horizontal = 12.dp),
                         ) {
@@ -545,18 +564,20 @@ private fun ListenTogetherCreateJoinScreen(
                             )
                         }
                     }
-                    if (isConnecting) {
+                    val statusText = when (connectionState) {
+                        AndroidListenTogetherManager.ConnectionState.CONNECTING -> stringResource(R.string.listen_together_connecting)
+                        AndroidListenTogetherManager.ConnectionState.RECONNECTING -> stringResource(R.string.listen_together_reconnecting)
+                        AndroidListenTogetherManager.ConnectionState.ERROR -> stringResource(R.string.listen_together_error)
+                        else -> null
+                    }
+                    statusText?.let {
                         Text(
-                            text = stringResource(
-                                if (connectionState == AndroidListenTogetherManager.ConnectionState.RECONNECTING) {
-                                    R.string.listen_together_reconnecting
-                                } else {
-                                    R.string.listen_together_connecting
-                                },
-                            ),
+                            text = it,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
                 }
@@ -600,12 +621,22 @@ private fun ListenTogetherTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
+    error: String? = null,
     onClear: () -> Unit,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        isError = error != null,
+        supportingText = error?.let {
+            {
+                Text(
+                    text = it,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        },
         modifier = Modifier.fillMaxWidth().tvFocusHighlight(TextFieldRadius),
         singleLine = true,
         shape = TextFieldRadius,
@@ -802,13 +833,13 @@ private fun RoomCodeCard(
                 Text(stringResource(R.string.listen_together_room_code), style = MaterialTheme.typography.titleMedium)
                 Text(roomCode.chunked(2).joinToString(""), style = MaterialTheme.typography.headlineMedium, letterSpacing = MaterialTheme.typography.headlineMedium.letterSpacing)
             }
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
                     onClick = onCopyLink,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = ButtonRadius,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) {
@@ -818,7 +849,7 @@ private fun RoomCodeCard(
                 }
                 Button(
                     onClick = onCopyCode,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = ButtonRadius,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) {
@@ -951,7 +982,7 @@ private fun PendingActionRow(
     onReject: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(63.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 63.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -994,7 +1025,7 @@ private fun PendingButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier.width(48.dp).height(63.dp),
+        modifier = Modifier.width(48.dp).heightIn(min = 63.dp),
         shape = shape,
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor),
@@ -1053,31 +1084,55 @@ private fun ListenTogetherTextDialog(
     onConfirm: (String) -> Unit,
 ) {
     var text by remember(value) { mutableStateOf(value) }
+    var error by remember(value) { mutableStateOf<String?>(null) }
+    val requiredError = stringResource(R.string.required)
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Column(modifier = Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(28.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { text = it },
+                    onValueChange = {
+                        text = it
+                        error = null
+                    },
                     label = { Text(label) },
+                    isError = error != null,
+                    supportingText = error?.let {
+                        {
+                            Text(
+                                text = it,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().tvFocusHighlight(TextFieldRadius),
                     singleLine = true,
                     shape = TextFieldRadius,
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary),
                 )
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.End,
                 ) {
                     TextButton(onClick = onDismiss, shape = ButtonRadius) { Text(stringResource(R.string.cancel)) }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = { onConfirm(text) }, shape = ButtonRadius) { Text(confirmText) }
+                    Button(
+                        onClick = {
+                            if (text.isBlank()) {
+                                error = requiredError
+                            } else {
+                                onConfirm(text.trim())
+                            }
+                        },
+                        shape = ButtonRadius,
+                    ) { Text(confirmText) }
                 }
             }
         }

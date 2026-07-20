@@ -8,6 +8,8 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
@@ -42,6 +46,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +91,7 @@ internal fun presentDesktopHistory(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HistoryScreen(colorScheme: ColorScheme) {
     var entries by remember { mutableStateOf(PlayerState.historyEntries) }
@@ -180,10 +187,10 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Box {
                                     TextButton(onClick = { sortExpanded = true }) { Text("Sort: ${sortMode.label}") }
@@ -196,7 +203,6 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                                         }
                                     }
                                 }
-                                Spacer(Modifier.weight(1f))
                                 TextButton(
                                     onClick = {
                                         isSelectMode = !isSelectMode
@@ -361,7 +367,9 @@ private fun HistoryEntryRow(
 ) {
     Surface(
         onClick = { if (isSelectMode) onToggleSelection() else PlayerState.playFromId(entry.songId) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics {
+            if (isSelectMode) this.selected = selected
+        },
         shape = RoundedCornerShape(18.dp),
         color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
     ) {
@@ -397,7 +405,7 @@ private fun HistoryEntryRow(
                 )
             }
             if (isSelectMode) {
-                Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
+                Checkbox(checked = selected, onCheckedChange = null)
             }
             IconButton(onClick = onDelete) {
                 Icon(MetrolistIcons.Outlined.Delete, "Delete", modifier = Modifier.size(18.dp), tint = colorScheme.error.copy(alpha = 0.7f))
@@ -418,7 +426,12 @@ private fun BulkDeleteHistoryDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete $count history items?") },
         text = { Text("This action cannot be undone.") },
-        confirmButton = { TextButton(onClick = { onDelete(false) }) { Text("Delete locally") } },
+        confirmButton = {
+            Button(
+                onClick = { onDelete(false) },
+                colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+            ) { Text("Delete locally") }
+        },
         dismissButton = {
             Row {
                 TextButton(onClick = onDismiss) { Text("Cancel") }
@@ -455,7 +468,10 @@ private fun DeleteHistoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDeleteLocal) {
+            Button(
+                onClick = onDeleteLocal,
+                colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+            ) {
                 Text("Delete locally")
             }
         },

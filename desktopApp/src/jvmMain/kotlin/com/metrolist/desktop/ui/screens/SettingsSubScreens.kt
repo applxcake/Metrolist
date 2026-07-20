@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LyricsState
@@ -73,6 +86,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
 
     Column(modifier = Modifier.padding(16.dp)) {
         LazyRow(
+            modifier = Modifier.semantics { selectableGroup() },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(themeColors) { color ->
@@ -91,7 +105,11 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                                 androidx.compose.ui.graphics
                                     .Color(color),
                                 CircleShape,
-                            ).clickable { Settings.shared.selectedThemeColor = color }
+                            ).selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { Settings.shared.selectedThemeColor = color },
+                            )
                             .then(
                                 if (isSelected) {
                                     Modifier.border(3.dp, colorScheme.primary, CircleShape)
@@ -127,20 +145,21 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
             )
 
             var customColor by remember { mutableStateOf("#6750A4") }
+            val colorValid = customColor.matches(Regex("#[0-9a-fA-F]{6}"))
 
             OutlinedTextField(
                 value = customColor,
                 onValueChange = { newValue ->
                     customColor = newValue
-                    try {
-                        val colorInt = java.lang.Long.parseLong(newValue.removePrefix("#"), 16)
-                        Settings.shared.selectedThemeColor = colorInt
-                    } catch (_: Exception) {
+                    if (newValue.matches(Regex("#[0-9a-fA-F]{6}"))) {
+                        Settings.shared.selectedThemeColor = java.lang.Long.parseLong("FF${newValue.drop(1)}", 16)
                     }
                 },
                 label = { Text("HEX Color") },
                 placeholder = { Text("#6750A4") },
                 modifier = Modifier.weight(1f),
+                isError = !colorValid,
+                supportingText = if (colorValid) null else { { Text("Use a six-digit color such as #6750A4") } },
                 colors =
                     OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = colorScheme.primary,
@@ -162,7 +181,7 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
         },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { _, provider, isDragging ->
+    ) { index, provider, isDragging ->
         ReorderableItem {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -180,6 +199,36 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .semantics {
+                                customActions =
+                                    buildList {
+                                        if (index > 0) {
+                                            add(CustomAccessibilityAction("Move up") {
+                                                LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index - 1, removeAt(index)) })
+                                                true
+                                            })
+                                        }
+                                        if (index < order.lastIndex) {
+                                            add(CustomAccessibilityAction("Move down") {
+                                                LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index + 1, removeAt(index)) })
+                                                true
+                                            })
+                                        }
+                                    }
+                            }.onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
+                                when {
+                                    event.key == Key.DirectionUp && index > 0 -> {
+                                        LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index - 1, removeAt(index)) })
+                                        true
+                                    }
+                                    event.key == Key.DirectionDown && index < order.lastIndex -> {
+                                        LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index + 1, removeAt(index)) })
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            }.focusable()
                             .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

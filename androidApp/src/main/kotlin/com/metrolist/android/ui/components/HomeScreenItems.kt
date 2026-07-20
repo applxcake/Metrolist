@@ -305,40 +305,40 @@ fun SectionTitle(
         }
 
         if (onClick != null) {
-            Surface(
-                modifier = Modifier.size(34.dp, 26.dp),
-                shape = RoundedCornerShape(100.dp),
-                color = MaterialTheme.colorScheme.primary,
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+                Surface(
+                    modifier = Modifier.size(34.dp, 26.dp),
+                    shape = RoundedCornerShape(100.dp),
+                    color = MaterialTheme.colorScheme.primary,
                 ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.ChevronRight,
-                        contentDescription = stringResource(R.string.see_all),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.ChevronRight,
+                            contentDescription = stringResource(R.string.see_all),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         } else if (onShuffleClick != null) {
-            Surface(
-                onClick = onShuffleClick,
-                modifier = Modifier.size(34.dp, 26.dp),
-                shape = RoundedCornerShape(100.dp),
-                color = MaterialTheme.colorScheme.primary,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+            IconButton(onClick = onShuffleClick, modifier = Modifier.size(48.dp)) {
+                Surface(
+                    modifier = Modifier.size(34.dp, 26.dp),
+                    shape = RoundedCornerShape(100.dp),
+                    color = MaterialTheme.colorScheme.primary,
                 ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Default.Shuffle,
-                        contentDescription = stringResource(R.string.shuffle),
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Shuffle,
+                            contentDescription = stringResource(R.string.shuffle),
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
                 }
             }
         } else if (onPlayAllClick != null) {
@@ -1005,7 +1005,7 @@ private fun SongStatusBadges(
 @Composable
 fun YtGridItem(
     item: YTItem,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     imageSize: androidx.compose.ui.unit.Dp = 140.dp,
     imageShape: androidx.compose.ui.graphics.Shape? = null,
@@ -1025,7 +1025,13 @@ fun YtGridItem(
     Column(
         modifier = modifier
             .focusedItemBorder(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .then(
+                if (onClick != null || onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Box {
             if (item.thumbnail != null) {

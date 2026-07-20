@@ -46,6 +46,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -190,7 +196,7 @@ fun PlayerCoreContent(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(48.dp),
                         ) {
                             IconButton(
                                 onClick = playerMenu::open,
@@ -236,6 +242,7 @@ fun PlayerProgressSection() {
 
     var isDragging by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
+    var isFocused by remember { mutableStateOf(false) }
 
     // Match Android: only sync sliderValue from player when NOT dragging
     LaunchedEffect(progress, isDragging) {
@@ -259,8 +266,20 @@ fun PlayerProgressSection() {
             style = Settings.shared.sliderStyle,
             isPlaying = PlayerState.isPlaying,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth().height(32.dp),
-            isFocused = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .onFocusChanged { isFocused = it.isFocused }
+                .semantics {
+                    contentDescription = "Playback position"
+                    progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
+                    setProgress { target ->
+                        sliderValue = target.coerceIn(0f, 1f)
+                        PlayerState.seekTo(sliderValue)
+                        true
+                    }
+                },
+            isFocused = isFocused,
         )
 
         Row(

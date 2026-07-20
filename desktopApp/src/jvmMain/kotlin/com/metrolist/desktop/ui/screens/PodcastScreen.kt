@@ -3,6 +3,7 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,18 +62,11 @@ fun PodcastScreen(colorScheme: ColorScheme) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
-                    Row(
-                        modifier = Modifier.cursorContextMenu(podcastMenu),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AsyncImage(
-                            url = page.podcast.thumbnail,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(220.dp).clip(RoundedCornerShape(24.dp)),
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().cursorContextMenu(podcastMenu)) {
+                        val compact = maxWidth < 620.dp
+                        val artworkSize = if (compact) 160.dp else 220.dp
+                        val details: @Composable (Modifier) -> Unit = { detailsModifier ->
+                        Column(detailsModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(page.podcast.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                             page.podcast.author?.let { Text(it, color = colorScheme.onSurfaceVariant) }
                             page.description?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis, color = colorScheme.onSurfaceVariant) }
@@ -87,6 +82,31 @@ fun PodcastScreen(colorScheme: ColorScheme) {
                                 IconButton(onClick = podcastMenu::open) {
                                     Icon(MetrolistIcons.Default.MoreVert, "Podcast actions")
                                 }
+                            }
+                        }
+                        }
+                        if (compact) {
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                AsyncImage(
+                                    url = page.podcast.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.sizeIn(maxWidth = artworkSize, maxHeight = artworkSize).fillMaxWidth().clip(RoundedCornerShape(24.dp)),
+                                )
+                                details(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AsyncImage(
+                                    url = page.podcast.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(artworkSize).clip(RoundedCornerShape(24.dp)),
+                                )
+                                details(Modifier.weight(1f))
                             }
                         }
                     }

@@ -3,7 +3,6 @@ package com.metrolist.android.ui
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Build
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
@@ -75,6 +74,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -393,8 +394,7 @@ fun MetrolistApp(
         val isAndroidTv = remember(configuration.uiMode) { context.isAndroidTv() }
         val useNavigationRail =
             shouldShowNavigationBar &&
-                (isAndroidTv ||
-                    (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenWidthDp >= 600))
+                (isAndroidTv || configuration.screenWidthDp >= 600)
         val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
@@ -680,7 +680,15 @@ fun MetrolistApp(
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
-                                    IconButton(onClick = { sideMenuOpen = true }) {
+                                    val updatePending = stringResource(R.string.update_pending)
+                                    IconButton(
+                                        onClick = { sideMenuOpen = true },
+                                        modifier = if (hasPendingUpdate) {
+                                            Modifier.semantics { stateDescription = updatePending }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ) {
                                         TopBarProfileAvatar(
                                             visible = !sideMenuOpen,
                                             accountName = accountName,

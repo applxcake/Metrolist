@@ -7,9 +7,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -50,7 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -67,6 +69,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.metrolist.android.R
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
@@ -209,6 +214,15 @@ fun StatsScreen(
             ),
         onPeriodSelected = { period -> viewModel.setPeriod(StatsPeriod.valueOf(period.name)) },
         onRefresh = viewModel::refreshStats,
+        onItemClick = { item ->
+            val detail =
+                when {
+                    item.id.startsWith("track:") -> StatsDetail.TRACKS
+                    item.id.startsWith("album:") -> StatsDetail.ALBUMS
+                    else -> StatsDetail.ARTISTS
+                }
+            onOpenDetail(detail.name, uiState.period.name)
+        },
         onNavigateBack = onNavigateBack,
     )
 }
@@ -495,17 +509,25 @@ private fun HorizontalStatsSection(
             )
             Surface(
                 onClick = onClick,
-                modifier = Modifier.size(34.dp, 26.dp),
+                modifier = Modifier.size(48.dp),
                 shape = RoundedCornerShape(100.dp),
-                color = MaterialTheme.colorScheme.primary,
+                color = Color.Transparent,
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        MetrolistIcons.Outlined.ChevronRight,
-                        contentDescription = stringResource(R.string.statistics_view_all, title),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Surface(
+                        modifier = Modifier.size(34.dp, 26.dp),
+                        shape = RoundedCornerShape(100.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                MetrolistIcons.Outlined.ChevronRight,
+                                contentDescription = stringResource(R.string.statistics_view_all, title),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -624,7 +646,7 @@ private fun DetailDrillDown(
     }
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
+        columns = GridCells.Adaptive(140.dp),
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
@@ -635,8 +657,8 @@ private fun DetailDrillDown(
         itemsIndexed(gridItems, key = { index, item -> "${item.item.id}_${item.item.title}_$index" }) { _, gridItem ->
             YtGridItem(
                 item = gridItem.item,
-                onClick = {},
-                modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false },
+                onClick = null,
+                modifier = Modifier.fillMaxWidth(),
                 imageShape = gridItem.imageShape,
                 subtitleOverride = gridItem.subtitle,
                 fillWidth = true,
@@ -698,14 +720,31 @@ private fun SectionHeader(title: String) {
 
 @Composable
 private fun SummaryStatsGrid(totalScrobbles: Int, artistCount: Int, albumCount: Int, totalTimeMs: Long) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(stringResource(R.string.statistics_tracks_label), totalScrobbles.toString(), Modifier.weight(1f))
-            StatCard(stringResource(R.string.statistics_time), formatLongDuration(totalTimeMs), Modifier.weight(1f))
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(stringResource(R.string.artists), artistCount.toString(), Modifier.weight(1f))
-            StatCard(stringResource(R.string.albums), albumCount.toString(), Modifier.weight(1f))
+    val tracksLabel = stringResource(R.string.statistics_tracks_label)
+    val timeLabel = stringResource(R.string.statistics_time)
+    val artistsLabel = stringResource(R.string.artists)
+    val albumsLabel = stringResource(R.string.albums)
+    val duration = formatLongDuration(totalTimeMs)
+    val useSingleColumn = LocalConfiguration.current.fontScale >= 1.3f
+    BoxWithConstraints {
+        if (useSingleColumn || maxWidth < 320.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard(tracksLabel, totalScrobbles.toString(), Modifier.fillMaxWidth())
+                StatCard(timeLabel, duration, Modifier.fillMaxWidth())
+                StatCard(artistsLabel, artistCount.toString(), Modifier.fillMaxWidth())
+                StatCard(albumsLabel, albumCount.toString(), Modifier.fillMaxWidth())
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatCard(tracksLabel, totalScrobbles.toString(), Modifier.weight(1f))
+                    StatCard(timeLabel, duration, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatCard(artistsLabel, artistCount.toString(), Modifier.weight(1f))
+                    StatCard(albumsLabel, albumCount.toString(), Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -719,8 +758,13 @@ private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
     val weekdayLabels = remember(startDate) {
         List(7) { day -> if (day % 2 == 0) startDate.plusDays(day.toLong()).format(weekdayFormatter) else "" }
     }
+    val totalTracks = dailyStats.values.sum()
+    val chartDescription = "${stringResource(R.string.statistics_activity)}: ${pluralStringResource(R.plurals.statistics_tracks, totalTracks, totalTracks)}"
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = chartDescription },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             weekdayLabels.forEach { label ->
                 Box(Modifier.size(width = 28.dp, height = 13.dp), contentAlignment = Alignment.CenterStart) {
@@ -762,6 +806,13 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
     var selectedHour by remember(hourlyStats) { mutableIntStateOf(hourlyStats.maxByOrNull { it.value }?.key ?: 0) }
     val selectedCount = hourlyStats[selectedHour] ?: 0
     val guideValues = listOf(maxCount, (maxCount / 2).coerceAtLeast(1), 0)
+    val totalTracks = hourlyStats.values.sum()
+    val chartDescription = "${stringResource(R.string.statistics_listening_habits)}: ${pluralStringResource(R.plurals.statistics_tracks, totalTracks, totalTracks)}"
+    val selectedDescription = stringResource(
+        R.string.statistics_hour_track_count,
+        formatHourRange(selectedHour),
+        pluralStringResource(R.plurals.statistics_tracks, selectedCount, selectedCount),
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(
@@ -801,6 +852,11 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = chartDescription
+                        stateDescription = selectedDescription
+                    }
+                    .focusable()
                     .tvFocusHighlight(RoundedCornerShape(8.dp))
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -273,9 +275,20 @@ internal fun SettingsSubScreenItemRow(
                     color = backgroundColor,
                     shape = shape,
                 ).tvFocusHighlight(shape)
-                .clickable(
-                    enabled = item.enabled && item.onClick != null,
-                    onClick = { item.onClick?.invoke() },
+                .then(
+                    if (item.checked != null) {
+                        Modifier.toggleable(
+                            value = item.checked,
+                            enabled = item.enabled && item.onClick != null,
+                            role = Role.Switch,
+                            onValueChange = { item.onClick?.invoke() },
+                        )
+                    } else {
+                        Modifier.clickable(
+                            enabled = item.enabled && item.onClick != null,
+                            onClick = { item.onClick?.invoke() },
+                        )
+                    },
                 ).padding(
                     horizontal = 16.dp,
                     vertical = 16.dp,
@@ -377,5 +390,6 @@ data class SettingsSubScreenItem(
     val trailingContent: (@Composable () -> Unit)? = null,
     val enabled: Boolean = true,
     val isBeta: Boolean = false,
+    val checked: Boolean? = null,
     val onClick: (() -> Unit)? = null,
 )

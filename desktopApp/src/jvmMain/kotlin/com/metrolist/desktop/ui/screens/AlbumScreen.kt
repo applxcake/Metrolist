@@ -79,7 +79,7 @@ fun AlbumScreen(
     val listState = HomeState.rememberListState("album_$albumId")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth < 700.dp) {
+        if (maxWidth < 960.dp || maxHeight < 700.dp) {
             AlbumCompactLayout(album, songs, colorScheme, listState)
         } else {
             AlbumDesktopLayout(album, songs, colorScheme, listState)

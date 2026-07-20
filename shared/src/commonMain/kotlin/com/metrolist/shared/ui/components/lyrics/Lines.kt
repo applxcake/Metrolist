@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -85,6 +91,7 @@ internal fun InlineLyricsLine(
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
     textMeasurer: TextMeasurer,
+    isInteractive: Boolean = true,
 ) {
     val allWords  = entry.words
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
@@ -101,19 +108,18 @@ internal fun InlineLyricsLine(
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
     val activeAlpha  = 1f
-    val focusedAlpha = 0.3f
+    val focusedAlpha = 0.72f
     val targetAlpha = if (isActive || isSelectionMode) {
         activeAlpha
     } else if (isAutoScrollEnabled) {
         when (distance) {
             0    -> focusedAlpha
-            1, 2 -> 0.2f
-            3    -> 0.15f
-            4    -> 0.1f
-            else -> 0.08f
+            1, 2 -> 0.68f
+            3    -> 0.64f
+            else -> 0.6f
         }
     } else {
-        0.2f
+        0.6f
     }
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
@@ -203,7 +209,18 @@ internal fun InlineLyricsLine(
                 shape = RoundedCornerShape(12.dp),
             )
             .clip(RoundedCornerShape(12.dp))
-            .clickable { onSeek() }
+            .then(
+                if (isInteractive) {
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) { onSeek() }
+                        .semantics {
+                            if (isSelectionMode) selected = isSelected
+                        }
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = when (alignment) {
             TextAlign.Center -> Alignment.Center
@@ -248,7 +265,7 @@ internal fun InlineLyricsLine(
             val bgContent: @Composable () -> Unit = {
                 //  Background/harmony vocal
                 if (hasBg && bgText.isNotBlank()) {
-                    val targetBgAlpha = (0.55f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.15f)
+                    val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
                     AnimatedVisibility(
                         visible = isActive || isSelectionMode,
                         enter = fadeIn(tween(350, easing = FastOutSlowInEasing)) +
@@ -327,7 +344,7 @@ internal fun InlineLyricsLine(
                 Text(
                     text = secondary,
                     style = bgStyle.copy(
-                        color = textColor.copy(alpha = (0.62f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.16f else 0.32f)),
+                        color = textColor.copy(alpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)),
                         fontStyle = FontStyle.Normal,
                     ),
                     modifier = Modifier
@@ -344,7 +361,7 @@ internal fun InlineLyricsLine(
                         currentPosition   = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
                         lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor         = textColor.copy(alpha = (0.62f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.16f else 0.32f)),
+                        lineColor         = textColor.copy(alpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)),
                         expressiveAccent  = textColor,
                         isBackground      = false,
                         focusedAlpha      = 0.72f,
@@ -355,7 +372,7 @@ internal fun InlineLyricsLine(
                     Text(
                         text = translated,
                         style = bgStyle.copy(
-                            color = textColor.copy(alpha = (0.62f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.16f else 0.32f)),
+                            color = textColor.copy(alpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)),
                             fontStyle = FontStyle.Normal,
                         ),
                         modifier = Modifier
@@ -1230,6 +1247,7 @@ internal fun WordLevelLyricsImpl(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics { text = AnnotatedString(mainText) }
                 .layout { measurable, constraints ->
                     val extraPx = extraPaddingPx.toInt()
                     val originalHeight = textLayoutResult.size.height
@@ -1257,8 +1275,8 @@ internal fun WordLevelLyricsImpl(
                     compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                 }
         ) {
-            val pastColor = if (curColorState <= 0f) expressiveAccent else lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
-            val unlitColor = expressiveAccent.copy(alpha = 0.15f)
+            val pastColor = if (curColorState <= 0f) expressiveAccent else lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.6f), curColorState)
+            val unlitColor = expressiveAccent.copy(alpha = 0.6f)
             val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 
             val n = clusters.size

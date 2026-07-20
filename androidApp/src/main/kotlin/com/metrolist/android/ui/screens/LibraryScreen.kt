@@ -142,6 +142,7 @@ fun LibraryScreen(
     val cachedSongsSubtitle = stringResource(R.string.library_cached_songs)
     val uploadedTitle = stringResource(R.string.uploaded_playlist_name)
     val uploadedSongsSubtitle = stringResource(R.string.library_uploaded_songs)
+    val moreOptionsLabel = stringResource(R.string.more_options)
     val autoPlaylists = remember(
         likedTitle,
         favoriteSongsSubtitle,
@@ -308,6 +309,7 @@ fun LibraryScreen(
                         .fillMaxWidth()
                         .combinedClickable(
                             onClick = onClick,
+                            onLongClickLabel = moreOptionsLabel,
                             onLongClick = { menuItem = hiddenItem to item },
                         ),
                 ) {
