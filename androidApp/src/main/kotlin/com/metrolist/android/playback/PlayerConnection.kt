@@ -12,6 +12,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.model.SongItem
@@ -40,6 +41,7 @@ class PlayerConnection(
     private var bindStartTime: Long = 0L
     private var pendingArtworkSongId: String? = null
     private var pendingArtworkUrl: String? = null
+    private var radioJob: Job? = null
 
     val isConnected = MutableStateFlow(false)
 
@@ -247,12 +249,13 @@ class PlayerConnection(
 
     fun startRadio(song: SongItem) {
         if (isGuestPlaybackLocked()) return
-        scope.launch {
+        radioJob?.cancel()
+        radioJob = scope.launch {
             val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
             if (songs.isEmpty()) return@launch
             val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
             withContext(Dispatchers.Main.immediate) {
-                playQueue(songs, seedIndex, "${song.title} Radio")
+                playQueue(songs, seedIndex, context.getString(R.string.song_radio_title, song.title))
             }
         }
     }
@@ -418,6 +421,7 @@ class PlayerConnection(
     }
 
     fun release() {
+        radioJob?.cancel()
         if (isBound) {
             context.unbindService(this)
             isBound = false

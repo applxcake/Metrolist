@@ -50,9 +50,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.metrolist.android.R
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
 
@@ -198,7 +200,7 @@ fun TextInputDialog(
                     shape = RoundedCornerShape(100.dp),
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -206,7 +208,7 @@ fun TextInputDialog(
                     shape = RoundedCornerShape(100.dp),
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.save))
                 }
             }
         }
@@ -489,13 +491,13 @@ private fun IntegerChooserDialog(
                 horizontalArrangement = Arrangement.End,
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
                     onClick = { onConfirm(sliderValue.toInt()) },
                 ) {
-                    Text("OK")
+                    Text(stringResource(R.string.ok))
                 }
             }
         }
@@ -621,7 +623,7 @@ fun <T> ListChooserDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

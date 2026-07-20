@@ -6,6 +6,7 @@
 package com.metrolist.android.ui.screens
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -53,9 +54,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.R
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
@@ -93,6 +98,7 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
+import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.auth.AuthManager
@@ -107,6 +113,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,6 +139,7 @@ fun HomeScreen(
     libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
@@ -206,7 +214,7 @@ fun HomeScreen(
                             .focusRequester(initialTvFocusRequester)
                             .tvFocusHighlight(),
                     ) {
-                        Text(if (showTopRefreshIndicator) "Refreshing" else "Refresh")
+                        Text(stringResource(if (showTopRefreshIndicator) R.string.refreshing else R.string.refresh))
                     }
                 }
             }
@@ -222,8 +230,8 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier.padding(16.dp),
                         ) {
-                            Text("An error occurred :(")
-                            ErrorBox(uiState.error ?: "Unknown error")
+                            Text(stringResource(R.string.error_occurred))
+                            ErrorBox(uiState.error ?: stringResource(R.string.error_unknown))
                         }
                     }
                 }
@@ -256,6 +264,7 @@ fun HomeScreen(
                         onShowMenu = { selectedMenuItem = it },
                         onShowSpeedDialMenu = { selectedMenuItem = it },
                         onShowSpeedDialSurpriseMenu = { showSpeedDialSurpriseMenu = true },
+                        resources = resources,
                     )
                 }
             }
@@ -301,11 +310,11 @@ fun HomeScreen(
     fun withCollectionSongs(item: YTItem, action: (List<SongItem>) -> Unit) {
         scope.launch {
             val songs = runCatching { loadMediaItemSongs(item) }.getOrElse {
-                Toast.makeText(context, "Couldn't load ${item.title}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.home_load_item_failed, item.title), Toast.LENGTH_SHORT).show()
                 return@launch
             }
             if (songs.isEmpty()) {
-                Toast.makeText(context, "No playable items found", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
             } else {
                 action(songs)
             }
@@ -332,7 +341,7 @@ fun HomeScreen(
                     onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
                     onAddToQueue = { playerConnection?.addToQueue(song) },
                     onLike = { SongLikeState.toggleLike(song) },
-                    onShare = { share("https://music.youtube.com/watch?v=${song.id}", "Share song") },
+                    onShare = { share("https://music.youtube.com/watch?v=${song.id}", resources.getString(R.string.share_song)) },
                     onGoToAlbum = if (item is EpisodeItem) {
                         item.podcastId?.let { podcastId -> { onNavigateToPodcast(podcastId) } }
                     } else {
@@ -343,13 +352,17 @@ fun HomeScreen(
                     onRefetch = {
                         scope.launch {
                             val refreshed = refetchSongMetadata(database, song)
-                            Toast.makeText(context, if (refreshed) "Metadata refreshed" else "No newer metadata found", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                if (refreshed) R.string.metadata_refreshed else R.string.no_newer_metadata,
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     },
                     onEdit = { title, artist ->
                         scope.launch {
                             editSongMetadata(database, song, title, artist)
-                            Toast.makeText(context, "Song updated", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, R.string.song_updated, Toast.LENGTH_SHORT).show()
                         }
                     },
                 )
@@ -360,7 +373,7 @@ fun HomeScreen(
                 onDismiss = { selectedMenuItem = null },
                 onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                 onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                onShare = { share("https://music.youtube.com/playlist?list=${item.id}", "Share playlist") },
+                onShare = { share("https://music.youtube.com/playlist?list=${item.id}", resources.getString(R.string.share_playlist)) },
                 onPlayNext = { queueCollection(item, playNext = true) },
                 onAddToQueue = { queueCollection(item, playNext = false) },
                 onExport = { exportItem = item },
@@ -371,7 +384,7 @@ fun HomeScreen(
                 onDismiss = { selectedMenuItem = null },
                 onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                 onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share album") },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_album)) },
                 onPlayNext = { queueCollection(item, playNext = true) },
                 onAddToQueue = { queueCollection(item, playNext = false) },
                 onAddToPlaylist = { albumToAdd = item },
@@ -383,7 +396,7 @@ fun HomeScreen(
                 artist = item,
                 onDismiss = { selectedMenuItem = null },
                 onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                onShare = { share("https://music.youtube.com/channel/${item.id}", "Share artist") },
+                onShare = { share("https://music.youtube.com/channel/${item.id}", resources.getString(R.string.share_artist)) },
             )
 
             is PodcastItem -> PodcastMenu(
@@ -391,7 +404,7 @@ fun HomeScreen(
                 onDismiss = { selectedMenuItem = null },
                 onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                 onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                onShare = { share("https://music.youtube.com/browse/${item.id}", "Share podcast") },
+                onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_podcast)) },
                 onPlayNext = { queueCollection(item, playNext = true) },
                 onAddToQueue = { queueCollection(item, playNext = false) },
             )
@@ -417,13 +430,23 @@ fun HomeScreen(
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onBack = { albumToAdd = null },
+                onCreatePlaylist =
+                    if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                        { name -> createEditablePlaylist(database, name) }
+                    } else {
+                        null
+                    },
                 onChoosePlaylist = { playlist ->
                     scope.launch {
                         val songs = runCatching { loadMediaItemSongs(album) }.getOrDefault(emptyList())
                         val added = withContext(Dispatchers.IO) {
                             songs.count { song -> addSongToPlaylist(database, playlist, song) == AddSongToPlaylistResult.Added }
                         }
-                        Toast.makeText(context, "Added $added songs to ${playlist.title}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            resources.getQuantityString(R.plurals.added_songs_to_playlist, added, added, playlist.title),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                         albumToAdd = null
                     }
                 },
@@ -459,6 +482,7 @@ private fun LazyListScope.renderHomeContent(
     onShowMenu: ((YTItem) -> Unit)? = null,
     onShowSpeedDialMenu: (YTItem) -> Unit,
     onShowSpeedDialSurpriseMenu: () -> Unit,
+    resources: Resources,
 ) {
     fun openBrowseSectionOrCached(
         key: String,
@@ -500,7 +524,7 @@ private fun LazyListScope.renderHomeContent(
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    SectionTitle(title = "Speed dial")
+                    SectionTitle(title = stringResource(R.string.speed_dial))
 
                     SpeedDialGrid(
                         items = uiState.speedDialItems,
@@ -524,8 +548,8 @@ private fun LazyListScope.renderHomeContent(
                 Column(modifier = Modifier.weight(1f)) {
                     if (keepListeningItems.isNotEmpty()) {
                         SectionTitle(
-                            title = "Keep listening",
-                            onClick = { openBrowseSectionOrCached("keep_listening", "Keep listening", "FEmusic_listen_again") },
+                            title = stringResource(R.string.keep_listening),
+                            onClick = { openBrowseSectionOrCached("keep_listening", resources.getString(R.string.keep_listening), "FEmusic_listen_again") },
                         )
 
                         KeepListeningGrid(
@@ -550,7 +574,7 @@ private fun LazyListScope.renderHomeContent(
             }
         } else {
             Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)) {
-                SectionTitle(title = "Speed dial")
+                SectionTitle(title = stringResource(R.string.speed_dial))
 
                 SpeedDialGrid(
                     items = uiState.speedDialItems,
@@ -575,8 +599,8 @@ private fun LazyListScope.renderHomeContent(
         item(key = "keep_listening") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Keep listening",
-                    onClick = { openBrowseSectionOrCached("keep_listening", "Keep listening", "FEmusic_listen_again") },
+                    title = stringResource(R.string.keep_listening),
+                    onClick = { openBrowseSectionOrCached("keep_listening", resources.getString(R.string.keep_listening), "FEmusic_listen_again") },
                 )
 
                 KeepListeningGrid(
@@ -592,13 +616,13 @@ private fun LazyListScope.renderHomeContent(
         item(key = "quick_picks") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Quick picks",
+                    title = stringResource(R.string.quick_picks),
                     onShuffleClick = {
                         playQueue(
                             uiState.quickPicks.shuffled(),
                             0,
                             playerConnection,
-                            queueTitle = "Quick picks",
+                            queueTitle = resources.getString(R.string.quick_picks),
                         )
                     },
                 )
@@ -619,8 +643,8 @@ private fun LazyListScope.renderHomeContent(
         item(key = "user_playlists") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Your YouTube library",
-                    onClick = { openBrowseSectionOrCached("user_playlists", "Your YouTube library", "FEmusic_library_landing") },
+                    title = stringResource(R.string.your_youtube_library),
+                    onClick = { openBrowseSectionOrCached("user_playlists", resources.getString(R.string.your_youtube_library), "FEmusic_library_landing") },
                 )
 
                 SquareImageCarousel(
@@ -628,9 +652,13 @@ private fun LazyListScope.renderHomeContent(
                         uiState.userPlaylists.distinctBy { it.id }.map { item ->
                             val subtitle =
                                 when {
-                                    item.isAutoPlaylist -> "Auto playlist${item.songCount?.let { " · $it tracks" } ?: ""}"
-                                    item.author != null -> "${item.author}${item.songCount?.let { " · $it tracks" } ?: ""}"
-                                    else -> item.songCount?.let { "$it tracks" } ?: ""
+                                    item.isAutoPlaylist -> stringResource(R.string.auto_playlist) + item.songCount?.let {
+                                        " · " + pluralStringResource(R.plurals.n_track, it, it)
+                                    }.orEmpty()
+                                    item.author != null -> item.author + item.songCount?.let {
+                                        " · " + pluralStringResource(R.plurals.n_track, it, it)
+                                    }.orEmpty()
+                                    else -> item.songCount?.let { pluralStringResource(R.plurals.n_track, it, it) }.orEmpty()
                                 }
 
                             val thumbnail =
@@ -658,8 +686,8 @@ private fun LazyListScope.renderHomeContent(
         item(key = "new_releases") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "New releases",
-                    onClick = { openBrowseSectionOrCached("new_releases", "New releases", "FEmusic_new_releases") },
+                    title = stringResource(R.string.new_releases),
+                    onClick = { openBrowseSectionOrCached("new_releases", resources.getString(R.string.new_releases), "FEmusic_new_releases") },
                 )
 
                 NewReleaseItem(
@@ -680,14 +708,14 @@ private fun LazyListScope.renderHomeContent(
         item(key = "forgotten_favorites") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Forgotten favorites",
+                    title = stringResource(R.string.forgotten_favorites),
                     onShuffleClick = {
                         val shuffled = uiState.forgottenFavorites.shuffled()
                         playQueue(
                             shuffled,
                             0,
                             playerConnection,
-                            queueTitle = "Forgotten favorites",
+                            queueTitle = resources.getString(R.string.forgotten_favorites),
                         )
                     },
                 )
@@ -708,8 +736,8 @@ private fun LazyListScope.renderHomeContent(
         item(key = "podcasts") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Podcasts for you",
-                    onClick = { openBrowseSectionOrCached("podcasts", "Podcasts for you", "FEmusic_immersive") },
+                    title = stringResource(R.string.podcasts_for_you),
+                    onClick = { openBrowseSectionOrCached("podcasts", resources.getString(R.string.podcasts_for_you), "FEmusic_immersive") },
                 )
 
                 SquareImageCarousel(
@@ -725,8 +753,8 @@ private fun LazyListScope.renderHomeContent(
         item(key = "recap") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Recap",
-                    onClick = { onNavigateToHomeSection("recap", "Recap") },
+                    title = stringResource(R.string.recap),
+                    onClick = { onNavigateToHomeSection("recap", resources.getString(R.string.recap)) },
                 )
 
                 SquareImageCarousel(
@@ -741,7 +769,7 @@ private fun LazyListScope.renderHomeContent(
     if (uiState.moodsAndGenres.isNotEmpty()) {
         item(key = "moods_and_genres") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                SectionTitle(title = "Mood and genres")
+                SectionTitle(title = stringResource(R.string.mood_and_genres))
 
                 MoodAndGenresCarousel(
                     genres = uiState.moodsAndGenres,
@@ -757,7 +785,7 @@ private fun LazyListScope.renderHomeContent(
                 SimilarToSection(
                     artist = artist,
                     onNavigateToArtist = onNavigateToArtist,
-                    onClick = { onNavigateToHomeSection("similar:$index", "Similar to ${artist.title}") },
+                    onClick = { onNavigateToHomeSection("similar:$index", resources.getString(R.string.home_similar_to_artist, artist.title)) },
                     onShowMenu = onShowMenu,
                 )
             }
@@ -788,8 +816,8 @@ private fun LazyListScope.renderHomeContent(
         item(key = "trending") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Pop tube of the moment",
-                    onClick = { openBrowseSectionOrCached("trending", "Pop tube of the moment", "FEmusic_charts") },
+                    title = stringResource(R.string.home_trending_title),
+                    onClick = { openBrowseSectionOrCached("trending", resources.getString(R.string.home_trending_title), "FEmusic_charts") },
                 )
 
                 TrackItemCarousel(
@@ -816,8 +844,8 @@ private fun LazyListScope.renderHomeContent(
         item(key = "community") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
-                    title = "Community playlists",
-                    onClick = { openBrowseSectionOrCached("community", "Community playlists", "FEmusic_community") },
+                    title = stringResource(R.string.filter_community_playlists),
+                    onClick = { openBrowseSectionOrCached("community", resources.getString(R.string.filter_community_playlists), "FEmusic_community") },
                 )
 
                 TrackItemCarousel(
@@ -882,12 +910,14 @@ private fun HomeSpeedDialSurpriseMenu(
     AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
-                text = "Shuffle",
+                text = stringResource(R.string.shuffle),
                 style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ListItem(
-                headlineContent = { Text(if (isPinned) "Unpin from Speed Dial" else "Pin to Speed Dial") },
+                headlineContent = {
+                    Text(stringResource(if (isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial))
+                },
                 leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
                 modifier = Modifier.clickable {
                     onSetPinned(!isPinned)

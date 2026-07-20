@@ -1,9 +1,11 @@
 package com.metrolist.android.viewmodels
 
+import android.content.Context
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.metrolist.android.R
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
@@ -32,7 +34,9 @@ import kotlin.time.Clock
 class PlaylistViewModel(
     playlistId: String? = null,
     private val database: MusicDatabase,
+    context: Context,
 ) : ViewModel() {
+    private val resources = context.applicationContext.resources
     private val _playlistId = mutableStateOf(playlistId)
 
     private val _playlistInfo = mutableStateOf<PlaylistItem?>(null)
@@ -95,8 +99,8 @@ class PlaylistViewModel(
                 if (id == "liked") {
                     _playlistInfo.value = PlaylistItem(
                         id = "liked",
-                        title = "Liked Songs",
-                        author = "You",
+                        title = resources.getString(R.string.liked_songs),
+                        author = resources.getString(R.string.you),
                         thumbnail = SongLikeState.likedSongs.firstOrNull()?.thumbnail
                     )
                     _playlistTrackCount.value = SongLikeState.likedSongs.size
@@ -138,7 +142,7 @@ class PlaylistViewModel(
                 if (playlistId == null || !loadLocalPlaylist(playlistId, preferBrowseId = true)) {
                     println("PlaylistViewModel: Error loading playlist: ${t.message}")
                     t.printStackTrace()
-                    _errorMessage.value = t.message ?: "Unknown error"
+                    _errorMessage.value = t.message ?: resources.getString(R.string.error_unknown)
                 }
             } finally {
                 _isLoading.value = false
@@ -160,7 +164,7 @@ class PlaylistViewModel(
             id = playlist.playlist.browseId ?: playlist.id,
             title = playlist.title,
             thumbnail = playlist.thumbnailUrl,
-            author = "You",
+            author = resources.getString(R.string.you),
             songCount = playlist.songCount.toString(),
             isEditable = playlist.playlist.isEditable,
             description = playlist.playlist.description,
@@ -218,7 +222,9 @@ class PlaylistViewModel(
                             val remoteSongs = songs.map { song ->
                                 val setVideoId = matched.firstOrNull { it.map.songId == song.id && it.map.setVideoId == song.playlistSetVideoId }
                                     ?.map?.setVideoId ?: song.playlistSetVideoId
-                                checkNotNull(setVideoId) { "This song is missing its YouTube playlist identifier" } to song.id
+                                checkNotNull(setVideoId) {
+                                    resources.getString(R.string.song_missing_youtube_playlist_identifier)
+                                } to song.id
                             }
                             GlobalYouTubeRepository.instance.removePlaylistSongs(remoteId, remoteSongs).getOrThrow()
                         }
@@ -234,13 +240,24 @@ class PlaylistViewModel(
                             _songs.value = _songs.value.filterNot { it.playlistSetVideoId in setVideoIds }
                         }
                     }
-                    _operationState.value = PlaylistOperationState(message = "Removed ${songs.size} from playlist")
+                    _operationState.value = PlaylistOperationState(
+                        message = resources.getQuantityString(
+                            R.plurals.removed_songs_from_playlist,
+                            songs.size,
+                            songs.size,
+                        ),
+                    )
                 } catch (e: CancellationException) {
                     _operationState.value = PlaylistOperationState()
                     throw e
                 } catch (e: Exception) {
                     _operationState.value =
-                        PlaylistOperationState(message = "Couldn't finish removing songs: ${e.message ?: "Unknown error"}")
+                        PlaylistOperationState(
+                            message = resources.getString(
+                                R.string.could_not_finish_removing_songs,
+                                e.message ?: resources.getString(R.string.error_unknown),
+                            ),
+                        )
                 }
             }
         }
@@ -257,7 +274,7 @@ class PlaylistViewModel(
             mutationMutex.withLock {
                 try {
                     if (!allowDuplicate && _songs.value.any { it.id == song.id }) {
-                        _operationState.value = PlaylistOperationState(message = "Skipped duplicate")
+                        _operationState.value = PlaylistOperationState(message = resources.getString(R.string.skipped_duplicate))
                         return@withLock
                     }
                     if (playlistId == "liked") {
@@ -271,7 +288,7 @@ class PlaylistViewModel(
                         if (playlist != null) {
                             val result = addSongToPlaylist(database, playlist, song, allowDuplicate)
                             if (result == AddSongToPlaylistResult.AlreadyPresent) {
-                                _operationState.value = PlaylistOperationState(message = "Skipped duplicate")
+                                _operationState.value = PlaylistOperationState(message = resources.getString(R.string.skipped_duplicate))
                                 return@withLock
                             }
                             if (_playlistId.value == playlistId) loadLocalPlaylist(playlistId, preferBrowseId = true)
@@ -280,13 +297,21 @@ class PlaylistViewModel(
                         }
                         if (remoteId != null && _playlistId.value == playlistId) loadPlaylist(remoteId)
                     }
-                    _operationState.value = PlaylistOperationState(message = "Added ${song.title}")
+                    _operationState.value = PlaylistOperationState(
+                        message = resources.getString(R.string.added_song, song.title),
+                    )
                 } catch (e: CancellationException) {
                     _operationState.value = PlaylistOperationState()
                     throw e
                 } catch (e: Exception) {
                     _operationState.value =
-                        PlaylistOperationState(message = "Couldn't finish adding ${song.title}: ${e.message ?: "Unknown error"}")
+                        PlaylistOperationState(
+                            message = resources.getString(
+                                R.string.could_not_finish_adding_song,
+                                song.title,
+                                e.message ?: resources.getString(R.string.error_unknown),
+                            ),
+                        )
                 }
             }
         }
@@ -378,7 +403,7 @@ class PlaylistViewModel(
         onResult: (Result<Unit>) -> Unit,
     ) {
         val id = _playlistId.value
-            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+            ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_unavailable))))
         viewModelScope.launch {
             val result = GlobalYouTubeRepository.instance.renamePlaylist(id, name)
             result.onSuccess {
@@ -402,14 +427,14 @@ class PlaylistViewModel(
         onResult: (Result<Unit>) -> Unit,
     ) {
         val id = _playlistId.value
-            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+            ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_unavailable))))
         val current = _playlistInfo.value
-            ?: return onResult(Result.failure(IllegalStateException("Playlist metadata is unavailable")))
+            ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_metadata_unavailable))))
         viewModelScope.launch {
             val normalizedName = name.trim()
             val normalizedDescription = description.trim()
             if (normalizedName.isEmpty()) {
-                onResult(Result.failure(IllegalArgumentException("Playlist name cannot be empty")))
+                onResult(Result.failure(IllegalArgumentException(resources.getString(R.string.error_playlist_name_empty))))
                 return@launch
             }
             val renameResult = if (normalizedName != current.title) {
@@ -455,7 +480,7 @@ class PlaylistViewModel(
 
     fun deletePlaylist(onResult: (Result<Unit>) -> Unit) {
         val id = _playlistId.value
-            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+            ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_unavailable))))
         viewModelScope.launch {
             val result = GlobalYouTubeRepository.instance.deletePlaylist(id)
             result.onSuccess {
@@ -568,7 +593,7 @@ class PlaylistViewModel(
                 id = playlist.id,
                 title = playlist.name,
                 thumbnail = playlist.thumbnailUrl,
-                author = "You",
+                author = resources.getString(R.string.you),
                 songCount = playlist.remoteSongCount?.toString(),
                 isEditable = playlist.isEditable,
             )
@@ -602,11 +627,11 @@ data class PlaylistOperationState(
     val message: String? = null,
 )
 
-enum class PlaylistSongSortType(val displayName: String) {
-    DATE_ADDED("Date added"),
-    DATE_ADDED_REVERSED("Date added reversed"),
-    NAME("Alphabetical"),
-    NAME_REVERSED("Alphabetical reversed"),
+enum class PlaylistSongSortType {
+    DATE_ADDED,
+    DATE_ADDED_REVERSED,
+    NAME,
+    NAME_REVERSED,
 }
 
 private data class PendingRemoteMove(

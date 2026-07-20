@@ -54,7 +54,14 @@ class CrashLogUploaderTest {
                 Json.parseToJsonElement(checkNotNull(requestBody)).jsonObject["content"]?.jsonPrimitive?.content,
             )
             assertEquals(CrashPaste("abc123", "https://paste.example/abc123"), paste)
-            assertTrue(crashLogWithPaste("crash contents", paste).startsWith("Paste ID: abc123\n"))
+            assertTrue(
+                crashLogWithPaste(
+                    "crash contents",
+                    paste,
+                    "Paste ID: abc123",
+                    "Paste URL: https://paste.example/abc123",
+                ).startsWith("Paste ID: abc123\n"),
+            )
         } finally {
             client.dispatcher.executorService.shutdown()
             client.connectionPool.evictAll()

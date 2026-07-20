@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.screens.settings
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,11 +52,11 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = "Runtime",
+            title = stringResource(R.string.ai_runtime),
             items = listOf(
                 SwitchSettingsItem(
-                    title = "Enable AI translation",
-                    description = "Uses cached translations first and coalesces duplicate background requests.",
+                    title = stringResource(R.string.ai_translation_enable),
+                    description = stringResource(R.string.ai_translation_enable_description),
                     checked = enabled,
                     onCheckedChange = {
                         enabled = it
@@ -65,32 +64,45 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 ListChooserSettingsItem(
-                    title = "Trigger",
-                    description = if (activationMode == "Manual") "Use the lyrics menu switch per track" else "Detect language, then translate only when needed",
+                    title = stringResource(R.string.ai_translation_trigger),
+                    description = stringResource(
+                        if (activationMode == "Manual") R.string.ai_translation_trigger_manual_description
+                        else R.string.ai_translation_trigger_automatic_description,
+                    ),
                     options = listOf("Automatic", "Manual"),
                     selectedOption = activationMode,
-                    optionToString = { it },
+                    optionToString = {
+                        stringResource(if (it == "Manual") R.string.manual else R.string.automatic)
+                    },
                     onOptionSelected = {
                         activationMode = it
                         Settings.shared.lyricsAiActivationMode = it
                     },
                 ),
                 ListChooserSettingsItem(
-                    title = "Mode",
+                    title = stringResource(R.string.mode),
                     options = listOf("Literal", "Transcribed", "Romanized"),
                     selectedOption = mode,
-                    optionToString = { it },
+                    optionToString = {
+                        stringResource(
+                            when (it) {
+                                "Transcribed" -> R.string.ai_translation_mode_transcribed
+                                "Romanized" -> R.string.ai_translation_mode_romanized
+                                else -> R.string.ai_translation_mode_literal
+                            },
+                        )
+                    },
                     onOptionSelected = {
                         mode = it
                         Settings.shared.lyricsAiTranslationMode = it
                     },
                 ),
                 ListChooserSettingsItem(
-                    title = "Target language",
-                    description = languageNames[language] ?: language,
+                    title = stringResource(R.string.ai_target_language),
+                    description = localizedLanguageName(language),
                     options = languageNames.keys.toList(),
                     selectedOption = language,
-                    optionToString = { languageNames[it] ?: it },
+                    optionToString = { localizedLanguageName(it) },
                     onOptionSelected = {
                         language = it
                         Settings.shared.lyricsAiTargetLanguage = it
@@ -100,19 +112,21 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
         )
 
         SettingsSubScreenGroup(
-            title = "Provider",
+            title = stringResource(R.string.ai_provider),
             items = listOf(
                 ListChooserSettingsItem(
-                    title = "Provider",
+                    title = stringResource(R.string.ai_provider),
                     options = defaultBaseUrls.keys.toList(),
                     selectedOption = provider,
-                    optionToString = { it },
+                    optionToString = { localizedAiProvider(it) },
                     onOptionSelected = ::setProvider,
                 ),
                 TextInputSettingsItem(
-                    title = if (provider == "DeepL") "DeepL API key" else "AI API key",
-                    description = if ((if (provider == "DeepL") deepLApiKey else apiKey).isBlank()) "Required" else "Configured",
-                    label = "API key",
+                    title = stringResource(if (provider == "DeepL") R.string.deepl_api_key else R.string.ai_api_key_label),
+                    description = stringResource(
+                        if ((if (provider == "DeepL") deepLApiKey else apiKey).isBlank()) R.string.required else R.string.configured,
+                    ),
+                    label = stringResource(R.string.api_key),
                     currentValue = if (provider == "DeepL") deepLApiKey else apiKey,
                     onValueChange = {
                         if (provider == "DeepL") {
@@ -125,9 +139,9 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 TextInputSettingsItem(
-                    title = "Base URL",
+                    title = stringResource(R.string.ai_base_url),
                     description = baseUrl,
-                    label = "Endpoint URL",
+                    label = stringResource(R.string.endpoint_url),
                     currentValue = baseUrl,
                     enabled = provider != "DeepL",
                     placeholder = defaultBaseUrls[provider].orEmpty(),
@@ -137,11 +151,11 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 ListChooserSettingsItem(
-                    title = "Recommended model",
-                    description = model.ifBlank { "Provider default" },
+                    title = stringResource(R.string.ai_recommended_model),
+                    description = model.ifBlank { stringResource(R.string.ai_provider_default) },
                     options = modelOptionsFor(provider, model),
                     selectedOption = model.takeIf { it in modelOptionsFor(provider, model) } ?: "Custom",
-                    optionToString = { it },
+                    optionToString = { if (it == "Custom") stringResource(R.string.sleep_timer_custom) else it },
                     enabled = provider != "DeepL",
                     onOptionSelected = {
                         if (it != "Custom") {
@@ -151,9 +165,9 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 TextInputSettingsItem(
-                    title = "Model",
-                    description = model.ifBlank { "Provider default" },
-                    label = "Model",
+                    title = stringResource(R.string.ai_model),
+                    description = model.ifBlank { stringResource(R.string.ai_provider_default) },
+                    label = stringResource(R.string.ai_model),
                     currentValue = model,
                     enabled = provider != "DeepL",
                     onValueChange = {
@@ -162,9 +176,13 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 TextInputSettingsItem(
-                    title = "Detector model",
-                    description = if (activationMode == "Automatic") detectorModel.ifBlank { "Same provider default" } else "Used only in automatic mode",
-                    label = "Cheap language detector model",
+                    title = stringResource(R.string.ai_detector_model),
+                    description = if (activationMode == "Automatic") {
+                        detectorModel.ifBlank { stringResource(R.string.ai_same_provider_default) }
+                    } else {
+                        stringResource(R.string.ai_detector_model_automatic_only)
+                    },
+                    label = stringResource(R.string.ai_detector_model_label),
                     currentValue = detectorModel,
                     enabled = provider != "DeepL",
                     placeholder = defaultDetectorModels[provider],
@@ -174,10 +192,18 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 ListChooserSettingsItem(
-                    title = "DeepL formality",
+                    title = stringResource(R.string.ai_deepl_formality),
                     options = listOf("default", "prefer_more", "prefer_less"),
                     selectedOption = deepLFormality,
-                    optionToString = { it },
+                    optionToString = {
+                        stringResource(
+                            when (it) {
+                                "prefer_more" -> R.string.ai_deepl_formality_more
+                                "prefer_less" -> R.string.ai_deepl_formality_less
+                                else -> R.string.ai_deepl_formality_default
+                            },
+                        )
+                    },
                     enabled = provider == "DeepL",
                     onOptionSelected = {
                         deepLFormality = it
@@ -188,13 +214,13 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
         )
 
         SettingsSubScreenGroup(
-            title = "Prompt",
-            description = "Optional. Use {lineCount} when you need the exact input line count in your prompt.",
+            title = stringResource(R.string.ai_prompt),
+            description = stringResource(R.string.ai_prompt_line_count_description),
         ) {
             TextInputSettingsItem(
-                title = "System prompt",
-                description = systemPrompt.ifBlank { "Default precise JSON-array prompt" },
-                label = "Prompt",
+                title = stringResource(R.string.ai_system_prompt_label),
+                description = systemPrompt.ifBlank { stringResource(R.string.ai_default_json_array_prompt) },
+                label = stringResource(R.string.ai_prompt),
                 currentValue = systemPrompt,
                 onValueChange = {
                     systemPrompt = it
@@ -222,11 +248,11 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = "Display",
+            title = stringResource(R.string.lyrics_romanization_display),
             items = listOf(
                 SwitchSettingsItem(
-                    title = "Romanize lyrics",
-                    description = "Adds local romanization below matching lyric lines without network calls.",
+                    title = stringResource(R.string.lyrics_romanization_enable),
+                    description = stringResource(R.string.lyrics_romanization_enable_description),
                     checked = enabled,
                     onCheckedChange = {
                         enabled = it
@@ -234,8 +260,8 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 SwitchSettingsItem(
-                    title = "Use romanization as main line",
-                    description = "Shows the original line underneath. Word-level highlighting remains on original text only.",
+                    title = stringResource(R.string.lyrics_romanize_as_main),
+                    description = stringResource(R.string.lyrics_romanization_as_main_description),
                     checked = asMain,
                     onCheckedChange = {
                         asMain = it
@@ -243,8 +269,8 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ),
                 SwitchSettingsItem(
-                    title = "Detect Cyrillic per line",
-                    description = "Useful for songs mixing several Cyrillic languages.",
+                    title = stringResource(R.string.lyrics_romanization_detect_cyrillic_per_line),
+                    description = stringResource(R.string.lyrics_romanization_detect_cyrillic_per_line_description),
                     checked = cyrillicByLine,
                     onCheckedChange = {
                         cyrillicByLine = it
@@ -255,12 +281,12 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
         )
 
         SettingsSubScreenGroup(
-            title = "Languages",
-            description = "Chinese kanji-only lines need AI romanization mode for accurate pinyin.",
+            title = stringResource(R.string.languages),
+            description = stringResource(R.string.lyrics_romanization_languages_description),
         ) {
             languages.forEach { (language, checked) ->
                 SwitchSettingsItem(
-                    title = language,
+                    title = localizedRomanizationLanguage(language),
                     checked = checked,
                     onCheckedChange = { persistLanguages(languages + (language to it)) },
                 ).let { SettingsSubScreenItemRow(it, isFirst = language == languages.keys.first(), isLast = language == languages.keys.last()) }
@@ -283,6 +309,16 @@ private val defaultBaseUrls = linkedMapOf(
     "DeepL" to "",
     "Custom" to "",
 )
+
+@Composable
+private fun localizedAiProvider(provider: String): String =
+    when (provider) {
+        "OpenAI-compatible" -> stringResource(R.string.ai_provider_openai_compatible)
+        "Anthropic-compatible" -> stringResource(R.string.ai_provider_anthropic_compatible)
+        "Gemini-compatible" -> stringResource(R.string.ai_provider_gemini_compatible)
+        "Custom" -> stringResource(R.string.sleep_timer_custom)
+        else -> provider
+    }
 
 private val defaultModels = mapOf(
     "OpenRouter" to listOf("google/gemini-2.5-flash-lite", "openai/gpt-5-nano", "openai/gpt-4o-mini", "anthropic/claude-3.5-haiku"),
@@ -317,24 +353,46 @@ private fun modelOptionsFor(provider: String, currentModel: String): List<String
         add("Custom")
     }.distinct()
 
-private val languageNames = linkedMapOf(
-    "en" to "English",
-    "es" to "Spanish",
-    "fr" to "French",
-    "de" to "German",
-    "it" to "Italian",
-    "pt" to "Portuguese",
-    "ru" to "Russian",
-    "ja" to "Japanese",
-    "ko" to "Korean",
-    "zh" to "Chinese",
-    "ar" to "Arabic",
-    "hi" to "Hindi",
-    "pa" to "Punjabi",
-    "tr" to "Turkish",
-    "vi" to "Vietnamese",
-    "uk" to "Ukrainian",
+private val languageNames: LinkedHashMap<String, Int> = linkedMapOf(
+    "en" to R.string.language_english,
+    "es" to R.string.language_spanish,
+    "fr" to R.string.language_french,
+    "de" to R.string.language_german,
+    "it" to R.string.language_italian,
+    "pt" to R.string.language_portuguese,
+    "ru" to R.string.language_russian,
+    "ja" to R.string.language_japanese,
+    "ko" to R.string.language_korean,
+    "zh" to R.string.language_chinese,
+    "ar" to R.string.language_arabic,
+    "hi" to R.string.language_hindi,
+    "pa" to R.string.language_punjabi,
+    "tr" to R.string.language_turkish,
+    "vi" to R.string.language_vietnamese,
+    "uk" to R.string.language_ukrainian,
 )
+
+@Composable
+private fun localizedLanguageName(code: String): String = languageNames[code]?.let { stringResource(it) } ?: code
+
+@Composable
+private fun localizedRomanizationLanguage(language: String): String =
+    stringResource(
+        when (language) {
+            "Japanese" -> R.string.language_japanese
+            "Korean" -> R.string.language_korean
+            "Chinese" -> R.string.language_chinese
+            "Hindi" -> R.string.language_hindi
+            "Punjabi" -> R.string.language_punjabi
+            "Russian" -> R.string.language_russian
+            "Ukrainian" -> R.string.language_ukrainian
+            "Serbian" -> R.string.language_serbian
+            "Bulgarian" -> R.string.language_bulgarian
+            "Belarusian" -> R.string.language_belarusian
+            "Kyrgyz" -> R.string.language_kyrgyz
+            else -> R.string.language_macedonian
+        },
+    )
 
 private val defaultRomanizationLanguages = linkedMapOf(
     "Japanese" to true,

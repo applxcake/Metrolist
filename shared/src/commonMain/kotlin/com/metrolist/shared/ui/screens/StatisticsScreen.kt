@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,7 +28,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,14 +56,41 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
-enum class StatisticsPeriod(val label: String) {
-    WEEK("1 week"),
-    MONTH("1 month"),
-    THREE_MONTHS("3 months"),
-    SIX_MONTHS("6 months"),
-    YEAR("1 year"),
-    ALL("Lifetime"),
+enum class StatisticsPeriod {
+    WEEK,
+    MONTH,
+    THREE_MONTHS,
+    SIX_MONTHS,
+    YEAR,
+    ALL,
 }
+
+data class StatisticsScreenText(
+    val title: String,
+    val back: String,
+    val refresh: String,
+    val overview: String,
+    val detailed: String,
+    val activity: String,
+    val listeningHabits: String,
+    val tracks: String,
+    val time: String,
+    val artists: String,
+    val albums: String,
+    val noData: String,
+    val periodLabels: Map<StatisticsPeriod, String>,
+    val mondayShort: String,
+    val wednesdayShort: String,
+    val fridayShort: String,
+    val midnight: String,
+    val noon: String,
+    val elevenPm: String,
+    val formatDuration: (Long) -> String,
+    val formatTrackCount: (Int) -> String,
+    val formatAlbumCount: (Int) -> String,
+    val formatArtistCount: (Int) -> String,
+    val formatPeriodSummary: (String, String, String) -> String,
+)
 
 data class StatisticsItem(
     val id: String,
@@ -88,6 +116,7 @@ data class StatisticsUiState(
 
 @Composable
 fun StatisticsScreen(
+    text: StatisticsScreenText,
     state: StatisticsUiState,
     onPeriodSelected: (StatisticsPeriod) -> Unit,
     onRefresh: () -> Unit,
@@ -97,24 +126,24 @@ fun StatisticsScreen(
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onNavigateBack != null) {
                 IconButton(onClick = onNavigateBack) {
-                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = text.back)
                 }
             }
             Text(
-                "Statistics",
+                text.title,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
             IconButton(onClick = onRefresh) {
-                Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh statistics")
+                Icon(MetrolistIcons.Outlined.Refresh, contentDescription = text.refresh)
             }
         }
 
@@ -122,9 +151,10 @@ fun StatisticsScreen(
             val useSplitLayout = maxWidth >= 900.dp
             if (useSplitLayout) {
                 Row(Modifier.fillMaxSize()) {
-                    OverviewPane(state, Modifier.weight(1f).fillMaxHeight())
+                    OverviewPane(text, state, Modifier.weight(1f).fillMaxHeight())
                     VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
                     DetailedPane(
+                        text = text,
                         state = state,
                         onPeriodSelected = onPeriodSelected,
                         onItemClick = onItemClick,
@@ -134,7 +164,7 @@ fun StatisticsScreen(
             } else {
                 Column(Modifier.fillMaxSize()) {
                     PrimaryTabRow(selectedTabIndex = selectedTab) {
-                        listOf("Overview", "Detailed").forEachIndexed { index, title ->
+                        listOf(text.overview, text.detailed).forEachIndexed { index, title ->
                             Tab(
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index },
@@ -143,9 +173,9 @@ fun StatisticsScreen(
                         }
                     }
                     if (selectedTab == 0) {
-                        OverviewPane(state, Modifier.weight(1f))
+                        OverviewPane(text, state, Modifier.weight(1f))
                     } else {
-                        DetailedPane(state, onPeriodSelected, onItemClick, Modifier.weight(1f))
+                        DetailedPane(text, state, onPeriodSelected, onItemClick, Modifier.weight(1f))
                     }
                 }
             }
@@ -160,25 +190,25 @@ fun StatisticsScreen(
 }
 
 @Composable
-private fun OverviewPane(state: StatisticsUiState, modifier: Modifier = Modifier) {
+private fun OverviewPane(text: StatisticsScreenText, state: StatisticsUiState, modifier: Modifier = Modifier) {
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            StatisticsCard("Overview") {
-                SummaryGrid(state)
+            StatisticsCard(text.overview) {
+                SummaryGrid(text, state)
             }
         }
         item {
-            StatisticsCard("Activity") {
-                ActivityHeatmap(state.dailyStats)
+            StatisticsCard(text.activity) {
+                ActivityHeatmap(text, state.dailyStats)
             }
         }
         item {
-            StatisticsCard("Listening habits") {
-                HourlyActivityChart(state.hourlyStats)
+            StatisticsCard(text.listeningHabits) {
+                HourlyActivityChart(text, state.hourlyStats)
             }
         }
     }
@@ -186,6 +216,7 @@ private fun OverviewPane(state: StatisticsUiState, modifier: Modifier = Modifier
 
 @Composable
 private fun DetailedPane(
+    text: StatisticsScreenText,
     state: StatisticsUiState,
     onPeriodSelected: (StatisticsPeriod) -> Unit,
     onItemClick: (StatisticsItem) -> Unit,
@@ -197,30 +228,34 @@ private fun DetailedPane(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
-            PeriodChips(state.period, onPeriodSelected)
+            PeriodChips(text, state.period, onPeriodSelected)
         }
         item {
             Text(
-                "In ${state.period.label.lowercase()} you listened through ${state.totalTracks} tracks, ${formatDuration(state.totalTimeMs)}.",
+                text.formatPeriodSummary(
+                    text.periodLabels.getValue(state.period),
+                    text.formatTrackCount(state.totalTracks),
+                    text.formatDuration(state.totalTimeMs),
+                ),
                 modifier = Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Medium,
             )
         }
         item {
-            StatisticsCarousel("${state.totalTracks} tracks", state.tracks, onItemClick)
+            StatisticsCarousel(text.formatTrackCount(state.totalTracks), state.tracks, onItemClick, text.noData)
         }
         item {
-            StatisticsCarousel("${state.albumCount} albums", state.albums, onItemClick)
+            StatisticsCarousel(text.formatAlbumCount(state.albumCount), state.albums, onItemClick, text.noData)
         }
         item {
-            StatisticsCarousel("${state.artistCount} artists", state.artists, onItemClick)
+            StatisticsCarousel(text.formatArtistCount(state.artistCount), state.artists, onItemClick, text.noData)
         }
     }
 }
 
 @Composable
-private fun PeriodChips(selected: StatisticsPeriod, onSelected: (StatisticsPeriod) -> Unit) {
+private fun PeriodChips(text: StatisticsScreenText, selected: StatisticsPeriod, onSelected: (StatisticsPeriod) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,7 +264,7 @@ private fun PeriodChips(selected: StatisticsPeriod, onSelected: (StatisticsPerio
             FilterChip(
                 selected = selected == period,
                 onClick = { onSelected(period) },
-                label = { Text(period.label) },
+                label = { Text(text.periodLabels.getValue(period)) },
                 shape = RoundedCornerShape(50),
                 border = null,
                 colors = FilterChipDefaults.filterChipColors(
@@ -260,15 +295,15 @@ private fun StatisticsCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SummaryGrid(state: StatisticsUiState) {
+private fun SummaryGrid(text: StatisticsScreenText, state: StatisticsUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryCard("Tracks", state.totalTracks.toString(), Modifier.weight(1f))
-            SummaryCard("Time", formatDuration(state.totalTimeMs), Modifier.weight(1f))
+            SummaryCard(text.tracks, state.totalTracks.toString(), Modifier.weight(1f))
+            SummaryCard(text.time, text.formatDuration(state.totalTimeMs), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryCard("Artists", state.artistCount.toString(), Modifier.weight(1f))
-            SummaryCard("Albums", state.albumCount.toString(), Modifier.weight(1f))
+            SummaryCard(text.artists, state.artistCount.toString(), Modifier.weight(1f))
+            SummaryCard(text.albums, state.albumCount.toString(), Modifier.weight(1f))
         }
     }
 }
@@ -289,14 +324,14 @@ private fun SummaryCard(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
+private fun ActivityHeatmap(text: StatisticsScreenText, dailyStats: Map<String, Int>) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val start = remember(today) { today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY) }
     val maxCount = dailyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Mon", "", "Wed", "", "Fri", "", "").forEach { label ->
+            listOf(text.mondayShort, "", text.wednesdayShort, "", text.fridayShort, "", "").forEach { label ->
                 Box(Modifier.size(width = 28.dp, height = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelSmall)
                 }
@@ -329,7 +364,7 @@ private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
 }
 
 @Composable
-private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
+private fun HourlyActivityChart(text: StatisticsScreenText, hourlyStats: Map<Int, Int>) {
     val maxCount = hourlyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -351,9 +386,9 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("12 AM", style = MaterialTheme.typography.labelSmall)
-            Text("12 PM", style = MaterialTheme.typography.labelSmall)
-            Text("11 PM", style = MaterialTheme.typography.labelSmall)
+            Text(text.midnight, style = MaterialTheme.typography.labelSmall)
+            Text(text.noon, style = MaterialTheme.typography.labelSmall)
+            Text(text.elevenPm, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -363,6 +398,7 @@ private fun StatisticsCarousel(
     title: String,
     items: List<StatisticsItem>,
     onItemClick: (StatisticsItem) -> Unit,
+    noDataText: String,
 ) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -372,7 +408,7 @@ private fun StatisticsCarousel(
             color = MaterialTheme.colorScheme.primary,
         )
         if (items.isEmpty()) {
-            Text("No data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(noDataText, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(items.take(12), key = { it.id }) { item ->
@@ -399,10 +435,4 @@ private fun StatisticsCarousel(
             }
         }
     }
-}
-
-private fun formatDuration(milliseconds: Long): String {
-    val hours = milliseconds / 3_600_000
-    val minutes = (milliseconds % 3_600_000) / 60_000
-    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }

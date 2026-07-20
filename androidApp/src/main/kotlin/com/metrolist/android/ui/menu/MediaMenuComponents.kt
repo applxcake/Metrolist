@@ -31,9 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -112,7 +114,7 @@ internal fun MediaMenuHeader(
                 if (isExplicit) {
                     Icon(
                         imageVector = SongStatusIcons.Explicit,
-                        contentDescription = "Explicit",
+                        contentDescription = stringResource(R.string.explicit),
                         tint = androidx.compose.ui.graphics.Color.Unspecified,
                         modifier = Modifier.size(16.dp),
                     )

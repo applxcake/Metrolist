@@ -71,6 +71,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.R
 import com.metrolist.android.ui.component.ExpandableText
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
@@ -119,6 +122,7 @@ fun ArtistScreen(
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val isTv = LocalIsTv.current
     val lazyListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
@@ -247,7 +251,10 @@ fun ArtistScreen(
                                                             handleItemClick(item, { albumId -> onNavigateToAlbum(albumId, emptyList()) }, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
                                                         }
                                                     },
-                                                    onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToPlaylist(it) } }
+                                                    onViewAllClick = sectionBrowseIds[title]
+                                                        ?.let { (browseId, params) ->
+                                                            browseId?.let { { onNavigateToBrowse(it, params, title) } }
+                                                        }
                                                 )
                                             }
                                         }
@@ -269,8 +276,8 @@ fun ArtistScreen(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("An error occurred :(")
-                    ErrorBox(viewModel.errorMessage.value ?: "Unknown error")
+                    Text(stringResource(R.string.error_occurred))
+                    ErrorBox(viewModel.errorMessage.value ?: stringResource(R.string.error_unknown))
                 }
             }
         }
@@ -304,8 +311,10 @@ fun ArtistScreen(
                 },
                 onShare = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Artist Link", "https://music.youtube.com/channel/$artistId"))
-                    Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText(resources.getString(R.string.artist_link), "https://music.youtube.com/channel/$artistId"),
+                    )
+                    Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
                 },
                 onPlayNext = artistSongs.takeIf { it.isNotEmpty() }?.let { songs ->
                     { songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } }
@@ -329,7 +338,7 @@ fun ArtistScreen(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                     }
-                    val chooser = Intent.createChooser(shareIntent, "Share Song")
+                    val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
                     chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivitySafely(chooser)
                 },
@@ -408,8 +417,8 @@ internal fun ArtistTopBar(
             ) {
                 Icon(
                     MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White
+                    contentDescription = stringResource(R.string.back_button_desc),
+                    tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -421,8 +430,8 @@ internal fun ArtistTopBar(
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Refresh,
-                        contentDescription = "Refresh artist",
-                        tint = Color.White,
+                        contentDescription = stringResource(R.string.artist_refresh),
+                        tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -439,8 +448,8 @@ internal fun ArtistTopBar(
             ) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
-                    contentDescription = "Artist menu",
-                    tint = Color.White
+                    contentDescription = stringResource(R.string.artist_menu),
+                    tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
             }
         },
@@ -456,8 +465,8 @@ internal fun ArtistTopBar(
 
 @Composable
 private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
-    var subscribeButtonText by remember(info) {
-        mutableStateOf(if (info?.isSubscribed == true) "Subscribed" else "Subscribe")
+    var isSubscribed by remember(info) {
+        mutableStateOf(info?.isSubscribed == true)
     }
 
     Column(
@@ -466,7 +475,7 @@ private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
             .padding(horizontal = 16.dp)
     ) {
         Text(
-            text = info?.title ?: "Unknown",
+            text = info?.title ?: stringResource(R.string.unknown),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -484,10 +493,10 @@ private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
                     val id = info?.id ?: return@Surface
                     if (info.isSubscribed) {
                         viewModel.subscribe(id, false)
-                        subscribeButtonText = "Subscribe"
+                        isSubscribed = false
                     } else {
                         viewModel.subscribe(id, true)
-                        subscribeButtonText = "Subscribed"
+                        isSubscribed = true
                     }
                 },
                 shape = RoundedCornerShape(100.dp),
@@ -495,7 +504,7 @@ private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Text(
-                    text = subscribeButtonText,
+                    text = stringResource(if (isSubscribed) R.string.subscribed else R.string.subscribe),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -517,7 +526,7 @@ private fun LatestReleaseSection(
 
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         Text(
-            text = "Latest release",
+            text = stringResource(R.string.artist_latest_release),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
@@ -555,7 +564,7 @@ private fun LatestReleaseSection(
 
                     if (item is AlbumItem) {
                         Text(
-                            text = "${item.year ?: ""} • Album",
+                            text = stringResource(R.string.album_year_and_type, item.year ?: ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -574,7 +583,7 @@ private fun LatestReleaseSection(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
-                            Text("Play", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.play), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -717,7 +726,7 @@ private fun ArtistGridItem(
         )
 
         val subtitle = when (item) {
-            is AlbumItem -> "${item.year ?: ""} • Album"
+            is AlbumItem -> stringResource(R.string.album_year_and_type, item.year ?: "")
             is SongItem -> item.artists.joinToString { it.name }
             else -> ""
         }
@@ -814,7 +823,7 @@ private fun ArtistAboutSection(info: ArtistItem) {
             .padding(horizontal = 16.dp)
     ) {
         Text(
-            text = "About",
+            text = stringResource(R.string.about_artist),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
@@ -832,17 +841,17 @@ private fun ArtistAboutSection(info: ArtistItem) {
 
         val subscribers = info.subscribers
         if (!subscribers.isNullOrBlank()) {
-            AboutStatItem(label = "Subscribers", value = subscribers)
+            AboutStatItem(label = stringResource(R.string.artist_subscribers), value = subscribers)
         }
 
         val monthlyListeners = info.monthlyListeners
         if (!monthlyListeners.isNullOrBlank()) {
-            AboutStatItem(label = "Monthly audience", value = monthlyListeners)
+            AboutStatItem(label = stringResource(R.string.artist_monthly_audience), value = monthlyListeners)
         }
 
         // Mock views and genre for now as they are in the reference image
-        AboutStatItem(label = "Views", value = "1,454,466,544")
-        AboutStatItem(label = "Genre", value = "Pop")
+        AboutStatItem(label = stringResource(R.string.views), value = "1,454,466,544")
+        AboutStatItem(label = stringResource(R.string.genre), value = stringResource(R.string.album_default_genre))
     }
 }
 
@@ -891,7 +900,7 @@ fun ArtistSectionHeader(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.ChevronRight,
-                        contentDescription = "View all",
+                        contentDescription = stringResource(R.string.view_all),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onPrimary
                     )

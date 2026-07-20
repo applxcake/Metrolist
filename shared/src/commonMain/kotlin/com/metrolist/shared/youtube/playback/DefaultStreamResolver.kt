@@ -66,14 +66,20 @@ class DefaultStreamResolver(
         profileId: String?,
     ) {
         resourceCacheByVideo.remove(videoId)
-        val failureKey = profileId?.takeIf { it.isNotBlank() } ?: clientName?.takeIf { it.isNotBlank() } ?: return
+        val failureKeys = buildSet {
+            profileId?.takeIf { it.isNotBlank() }?.let(::add)
+            if (responseCode == 403 || isEmpty()) {
+                clientName?.takeIf { it.isNotBlank() }?.let(::add)
+            }
+        }
+        if (failureKeys.isEmpty()) return
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val expiresAt = nowMs + FAILED_PROFILE_TTL_MS
         val failures = failedProfilesByVideo.getOrPut(videoId) { mutableMapOf() }
-        failures[failureKey] = expiresAt
+        failureKeys.forEach { failures[it] = expiresAt }
         YtLogger.w(
             TAG,
-            "profile failure recorded videoId=$videoId client=$clientName profile=$failureKey http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
+            "playback failure recorded videoId=$videoId client=$clientName excluded=${failureKeys.joinToString()} http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
         )
     }
 

@@ -32,18 +32,17 @@ import timber.log.Timber
 
 @UnstableApi
 class PlaybackViewModel(
-    context: Context,
+    private val context: Context,
     private val imageLoader: ImageLoader,
+    val playerConnection: PlayerConnection,
 ) : ViewModel() {
     companion object {
         private const val TAG = "PlaybackViewModel"
     }
 
     private val initStartTime: Long = SystemClock.elapsedRealtime()
-    val playerConnection = PlayerConnection(context, viewModelScope)
-
     init {
-        Timber.tag(TAG).d("PlayerConnection created elapsed=%dms", SystemClock.elapsedRealtime() - initStartTime)
+        Timber.tag(TAG).d("PlayerConnection ready elapsed=%dms", SystemClock.elapsedRealtime() - initStartTime)
     }
 
     val isPlaying: StateFlow<Boolean> = playerConnection.isPlaying
@@ -137,8 +136,4 @@ class PlaybackViewModel(
         setRepeatMode(nextMode)
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        playerConnection.release()
-    }
 }

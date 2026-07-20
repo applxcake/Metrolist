@@ -11,6 +11,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
+import com.metrolist.android.R
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -41,7 +42,10 @@ object MusicRecognitionService {
 
     @SuppressLint("MissingPermission")
     suspend fun recognize(context: Context): RecognitionStatus = withContext(Dispatchers.IO) {
-        if (!hasRecordPermission(context)) return@withContext RecognitionStatus.Error("Microphone permission not granted").also { _status.value = it }
+        if (!hasRecordPermission(context)) {
+            return@withContext RecognitionStatus.Error(context.getString(R.string.recognition_microphone_permission_not_granted))
+                .also { _status.value = it }
+        }
         _status.value = RecognitionStatus.Listening
         try {
             val audio = recordAudio()
@@ -49,15 +53,14 @@ object MusicRecognitionService {
             val resampled = resample16BitMono(audio, INPUT_SAMPLE_RATE, FINGERPRINT_SAMPLE_RATE)
             val signature = ShazamSignatureGenerator.fromI16(resampled)
             val sampleDurationMs = (resampled.size / 2) * 1000L / FINGERPRINT_SAMPLE_RATE
-            val result = ShazamRecognitionClient.recognize(signature, sampleDurationMs).getOrThrow()
+            val result = ShazamRecognitionClient.recognize(context, signature, sampleDurationMs).getOrThrow()
             val playable = result.youtubeVideoId ?: resolveYoutubeVideoId(result)
             RecognitionStatus.Success(result.copy(youtubeVideoId = playable)).also { _status.value = it }
         } catch (e: Exception) {
-            val message = e.message.orEmpty()
-            if (message.contains("No match", ignoreCase = true)) {
-                RecognitionStatus.NoMatch("No match found. Try a louder or clearer section.")
+            if (e is NoRecognitionMatchException) {
+                RecognitionStatus.NoMatch(context.getString(R.string.recognition_no_match_try_clearer_section))
             } else {
-                RecognitionStatus.Error(message.ifBlank { "Recognition failed" })
+                RecognitionStatus.Error(e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.recognition_notification_failed))
             }.also { _status.value = it }
         }
     }

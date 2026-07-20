@@ -1,0 +1,27 @@
+package com.metrolist.android.playback
+
+import android.content.Context
+import com.metrolist.android.R
+
+internal const val QUEUE_SOURCE_ADDED_MANUALLY = "metrolist:queue-source:added-manually"
+internal const val QUEUE_SOURCE_RECOMMENDED = "metrolist:queue-source:recommended"
+private const val QUEUE_SOURCE_STARTED_FROM_PREFIX = "metrolist:queue-source:started-from:"
+
+internal fun queueSourceStartedFrom(title: String): String = QUEUE_SOURCE_STARTED_FROM_PREFIX + title
+
+internal fun String.localizedQueueSourceTitle(context: Context): String =
+    when {
+        this == QUEUE_SOURCE_ADDED_MANUALLY || this == "Added manually" ->
+            context.getString(R.string.queue_source_added_manually)
+
+        this == QUEUE_SOURCE_RECOMMENDED || this == "Recommended" ->
+            context.getString(R.string.queue_source_recommended)
+
+        startsWith(QUEUE_SOURCE_STARTED_FROM_PREFIX) ->
+            context.getString(R.string.queue_source_started_from, removePrefix(QUEUE_SOURCE_STARTED_FROM_PREFIX))
+
+        startsWith("Started from ") ->
+            context.getString(R.string.queue_source_started_from, removePrefix("Started from "))
+
+        else -> this
+    }

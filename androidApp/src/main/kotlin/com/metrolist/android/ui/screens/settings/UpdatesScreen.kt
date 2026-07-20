@@ -45,6 +45,7 @@ import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.update.UpdateFailure
+import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.settings.Settings as AppSettings
 import java.text.DateFormat
 import java.util.Date
@@ -278,7 +279,7 @@ private fun UpdateDetails(
             primary = stringResource(R.string.updates_version),
             value = release.version,
             secondary = stringResource(R.string.updates_size),
-            secondaryValue = asset?.size?.let(::formatBytes).orEmpty(),
+            secondaryValue = asset?.size?.let(::formatFileSize).orEmpty(),
             tertiary = stringResource(R.string.updates_date),
             tertiaryValue = release.publishedAt?.substringBefore('T').orEmpty(),
         )
@@ -338,5 +339,3 @@ private fun ReleaseRow(release: GitHubRelease, onClick: () -> Unit) {
         }
     }
 }
-
-private fun formatBytes(bytes: Long): String = "%.1f MB".format(bytes / 1_048_576.0)

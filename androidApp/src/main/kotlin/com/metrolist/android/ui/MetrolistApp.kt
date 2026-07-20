@@ -8,8 +8,6 @@ import android.os.Build
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
@@ -40,7 +38,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
@@ -71,12 +68,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -98,6 +95,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.ui.TokenLoginScreen
+import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.android.constants.MiniPlayerBottomSpacing
@@ -498,6 +496,7 @@ fun MetrolistApp(
                 var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                 var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                 val miniPlayerFocusRequester = remember { FocusRequester() }
+                val youtubeMusicLabel = stringResource(R.string.youtube_music)
 
                 LaunchedEffect(Unit) {
                     playerBottomSheetState.snapTo(0.dp)
@@ -558,7 +557,7 @@ fun MetrolistApp(
                                 id = destination.videoId,
                                 title = info?.title ?: destination.videoId,
                                 thumbnail = info?.thumbnail,
-                                artists = listOf(ArtistTiny(id = null, name = info?.artist ?: "YouTube Music")),
+                                artists = listOf(ArtistTiny(id = null, name = info?.artist ?: youtubeMusicLabel)),
                                 album = null,
                                 duration = info?.durationSeconds,
                             )
@@ -632,9 +631,9 @@ fun MetrolistApp(
                                         Column {
                                             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                                             val greetingText = when (hour) {
-                                                in 5..11 -> "Good morning"
-                                                in 12..17 -> "Good afternoon"
-                                                else -> "Good evening"
+                                                in 5..11 -> stringResource(R.string.good_morning)
+                                                in 12..17 -> stringResource(R.string.good_afternoon)
+                                                else -> stringResource(R.string.good_evening)
                                             }
                                             AppTitleWithUpdateWarning(
                                                 title = greetingText,
@@ -651,8 +650,8 @@ fun MetrolistApp(
                                     } else {
                                         AppTitleWithUpdateWarning(
                                             title = when (navigationState.topLevelRoute) {
-                                                Screen.Home -> "Home"
-                                                Screen.Library -> "Library"
+                                                Screen.Home -> stringResource(R.string.home)
+                                                Screen.Library -> stringResource(R.string.filter_library)
                                                 else -> ""
                                             },
                                             showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
@@ -663,21 +662,21 @@ fun MetrolistApp(
                                     IconButton(onClick = { navigator.navigate(Screen.History) }) {
                                         Icon(
                                             MetrolistIcons.Filled.History,
-                                            contentDescription = "History",
+                                            contentDescription = stringResource(R.string.history),
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
                                     IconButton(onClick = { navigator.navigate(Screen.Statistics) }) {
                                         Icon(
                                             MetrolistIcons.Filled.Whatshot,
-                                            contentDescription = "Statistics",
+                                            contentDescription = stringResource(R.string.statistics),
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
                                     IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
                                         Icon(
                                             MetrolistIcons.Outlined.Group,
-                                            contentDescription = "Listen Together",
+                                            contentDescription = stringResource(R.string.listen_together),
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -991,7 +990,8 @@ fun MetrolistApp(
                 ) {
                     CompositionLocalProvider(LocalSideMenuVisibilityScope provides this@AnimatedVisibility) {
                         SideMenu(
-                            visible = sideMenuOpen,
+                            progress = sideMenuProgress,
+                            isOpen = sideMenuOpen,
                             onClose = { sideMenuOpen = false },
                             onNavigateToLogin = { navigator.navigate(Screen.Login) },
                             onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
@@ -1094,10 +1094,10 @@ private fun TopBarProfileAvatar(
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(
-                        if (accountName.isNotEmpty()) {
-                            MaterialTheme.colorScheme.primaryContainer
+                        if (Settings.shared.pureBlack) {
+                            Color.Black
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                            MaterialTheme.colorScheme.surfaceContainer
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -1105,13 +1105,13 @@ private fun TopBarProfileAvatar(
                 if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
                     AsyncImage(
                         url = accountThumbnail,
-                        contentDescription = "Profile",
+                        contentDescription = stringResource(R.string.profile),
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     Icon(
                         MetrolistIcons.Outlined.AccountCircle,
-                        contentDescription = "Profile",
+                        contentDescription = stringResource(R.string.profile),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
                     )
@@ -1432,7 +1432,28 @@ fun getEntryProvider(
         }
 
         entry<Screen.TokenLogin>(metadata = navTabMetadata) {
-            TokenLoginScreen(onNavigateBack = { navigator.goBack() })
+            val resources = LocalResources.current
+            TokenLoginScreen(
+                text =
+                    TokenLoginText(
+                        title = stringResource(R.string.token_login_title),
+                        back = stringResource(R.string.back),
+                        parsedCookieMissingAuthError = stringResource(R.string.token_login_error_parsed_missing_auth),
+                        emptyCookieError = stringResource(R.string.token_login_error_empty_cookie),
+                        missingAuthCookieError = stringResource(R.string.token_login_error_missing_auth_cookie),
+                        loginFailed = { reason -> resources.getString(R.string.token_login_error_failed, reason) },
+                        sensitiveWarningTitle = stringResource(R.string.token_login_sensitive_warning_title),
+                        sensitiveWarning = stringResource(R.string.token_login_sensitive_warning),
+                        dismiss = stringResource(R.string.dismiss),
+                        description = stringResource(R.string.token_adv_login_description),
+                        doNotShare = stringResource(R.string.token_login_do_not_share),
+                        showToken = stringResource(R.string.token_login_show_token),
+                        tokenLabel = stringResource(R.string.token_login_token_label),
+                        tokenPlaceholder = stringResource(R.string.token_login_token_placeholder),
+                        saveChanges = stringResource(R.string.save_changes),
+                    ),
+                onNavigateBack = { navigator.goBack() },
+            )
         }
 
         entry<Screen.Album>(metadata = navTabMetadata) { album ->

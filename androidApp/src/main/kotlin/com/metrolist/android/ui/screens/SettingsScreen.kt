@@ -169,12 +169,12 @@ fun SettingsScreen(
             LargeTopAppBar(
                 title = {
                     Text(
-                        text = "Settings",
+                        text = stringResource(R.string.settings_title),
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 colors =
@@ -207,14 +207,14 @@ fun SettingsScreen(
             if (searchQuery.isBlank()) {
             item {
                 Material3SettingsGroup(
-                    title = "Interface",
+                    title = stringResource(R.string.settings_interface),
                     items =
                         buildList {
                             add(
                                 Material3SettingsItem(
                                     MetrolistIcons.Outlined.Palette,
-                                    title = { Text("Appearance") },
-                                    description = { Text("Change the style of Metrolist") },
+                                    title = { Text(stringResource(R.string.settings_appearance_title)) },
+                                    description = { Text(stringResource(R.string.settings_appearance_description)) },
                                     iconContainerColor = tone("orange").second,
                                     iconTint = tone("orange").first,
                                     onClick = onNavigateToAppearance,
@@ -240,8 +240,8 @@ fun SettingsScreen(
                                                 )
                                             }
                                         },
-                                        title = { Text("Android Auto") },
-                                        description = { Text("Change the Android Auto interface") },
+                                        title = { Text(stringResource(R.string.settings_android_auto_title)) },
+                                        description = { Text(stringResource(R.string.settings_android_auto_description)) },
                                         onClick = onNavigateToAndroidAuto,
                                     ),
                                 )
@@ -252,29 +252,29 @@ fun SettingsScreen(
 
             item {
                 Material3SettingsGroup(
-                    title = "Playback",
+                    title = stringResource(R.string.settings_playback),
                     items =
                         listOf(
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.PlayArrow,
-                                title = { Text("Player and audio") },
-                                description = { Text("Audio, crossfade, queue") },
+                                title = { Text(stringResource(R.string.settings_player_audio_title)) },
+                                description = { Text(stringResource(R.string.settings_player_audio_description)) },
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
                                 onClick = onNavigateToPlayerAudio,
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Language,
-                                title = { Text("Content") },
-                                description = { Text("Language, feed, discovery") },
+                                title = { Text(stringResource(R.string.settings_content_title)) },
+                                description = { Text(stringResource(R.string.settings_content_description)) },
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
                                 onClick = onNavigateToContentFilters,
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Lyrics,
-                                title = { Text("Lyrics") },
-                                description = { Text("Lyric fetching and translation") },
+                                title = { Text(stringResource(R.string.settings_lyrics_title)) },
+                                description = { Text(stringResource(R.string.settings_lyrics_description)) },
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
                                 onClick = onNavigateToLyrics,
@@ -285,13 +285,13 @@ fun SettingsScreen(
 
             item {
                 Material3SettingsGroup(
-                    title = "Privacy & Security",
+                    title = stringResource(R.string.settings_privacy_security),
                     items =
                         listOf(
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Security,
-                                title = { Text("Privacy") },
-                                description = { Text("History, screenshot restrictions") },
+                                title = { Text(stringResource(R.string.settings_privacy_title)) },
+                                description = { Text(stringResource(R.string.settings_privacy_description)) },
                                 iconContainerColor = tone("cyan").second,
                                 iconTint = tone("cyan").first,
                                 onClick = onNavigateToPrivacy,
@@ -302,18 +302,18 @@ fun SettingsScreen(
 
             item {
                 Material3SettingsGroup(
-                    title = "Storage & Data",
+                    title = stringResource(R.string.settings_storage_data),
                     items =
                         listOf(
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Storage,
-                                title = { Text("Storage") },
+                                title = { Text(stringResource(R.string.settings_storage_title)) },
                                 description = {
                                     Text(
                                         if (isCalculatingCacheSize) {
                                             stringResource(R.string.calculating)
                                         } else {
-                                            formatFileSize(totalCacheSize) + " used"
+                                            stringResource(R.string.settings_storage_used, formatFileSize(totalCacheSize))
                                         },
                                     )
                                 },
@@ -323,8 +323,8 @@ fun SettingsScreen(
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.SettingsBackupRestore,
-                                title = { Text("Backup and restore") },
-                                description = { Text("Backup & restore, import playlists") },
+                                title = { Text(stringResource(R.string.settings_backup_restore_title)) },
+                                description = { Text(stringResource(R.string.settings_backup_restore_description)) },
                                 iconContainerColor = tone("gold").second,
                                 iconTint = tone("gold").first,
                                 onClick = onNavigateToBackupRestore,
@@ -335,20 +335,20 @@ fun SettingsScreen(
 
             item {
                 Material3SettingsGroup(
-                    title = "Application & About",
+                    title = stringResource(R.string.settings_application_about),
                     items =
                         listOf(
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.AddLink,
-                                title = { Text("Open supported links") },
-                                description = { Text("Allow the application to open supported links") },
+                                title = { Text(stringResource(R.string.settings_open_supported_links_title)) },
+                                description = { Text(stringResource(R.string.settings_open_supported_links_description)) },
                                 iconContainerColor = tone("blue").second,
                                 iconTint = tone("blue").first,
                                 onClick = ::openSupportedLinks,
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Update,
-                                title = { Text("Updates") },
+                                title = { Text(stringResource(R.string.settings_updates_title)) },
                                 description = {
                                     Text(
                                         if (
@@ -369,7 +369,7 @@ fun SettingsScreen(
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Info,
-                                title = { Text("About Metrolist") },
+                                title = { Text(stringResource(R.string.settings_about_title)) },
                                 iconContainerColor = tone("neutral").second,
                                 iconTint = tone("neutral").first,
                                 onClick = onNavigateToAbout,
