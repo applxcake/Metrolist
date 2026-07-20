@@ -42,7 +42,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.logo
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -167,7 +169,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
                     .padding(24.dp)
             ) {
                 Image(
-                    painter = painterResource("logo.png"),
+                    painter = painterResource(Res.drawable.logo),
                     contentDescription = "Metrolist",
                     colorFilter = ColorFilter.tint(
                         color = colorScheme.primary,
