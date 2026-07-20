@@ -950,7 +950,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             val showAllActions = isExpanded || isLargeOrExtraLarge
             val showCompactActions = isMedium
             val showVeryCompactActions = isCompact
-            val showLikeShare = !isCompact
+            val showLikeShare = width >= 840.dp
             val showTimeLabels = isExpanded || isLargeOrExtraLarge
             val controlsButtonHeight = if (isCompact) 40.dp else 52.dp
 
