@@ -658,32 +658,18 @@ fun LyricsView(
                 }
                 else -> if (!isLrcSynced) {
                     val plainScrollState = rememberScrollState()
-                    val lineStyle = TextStyle(
-                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                        fontWeight = FontWeight.Normal,
-                        fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.Both,
-                        ),
-                    )
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(plainScrollState)
                             .padding(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
-                        verticalArrangement = Arrangement.spacedBy(LYRICS_ITEM_GAP_DP),
                     ) {
-                        lyrics.forEachIndexed { idx, entry ->
-                            val alignment = lineAlignments.getOrNull(idx) ?: providerTextAlign
-                            Text(
-                                text = entry.text,
-                                modifier = Modifier.fillMaxWidth(),
-                                style = lineStyle.copy(textAlign = alignment),
-                                color = textColor,
-                            )
-                        }
-
+                        Text(
+                            text = lyrics.joinToString("\n") { it.text },
+                            color = textColor,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = providerTextAlign,
+                        )
                         if (!provider.isNullOrEmpty()) {
                             Text(
                                 text = lyricsProvidedBy(provider),
@@ -691,7 +677,7 @@ fun LyricsView(
                                 color = colorScheme.onSurface.copy(alpha = 0.4f),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 8.dp),
+                                    .padding(top = 16.dp),
                                 textAlign = providerTextAlign,
                             )
                         }
