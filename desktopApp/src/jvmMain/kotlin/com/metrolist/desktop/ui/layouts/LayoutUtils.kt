@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -222,6 +223,8 @@ fun SidebarDragHandle(
     modifier: Modifier = Modifier,
 ) {
     var isHovering by remember { mutableStateOf(false) }
+    val currentSidebarWidth by rememberUpdatedState(sidebarWidth)
+    val currentOnWidthChange by rememberUpdatedState(onWidthChange)
     var dragStartWidth by remember { mutableFloatStateOf(sidebarWidth) }
 
     Box(
@@ -261,11 +264,11 @@ fun SidebarDragHandle(
                 }.pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = {
-                            dragStartWidth = sidebarWidth
+                            dragStartWidth = currentSidebarWidth
                         },
                         onDrag = { _, dragAmount ->
                             dragStartWidth += dragAmount.x
-                            onWidthChange(
+                            currentOnWidthChange(
                                 dragStartWidth.coerceIn(
                                     SideRailCollapsedWidth.value,
                                     SideRailWidth.value,
@@ -274,7 +277,7 @@ fun SidebarDragHandle(
                         },
                         onDragEnd = {
                             val snapThreshold = 15.dp.value
-                            onWidthChange(
+                            currentOnWidthChange(
                                 when {
                                     abs(dragStartWidth - SideRailCollapsedWidth.value) <= snapThreshold -> {
                                         SideRailCollapsedWidth.value
