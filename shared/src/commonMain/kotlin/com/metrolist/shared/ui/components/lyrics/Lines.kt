@@ -1401,14 +1401,18 @@ internal fun WordLevelLyricsImpl(
                         val localStart = if (isRtlLine) lr - (vc.x + vc.width) else vc.x - ll
                         val localEnd = localStart + vc.width
 
+                        val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
+                        val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
+
                         val rawLocalX = curGX - lgs
-                        val brushShift = if (vc.lineIdx == activeLineIdx && isActiveSylLastOfLine) {
+                        val brushShift = if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
                             activeSylProgress * halfGradientWidth
                         } else {
                             0f
                         }
 
                         val localX = when {
+                            isPartOfActiveSyl -> rawLocalX + brushShift
                             vc.lineIdx < activeLineIdx -> lw + gradientWidth * 2f
                             vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
                             else -> rawLocalX + brushShift
