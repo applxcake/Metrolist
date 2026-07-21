@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -90,93 +93,85 @@ private fun MacOSWindowControls(
         modifier = modifier
             .height(48.dp)
             .padding(start = 12.dp),
-        horizontalArrangement = Arrangement.Start,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Close button (red) - left
         var closeHovered by remember { mutableStateOf(false) }
-        Surface(
+        Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(16.dp)
                 .semantics { contentDescription = "Close window" }
+                .clip(CircleShape)
+                .background(Color(0xFFfc615d), CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClose,
+                )
                 .onPointerEvent(PointerEventType.Enter) { closeHovered = true }
                 .onPointerEvent(PointerEventType.Exit) { closeHovered = false },
-            color = Color.Transparent,
-            shape = CircleShape,
-            onClick = onClose,
+            contentAlignment = Alignment.Center,
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier.size(16.dp).background(Color(0xFFfc615d), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (closeHovered) {
-                        Icon(
-                            MetrolistIcons.Default.Close,
-                            null,
-                            modifier = Modifier.size(10.dp),
-                            tint = Color(0xFFA20008),
-                        )
-                    }
-                }
+            if (closeHovered) {
+                Icon(
+                    MetrolistIcons.Default.Close,
+                    null,
+                    modifier = Modifier.size(10.dp),
+                    tint = Color(0xFFA20008),
+                )
             }
         }
         // Minimize button (yellow) - middle
-        Spacer(modifier = Modifier.width(0.dp))
         var minimizeHovered by remember { mutableStateOf(false) }
-        Surface(
+        Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(16.dp)
                 .semantics { contentDescription = "Minimize window" }
+                .clip(CircleShape)
+                .background(Color(0xFFfdbc40), CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onMinimize,
+                )
                 .onPointerEvent(PointerEventType.Enter) { minimizeHovered = true }
                 .onPointerEvent(PointerEventType.Exit) { minimizeHovered = false },
-            color = Color.Transparent,
-            shape = CircleShape,
-            onClick = onMinimize,
+            contentAlignment = Alignment.Center,
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier.size(16.dp).background(Color(0xFFfdbc40), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (minimizeHovered) {
-                        Icon(
-                            MetrolistIcons.Default.HorizontalRule,
-                            null,
-                            modifier = Modifier.size(10.dp),
-                            tint = Color(0xFFB3711A),
-                        )
-                    }
-                }
+            if (minimizeHovered) {
+                Icon(
+                    MetrolistIcons.Default.HorizontalRule,
+                    null,
+                    modifier = Modifier.size(10.dp),
+                    tint = Color(0xFFB3711A),
+                )
             }
         }
         // Maximize button (green) - right
-        Spacer(modifier = Modifier.width(0.dp))
         var maximizeHovered by remember { mutableStateOf(false) }
-        Surface(
+        Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(16.dp)
                 .semantics { contentDescription = "Maximize window" }
+                .clip(CircleShape)
+                .background(Color(0xFF34c749), CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onMaximize,
+                )
                 .onPointerEvent(PointerEventType.Enter) { maximizeHovered = true }
                 .onPointerEvent(PointerEventType.Exit) { maximizeHovered = false },
-            color = Color.Transparent,
-            shape = CircleShape,
-            onClick = onMaximize,
+            contentAlignment = Alignment.Center,
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier.size(16.dp).background(Color(0xFF34c749), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (maximizeHovered) {
-                        Icon(
-                            MetrolistIcons.Default.CropSquare,
-                            null,
-                            modifier = Modifier.size(10.dp),
-                            tint = Color(0xFF026A15),
-                        )
-                    }
-                }
+            if (maximizeHovered) {
+                Icon(
+                    MetrolistIcons.Default.CropSquare,
+                    null,
+                    modifier = Modifier.size(10.dp),
+                    tint = Color(0xFF026A15),
+                )
             }
         }
     }

@@ -138,7 +138,14 @@ fun WindowScope.App(
             }
         }
         LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
-        val windowCornerRadius = if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) 0.dp else 12.dp
+        val windowCornerRadius =
+            if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) {
+                0.dp
+            } else if (OsUtil.isMac) {
+                16.dp
+            } else {
+                12.dp
+            }
         val outlineColor =
             if (!UiState.isMaximized) {
                 if (isLinux) {
@@ -235,6 +242,7 @@ fun WindowScope.App(
                 modifier =
                     Modifier
                         .fillMaxSize(),
+                shape = RoundedCornerShape(windowCornerRadius),
                 color = colorScheme.background,
             ) {
                 DesktopShortcutLayer(
@@ -484,12 +492,13 @@ fun main() {
 
     AuthState.loadSession()
 
-    // Enable system window frame by default on Wayland (only first launch)
-    if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
+    if (OsUtil.isMac) {
+        Settings.shared.enableSystemWindowFrame = false
+    } else if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true
     }
-    val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
+    val useSystemWindowFrame = if (OsUtil.isMac) false else Settings.shared.enableSystemWindowFrame
 
     // Initialize system theme detection for auto dark/light mode
     @Suppress("UNUSED_EXPRESSION")
@@ -562,6 +571,7 @@ fun main() {
                     },
                 )
             }
+        val preMaximizeBounds = remember { mutableStateOf<java.awt.Rectangle?>(null) }
 
         val windowState =
             rememberWindowState(
@@ -621,12 +631,26 @@ fun main() {
             title = "Metrolist",
             state = windowState,
             undecorated = !useSystemWindowFrame,
+            transparent = !useSystemWindowFrame,
             icon = dynamicIcon,
         ) {
             LaunchedEffect(Unit) {
                 try {
                     window.minimumSize = java.awt.Dimension(640, 480)
                 } catch (_: Exception) {
+                }
+            }
+
+            val placementBeforeMinimize = remember { mutableStateOf<WindowPlacement?>(null) }
+
+            LaunchedEffect(windowState.isMinimized) {
+                if (windowState.isMinimized) {
+                    placementBeforeMinimize.value = windowState.placement
+                } else {
+                    placementBeforeMinimize.value?.let { saved ->
+                        windowState.placement = saved
+                        placementBeforeMinimize.value = null
+                    }
                 }
             }
 
@@ -647,12 +671,14 @@ fun main() {
             }
 
             LaunchedEffect(windowState.placement) {
-                if (windowState.placement != WindowPlacement.Fullscreen && PlayerState.isExpanded) {
+                if (windowState.placement != WindowPlacement.Fullscreen && windowState.placement != WindowPlacement.Maximized && PlayerState.isExpanded) {
                     PlayerState.isExpanded = false
                 }
             }
 
             DisposableEffect(window) {
+                var preMinimizePlacement: WindowPlacement? = null
+
                 val listener =
                     object : WindowAdapter() {
                         override fun windowActivated(e: WindowEvent?) {
@@ -662,9 +688,41 @@ fun main() {
                         override fun windowDeactivated(e: WindowEvent?) {
                             UiState.isWindowFocused = false
                         }
+
+                        override fun windowIconified(e: WindowEvent?) {
+                            preMinimizePlacement = windowState.placement
+                        }
+
+                        override fun windowDeiconified(e: WindowEvent?) {
+                            preMinimizePlacement?.let { targetPlacement ->
+                                javax.swing.SwingUtilities.invokeLater {
+                                    windowState.placement = targetPlacement
+                                }
+                            }
+                        }
                     }
                 window.addWindowListener(listener)
-                onDispose { window.removeWindowListener(listener) }
+
+                val componentListener = object : java.awt.event.ComponentAdapter() {
+                    override fun componentMoved(e: java.awt.event.ComponentEvent?) {
+                        if (OsUtil.isMac && windowState.placement == WindowPlacement.Floating) {
+                            try {
+                                val config = window.graphicsConfiguration ?: return
+                                val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                                val minTopY = insets.top
+                                if (window.y < minTopY) {
+                                    window.setLocation(window.x, minTopY)
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    }
+                }
+                window.addComponentListener(componentListener)
+
+                onDispose {
+                    window.removeWindowListener(listener)
+                    window.removeComponentListener(componentListener)
+                }
             }
 
             LaunchedEffect(window) {
@@ -684,6 +742,7 @@ fun main() {
 
             // Apply native window shape clipping for rounded corners on Windows/Mac
             if (!isLinux && !useSystemWindowFrame) {
+                val arcSize = if (OsUtil.isMac) 32.0 else 24.0
                 LaunchedEffect(UiState.isMaximized, window) {
                     try {
                         if (!window.isUndecorated) return@LaunchedEffect
@@ -696,8 +755,8 @@ fun main() {
                                     0.0,
                                     window.width.toDouble(),
                                     window.height.toDouble(),
-                                    24.0,
-                                    24.0,
+                                    arcSize,
+                                    arcSize,
                                 )
                             }
                     } catch (_: Exception) {
@@ -717,8 +776,8 @@ fun main() {
                                         0.0,
                                         window.width.toDouble(),
                                         window.height.toDouble(),
-                                        24.0,
-                                        24.0,
+                                        arcSize,
+                                        arcSize,
                                     )
                                 }
                         } catch (_: Exception) {
@@ -792,7 +851,7 @@ fun main() {
                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
                 // On Windows with undecorated windows, set maximizedBounds so the
                 // window doesn't cover the taskbar when maximized.
-                if (windowState.placement == WindowPlacement.Maximized && window.isUndecorated) {
+                if (windowState.placement == WindowPlacement.Maximized && window.isUndecorated && !OsUtil.isMac) {
                     try {
                         val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
                         val config = ge.defaultScreenDevice.defaultConfiguration
@@ -821,15 +880,48 @@ fun main() {
                     AppLogger.info("Main", "Application shutting down")
                     shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
                 },
-                onMinimize = { windowState.isMinimized = true },
+                onMinimize = {
+                    windowState.isMinimized = true
+                },
                 onMaximize = {
-                    windowState.placement =
-                        if (windowState.placement == WindowPlacement.Maximized) {
-                            WindowPlacement.Floating
-                        } else {
-                            WindowPlacement.Maximized
+                    if (OsUtil.isMac && !useSystemWindowFrame) {
+                        try {
+                            val config = window.graphicsConfiguration ?: return@App
+                            val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                            val bounds = config.bounds
+                            val targetX = bounds.x + insets.left
+                            val targetY = bounds.y + insets.top
+                            val targetW = bounds.width - insets.left - insets.right
+                            val targetH = bounds.height - insets.top - insets.bottom
+
+                            if (!UiState.isMaximized) {
+                                preMaximizeBounds.value = java.awt.Rectangle(window.x, window.y, window.width, window.height)
+                                windowState.placement = WindowPlacement.Floating
+                                window.setBounds(targetX, targetY, targetW, targetH)
+                                UiState.isMaximized = true
+                            } else {
+                                UiState.isMaximized = false
+                                windowState.placement = WindowPlacement.Floating
+                                preMaximizeBounds.value?.let { prev ->
+                                    window.setBounds(prev.x, prev.y, prev.width, prev.height)
+                                } ?: run {
+                                    window.setSize(1280, 800)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            windowState.placement =
+                                if (windowState.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+                            UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
                         }
-                    UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+                    } else {
+                        windowState.placement =
+                            if (windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen) {
+                                WindowPlacement.Floating
+                            } else {
+                                WindowPlacement.Maximized
+                            }
+                        UiState.isMaximized = windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
+                    }
                 },
                 isLinux = isLinux,
             )

@@ -185,9 +185,10 @@ fun WindowScope.CustomTitleBar(
                 .height(48.dp)
                 .background(colorScheme.surfaceContainer)
                 .let { mod ->
-                    if (!useWaylandDrag) mod.then(
-                        WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize)
-                    ) else mod
+                    if (!useWaylandDrag) mod
+                        .then(WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize))
+                        .then(WindowRestore.doubleClickModifier(onMaximize))
+                    else mod
                 }
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

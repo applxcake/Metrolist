@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,9 +58,19 @@ object WindowRestore {
                     }
 
                     window.setLocation(mouseLocation.x - dragStartX, mouseLocation.y - dragStartY)
-                },
+        },
             )
         }
+    }
+
+    fun doubleClickModifier(
+        onMaximize: () -> Unit,
+    ): Modifier = Modifier.pointerInput(Unit) {
+        detectTapGestures(
+            onDoubleTap = {
+                onMaximize()
+            },
+        )
     }
 
     @Composable
