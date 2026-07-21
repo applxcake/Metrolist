@@ -1275,8 +1275,11 @@ internal fun WordLevelLyricsImpl(
                     compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                 }
         ) {
-            val pastColor = if (curColorState <= 0f) expressiveAccent else lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.6f), curColorState)
-            val unlitColor = expressiveAccent.copy(alpha = 0.6f)
+            val litAlpha = 1f
+            val unlitAlpha = focusedAlpha
+            val litColor = expressiveAccent.copy(alpha = litAlpha)
+            val unlitColor = expressiveAccent.copy(alpha = unlitAlpha)
+            val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
             val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 
             val n = clusters.size
@@ -1439,13 +1442,13 @@ internal fun WordLevelLyricsImpl(
 
                             val brush = if (isRtlLine) {
                                 Brush.linearGradient(
-                                    0.0f to expressiveAccent, 0.1f to expressiveAccent,
+                                    0.0f to litColor, 0.1f to litColor,
                                     0.9f to unlitColor, 1.0f to unlitColor,
                                     start = Offset(bandEnd - cdDrawX, 0f), end = Offset(bandStart - cdDrawX, 0f)
                                 )
                             } else {
                                 Brush.linearGradient(
-                                    0.0f to expressiveAccent, 0.1f to expressiveAccent,
+                                    0.0f to litColor, 0.1f to litColor,
                                     0.9f to unlitColor, 1.0f to unlitColor,
                                     start = Offset(bandStart - cdDrawX, 0f), end = Offset(bandEnd - cdDrawX, 0f)
                                 )
