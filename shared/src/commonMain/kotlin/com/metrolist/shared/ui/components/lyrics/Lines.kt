@@ -108,15 +108,15 @@ internal fun InlineLyricsLine(
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
     val activeAlpha  = 1f
-    val focusedAlpha = 0.72f
+    val focusedAlpha = 0.15f
     val targetAlpha = if (isActive || isSelectionMode) {
         activeAlpha
     } else if (isAutoScrollEnabled) {
         when (distance) {
             0    -> focusedAlpha
-            1, 2 -> 0.68f
-            3    -> 0.64f
-            else -> 0.6f
+            1, 2 -> 0.12f
+            3    -> 0.09f
+            else -> 0.06f
         }
     } else {
         0.6f
@@ -296,7 +296,7 @@ internal fun InlineLyricsLine(
                                     lineColor       = textColor,
                                     expressiveAccent = textColor,
                                     isBackground    = true,
-                                    focusedAlpha    = 1.0f,
+                                    focusedAlpha    = focusedAlpha,
                                     alignment       = alignment,
                                     textMeasurer    = textMeasurer,
                                 )
