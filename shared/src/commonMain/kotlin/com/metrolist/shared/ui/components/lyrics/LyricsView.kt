@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +90,7 @@ private const val LYRICS_ANCHOR_RATIO = 0.5f
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
-private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 300.dp // flat for all lyrics, synced or syllable-timed
+private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 300.dp
 
 private const val RETIMING_OVERLAP_THRESHOLD_MS = 5L
 private const val RETIMING_GAP_THRESHOLD_MS = 1L
@@ -556,13 +555,12 @@ fun LyricsView(
     val lazyListState = rememberLazyListState()
 
     val scrollInCode = remember { mutableStateOf(false) }
-    val isHardJump = remember { mutableStateOf(false) }
-    val hardJumpGeneration = remember { mutableIntStateOf(0) }
     val isManualScrolling by remember {
-        derivedStateOf { (lazyListState.isScrollInProgress && !scrollInCode.value) || isHardJump.value }
+        derivedStateOf { lazyListState.isScrollInProgress && !scrollInCode.value }
     }
+
     LaunchedEffect(isManualScrolling) {
-        if (lazyListState.isScrollInProgress && !scrollInCode.value) isAutoScrollEnabled = false
+        if (isManualScrolling) isAutoScrollEnabled = false
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -577,31 +575,20 @@ fun LyricsView(
         val bottomPaddingDp = with(density) { (viewportHeightPx - anchorY).toDp() } + keepAliveZoneDp
         val anchorPx = anchorY.toInt()
 
-        val latestPlaybackListIndex = rememberUpdatedState(playbackListIndex)
-        val latestIsAutoScrollEnabled = rememberUpdatedState(isAutoScrollEnabled)
-        val latestActiveLineIndices = rememberUpdatedState(activeLineIndices)
-
-        LaunchedEffect(lyricsItemIndex, anchorPx, keepAliveZonePx) {
-            snapshotFlow {
-                Triple(
-                    latestPlaybackListIndex.value,
-                    latestIsAutoScrollEnabled.value,
-                    latestActiveLineIndices.value,
-                )
-            }.collect { (targetIndex, autoScrollEnabled, activeIndices) ->
-                if (!autoScrollEnabled || targetIndex < 0) return@collect
-                if (scrollInCode.value) return@collect
+        LaunchedEffect(playbackListIndex, anchorPx, keepAliveZonePx, isAutoScrollEnabled, activeLineIndices) {
+            if (!isAutoScrollEnabled || playbackListIndex < 0) return@LaunchedEffect
+            if (!scrollInCode.value) {
                 val items = lazyListState.layoutInfo.visibleItemsInfo
-                val blockListIndices = activeIndices
+                val blockListIndices = activeLineIndices
                     .mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it)?.takeIf { li -> li >= 0 } }
-                    .ifEmpty { listOf(targetIndex) }
+                    .ifEmpty { listOf(playbackListIndex) }
                 val blockItems = items.filter { it.index in blockListIndices }
                 val targetCenter = if (blockItems.isNotEmpty()) {
                     val top = blockItems.minOf { it.offset }
                     val bottom = blockItems.maxOf { it.offset + it.size }
                     (top + bottom) / 2
                 } else null
-                val targetItem = items.firstOrNull { it.index == targetIndex }
+                val targetItem = items.firstOrNull { it.index == playbackListIndex }
                 val scrollOffset = (targetCenter ?: targetItem?.let { it.offset + it.size / 2 })?.minus(
                     lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx
                 )
@@ -610,29 +597,11 @@ fun LyricsView(
                     if (scrollOffset != null) {
                         lazyListState.scrollBy(scrollOffset.toFloat())
                     } else {
-                        isHardJump.value = true
-                        hardJumpGeneration.intValue++
-                        lazyListState.scrollToItem(targetIndex, -anchorPx - keepAliveZonePx)
-                        val landed = lazyListState.layoutInfo.visibleItemsInfo
-                        val landedBlock = landed.filter { it.index in blockListIndices }
-                        val landedCenter = if (landedBlock.isNotEmpty()) {
-                            val top = landedBlock.minOf { it.offset }
-                            val bottom = landedBlock.maxOf { it.offset + it.size }
-                            (top + bottom) / 2
-                        } else {
-                            landed.firstOrNull { it.index == targetIndex }?.let { it.offset + it.size / 2 }
-                        }
-                        if (landedCenter != null) {
-                            val correction = landedCenter - (lazyListState.layoutInfo.viewportStartOffset + anchorPx + keepAliveZonePx)
-                            lazyListState.scrollBy(correction.toFloat())
-                        }
-                        withFrameMillis {}
-                        withFrameMillis {}
+                        lazyListState.animateScrollToItem(playbackListIndex, 0)
                     }
                 } catch (_: Exception) {
                 } finally {
                     scrollInCode.value = false
-                    isHardJump.value = false
                 }
             }
         }
@@ -731,13 +700,6 @@ fun LyricsView(
                             val itemAlpha = remember(itemKey) { Animatable(if (isManualScrolling) 1f else 0f) }
                             LaunchedEffect(itemKey) {
                                 if (itemAlpha.value < 1f) {
-                                    delay(100L)
-                                    itemAlpha.animateTo(1f, tween(200))
-                                }
-                            }
-                            LaunchedEffect(hardJumpGeneration.intValue) {
-                                if (hardJumpGeneration.intValue > 0) {
-                                    itemAlpha.snapTo(0f)
                                     delay(100L)
                                     itemAlpha.animateTo(1f, tween(200))
                                 }
