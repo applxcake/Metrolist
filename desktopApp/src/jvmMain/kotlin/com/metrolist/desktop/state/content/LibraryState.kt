@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.LibrarySortMode
 import com.metrolist.shared.settings.NavItem
-import com.metrolist.shared.settings.PinnedLibraryPlaylists
+
 import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
@@ -84,18 +84,6 @@ object LibraryState {
     var hiddenLibraryItemKeys by mutableStateOf(HiddenLibraryItems.keys())
         private set
 
-    var pinnedPlaylistIds by mutableStateOf(PinnedLibraryPlaylists.all())
-        private set
-
-    fun toggleSidebarPin(id: String) {
-        pinnedPlaylistIds = if (id in pinnedPlaylistIds) {
-            PinnedLibraryPlaylists.unpin(id)
-            pinnedPlaylistIds - id
-        } else {
-            PinnedLibraryPlaylists.pin(id)
-            pinnedPlaylistIds + id
-        }
-    }
 
     fun refreshHiddenLibraryItems() {
         hiddenLibraryItemKeys = HiddenLibraryItems.keys()

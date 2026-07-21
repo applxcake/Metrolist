@@ -576,7 +576,6 @@ fun AlbumContextMenu(
                 collectionQueueActions(album, songs, onDismiss),
                 listOfNotNull(
                     speedDialAction(album, onDismiss),
-                    sidebarPinAction(pinnedId, onDismiss),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     collectionDownloadAction(album, songs, "Download album", onDismiss),
                 ),
@@ -633,7 +632,6 @@ fun ArtistContextMenu(
                             onDismiss()
                         }
                     },
-                    sidebarPinAction(pinnedId, onDismiss),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                 ),
                 additionalActions,
@@ -676,7 +674,6 @@ fun PlaylistContextMenu(
                 collectionQueueActions(playlist, songs, onDismiss),
                 listOfNotNull(
                     speedDialAction(playlist, onDismiss),
-                    sidebarPinAction(pinnedId, onDismiss),
                     onHideFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     collectionDownloadAction(playlist, songs, "Download playlist", onDismiss),
                 ),
@@ -748,7 +745,6 @@ fun PodcastContextMenu(
                             onDismiss()
                         }
                     },
-                    sidebarPinAction(pinnedId, onDismiss),
                     onRemoveFromLibrary?.let { action -> hideFromLibraryAction(action, onDismiss) },
                     collectionDownloadAction(podcast, songs, "Download episodes", onDismiss),
                 ),
@@ -884,7 +880,6 @@ fun LibraryItemContextMenu(
     CursorDropdownMenu(expanded, offset, onDismiss) {
         val actions =
             listOfNotNull(
-                sidebarPinAction(pinnedId, onDismiss),
                 onRename?.takeIf { playlist?.isEditable == true }?.let { action ->
                     PlayerMenuAction(MetrolistIcons.Outlined.Edit, "Rename") {
                         action()
@@ -938,17 +933,6 @@ private fun speedDialAction(item: YTItem, onDismiss: () -> Unit): PlayerMenuActi
     }
 }
 
-private fun sidebarPinAction(pinnedId: String?, onDismiss: () -> Unit): PlayerMenuAction? {
-    if (pinnedId == null) return null
-    val isPinned = pinnedId in LibraryState.pinnedPlaylistIds
-    return PlayerMenuAction(
-        MetrolistIcons.Filled.PushPin,
-        if (isPinned) "Unpin from sidebar" else "Pin to sidebar",
-    ) {
-        LibraryState.toggleSidebarPin(pinnedId)
-        onDismiss()
-    }
-}
 
 private fun hideFromLibraryAction(action: () -> Unit, onDismiss: () -> Unit) =
     PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, "Remove from library") {

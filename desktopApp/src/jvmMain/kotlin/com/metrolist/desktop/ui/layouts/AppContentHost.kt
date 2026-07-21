@@ -49,10 +49,17 @@ fun AppContentHost(
     onSearchChange: (String) -> Unit = {},
     showFloatingControls: Boolean = false,
     windowControls: Triple<() -> Unit, () -> Unit, () -> Unit>? = null,
+    isSidebarVisible: Boolean = false,
 ) {
     SideEffect { LayoutUtils.currentPageKey = pageKey }
+    val contentShape = RoundedCornerShape(
+        topStart = if (isSidebarVisible) 0.dp else 10.dp,
+        topEnd = 10.dp,
+        bottomEnd = 10.dp,
+        bottomStart = if (isSidebarVisible) 0.dp else 10.dp,
+    )
     Box(
-        modifier = modifier.background(colorScheme.surface, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)),
+        modifier = modifier.background(colorScheme.surface, contentShape).clip(contentShape),
     ) {
         key(LayoutUtils.contentRefreshKey) {
             com.metrolist.desktop.ui.components.PageTransition(pageKey = pageKey) { key ->

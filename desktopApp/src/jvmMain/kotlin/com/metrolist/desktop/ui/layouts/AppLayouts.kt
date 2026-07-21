@@ -314,7 +314,7 @@ private fun WindowScope.SidebarPriorityLayout(
             supportingPaneBudget(maxWidth, sidebarVisible, effectiveSidebarExpanded)
 
         Column(Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.weight(1f).fillMaxSize()) {
+            Row(modifier = Modifier.weight(1f).fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 if (sidebarVisible) {
                     Surface(
                         modifier = Modifier.fillMaxHeight().width(sidebarW),
@@ -383,6 +383,7 @@ private fun WindowScope.SidebarPriorityLayout(
                                 colorScheme = MaterialTheme.colorScheme,
                                 modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                                 showFloatingControls = true,
+                                isSidebarVisible = sidebarVisible,
                             )
                         }
                     }
@@ -493,7 +494,7 @@ private fun WindowScope.TopBarPlayerLayout(
                 )
             }
 
-            Row(modifier = Modifier.weight(1f).fillMaxSize()) {
+            Row(modifier = Modifier.weight(1f).fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 if (sidebarVisible) {
                     Surface(
                         modifier = Modifier.fillMaxHeight().width(sidebarW),
@@ -536,6 +537,7 @@ private fun WindowScope.TopBarPlayerLayout(
                             colorScheme = MaterialTheme.colorScheme,
                             modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                             showFloatingControls = true,
+                            isSidebarVisible = sidebarVisible,
                         )
                     }
                 }
@@ -733,6 +735,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
                         colorScheme = colorScheme,
                         modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                         showFloatingControls = true,
+                        isSidebarVisible = isSidebarVisible,
                     )
                 }
             }
@@ -1097,7 +1100,12 @@ private fun RowScope.StandardContentSurface(
                 start = if (!isSidebarVisible) 8.dp else 0.dp,
                 end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
             ),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+        shape = RoundedCornerShape(
+            topStart = if (isSidebarVisible) 0.dp else 16.dp,
+            topEnd = 16.dp,
+            bottomStart = 0.dp,
+            bottomEnd = 0.dp
+        ),
         color = colorScheme.surfaceContainer,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -1109,6 +1117,7 @@ private fun RowScope.StandardContentSurface(
                 colorScheme = colorScheme,
                 modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
                 showFloatingControls = true,
+                isSidebarVisible = isSidebarVisible,
             )
         }
     }

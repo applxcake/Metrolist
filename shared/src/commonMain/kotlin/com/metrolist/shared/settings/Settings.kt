@@ -322,7 +322,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey.name, "[]")
     var libraryGridView by preference(true)
     var hiddenLibraryPlaylistsJson by preference("[]")
-    var pinnedLibraryPlaylistIds by preference("")
 
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")
