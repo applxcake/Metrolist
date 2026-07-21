@@ -340,8 +340,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var windowY by preference(100)
     var savedWidth by preference(1200)
     var savedHeight by preference(800)
-    var desktopSidebarVisible by preference(true)
-    var desktopSidebarWidth by preference(240f)
+    var desktopSidebarExpanded by preference(false)
     var sidebarNavItems by preference(
         listOf(
             NavItem("home", "Home"),

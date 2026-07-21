@@ -11,11 +11,6 @@
 
 package com.metrolist.desktop.ui.layouts
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,7 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,7 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.constants.SideRailCollapsedWidth
-import com.metrolist.desktop.constants.SideRailExpandThreshold
 import com.metrolist.desktop.constants.SideRailWidth
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.HomeState
@@ -86,8 +80,6 @@ data class LayoutState(
     val showAccountPanel: Boolean,
     val onShowAccountPanel: () -> Unit,
     val onDismissAccountPanel: () -> Unit,
-    val sidebarWidth: Float,
-    val onSidebarWidthChange: (Float) -> Unit,
 )
 
 private var searchText by mutableStateOf("")
@@ -100,26 +92,12 @@ private var selectedNavId by
             .getOrNull(selectedNavIndex)
             ?.id,
     )
-private var isSidebarVisible by mutableStateOf(Settings.shared.desktopSidebarVisible)
-private var sidebarWidth by mutableFloatStateOf(
-    Settings.shared.desktopSidebarWidth.coerceIn(
-        SideRailCollapsedWidth.value,
-        SideRailWidth.value,
-    ),
-)
-private var lastExpandedSidebarWidth by mutableFloatStateOf(
-    Settings.shared.desktopSidebarWidth.coerceIn(
-        SideRailExpandThreshold.value + 1f,
-        SideRailWidth.value,
-    ),
-)
+private var isSidebarExpanded by mutableStateOf(Settings.shared.desktopSidebarExpanded)
 private var showAccountPanel by mutableStateOf(false)
 
 private val LayoutConstants.WidthClass.isCompact: Boolean
     get() = this == LayoutConstants.WidthClass.COMPACT
 
-private val LayoutConstants.WidthClass.usesCollapsedNavigation: Boolean
-    get() = this == LayoutConstants.WidthClass.COMPACT || this == LayoutConstants.WidthClass.MEDIUM
 
 @Composable
 private fun currentSelectedNavIndex(visibleItems: List<NavItem>): Int {
@@ -135,35 +113,17 @@ private fun currentSelectedNavIndex(visibleItems: List<NavItem>): Int {
 private fun supportingPaneBudget(
     windowWidth: Dp,
     sidebarVisible: Boolean,
-    sidebarWidth: Float,
-    resizeHandleWidth: Dp = 0.dp,
+    sidebarExpanded: Boolean = false,
 ): Dp =
     (
         windowWidth -
-            (if (sidebarVisible) sidebarWidth.dp + resizeHandleWidth else 0.dp) -
+            (if (sidebarVisible) sidebarWidth(sidebarExpanded) else 0.dp) -
             LayoutConstants.MinimumPrimaryPaneWidth
     ).coerceAtLeast(0.dp)
 
-private fun updateSidebarWidth(width: Float) {
-    sidebarWidth = width.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value)
-    if (LayoutUtils.isSidebarExpanded(sidebarWidth)) {
-        lastExpandedSidebarWidth = sidebarWidth
-    }
-    Settings.shared.desktopSidebarWidth = sidebarWidth
-}
-
-private fun toggleSidebarVisibility() {
-    if (!isSidebarVisible) {
-        isSidebarVisible = true
-        sidebarWidth = lastExpandedSidebarWidth
-    } else if (LayoutUtils.isSidebarExpanded(sidebarWidth)) {
-        sidebarWidth = SideRailCollapsedWidth.value
-        LibraryState.isEditingSidebar = false
-    } else {
-        sidebarWidth = lastExpandedSidebarWidth
-    }
-    Settings.shared.desktopSidebarVisible = isSidebarVisible
-    Settings.shared.desktopSidebarWidth = sidebarWidth
+private fun toggleSidebarExpanded() {
+    isSidebarExpanded = !isSidebarExpanded
+    Settings.shared.desktopSidebarExpanded = isSidebarExpanded
 }
 
 private fun refreshActionFor(pageKey: String): (() -> Unit)? =
@@ -218,12 +178,10 @@ private fun CompactBottomNavigation(
 }
 
 fun persistDesktopLayoutState() {
-    Settings.shared.desktopSidebarVisible = isSidebarVisible
-    Settings.shared.desktopSidebarWidth = sidebarWidth.coerceIn(
-        SideRailCollapsedWidth.value,
-        SideRailWidth.value,
-    )
+    Settings.shared.desktopSidebarExpanded = isSidebarExpanded
 }
+
+private fun sidebarWidth(expanded: Boolean) = if (expanded) SideRailWidth else SideRailCollapsedWidth
 
 @Composable
 fun WindowScope.ExpressLayout(
@@ -238,7 +196,6 @@ fun WindowScope.ExpressLayout(
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
-    val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
 
     val layoutState =
         LayoutState(
@@ -262,8 +219,6 @@ fun WindowScope.ExpressLayout(
             showAccountPanel = showAccountPanel,
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
-            sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     StandardLayoutWithSidebar(
@@ -274,13 +229,11 @@ fun WindowScope.ExpressLayout(
         onMaximize = onMaximize,
         pageKey = pageKey,
         currentTitle = currentTitle,
-        isSidebarVisible = isSidebarVisible,
+        isSidebarExpanded = isSidebarExpanded,
         onToggleSidebar = {
-            toggleSidebarVisibility()
-            if (!isSidebarVisible) LibraryState.isEditingSidebar = false
+            toggleSidebarExpanded()
             focusManager.clearFocus()
         },
-        expansionProgress = expansionProgress,
         hasTopBar = true,
         showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded,
     )
@@ -321,12 +274,10 @@ private fun WindowScope.SidebarPriorityLayout(
 ) {
     val focusManager = LocalFocusManager.current
 
-    // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
-    val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
     val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
@@ -351,65 +302,38 @@ private fun WindowScope.SidebarPriorityLayout(
             showAccountPanel = showAccountPanel,
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
-            sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
-        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
+        val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
+        val sidebarVisible = !isCompactBreakpoint
+        val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
-        val isNarrowWindow = widthClass.usesCollapsedNavigation
-        val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else sidebarWidth
-        val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
         val availableSupportingWidth =
-            supportingPaneBudget(maxWidth, effectiveSidebarVisible, effectiveSidebarWidth)
+            supportingPaneBudget(maxWidth, sidebarVisible, effectiveSidebarExpanded)
 
         Column(Modifier.fillMaxSize()) {
-            // Main content area with sidebar priority
             Row(modifier = Modifier.weight(1f).fillMaxSize()) {
-                // Sidebar with drag handle inside
-                AnimatedVisibility(
-                    visible = effectiveSidebarVisible,
-                    enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-                    exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
-                ) {
-                    Row {
-                        Surface(
-                            modifier = Modifier.fillMaxHeight().width(effectiveSidebarWidth.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                        ) {
-                            Row {
-                                // Sidebar content
-                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                    SidebarContent(
-                                        selectedNavIndex = layoutState.selectedNavIndex,
-                                        isSidebarExpanded = LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
-                                        expansionProgress = effectiveExpansionProgress,
-                                        colorScheme = MaterialTheme.colorScheme,
-                                        onNavSelect = layoutState.onNavSelect,
-                                        showSearchInSidebar = true,
-                                        searchText = layoutState.searchText,
-                                        onSearchChange = layoutState.onSearchChange,
-                                        onShowAccountPanel = layoutState.onShowAccountPanel,
-                                    )
-                                }
-                                // Drag handle on right edge of sidebar
-                                if (!isNarrowWindow) {
-                                    SidebarDragHandle(
-                                        sidebarWidth = sidebarWidth,
-                                        onWidthChange = ::updateSidebarWidth,
-                                        colorScheme = MaterialTheme.colorScheme,
-                                    )
-                                }
-                            }
-                        }
+                if (sidebarVisible) {
+                    Surface(
+                        modifier = Modifier.fillMaxHeight().width(sidebarW),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        SidebarContent(
+                            selectedNavIndex = layoutState.selectedNavIndex,
+                            isSidebarExpanded = effectiveSidebarExpanded,
+                            colorScheme = MaterialTheme.colorScheme,
+                            onNavSelect = layoutState.onNavSelect,
+                            showSearchInSidebar = true,
+                            searchText = layoutState.searchText,
+                            onSearchChange = layoutState.onSearchChange,
+                            onShowAccountPanel = layoutState.onShowAccountPanel,
+                        )
                     }
                 }
 
-                // Main content area with top bar
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    // Account panel overlay
                     if (layoutState.showAccountPanel) {
                         FloatingAccountPanel(
                             colorScheme = MaterialTheme.colorScheme,
@@ -417,7 +341,6 @@ private fun WindowScope.SidebarPriorityLayout(
                         )
                     }
 
-                    // Top bar (normal, with window controls on right)
                     CustomTitleBar(
                         title = currentTitle,
                         colorScheme = MaterialTheme.colorScheme,
@@ -427,10 +350,9 @@ private fun WindowScope.SidebarPriorityLayout(
                         onClose = onClose,
                         onMinimize = onMinimize,
                         onMaximize = onMaximize,
-                        isSidebarExpanded = effectiveSidebarVisible && LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
+                        isSidebarExpanded = effectiveSidebarExpanded,
                         onToggleSidebar = {
-                            toggleSidebarVisibility()
-                            if (!isSidebarVisible) LibraryState.isEditingSidebar = false
+                            toggleSidebarExpanded()
                             focusManager.clearFocus()
                         },
                         isEditingSidebar = LibraryState.isEditingSidebar,
@@ -439,16 +361,15 @@ private fun WindowScope.SidebarPriorityLayout(
                         onRefresh = refreshActionFor(pageKey),
                     )
 
-                    // Content surface - no rounded corners on left when sidebar is visible
                     Surface(
                         modifier =
                             Modifier.weight(1f).fillMaxWidth().padding(
-                                start = if (!effectiveSidebarVisible) 8.dp else 0.dp,
+                                start = if (!sidebarVisible) 8.dp else 0.dp,
                                 end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                             ),
                         shape =
                             RoundedCornerShape(
-                                topStart = if (effectiveSidebarVisible) 0.dp else 16.dp,
+                                topStart = if (sidebarVisible) 0.dp else 16.dp,
                                 topEnd = 16.dp,
                             ),
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -467,14 +388,12 @@ private fun WindowScope.SidebarPriorityLayout(
                     }
                 }
 
-                // Persistent player drawer
                 PersistentPlayerDrawer(
                     colorScheme = MaterialTheme.colorScheme,
                     availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
 
-                // Lyrics drawer
                 LyricsDrawer(
                     colorScheme = MaterialTheme.colorScheme,
                     availableWidth = availableSupportingWidth,
@@ -492,7 +411,6 @@ private fun WindowScope.SidebarPriorityLayout(
                 )
             }
 
-            // Bottom player
             if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
                 StandardBottomPlayer(MaterialTheme.colorScheme)
             }
@@ -506,9 +424,6 @@ private fun WindowScope.SidebarPriorityLayout(
     }
 }
 
-/**
- * Layout with player in top bar (used by Focused and Dynamic)
- */
 @Composable
 private fun WindowScope.TopBarPlayerLayout(
     onClose: () -> Unit,
@@ -517,12 +432,9 @@ private fun WindowScope.TopBarPlayerLayout(
 ) {
     val focusManager = LocalFocusManager.current
 
-    // Shared state
-    // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
-    val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
     val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
@@ -547,22 +459,18 @@ private fun WindowScope.TopBarPlayerLayout(
             showAccountPanel = showAccountPanel,
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
-            sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
-        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
+        val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
+        val sidebarVisible = !isCompactBreakpoint
+        val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
-        val isNarrowWindow = widthClass.usesCollapsedNavigation
-        val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else sidebarWidth
-        val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
         val availableSupportingWidth =
-            supportingPaneBudget(maxWidth, effectiveSidebarVisible, effectiveSidebarWidth)
+            supportingPaneBudget(maxWidth, sidebarVisible, effectiveSidebarExpanded)
 
         Column(Modifier.fillMaxSize()) {
-            // Top bar with player
             TopBarWithPlayer(
                 colorScheme = MaterialTheme.colorScheme,
                 searchText = "",
@@ -578,7 +486,6 @@ private fun WindowScope.TopBarPlayerLayout(
                 onRefresh = refreshActionFor(pageKey),
             )
 
-            // Account panel overlay
             if (layoutState.showAccountPanel) {
                 FloatingAccountPanel(
                     colorScheme = MaterialTheme.colorScheme,
@@ -586,55 +493,34 @@ private fun WindowScope.TopBarPlayerLayout(
                 )
             }
 
-            // Main content area
             Row(modifier = Modifier.weight(1f).fillMaxSize()) {
-                // Sidebar with search
-                AnimatedVisibility(
-                    visible = effectiveSidebarVisible,
-                    enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-                    exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
-                ) {
-                    Row {
-                        Surface(
-                            modifier = Modifier.fillMaxHeight().width(effectiveSidebarWidth.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                        ) {
-                            Row {
-                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                    SidebarContent(
-                                        selectedNavIndex = layoutState.selectedNavIndex,
-                                        isSidebarExpanded = LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
-                                        expansionProgress = effectiveExpansionProgress,
-                                        colorScheme = MaterialTheme.colorScheme,
-                                        onNavSelect = layoutState.onNavSelect,
-                                        showSearchInSidebar = true,
-                                        searchText = layoutState.searchText,
-                                        onSearchChange = layoutState.onSearchChange,
-                                        onShowAccountPanel = layoutState.onShowAccountPanel,
-                                    )
-                                }
-                                if (!isNarrowWindow) {
-                                    SidebarDragHandle(
-                                        sidebarWidth = sidebarWidth,
-                                        onWidthChange = ::updateSidebarWidth,
-                                        colorScheme = MaterialTheme.colorScheme,
-                                    )
-                                }
-                            }
-                        }
+                if (sidebarVisible) {
+                    Surface(
+                        modifier = Modifier.fillMaxHeight().width(sidebarW),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        SidebarContent(
+                            selectedNavIndex = layoutState.selectedNavIndex,
+                            isSidebarExpanded = effectiveSidebarExpanded,
+                            colorScheme = MaterialTheme.colorScheme,
+                            onNavSelect = layoutState.onNavSelect,
+                            showSearchInSidebar = true,
+                            searchText = layoutState.searchText,
+                            onSearchChange = layoutState.onSearchChange,
+                            onShowAccountPanel = layoutState.onShowAccountPanel,
+                        )
                     }
                 }
 
-                // Main content surface
                 Surface(
                     modifier =
                         Modifier.weight(1f).fillMaxHeight().padding(
-                            start = if (!effectiveSidebarVisible) 8.dp else 0.dp,
+                            start = if (!sidebarVisible) 8.dp else 0.dp,
                             end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                         ),
                     shape =
                         RoundedCornerShape(
-                            topStart = if (effectiveSidebarVisible) 0.dp else 16.dp,
+                            topStart = if (sidebarVisible) 0.dp else 16.dp,
                             topEnd = 16.dp,
                             bottomStart = 0.dp,
                             bottomEnd = 0.dp,
@@ -654,14 +540,12 @@ private fun WindowScope.TopBarPlayerLayout(
                     }
                 }
 
-                // Persistent player drawer
                 PersistentPlayerDrawer(
                     colorScheme = MaterialTheme.colorScheme,
                     availableWidth = availableSupportingWidth,
                     modifier = Modifier.fillMaxHeight(),
                 )
 
-                // Lyrics drawer
                 LyricsDrawer(
                     colorScheme = MaterialTheme.colorScheme,
                     availableWidth = availableSupportingWidth,
@@ -679,7 +563,6 @@ private fun WindowScope.TopBarPlayerLayout(
                 )
             }
 
-            // Bottom player hidden for these layouts
             AddToPlaylistDialog()
 
             if (UiState.showSettings) {
@@ -689,9 +572,6 @@ private fun WindowScope.TopBarPlayerLayout(
     }
 }
 
-/**
- * Layout with search in sidebar (used by Focused - same as Express but with sidebar search)
- */
 @Composable
 private fun WindowScope.SidebarSearchLayout(
     onClose: () -> Unit,
@@ -700,13 +580,10 @@ private fun WindowScope.SidebarSearchLayout(
 ) {
     val focusManager = LocalFocusManager.current
 
-    // Shared state using utilities
-    // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
-    val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
     val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
@@ -731,17 +608,14 @@ private fun WindowScope.SidebarSearchLayout(
             showAccountPanel = showAccountPanel,
             onShowAccountPanel = { showAccountPanel = true },
             onDismissAccountPanel = { showAccountPanel = false },
-            sidebarWidth = sidebarWidth,
-            onSidebarWidthChange = ::updateSidebarWidth,
         )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
-        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
-        val effectiveSidebarWidth = if (widthClass.usesCollapsedNavigation) SideRailCollapsedWidth.value else sidebarWidth
+        val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
+        val sidebarVisible = !isCompactBreakpoint
 
         Column(Modifier.fillMaxSize()) {
-            // Top bar without search
             CustomTitleBar(
                 title = currentTitle,
                 colorScheme = MaterialTheme.colorScheme,
@@ -751,10 +625,9 @@ private fun WindowScope.SidebarSearchLayout(
                 onClose = onClose,
                 onMinimize = onMinimize,
                 onMaximize = onMaximize,
-                isSidebarExpanded = effectiveSidebarVisible && LayoutUtils.isSidebarExpanded(sidebarWidth),
+                isSidebarExpanded = effectiveSidebarExpanded,
                 onToggleSidebar = {
-                    toggleSidebarVisibility()
-                    if (!isSidebarVisible) LibraryState.isEditingSidebar = false
+                    toggleSidebarExpanded()
                     focusManager.clearFocus()
                 },
                 isEditingSidebar = LibraryState.isEditingSidebar,
@@ -763,7 +636,6 @@ private fun WindowScope.SidebarSearchLayout(
                 onRefresh = refreshActionFor(pageKey),
             )
 
-            // Account panel overlay
             if (layoutState.showAccountPanel) {
                 FloatingAccountPanel(
                     colorScheme = MaterialTheme.colorScheme,
@@ -771,13 +643,12 @@ private fun WindowScope.SidebarSearchLayout(
                 )
             }
 
-            // Main content area with sidebar search
             SidebarSearchLayoutContent(
-                layoutState = layoutState.copy(sidebarWidth = effectiveSidebarWidth),
+                layoutState = layoutState,
                 colorScheme = MaterialTheme.colorScheme,
                 pageKey = pageKey,
-                isSidebarVisible = effectiveSidebarVisible,
-                expansionProgress = if (widthClass.usesCollapsedNavigation) 0f else expansionProgress,
+                isSidebarVisible = sidebarVisible,
+                isSidebarExpanded = effectiveSidebarExpanded,
             )
 
             if (isCompactBreakpoint) {
@@ -790,7 +661,6 @@ private fun WindowScope.SidebarSearchLayout(
                 )
             }
 
-            // Bottom player
             if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
                 StandardBottomPlayer(MaterialTheme.colorScheme)
             }
@@ -804,53 +674,41 @@ private fun WindowScope.SidebarSearchLayout(
     }
 }
 
-/**
- * Main layout content with search in sidebar
- */
 @Composable
 private fun ColumnScope.SidebarSearchLayoutContent(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
     pageKey: String,
     isSidebarVisible: Boolean,
-    expansionProgress: Float,
+    isSidebarExpanded: Boolean = false,
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
         val availableSupportingWidth =
-            supportingPaneBudget(maxWidth, isSidebarVisible, layoutState.sidebarWidth)
+            supportingPaneBudget(maxWidth, isSidebarVisible, isSidebarExpanded)
         Row(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .background(colorScheme.surfaceContainer),
         ) {
-            // Sidebar with search
-            AnimatedVisibility(
-                visible = isSidebarVisible,
-                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
-            ) {
-                Row {
-                    Surface(
-                        modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
-                        color = colorScheme.surfaceContainer,
-                    ) {
-                        SidebarContent(
-                            selectedNavIndex = layoutState.selectedNavIndex,
-                            isSidebarExpanded = LayoutUtils.isSidebarExpanded(layoutState.sidebarWidth),
-                            expansionProgress = expansionProgress,
-                            colorScheme = colorScheme,
-                            onNavSelect = layoutState.onNavSelect,
-                            showSearchInSidebar = true,
-                            searchText = layoutState.searchText,
-                            onSearchChange = layoutState.onSearchChange,
-                            onShowAccountPanel = layoutState.onShowAccountPanel,
-                        )
-                    }
+            if (isSidebarVisible) {
+                Surface(
+                    modifier = Modifier.fillMaxHeight().width(sidebarWidth(isSidebarExpanded)),
+                    color = colorScheme.surfaceContainer,
+                ) {
+                    SidebarContent(
+                        selectedNavIndex = layoutState.selectedNavIndex,
+                        isSidebarExpanded = isSidebarExpanded,
+                        colorScheme = colorScheme,
+                        onNavSelect = layoutState.onNavSelect,
+                        showSearchInSidebar = true,
+                        searchText = layoutState.searchText,
+                        onSearchChange = layoutState.onSearchChange,
+                        onShowAccountPanel = layoutState.onShowAccountPanel,
+                    )
                 }
             }
 
-            // Main content surface
             Surface(
                 modifier =
                     Modifier.weight(1f).fillMaxHeight().padding(
@@ -879,7 +737,6 @@ private fun ColumnScope.SidebarSearchLayoutContent(
                 }
             }
 
-            // Persistent player drawer (match Express layout)
             Surface(
                 modifier = Modifier.fillMaxHeight(),
                 color = colorScheme.surface,
@@ -891,7 +748,6 @@ private fun ColumnScope.SidebarSearchLayoutContent(
                 )
             }
 
-            // Lyrics drawer
             LyricsDrawer(
                 colorScheme = colorScheme,
                 availableWidth = availableSupportingWidth,
@@ -933,8 +789,6 @@ private fun rememberLayoutState(): LayoutState {
         showAccountPanel = showAccountPanel,
         onShowAccountPanel = { showAccountPanel = true },
         onDismissAccountPanel = { showAccountPanel = false },
-        sidebarWidth = sidebarWidth,
-        onSidebarWidthChange = ::updateSidebarWidth,
     )
 }
 
@@ -947,9 +801,8 @@ private fun WindowScope.StandardLayoutWithSidebar(
     onMaximize: () -> Unit,
     pageKey: String,
     currentTitle: String,
-    isSidebarVisible: Boolean,
+    isSidebarExpanded: Boolean,
     onToggleSidebar: () -> Unit,
-    expansionProgress: Float,
     hasTopBar: Boolean,
     showPlayer: Boolean = false,
 ) {
@@ -957,14 +810,10 @@ private fun WindowScope.StandardLayoutWithSidebar(
     val widthClass = LayoutUtils.currentWidthClass()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
-        val effectiveSidebarVisible = isSidebarVisible && !isCompactBreakpoint
-
-        val isNarrowWindow = widthClass.usesCollapsedNavigation
-        val effectiveSidebarWidth = if (isNarrowWindow) SideRailCollapsedWidth.value else layoutState.sidebarWidth
-        val effectiveExpansionProgress = if (isNarrowWindow) 0f else expansionProgress
+        val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
+        val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
         Column(Modifier.fillMaxSize()) {
-            // Top bar (if enabled)
             if (hasTopBar) {
                 CustomTitleBar(
                     title = currentTitle,
@@ -975,7 +824,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
                     onClose = onClose,
                     onMinimize = onMinimize,
                     onMaximize = onMaximize,
-                    isSidebarExpanded = effectiveSidebarVisible && LayoutUtils.isSidebarExpanded(effectiveSidebarWidth),
+                    isSidebarExpanded = effectiveSidebarExpanded,
                     onToggleSidebar = onToggleSidebar,
                     isEditingSidebar = LibraryState.isEditingSidebar,
                     onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
@@ -983,7 +832,6 @@ private fun WindowScope.StandardLayoutWithSidebar(
                 )
             }
 
-            // Account panel overlay
             if (layoutState.showAccountPanel) {
                 FloatingAccountPanel(
                     colorScheme = colorScheme,
@@ -991,14 +839,12 @@ private fun WindowScope.StandardLayoutWithSidebar(
                 )
             }
 
-            // Main content area
             MainLayoutContent(
-                layoutState = layoutState.copy(sidebarWidth = effectiveSidebarWidth),
+                layoutState = layoutState,
                 colorScheme = colorScheme,
                 pageKey = pageKey,
-                isSidebarVisible = effectiveSidebarVisible,
-                expansionProgress = effectiveExpansionProgress,
-                showDragHandle = !isNarrowWindow,
+                isSidebarVisible = !isCompactBreakpoint,
+                isSidebarExpanded = effectiveSidebarExpanded,
                 showPlayer = showPlayer,
             )
 
@@ -1012,7 +858,6 @@ private fun WindowScope.StandardLayoutWithSidebar(
                 )
             }
 
-            // Bottom player at Column level so it overlays everything
             if (showPlayer) {
                 StandardBottomPlayer(colorScheme)
             }
@@ -1059,11 +904,10 @@ private fun FloatingContentLayout(
                     .background(colorScheme.surfaceContainer),
         ) {
             val availableSupportingWidth =
-                supportingPaneBudget(maxWidth, sidebarVisible = true, layoutState.sidebarWidth)
+                supportingPaneBudget(maxWidth, sidebarVisible = true)
             Row(modifier = Modifier.fillMaxSize()) {
-                // Expanded sidebar
                 Surface(
-                    modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
+                    modifier = Modifier.fillMaxHeight().width(SideRailCollapsedWidth),
                     color = colorScheme.surfaceContainer,
                 ) {
                     sidebarContent(colorScheme)
@@ -1130,10 +974,8 @@ private fun TopBarPlayerContent(
 ) {
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val pageKey by LayoutUtils.rememberPageKey(layoutState.searchText, visibleItems, layoutState.selectedNavIndex)
-    val expansionProgress by LayoutUtils.rememberExpansionProgress(layoutState.sidebarWidth)
 
     Column(Modifier.fillMaxSize()) {
-        // This calls the actual TopBarWithPlayer from PlayerComponents
         TopBarWithPlayer(
             colorScheme = colorScheme,
             searchText = layoutState.searchText,
@@ -1153,9 +995,8 @@ private fun TopBarPlayerContent(
             layoutState = layoutState,
             colorScheme = colorScheme,
             pageKey = pageKey,
-            isSidebarVisible = LayoutUtils.isSidebarExpanded(layoutState.sidebarWidth),
-            expansionProgress = expansionProgress,
-            showDragHandle = true,
+            isSidebarVisible = true,
+            isSidebarExpanded = Settings.shared.desktopSidebarExpanded,
             showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded,
         )
 
@@ -1165,7 +1006,6 @@ private fun TopBarPlayerContent(
             SettingsOverlay(colorScheme)
         }
 
-        // Bottom player at Column level
         if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
             StandardBottomPlayer(colorScheme)
         }
@@ -1181,8 +1021,7 @@ private fun ColumnScope.MainLayoutContent(
     colorScheme: ColorScheme,
     pageKey: String,
     isSidebarVisible: Boolean,
-    expansionProgress: Float,
-    showDragHandle: Boolean,
+    isSidebarExpanded: Boolean = false,
     showPlayer: Boolean = false,
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -1190,54 +1029,29 @@ private fun ColumnScope.MainLayoutContent(
             supportingPaneBudget(
                 windowWidth = maxWidth,
                 sidebarVisible = isSidebarVisible,
-                sidebarWidth = layoutState.sidebarWidth,
-                resizeHandleWidth =
-                    if (showDragHandle && isSidebarVisible) {
-                        LayoutConstants.SidebarResizeHandleWidth
-                    } else {
-                        0.dp
-                    },
+                sidebarExpanded = isSidebarExpanded,
             )
-        // Main content area with bottom padding for player
         Row(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .background(colorScheme.surfaceContainer),
         ) {
-            // Sidebar with animation
-            AnimatedVisibility(
-                visible = isSidebarVisible,
-                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
-            ) {
-                Row {
-                    Surface(
-                        modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
-                        color = colorScheme.surfaceContainer,
-                    ) {
-                        SidebarContent(
-                            selectedNavIndex = layoutState.selectedNavIndex,
-                            isSidebarExpanded = LayoutUtils.isSidebarExpanded(layoutState.sidebarWidth),
-                            expansionProgress = expansionProgress,
-                            colorScheme = colorScheme,
-                            onNavSelect = layoutState.onNavSelect,
-                            onShowAccountPanel = layoutState.onShowAccountPanel,
-                        )
-                    }
+            if (isSidebarVisible) {
+                Surface(
+                    modifier = Modifier.fillMaxHeight().width(sidebarWidth(isSidebarExpanded)),
+                    color = colorScheme.surfaceContainer,
+                ) {
+                    SidebarContent(
+                        selectedNavIndex = layoutState.selectedNavIndex,
+                        isSidebarExpanded = isSidebarExpanded,
+                        colorScheme = colorScheme,
+                        onNavSelect = layoutState.onNavSelect,
+                        onShowAccountPanel = layoutState.onShowAccountPanel,
+                    )
                 }
             }
 
-            // Drag handle (if enabled)
-            if (showDragHandle && isSidebarVisible) {
-                SidebarDragHandle(
-                    sidebarWidth = layoutState.sidebarWidth,
-                    onWidthChange = layoutState.onSidebarWidthChange,
-                    colorScheme = colorScheme,
-                )
-            }
-
-            // Main content surface with bottom padding when player is showing
             StandardContentSurface(
                 pageKey = pageKey,
                 layoutState = layoutState,
@@ -1246,7 +1060,6 @@ private fun ColumnScope.MainLayoutContent(
                 bottomPadding = 0.dp,
             )
 
-            // Persistent player drawer
             Surface(
                 modifier = Modifier.fillMaxHeight(),
                 color = colorScheme.surface,
@@ -1258,7 +1071,6 @@ private fun ColumnScope.MainLayoutContent(
                 )
             }
 
-            // Lyrics drawer
             LyricsDrawer(
                 colorScheme = colorScheme,
                 availableWidth = availableSupportingWidth,

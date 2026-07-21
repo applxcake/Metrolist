@@ -14,6 +14,5 @@ val ExpandedThumbnailCornerRadius = 8.dp
 
 val SideRailWidth = 240.dp
 val SideRailCollapsedWidth = 80.dp
-val SideRailExpandThreshold = 180.dp
 val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp

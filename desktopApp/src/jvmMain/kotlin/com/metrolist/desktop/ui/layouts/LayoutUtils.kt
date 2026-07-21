@@ -12,49 +12,16 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PodcastState
 
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ColorScheme
 import com.metrolist.shared.settings.NavItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import com.metrolist.desktop.constants.SideRailCollapsedWidth
-import com.metrolist.desktop.constants.SideRailExpandThreshold
-import com.metrolist.desktop.constants.SideRailWidth
-import java.awt.Cursor
-import kotlin.math.abs
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LibraryState
@@ -84,19 +51,6 @@ object LayoutUtils {
             else -> contentRefreshKey++
         }
     }
-
-    @Composable
-    fun rememberExpansionProgress(sidebarWidth: Float): State<Float> =
-        remember(sidebarWidth) {
-            derivedStateOf {
-                (
-                    (sidebarWidth - SideRailCollapsedWidth.value) /
-                        (SideRailWidth.value - SideRailCollapsedWidth.value)
-                ).coerceIn(0f, 1f)
-            }
-        }
-
-    fun isSidebarExpanded(sidebarWidth: Float): Boolean = sidebarWidth > SideRailExpandThreshold.value
 
     @Composable
     fun currentWidthClass(): LayoutConstants.WidthClass =
@@ -240,116 +194,4 @@ object LayoutUtils {
     }
 }
 
-@Composable
-fun SidebarDragHandle(
-    sidebarWidth: Float,
-    onWidthChange: (Float) -> Unit,
-    colorScheme: ColorScheme,
-    modifier: Modifier = Modifier,
-) {
-    var isHovering by remember { mutableStateOf(false) }
-    var isFocused by remember { mutableStateOf(false) }
-    val currentSidebarWidth by rememberUpdatedState(sidebarWidth)
-    val currentOnWidthChange by rememberUpdatedState(onWidthChange)
-    var dragStartWidth by remember { mutableFloatStateOf(sidebarWidth) }
 
-    Box(
-        modifier =
-            modifier
-                .fillMaxHeight()
-                .width(12.dp)
-                .offset(x = (-6).dp)
-                .onFocusChanged { isFocused = it.isFocused }
-                .onKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    val targetWidth =
-                        when (event.key) {
-                            Key.DirectionLeft -> currentSidebarWidth - 8f
-                            Key.DirectionRight -> currentSidebarWidth + 8f
-                            Key.MoveHome -> SideRailCollapsedWidth.value
-                            Key.MoveEnd -> SideRailWidth.value
-                            else -> return@onKeyEvent false
-                        }
-                    currentOnWidthChange(targetWidth.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value))
-                    true
-                }
-                .semantics {
-                    contentDescription = "Resize navigation sidebar"
-                    progressBarRangeInfo =
-                        ProgressBarRangeInfo(
-                            current = sidebarWidth,
-                            range = SideRailCollapsedWidth.value..SideRailWidth.value,
-                        )
-                    setProgress { targetWidth ->
-                        currentOnWidthChange(targetWidth.coerceIn(SideRailCollapsedWidth.value, SideRailWidth.value))
-                        true
-                    }
-                }
-                .focusable()
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            when (event.type) {
-                                PointerEventType.Enter -> {
-                                    isHovering = true
-                                }
-
-                                PointerEventType.Exit -> {
-                                    isHovering = false
-                                }
-
-                                else -> {}
-                            }
-                        }
-                    }
-                }.pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
-                .drawBehind {
-                    if (isHovering || isFocused) {
-                        val lineX = size.width / 2
-                        drawLine(
-                            color = colorScheme.primary,
-                            start = Offset(lineX, size.height * 0.3f),
-                            end = Offset(lineX, size.height * 0.7f),
-                            strokeWidth = 2.dp.toPx(),
-                        )
-                    }
-                }.pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = {
-                            dragStartWidth = currentSidebarWidth
-                        },
-                        onDrag = { _, dragAmount ->
-                            dragStartWidth += dragAmount.x
-                            currentOnWidthChange(
-                                dragStartWidth.coerceIn(
-                                    SideRailCollapsedWidth.value,
-                                    SideRailWidth.value,
-                                ),
-                            )
-                        },
-                        onDragEnd = {
-                            val snapThreshold = 15.dp.value
-                            currentOnWidthChange(
-                                when {
-                                    abs(dragStartWidth - SideRailCollapsedWidth.value) <= snapThreshold -> {
-                                        SideRailCollapsedWidth.value
-                                    }
-
-                                    abs(dragStartWidth - SideRailWidth.value) <= snapThreshold -> {
-                                        SideRailWidth.value
-                                    }
-
-                                    else -> {
-                                        dragStartWidth.coerceIn(
-                                            SideRailCollapsedWidth.value,
-                                            SideRailWidth.value,
-                                        )
-                                    }
-                                },
-                            )
-                        },
-                    )
-                },
-    )
-}

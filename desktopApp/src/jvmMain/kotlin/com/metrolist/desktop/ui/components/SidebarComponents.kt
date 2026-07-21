@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 
 package com.metrolist.desktop.ui.components
 
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +45,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +53,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
@@ -99,10 +102,9 @@ import androidx.compose.ui.semantics.semantics
 @Composable
 fun SidebarContent(
     selectedNavIndex: Int,
-    isSidebarExpanded: Boolean,
-    expansionProgress: Float,
     colorScheme: ColorScheme,
     onNavSelect: (Int) -> Unit,
+    isSidebarExpanded: Boolean = false,
     showSearchInSidebar: Boolean = false,
     searchText: String = "",
     onSearchChange: (String) -> Unit = {},
@@ -143,31 +145,31 @@ fun SidebarContent(
                 colorScheme = colorScheme,
             )
         } else {
-            StandardSidebarNavigation(
+            SidebarNavigationRail(
                 visibleItems = visibleItems,
                 selectedNavIndex = selectedNavIndex,
-                isSidebarExpanded = isSidebarExpanded,
                 iconMap = iconMap,
                 colorScheme = colorScheme,
                 onNavSelect = onNavSelect,
+                railExpanded = isSidebarExpanded,
             )
         }
 
-        if (isSidebarExpanded && !LibraryState.isEditingSidebar) {
-            SidebarLibrarySection(
-                expansionProgress = expansionProgress,
-                colorScheme = colorScheme,
-                isLibraryExpanded = isLibraryExpanded,
-                onToggleExpanded = { isLibraryExpanded = !isLibraryExpanded },
-                librarySortMode = librarySortMode,
-                onSortModeChange = { librarySortMode = it },
-                libraryViewMode = libraryViewMode,
-                onViewModeChange = { libraryViewMode = it },
-            )
-        } else if (!LibraryState.isEditingSidebar && !isSidebarExpanded) {
-            CollapsedLibrarySection(colorScheme = colorScheme)
-        } else {
-            Spacer(Modifier.weight(1f))
+        if (!LibraryState.isEditingSidebar) {
+            if (isSidebarExpanded) {
+                SidebarLibrarySection(
+                    expansionProgress = 1f,
+                    colorScheme = colorScheme,
+                    isLibraryExpanded = isLibraryExpanded,
+                    onToggleExpanded = { isLibraryExpanded = !isLibraryExpanded },
+                    librarySortMode = librarySortMode,
+                    onSortModeChange = { librarySortMode = it },
+                    libraryViewMode = libraryViewMode,
+                    onViewModeChange = { libraryViewMode = it },
+                )
+            } else {
+                CollapsedLibrarySection(colorScheme = colorScheme)
+            }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -348,15 +350,17 @@ private fun ColumnScope.EditableSidebarNavigation(
 }
 
 @Composable
-private fun StandardSidebarNavigation(
+private fun SidebarNavigationRail(
     visibleItems: List<NavItem>,
     selectedNavIndex: Int,
-    isSidebarExpanded: Boolean,
     iconMap: Map<String, Pair<ImageVector, ImageVector>>,
     colorScheme: ColorScheme,
     onNavSelect: (Int) -> Unit,
+    railExpanded: Boolean = false,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    WideNavigationRail(
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         visibleItems.forEachIndexed { idx, navItem ->
             val icons =
                 iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
@@ -364,63 +368,22 @@ private fun StandardSidebarNavigation(
                 selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
                         !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
                         PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
-            val onClick = {
-                PodcastState.clear()
-                onNavSelect(idx)
-            }
 
-            if (isSidebarExpanded) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(if (selected) colorScheme.secondaryContainer else Color.Transparent)
-                            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
+            WideNavigationRailItem(
+                selected = selected,
+                onClick = {
+                    PodcastState.clear()
+                    onNavSelect(idx)
+                },
+                icon = {
                     Icon(
                         if (selected) icons.second else icons.first,
-                        null,
-                        tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
+                        contentDescription = navItem.label,
                     )
-                    Text(
-                        navItem.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                }
-            } else {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (selected) icons.second else icons.first,
-                            null,
-                            tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
+                },
+                label = { Text(navItem.label) },
+                railExpanded = railExpanded,
+            )
         }
     }
 }
@@ -546,12 +509,12 @@ private fun ColumnScope.SidebarLibrarySection(
         },
     )
 
-    if (isLibraryExpanded) {
-        if (libraryViewMode == "Grid") {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.weight(1f).alpha(expansionProgress).padding(horizontal = 6.dp),
-                contentPadding = PaddingValues(bottom = 8.dp),
+        if (isLibraryExpanded) {
+            if (libraryViewMode == "Grid") {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -640,7 +603,7 @@ private fun ColumnScope.SidebarLibrarySection(
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.weight(1f).alpha(expansionProgress)) {
+            LazyColumn(modifier = Modifier.weight(1f)) {
                 val hasPinned = pinnedPlaylists.isNotEmpty() || pinnedAutoEntries.isNotEmpty()
                 if (hasPinned) {
                     item {
@@ -729,12 +692,11 @@ private fun ColumnScope.SidebarLibrarySection(
                     }
                 }
                 items(regularPlaylists) { playlist ->
-                    val thumbSize = androidx.compose.ui.unit.lerp(40.dp, 56.dp, expansionProgress)
                     SidebarPlaylistEntry(
                         playlist,
                         colorScheme,
                         onClick = { focusManager.clearFocus() },
-                        thumbSize = thumbSize
+                        thumbSize = 40.dp
                     )
                 }
             }
@@ -1013,8 +975,6 @@ fun SidebarWithPlayerAndSearch(
 
         SidebarContent(
             selectedNavIndex = selectedNavIndex,
-            isSidebarExpanded = true,
-            expansionProgress = 1f,
             colorScheme = colorScheme,
             onNavSelect = onNavSelect,
             onShowAccountPanel = onShowAccountPanel,
