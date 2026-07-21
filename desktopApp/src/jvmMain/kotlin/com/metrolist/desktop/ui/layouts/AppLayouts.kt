@@ -364,13 +364,15 @@ private fun WindowScope.SidebarPriorityLayout(
                     Surface(
                         modifier =
                             Modifier.weight(1f).fillMaxWidth().padding(
-                                start = if (!sidebarVisible) 8.dp else 0.dp,
+                                start = 8.dp,
                                 end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                             ),
                         shape =
                             RoundedCornerShape(
-                                topStart = if (sidebarVisible) 0.dp else 16.dp,
+                                topStart = 16.dp,
                                 topEnd = 16.dp,
+                                bottomStart = 16.dp,
+                                bottomEnd = 16.dp,
                             ),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
@@ -516,15 +518,15 @@ private fun WindowScope.TopBarPlayerLayout(
                 Surface(
                     modifier =
                         Modifier.weight(1f).fillMaxHeight().padding(
-                            start = if (!sidebarVisible) 8.dp else 0.dp,
+                            start = 8.dp,
                             end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                         ),
                     shape =
                         RoundedCornerShape(
-                            topStart = if (sidebarVisible) 0.dp else 16.dp,
+                            topStart = 16.dp,
                             topEnd = 16.dp,
-                            bottomStart = 0.dp,
-                            bottomEnd = 0.dp,
+                            bottomStart = 16.dp,
+                            bottomEnd = 16.dp,
                         ),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
@@ -714,15 +716,15 @@ private fun ColumnScope.SidebarSearchLayoutContent(
             Surface(
                 modifier =
                     Modifier.weight(1f).fillMaxHeight().padding(
-                        start = if (!isSidebarVisible) 8.dp else 0.dp,
+                        start = 8.dp,
                         end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                     ),
                 shape =
                     RoundedCornerShape(
-                        topStart = if (isSidebarVisible) 0.dp else 16.dp,
+                        topStart = 16.dp,
                         topEnd = 16.dp,
-                        bottomStart = 0.dp,
-                        bottomEnd = 0.dp,
+                        bottomStart = 16.dp,
+                        bottomEnd = 16.dp,
                     ),
                 color = colorScheme.surfaceContainer,
             ) {
@@ -1097,14 +1099,14 @@ private fun RowScope.StandardContentSurface(
     Surface(
         modifier =
             Modifier.weight(1f).fillMaxHeight().padding(
-                start = if (!isSidebarVisible) 8.dp else 0.dp,
+                start = 8.dp,
                 end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
             ),
         shape = RoundedCornerShape(
-            topStart = if (isSidebarVisible) 0.dp else 16.dp,
+            topStart = 16.dp,
             topEnd = 16.dp,
-            bottomStart = 0.dp,
-            bottomEnd = 0.dp
+            bottomStart = 16.dp,
+            bottomEnd = 16.dp,
         ),
         color = colorScheme.surfaceContainer,
     ) {

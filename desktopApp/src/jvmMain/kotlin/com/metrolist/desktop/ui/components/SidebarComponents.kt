@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
@@ -335,6 +336,9 @@ private fun SidebarNavigationRail(
     WideNavigationRail(
         state = railState,
         modifier = Modifier.fillMaxWidth(),
+        colors = WideNavigationRailDefaults.colors(
+            containerColor = colorScheme.surfaceContainer,
+        ),
     ) {
         visibleItems.forEachIndexed { idx, navItem ->
             val icons =

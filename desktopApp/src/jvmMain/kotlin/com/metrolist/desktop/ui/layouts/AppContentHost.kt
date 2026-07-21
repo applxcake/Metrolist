@@ -53,10 +53,10 @@ fun AppContentHost(
 ) {
     SideEffect { LayoutUtils.currentPageKey = pageKey }
     val contentShape = RoundedCornerShape(
-        topStart = if (isSidebarVisible) 0.dp else 10.dp,
+        topStart = 10.dp,
         topEnd = 10.dp,
         bottomEnd = 10.dp,
-        bottomStart = if (isSidebarVisible) 0.dp else 10.dp,
+        bottomStart = 10.dp,
     )
     Box(
         modifier = modifier.background(colorScheme.surface, contentShape).clip(contentShape),

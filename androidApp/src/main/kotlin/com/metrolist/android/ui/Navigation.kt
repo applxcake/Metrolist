@@ -19,12 +19,14 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -475,6 +477,9 @@ fun SideNavigationRail(
     WideNavigationRail(
         modifier = modifier.focusGroup().focusRestorer(selectedItemFocusRequester),
         arrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
+        colors = WideNavigationRailDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
     ) {
         items.forEachIndexed { index, screen ->
             val isSelected = navigationState.topLevelRoute == screen
