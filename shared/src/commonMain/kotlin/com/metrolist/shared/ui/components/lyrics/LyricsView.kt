@@ -387,7 +387,7 @@ fun LyricsView(
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
     val colorScheme = MaterialTheme.colorScheme
     val textMeasurer = rememberTextMeasurer()
-    
+
     var smoothPosition by remember { mutableStateOf(currentPosition) }
     val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
 
@@ -435,7 +435,7 @@ fun LyricsView(
             }
         }
     }
-    
+
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
     val autoScrollRequested = shouldFollowPlayback && isAutoScrollEnabled
 
@@ -741,7 +741,7 @@ fun LyricsView(
                                         val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
                                         val lineCurrentPosition = if (renderSyncedHighlights && isActive && !entry.words.isNullOrEmpty() && !isSelectionMode) lyricsPosition else 0L
                                         val isInteractive = isSelectionMode || Settings.shared.lyricsClickToSeek
-                                        
+
                                         val seekLine = remember(isSelectionMode, idx, entry.time, timingOffsetMs, onSeek, onToggleSelection) {
                                             {
                                                 if (isSelectionMode) {
