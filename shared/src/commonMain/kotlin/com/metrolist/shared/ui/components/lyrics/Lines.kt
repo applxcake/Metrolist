@@ -101,7 +101,8 @@ internal fun InlineLyricsLine(
     }
     val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE
 
-    val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
+    val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
+    val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
     val allWords = if (romanizeAsMain) {
         entry.romanizedWords ?: entry.romanizedText?.let { buildFakeTranslatedWords(it, entry) } ?: entry.words
@@ -334,9 +335,11 @@ internal fun InlineLyricsLine(
                 bgContent()
             }
 
-            val romanizeAsMainSetting = Settings.shared.lyricsRomanizeAsMain
-            val roman = remember(entry.romanizedText, entry.text) {
-                entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
+            val romanizeAsMainSetting = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain
+            val roman = remember(entry.romanizedText, entry.text, isRomanizationEnabled) {
+                if (isRomanizationEnabled) {
+                    entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
+                } else null
             }
             val translated = remember(entry.translatedText, entry.text, roman) {
                 entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }

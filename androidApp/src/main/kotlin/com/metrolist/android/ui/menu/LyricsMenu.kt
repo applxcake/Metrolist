@@ -94,6 +94,7 @@ fun LyricsMenu(
 
     // Toggle states
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
+    var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
 
     if (showOffsetDialog) {
@@ -358,6 +359,29 @@ fun LyricsMenu(
             item {
                 Material3MenuGroup(
                     items = listOfNotNull(
+                        Material3MenuItemData(
+                            title = { Text(stringResource(R.string.lyrics_romanize_title)) },
+                            description = { Text(stringResource(R.string.romanize_current_track)) },
+                            icon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Outlined.Translate,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                romanizationEnabled = !romanizationEnabled
+                                Settings.shared.lyricsRomanizationEnabled = romanizationEnabled
+                            },
+                            trailingContent = {
+                                ExpressiveSwitch(
+                                    checked = romanizationEnabled,
+                                    onCheckedChange = {
+                                        romanizationEnabled = it
+                                        Settings.shared.lyricsRomanizationEnabled = it
+                                    },
+                                )
+                            },
+                        ),
                         Material3MenuItemData(
                             title = { Text(stringResource(R.string.lyrics_respect_agent_positioning)) },
                             description = { Text(stringResource(R.string.lyrics_respect_agent_positioning_description)) },

@@ -218,15 +218,14 @@ class LyricsRepository(
             }
         }
 
-        if (Settings.shared.lyricsRomanizationEnabled) {
-            val enabledLanguages =
-                Settings.shared.lyricsRomanizeLanguages
-                    .split(',')
-                    .mapNotNull { part ->
-                        val pieces = part.split(':', limit = 2)
-                        pieces.getOrNull(0)?.takeIf { pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: false }
-                    }.toSet()
-            if (enabledLanguages.isNotEmpty()) {
+        val enabledLanguages =
+            Settings.shared.lyricsRomanizeLanguages
+                .split(',')
+                .mapNotNull { part ->
+                    val pieces = part.split(':', limit = 2)
+                    pieces.getOrNull(0)?.takeIf { pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: false }
+                }.toSet()
+        if (enabledLanguages.isNotEmpty()) {
                 val fullText = nonEmpty.joinToString("\n") { it.second.text }
                 val romanized = enriched.toMutableList()
                 nonEmpty.forEach { (index, entry) ->
@@ -262,7 +261,6 @@ class LyricsRepository(
                 }
                 enriched = romanized
             }
-        }
 
         return enriched
     }
