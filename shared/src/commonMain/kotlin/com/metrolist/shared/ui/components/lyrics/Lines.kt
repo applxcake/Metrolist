@@ -919,7 +919,7 @@ internal fun WordLevelLyricsImpl(
                             m.charMaxScale = 1.0f + baseGrowth + charProgress * 0.04f
                             m.charShadowIntensity = 0.15f + charProgress * 0.2f
 
-                            val normalizedGrowth = (m.charMaxScale - 1.0f) / 0.13f
+                            val normalizedGrowth = (m.charMaxScale - 1.0f) / 0.08f
                             m.charTranslateYPeak = -normalizedGrowth * 6f
                         }
                     } else {
@@ -1151,25 +1151,33 @@ internal fun WordLevelLyricsImpl(
 
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
-        val elevationGroups = remember(clusters, alignedSyllables) {
-            val groups = linkedSetOf<Pair<Boolean, Long>>() // (isWordGroup, key)
-            for (vc in clusters) {
-                if (vc.isHeavy) groups.add(true to vc.wordStartMs)
-            }
-            for (sIdx in alignedSyllables.indices) {
-                groups.add(false to sIdx.toLong())
-            }
-            groups.toList()
+        val heavyElevationIndices = remember(clusters) {
+            clusters.indices.filter { clusters[it].isHeavy }
+        }
+        val syllableElevationIndices = remember(alignedSyllables) {
+            alignedSyllables.indices.toList()
         }
 
-        elevationGroups.forEach { key ->
-            val startMs = if (key.first) {
-                key.second
-            } else {
-                (alignedSyllables.getOrNull(key.second.toInt())?.syllable?.startTime?.times(1000))?.toLong() ?: 0L
+        heavyElevationIndices.forEach { clusterIdx ->
+            val vc = clusters[clusterIdx]
+            val startMs = vc.wordStartMs + vc.charDelayMs
+            val letterPeak = vc.charTranslateYPeak / 100f * fontSizePx
+            val targetElev = if (isActiveLine && currentPosition >= startMs) {
+                if (letterPeak != 0f) letterPeak else -elevationAmount
+            } else 0f
+            val elevAnim = remember(clusterIdx) { animState.elevationFor(packElevationKey(true, clusterIdx.toLong())) }
+            LaunchedEffect(targetElev) {
+                elevAnim.animateTo(
+                    targetElev,
+                    tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+                )
             }
+        }
+
+        syllableElevationIndices.forEach { sIdx ->
+            val startMs = (alignedSyllables.getOrNull(sIdx)?.syllable?.startTime?.times(1000))?.toLong() ?: 0L
             val targetElev = if (isActiveLine && currentPosition >= startMs) -elevationAmount else 0f
-            val elevAnim = remember(key) { animState.elevationFor(packElevationKey(key.first, key.second)) }
+            val elevAnim = remember(sIdx) { animState.elevationFor(packElevationKey(false, sIdx.toLong())) }
             LaunchedEffect(targetElev) {
                 elevAnim.animateTo(
                     targetElev,
@@ -1239,7 +1247,7 @@ internal fun WordLevelLyricsImpl(
         val clusterElevAnims = remember(clusters) {
             Array(clusters.size) { idx ->
                 val vc = clusters[idx]
-                val key = packElevationKey(vc.isHeavy, if (vc.isHeavy) vc.wordStartMs else vc.syllableIndex.coerceAtLeast(0).toLong())
+                val key = packElevationKey(vc.isHeavy, if (vc.isHeavy) idx.toLong() else vc.syllableIndex.coerceAtLeast(0).toLong())
                 animState.elevationFor(key)
             }
         }
@@ -1317,9 +1325,9 @@ internal fun WordLevelLyricsImpl(
                         scale = scalePeak
                         translateY = yPeak
 
-                        val spreadT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
+                        val scaleRatio = if (vc.charMaxScale > 1.0f) (scalePeak - 1.0f) / (vc.charMaxScale - 1.0f) else 0f
                         val directionSign = if (vc.isRtl) -1f else 1f
-                        shift = directionSign * vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
+                        shift = directionSign * vc.normX * (fontSizePx * 0.125f * vc.intensity) * scaleRatio * 0.5f
 
                         val glowT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
                         glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
