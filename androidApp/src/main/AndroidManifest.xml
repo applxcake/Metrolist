@@ -149,6 +149,22 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- Discord OAuth callback receiver — catches the custom scheme redirect -->
+        <activity
+            android:name="com.metrolist.android.discord.DiscordOAuthActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="metrolistdiscord" />
+                <data android:host="oauth2" />
+                <data android:pathPrefix="/callback" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="com.metrolist.android.backup.RestoreRestartActivity"
             android:excludeFromRecents="true"
