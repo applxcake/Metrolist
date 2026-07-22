@@ -293,10 +293,13 @@ class GStreamerPlayer {
                     )
                 // Missing system URI handlers are not stream/profile failures; avoid client retries.
                 if (!missingHttpsHandler && isStreamUrlError(source.name, message)) {
-                    hasStreamError = true
-                    _streamError.tryEmit(failureMessage)
-                    _streamFailure.tryEmit(failure)
+                    if (!hasStreamError) {
+                        hasStreamError = true
+                        _streamError.tryEmit(failureMessage)
+                        _streamFailure.tryEmit(failure)
+                    }
                 } else if (!hasStreamError) {
+                    hasStreamError = true
                     setLoadFailure(failure)
                 }
             })

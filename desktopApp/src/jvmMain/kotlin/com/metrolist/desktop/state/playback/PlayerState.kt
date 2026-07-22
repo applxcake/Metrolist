@@ -160,10 +160,11 @@ object PlayerState {
 
                     val currentResource = player.currentPlaybackResource
                     if (currentResource != null) {
+                        val isForbidden = failure.message.contains("Forbidden", ignoreCase = true) || failure.message.contains("403")
                         GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
                             videoId = videoId,
                             clientName = currentResource.clientName,
-                            responseCode = null,
+                            responseCode = if (isForbidden) 403 else null,
                             profileId = currentResource.profileId,
                         )
                     }
