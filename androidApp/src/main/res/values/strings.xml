@@ -626,8 +626,8 @@
     <string name="lyrics_behavior">Lyrics behavior</string>
     <string name="lyrics_section_more">Lyrics</string>
     <string name="lyrics_source_preference">Lyrics source preference</string>
-    <string name="lyrics_hide_status_bar_fullscreen">Hide status bar on fullscreen</string>
-    <string name="lyrics_hide_status_bar_fullscreen_desc">Hide the status bar when lyrics fullscreen mode is active.</string>
+    <string name="lyrics_hide_status_bar_fullscreen">Hide media control on fullscreen</string>
+    <string name="lyrics_hide_status_bar_fullscreen_desc">Hide the media control when lyrics fullscreen mode is active.</string>
     <string name="lyrics_subscreen_placeholder">More options for this feature will arrive in a future update.</string>
     <string name="lyrics_change_on_tap">Change lyrics on tap</string>
     <string name="lyrics_change_on_tap_desc">When on, tapping a line seeks to the start of that line. When off, taps do nothing.</string>
