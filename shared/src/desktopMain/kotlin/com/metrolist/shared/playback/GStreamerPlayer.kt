@@ -22,6 +22,8 @@ import org.freedesktop.gstreamer.event.SeekType
 import java.io.File
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.Mixer
 
 private const val TAG = "GStreamerPlayer"
 
@@ -56,6 +58,7 @@ class GStreamerPlayer {
 
     private var hasStreamError = false
     private var playbackSpeed = 1f
+    private var lastDefaultOutputDevice: String? = null
 
     init {
         try {
@@ -103,6 +106,7 @@ class GStreamerPlayer {
             YtLogger.d(TAG, "GStreamer initialized successfully")
             
             startPositionUpdates()
+            startAudioDeviceMonitor()
         } catch (e: Throwable) {
             YtLogger.e(TAG, "Failed to initialize GStreamer: ${e.message}")
             setLoadFailure(
@@ -146,8 +150,18 @@ class GStreamerPlayer {
         }
 
         if (!osName.contains("mac")) return
-        val developmentPaths = listOf("/opt/homebrew/lib", "/usr/local/lib").filter { File(it).isDirectory }
+        val developmentPaths = listOf(
+            "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib",
+            "/opt/homebrew/lib",
+            "/usr/local/lib"
+        ).filter { File(it).isDirectory }
         if (developmentPaths.isNotEmpty()) {
+            val primaryLibPath = developmentPaths.first()
+            val pluginPath = File(primaryLibPath, "gstreamer-1.0").takeIf(File::isDirectory)?.absolutePath
+            if (pluginPath != null) {
+                setEnvironment("GST_PLUGIN_PATH", pluginPath)
+                setEnvironment("GST_PLUGIN_PATH_1_0", pluginPath)
+            }
             prependJnaLibraryPath(developmentPaths.joinToString(":"))
             YtLogger.d(TAG, "Using development GStreamer libraries at ${developmentPaths.joinToString(":")}")
         }
@@ -335,7 +349,13 @@ class GStreamerPlayer {
     }
 
     private fun findBestAudioSink(): Element? {
-        val sinks = listOf("autoaudiosink", "pulsesink", "alsasink", "osssink", "jackaudiosink")
+        val osName = System.getProperty("os.name").lowercase()
+        val sinks = when {
+            osName.contains("mac") -> listOf("osxaudiosink", "autoaudiosink")
+            osName.contains("win") -> listOf("wasapisink", "directsoundsink", "autoaudiosink")
+            osName.contains("linux") -> listOf("pipewiresink", "pulsesink", "autoaudiosink", "alsasink")
+            else -> listOf("autoaudiosink", "pulsesink", "alsasink")
+        }
         for (sinkName in sinks) {
             try {
                 val element = ElementFactory.make(sinkName, sinkName)
@@ -343,6 +363,73 @@ class GStreamerPlayer {
             } catch (_: Exception) {}
         }
         return null
+    }
+
+    private fun getDefaultOutputDeviceName(): String? =
+        try {
+            val defaultMixerName = runCatching { AudioSystem.getMixer(null).mixerInfo.name }.getOrNull().orEmpty()
+            val allMixers = AudioSystem.getMixerInfo()
+                .filter { info ->
+                    try {
+                        val mixer = AudioSystem.getMixer(info)
+                        mixer.sourceLineInfo.isNotEmpty()
+                    } catch (_: Exception) { false }
+                }
+                .joinToString("|") { it.name }
+            "$defaultMixerName::$allMixers"
+        } catch (_: Exception) { null }
+
+    private fun startAudioDeviceMonitor() {
+        lastDefaultOutputDevice = getDefaultOutputDeviceName()
+        scope.launch {
+            while (isActive) {
+                delay(1000)
+                val currentDevices = getDefaultOutputDeviceName()
+                if (currentDevices != null && currentDevices != lastDefaultOutputDevice) {
+                    YtLogger.d(TAG, "Audio output topology changed: $lastDefaultOutputDevice -> $currentDevices")
+                    lastDefaultOutputDevice = currentDevices
+                    hotSwapAudioSink()
+                }
+            }
+        }
+    }
+
+    private fun hotSwapAudioSink() {
+        val bin = playBin ?: return
+        val wasPlaying = _isPlaying.value || bin.state == State.PLAYING
+        try {
+            val posMs = _currentPosition.value
+            val posNs = runCatching { bin.queryPosition(Format.TIME) }
+                .getOrDefault(-1L)
+                .takeIf { it > 0 }
+                ?: (posMs * 1_000_000L)
+
+            // On macOS CoreAudio, GStreamer osxaudiosink requires a pipeline state reset to READY
+            // to re-query and bind to the newly selected default output device in System Settings.
+            bin.setState(State.READY)
+            val newSink = findBestAudioSink()
+            if (newSink != null) {
+                bin.setAudioSink(newSink)
+                YtLogger.d(TAG, "Hot-swapped audio sink element to: ${newSink.name}")
+            }
+            
+            if (wasPlaying) {
+                bin.setState(State.PLAYING)
+                if (posNs > 0) {
+                    scope.launch {
+                        delay(50) // Allow GStreamer pipeline to settle into PLAYING before seeking
+                        try {
+                            bin.seekSimple(Format.TIME, EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE), posNs)
+                            _currentPosition.value = posNs / 1_000_000L
+                        } catch (_: Exception) {}
+                    }
+                }
+            } else {
+                bin.setState(State.PAUSED)
+            }
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "Failed to hot-swap audio sink: ${e.message}")
+        }
     }
 
     private fun elementAvailable(name: String): Boolean =

@@ -12,7 +12,7 @@ val ListThumbnailSize = 48.dp
 val ThumbnailCornerRadius = 3.dp
 val ExpandedThumbnailCornerRadius = 8.dp
 
-val SideRailWidth = 240.dp
+val SideRailWidth = 160.dp
 val SideRailCollapsedWidth = 80.dp
 val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp
