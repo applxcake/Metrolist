@@ -23,4 +23,8 @@ expect fun PlayerConnectedButtonGroup(
     isShuffled: Boolean = false,
     onRepeatClick: (() -> Unit)? = null,
     repeatMode: RepeatMode = RepeatMode.OFF,
+    onSleepTimerClick: (() -> Unit)? = null,
+    isSleepTimerActive: Boolean = false,
+    sleepTimerProgress: Float? = null,
+    sleepTimerContentDescription: String? = null,
 )

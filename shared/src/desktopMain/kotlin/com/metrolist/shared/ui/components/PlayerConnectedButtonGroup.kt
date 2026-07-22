@@ -75,6 +75,10 @@ actual fun PlayerConnectedButtonGroup(
     isShuffled: Boolean,
     onRepeatClick: (() -> Unit)?,
     repeatMode: RepeatMode,
+    onSleepTimerClick: (() -> Unit)?,
+    isSleepTimerActive: Boolean,
+    sleepTimerProgress: Float?,
+    sleepTimerContentDescription: String?,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp

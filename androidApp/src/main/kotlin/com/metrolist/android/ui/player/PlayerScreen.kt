@@ -167,9 +167,8 @@ import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
+import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
-import com.metrolist.shared.ui.components.PlayerControlAction
-import com.metrolist.shared.ui.components.PlayerControlStrip
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.model.RepeatMode
@@ -1640,54 +1639,61 @@ private fun BottomControlButtons(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PlayerControlStrip(
-                actions = listOfNotNull(
-                    PlayerControlAction(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.queue), onClick = {
-                        Timber.tag("Haptics").d("Trigger PlayerScreen queue button click")
+            val sleepTimerProgress = if (sleepTimerState.isActive) {
+                val totalMs = sleepTimerState.totalDurationMs
+                val remainingMs = sleepTimerState.remainingMs
+                if (totalMs != null && totalMs > 0L && remainingMs != null) {
+                    remainingMs.toFloat() / totalMs
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+
+            PlayerConnectedButtonGroup(
+                onQueueClick = onOpenQueue,
+                onVolumeClick = {},
+                onLyricsClick = {
+                    Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onIsLyricsVisibleChange(!isLyricsVisible)
+                },
+                isLyricsActive = isLyricsVisible,
+                isQueueActive = false, // Always false for the strip icon
+                modifier = Modifier,
+                compact = false,
+                volume = volume,
+                onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
+                onShuffleClick = if (showShuffle) {
+                    {
+                        Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        onOpenQueue()
-                    }),
-                    if (!isListenTogetherGuest) {
-                        PlayerControlAction(MetrolistIcons.Default.Bedtime, sleepTimerContentDescription(sleepTimerState), onClick = {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            onShowSleepTimerChange(true)
-                        }, checked = sleepTimerState.isActive, progress = if (sleepTimerState.isActive) {
-                            val totalMs = sleepTimerState.totalDurationMs
-                            val remainingMs = sleepTimerState.remainingMs
-                            if (totalMs != null && totalMs > 0L && remainingMs != null) {
-                                remainingMs.toFloat() / totalMs
-                            } else {
-                                null
-                            }
-                        } else {
-                            null
-                        })
-                    } else null,
-                    if (showShuffle) {
-                        PlayerControlAction(MetrolistIcons.Default.Shuffle, stringResource(R.string.shuffle), onClick = {
-                            Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            onToggleShuffle()
-                        }, checked = isShuffleOn)
-                    } else null,
-                    PlayerControlAction(LyricsIcon, stringResource(R.string.lyrics), onClick = {
-                        Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
+                        onToggleShuffle()
+                    }
+                } else null,
+                isShuffled = isShuffleOn,
+                onRepeatClick = if (showRepeat) {
+                    {
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        onIsLyricsVisibleChange(!isLyricsVisible)
-                    }, checked = isLyricsVisible),
-                    if (showRepeat) {
-                        PlayerControlAction(
-                            if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                            stringResource(R.string.sleep_timer_repeat),
-                            onClick = {
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                onToggleRepeat()
-                            },
-                            checked = repeatMode > 0,
-                        )
-                    } else null,
-                ),
+                        onToggleRepeat()
+                    }
+                } else null,
+                repeatMode = when (repeatMode) {
+                    1 -> RepeatMode.ONE
+                    2 -> RepeatMode.ALL
+                    else -> RepeatMode.OFF
+                },
+                onSleepTimerClick = if (!isListenTogetherGuest) {
+                    {
+                        Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onShowSleepTimerChange(true)
+                    }
+                } else null,
+                isSleepTimerActive = sleepTimerState.isActive,
+                sleepTimerProgress = sleepTimerProgress,
+                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
             )
 
             if (isListenTogetherGuest) {
