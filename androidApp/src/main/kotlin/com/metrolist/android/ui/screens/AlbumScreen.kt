@@ -164,14 +164,14 @@ fun AlbumScreen(
                 .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
         }
     }
-    
+
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { 
+                title = {
                     if (scrollBehavior.state.overlappedFraction > 0.5f) {
                         Text(
                             text = albumInfo?.title ?: "",
@@ -184,9 +184,9 @@ fun AlbumScreen(
                     FilledTonalIconButton(
                         onClick = onBackClick,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f) 
-                                Color.Transparent 
-                            else 
+                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f)
+                                Color.Transparent
+                            else
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
@@ -197,9 +197,9 @@ fun AlbumScreen(
                     FilledTonalIconButton(
                         onClick = { showMenu = true },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f) 
-                                Color.Transparent 
-                            else 
+                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f)
+                                Color.Transparent
+                            else
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
@@ -294,7 +294,7 @@ fun AlbumScreen(
                         itemsIndexed(songs) { index, song ->
                             val isCurrentSong = song.id == currentSong?.id
                             val isLiked = SongLikeState.isLiked(song.id)
-                            
+
                             val shape = when {
                                 songs.size == 1 -> RoundedCornerShape(20.dp)
                                 index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
@@ -583,9 +583,9 @@ private fun TrackListItem(
         enabled = Settings.shared.swipeToSong,
     ) {
         Surface(
-            color = if (isCurrentSong) 
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
-            else 
+            color = if (isCurrentSong)
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+            else
                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
             shape = shape,
             modifier = Modifier
@@ -655,7 +655,7 @@ private fun TrackListItem(
                         )
                         Spacer(Modifier.width(4.dp))
                     }
-                    
+
                     Row(modifier = Modifier.weight(1f, fill = false)) {
                         Row(modifier = Modifier.weight(1f, fill = false).clipToBounds()) {
                             song.artists.forEachIndexed { i, artist ->

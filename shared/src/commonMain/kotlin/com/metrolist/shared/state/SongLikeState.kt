@@ -43,7 +43,7 @@ object SongLikeState {
         try {
             val jsonString = Json.encodeToString(likedSongs)
             Settings.shared.likedSongsJson = jsonString
-            
+
             // Also sync likedSongIds for compatibility with other components
             Settings.shared.likedSongIds = likedSongs.joinToString(",") { it.id }
         } catch (_: Exception) {

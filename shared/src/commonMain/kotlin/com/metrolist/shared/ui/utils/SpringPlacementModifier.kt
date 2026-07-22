@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.round
  * A layout modifier node that smoothly animates an item's placement offset using a
  * physics-based spring, driven by Compose's lookahead layout pass.
  *
- * 
+ *
  * While the user is manually scrolling (dragging), the animation is skipped (snap)
  * so item placement tracks the finger exactly; once a programmatic re-flow happens
  * again, the spring resumes.

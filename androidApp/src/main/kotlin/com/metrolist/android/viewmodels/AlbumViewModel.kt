@@ -20,7 +20,7 @@ class AlbumViewModel(
     private val database: MusicDatabase,
 ) : ViewModel() {
     private val sharedViewModel = com.metrolist.shared.viewmodels.AlbumViewModel(albumId, viewModelScope)
-    
+
     val albumPage = sharedViewModel.albumPage
     val albumInfo = sharedViewModel.albumInfo
     val songs = sharedViewModel.songs

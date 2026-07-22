@@ -215,7 +215,7 @@ fun AboutScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val wannaPlayStr = stringResource(R.string.wanna_play_favorite_song)
     val yeahStr = stringResource(R.string.yeah)
-    
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
@@ -277,9 +277,9 @@ fun AboutScreen(
                         ),
                         modifier = Modifier.size(64.dp)
                     )
-            
+
                     Spacer(Modifier.width(20.dp))
-            
+
                     Column {
                         val metrolistName = stringResource(R.string.metrolist)
                             .lowercase(Locale.ROOT)
@@ -292,9 +292,9 @@ fun AboutScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                             letterSpacing = (-0.5).sp
                         )
-                
+
                         Spacer(Modifier.height(8.dp))
-                
+
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -310,7 +310,7 @@ fun AboutScreen(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
-                            
+
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
@@ -362,7 +362,7 @@ fun AboutScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         var leadClickCount by remember(leadDeveloper.name) { mutableIntStateOf(0) }
-                
+
                         ContributorAvatar(
                             avatarUrl = leadDeveloper.avatarUrl,
                             sizeDp = 110,
@@ -401,13 +401,13 @@ fun AboutScreen(
                             )
                         }
                     }
-                    
+
                     Spacer(Modifier.height(24.dp))
-                    
+
                     DeveloperSocials(uriHandler)
-                    
+
                     Spacer(Modifier.height(16.dp))
-                    
+
                     Button(
                         onClick = { runCatching { uriHandler.openUri("https://buymeacoffee.com/mostafaalagamy") } },
                         modifier = Modifier.fillMaxWidth(),
@@ -425,7 +425,7 @@ fun AboutScreen(
             }
 
             Spacer(Modifier.height(32.dp))
-            
+
             // Collaborators section
             Material3SettingsGroup(
                 title = stringResource(R.string.credits_collaborators_section),

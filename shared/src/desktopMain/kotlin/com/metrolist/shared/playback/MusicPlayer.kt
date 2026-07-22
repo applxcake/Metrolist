@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 actual class MusicPlayer actual constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    
+
     private val gstPlayer = GStreamerPlayer()
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)

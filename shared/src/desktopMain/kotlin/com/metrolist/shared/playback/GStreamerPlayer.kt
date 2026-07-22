@@ -64,12 +64,12 @@ class GStreamerPlayer {
     init {
         try {
             YtLogger.d(TAG, "Initializing GStreamer...")
-            
+
             val osName = System.getProperty("os.name").lowercase()
             if (osName.contains("mac") || osName.contains("linux")) {
                 configureDesktopRuntime(osName)
             }
-            
+
             Gst.init("Metrolist")
             if (!elementAvailable("souphttpsrc") && !elementAvailable("curlhttpsrc")) {
                 val missingHttpsMessage =
@@ -105,7 +105,7 @@ class GStreamerPlayer {
             loopThread.isDaemon = true
             loopThread.start()
             YtLogger.d(TAG, "GStreamer initialized successfully")
-            
+
             startPositionUpdates()
             startAudioDeviceMonitor()
         } catch (e: Throwable) {
@@ -191,7 +191,7 @@ class GStreamerPlayer {
 
                 if (_isPlaying.value && !isHotSwapping) {
                     _currentPosition.value += (delta * playbackSpeed).toLong()
-                    
+
                     syncCounter++
                     if (syncCounter >= 31) { // Sync with native every ~500ms
                         syncCounter = 0
@@ -221,10 +221,10 @@ class GStreamerPlayer {
 
     fun play(url: String, videoId: String = "unknown", headers: Map<String, String> = emptyMap()) {
         if (released.get()) return
-        
+
         val isRemote = url.startsWith("http")
         YtLogger.d(TAG, "Playing URL: $url (Remote: $isRemote)")
-        
+
         stop()
         hasStreamError = false
         _loadError.value = null
@@ -234,7 +234,7 @@ class GStreamerPlayer {
 
         try {
             val bin = PlayBin("playbin")
-            
+
             // Set audio sink explicitly
             val audioSink = findBestAudioSink()
             if (audioSink != null) {
@@ -266,7 +266,7 @@ class GStreamerPlayer {
 
             val playUrl = if (!isRemote && url.startsWith("/")) "file://$url" else url
             bin.setURI(java.net.URI.create(playUrl))
-            
+
             bin.bus.connect(Bus.EOS { source ->
                 YtLogger.d(TAG, "GStreamer EOS from ${source.name}")
                 _isPlaying.value = false
@@ -304,7 +304,7 @@ class GStreamerPlayer {
                     setLoadFailure(failure)
                 }
             })
-            
+
             bin.bus.connect { source, old, new, pending ->
                 if (source == bin) {
                     _isPlaying.value = (new == State.PLAYING)
@@ -315,7 +315,7 @@ class GStreamerPlayer {
             playBin = bin
             val result = bin.setState(State.PLAYING)
             YtLogger.d(TAG, "Set state to PLAYING result: $result")
-            
+
             if (result == StateChangeReturn.FAILURE) {
                 setLoadFailure(
                     DesktopPlaybackFailure(
@@ -416,7 +416,7 @@ class GStreamerPlayer {
                 bin.setAudioSink(newSink)
                 YtLogger.d(TAG, "Hot-swapped audio sink element to: ${newSink.name}")
             }
-            
+
             if (wasPlaying) {
                 bin.setState(State.PLAYING)
             } else {

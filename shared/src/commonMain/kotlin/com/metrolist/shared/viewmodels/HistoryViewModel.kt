@@ -38,12 +38,12 @@ class HistoryViewModel(
             val allHistory = mockHistory.sortedByDescending { it.playedAt }
             val now = currentTimeMillis()
             val dayMillis = 24 * 60 * 60 * 1000L
-            
+
             // Simplified grouping for common code
             val todayHistory = allHistory.filter { it.playedAt >= now - (now % dayMillis) }
-            val yesterdayHistory = allHistory.filter { 
-                it.playedAt >= now - (now % dayMillis) - dayMillis && 
-                it.playedAt < now - (now % dayMillis) 
+            val yesterdayHistory = allHistory.filter {
+                it.playedAt >= now - (now % dayMillis) - dayMillis &&
+                it.playedAt < now - (now % dayMillis)
             }
 
             _uiState.value = HistoryUiState(

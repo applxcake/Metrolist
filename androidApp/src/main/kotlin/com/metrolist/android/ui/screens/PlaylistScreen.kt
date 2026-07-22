@@ -255,7 +255,7 @@ fun PlaylistScreen(
             }
         }
     }
-    
+
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -273,7 +273,7 @@ fun PlaylistScreen(
         },
         topBar = {
             TopAppBar(
-                title = { 
+                title = {
                     if (scrollBehavior.state.overlappedFraction > 0.5f) {
                         Text(
                             text = playlistInfo?.title ?: "",
@@ -286,9 +286,9 @@ fun PlaylistScreen(
                     FilledTonalIconButton(
                         onClick = onBackClick,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f) 
-                                Color.Transparent 
-                            else 
+                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f)
+                                Color.Transparent
+                            else
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
@@ -299,9 +299,9 @@ fun PlaylistScreen(
                     FilledTonalIconButton(
                         onClick = { showMenu = true },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f) 
-                                Color.Transparent 
-                            else 
+                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f)
+                                Color.Transparent
+                            else
                                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                         ),
                     ) {
@@ -476,7 +476,7 @@ fun PlaylistScreen(
                             val isCurrentSong = song.id == currentSong?.id
                             val isLiked = SongLikeState.isLiked(song.id)
                             val occurrenceKey = occurrenceKey(song)
-                            
+
                             val shape = when {
                                 displayedSongs.size == 1 -> RoundedCornerShape(20.dp)
                                 index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
@@ -1006,8 +1006,8 @@ private fun TrackListItem(
     ) {
         Surface(
             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else if (isCurrentSong)
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
-            else 
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+            else
                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
             shape = shape,
             modifier = Modifier
@@ -1101,7 +1101,7 @@ private fun TrackListItem(
                         )
                         Spacer(Modifier.width(4.dp))
                     }
-                    
+
                     Row(modifier = Modifier.weight(1f, fill = false)) {
                         Row(modifier = Modifier.weight(1f, fill = false).clipToBounds()) {
                             song.artists.forEachIndexed { i, artist ->

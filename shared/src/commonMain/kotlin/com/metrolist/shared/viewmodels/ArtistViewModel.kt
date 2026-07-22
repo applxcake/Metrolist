@@ -32,7 +32,7 @@ class ArtistViewModel(
 
     fun loadArtist() {
         if (artistId == null) return
-        
+
         scope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
