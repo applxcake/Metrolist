@@ -101,8 +101,6 @@ class DiscordAuth(
 
     suspend fun refresh(refreshToken: String): DiscordAuthResult = refreshAccessToken(refreshToken)
 
-    // ---- token exchange ----
-
     private suspend fun exchangeAuthorizationCode(
         code: String,
         verifier: String,

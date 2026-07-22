@@ -1073,10 +1073,10 @@ class MusicService :
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         savePersistedPlaybackSnapshot()
-        if (Settings.shared.stopMusicOnTaskClear) {
-            stopPlayback()
-            stopSelf()
-        } else if (!player.isPlaying.value) {
+        if (Settings.shared.stopMusicOnTaskClear || !player.isPlaying.value) {
+            DiscordRpcManager.clear()
+            DiscordRpcManager.destroy()
+            if (Settings.shared.stopMusicOnTaskClear) stopPlayback()
             stopSelf()
         }
         super.onTaskRemoved(rootIntent)
@@ -1128,6 +1128,11 @@ class MusicService :
         }
 
         val isPlaying = player.isPlaying.value
+        if (!isPlaying) {
+            Timber.tag("DiscordSvc").d("syncDiscordState: paused, clearing presence")
+            DiscordRpcManager.clear()
+            return
+        }
         if (DiscordRpcManager.isShowingSong(songId, isPlaying)) {
             Timber.tag("DiscordSvc").d("syncDiscordState: dedup, already showing songId=%s isPlaying=%s", songId, isPlaying)
             return
@@ -2429,6 +2434,11 @@ class MusicService :
                 }
                 scheduleYouTubeHistoryRegistration(song)
                 scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song)
+
+                if (song != null && discordRpcEnabled && DiscordRpcManager.isReady()) {
+                    Timber.tag("DiscordSvc").d("song change: syncing discord state for %s", song.title)
+                    syncDiscordState()
+                }
 
                 previousSong = song
                 previousSongStartMs = now

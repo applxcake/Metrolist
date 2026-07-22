@@ -89,6 +89,9 @@ class DiscordGateway(
     @Volatile
     private var isOpen: Boolean = false
 
+    @Volatile
+    private var lastSetPresence: String? = null
+
     private val webSocketIdCounter = AtomicLong(0L)
 
     @Volatile
@@ -166,10 +169,14 @@ class DiscordGateway(
         }
     }
 
-    fun identify(token: String) {
-        val frame = buildIdentifyFrame(token)
+    fun updateLastSetPresence(presenceJson: String?) {
+        lastSetPresence = presenceJson
+    }
+
+    fun identify(token: String, presenceJson: String? = null) {
+        val frame = buildIdentifyFrame(token, presenceJson ?: lastSetPresence)
         send(frame)
-        Timber.tag(TAG).i("identify: IDENTIFY sent (token length=%d)", token.length)
+        Timber.tag(TAG).i("identify: IDENTIFY sent (token length=%d, hasPresence=%s)", token.length, presenceJson != null || lastSetPresence != null)
     }
 
     fun presenceUpdate(presenceJson: String) {
@@ -543,16 +550,19 @@ class DiscordGateway(
             }
     }
 
-    private fun buildIdentifyFrame(token: String): String {
+    private fun buildIdentifyFrame(token: String, presenceJson: String? = null): String {
         val d = JSONObject()
         d.put("token", token)
         d.put("intents", 0)
-        val props = JSONObject()
-        props.put("os", "android")
-        props.put("browser", "Discord Android")
-        props.put("device", appId)
-        d.put("properties", props)
+        d.put("properties", DiscordSuperProperties.superProperties)
         d.put("compress", false)
+        presenceJson?.let { raw ->
+            // raw is a full op 3 frame {"op":3,"d":{...}} — extract just the "d" object for IDENTIFY
+            val frame = JSONObject(raw)
+            if (frame.has("d")) {
+                d.put("presence", frame.get("d"))
+            }
+        }
         return wrapOp(IDENTIFY, d)
     }
 

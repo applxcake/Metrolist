@@ -23,6 +23,7 @@ object DiscordTokenStore {
     private const val EXPIRES_AT_KEY = "expires_at"
     private const val DEVICE_VENDOR_ID_KEY = "device_vendor_id"
     private const val CLIENT_UUID_KEY = "client_uuid"
+    private const val CLEAN_SHUTDOWN_KEY = "clean_shutdown"
     private const val TAG = "DiscordSvc"
 
     @Volatile
@@ -161,6 +162,15 @@ object DiscordTokenStore {
             newId
         }
 
+    fun setCleanShutdown(clean: Boolean) {
+        prefs?.edit { putBoolean(CLEAN_SHUTDOWN_KEY, clean) }
+        Timber.tag(TAG).d("tokenStore: cleanShutdown=%s", clean)
+    }
+
+    fun isCleanShutdown(): Boolean {
+        return prefs?.getBoolean(CLEAN_SHUTDOWN_KEY, true) ?: true
+    }
+
     fun clear() {
         prefs?.edit {
             remove(TOKEN_KEY)
@@ -168,6 +178,7 @@ object DiscordTokenStore {
             remove(EXPIRES_AT_KEY)
             remove(DEVICE_VENDOR_ID_KEY)
             remove(CLIENT_UUID_KEY)
+            remove(CLEAN_SHUTDOWN_KEY)
         }
         Timber.tag(TAG).d("tokenStore: cleared")
     }
