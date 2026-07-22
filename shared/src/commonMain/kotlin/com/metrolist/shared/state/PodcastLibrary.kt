@@ -7,12 +7,12 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 object PodcastLibrary {
@@ -22,7 +22,12 @@ object PodcastLibrary {
     suspend fun episodePosition(
         database: MusicDatabase,
         episodeId: String,
-    ): Long? = database.dao().getSongById(episodeId)?.song?.playbackPosition
+    ): Long? =
+        database
+            .dao()
+            .getSongById(episodeId)
+            ?.song
+            ?.playbackPosition
 
     suspend fun synchronize(
         database: MusicDatabase,
@@ -56,21 +61,24 @@ object PodcastLibrary {
         episode: EpisodeItem,
         saved: Boolean,
     ): Result<EpisodeItem> {
-        val result = GlobalYouTubeRepository.instance.setEpisodeSaved(
-            episodeId = episode.id,
-            saved = saved,
-            playlistSetVideoId = episode.playlistSetVideoId,
-        )
+        val result =
+            GlobalYouTubeRepository.instance.setEpisodeSaved(
+                episodeId = episode.id,
+                saved = saved,
+                playlistSetVideoId = episode.playlistSetVideoId,
+            )
         if (result.isFailure) return Result.failure(result.exceptionOrNull()!!)
 
-        val updated = if (saved) {
-            GlobalYouTubeRepository.instance.getSavedEpisodes(limit = null)
-                .firstOrNull { it.id == episode.id }
-                ?.let { savedEpisode -> savedEpisode.copy(podcastId = episode.podcastId ?: savedEpisode.podcastId) }
-                ?: episode.copy(saved = true)
-        } else {
-            episode.copy(saved = false, playlistSetVideoId = null)
-        }
+        val updated =
+            if (saved) {
+                GlobalYouTubeRepository.instance
+                    .getSavedEpisodes(limit = null)
+                    .firstOrNull { it.id == episode.id }
+                    ?.let { savedEpisode -> savedEpisode.copy(podcastId = episode.podcastId ?: savedEpisode.podcastId) }
+                    ?: episode.copy(saved = true)
+            } else {
+                episode.copy(saved = false, playlistSetVideoId = null)
+            }
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         upsertEpisode(database, updated, if (saved) now else null)
         _libraryChanges.tryEmit(Unit)

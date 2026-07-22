@@ -5,9 +5,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,42 +30,40 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.SongLikeState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalDensity
-import com.metrolist.android.ui.component.BottomSheetState
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -73,22 +71,23 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.settings.Settings
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
-import coil3.toBitmap
 import coil3.request.SuccessResult
-import com.metrolist.android.ui.theme.PlayerColorExtractor
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import com.metrolist.android.playback.LocalPlayerConnection
+import coil3.toBitmap
 import com.metrolist.android.R
+import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
@@ -236,13 +235,15 @@ fun AnchoredMiniPlayer(
         LaunchedEffect(song.id, useGradientMiniPlayer) {
             gradientColors = emptyList()
             if (useGradientMiniPlayer) {
-                    val cached = gradientColorsCache[song.id]
-                    if (cached != null) {
-                        gradientColors = cached
-                    } else {
-                        val thumbnailUrl = song.thumbnail
-                        withContext(Dispatchers.IO) {
-                            val request = ImageRequest.Builder(context)
+                val cached = gradientColorsCache[song.id]
+                if (cached != null) {
+                    gradientColors = cached
+                } else {
+                    val thumbnailUrl = song.thumbnail
+                    withContext(Dispatchers.IO) {
+                        val request =
+                            ImageRequest
+                                .Builder(context)
                                 .data(thumbnailUrl)
                                 .size(100, 100)
                                 .build()
@@ -251,16 +252,19 @@ fun AnchoredMiniPlayer(
                         if (bitmap != null) {
                             val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
                             if (swBitmap != null) {
-                                val palette = withContext(Dispatchers.Default) {
-                                    Palette.from(swBitmap)
-                                        .maximumColorCount(8)
-                                        .resizeBitmapArea(100 * 100)
-                                        .generate()
-                                }
-                                val extracted = PlayerColorExtractor.extractGradientColors(
-                                    palette = palette,
-                                    fallbackColor = 0xFF000000.toInt(),
-                                )
+                                val palette =
+                                    withContext(Dispatchers.Default) {
+                                        Palette
+                                            .from(swBitmap)
+                                            .maximumColorCount(8)
+                                            .resizeBitmapArea(100 * 100)
+                                            .generate()
+                                    }
+                                val extracted =
+                                    PlayerColorExtractor.extractGradientColors(
+                                        palette = palette,
+                                        fallbackColor = 0xFF000000.toInt(),
+                                    )
                                 gradientColorsCache[song.id] = extracted
                                 withContext(Dispatchers.Main) { gradientColors = extracted }
                             }
@@ -276,23 +280,25 @@ fun AnchoredMiniPlayer(
                     .fillMaxWidth()
                     .height(120.dp)
                     .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
-                    .clip(RoundedCornerShape(
-                        topStart = 28.dp,
-                        topEnd = 28.dp,
-                        bottomStart = 0.dp,
-                        bottomEnd = 0.dp
-                    ))
-                    .clickable(
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 28.dp,
+                            topEnd = 28.dp,
+                            bottomStart = 0.dp,
+                            bottomEnd = 0.dp,
+                        ),
+                    ).clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onExpand,
                     ),
-            shape = RoundedCornerShape(
-                topStart = 28.dp,
-                topEnd = 28.dp,
-                bottomStart = 0.dp,
-                bottomEnd = 0.dp
-            ),
+            shape =
+                RoundedCornerShape(
+                    topStart = 28.dp,
+                    topEnd = 28.dp,
+                    bottomStart = 0.dp,
+                    bottomEnd = 0.dp,
+                ),
             // When using blurred artwork background, make the card container transparent
             // and draw the artwork behind the content so it is cropped to the miniplayer.
             colors =
@@ -306,32 +312,37 @@ fun AnchoredMiniPlayer(
                     AsyncImage(
                         url = currentSong?.thumbnail ?: "",
                         contentDescription = null,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer {
-                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                    renderEffect = android.graphics.RenderEffect
-                                        .createBlurEffect(30f, 30f, android.graphics.Shader.TileMode.CLAMP)
-                                        .asComposeRenderEffect()
-                                }
-                            },
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .graphicsLayer {
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                        renderEffect =
+                                            android.graphics.RenderEffect
+                                                .createBlurEffect(30f, 30f, android.graphics.Shader.TileMode.CLAMP)
+                                                .asComposeRenderEffect()
+                                    }
+                                },
                         contentScale = ContentScale.Crop,
                     )
                 }
 
                 if (useGradientMiniPlayer) {
-                    val colors = if (gradientColors.isNotEmpty()) gradientColors
-                    else listOf(
-                        MaterialTheme.colorScheme.surfaceContainer,
-                        MaterialTheme.colorScheme.surfaceContainer,
-                    )
+                    val colors =
+                        if (gradientColors.isNotEmpty()) {
+                            gradientColors
+                        } else {
+                            listOf(
+                                MaterialTheme.colorScheme.surfaceContainer,
+                                MaterialTheme.colorScheme.surfaceContainer,
+                            )
+                        }
                     Box(
                         Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.horizontalGradient(colors),
-                            )
-                            .background(Color.Black.copy(alpha = 0.15f)),
+                            ).background(Color.Black.copy(alpha = 0.15f)),
                     )
                 }
 
@@ -386,26 +397,29 @@ fun AnchoredMiniPlayer(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    val btnModifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, buttonBorderColor, CircleShape)
+                    val btnModifier =
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, buttonBorderColor, CircleShape)
 
                     if (channelId != null) {
                         val isSubscribed = channelId == subscribedChannelId
                         Box(
-                            modifier = btnModifier
-                                .clickable(enabled = !isSubscribed) {
-                                    coroutineScope.launch {
-                                        val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
-                                        if (subscribed) subscribedChannelId = channelId
-                                        Toast.makeText(
-                                            context,
-                                            if (subscribed) subscribedMessage else subscribeFailedMessage,
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    }
-                                },
+                            modifier =
+                                btnModifier
+                                    .clickable(enabled = !isSubscribed) {
+                                        coroutineScope.launch {
+                                            val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
+                                            if (subscribed) subscribedChannelId = channelId
+                                            Toast
+                                                .makeText(
+                                                    context,
+                                                    if (subscribed) subscribedMessage else subscribeFailedMessage,
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                        }
+                                    },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -420,8 +434,9 @@ fun AnchoredMiniPlayer(
                     }
 
                     Box(
-                        modifier = btnModifier
-                            .clickable { SongLikeState.toggleLike(song) },
+                        modifier =
+                            btnModifier
+                                .clickable { SongLikeState.toggleLike(song) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

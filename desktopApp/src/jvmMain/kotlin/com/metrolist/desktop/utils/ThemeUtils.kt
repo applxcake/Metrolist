@@ -6,17 +6,17 @@ import com.metrolist.shared.settings.ThemeMode
 
 object ThemeUtils {
     private val detector = OsThemeDetector.getDetector()
-    
+
     init {
         // Initialize system theme detection
         updateSystemTheme()
-        
+
         // Register listener for theme changes
         detector.registerListener { isDark ->
             Settings.shared.systemInDarkTheme = isDark
         }
     }
-    
+
     private fun updateSystemTheme() {
         try {
             val isDark = detector.isDark
@@ -25,12 +25,21 @@ object ThemeUtils {
             Settings.shared.systemInDarkTheme = false
         }
     }
-    
+
     fun getCurrentThemeIsDark(): Boolean =
         when (Settings.shared.themeMode) {
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK -> true
-            ThemeMode.PURE_BLACK -> true
+            ThemeMode.LIGHT -> {
+                false
+            }
+
+            ThemeMode.DARK -> {
+                true
+            }
+
+            ThemeMode.PURE_BLACK -> {
+                true
+            }
+
             ThemeMode.AUTO -> {
                 try {
                     val isDark = detector.isDark
@@ -42,7 +51,7 @@ object ThemeUtils {
                 }
             }
         }
-    
+
     fun registerThemeChangeListener(listener: (Boolean) -> Unit) {
         detector.registerListener { isDark ->
             listener(isDark)

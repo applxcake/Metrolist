@@ -42,17 +42,17 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
-import com.metrolist.desktop.generated.resources.Res
-import com.metrolist.desktop.generated.resources.logo
-import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
+import com.metrolist.desktop.generated.resources.Res
+import com.metrolist.desktop.generated.resources.logo
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import org.jetbrains.compose.resources.painterResource
 
 private data class Contributor(
     val name: String,
@@ -61,22 +61,36 @@ private data class Contributor(
     val avatarUrl: String = "https://github.com/$githubHandle.png",
     val githubUrl: String = "https://github.com/$githubHandle",
     val sponsorUrl: String? = null,
-    val polygon: RoundedPolygon? = null
+    val polygon: RoundedPolygon? = null,
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val leadDeveloper = Contributor(
-    name = "l6t9",
-    role = "Lead Developer",
-    githubHandle = "l6t9",
-    polygon = MaterialShapes.Cookie9Sided
-)
+private val leadDeveloper =
+    Contributor(
+        name = "l6t9",
+        role = "Lead Developer",
+        githubHandle = "l6t9",
+        polygon = MaterialShapes.Cookie9Sided,
+    )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val collaborators = listOf(
-    Contributor(name = "Adriel O'Connel", role = "Collaborator", githubHandle = "adrielGGmotion", sponsorUrl = "https://github.com/sponsors/adrielGGmotion", polygon = MaterialShapes.Cookie4Sided),
-    Contributor(name = "Nyx", role = "Collaborator", githubHandle = "nyxiereal", sponsorUrl = "https://github.com/sponsors/nyxiereal", polygon = MaterialShapes.Cookie12Sided),
-)
+private val collaborators =
+    listOf(
+        Contributor(
+            name = "Adriel O'Connel",
+            role = "Collaborator",
+            githubHandle = "adrielGGmotion",
+            sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
+            polygon = MaterialShapes.Cookie4Sided,
+        ),
+        Contributor(
+            name = "Nyx",
+            role = "Collaborator",
+            githubHandle = "nyxiereal",
+            sponsorUrl = "https://github.com/sponsors/nyxiereal",
+            polygon = MaterialShapes.Cookie12Sided,
+        ),
+    )
 
 @Composable
 private fun ContributorAvatar(
@@ -85,7 +99,7 @@ private fun ContributorAvatar(
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
     contentDescription: String? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
 ) {
     Surface(
         onClick = onClick ?: {},
@@ -106,28 +120,26 @@ private fun ContributorAvatar(
 }
 
 @Composable
-private fun DeveloperSocials(
-    uriHandler: androidx.compose.ui.platform.UriHandler
-) {
+private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilledTonalButton(
             onClick = { uriHandler.openUri("https://lamp.delivery") },
-            modifier = Modifier.weight(1f).height(48.dp)
+            modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIcons.Outlined.Language, contentDescription = null)
         }
         FilledTonalButton(
             onClick = { uriHandler.openUri("https://github.com/l6t9") },
-            modifier = Modifier.weight(1f).height(48.dp)
+            modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIconsBrand.Github, contentDescription = null)
         }
         FilledTonalButton(
             onClick = { uriHandler.openUri("https://www.youtube.com/@LampDelivery") },
-            modifier = Modifier.weight(1f).height(48.dp)
+            modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIconsBrand.Youtube, contentDescription = null)
         }
@@ -140,10 +152,11 @@ fun AboutScreen(colorScheme: ColorScheme) {
     val uriHandler = LocalUriHandler.current
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(32.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -151,72 +164,75 @@ fun AboutScreen(colorScheme: ColorScheme) {
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.Start).padding(bottom = 24.dp),
-            color = colorScheme.onSurface
+            color = colorScheme.onSurface,
         )
 
         // App Header Section
         ElevatedCard(
             shape = RoundedCornerShape(32.dp),
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = colorScheme.surfaceContainerHigh
-            )
+            colors =
+                CardDefaults.elevatedCardColors(
+                    containerColor = colorScheme.surfaceContainerHigh,
+                ),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
             ) {
                 Image(
                     painter = painterResource(Res.drawable.logo),
                     contentDescription = "Metrolist",
-                    colorFilter = ColorFilter.tint(
-                        color = colorScheme.primary,
-                        blendMode = BlendMode.SrcIn,
-                    ),
-                    modifier = Modifier.size(64.dp)
+                    colorFilter =
+                        ColorFilter.tint(
+                            color = colorScheme.primary,
+                            blendMode = BlendMode.SrcIn,
+                        ),
+                    modifier = Modifier.size(64.dp),
                 )
-        
+
                 Spacer(Modifier.width(20.dp))
-        
+
                 Column {
                     Text(
                         text = "Metrolist",
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Black,
                         color = colorScheme.onSurface,
-                        letterSpacing = (-0.5).sp
+                        letterSpacing = (-0.5).sp,
                     )
-            
+
                     Spacer(Modifier.height(8.dp))
-            
+
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = colorScheme.primary.copy(alpha = 0.1f)
+                            color = colorScheme.primary.copy(alpha = 0.1f),
                         ) {
                             Text(
                                 text = BuildConfig.APP_VERSION,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
-                        
+
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                            color = colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         ) {
                             Text(
                                 text = "DESKTOP",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                     }
@@ -230,9 +246,10 @@ fun AboutScreen(colorScheme: ColorScheme) {
         ElevatedCard(
             shape = RoundedCornerShape(32.dp),
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = colorScheme.surfaceContainerHigh
-            )
+            colors =
+                CardDefaults.elevatedCardColors(
+                    containerColor = colorScheme.surfaceContainerHigh,
+                ),
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -240,17 +257,17 @@ fun AboutScreen(colorScheme: ColorScheme) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     ContributorAvatar(
                         avatarUrl = leadDeveloper.avatarUrl,
                         sizeDp = 110,
                         shape = leadDeveloper.polygon?.toShape() ?: CircleShape,
-                        contentDescription = leadDeveloper.name
+                        contentDescription = leadDeveloper.name,
                     )
 
                     Column(
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
                             text = leadDeveloper.name,
@@ -258,31 +275,32 @@ fun AboutScreen(colorScheme: ColorScheme) {
                             fontWeight = FontWeight.Black,
                             color = colorScheme.onSurface,
                             lineHeight = 38.sp,
-                            letterSpacing = (-0.5).sp
+                            letterSpacing = (-0.5).sp,
                         )
                         Text(
                             text = leadDeveloper.role,
                             style = MaterialTheme.typography.titleMedium,
                             color = colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
-                
+
                 Spacer(Modifier.height(24.dp))
-                
+
                 DeveloperSocials(uriHandler)
-                
+
                 Spacer(Modifier.height(16.dp))
-                
+
                 Button(
                     onClick = { uriHandler.openUri("https://buymeacoffee.com/l6t9") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primary,
-                        contentColor = colorScheme.onPrimary
-                    )
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = colorScheme.primary,
+                            contentColor = colorScheme.onPrimary,
+                        ),
                 ) {
                     Icon(MetrolistIconsBrand.BuyMeACoffee, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
@@ -292,24 +310,25 @@ fun AboutScreen(colorScheme: ColorScheme) {
         }
 
         Spacer(Modifier.height(32.dp))
-        
+
         // Collaborators
         SettingsGroup(
             title = "Collaborators",
-            colorScheme = colorScheme
+            colorScheme = colorScheme,
         ) {
             collaborators.forEach { contributor ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ContributorAvatar(
                         avatarUrl = contributor.avatarUrl,
                         sizeDp = 48,
                         shape = contributor.polygon?.toShape() ?: CircleShape,
-                        contentDescription = contributor.name
+                        contentDescription = contributor.name,
                     )
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
@@ -333,22 +352,24 @@ fun AboutScreen(colorScheme: ColorScheme) {
         // Community & Info
         SettingsGroup(
             title = "Community & Info",
-            colorScheme = colorScheme
+            colorScheme = colorScheme,
         ) {
-            val communityLinks = listOf(
-                Triple("Discord", MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
-                Triple("Telegram", MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
-                Triple("View Repository", MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist"),
-                Triple("License", MetrolistIcons.Outlined.Info, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE")
-            )
-            
+            val communityLinks =
+                listOf(
+                    Triple("Discord", MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
+                    Triple("Telegram", MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
+                    Triple("View Repository", MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist"),
+                    Triple("License", MetrolistIcons.Outlined.Info, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE"),
+                )
+
             communityLinks.forEach { (label, icon, url) ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { uriHandler.openUri(url) }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { uriHandler.openUri(url) }
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(icon, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(16.dp))

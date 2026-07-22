@@ -128,7 +128,19 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "General",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("server", "url", "websocket", "connection", "host", "approve", "join", "suggestions", "sync", "volume"),
+                searchKeywords =
+                    listOf(
+                        "server",
+                        "url",
+                        "websocket",
+                        "connection",
+                        "host",
+                        "approve",
+                        "join",
+                        "suggestions",
+                        "sync",
+                        "volume",
+                    ),
             ) {
                 SettingsActionRow(
                     title = "Server",
@@ -367,9 +379,10 @@ private fun LogsDialog(
                 statusMessage?.let { message ->
                     Text(
                         message,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics {
-                            liveRegion = LiveRegionMode.Polite
-                        },
+                        modifier =
+                            Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics {
+                                liveRegion = LiveRegionMode.Polite
+                            },
                         color = colorScheme.onSurfaceVariant,
                     )
                 }
@@ -406,7 +419,10 @@ private fun LogsDialog(
 }
 
 @Composable
-private fun LogEntryItem(entry: LogEntry, colorScheme: ColorScheme) {
+private fun LogEntryItem(
+    entry: LogEntry,
+    colorScheme: ColorScheme,
+) {
     val backgroundColor =
         when (entry.level) {
             LogLevel.ERROR -> colorScheme.errorContainer.copy(alpha = 0.3f)
@@ -504,29 +520,31 @@ private fun BlockedUsersDialog(
                                 modifier = Modifier.align(Alignment.End),
                             ) { Text("Block") }
                         }
-                    } else Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                    OutlinedTextField(
-                        value = newUsername,
-                        onValueChange = { newUsername = it },
-                        label = { Text("Username to block") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = newUsername,
+                                onValueChange = { newUsername = it },
+                                label = { Text("Username to block") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
 
-                    Button(
-                        onClick = {
-                            if (newUsername.isNotBlank()) {
-                                manager.blockUser(newUsername.trim())
-                                newUsername = ""
+                            Button(
+                                onClick = {
+                                    if (newUsername.isNotBlank()) {
+                                        manager.blockUser(newUsername.trim())
+                                        newUsername = ""
+                                    }
+                                },
+                                enabled = newUsername.isNotBlank(),
+                            ) {
+                                Icon(MetrolistIcons.Default.Add, contentDescription = "Block")
                             }
-                        },
-                        enabled = newUsername.isNotBlank(),
-                    ) {
-                        Icon(MetrolistIcons.Default.Add, contentDescription = "Block")
-                    }
+                        }
                     }
                 }
 

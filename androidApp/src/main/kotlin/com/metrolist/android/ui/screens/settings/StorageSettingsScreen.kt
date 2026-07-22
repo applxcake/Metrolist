@@ -120,8 +120,10 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         if (Settings.shared.maxSongCacheSize == -1) {
             0L
         } else {
-            (Settings.shared.maxSongCacheSize + Settings.shared.maxImageCacheSize +
-                Settings.shared.animatedCoverCacheSize) * 1024 * 1024L
+            (
+                Settings.shared.maxSongCacheSize + Settings.shared.maxImageCacheSize +
+                    Settings.shared.animatedCoverCacheSize
+            ) * 1024 * 1024L
         }
     val totalLimitLabel =
         if (Settings.shared.maxSongCacheSize == -1) {
@@ -215,9 +217,10 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     LaunchedEffect(Unit) {
         isCalculatingSizes = true
         while (isActive) {
-            songCacheSize = withContext(Dispatchers.IO) {
-                audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
-            }
+            songCacheSize =
+                withContext(Dispatchers.IO) {
+                    audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
+                }
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
             animatedCoverCacheSize = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
@@ -598,8 +601,15 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 title = stringResource(R.string.download_location),
                                 description =
                                     when (downloadLocation) {
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> stringResource(R.string.song_cache_location_shared_media_desc)
-                                        else -> stringResource(R.string.song_cache_location_internal_desc)
+                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
+                                            stringResource(
+                                                R.string.song_cache_location_shared_media_desc,
+                                            )
+                                        }
+
+                                        else -> {
+                                            stringResource(R.string.song_cache_location_internal_desc)
+                                        }
                                     },
                                 onClick = { downloadLocationDialog = true },
                             ),
@@ -632,9 +642,9 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.max_song_cache_size),
                         subtitle =
                             when (Settings.shared.maxSongCacheSize) {
-                                0 -> "${songCacheSizeText}/${stringResource(R.string.disable)}"
-                                -1 -> "${songCacheSizeText}/${stringResource(R.string.unlimited)}"
-                                else -> "${songCacheSizeText}/${formatFileSize(Settings.shared.maxSongCacheSize * 1024 * 1024L)}"
+                                0 -> "$songCacheSizeText/${stringResource(R.string.disable)}"
+                                -1 -> "$songCacheSizeText/${stringResource(R.string.unlimited)}"
+                                else -> "$songCacheSizeText/${formatFileSize(Settings.shared.maxSongCacheSize * 1024 * 1024L)}"
                             },
                         value =
                             songCacheValues
@@ -670,8 +680,15 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 title = stringResource(R.string.song_cache_location),
                                 description =
                                     when (audioCacheLocation) {
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> stringResource(R.string.song_cache_location_shared_media_desc)
-                                        else -> stringResource(R.string.song_cache_location_internal_desc)
+                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
+                                            stringResource(
+                                                R.string.song_cache_location_shared_media_desc,
+                                            )
+                                        }
+
+                                        else -> {
+                                            stringResource(R.string.song_cache_location_internal_desc)
+                                        }
                                     },
                                 onClick = { cacheLocationDialog = true },
                             ),
@@ -715,8 +732,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.max_image_cache_size),
                         subtitle =
                             when (Settings.shared.maxImageCacheSize) {
-                                0 -> "${imageCacheSizeText}/${stringResource(R.string.disable)}"
-                                else -> "${imageCacheSizeText}/${formatFileSize(Settings.shared.maxImageCacheSize * 1024 * 1024L)}"
+                                0 -> "$imageCacheSizeText/${stringResource(R.string.disable)}"
+                                else -> "$imageCacheSizeText/${formatFileSize(Settings.shared.maxImageCacheSize * 1024 * 1024L)}"
                             },
                         value =
                             imageCacheValues
@@ -767,8 +784,11 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.max_animated_cover_cache_size),
                         subtitle =
                             when (Settings.shared.animatedCoverCacheSize) {
-                                0 -> "${animatedCoverCacheSizeText}/${stringResource(R.string.disable)}"
-                                else -> "${animatedCoverCacheSizeText}/${formatFileSize(Settings.shared.animatedCoverCacheSize * 1024 * 1024L)}"
+                                0 -> "$animatedCoverCacheSizeText/${stringResource(R.string.disable)}"
+
+                                else -> "$animatedCoverCacheSizeText/${formatFileSize(
+                                    Settings.shared.animatedCoverCacheSize * 1024 * 1024L,
+                                )}"
                             },
                         value =
                             animatedCoverCacheValues

@@ -38,7 +38,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -51,8 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.constants.SideRailCollapsedWidth
 import com.metrolist.desktop.constants.SideRailWidth
-import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.HomeState
+import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
@@ -98,7 +97,6 @@ private var showAccountPanel by mutableStateOf(false)
 private val LayoutConstants.WidthClass.isCompact: Boolean
     get() = this == LayoutConstants.WidthClass.COMPACT
 
-
 @Composable
 private fun currentSelectedNavIndex(visibleItems: List<NavItem>): Int {
     val index = visibleItems.indexOfFirst { it.id == selectedNavId }.coerceAtLeast(0)
@@ -128,9 +126,17 @@ private fun toggleSidebarExpanded() {
 
 private fun refreshActionFor(pageKey: String): (() -> Unit)? =
     when (pageKey) {
-        LayoutConstants.PageKeys.HOME -> HomeState::refresh
-        LayoutConstants.NavIds.LIBRARY -> { { HomeState.fetchLibraryData(force = true) } }
-        else -> null
+        LayoutConstants.PageKeys.HOME -> {
+            HomeState::refresh
+        }
+
+        LayoutConstants.NavIds.LIBRARY -> {
+            { HomeState.fetchLibraryData(force = true) }
+        }
+
+        else -> {
+            null
+        }
     }
 
 private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
@@ -1102,12 +1108,13 @@ private fun RowScope.StandardContentSurface(
                 start = 8.dp,
                 end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
             ),
-        shape = RoundedCornerShape(
-            topStart = 16.dp,
-            topEnd = 16.dp,
-            bottomStart = 16.dp,
-            bottomEnd = 16.dp,
-        ),
+        shape =
+            RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomStart = 16.dp,
+                bottomEnd = 16.dp,
+            ),
         color = colorScheme.surfaceContainer,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

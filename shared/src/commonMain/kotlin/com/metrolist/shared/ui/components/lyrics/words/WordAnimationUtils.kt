@@ -13,15 +13,15 @@ internal class LyricAnimationState {
     val growAnimations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
     var isFirstRun = true
 
-    fun elevationFor(key: Long): Animatable<Float, AnimationVector1D> =
-        elevations.getOrPut(key) { Animatable(0f) }
+    fun elevationFor(key: Long): Animatable<Float, AnimationVector1D> = elevations.getOrPut(key) { Animatable(0f) }
 
-    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> =
-        growAnimations.getOrPut(index) { Animatable(0f) }
+    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> = growAnimations.getOrPut(index) { Animatable(0f) }
 }
 
-internal fun packElevationKey(isHeavy: Boolean, value: Long): Long =
-    (value shl 1) or (if (isHeavy) 1L else 0L)
+internal fun packElevationKey(
+    isHeavy: Boolean,
+    value: Long,
+): Long = (value shl 1) or (if (isHeavy) 1L else 0L)
 
 internal class VisualCluster(
     val start: Int,
@@ -73,7 +73,7 @@ internal class ClusterMeta(
 internal class AlignedSyllable(
     val syllable: WordTimestamp,
     val startOffset: Int,
-    val endOffset: Int
+    val endOffset: Int,
 )
 
 internal class ReconstructedWord(
@@ -82,12 +82,13 @@ internal class ReconstructedWord(
     val wordStartTimeMs: Long,
     val wordEndTimeMs: Long,
     val wordLen: Int,
-    val syllables: List<AlignedSyllable>
+    val syllables: List<AlignedSyllable>,
 )
 
-internal fun Char.Companion.toCodePoint(high: Char, low: Char): Int {
-    return ((high.code - 0xD800) shl 10) + (low.code - 0xDC00) + 0x10000
-}
+internal fun Char.Companion.toCodePoint(
+    high: Char,
+    low: Char,
+): Int = ((high.code - 0xD800) shl 10) + (low.code - 0xDC00) + 0x10000
 
 internal fun String.codePointAt(index: Int): Int {
     if (index >= length) return 0
@@ -106,7 +107,8 @@ internal fun isCJK(text: String): Boolean {
     while (i < text.length) {
         val cp = text.codePointAt(i)
         if (cp in 0x4E00..0x9FFF || cp in 0x3400..0x4DBF || cp in 0x20000..0x2A6DF ||
-            cp in 0x3040..0x309F || cp in 0x30A0..0x30FF || cp in 0xAC00..0xD7AF) {
+            cp in 0x3040..0x309F || cp in 0x30A0..0x30FF || cp in 0xAC00..0xD7AF
+        ) {
             return true
         }
         i += if (Character.isSupplementaryCodePoint(cp)) 2 else 1
@@ -130,14 +132,16 @@ internal fun isJoiningScript(text: String): Boolean = isArabic(text)
 
 internal fun containsJoiningScript(text: String): Boolean = isJoiningScript(text)
 
-internal fun Char.isBidiOrInvisible(): Boolean = when (this) {
-    '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
-    '\u2066', '\u2067', '\u2068', '\u2069', '\uFEFF' -> true
-    else -> false
-}
+internal fun Char.isBidiOrInvisible(): Boolean =
+    when (this) {
+        '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
+        '\u2066', '\u2067', '\u2068', '\u2069', '\uFEFF',
+        -> true
 
-internal fun String.stripBidiControls(): String =
-    filterNot { it.isBidiOrInvisible() }
+        else -> false
+    }
+
+internal fun String.stripBidiControls(): String = filterNot { it.isBidiOrInvisible() }
 
 internal fun isRtlText(text: String): Boolean {
     var i = 0
@@ -151,6 +155,4 @@ internal fun isRtlText(text: String): Boolean {
     return false
 }
 
-internal fun accelerateDecelerateInterpolation(input: Float): Float {
-    return (kotlin.math.cos((input + 1f) * kotlin.math.PI) / 2f + 0.5f).toFloat()
-}
+internal fun accelerateDecelerateInterpolation(input: Float): Float = (kotlin.math.cos((input + 1f) * kotlin.math.PI) / 2f + 0.5f).toFloat()

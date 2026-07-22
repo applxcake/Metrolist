@@ -1,6 +1,5 @@
 package com.metrolist.android.ui
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.webkit.CookieManager
@@ -15,10 +14,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -26,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -41,13 +40,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.startActivitySafely
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.metrolist.shared.api.innertube.models.AccountInfo
+import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -99,129 +99,136 @@ fun LoginScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
-            if (tvWarningAccepted) AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { webViewContext ->
-                    WebView(webViewContext).apply {
-                        webViewRef = this
-                        webViewClient =
-                            object : WebViewClient() {
-                                override fun onPageStarted(
-                                    view: WebView,
-                                    url: String?,
-                                    favicon: android.graphics.Bitmap?,
-                                ) {
-                                    super.onPageStarted(view, url, favicon)
-                                    isLoading = true
-                                    android.util.Log.d("LoginScreen", "Page started: $url")
-                                }
+            if (tvWarningAccepted) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { webViewContext ->
+                        WebView(webViewContext).apply {
+                            webViewRef = this
+                            webViewClient =
+                                object : WebViewClient() {
+                                    override fun onPageStarted(
+                                        view: WebView,
+                                        url: String?,
+                                        favicon: android.graphics.Bitmap?,
+                                    ) {
+                                        super.onPageStarted(view, url, favicon)
+                                        isLoading = true
+                                        android.util.Log.d("LoginScreen", "Page started: $url")
+                                    }
 
-                                override fun onPageFinished(
-                                    view: WebView,
-                                    url: String?,
-                                ) {
-                                    isLoading = false
-                                    android.util.Log.d("LoginScreen", "Page finished: $url")
+                                    override fun onPageFinished(
+                                        view: WebView,
+                                        url: String?,
+                                    ) {
+                                        isLoading = false
+                                        android.util.Log.d("LoginScreen", "Page finished: $url")
 
-                                    if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
-                                        hasCompletedLogin = true
+                                        if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
+                                            hasCompletedLogin = true
 
-                                        val cookie = CookieManager.getInstance().getCookie(url)
+                                            val cookie = CookieManager.getInstance().getCookie(url)
 
-                                        val visitorDataDeferred = CompletableDeferred<String?>()
-                                        val dataSyncIdDeferred = CompletableDeferred<String?>()
-                                        val authUserDeferred = CompletableDeferred<String?>()
+                                            val visitorDataDeferred = CompletableDeferred<String?>()
+                                            val dataSyncIdDeferred = CompletableDeferred<String?>()
+                                            val authUserDeferred = CompletableDeferred<String?>()
 
-                                        jsInterface.onVisitorDataReceived = { vData ->
-                                            if (!visitorDataDeferred.isCompleted) {
-                                                visitorDataDeferred.complete(vData)
+                                            jsInterface.onVisitorDataReceived = { vData ->
+                                                if (!visitorDataDeferred.isCompleted) {
+                                                    visitorDataDeferred.complete(vData)
+                                                }
                                             }
-                                        }
-                                        jsInterface.onDataSyncIdReceived = { dSyncId ->
-                                            if (!dataSyncIdDeferred.isCompleted) {
-                                                dataSyncIdDeferred.complete(dSyncId)
+                                            jsInterface.onDataSyncIdReceived = { dSyncId ->
+                                                if (!dataSyncIdDeferred.isCompleted) {
+                                                    dataSyncIdDeferred.complete(dSyncId)
+                                                }
                                             }
-                                        }
-                                        jsInterface.onAuthUserReceived = { authUser ->
-                                            if (!authUserDeferred.isCompleted) {
-                                                authUserDeferred.complete(authUser)
-                                            }
-                                        }
-
-                                        loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
-                                        loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
-                                        loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
-
-                                        coroutineScope.launch {
-                                            val visitorData = visitorDataDeferred.await() ?: ""
-                                            val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
-                                            val authUser = authUserDeferred.await() ?: "0"
-
-                                            if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
-                                                errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
-                                                hasCompletedLogin = false
-                                                return@launch
+                                            jsInterface.onAuthUserReceived = { authUser ->
+                                                if (!authUserDeferred.isCompleted) {
+                                                    authUserDeferred.complete(authUser)
+                                                }
                                             }
 
-                                            try {
-                                                authManager.saveCredentials(
-                                                    cookie = cookie,
-                                                    visitorData = visitorData,
-                                                    dataSyncId = dataSyncId,
-                                                    accountInfo = AccountInfo("", null, null, null),
-                                                    authUser = authUser,
-                                                )
+                                            loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
+                                            loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
+                                            loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
 
-                                                authManager.fetchAndSaveAccountInfo()
+                                            coroutineScope.launch {
+                                                val visitorData = visitorDataDeferred.await() ?: ""
+                                                val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
+                                                val authUser = authUserDeferred.await() ?: "0"
 
-                                                delay(300.milliseconds)
-
-                                                webViewRef?.apply {
-                                                    stopLoading()
-                                                    clearHistory()
-                                                    clearCache(true)
-                                                    clearFormData()
+                                                if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
+                                                    errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                                                    hasCompletedLogin = false
+                                                    return@launch
                                                 }
 
-                                                context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                                    }?.let(context::startActivitySafely)
-                                            } catch (e: Exception) {
-                                                errorMessage = resources.getString(R.string.login_failed_with_error, e.message)
-                                                hasCompletedLogin = false
+                                                try {
+                                                    authManager.saveCredentials(
+                                                        cookie = cookie,
+                                                        visitorData = visitorData,
+                                                        dataSyncId = dataSyncId,
+                                                        accountInfo = AccountInfo("", null, null, null),
+                                                        authUser = authUser,
+                                                    )
+
+                                                    authManager.fetchAndSaveAccountInfo()
+
+                                                    delay(300.milliseconds)
+
+                                                    webViewRef?.apply {
+                                                        stopLoading()
+                                                        clearHistory()
+                                                        clearCache(true)
+                                                        clearFormData()
+                                                    }
+
+                                                    context.packageManager
+                                                        .getLaunchIntentForPackage(context.packageName)
+                                                        ?.apply {
+                                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                                        }?.let(context::startActivitySafely)
+                                                } catch (e: Exception) {
+                                                    errorMessage = resources.getString(R.string.login_failed_with_error, e.message)
+                                                    hasCompletedLogin = false
+                                                }
                                             }
                                         }
                                     }
-                                }
 
-                                override fun onReceivedError(
-                                    view: WebView,
-                                    request: android.webkit.WebResourceRequest?,
-                                    error: android.webkit.WebResourceError,
-                                ) {
-                                    super.onReceivedError(view, request, error)
-                                    android.util.Log.e("LoginScreen", "WebView error: ${error.description} (${error.errorCode}) for ${request?.url}")
-                                    errorMessage = resources.getString(R.string.page_load_failed_with_error, error.description)
-                                    isLoading = false
+                                    override fun onReceivedError(
+                                        view: WebView,
+                                        request: android.webkit.WebResourceRequest?,
+                                        error: android.webkit.WebResourceError,
+                                    ) {
+                                        super.onReceivedError(view, request, error)
+                                        android.util.Log.e(
+                                            "LoginScreen",
+                                            "WebView error: ${error.description} (${error.errorCode}) for ${request?.url}",
+                                        )
+                                        errorMessage = resources.getString(R.string.page_load_failed_with_error, error.description)
+                                        isLoading = false
+                                    }
                                 }
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                setSupportZoom(true)
+                                builtInZoomControls = true
+                                displayZoomControls = false
+                                cacheMode = WebSettings.LOAD_DEFAULT
+                                userAgentString = WebSettings.getDefaultUserAgent(webViewContext)
                             }
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                            setSupportZoom(true)
-                            builtInZoomControls = true
-                            displayZoomControls = false
-                            cacheMode = WebSettings.LOAD_DEFAULT
-                            userAgentString = WebSettings.getDefaultUserAgent(webViewContext)
+                            webChromeClient = WebChromeClient()
+                            addJavascriptInterface(jsInterface, "Android")
+                            isLoading = true
+                            loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
                         }
-                        webChromeClient = WebChromeClient()
-                        addJavascriptInterface(jsInterface, "Android")
-                        isLoading = true
-                        loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
-                    }
-                },
-            )
+                    },
+                )
+            }
 
             if (!tvWarningAccepted) {
                 AlertDialog(
@@ -241,7 +248,15 @@ fun LoginScreen(
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { tvWarningAccepted = true }, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp))) { Text(stringResource(R.string.continue_action)) }
+                        Button(
+                            onClick = {
+                                tvWarningAccepted = true
+                            },
+                            modifier =
+                                Modifier.tvFocusHighlight(
+                                    RoundedCornerShape(100.dp),
+                                ),
+                        ) { Text(stringResource(R.string.continue_action)) }
                     },
                 )
             }

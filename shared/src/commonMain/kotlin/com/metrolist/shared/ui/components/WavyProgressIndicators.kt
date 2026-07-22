@@ -11,7 +11,6 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ContainedLoadingIndicator as MaterialContainedLoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +19,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.ContainedLoadingIndicator as MaterialContainedLoadingIndicator
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -60,12 +60,13 @@ fun LoadingScreen(
     label: String = "Loading",
 ) {
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                liveRegion = LiveRegionMode.Polite
-            },
+        modifier =
+            modifier
+                .fillMaxSize()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = label
+                    liveRegion = LiveRegionMode.Polite
+                },
         contentAlignment = Alignment.Center,
     ) {
         ContainedLoadingIndicator()

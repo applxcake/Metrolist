@@ -14,9 +14,9 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -250,14 +250,15 @@ class PlayerConnection(
     fun startRadio(song: SongItem) {
         if (isGuestPlaybackLocked()) return
         radioJob?.cancel()
-        radioJob = scope.launch {
-            val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
-            if (songs.isEmpty()) return@launch
-            val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-            withContext(Dispatchers.Main.immediate) {
-                playQueue(songs, seedIndex, context.getString(R.string.song_radio_title, song.title))
+        radioJob =
+            scope.launch {
+                val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
+                if (songs.isEmpty()) return@launch
+                val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                withContext(Dispatchers.Main.immediate) {
+                    playQueue(songs, seedIndex, context.getString(R.string.song_radio_title, song.title))
+                }
             }
-        }
     }
 
     fun togglePlayPause() {
@@ -285,7 +286,10 @@ class PlayerConnection(
         service?.stopPlayback()
     }
 
-    fun startSleepTimer(durationMs: Long, fadeOut: Boolean) {
+    fun startSleepTimer(
+        durationMs: Long,
+        fadeOut: Boolean,
+    ) {
         service?.startSleepTimer(durationMs, fadeOut)
     }
 
@@ -307,7 +311,12 @@ class PlayerConnection(
         _currentPosition.value = position.coerceAtLeast(0L)
     }
 
-    fun playbackSpeed(): Float = service?.player?.exoPlayerInstance?.playbackParameters?.speed ?: 1f
+    fun playbackSpeed(): Float =
+        service
+            ?.player
+            ?.exoPlayerInstance
+            ?.playbackParameters
+            ?.speed ?: 1f
 
     fun currentPositionMs(): Long = service?.player?.exoPlayerInstance?.currentPosition ?: _currentPosition.value
 
@@ -427,7 +436,10 @@ class PlayerConnection(
         }
     }
 
-    fun setEffectiveArtworkUrl(songId: String, url: String) {
+    fun setEffectiveArtworkUrl(
+        songId: String,
+        url: String,
+    ) {
         val player = service?.player
         if (player != null) {
             player.setEffectiveArtworkUrl(songId, url)

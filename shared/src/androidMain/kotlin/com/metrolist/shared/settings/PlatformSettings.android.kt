@@ -15,9 +15,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
-import com.russhwolf.settings.Settings as KmpSettings
 import com.russhwolf.settings.coroutines.toBlockingSettings
 import com.russhwolf.settings.datastore.DataStoreSettings
+import com.russhwolf.settings.Settings as KmpSettings
 
 // This fixes preferences not being transferred from standalone to KMP
 // PLEASE do not change this file unless you know what you are doing

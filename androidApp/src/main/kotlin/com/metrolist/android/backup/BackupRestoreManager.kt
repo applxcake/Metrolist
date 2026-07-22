@@ -10,10 +10,11 @@ import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Process
-import com.metrolist.android.playback.MusicService
+import androidx.core.database.sqlite.transaction
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import com.metrolist.android.playback.MusicService
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
@@ -25,8 +26,8 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -42,185 +43,212 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.core.database.sqlite.transaction
 
 class BackupRestoreManager(
     private val context: Context,
     private val database: MusicDatabase,
     private val applicationScope: CoroutineScope,
 ) {
-    suspend fun backup(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val databasePath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
-            val snapshot = File(context.cacheDir, "backup-$BACKUP_DATABASE_ENTRY")
-            val archive = File(context.cacheDir, "metrolist-backup.zip.tmp")
-            snapshot.delete()
-            archive.delete()
-            try {
-                createDatabaseSnapshot(File(databasePath), snapshot)
-                ZipOutputStream(archive.outputStream().buffered()).use { zip ->
-                    zip.putNextEntry(ZipEntry(BACKUP_MANIFEST_ENTRY))
-                    zip.write(
-                        json.encodeToString(
-                            BackupManifest.serializer(),
-                            BackupManifest(BackupManifest.CURRENT_FORMAT_VERSION, BackupPlatform.ANDROID, readDatabaseVersion(snapshot)),
-                        ).toByteArray(),
-                    )
-                    zip.closeEntry()
-                    zip.putNextEntry(ZipEntry(BACKUP_SETTINGS_ENTRY))
-                    zip.write(json.encodeToString(PortableSettings.serializer(), Settings.shared.exportPortableSettings()).toByteArray())
-                    zip.closeEntry()
-                    zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
-                    snapshot.inputStream().buffered().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                }
-                context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
-                    archive.inputStream().buffered().use { it.copyTo(output) }
-                } ?: error("Could not open backup destination")
-                Unit
-            } finally {
+    suspend fun backup(uri: Uri): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val databasePath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
+                val snapshot = File(context.cacheDir, "backup-$BACKUP_DATABASE_ENTRY")
+                val archive = File(context.cacheDir, "metrolist-backup.zip.tmp")
                 snapshot.delete()
                 archive.delete()
+                try {
+                    createDatabaseSnapshot(File(databasePath), snapshot)
+                    ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+                        zip.putNextEntry(ZipEntry(BACKUP_MANIFEST_ENTRY))
+                        zip.write(
+                            json
+                                .encodeToString(
+                                    BackupManifest.serializer(),
+                                    BackupManifest(
+                                        BackupManifest.CURRENT_FORMAT_VERSION,
+                                        BackupPlatform.ANDROID,
+                                        readDatabaseVersion(snapshot),
+                                    ),
+                                ).toByteArray(),
+                        )
+                        zip.closeEntry()
+                        zip.putNextEntry(ZipEntry(BACKUP_SETTINGS_ENTRY))
+                        zip.write(
+                            json.encodeToString(PortableSettings.serializer(), Settings.shared.exportPortableSettings()).toByteArray(),
+                        )
+                        zip.closeEntry()
+                        zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
+                        snapshot.inputStream().buffered().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                        archive.inputStream().buffered().use { it.copyTo(output) }
+                    } ?: error("Could not open backup destination")
+                    Unit
+                } finally {
+                    snapshot.delete()
+                    archive.delete()
+                }
             }
         }
-    }
 
-    suspend fun restore(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
-        var restoreStage = RestoreStage.READING_BACKUP
-        runCatching {
-            val currentDbPath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
-            val currentDbVersion = database.openHelper.writableDatabase.version
-            val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
-            val stagedSettings = File(context.cacheDir, "restore-$BACKUP_SETTINGS_ENTRY")
-            val stagedLegacySettings = File(context.cacheDir, "restore-$LEGACY_SETTINGS_ENTRY")
+    suspend fun restore(uri: Uri): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            var restoreStage = RestoreStage.READING_BACKUP
+            runCatching {
+                val currentDbPath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
+                val currentDbVersion = database.openHelper.writableDatabase.version
+                val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
+                val stagedSettings = File(context.cacheDir, "restore-$BACKUP_SETTINGS_ENTRY")
+                val stagedLegacySettings = File(context.cacheDir, "restore-$LEGACY_SETTINGS_ENTRY")
 
-            stagedDb.delete()
-            stagedSettings.delete()
-            stagedLegacySettings.delete()
-
-            var foundDb = false
-            var foundSettings = false
-            var foundLegacySettings = false
-            var manifest: BackupManifest? = null
-            var entryCount = 0
-            var extractedBytes = 0L
-            context.contentResolver.openInputStream(uri)?.use { rawInput ->
-                ZipInputStream(rawInput.buffered()).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null) {
-                        check(++entryCount <= MAX_ARCHIVE_ENTRIES) { "Backup contains too many entries" }
-                        when (entry.name) {
-                            BACKUP_DATABASE_ENTRY -> {
-                                check(!foundDb) { "Backup contains duplicate database entries" }
-                                foundDb = true
-                                extractedBytes += stagedDb.outputStream().buffered().use { zip.copyTo(it, MAX_DATABASE_BYTES) }
-                            }
-                            BACKUP_SETTINGS_ENTRY -> {
-                                check(!foundSettings) { "Backup contains duplicate settings entries" }
-                                foundSettings = true
-                                extractedBytes += stagedSettings.outputStream().buffered().use { zip.copyTo(it, MAX_SETTINGS_BYTES) }
-                            }
-                            LEGACY_SETTINGS_ENTRY -> {
-                                check(!foundLegacySettings) { "Backup contains duplicate legacy settings entries" }
-                                foundLegacySettings = true
-                                extractedBytes += stagedLegacySettings.outputStream().buffered().use { zip.copyTo(it, MAX_SETTINGS_BYTES) }
-                            }
-                            BACKUP_MANIFEST_ENTRY -> {
-                                check(manifest == null) { "Backup contains duplicate manifests" }
-                                val bytes = zip.readLimited(MAX_MANIFEST_BYTES)
-                                extractedBytes += bytes.size
-                                manifest = json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString())
-                            }
-                            "$BACKUP_DATABASE_ENTRY-wal", "$BACKUP_DATABASE_ENTRY-shm" -> extractedBytes += zip.discard(MAX_DATABASE_BYTES)
-                            else -> extractedBytes += zip.discard(MAX_UNKNOWN_ENTRY_BYTES)
-                        }
-                        check(extractedBytes <= MAX_TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
-                        zip.closeEntry()
-                        entry = zip.nextEntry
-                    }
-                }
-            } ?: error("Could not open backup")
-
-            if (!foundDb && !foundSettings && !foundLegacySettings) {
-                error("Backup does not contain Metrolist data")
-            }
-            manifest?.let {
-                require(it.formatVersion in 1..BackupManifest.CURRENT_FORMAT_VERSION) { "Unsupported backup format" }
-            }
-
-            restoreStage = RestoreStage.READING_SETTINGS
-            val restoredSettings = if (foundSettings) {
-                json.decodeFromString(PortableSettings.serializer(), stagedSettings.readText()).also(Settings.shared::validatePortableSettings)
-            } else if (foundLegacySettings) {
-                readLegacySettings(stagedLegacySettings)
-            } else {
-                null
-            }
-
-            if (foundDb) {
-                restoreStage = RestoreStage.VALIDATING_DATABASE
-                val backupMetadata = readDatabaseMetadata(stagedDb)
-                check(backupMetadata.version > 0) { "Backup database version is missing or invalid" }
-                if (backupMetadata.version > currentDbVersion) {
-                    throw IncompatibleBackupException(backupMetadata.version, currentDbVersion)
-                }
-                val currentIdentityHash = readRoomIdentityHash(File(currentDbPath))
-                val requiresConversion = shouldConvertRestoredDatabase(
-                    backupVersion = backupMetadata.version,
-                    backupIdentityHash = backupMetadata.identityHash,
-                    currentVersion = currentDbVersion,
-                    currentIdentityHash = currentIdentityHash,
-                )
-                if (requiresConversion) {
-                    restoreStage = RestoreStage.CONVERTING_DATABASE
-                    convertLegacyDatabase(stagedDb, File(currentDbPath))
-                }
-            }
-
-            val previousSettings = Settings.shared.exportPortableSettings()
-            var databaseRollback: DatabaseRollback? = null
-
-            try {
-                restoreStage = RestoreStage.STOPPING_APP
-                withContext(Dispatchers.Main) {
-                    context.stopService(Intent(context, MusicService::class.java))
-                }
-                delay(500.milliseconds)
-                if (foundDb) {
-                    applicationScope.coroutineContext[Job]?.cancelAndJoin()
-                    database.close()
-                }
-                restoreStage = RestoreStage.INSTALLING_DATABASE
-                if (foundDb) databaseRollback = promoteDatabase(stagedDb, File(currentDbPath))
-                restoreStage = RestoreStage.VERIFYING_DATABASE
-                if (foundDb) verifyRestoredDatabaseOpens()
-                restoreStage = RestoreStage.APPLYING_SETTINGS
-                restoredSettings?.let(Settings.shared::importPortableSettings)
-                restoreStage = RestoreStage.RESTARTING_APP
-                scheduleRestart()
-                databaseRollback?.commit()
                 stagedDb.delete()
                 stagedSettings.delete()
                 stagedLegacySettings.delete()
-                withContext(Dispatchers.Main) {
-                    Process.killProcess(Process.myPid())
-                }
-            } catch (error: Throwable) {
-                runCatching { databaseRollback?.rollback() }.onFailure(error::addSuppressed)
-                runCatching { Settings.shared.importPortableSettings(previousSettings) }
-                if (foundDb) {
-                    runCatching { scheduleRestart() }
-                    withContext(Dispatchers.Main) { Process.killProcess(Process.myPid()) }
-                }
-                throw error
-            }
-        }.recoverCatching { error ->
-            if (error is CancellationException || error is RestoreException) throw error
-            throw RestoreFailedException(restoreStage, error)
-        }
-    }
 
-    private fun createDatabaseSnapshot(source: File, destination: File) {
+                var foundDb = false
+                var foundSettings = false
+                var foundLegacySettings = false
+                var manifest: BackupManifest? = null
+                var entryCount = 0
+                var extractedBytes = 0L
+                context.contentResolver.openInputStream(uri)?.use { rawInput ->
+                    ZipInputStream(rawInput.buffered()).use { zip ->
+                        var entry = zip.nextEntry
+                        while (entry != null) {
+                            check(++entryCount <= MAX_ARCHIVE_ENTRIES) { "Backup contains too many entries" }
+                            when (entry.name) {
+                                BACKUP_DATABASE_ENTRY -> {
+                                    check(!foundDb) { "Backup contains duplicate database entries" }
+                                    foundDb = true
+                                    extractedBytes += stagedDb.outputStream().buffered().use { zip.copyTo(it, MAX_DATABASE_BYTES) }
+                                }
+
+                                BACKUP_SETTINGS_ENTRY -> {
+                                    check(!foundSettings) { "Backup contains duplicate settings entries" }
+                                    foundSettings = true
+                                    extractedBytes += stagedSettings.outputStream().buffered().use { zip.copyTo(it, MAX_SETTINGS_BYTES) }
+                                }
+
+                                LEGACY_SETTINGS_ENTRY -> {
+                                    check(!foundLegacySettings) { "Backup contains duplicate legacy settings entries" }
+                                    foundLegacySettings = true
+                                    extractedBytes +=
+                                        stagedLegacySettings.outputStream().buffered().use { zip.copyTo(it, MAX_SETTINGS_BYTES) }
+                                }
+
+                                BACKUP_MANIFEST_ENTRY -> {
+                                    check(manifest == null) { "Backup contains duplicate manifests" }
+                                    val bytes = zip.readLimited(MAX_MANIFEST_BYTES)
+                                    extractedBytes += bytes.size
+                                    manifest = json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString())
+                                }
+
+                                "$BACKUP_DATABASE_ENTRY-wal", "$BACKUP_DATABASE_ENTRY-shm" -> {
+                                    extractedBytes += zip.discard(MAX_DATABASE_BYTES)
+                                }
+
+                                else -> {
+                                    extractedBytes += zip.discard(MAX_UNKNOWN_ENTRY_BYTES)
+                                }
+                            }
+                            check(extractedBytes <= MAX_TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
+                            zip.closeEntry()
+                            entry = zip.nextEntry
+                        }
+                    }
+                } ?: error("Could not open backup")
+
+                if (!foundDb && !foundSettings && !foundLegacySettings) {
+                    error("Backup does not contain Metrolist data")
+                }
+                manifest?.let {
+                    require(it.formatVersion in 1..BackupManifest.CURRENT_FORMAT_VERSION) { "Unsupported backup format" }
+                }
+
+                restoreStage = RestoreStage.READING_SETTINGS
+                val restoredSettings =
+                    if (foundSettings) {
+                        json
+                            .decodeFromString(
+                                PortableSettings.serializer(),
+                                stagedSettings.readText(),
+                            ).also(Settings.shared::validatePortableSettings)
+                    } else if (foundLegacySettings) {
+                        readLegacySettings(stagedLegacySettings)
+                    } else {
+                        null
+                    }
+
+                if (foundDb) {
+                    restoreStage = RestoreStage.VALIDATING_DATABASE
+                    val backupMetadata = readDatabaseMetadata(stagedDb)
+                    check(backupMetadata.version > 0) { "Backup database version is missing or invalid" }
+                    if (backupMetadata.version > currentDbVersion) {
+                        throw IncompatibleBackupException(backupMetadata.version, currentDbVersion)
+                    }
+                    val currentIdentityHash = readRoomIdentityHash(File(currentDbPath))
+                    val requiresConversion =
+                        shouldConvertRestoredDatabase(
+                            backupVersion = backupMetadata.version,
+                            backupIdentityHash = backupMetadata.identityHash,
+                            currentVersion = currentDbVersion,
+                            currentIdentityHash = currentIdentityHash,
+                        )
+                    if (requiresConversion) {
+                        restoreStage = RestoreStage.CONVERTING_DATABASE
+                        convertLegacyDatabase(stagedDb, File(currentDbPath))
+                    }
+                }
+
+                val previousSettings = Settings.shared.exportPortableSettings()
+                var databaseRollback: DatabaseRollback? = null
+
+                try {
+                    restoreStage = RestoreStage.STOPPING_APP
+                    withContext(Dispatchers.Main) {
+                        context.stopService(Intent(context, MusicService::class.java))
+                    }
+                    delay(500.milliseconds)
+                    if (foundDb) {
+                        applicationScope.coroutineContext[Job]?.cancelAndJoin()
+                        database.close()
+                    }
+                    restoreStage = RestoreStage.INSTALLING_DATABASE
+                    if (foundDb) databaseRollback = promoteDatabase(stagedDb, File(currentDbPath))
+                    restoreStage = RestoreStage.VERIFYING_DATABASE
+                    if (foundDb) verifyRestoredDatabaseOpens()
+                    restoreStage = RestoreStage.APPLYING_SETTINGS
+                    restoredSettings?.let(Settings.shared::importPortableSettings)
+                    restoreStage = RestoreStage.RESTARTING_APP
+                    scheduleRestart()
+                    databaseRollback?.commit()
+                    stagedDb.delete()
+                    stagedSettings.delete()
+                    stagedLegacySettings.delete()
+                    withContext(Dispatchers.Main) {
+                        Process.killProcess(Process.myPid())
+                    }
+                } catch (error: Throwable) {
+                    runCatching { databaseRollback?.rollback() }.onFailure(error::addSuppressed)
+                    runCatching { Settings.shared.importPortableSettings(previousSettings) }
+                    if (foundDb) {
+                        runCatching { scheduleRestart() }
+                        withContext(Dispatchers.Main) { Process.killProcess(Process.myPid()) }
+                    }
+                    throw error
+                }
+            }.recoverCatching { error ->
+                if (error is CancellationException || error is RestoreException) throw error
+                throw RestoreFailedException(restoreStage, error)
+            }
+        }
+
+    private fun createDatabaseSnapshot(
+        source: File,
+        destination: File,
+    ) {
         destination.delete()
         BundledSQLiteDriver().open(source.absolutePath).use { connection ->
             connection.execSQL("VACUUM main INTO '${destination.absolutePath.sqliteLiteral()}'")
@@ -228,7 +256,10 @@ class BackupRestoreManager(
         readDatabaseVersion(destination)
     }
 
-    private fun java.io.InputStream.copyTo(output: java.io.OutputStream, maxBytes: Long): Long {
+    private fun java.io.InputStream.copyTo(
+        output: java.io.OutputStream,
+        maxBytes: Long,
+    ): Long {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var total = 0L
         while (true) {
@@ -248,20 +279,32 @@ class BackupRestoreManager(
         }
 
     private fun java.io.InputStream.discard(maxBytes: Long): Long =
-        copyTo(object : java.io.OutputStream() { override fun write(value: Int) = Unit }, maxBytes)
+        copyTo(
+            object : java.io.OutputStream() {
+                override fun write(value: Int) = Unit
+            },
+            maxBytes,
+        )
 
     private suspend fun readLegacySettings(file: File): PortableSettings {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         return try {
             val store = PreferenceDataStoreFactory.create(scope = scope) { file }
-            val values = store.data.first().asMap().mapKeys { it.key.name }
+            val values =
+                store.data
+                    .first()
+                    .asMap()
+                    .mapKeys { it.key.name }
             Settings.shared.portableSettingsFromLegacy(values).also(Settings.shared::validatePortableSettings)
         } finally {
             scope.cancel()
         }
     }
 
-    private fun convertLegacyDatabase(legacy: File, current: File) {
+    private fun convertLegacyDatabase(
+        legacy: File,
+        current: File,
+    ) {
         val legacyVersion = readDatabaseVersion(legacy)
         val converted = File(context.cacheDir, "converted-$BACKUP_DATABASE_ENTRY")
         createDatabaseSnapshot(current, converted)
@@ -271,22 +314,27 @@ class BackupRestoreManager(
             db.execSQL("ATTACH DATABASE '${legacy.absolutePath.sqliteLiteral()}' AS legacy")
             db.transaction {
                 try {
-                    val tables = rawQuery(
-                        "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata')",
-                        null,
-                    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+                    val tables =
+                        rawQuery(
+                            "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata')",
+                            null,
+                        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
                     tables.forEach { table ->
                         execSQL("DELETE FROM main.${table.sqlIdentifier()}")
                         if (legacyVersion == 1 && table in VERSION_ONE_EXPLICIT_TABLES) return@forEach
-                        val sourceTable = when {
-                            legacyTableExists(this, table) -> table
-                            table == "speed_dial" && legacyTableExists(
-                                this,
-                                "speed_dial_item"
-                            ) -> "speed_dial_item"
+                        val sourceTable =
+                            when {
+                                legacyTableExists(this, table) -> table
 
-                            else -> null
-                        } ?: return@forEach
+                                table == "speed_dial" &&
+                                    legacyTableExists(
+                                        this,
+                                        "speed_dial_item",
+                                    )
+                                -> "speed_dial_item"
+
+                                else -> null
+                            } ?: return@forEach
                         val currentColumns = tableColumns(this, "main", table)
                         val legacyColumns = tableColumns(this, "legacy", sourceTable)
                         val sharedColumns = currentColumns.intersect(legacyColumns).toMutableSet()
@@ -294,10 +342,11 @@ class BackupRestoreManager(
                         val needsCachedAudioKind =
                             table == "cached_audio" && "kind" !in legacyColumns
                         if (needsSpeedDialIndex) sharedColumns.remove("index")
-                        val suppliedColumns = buildSet {
-                            if (needsSpeedDialIndex) add("index")
-                            if (needsCachedAudioKind) add("kind")
-                        }
+                        val suppliedColumns =
+                            buildSet {
+                                if (needsSpeedDialIndex) add("index")
+                                if (needsCachedAudioKind) add("kind")
+                            }
                         val missingRequired =
                             requiredColumns(this, table) - legacyColumns - suppliedColumns
                         check(missingRequired.isEmpty()) {
@@ -305,16 +354,18 @@ class BackupRestoreManager(
                         }
                         if (sharedColumns.isNotEmpty() || suppliedColumns.isNotEmpty()) {
                             val columns = sharedColumns.joinToString(",") { it.sqlIdentifier() }
-                            val targetColumns = buildList {
-                                if (columns.isNotEmpty()) add(columns)
-                                if (needsSpeedDialIndex) add("\"index\"")
-                                if (needsCachedAudioKind) add("\"kind\"")
-                            }.joinToString(",")
-                            val sourceColumns = buildList {
-                                if (columns.isNotEmpty()) add(columns)
-                                if (needsSpeedDialIndex) add("(ROW_NUMBER() OVER (ORDER BY createDate,id)-1)")
-                                if (needsCachedAudioKind) add("'CACHE'")
-                            }.joinToString(",")
+                            val targetColumns =
+                                buildList {
+                                    if (columns.isNotEmpty()) add(columns)
+                                    if (needsSpeedDialIndex) add("\"index\"")
+                                    if (needsCachedAudioKind) add("\"kind\"")
+                                }.joinToString(",")
+                            val sourceColumns =
+                                buildList {
+                                    if (columns.isNotEmpty()) add(columns)
+                                    if (needsSpeedDialIndex) add("(ROW_NUMBER() OVER (ORDER BY createDate,id)-1)")
+                                    if (needsCachedAudioKind) add("'CACHE'")
+                                }.joinToString(",")
                             execSQL(
                                 "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) SELECT $sourceColumns FROM legacy.${sourceTable.sqlIdentifier()}",
                             )
@@ -354,15 +405,30 @@ class BackupRestoreManager(
         )
     }
 
-    private fun legacyTableExists(db: SQLiteDatabase, table: String): Boolean =
-        db.rawQuery("SELECT 1 FROM legacy.sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
+    private fun legacyTableExists(
+        db: SQLiteDatabase,
+        table: String,
+    ): Boolean = db.rawQuery("SELECT 1 FROM legacy.sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
 
-    private fun tableColumns(db: SQLiteDatabase, schema: String, table: String): LinkedHashSet<String> =
+    private fun tableColumns(
+        db: SQLiteDatabase,
+        schema: String,
+        table: String,
+    ): LinkedHashSet<String> =
         db.rawQuery("PRAGMA $schema.table_info(${table.sqlIdentifier()})", null).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) }.toCollection(linkedSetOf())
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        cursor.getString(cursor.getColumnIndexOrThrow("name")),
+                    )
+                }
+            }.toCollection(linkedSetOf())
         }
 
-    private fun requiredColumns(db: SQLiteDatabase, table: String): Set<String> =
+    private fun requiredColumns(
+        db: SQLiteDatabase,
+        table: String,
+    ): Set<String> =
         db.rawQuery("PRAGMA main.table_info(${table.sqlIdentifier()})", null).use { cursor ->
             val name = cursor.getColumnIndexOrThrow("name")
             val notNull = cursor.getColumnIndexOrThrow("notnull")
@@ -384,9 +450,13 @@ class BackupRestoreManager(
     }
 
     private fun String.sqliteLiteral(): String = replace("'", "''")
+
     private fun String.sqlIdentifier(): String = "\"${replace("\"", "\"\"")}\""
 
-    private fun promoteDatabase(stagedDb: File, currentDb: File): DatabaseRollback {
+    private fun promoteDatabase(
+        stagedDb: File,
+        currentDb: File,
+    ): DatabaseRollback {
         val backupDb = File(currentDb.path + ".restore_backup")
         val backupWal = File(currentDb.path + ".restore_backup-wal")
         val backupShm = File(currentDb.path + ".restore_backup-shm")
@@ -411,17 +481,21 @@ class BackupRestoreManager(
         return rollback
     }
 
-    private fun moveIfExists(source: File, destination: File) {
+    private fun moveIfExists(
+        source: File,
+        destination: File,
+    ) {
         if (source.exists()) check(source.renameTo(destination)) { "Failed to move ${source.name}" }
     }
 
-    private suspend fun scheduleRestart() = withContext(Dispatchers.Main) {
-        context.startActivity(
-            Intent(context, RestoreRestartActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-            },
-        )
-    }
+    private suspend fun scheduleRestart() =
+        withContext(Dispatchers.Main) {
+            context.startActivity(
+                Intent(context, RestoreRestartActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                },
+            )
+        }
 
     private data class DatabaseRollback(
         val current: File,
@@ -443,7 +517,12 @@ class BackupRestoreManager(
             restoreSidecar(File(current.path + "-shm"), backupShm, hadShm, promotionCompleted)
         }
 
-        private fun restoreSidecar(currentSidecar: File, backupSidecar: File, existed: Boolean, promotionCompleted: Boolean) {
+        private fun restoreSidecar(
+            currentSidecar: File,
+            backupSidecar: File,
+            existed: Boolean,
+            promotionCompleted: Boolean,
+        ) {
             if (backupSidecar.exists()) {
                 currentSidecar.delete()
                 check(backupSidecar.renameTo(currentSidecar)) { "Failed to roll back ${currentSidecar.name}" }
@@ -470,15 +549,22 @@ class BackupRestoreManager(
             database.readRoomIdentityHash()
         }
 
-    private fun SQLiteDatabase.readRoomIdentityHash(): String? = runCatching {
-        rawQuery("SELECT identity_hash FROM room_master_table WHERE id = 42", null).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-    }.getOrNull()
+    private fun SQLiteDatabase.readRoomIdentityHash(): String? =
+        runCatching {
+            rawQuery("SELECT identity_hash FROM room_master_table WHERE id = 42", null).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
 
-    private data class DatabaseMetadata(val version: Int, val identityHash: String?)
+    private data class DatabaseMetadata(
+        val version: Int,
+        val identityHash: String?,
+    )
 
-    open class RestoreException(message: String, cause: Throwable? = null) : Exception(message, cause)
+    open class RestoreException(
+        message: String,
+        cause: Throwable? = null,
+    ) : Exception(message, cause)
 
     class IncompatibleBackupException(
         val backupVersion: Int,

@@ -16,8 +16,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -151,69 +151,72 @@ class SongDownloadManager(
 
     internal fun queuedRequests(): List<DownloadRequest> = synchronized(queueLock) { readQueue() }
 
-    internal suspend fun processNext(): Boolean = withContext(Dispatchers.IO) {
-        val request = synchronized(queueLock) {
-            val next = readQueue().filter { it.state == DownloadQueueState.QUEUED }.minByOrNull { it.enqueuedAt }
-                ?: return@withContext false
-            updateRequestLocked(next.song.id) {
-                it.copy(state = DownloadQueueState.RUNNING, updatedAt = System.currentTimeMillis(), lastError = null)
-            }
-            next
-        }
-        val song = request.song
-        val task = DownloadTask(song.id, AudioDownloadControl())
-        if (activeDownloads.putIfAbsent(song.id, task) != null) return@withContext true
-        val currentState = queuedRequests().firstOrNull { it.song.id == song.id }?.state
-        if (currentState == null) {
-            activeDownloads.remove(song.id)
-            return@withContext true
-        }
-        if (currentState == DownloadQueueState.PAUSED) task.control.pause()
-        showAggregateNotification(force = true)
-        try {
-            val resource = requireNotNull(resolvePlaybackResource(song)) { "No playback resource available" }
-            audioCacheManager.downloadSong(
-                song = song,
-                resource = resource,
-                control = task.control,
-            ) { downloadedBytes, totalBytes ->
-                task.downloadedBytes = downloadedBytes
-                task.totalBytes = totalBytes
-                persistProgress(task)
-                showAggregateNotification()
-            }
-            if (!task.control.isCancelled) {
-                updateRequest(song.id) {
-                    it.copy(
-                        state = DownloadQueueState.COMPLETED,
-                        downloadedBytes = task.downloadedBytes,
-                        totalBytes = task.totalBytes,
-                        updatedAt = System.currentTimeMillis(),
-                    )
+    internal suspend fun processNext(): Boolean =
+        withContext(Dispatchers.IO) {
+            val request =
+                synchronized(queueLock) {
+                    val next =
+                        readQueue().filter { it.state == DownloadQueueState.QUEUED }.minByOrNull { it.enqueuedAt }
+                            ?: return@withContext false
+                    updateRequestLocked(next.song.id) {
+                        it.copy(state = DownloadQueueState.RUNNING, updatedAt = System.currentTimeMillis(), lastError = null)
+                    }
+                    next
                 }
-                showAggregateNotification(force = true)
+            val song = request.song
+            val task = DownloadTask(song.id, AudioDownloadControl())
+            if (activeDownloads.putIfAbsent(song.id, task) != null) return@withContext true
+            val currentState = queuedRequests().firstOrNull { it.song.id == song.id }?.state
+            if (currentState == null) {
+                activeDownloads.remove(song.id)
+                return@withContext true
             }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            if (task.control.isCancelled) {
-                showAggregateNotification(force = true)
-            } else {
-                updateRequest(song.id) {
-                    it.copy(
-                        state = DownloadQueueState.FAILED,
-                        updatedAt = System.currentTimeMillis(),
-                        attemptCount = it.attemptCount + 1,
-                        lastError = e.message,
-                    )
+            if (currentState == DownloadQueueState.PAUSED) task.control.pause()
+            showAggregateNotification(force = true)
+            try {
+                val resource = requireNotNull(resolvePlaybackResource(song)) { "No playback resource available" }
+                audioCacheManager.downloadSong(
+                    song = song,
+                    resource = resource,
+                    control = task.control,
+                ) { downloadedBytes, totalBytes ->
+                    task.downloadedBytes = downloadedBytes
+                    task.totalBytes = totalBytes
+                    persistProgress(task)
+                    showAggregateNotification()
                 }
-                showAggregateNotification(force = true)
-                Timber.tag(TAG).w(e, "download failed songId=%s", song.id)
+                if (!task.control.isCancelled) {
+                    updateRequest(song.id) {
+                        it.copy(
+                            state = DownloadQueueState.COMPLETED,
+                            downloadedBytes = task.downloadedBytes,
+                            totalBytes = task.totalBytes,
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                    }
+                    showAggregateNotification(force = true)
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (task.control.isCancelled) {
+                    showAggregateNotification(force = true)
+                } else {
+                    updateRequest(song.id) {
+                        it.copy(
+                            state = DownloadQueueState.FAILED,
+                            updatedAt = System.currentTimeMillis(),
+                            attemptCount = it.attemptCount + 1,
+                            lastError = e.message,
+                        )
+                    }
+                    showAggregateNotification(force = true)
+                    Timber.tag(TAG).w(e, "download failed songId=%s", song.id)
+                }
+            } finally {
+                activeDownloads.remove(song.id)
             }
-        } finally {
-            activeDownloads.remove(song.id)
+            true
         }
-        true
-    }
 
     fun cancelAll() {
         synchronized(queueLock) { writeQueue(emptyList()) }
@@ -222,14 +225,15 @@ class SongDownloadManager(
 
     private fun enqueue(song: SongItem) {
         synchronized(queueLock) {
-            val requests = readQueue()
-                .takeUnless { queue ->
-                    queue.isNotEmpty() && queue.all {
-                        it.state == DownloadQueueState.COMPLETED || it.state == DownloadQueueState.FAILED
-                    }
-                }
-                .orEmpty()
-                .toMutableList()
+            val requests =
+                readQueue()
+                    .takeUnless { queue ->
+                        queue.isNotEmpty() &&
+                            queue.all {
+                                it.state == DownloadQueueState.COMPLETED || it.state == DownloadQueueState.FAILED
+                            }
+                    }.orEmpty()
+                    .toMutableList()
             val existingIndex = requests.indexOfFirst { it.song.id == song.id }
             val request = DownloadRequest(song = song, enqueuedAt = System.currentTimeMillis())
             if (existingIndex >= 0) {
@@ -250,11 +254,17 @@ class SongDownloadManager(
         }
     }
 
-    private fun updateRequest(songId: String, transform: (DownloadRequest) -> DownloadRequest) {
+    private fun updateRequest(
+        songId: String,
+        transform: (DownloadRequest) -> DownloadRequest,
+    ) {
         synchronized(queueLock) { updateRequestLocked(songId, transform) }
     }
 
-    private fun updateRequestLocked(songId: String, transform: (DownloadRequest) -> DownloadRequest) {
+    private fun updateRequestLocked(
+        songId: String,
+        transform: (DownloadRequest) -> DownloadRequest,
+    ) {
         val requests = readQueue().toMutableList()
         val index = requests.indexOfFirst { it.song.id == songId }
         if (index >= 0) {
@@ -320,14 +330,14 @@ class SongDownloadManager(
         val actionText = if (paused) R.string.download_resume_all else R.string.download_pause_all
         val actionIcon = if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause
 
-        return NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat
+            .Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.small_icon)
             .setContentTitle(
                 context.getString(
                     if (paused) R.string.download_notification_paused else R.string.download_notification_title,
                 ),
-            )
-            .setContentText(
+            ).setContentText(
                 context.resources.getQuantityString(
                     R.plurals.download_notification_progress,
                     requests.size,
@@ -335,8 +345,7 @@ class SongDownloadManager(
                     requests.size,
                     failedCount,
                 ),
-            )
-            .setContentIntent(openAppPendingIntent())
+            ).setContentIntent(openAppPendingIntent())
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -347,13 +356,10 @@ class SongDownloadManager(
                 android.R.drawable.ic_menu_close_clear_cancel,
                 context.getString(R.string.download_cancel_all),
                 actionPendingIntent(ACTION_CANCEL_ALL),
-            )
-            .build()
+            ).build()
     }
 
-    private fun showAggregateNotification(
-        force: Boolean = false,
-    ) {
+    private fun showAggregateNotification(force: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!force && now - lastNotificationAt < NOTIFICATION_THROTTLE_MS) return
         lastNotificationAt = now
@@ -380,9 +386,7 @@ class SongDownloadManager(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    private fun actionPendingIntent(
-        action: String,
-    ): PendingIntent =
+    private fun actionPendingIntent(action: String): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             action.hashCode(),

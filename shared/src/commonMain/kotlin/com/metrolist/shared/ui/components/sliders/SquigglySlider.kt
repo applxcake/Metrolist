@@ -30,13 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -66,9 +66,10 @@ fun SquigglySlider(
     colors: SliderColors = SliderDefaults.colors(),
     isPlaying: Boolean = true,
 ) {
-    val hasValidRange = valueRange.start.isFinite() &&
-        valueRange.endInclusive.isFinite() &&
-        valueRange.endInclusive > valueRange.start
+    val hasValidRange =
+        valueRange.start.isFinite() &&
+            valueRange.endInclusive.isFinite() &&
+            valueRange.endInclusive > valueRange.start
     val effectiveEnabled = enabled && hasValidRange
     val primaryColor = if (effectiveEnabled) colors.activeTrackColor else colors.disabledActiveTrackColor
     val inactiveColor = if (effectiveEnabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
@@ -78,22 +79,29 @@ fun SquigglySlider(
     var dragPosition by remember { mutableFloatStateOf(value) }
 
     val duration = if (hasValidRange) valueRange.endInclusive - valueRange.start else 0f
-    val safeValue = if (hasValidRange && value.isFinite()) {
-        value.coerceIn(valueRange.start, valueRange.endInclusive)
-    } else {
-        valueRange.start.takeIf { it.isFinite() } ?: 0f
-    }
+    val safeValue =
+        if (hasValidRange && value.isFinite()) {
+            value.coerceIn(valueRange.start, valueRange.endInclusive)
+        } else {
+            valueRange.start.takeIf { it.isFinite() } ?: 0f
+        }
     val currentValue = if (isDragging) dragPosition else safeValue
     val position = currentValue - valueRange.start
 
-    fun valueForX(x: Float, width: Int): Float {
+    fun valueForX(
+        x: Float,
+        width: Int,
+    ): Float {
         if (!hasValidRange || width <= 0) return safeValue
         val visualFraction = (x / width).coerceIn(0f, 1f)
         val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - visualFraction else visualFraction
         return valueRange.start + fraction * duration
     }
 
-    fun updateValue(newValue: Float, finished: Boolean = false) {
+    fun updateValue(
+        newValue: Float,
+        finished: Boolean = false,
+    ) {
         if (!effectiveEnabled) return
         onValueChange(newValue.coerceIn(valueRange.start, valueRange.endInclusive))
         if (finished) onValueChangeFinished?.invoke()
@@ -155,11 +163,12 @@ fun SquigglySlider(
                 .fillMaxWidth()
                 .height(48.dp)
                 .semantics {
-                    progressBarRangeInfo = if (hasValidRange) {
-                        ProgressBarRangeInfo(safeValue, valueRange)
-                    } else {
-                        ProgressBarRangeInfo(0f, 0f..1f)
-                    }
+                    progressBarRangeInfo =
+                        if (hasValidRange) {
+                            ProgressBarRangeInfo(safeValue, valueRange)
+                        } else {
+                            ProgressBarRangeInfo(0f, 0f..1f)
+                        }
                     if (effectiveEnabled) {
                         setProgress { targetValue ->
                             updateValue(targetValue, finished = true)
@@ -168,20 +177,19 @@ fun SquigglySlider(
                     } else {
                         disabled()
                     }
-                }
-                .onKeyEvent { event ->
+                }.onKeyEvent { event ->
                     if (!effectiveEnabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    val direction = when (event.key) {
-                        Key.DirectionLeft -> if (layoutDirection == LayoutDirection.Rtl) 1f else -1f
-                        Key.DirectionRight -> if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-                        Key.DirectionDown -> -1f
-                        Key.DirectionUp -> 1f
-                        else -> return@onKeyEvent false
-                    }
+                    val direction =
+                        when (event.key) {
+                            Key.DirectionLeft -> if (layoutDirection == LayoutDirection.Rtl) 1f else -1f
+                            Key.DirectionRight -> if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+                            Key.DirectionDown -> -1f
+                            Key.DirectionUp -> 1f
+                            else -> return@onKeyEvent false
+                        }
                     updateValue(safeValue + direction * duration / 100f, finished = true)
                     true
-                }
-                .focusable(effectiveEnabled)
+                }.focusable(effectiveEnabled)
                 .then(
                     if (effectiveEnabled) {
                         Modifier

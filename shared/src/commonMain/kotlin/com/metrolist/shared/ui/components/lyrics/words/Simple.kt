@@ -56,51 +56,60 @@ internal fun SimpleWordAnimation(
         val widthPx = constraints.maxWidth
         if (widthPx <= 0) return@BoxWithConstraints
 
-        val textLayoutResult = remember(mainText, lyricStyle, widthPx) {
-            textMeasurer.measure(
-                text = AnnotatedString(mainText),
-                style = lyricStyle,
-                constraints = Constraints(minWidth = widthPx, maxWidth = widthPx)
-            )
-        }
+        val textLayoutResult =
+            remember(mainText, lyricStyle, widthPx) {
+                textMeasurer.measure(
+                    text = AnnotatedString(mainText),
+                    style = lyricStyle,
+                    constraints = Constraints(minWidth = widthPx, maxWidth = widthPx),
+                )
+            }
 
         val lineCount = textLayoutResult.lineCount
         val lineLefts = remember(textLayoutResult) { FloatArray(lineCount) { i -> textLayoutResult.getLineLeft(i) } }
         val lineRights = remember(textLayoutResult) { FloatArray(lineCount) { i -> textLayoutResult.getLineRight(i) } }
 
-        val lineStarts = remember(textLayoutResult, lineLefts, lineRights) {
-            val starts = FloatArray(lineCount)
-            var cum = 0f
-            for (i in 0 until lineCount) {
-                starts[i] = cum
-                cum += maxOf(1f, lineRights[i] - lineLefts[i])
+        val lineStarts =
+            remember(textLayoutResult, lineLefts, lineRights) {
+                val starts = FloatArray(lineCount)
+                var cum = 0f
+                for (i in 0 until lineCount) {
+                    starts[i] = cum
+                    cum += maxOf(1f, lineRights[i] - lineLefts[i])
+                }
+                starts
             }
-            starts
-        }
 
-        val lineWidths = remember(lineLefts, lineRights) {
-            FloatArray(lineCount) { i -> maxOf(1f, lineRights[i] - lineLefts[i]) }
-        }
+        val lineWidths =
+            remember(lineLefts, lineRights) {
+                FloatArray(lineCount) { i -> maxOf(1f, lineRights[i] - lineLefts[i]) }
+            }
 
         val totalWidth = remember(lineWidths) { lineWidths.sum() }
 
-        val lineIsRtl = remember(textLayoutResult) {
-            BooleanArray(lineCount) { i -> textLayoutResult.getParagraphDirection(i) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl }
-        }
-
-        val lineBaselines = remember(textLayoutResult) {
-            FloatArray(lineCount) { i -> textLayoutResult.getLineBaseline(i) }
-        }
-
-        val charXMap = remember(textLayoutResult, lineStarts) {
-            FloatArray(mainText.length + 1) { i ->
-                val idx = minOf(i, mainText.length - 1)
-                val li = textLayoutResult.getLineForOffset(idx)
-                val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
-                val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
-                lineStarts[li] + local
+        val lineIsRtl =
+            remember(textLayoutResult) {
+                BooleanArray(lineCount) { i ->
+                    textLayoutResult.getParagraphDirection(i) ==
+                        androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+                }
             }
-        }
+
+        val lineBaselines =
+            remember(textLayoutResult) {
+                FloatArray(lineCount) { i -> textLayoutResult.getLineBaseline(i) }
+            }
+
+        val charXMap =
+            remember(textLayoutResult, lineStarts) {
+                FloatArray(mainText.length + 1) { i ->
+                    val idx = minOf(i, mainText.length - 1)
+                    val li = textLayoutResult.getLineForOffset(idx)
+                    val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
+                    val local = if (lineIsRtl[li]) textLayoutResult.getLineRight(li) - h else h - textLayoutResult.getLineLeft(li)
+                    lineStarts[li] + local
+                }
+            }
 
         fun globalX(offset: Int): Float {
             if (offset < 0) return 0f
@@ -108,47 +117,55 @@ internal fun SimpleWordAnimation(
             return charXMap[offset]
         }
 
-        val alignedSyllables = remember(words, mainText) {
-            val strippedToOriginal = ArrayList<Int>(mainText.length + 1)
-            val strippedBuilder = StringBuilder(mainText.length)
-            for (i in mainText.indices) {
-                val c = mainText[i]
-                if (!c.isBidiOrInvisible()) {
-                    strippedBuilder.append(c)
-                    strippedToOriginal.add(i)
+        val alignedSyllables =
+            remember(words, mainText) {
+                val strippedToOriginal = ArrayList<Int>(mainText.length + 1)
+                val strippedBuilder = StringBuilder(mainText.length)
+                for (i in mainText.indices) {
+                    val c = mainText[i]
+                    if (!c.isBidiOrInvisible()) {
+                        strippedBuilder.append(c)
+                        strippedToOriginal.add(i)
+                    }
                 }
-            }
-            strippedToOriginal.add(mainText.length)
-            val strippedMain = strippedBuilder.toString()
+                strippedToOriginal.add(mainText.length)
+                val strippedMain = strippedBuilder.toString()
 
-            var searchIdx = 0
-            val totalSylLen = words.sumOf { it.text.stripBidiControls().length }.coerceAtLeast(1)
-            words.mapIndexed { _, syl ->
-                val sylText = syl.text.stripBidiControls()
-                val found = if (sylText.isEmpty()) -1 else strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
-                val si: Int
-                val ei: Int
-                if (found != -1) {
-                    si = strippedToOriginal[found]
-                    ei = strippedToOriginal[(found + sylText.length).coerceAtMost(strippedToOriginal.size - 1)]
-                    searchIdx = found + sylText.length
-                } else {
-                    val fallbackStripped = searchIdx.coerceAtMost(strippedMain.length)
-                    val propLen = kotlin.math.max(1, ((sylText.length.toDouble() / totalSylLen) * strippedMain.length).toInt())
-                    val endStripped = (fallbackStripped + propLen).coerceAtMost(strippedMain.length)
-                    si = strippedToOriginal[fallbackStripped.coerceAtMost(strippedToOriginal.size - 1)]
-                    ei = strippedToOriginal[endStripped.coerceAtMost(strippedToOriginal.size - 1)]
-                    searchIdx = endStripped
+                var searchIdx = 0
+                val totalSylLen = words.sumOf { it.text.stripBidiControls().length }.coerceAtLeast(1)
+                words.mapIndexed { _, syl ->
+                    val sylText = syl.text.stripBidiControls()
+                    val found = if (sylText.isEmpty()) -1 else strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
+                    val si: Int
+                    val ei: Int
+                    if (found != -1) {
+                        si = strippedToOriginal[found]
+                        ei = strippedToOriginal[(found + sylText.length).coerceAtMost(strippedToOriginal.size - 1)]
+                        searchIdx = found + sylText.length
+                    } else {
+                        val fallbackStripped = searchIdx.coerceAtMost(strippedMain.length)
+                        val propLen = kotlin.math.max(1, ((sylText.length.toDouble() / totalSylLen) * strippedMain.length).toInt())
+                        val endStripped = (fallbackStripped + propLen).coerceAtMost(strippedMain.length)
+                        si = strippedToOriginal[fallbackStripped.coerceAtMost(strippedToOriginal.size - 1)]
+                        ei = strippedToOriginal[endStripped.coerceAtMost(strippedToOriginal.size - 1)]
+                        searchIdx = endStripped
+                    }
+                    AlignedSyllable(syl, si, ei)
                 }
-                AlignedSyllable(syl, si, ei)
             }
-        }
 
         fun measureRun(text: String): TextLayoutResult {
-            val annotated = androidx.compose.ui.text.buildAnnotatedString {
-                append(text)
-                addStyle(style = androidx.compose.ui.text.SpanStyle(letterSpacing = lyricStyle.letterSpacing), start = 0, end = text.length)
-            }
+            val annotated =
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append(text)
+                    addStyle(
+                        style =
+                            androidx.compose.ui.text
+                                .SpanStyle(letterSpacing = lyricStyle.letterSpacing),
+                        start = 0,
+                        end = text.length,
+                    )
+                }
             return textMeasurer.measure(
                 text = annotated,
                 style = lyricStyle.copy(textAlign = TextAlign.Start, color = expressiveAccent),
@@ -157,99 +174,141 @@ internal fun SimpleWordAnimation(
             )
         }
 
-        val clusters = remember(mainText, textLayoutResult, alignedSyllables, lyricStyle) {
-            val metaList = mutableListOf<ClusterMeta>()
-            var i = 0
-            while (i < mainText.length) {
-                val start = i
-                val end = if (i + 1 < mainText.length && mainText[i].isHighSurrogate() && mainText[i + 1].isLowSurrogate()) i + 2 else i + 1
-                i = end
+        val clusters =
+            remember(mainText, textLayoutResult, alignedSyllables, lyricStyle) {
+                val metaList = mutableListOf<ClusterMeta>()
+                var i = 0
+                while (i < mainText.length) {
+                    val start = i
+                    val end =
+                        if (i + 1 < mainText.length && mainText[i].isHighSurrogate() &&
+                            mainText[i + 1].isLowSurrogate()
+                        ) {
+                            i + 2
+                        } else {
+                            i + 1
+                        }
+                    i = end
 
-                val li = textLayoutResult.getLineForOffset(start)
-                val eli = textLayoutResult.getLineForOffset(minOf(end, mainText.length - 1))
-                val hStart = textLayoutResult.getHorizontalPosition(start, true)
-                val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
-                val x = minOf(hStart, hEnd)
-                val w = kotlin.math.abs(hEnd - hStart)
-                val y = textLayoutResult.getLineTop(li)
+                    val li = textLayoutResult.getLineForOffset(start)
+                    val eli = textLayoutResult.getLineForOffset(minOf(end, mainText.length - 1))
+                    val hStart = textLayoutResult.getHorizontalPosition(start, true)
+                    val hEnd = if (li == eli) textLayoutResult.getHorizontalPosition(end, true) else textLayoutResult.getLineRight(li)
+                    val x = minOf(hStart, hEnd)
+                    val w = kotlin.math.abs(hEnd - hStart)
+                    val y = textLayoutResult.getLineTop(li)
 
-                metaList.add(ClusterMeta(start = start, end = end, lineIdx = li, x = x, y = y, width = w).apply {
-                    isRtl = lineIsRtl[li]
-                })
-            }
-
-            var sylPointer = 0
-            fun sylIndexFor(m: ClusterMeta): Int {
-                while (sylPointer < alignedSyllables.size && alignedSyllables[sylPointer].endOffset <= m.start) {
-                    sylPointer++
+                    metaList.add(
+                        ClusterMeta(start = start, end = end, lineIdx = li, x = x, y = y, width = w).apply {
+                            isRtl = lineIsRtl[li]
+                        },
+                    )
                 }
-                val s = alignedSyllables.getOrNull(sylPointer) ?: return -1
-                return if (m.start >= s.startOffset && m.end <= s.endOffset) sylPointer else -1
-            }
 
-            val list = mutableListOf<VisualCluster>()
-            var idx = 0
-            while (idx < metaList.size) {
-                val m = metaList[idx]
-                val runSylIdx = sylIndexFor(m)
-                var j = idx
-                while (
-                    j + 1 < metaList.size &&
-                    metaList[j + 1].lineIdx == m.lineIdx &&
-                    sylIndexFor(metaList[j + 1]) == runSylIdx
-                ) {
-                    j++
+                var sylPointer = 0
+
+                fun sylIndexFor(m: ClusterMeta): Int {
+                    while (sylPointer < alignedSyllables.size && alignedSyllables[sylPointer].endOffset <= m.start) {
+                        sylPointer++
+                    }
+                    val s = alignedSyllables.getOrNull(sylPointer) ?: return -1
+                    return if (m.start >= s.startOffset && m.end <= s.endOffset) sylPointer else -1
                 }
-                val runMetas = metaList.subList(idx, j + 1)
-                val runLeft = runMetas.minOf { it.x }
-                val runRight = runMetas.maxOf { it.x + it.width }
-                val last = metaList[j]
-                val subLayout = measureRun(mainText.substring(m.start, last.end))
-                val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
-                list.add(VisualCluster(
-                    start = m.start, end = last.end, lineIdx = m.lineIdx, x = runLeft, y = clusterY, width = runRight - runLeft,
-                    isHeavy = false, isRtl = m.isRtl, subLayout = subLayout, syllableIndex = runSylIdx,
-                ))
-                idx = j + 1
+
+                val list = mutableListOf<VisualCluster>()
+                var idx = 0
+                while (idx < metaList.size) {
+                    val m = metaList[idx]
+                    val runSylIdx = sylIndexFor(m)
+                    var j = idx
+                    while (
+                        j + 1 < metaList.size &&
+                        metaList[j + 1].lineIdx == m.lineIdx &&
+                        sylIndexFor(metaList[j + 1]) == runSylIdx
+                    ) {
+                        j++
+                    }
+                    val runMetas = metaList.subList(idx, j + 1)
+                    val runLeft = runMetas.minOf { it.x }
+                    val runRight = runMetas.maxOf { it.x + it.width }
+                    val last = metaList[j]
+                    val subLayout = measureRun(mainText.substring(m.start, last.end))
+                    val clusterY = lineBaselines[m.lineIdx] - subLayout.getLineBaseline(0)
+                    list.add(
+                        VisualCluster(
+                            start = m.start,
+                            end = last.end,
+                            lineIdx = m.lineIdx,
+                            x = runLeft,
+                            y = clusterY,
+                            width = runRight - runLeft,
+                            isHeavy = false,
+                            isRtl = m.isRtl,
+                            subLayout = subLayout,
+                            syllableIndex = runSylIdx,
+                        ),
+                    )
+                    idx = j + 1
+                }
+                list
             }
-            list
-        }
 
         val animState = remember(mainText) { LyricAnimationState() }
 
-        val activeSylIdx = remember(currentPosition, alignedSyllables) {
-            var lo = 0; var hi = alignedSyllables.size - 1; var ans = -1
-            while (lo <= hi) {
-                val mid = (lo + hi) / 2
-                val ss = (alignedSyllables[mid].syllable.startTime * 1000).toLong()
-                if (ss <= currentPosition) { ans = mid; lo = mid + 1 } else hi = mid - 1
+        val activeSylIdx =
+            remember(currentPosition, alignedSyllables) {
+                var lo = 0
+                var hi = alignedSyllables.size - 1
+                var ans = -1
+                while (lo <= hi) {
+                    val mid = (lo + hi) / 2
+                    val ss = (alignedSyllables[mid].syllable.startTime * 1000).toLong()
+                    if (ss <= currentPosition) {
+                        ans = mid
+                        lo = mid + 1
+                    } else {
+                        hi = mid - 1
+                    }
+                }
+                ans
             }
-            ans
-        }
 
         val activeS = remember(activeSylIdx, alignedSyllables) { alignedSyllables.getOrNull(activeSylIdx) }
-        val activeLineIdx = remember(activeS, textLayoutResult) {
-            if (activeS != null) textLayoutResult.getLineForOffset(activeS.startOffset.coerceIn(0, maxOf(0, mainText.length - 1))) else -1
-        }
-        val isActiveSylLastOfLine = remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult) {
-            if (activeSylIdx != -1 && activeSylIdx < alignedSyllables.size && activeLineIdx != -1) {
-                activeSylIdx == alignedSyllables.lastIndex || (
-                    activeSylIdx < alignedSyllables.lastIndex &&
-                    textLayoutResult.getLineForOffset(
-                        alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, mainText.length - 1))
-                    ) > activeLineIdx
-                )
-            } else false
-        }
+        val activeLineIdx =
+            remember(activeS, textLayoutResult) {
+                if (activeS !=
+                    null
+                ) {
+                    textLayoutResult.getLineForOffset(activeS.startOffset.coerceIn(0, maxOf(0, mainText.length - 1)))
+                } else {
+                    -1
+                }
+            }
+        val isActiveSylLastOfLine =
+            remember(activeSylIdx, alignedSyllables, activeLineIdx, textLayoutResult) {
+                if (activeSylIdx != -1 && activeSylIdx < alignedSyllables.size && activeLineIdx != -1) {
+                    activeSylIdx == alignedSyllables.lastIndex || (
+                        activeSylIdx < alignedSyllables.lastIndex &&
+                            textLayoutResult.getLineForOffset(
+                                alignedSyllables[activeSylIdx + 1].startOffset.coerceIn(0, maxOf(0, mainText.length - 1)),
+                            ) > activeLineIdx
+                    )
+                } else {
+                    false
+                }
+            }
 
-        val activeSylProgress = remember(currentPosition, activeS) {
-            if (activeS != null) {
-                val ssMs = (activeS.syllable.startTime * 1000).toLong()
-                val seMs = (activeS.syllable.endTime * 1000).toLong()
-                val dur = maxOf(1L, seMs - ssMs)
-                ((currentPosition - ssMs).coerceIn(0L, dur)).toFloat() / dur.toFloat()
-            } else 0f
-        }
+        val activeSylProgress =
+            remember(currentPosition, activeS) {
+                if (activeS != null) {
+                    val ssMs = (activeS.syllable.startTime * 1000).toLong()
+                    val seMs = (activeS.syllable.endTime * 1000).toLong()
+                    val dur = maxOf(1L, seMs - ssMs)
+                    ((currentPosition - ssMs).coerceIn(0L, dur)).toFloat() / dur.toFloat()
+                } else {
+                    0f
+                }
+            }
 
         LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
             if (activeSylIdx == -1) {
@@ -286,35 +345,36 @@ internal fun SimpleWordAnimation(
         val curGX by animState.globalX.asState()
 
         Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { text = AnnotatedString(mainText) }
-                .layout { measurable, constraints ->
-                    val extraPx = extraPaddingPx.toInt()
-                    val originalHeight = textLayoutResult.size.height
-                    val newConstraints = if (constraints.hasBoundedWidth) {
-                        constraints.copy(
-                            minWidth = (constraints.minWidth + extraPx * 2).coerceAtLeast(0),
-                            maxWidth = constraints.maxWidth + extraPx * 2,
-                            minHeight = originalHeight + extraPx * 2,
-                            maxHeight = originalHeight + extraPx * 2
-                        )
-                    } else {
-                        constraints.copy(
-                            minHeight = originalHeight + extraPx * 2,
-                            maxHeight = originalHeight + extraPx * 2
-                        )
-                    }
-                    val placeable = measurable.measure(newConstraints)
-                    val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
-                    layout(originalWidth, originalHeight) {
-                        placeable.placeRelative(-extraPx, -extraPx)
-                    }
-                }
-                .graphicsLayer {
-                    clip = false
-                    compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                }
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .semantics { text = AnnotatedString(mainText) }
+                    .layout { measurable, constraints ->
+                        val extraPx = extraPaddingPx.toInt()
+                        val originalHeight = textLayoutResult.size.height
+                        val newConstraints =
+                            if (constraints.hasBoundedWidth) {
+                                constraints.copy(
+                                    minWidth = (constraints.minWidth + extraPx * 2).coerceAtLeast(0),
+                                    maxWidth = constraints.maxWidth + extraPx * 2,
+                                    minHeight = originalHeight + extraPx * 2,
+                                    maxHeight = originalHeight + extraPx * 2,
+                                )
+                            } else {
+                                constraints.copy(
+                                    minHeight = originalHeight + extraPx * 2,
+                                    maxHeight = originalHeight + extraPx * 2,
+                                )
+                            }
+                        val placeable = measurable.measure(newConstraints)
+                        val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
+                        layout(originalWidth, originalHeight) {
+                            placeable.placeRelative(-extraPx, -extraPx)
+                        }
+                    }.graphicsLayer {
+                        clip = false
+                        compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    },
         ) {
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
@@ -347,16 +407,20 @@ internal fun SimpleWordAnimation(
                     val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
 
                     val rawLocalX = curGX - lgs
-                    val brushShift = if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
-                        activeSylProgress * halfGradientWidth
-                    } else 0f
+                    val brushShift =
+                        if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
+                            activeSylProgress * halfGradientWidth
+                        } else {
+                            0f
+                        }
 
-                    val localX = when {
-                        isPartOfActiveSyl -> rawLocalX + brushShift
-                        vc.lineIdx < activeLineIdx -> lw + gradientWidth * 2f
-                        vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
-                        else -> rawLocalX + brushShift
-                    }
+                    val localX =
+                        when {
+                            isPartOfActiveSyl -> rawLocalX + brushShift
+                            vc.lineIdx < activeLineIdx -> lw + gradientWidth * 2f
+                            vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
+                            else -> rawLocalX + brushShift
+                        }
 
                     if (localX >= localEnd + halfGradientWidth) {
                         drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
@@ -380,19 +444,26 @@ internal fun SimpleWordAnimation(
                             bandEnd = translate + halfGradientWidth
                         }
 
-                        val brush = if (isRtlLine) {
-                            Brush.linearGradient(
-                                0.0f to litColor, 0.1f to litColor,
-                                0.9f to unlitColor, 1.0f to unlitColor,
-                                start = Offset(bandEnd - cdDrawX, 0f), end = Offset(bandStart - cdDrawX, 0f)
-                            )
-                        } else {
-                            Brush.linearGradient(
-                                0.0f to litColor, 0.1f to litColor,
-                                0.9f to unlitColor, 1.0f to unlitColor,
-                                start = Offset(bandStart - cdDrawX, 0f), end = Offset(bandEnd - cdDrawX, 0f)
-                            )
-                        }
+                        val brush =
+                            if (isRtlLine) {
+                                Brush.linearGradient(
+                                    0.0f to litColor,
+                                    0.1f to litColor,
+                                    0.9f to unlitColor,
+                                    1.0f to unlitColor,
+                                    start = Offset(bandEnd - cdDrawX, 0f),
+                                    end = Offset(bandStart - cdDrawX, 0f),
+                                )
+                            } else {
+                                Brush.linearGradient(
+                                    0.0f to litColor,
+                                    0.1f to litColor,
+                                    0.9f to unlitColor,
+                                    1.0f to unlitColor,
+                                    start = Offset(bandStart - cdDrawX, 0f),
+                                    end = Offset(bandEnd - cdDrawX, 0f),
+                                )
+                            }
                         drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = clearShadow)
                     }
                 }

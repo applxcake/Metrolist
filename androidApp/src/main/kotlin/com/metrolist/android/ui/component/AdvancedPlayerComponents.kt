@@ -8,7 +8,6 @@
 
 package com.metrolist.android.ui.component
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -35,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -45,12 +43,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import timber.log.Timber
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -283,7 +283,7 @@ fun SwipeGestureHandler(
                                         Timber.tag("Haptics").d(
                                             "Trigger SwipeGestureHandler positive swipe amount=%s threshold=%s",
                                             dragAmount,
-                                            autoSwipeThreshold
+                                            autoSwipeThreshold,
                                         )
                                         hapticManager.performHapticFeedback(HapticType.SELECTION)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeLeft() else onSwipeRight()
@@ -293,7 +293,7 @@ fun SwipeGestureHandler(
                                         Timber.tag("Haptics").d(
                                             "Trigger SwipeGestureHandler negative swipe amount=%s threshold=%s",
                                             dragAmount,
-                                            autoSwipeThreshold
+                                            autoSwipeThreshold,
                                         )
                                         hapticManager.performHapticFeedback(HapticType.SELECTION)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeRight() else onSwipeLeft()

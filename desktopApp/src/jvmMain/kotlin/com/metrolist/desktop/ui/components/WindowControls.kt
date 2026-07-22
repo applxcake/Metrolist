@@ -88,27 +88,28 @@ private fun MacOSWindowControls(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .height(48.dp)
-            .padding(start = 12.dp),
+        modifier =
+            modifier
+                .height(48.dp)
+                .padding(start = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Close button (red) - left
         var closeHovered by remember { mutableStateOf(false) }
         Box(
-            modifier = Modifier
-                .size(16.dp)
-                .semantics { contentDescription = "Close window" }
-                .clip(CircleShape)
-                .background(Color(0xFFfc615d), CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClose,
-                )
-                .onPointerEvent(PointerEventType.Enter) { closeHovered = true }
-                .onPointerEvent(PointerEventType.Exit) { closeHovered = false },
+            modifier =
+                Modifier
+                    .size(16.dp)
+                    .semantics { contentDescription = "Close window" }
+                    .clip(CircleShape)
+                    .background(Color(0xFFfc615d), CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onClose,
+                    ).onPointerEvent(PointerEventType.Enter) { closeHovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { closeHovered = false },
             contentAlignment = Alignment.Center,
         ) {
             if (closeHovered) {
@@ -123,18 +124,18 @@ private fun MacOSWindowControls(
         // Minimize button (yellow) - middle
         var minimizeHovered by remember { mutableStateOf(false) }
         Box(
-            modifier = Modifier
-                .size(16.dp)
-                .semantics { contentDescription = "Minimize window" }
-                .clip(CircleShape)
-                .background(Color(0xFFfdbc40), CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onMinimize,
-                )
-                .onPointerEvent(PointerEventType.Enter) { minimizeHovered = true }
-                .onPointerEvent(PointerEventType.Exit) { minimizeHovered = false },
+            modifier =
+                Modifier
+                    .size(16.dp)
+                    .semantics { contentDescription = "Minimize window" }
+                    .clip(CircleShape)
+                    .background(Color(0xFFfdbc40), CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onMinimize,
+                    ).onPointerEvent(PointerEventType.Enter) { minimizeHovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { minimizeHovered = false },
             contentAlignment = Alignment.Center,
         ) {
             if (minimizeHovered) {
@@ -149,18 +150,18 @@ private fun MacOSWindowControls(
         // Maximize button (green) - right
         var maximizeHovered by remember { mutableStateOf(false) }
         Box(
-            modifier = Modifier
-                .size(16.dp)
-                .semantics { contentDescription = "Maximize window" }
-                .clip(CircleShape)
-                .background(Color(0xFF34c749), CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onMaximize,
-                )
-                .onPointerEvent(PointerEventType.Enter) { maximizeHovered = true }
-                .onPointerEvent(PointerEventType.Exit) { maximizeHovered = false },
+            modifier =
+                Modifier
+                    .size(16.dp)
+                    .semantics { contentDescription = "Maximize window" }
+                    .clip(CircleShape)
+                    .background(Color(0xFF34c749), CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onMaximize,
+                    ).onPointerEvent(PointerEventType.Enter) { maximizeHovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { maximizeHovered = false },
             contentAlignment = Alignment.Center,
         ) {
             if (maximizeHovered) {
@@ -229,7 +230,6 @@ fun FloatingAccountPanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-
     Popup(
         alignment = Alignment.BottomStart,
         offset = IntOffset(x = 280, y = -80),

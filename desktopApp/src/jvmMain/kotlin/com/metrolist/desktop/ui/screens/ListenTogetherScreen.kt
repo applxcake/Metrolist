@@ -22,14 +22,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -117,23 +117,26 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
         )
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
-            val navItems = buildList {
-                add(NavItem.Room)
-                add(NavItem.Users)
-                if (isHost) add(NavItem.Requests)
-            }
+            val navItems =
+                buildList {
+                    add(NavItem.Room)
+                    add(NavItem.Users)
+                    if (isHost) add(NavItem.Requests)
+                }
             var selectedNav by remember { mutableIntStateOf(0) }
 
             PrimaryTabRow(selectedTabIndex = selectedNav) {
                 navItems.forEachIndexed { index, item ->
-                    val hasBadge = when (item) {
-                        NavItem.Requests -> pendingJoinRequests.isNotEmpty() || pendingSuggestions.isNotEmpty()
-                        else -> false
-                    }
-                    val badgeCount = when (item) {
-                        NavItem.Requests -> (pendingJoinRequests.size + pendingSuggestions.size)
-                        else -> 0
-                    }
+                    val hasBadge =
+                        when (item) {
+                            NavItem.Requests -> pendingJoinRequests.isNotEmpty() || pendingSuggestions.isNotEmpty()
+                            else -> false
+                        }
+                    val badgeCount =
+                        when (item) {
+                            NavItem.Requests -> (pendingJoinRequests.size + pendingSuggestions.size)
+                            else -> 0
+                        }
 
                     Tab(
                         selected = selectedNav == index,
@@ -167,6 +170,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                                 onShowLeaveDialog = { showLeaveDialog = true },
                             )
                         }
+
                         NavItem.Users -> {
                             UsersSection(
                                 roomState = roomState,
@@ -175,6 +179,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                                 onKickUser = { manager.kickUser(it) },
                             )
                         }
+
                         NavItem.Requests -> {
                             RequestsSection(
                                 manager = manager,
@@ -182,6 +187,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                                 pendingSuggestions = pendingSuggestions,
                             )
                         }
+
                         null -> {}
                     }
                 }
@@ -261,13 +267,19 @@ private fun ListenTogetherWelcomeScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Box(
-                        modifier = Modifier.size(80.dp).clip(CircleShape)
-                            .background(Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    MaterialTheme.colorScheme.secondaryContainer,
+                        modifier =
+                            Modifier
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors =
+                                            listOf(
+                                                MaterialTheme.colorScheme.primaryContainer,
+                                                MaterialTheme.colorScheme.secondaryContainer,
+                                            ),
+                                    ),
                                 ),
-                            )),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -305,10 +317,11 @@ private fun ListenTogetherWelcomeScreen(
                         enabled = connectionState != ConnectionState.CONNECTING,
                         isError = username.isNotEmpty() && !usernameValid,
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
+                        colors =
+                            OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
                     )
 
                     OutlinedTextField(
@@ -322,23 +335,31 @@ private fun ListenTogetherWelcomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = usernameValid,
                         isError = roomCode.isNotEmpty() && !roomCodeValid,
-                        supportingText = if (roomCode.isEmpty() || roomCodeValid) null else { { Text("Room codes contain 8 characters") } },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                if (roomCodeValid && usernameValid) {
-                                    manager.joinRoom(roomCode)
-                                }
+                        supportingText =
+                            if (roomCode.isEmpty() || roomCodeValid) {
+                                null
+                            } else {
+                                { Text("Room codes contain 8 characters") }
                             },
-                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        colors =
+                            OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                        keyboardOptions =
+                            KeyboardOptions(
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.Done,
+                            ),
+                        keyboardActions =
+                            KeyboardActions(
+                                onDone = {
+                                    if (roomCodeValid && usernameValid) {
+                                        manager.joinRoom(roomCode)
+                                    }
+                                },
+                            ),
                     )
 
                     if (pairedRoomCode.isNotBlank()) {
@@ -366,40 +387,56 @@ private fun ListenTogetherWelcomeScreen(
                                 )
                                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                                     val compactActions = maxWidth < 340.dp
-                                    if (compactActions) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilledTonalButton(
-                                            onClick = {
-                                                roomCode = pairedRoomCode
-                                                if (usernameValid && pairedRoomCode.length == 8) manager.joinRoom(pairedRoomCode)
-                                            },
-                                            enabled = usernameValid && pairedRoomCode.length == 8 && connectionState != ConnectionState.CONNECTING,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Join paired room") }
-                                        OutlinedButton(
-                                            onClick = { AppState.copyToClipboard(pairedRoomCode) },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Copy") }
-                                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilledTonalButton(
-                                        onClick = {
-                                            roomCode = pairedRoomCode
-                                            if (usernameValid && pairedRoomCode.length == 8) manager.joinRoom(pairedRoomCode)
-                                        },
-                                        enabled = usernameValid && pairedRoomCode.length == 8 && connectionState != ConnectionState.CONNECTING,
-                                        shape = RoundedCornerShape(10.dp),
-                                    ) {
-                                        Icon(MetrolistIcons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Join paired room")
-                                    }
-                                    OutlinedButton(
-                                        onClick = { AppState.copyToClipboard(pairedRoomCode) },
-                                        shape = RoundedCornerShape(10.dp),
-                                    ) {
-                                        Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Copy")
-                                    }
+                                    if (compactActions) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    roomCode = pairedRoomCode
+                                                    if (usernameValid && pairedRoomCode.length == 8) manager.joinRoom(pairedRoomCode)
+                                                },
+                                                enabled =
+                                                    usernameValid && pairedRoomCode.length == 8 &&
+                                                        connectionState != ConnectionState.CONNECTING,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) { Text("Join paired room") }
+                                            OutlinedButton(
+                                                onClick = { AppState.copyToClipboard(pairedRoomCode) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) { Text("Copy") }
+                                        }
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    roomCode = pairedRoomCode
+                                                    if (usernameValid && pairedRoomCode.length == 8) manager.joinRoom(pairedRoomCode)
+                                                },
+                                                enabled =
+                                                    usernameValid && pairedRoomCode.length == 8 &&
+                                                        connectionState != ConnectionState.CONNECTING,
+                                                shape = RoundedCornerShape(10.dp),
+                                            ) {
+                                                Icon(
+                                                    MetrolistIcons.Default.Link,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Join paired room")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { AppState.copyToClipboard(pairedRoomCode) },
+                                                shape = RoundedCornerShape(10.dp),
+                                            ) {
+                                                Icon(
+                                                    MetrolistIcons.Default.ContentCopy,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Copy")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -408,41 +445,45 @@ private fun ListenTogetherWelcomeScreen(
 
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val compactActions = maxWidth < 340.dp
-                        if (compactActions) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { if (usernameValid) manager.createRoom() },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
-                            ) { Text("Create Room") }
-                            Button(
-                                onClick = { if (roomCodeValid && usernameValid) manager.joinRoom(roomCode) },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
-                            ) { Text("Join Room") }
-                        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
-                            onClick = { if (usernameValid) manager.createRoom() },
-                            modifier = Modifier.weight(1f),
-                            enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Icon(MetrolistIcons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Create Room")
-                        }
+                        if (compactActions) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { if (usernameValid) manager.createRoom() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
+                                ) { Text("Create Room") }
+                                Button(
+                                    onClick = { if (roomCodeValid && usernameValid) manager.joinRoom(roomCode) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
+                                ) { Text("Join Room") }
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Button(
+                                    onClick = { if (usernameValid) manager.createRoom() },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Icon(MetrolistIcons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Create Room")
+                                }
 
-                        Button(
-                            onClick = {
-                                if (roomCodeValid && usernameValid) manager.joinRoom(roomCode)
-                            },
-                            modifier = Modifier.weight(1f),
-                            enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Icon(MetrolistIcons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Join Room")
-                        }
+                                Button(
+                                    onClick = {
+                                        if (roomCodeValid && usernameValid) manager.joinRoom(roomCode)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Icon(MetrolistIcons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Join Room")
+                                }
+                            }
                         }
                     }
                 }
@@ -463,6 +504,7 @@ private fun ListenTogetherWelcomeScreen(
                         )
                     }
                 }
+
                 ConnectionState.ERROR -> {
                     Row(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
@@ -479,6 +521,7 @@ private fun ListenTogetherWelcomeScreen(
                     Spacer(Modifier.height(8.dp))
                     TextButton(onClick = { manager.forceReconnect() }) { Text("Retry") }
                 }
+
                 else -> {}
             }
         }
@@ -671,9 +714,10 @@ private fun RoomHeaderCard(
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
+        colors =
+            CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+            ),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
             Row(
@@ -701,18 +745,20 @@ private fun RoomHeaderCard(
             Spacer(Modifier.height(4.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val statusColor = when (connectionState) {
-                    ConnectionState.CONNECTED -> Color(0xFF4CAF50)
-                    ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondary
-                    else -> MaterialTheme.colorScheme.error
-                }
-                val statusText = when (connectionState) {
-                    ConnectionState.CONNECTED -> "Connected"
-                    ConnectionState.CONNECTING -> "Connecting..."
-                    ConnectionState.RECONNECTING -> "Reconnecting..."
-                    ConnectionState.DISCONNECTED -> "Disconnected"
-                    ConnectionState.ERROR -> "Connection Error"
-                }
+                val statusColor =
+                    when (connectionState) {
+                        ConnectionState.CONNECTED -> Color(0xFF4CAF50)
+                        ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondary
+                        else -> MaterialTheme.colorScheme.error
+                    }
+                val statusText =
+                    when (connectionState) {
+                        ConnectionState.CONNECTED -> "Connected"
+                        ConnectionState.CONNECTING -> "Connecting..."
+                        ConnectionState.RECONNECTING -> "Reconnecting..."
+                        ConnectionState.DISCONNECTED -> "Disconnected"
+                        ConnectionState.ERROR -> "Connection Error"
+                    }
 
                 Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
                 Spacer(Modifier.width(6.dp))
@@ -832,14 +878,22 @@ private fun CurrentTrackCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    color =
+                        if (isPlaying) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
                 ) {
                     Icon(
                         if (isPlaying) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Rounded.Pause,
                         contentDescription = if (isPlaying) "Playing" else "Paused",
-                        tint = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint =
+                            if (isPlaying) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         modifier = Modifier.size(32.dp).padding(6.dp),
                     )
                 }
@@ -849,8 +903,12 @@ private fun CurrentTrackCard(
 
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
@@ -1036,10 +1094,15 @@ private fun UserCard(
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = if (isCurrentUser) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                else MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors =
+            CardDefaults.outlinedCardColors(
+                containerColor =
+                    if (isCurrentUser) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -1047,18 +1110,28 @@ private fun UserCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape)
-                    .background(
-                        if (isHostUser) MaterialTheme.colorScheme.tertiaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ),
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isHostUser) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (isHostUser) MetrolistIcons.Default.Star else MetrolistIcons.Outlined.Person,
                     contentDescription = null,
-                    tint = if (isHostUser) MaterialTheme.colorScheme.onTertiaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint =
+                        if (isHostUser) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1097,12 +1170,18 @@ private fun UserCard(
             if (canKick) {
                 FilledTonalIconButton(
                     onClick = { showKickDialog = true },
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(MetrolistIcons.Default.Close, contentDescription = "Kick", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
+                    Icon(
+                        MetrolistIcons.Default.Close,
+                        contentDescription = "Kick",
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
         }
@@ -1119,9 +1198,10 @@ private fun UserCard(
                         onKick()
                         showKickDialog = false
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                    ),
+                    colors =
+                        androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                        ),
                 ) { Text("Kick") }
             },
             dismissButton = {
@@ -1147,8 +1227,11 @@ private fun JoinRequestCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1167,12 +1250,18 @@ private fun JoinRequestCard(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 FilledTonalIconButton(
                     onClick = onReject,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(MetrolistIcons.Default.Close, contentDescription = "Reject", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
+                    Icon(
+                        MetrolistIcons.Default.Close,
+                        contentDescription = "Reject",
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
                 FilledIconButton(
                     onClick = onApprove,
@@ -1201,8 +1290,11 @@ private fun SuggestionCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1241,12 +1333,18 @@ private fun SuggestionCard(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 FilledTonalIconButton(
                     onClick = onReject,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(MetrolistIcons.Default.Close, contentDescription = "Reject", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
+                    Icon(
+                        MetrolistIcons.Default.Close,
+                        contentDescription = "Reject",
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
                 FilledIconButton(
                     onClick = onApprove,
@@ -1280,10 +1378,11 @@ private fun SuggestTrackDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    colors =
+                        OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
                 )
                 OutlinedTextField(
                     value = artist,
@@ -1292,10 +1391,11 @@ private fun SuggestTrackDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    colors =
+                        OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
                 )
                 OutlinedTextField(
                     value = album,
@@ -1304,10 +1404,11 @@ private fun SuggestTrackDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    colors =
+                        OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
                 )
             }
         },
@@ -1321,7 +1422,7 @@ private fun SuggestTrackDialog(
                             artist = artist,
                             album = album.ifBlank { null },
                             duration = 0L,
-                        )
+                        ),
                     )
                 },
                 enabled = title.isNotBlank() && artist.isNotBlank(),

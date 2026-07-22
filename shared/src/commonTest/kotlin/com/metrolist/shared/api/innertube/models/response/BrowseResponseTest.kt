@@ -1,11 +1,11 @@
 package com.metrolist.shared.api.innertube.models.response
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class BrowseResponseTest {
     @Test

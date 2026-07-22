@@ -61,11 +61,9 @@ internal class ZemerCipherSolver private constructor(
         }
     }
 
-    suspend fun solveSignature(input: String): String? =
-        call("_cipherSigFunc", input)?.takeUnless { it.isBlank() }
+    suspend fun solveSignature(input: String): String? = call("_cipherSigFunc", input)?.takeUnless { it.isBlank() }
 
-    suspend fun solveN(input: String): String? =
-        call("_nTransformFunc", input)?.takeUnless { it.isBlank() || it == input }
+    suspend fun solveN(input: String): String? = call("_nTransformFunc", input)?.takeUnless { it.isBlank() || it == input }
 
     private suspend fun call(
         functionName: String,

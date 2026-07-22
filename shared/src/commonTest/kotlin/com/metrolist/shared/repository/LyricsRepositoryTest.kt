@@ -16,47 +16,53 @@ import kotlin.test.assertEquals
 
 class LyricsRepositoryTest {
     @Test
-    fun providerResultsPreserveOrderAndSkipFailures() = runBlocking {
-        val fetcher = FakeLyricsFetcher(
-            mapOf(
-                LyricsProvider.BETTERLYRICS to LyricsWithProvider(
-                    MlxBuilder().meta("BetterLyrics").line(1_000, "Better").build(),
-                    "BetterLyrics",
-                ),
-                LyricsProvider.LRCLIB to LyricsWithProvider("", "LrcLib"),
-                LyricsProvider.YOUTUBE to LyricsWithProvider(
-                    MlxBuilder().meta("YouTube Music").line(2_000, "YouTube").build(),
-                    "YouTube Music",
-                ),
-            ),
-            throwing = setOf(LyricsProvider.UNISON),
-        )
-        val client = HttpClient(MockEngine { error("Translation client must not be called") })
-        client.use { client ->
-            val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
-            val results = repository.getProviderResults(
-                videoId = "video",
-                title = "Title",
-                artist = "Artist",
-                duration = 180_000,
-                preferredProviders = listOf(
-                    LyricsProvider.AUTO,
-                    LyricsProvider.BETTERLYRICS,
-                    LyricsProvider.UNISON,
-                    LyricsProvider.LRCLIB,
-                    LyricsProvider.BETTERLYRICS,
-                    LyricsProvider.YOUTUBE,
-                ),
-            )
+    fun providerResultsPreserveOrderAndSkipFailures() =
+        runBlocking {
+            val fetcher =
+                FakeLyricsFetcher(
+                    mapOf(
+                        LyricsProvider.BETTERLYRICS to
+                            LyricsWithProvider(
+                                MlxBuilder().meta("BetterLyrics").line(1_000, "Better").build(),
+                                "BetterLyrics",
+                            ),
+                        LyricsProvider.LRCLIB to LyricsWithProvider("", "LrcLib"),
+                        LyricsProvider.YOUTUBE to
+                            LyricsWithProvider(
+                                MlxBuilder().meta("YouTube Music").line(2_000, "YouTube").build(),
+                                "YouTube Music",
+                            ),
+                    ),
+                    throwing = setOf(LyricsProvider.UNISON),
+                )
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            client.use { client ->
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val results =
+                    repository.getProviderResults(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders =
+                            listOf(
+                                LyricsProvider.AUTO,
+                                LyricsProvider.BETTERLYRICS,
+                                LyricsProvider.UNISON,
+                                LyricsProvider.LRCLIB,
+                                LyricsProvider.BETTERLYRICS,
+                                LyricsProvider.YOUTUBE,
+                            ),
+                    )
 
-            assertEquals(
-                listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.YOUTUBE),
-                results.map { it.provider },
-            )
-            assertEquals(listOf("BetterLyrics", "YouTube Music"), results.map { it.providerName })
-            assertEquals(listOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.LINE_SYNCED), results.map { it.timingKind })
+                assertEquals(
+                    listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.YOUTUBE),
+                    results.map { it.provider },
+                )
+                assertEquals(listOf("BetterLyrics", "YouTube Music"), results.map { it.providerName })
+                assertEquals(listOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.LINE_SYNCED), results.map { it.timingKind })
+            }
         }
-    }
 
     @Test
     fun timingKindRanksWordLineAndUnsyncedLyrics() {
@@ -77,30 +83,34 @@ class LyricsRepositoryTest {
     }
 
     @Test
-    fun romanizeWordsPreservesWordTimestampsAndTiming() = runBlocking {
-        val originalWords = listOf(
-            WordTimestamp("あ", 1.0, 1.2, hasTrailingSpace = false),
-            WordTimestamp("い", 1.2, 1.5, hasTrailingSpace = true),
-        )
-        val result = com.metrolist.shared.api.lyrics.LyricsRomanizer.romanizeWords(
-            fullText = "あい",
-            line = "あい",
-            words = originalWords,
-            enabledLanguages = setOf("Japanese"),
-            cyrillicByLine = false,
-        )
-        kotlin.test.assertNotNull(result)
-        assertEquals("ai", result.first)
-        assertEquals(2, result.second.size)
-        assertEquals("a", result.second[0].text)
-        assertEquals(1.0, result.second[0].startTime)
-        assertEquals(1.2, result.second[0].endTime)
-        assertEquals("i", result.second[1].text)
-    }
+    fun romanizeWordsPreservesWordTimestampsAndTiming() =
+        runBlocking {
+            val originalWords =
+                listOf(
+                    WordTimestamp("あ", 1.0, 1.2, hasTrailingSpace = false),
+                    WordTimestamp("い", 1.2, 1.5, hasTrailingSpace = true),
+                )
+            val result =
+                com.metrolist.shared.api.lyrics.LyricsRomanizer.romanizeWords(
+                    fullText = "あい",
+                    line = "あい",
+                    words = originalWords,
+                    enabledLanguages = setOf("Japanese"),
+                    cyrillicByLine = false,
+                )
+            kotlin.test.assertNotNull(result)
+            assertEquals("ai", result.first)
+            assertEquals(2, result.second.size)
+            assertEquals("a", result.second[0].text)
+            assertEquals(1.0, result.second[0].startTime)
+            assertEquals(1.2, result.second[0].endTime)
+            assertEquals("i", result.second[1].text)
+        }
 
     @Test
     fun mlxParserParsesRomanLyricsSection() {
-        val mlx = """
+        val mlx =
+            """
             [meta]
             mlx_version=1.0
 
@@ -109,9 +119,11 @@ class LyricsRepositoryTest {
 
             [romanLyrics]
             [00:10.000~00:12.000]<00:10.000>a <00:11.000>i<00:12.000>
-        """.trimIndent()
+            """.trimIndent()
 
-        val doc = com.metrolist.shared.api.lyrics.MlxParser.parse(mlx)
+        val doc =
+            com.metrolist.shared.api.lyrics.MlxParser
+                .parse(mlx)
         assertEquals(1, doc.lines.size)
         val line = doc.lines.first()
         assertEquals("あ い", line.text)

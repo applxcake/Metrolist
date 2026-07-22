@@ -19,7 +19,9 @@ class AlbumViewModel(
     val albumId: String? = null,
     private val database: MusicDatabase,
 ) : ViewModel() {
-    private val sharedViewModel = com.metrolist.shared.viewmodels.AlbumViewModel(albumId, viewModelScope)
+    private val sharedViewModel =
+        com.metrolist.shared.viewmodels
+            .AlbumViewModel(albumId, viewModelScope)
 
     val albumPage = sharedViewModel.albumPage
     val albumInfo = sharedViewModel.albumInfo
@@ -34,32 +36,40 @@ class AlbumViewModel(
     }
 
     fun loadAlbum() = sharedViewModel.loadAlbum()
+
     fun loadAlbum(albumId: String) {
         sharedViewModel.loadAlbum(albumId)
         refreshFavorite(albumId)
     }
+
     fun refresh() = sharedViewModel.refresh()
 
-    fun toggleFavorite(album: AlbumItem, songs: List<SongItem>) {
+    fun toggleFavorite(
+        album: AlbumItem,
+        songs: List<SongItem>,
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
             val dao = database.dao()
             val existing = dao.album(album.id).first()?.album
-            val bookmarkedAt = if (existing?.bookmarkedAt == null) {
-                Clock.System.now().toLocalDateTime(TimeZone.UTC)
-            } else {
-                null
-            }
+            val bookmarkedAt =
+                if (existing?.bookmarkedAt == null) {
+                    Clock.System.now().toLocalDateTime(TimeZone.UTC)
+                } else {
+                    null
+                }
             dao.upsert(
-                (existing ?: AlbumEntity(
-                    id = album.id,
-                    playlistId = album.playlistId,
-                    title = album.title,
-                    year = album.year?.toIntOrNull(),
-                    thumbnailUrl = album.thumbnail,
-                    songCount = songs.size,
-                    duration = songs.sumOf { it.duration ?: 0L }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                    explicit = album.isExplicit,
-                )).copy(bookmarkedAt = bookmarkedAt),
+                (
+                    existing ?: AlbumEntity(
+                        id = album.id,
+                        playlistId = album.playlistId,
+                        title = album.title,
+                        year = album.year?.toIntOrNull(),
+                        thumbnailUrl = album.thumbnail,
+                        songCount = songs.size,
+                        duration = songs.sumOf { it.duration ?: 0L }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                        explicit = album.isExplicit,
+                    )
+                ).copy(bookmarkedAt = bookmarkedAt),
             )
             _isFavorite.value = bookmarkedAt != null
         }
@@ -67,7 +77,12 @@ class AlbumViewModel(
 
     private fun refreshFavorite(albumId: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            _isFavorite.value = database.dao().album(albumId).first()?.album?.bookmarkedAt != null
+            _isFavorite.value = database
+                .dao()
+                .album(albumId)
+                .first()
+                ?.album
+                ?.bookmarkedAt != null
         }
     }
 }

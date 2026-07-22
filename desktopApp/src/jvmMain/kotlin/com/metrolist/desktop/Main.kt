@@ -10,11 +10,6 @@
 )
 
 package com.metrolist.desktop
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.utils.OsUtil
-import com.metrolist.desktop.state.HomeState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -25,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,11 +33,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -52,9 +50,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.foundation.focusable
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -65,12 +60,15 @@ import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.metrolist.desktop.state.AuthState
-import com.metrolist.desktop.state.AuthCallbacks
-import com.metrolist.desktop.state.AppState
-
-import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.input.DesktopShortcutLayer
+import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.AuthCallbacks
+import com.metrolist.desktop.state.AuthState
+import com.metrolist.desktop.state.HomeState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.ui.components.FloatingSearchOverlay
+import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.layouts.ComfortableLayout
 import com.metrolist.desktop.ui.layouts.DynamicLayout
@@ -80,33 +78,34 @@ import com.metrolist.desktop.ui.layouts.persistDesktopLayoutState
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
-import com.metrolist.desktop.utils.MprisManager
-import com.metrolist.desktop.utils.ComposeTrayManager
-import com.metrolist.desktop.utils.ThemeUtils
-import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
-import com.metrolist.desktop.utils.SentryManager
+import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
+import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.MemoryMonitor
+import com.metrolist.desktop.utils.MprisManager
+import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.SongCacheManager
-import com.metrolist.desktop.utils.DownloadManager
+import com.metrolist.desktop.utils.ThemeUtils
+import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.youtube.playback.StreamResolver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.nio.file.Files
 import java.sql.DriverManager
-import com.metrolist.desktop.ui.components.FloatingSearchOverlay
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
@@ -164,11 +163,11 @@ fun WindowScope.App(
             }
         Box(
             modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .focusRequester(rootFocusRequester)
-                        .focusable()
-                        .clip(RoundedCornerShape(windowCornerRadius)),
+                Modifier
+                    .fillMaxSize()
+                    .focusRequester(rootFocusRequester)
+                    .focusable()
+                    .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
@@ -196,7 +195,7 @@ fun WindowScope.App(
                     onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
                         AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
                         UiState.showSignIn = false
-                    }
+                    },
                 )
             }
             if (YouTubeSessionState.showExpiredSessionNotice) {
@@ -264,10 +263,25 @@ fun WindowScope.App(
                         ) {
                             androidx.compose.runtime.key(UiState.appRefreshKey) {
                                 when (Settings.shared.appLayout) {
-                                    com.metrolist.shared.settings.AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
-                                    com.metrolist.shared.settings.AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
-                                    com.metrolist.shared.settings.AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
-                                    else -> ExpressLayout(onClose, onMinimize, onMaximize)
+                                    com.metrolist.shared.settings.AppLayout.COMFORTABLE -> {
+                                        ComfortableLayout(
+                                            onClose,
+                                            onMinimize,
+                                            onMaximize,
+                                        )
+                                    }
+
+                                    com.metrolist.shared.settings.AppLayout.FOCUSED -> {
+                                        FocusedLayout(onClose, onMinimize, onMaximize)
+                                    }
+
+                                    com.metrolist.shared.settings.AppLayout.DYNAMIC -> {
+                                        DynamicLayout(onClose, onMinimize, onMaximize)
+                                    }
+
+                                    else -> {
+                                        ExpressLayout(onClose, onMinimize, onMaximize)
+                                    }
                                 }
                             }
                         }
@@ -318,15 +332,17 @@ fun WindowScope.App(
                     modifier = Modifier.fillMaxSize(),
                     color = colorScheme.surface.copy(alpha = 0.94f),
                 ) {
-                    com.metrolist.shared.ui.components.LoadingScreen()
+                    com.metrolist.shared.ui.components
+                        .LoadingScreen()
                 }
             }
         }
 
         AnimatedVisibility(
             visible = UiState.showFloatingSearch,
-            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
+            enter =
+                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
             exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.95f, animationSpec = tween(120)),
         ) {
             FloatingSearchOverlay(
@@ -350,15 +366,22 @@ private fun saveWindowState(
     Settings.shared.windowPlacement = placement.name
 
     if (state.placement == WindowPlacement.Floating && state.position is WindowPosition.Absolute) {
-        Settings.shared.windowX = state.position.x.value.toInt()
-        Settings.shared.windowY = state.position.y.value.toInt()
-        Settings.shared.savedWidth = state.size.width.value.toInt()
-        Settings.shared.savedHeight = state.size.height.value.toInt()
+        Settings.shared.windowX =
+            state.position.x.value
+                .toInt()
+        Settings.shared.windowY =
+            state.position.y.value
+                .toInt()
+        Settings.shared.savedWidth =
+            state.size.width.value
+                .toInt()
+        Settings.shared.savedHeight =
+            state.size.height.value
+                .toInt()
     }
 }
 
-private fun Color.toAwtColor(): java.awt.Color =
-    java.awt.Color(red, green, blue, alpha)
+private fun Color.toAwtColor(): java.awt.Color = java.awt.Color(red, green, blue, alpha)
 
 private val isShuttingDown = AtomicBoolean(false)
 private val applicationScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -413,7 +436,10 @@ private fun shutdownApp(
             runCatching { SongCacheManager.release() }
             runCatching { DownloadManager.release() }
             runCatching { AppState.release() }
-            runCatching { org.koin.core.context.stopKoin() }
+            runCatching {
+                org.koin.core.context
+                    .stopKoin()
+            }
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
             runCatching { MemoryMonitor.shutdown() }
@@ -428,11 +454,11 @@ private fun shutdownApp(
 
 fun main() {
     if (!startupRuntimeAvailable()) return
-    com.metrolist.desktop.backup.DesktopBackupRestoreManager.applyPendingRestore(Settings.shared)
+    com.metrolist.desktop.backup.DesktopBackupRestoreManager
+        .applyPendingRestore(Settings.shared)
     // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
     val isLinux = OsUtil.isLinux
-
 
     // Apply Wayland scale detection for Linux
     if (isLinux) {
@@ -470,8 +496,12 @@ fun main() {
     }
 
     CoroutineScope(Dispatchers.Default).launch {
-        runCatching { org.koin.core.context.GlobalContext.get().get<StreamResolver>().prewarm() }
-            .onFailure { AppLogger.warning("Main", "Stream resolver prewarm failed", it) }
+        runCatching {
+            org.koin.core.context.GlobalContext
+                .get()
+                .get<StreamResolver>()
+                .prewarm()
+        }.onFailure { AppLogger.warning("Main", "Stream resolver prewarm failed", it) }
     }
 
     LastFM.initialize(
@@ -480,30 +510,34 @@ fun main() {
     )
 
     LastFM.sessionKey = settings.lastFmSession.ifBlank { null }
-    com.metrolist.shared.utils.ScrobbleSessions.restorePersistedAccounts()
+    com.metrolist.shared.utils.ScrobbleSessions
+        .restorePersistedAccounts()
 
-    AuthState.callbacks = object : AuthCallbacks {
-        override fun onSignInRequested(show: Boolean) {
-            UiState.showSignIn = show
-        }
+    AuthState.callbacks =
+        object : AuthCallbacks {
+            override fun onSignInRequested(show: Boolean) {
+                UiState.showSignIn = show
+            }
 
-        override fun onAuthStateChanged(isAuthenticated: Boolean) {
-        }
+            override fun onAuthStateChanged(isAuthenticated: Boolean) {
+            }
 
-        override fun onHomeDataRefreshNeeded() {
-            HomeState.fetchHomeData()
-        }
+            override fun onHomeDataRefreshNeeded() {
+                HomeState.fetchHomeData()
+            }
 
-        override fun onLibraryDataRefreshNeeded() {
-            HomeState.fetchLibraryData(force = true)
-        }
+            override fun onLibraryDataRefreshNeeded() {
+                HomeState.fetchLibraryData(force = true)
+            }
 
-        override fun onSignOut() {
-            HomeState.homePageData = com.metrolist.shared.model.HomePageData()
-            HomeState.fetchLibraryData(force = true)
-            HomeState.fetchHomeData()
+            override fun onSignOut() {
+                HomeState.homePageData =
+                    com.metrolist.shared.model
+                        .HomePageData()
+                HomeState.fetchLibraryData(force = true)
+                HomeState.fetchHomeData()
+            }
         }
-    }
 
     AuthState.loadSession()
 
@@ -526,7 +560,8 @@ fun main() {
             |Error: No display server available.
             |Metrolist requires a graphical display (X11 or Wayland with XWayland) to run.
             |
-            |""".trimMargin()
+            |
+            """.trimMargin(),
         )
         System.err.println(
             """
@@ -536,14 +571,14 @@ fun main() {
             |  - On Hyprland: ensure XWayland is enabled
             |Then set: export DISPLAY=:0
             |
-            |""".trimMargin()
+            |
+            """.trimMargin(),
         )
         System.err.println("Exiting.")
         return
     }
 
     application {
-
         val savedX = Settings.shared.windowX
         val savedY = Settings.shared.windowY
         val savedWidth = Settings.shared.savedWidth
@@ -569,12 +604,13 @@ fun main() {
         val finalX = targetScreenBounds?.let { savedX } ?: 100
         val finalY = targetScreenBounds?.let { savedY } ?: 100
 
-        val windowPlacement = when (Settings.shared.windowPlacement) {
-            WindowPlacement.Maximized.name -> WindowPlacement.Maximized
-            WindowPlacement.Floating.name -> WindowPlacement.Floating
-            WindowPlacement.Fullscreen.name -> WindowPlacement.Fullscreen
-            else -> WindowPlacement.Maximized
-        }
+        val windowPlacement =
+            when (Settings.shared.windowPlacement) {
+                WindowPlacement.Maximized.name -> WindowPlacement.Maximized
+                WindowPlacement.Floating.name -> WindowPlacement.Floating
+                WindowPlacement.Fullscreen.name -> WindowPlacement.Fullscreen
+                else -> WindowPlacement.Maximized
+            }
         UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
         val placementBeforeFullscreen =
             remember {
@@ -682,16 +718,20 @@ fun main() {
                                     preMaximizeBounds.value =
                                         Rectangle(window.x, window.y, window.width, window.height)
                                 }
-                                val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                                val insets =
+                                    java.awt.Toolkit
+                                        .getDefaultToolkit()
+                                        .getScreenInsets(config)
                                 val bounds = config.bounds
                                 window.setBounds(
                                     bounds.x + insets.left,
                                     bounds.y + insets.top,
                                     bounds.width - insets.left - insets.right,
-                                    bounds.height - insets.top - insets.bottom
+                                    bounds.height - insets.top - insets.bottom,
                                 )
                             }
-                        } catch (_: Exception) {}
+                        } catch (_: Exception) {
+                        }
                     } else {
                         windowState.placement = WindowPlacement.Fullscreen
                     }
@@ -714,7 +754,9 @@ fun main() {
             }
 
             LaunchedEffect(windowState.placement) {
-                if (windowState.placement != WindowPlacement.Fullscreen && windowState.placement != WindowPlacement.Maximized && PlayerState.isExpanded) {
+                if (windowState.placement != WindowPlacement.Fullscreen && windowState.placement != WindowPlacement.Maximized &&
+                    PlayerState.isExpanded
+                ) {
                     PlayerState.isExpanded = false
                 }
             }
@@ -746,20 +788,25 @@ fun main() {
                     }
                 window.addWindowListener(listener)
 
-                val componentListener = object : java.awt.event.ComponentAdapter() {
-                    override fun componentMoved(e: java.awt.event.ComponentEvent?) {
-                        if (OsUtil.isMac && windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
-                            try {
-                                val config = window.graphicsConfiguration ?: return
-                                val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
-                                val minTopY = insets.top
-                                if (window.y < minTopY) {
-                                    window.setLocation(window.x, minTopY)
+                val componentListener =
+                    object : java.awt.event.ComponentAdapter() {
+                        override fun componentMoved(e: java.awt.event.ComponentEvent?) {
+                            if (OsUtil.isMac && windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
+                                try {
+                                    val config = window.graphicsConfiguration ?: return
+                                    val insets =
+                                        java.awt.Toolkit
+                                            .getDefaultToolkit()
+                                            .getScreenInsets(config)
+                                    val minTopY = insets.top
+                                    if (window.y < minTopY) {
+                                        window.setLocation(window.x, minTopY)
+                                    }
+                                } catch (_: Exception) {
                                 }
-                            } catch (_: Exception) {}
+                            }
                         }
                     }
-                }
                 window.addComponentListener(componentListener)
 
                 onDispose {
@@ -773,7 +820,8 @@ fun main() {
                     try {
                         window.toFront()
                         window.requestFocus()
-                    } catch (_: Exception) {}
+                    } catch (_: Exception) {
+                    }
                 }
             }
 
@@ -899,13 +947,17 @@ fun main() {
                         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
                         val config = ge.defaultScreenDevice.defaultConfiguration
                         val screenBounds = config.bounds
-                        val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
-                        window.maximizedBounds = Rectangle(
-                            screenBounds.x + insets.left,
-                            screenBounds.y + insets.top,
-                            screenBounds.width - insets.left - insets.right,
-                            screenBounds.height - insets.top - insets.bottom,
-                        )
+                        val insets =
+                            java.awt.Toolkit
+                                .getDefaultToolkit()
+                                .getScreenInsets(config)
+                        window.maximizedBounds =
+                            Rectangle(
+                                screenBounds.x + insets.left,
+                                screenBounds.y + insets.top,
+                                screenBounds.width - insets.left - insets.right,
+                                screenBounds.height - insets.top - insets.bottom,
+                            )
                     } catch (_: Exception) {
                     }
                 }
@@ -930,7 +982,10 @@ fun main() {
                     if (OsUtil.isMac && !useSystemWindowFrame) {
                         try {
                             val config = window.graphicsConfiguration ?: return@App
-                            val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                            val insets =
+                                java.awt.Toolkit
+                                    .getDefaultToolkit()
+                                    .getScreenInsets(config)
                             val bounds = config.bounds
                             val targetX = bounds.x + insets.left
                             val targetY = bounds.y + insets.top
@@ -960,7 +1015,13 @@ fun main() {
                             }
                         } catch (_: Exception) {
                             windowState.placement =
-                                if (windowState.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+                                if (windowState.placement ==
+                                    WindowPlacement.Maximized
+                                ) {
+                                    WindowPlacement.Floating
+                                } else {
+                                    WindowPlacement.Maximized
+                                }
                             UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
                         }
                     } else {
@@ -970,7 +1031,8 @@ fun main() {
                             } else {
                                 WindowPlacement.Maximized
                             }
-                        UiState.isMaximized = windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
+                        UiState.isMaximized =
+                            windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
                     }
                 },
                 isLinux = isLinux,

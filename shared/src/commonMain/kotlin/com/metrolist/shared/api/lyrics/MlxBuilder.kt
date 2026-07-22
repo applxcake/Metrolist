@@ -3,11 +3,10 @@ package com.metrolist.shared.api.lyrics
 import com.metrolist.shared.model.AgentType
 
 class MlxBuilder {
-
-    private val metaLines   = StringBuilder()
-    private val songLines   = StringBuilder()
-    private val agentLines  = StringBuilder()
-    private val lyricLines      = StringBuilder()
+    private val metaLines = StringBuilder()
+    private val songLines = StringBuilder()
+    private val agentLines = StringBuilder()
+    private val lyricLines = StringBuilder()
     private val romanLyricLines = StringBuilder()
 
     // MlxMetadata
@@ -30,17 +29,24 @@ class MlxBuilder {
         youtubeId: String? = null,
     ): MlxBuilder {
         songLines.clear()
-        if (title     != null) songLines.appendLine("title=$title")
-        if (artist    != null) songLines.appendLine("artist=$artist")
+        if (title != null) songLines.appendLine("title=$title")
+        if (artist != null) songLines.appendLine("artist=$artist")
         if (youtubeId != null) songLines.appendLine("youtube_id=$youtubeId")
         return this
     }
 
-    fun agent(id: String, type: AgentType, name: String? = null): MlxBuilder {
+    fun agent(
+        id: String,
+        type: AgentType,
+        name: String? = null,
+    ): MlxBuilder {
         agentLines.append(id)
         agentLines.append('=')
         agentLines.append(type.name.lowercase())
-        if (name != null) { agentLines.append(','); agentLines.append(name) }
+        if (name != null) {
+            agentLines.append(',')
+            agentLines.append(name)
+        }
         agentLines.append('\n')
         return this
     }
@@ -55,7 +61,10 @@ class MlxBuilder {
     // Synced Lines (no word-level data)
 
     /** Simple line-synced entry: `[MM:SS.mmm]text` */
-    fun line(startMs: Long, text: String): MlxBuilder {
+    fun line(
+        startMs: Long,
+        text: String,
+    ): MlxBuilder {
         lyricLines.append(ts(startMs))
         lyricLines.appendLine(text)
         return this
@@ -120,7 +129,10 @@ class MlxBuilder {
 
     // Romanized Lines
 
-    fun romanLine(startMs: Long, text: String): MlxBuilder {
+    fun romanLine(
+        startMs: Long,
+        text: String,
+    ): MlxBuilder {
         romanLyricLines.append(ts(startMs))
         romanLyricLines.appendLine(text)
         return this
@@ -175,32 +187,33 @@ class MlxBuilder {
 
     // Builder
 
-    fun build(): String = buildString {
-        appendLine("[meta]")
-        append(metaLines)
-        appendLine()
-        appendLine("[song]")
-        append(songLines)
-        appendLine()
-        if (agentLines.isNotEmpty()) {
-            appendLine("[agents]")
-            append(agentLines)
+    fun build(): String =
+        buildString {
+            appendLine("[meta]")
+            append(metaLines)
             appendLine()
-        }
-        appendLine("[lyrics]")
-        append(lyricLines)
-        if (romanLyricLines.isNotEmpty()) {
+            appendLine("[song]")
+            append(songLines)
             appendLine()
-            appendLine("[romanLyrics]")
-            append(romanLyricLines)
+            if (agentLines.isNotEmpty()) {
+                appendLine("[agents]")
+                append(agentLines)
+                appendLine()
+            }
+            appendLine("[lyrics]")
+            append(lyricLines)
+            if (romanLyricLines.isNotEmpty()) {
+                appendLine()
+                appendLine("[romanLyrics]")
+                append(romanLyricLines)
+            }
         }
-    }
 
     // Helper
 
     private fun ts(ms: Long): String {
-        val m   = ms / 60_000L
-        val s   = (ms % 60_000L) / 1_000L
+        val m = ms / 60_000L
+        val s = (ms % 60_000L) / 1_000L
         val mil = ms % 1_000L
         return buildString {
             append('[')
@@ -214,8 +227,8 @@ class MlxBuilder {
     }
 
     private fun wts(ms: Long): String {
-        val m   = ms / 60_000L
-        val s   = (ms % 60_000L) / 1_000L
+        val m = ms / 60_000L
+        val s = (ms % 60_000L) / 1_000L
         val mil = ms % 1_000L
         return buildString {
             append('<')
@@ -228,26 +241,42 @@ class MlxBuilder {
         }
     }
 
-    private fun header(startMs: Long, endMs: Long, agentId: String?): String = buildString {
-        val m1  = startMs / 60_000L; val s1  = (startMs % 60_000L) / 1_000L; val ms1 = startMs % 1_000L
-        val m2  = endMs   / 60_000L; val s2  = (endMs   % 60_000L) / 1_000L; val ms2 = endMs   % 1_000L
-        append('[')
-        append(m1.toString().padStart(2, '0')); append(':')
-        append(s1.toString().padStart(2, '0')); append('.')
-        append(ms1.toString().padStart(3, '0'))
-        append('~')
-        append(m2.toString().padStart(2, '0')); append(':')
-        append(s2.toString().padStart(2, '0')); append('.')
-        append(ms2.toString().padStart(3, '0'))
-        if (agentId != null) { append('|'); append(agentId) }
-        append(']')
-    }
+    private fun header(
+        startMs: Long,
+        endMs: Long,
+        agentId: String?,
+    ): String =
+        buildString {
+            val m1 = startMs / 60_000L
+            val s1 = (startMs % 60_000L) / 1_000L
+            val ms1 = startMs % 1_000L
+            val m2 = endMs / 60_000L
+            val s2 = (endMs % 60_000L) / 1_000L
+            val ms2 = endMs % 1_000L
+            append('[')
+            append(m1.toString().padStart(2, '0'))
+            append(':')
+            append(s1.toString().padStart(2, '0'))
+            append('.')
+            append(ms1.toString().padStart(3, '0'))
+            append('~')
+            append(m2.toString().padStart(2, '0'))
+            append(':')
+            append(s2.toString().padStart(2, '0'))
+            append('.')
+            append(ms2.toString().padStart(3, '0'))
+            if (agentId != null) {
+                append('|')
+                append(agentId)
+            }
+            append(']')
+        }
 
     companion object {
         /** Convenience: format milliseconds as a standalone MLX timestamp string (no brackets). */
         fun formatMs(ms: Long): String {
-            val m   = ms / 60_000L
-            val s   = (ms % 60_000L) / 1_000L
+            val m = ms / 60_000L
+            val s = (ms % 60_000L) / 1_000L
             val mil = ms % 1_000L
             return "${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}.${mil.toString().padStart(3,'0')}"
         }

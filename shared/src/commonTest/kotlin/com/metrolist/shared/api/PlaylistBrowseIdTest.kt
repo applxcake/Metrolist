@@ -43,25 +43,26 @@ class PlaylistBrowseIdTest {
     }
 
     @Test
-    fun failedBrowseDoesNotCreateGenericPlaylist() = runBlocking {
-        val client =
-            HttpClient(
-                MockEngine {
-                    respond(
-                        content = """{"error":{"code":400,"status":"INVALID_ARGUMENT"}}""",
-                        status = HttpStatusCode.BadRequest,
-                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                    )
-                },
-            ) {
-                install(ContentNegotiation) {
-                    json(Json { ignoreUnknownKeys = true })
+    fun failedBrowseDoesNotCreateGenericPlaylist() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = """{"error":{"code":400,"status":"INVALID_ARGUMENT"}}""",
+                            status = HttpStatusCode.BadRequest,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
                 }
-            }
 
-        val result = YouTubeRepository(InnerTube(client)).getPlaylist("PLAtJIkhj_beD7LsfPnMsTJjl_O5wkNYVx")
+            val result = YouTubeRepository(InnerTube(client)).getPlaylist("PLAtJIkhj_beD7LsfPnMsTJjl_O5wkNYVx")
 
-        assertTrue(result.isEmpty())
-        client.close()
-    }
+            assertTrue(result.isEmpty())
+            client.close()
+        }
 }

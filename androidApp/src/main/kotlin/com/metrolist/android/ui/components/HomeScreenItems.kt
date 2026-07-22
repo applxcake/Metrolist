@@ -50,7 +50,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,8 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,8 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.R
+import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.AlbumItem
@@ -95,6 +94,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -408,15 +408,16 @@ fun SpeedDialGrid(
                             val index = col * 3 + row
                             val contentIndex = page * 9 + index
                             if (contentIndex < contentCount) {
-                                val itemModifier = Modifier
-                                    .size(itemSize)
-                                    .then(
-                                        if (col == 2 && rightExitFocusRequester != null) {
-                                            Modifier.focusProperties { right = rightExitFocusRequester }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
+                                val itemModifier =
+                                    Modifier
+                                        .size(itemSize)
+                                        .then(
+                                            if (col == 2 && rightExitFocusRequester != null) {
+                                                Modifier.focusProperties { right = rightExitFocusRequester }
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                 if (showSurprise && contentIndex == surpriseIndex) {
                                     Dice(
                                         items,
@@ -589,7 +590,6 @@ fun SpeedDialGridItem(
         if (isPinned) {
             SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
         }
-
     }
 }
 
@@ -786,8 +786,7 @@ private fun AnimatedDiceFace(
                                             .graphicsLayer {
                                                 translationX = with(density) { centerOffsetX.toPx() } * collapseProgress
                                                 translationY = with(density) { centerOffsetY.toPx() } * collapseProgress
-                                            }
-                                            .fillMaxSize(dotScale)
+                                            }.fillMaxSize(dotScale)
                                             .clip(CircleShape)
                                             .background(dotColor),
                                 )
@@ -853,8 +852,7 @@ fun QuickPickSongItem(
                 .combinedClickable(
                     onClick = { onPlaySong(song) },
                     onLongClick = onShowMenu?.let { showMenu -> { showMenu(song) } },
-                )
-                .padding(0.dp),
+                ).padding(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (song.thumbnail != null) {
@@ -882,7 +880,6 @@ fun QuickPickSongItem(
 
             SongMetadataRow(song, textStyle = MaterialTheme.typography.labelSmall)
         }
-
     }
 }
 
@@ -949,13 +946,14 @@ fun SongMetadataRow(
     ) {
         SongStatusBadges(song, isDownloaded)
         Text(
-            text = buildString {
-                append(song.artists.joinToString { it.name })
-                song.duration?.let { duration ->
-                    if (isNotEmpty()) append(" · ")
-                    append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
-                }
-            },
+            text =
+                buildString {
+                    append(song.artists.joinToString { it.name })
+                    song.duration?.let { duration ->
+                        if (isNotEmpty()) append(" · ")
+                        append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
+                    }
+                },
             style = textStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -1024,15 +1022,16 @@ fun YtGridItem(
             }
 
     Column(
-        modifier = modifier
-            .focusedItemBorder(RoundedCornerShape(12.dp))
-            .then(
-                if (onClick != null || onLongClick != null) {
-                    Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
-                } else {
-                    Modifier
-                },
-            ),
+        modifier =
+            modifier
+                .focusedItemBorder(RoundedCornerShape(12.dp))
+                .then(
+                    if (onClick != null || onLongClick != null) {
+                        Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         Box {
             if (item.thumbnail != null) {
@@ -1051,10 +1050,11 @@ fun YtGridItem(
             if (item is SongItem && onShowMenu != null) {
                 IconButton(
                     onClick = { onShowMenu(item) },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(28.dp),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(28.dp),
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
@@ -1105,7 +1105,6 @@ fun YtGridItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-
     }
 }
 
@@ -1127,11 +1126,12 @@ fun KeepListeningGrid(
         height = height,
         firstItemFocusRequester = firstItemFocusRequester,
         onItemClick = { index -> onItemClick(items[index]) },
-        onItemLongClick = onShowMenu?.let { showMenu ->
-            { index ->
-                showMenu(items[index])
-            }
-        },
+        onItemLongClick =
+            onShowMenu?.let { showMenu ->
+                { index ->
+                    showMenu(items[index])
+                }
+            },
     )
 }
 
@@ -1152,10 +1152,11 @@ fun KeepListeningStyleGrid(
 ) {
     LazyHorizontalGrid(
         rows = GridCells.Fixed(2),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .focusGroup(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(height)
+                .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1167,15 +1168,15 @@ fun KeepListeningStyleGrid(
                 isExplicit = isExplicit(index),
                 thumbnailUrl = thumbnailUrl(index),
                 imageShape = imageShape(index),
-                modifier = Modifier
-                    .then(
-                        if (index == 0 && firstItemFocusRequester != null) {
-                            Modifier.focusRequester(firstItemFocusRequester)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .width(TwoRowItemSize),
+                modifier =
+                    Modifier
+                        .then(
+                            if (index == 0 && firstItemFocusRequester != null) {
+                                Modifier.focusRequester(firstItemFocusRequester)
+                            } else {
+                                Modifier
+                            },
+                        ).width(TwoRowItemSize),
                 onClick = { onItemClick(index) },
                 onLongClick = onItemLongClick?.let { longClick -> { longClick(index) } },
             )
@@ -1196,24 +1197,25 @@ private fun KeepListeningStyleGridItem(
     onLongClick: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier
-            .focusedItemBorder(imageShape)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
+        modifier =
+            modifier
+                .focusedItemBorder(imageShape)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
     ) {
         Box {
             AsyncImage(
                 url = thumbnailUrl,
                 contentDescription = title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(TwoRowItemSize)
-                    .clip(imageShape),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(TwoRowItemSize)
+                        .clip(imageShape),
                 contentScale = ContentScale.Crop,
             )
-
         }
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -1341,10 +1343,11 @@ fun SquareImageStyleCarousel(
             thumbnailUrl = thumbnailUrl(index),
             imageShape = imageShape(index),
             isExplicit = isExplicit(index),
-            modifier = Modifier
-                .graphicsLayer {
-                    alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
-                },
+            modifier =
+                Modifier
+                    .graphicsLayer {
+                        alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
+                    },
             onClick = { onItemClick(index) },
             onLongClick = onItemLongClick?.let { longClick -> { longClick(index) } },
             enabled = enabled,
@@ -1365,21 +1368,23 @@ private fun SquareImageStyleItem(
     enabled: Boolean = true,
 ) {
     Column(
-        modifier = modifier
-            .focusedItemBorder(imageShape)
-            .combinedClickable(
-                enabled = enabled,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
+        modifier =
+            modifier
+                .focusedItemBorder(imageShape)
+                .combinedClickable(
+                    enabled = enabled,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
     ) {
         AsyncImage(
             url = thumbnailUrl,
             contentDescription = title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(imageShape),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(imageShape),
             contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.height(4.dp))
@@ -1441,30 +1446,33 @@ fun TrackItemCarousel(
     ) {
         itemsIndexed(items) { _, item ->
             Column(
-                modifier = Modifier
-                    .width(OneRowItemSize)
-                    .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
-                    .combinedClickable(
-                        onClick = { onItemClick(item) },
-                        onLongClick = onShowMenu?.let { showMenu -> { showMenu(item) } },
-                    ),
+                modifier =
+                    Modifier
+                        .width(OneRowItemSize)
+                        .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
+                        .combinedClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = onShowMenu?.let { showMenu -> { showMenu(item) } },
+                        ),
             ) {
                 Box(modifier = Modifier.size(OneRowItemSize)) {
                     if (item.thumbnail != null) {
                         AsyncImage(
                             url = item.thumbnail,
                             contentDescription = item.title,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(LargeItemCornerRadius)),
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(LargeItemCornerRadius)),
                             contentScale = ContentScale.Crop,
                         )
                     } else {
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
                     }
                 }
@@ -1520,10 +1528,11 @@ fun TiledTrackGrid(
     val visibleItems = items.take(rows * columns)
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(230.dp * rows)
-            .focusGroup(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(230.dp * rows)
+                .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         userScrollEnabled = false,
@@ -1533,9 +1542,17 @@ fun TiledTrackGrid(
             YtGridItem(
                 item = item,
                 onClick = { onItemClick(item) },
-                modifier = Modifier
-                    .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
-                    .fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .then(
+                            if (index == 0 &&
+                                firstItemFocusRequester != null
+                            ) {
+                                Modifier.focusRequester(firstItemFocusRequester)
+                            } else {
+                                Modifier
+                            },
+                        ).fillMaxWidth(),
                 fillWidth = true,
                 onShowMenu = onShowMenu?.let { showMenu -> { song -> showMenu(song) } },
                 onLongClick = onShowMenu?.let { showMenu -> { showMenu(item) } },
@@ -1600,7 +1617,6 @@ fun QuickPickVerticalItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-
     }
 }
 
@@ -1739,8 +1755,7 @@ fun SimilarToSection(
                 .combinedClickable(
                     onClick = clickAction,
                     onLongClick = onShowMenu?.let { showMenu -> { showMenu(artist) } },
-                )
-                .padding(vertical = 8.dp),
+                ).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Circular artist thumbnail
@@ -1913,7 +1928,12 @@ fun NewReleaseItem(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(R.string.artist_and_media_type, album.artists.joinToString { it.name }, stringResource(R.string.media_type_album)),
+                    text =
+                        stringResource(
+                            R.string.artist_and_media_type,
+                            album.artists.joinToString { it.name },
+                            stringResource(R.string.media_type_album),
+                        ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

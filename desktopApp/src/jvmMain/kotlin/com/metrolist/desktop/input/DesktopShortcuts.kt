@@ -15,8 +15,8 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.utils.OsUtil
 import java.awt.Dialog
 import java.awt.KeyboardFocusManager
-import java.awt.event.KeyEvent as AwtKeyEvent
 import javax.swing.text.JTextComponent
+import java.awt.event.KeyEvent as AwtKeyEvent
 
 @Composable
 fun DesktopShortcutLayer(
@@ -36,9 +36,10 @@ fun DesktopShortcutLayer(
 
 private fun installGlobalShortcutDispatcher(onRefresh: () -> Unit): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-    val dispatcher = java.awt.KeyEventDispatcher { event ->
-        handleAwtKeyEvent(event, onRefresh)
-    }
+    val dispatcher =
+        java.awt.KeyEventDispatcher { event ->
+            handleAwtKeyEvent(event, onRefresh)
+        }
 
     keyboardFocusManager.addKeyEventDispatcher(dispatcher)
 
@@ -47,7 +48,10 @@ private fun installGlobalShortcutDispatcher(onRefresh: () -> Unit): AutoCloseabl
     }
 }
 
-private fun handleAwtKeyEvent(event: AwtKeyEvent, onRefresh: () -> Unit): Boolean {
+private fun handleAwtKeyEvent(
+    event: AwtKeyEvent,
+    onRefresh: () -> Unit,
+): Boolean {
     if (event.id != AwtKeyEvent.KEY_PRESSED) return false
     val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val editableInputActive = (focusManager.focusOwner as? JTextComponent)?.isEditable == true
@@ -63,8 +67,10 @@ private fun handleAwtKeyEvent(event: AwtKeyEvent, onRefresh: () -> Unit): Boolea
     )
 }
 
-private fun isPrimaryModifier(ctrl: Boolean, meta: Boolean): Boolean =
-    if (OsUtil.isMac) meta && !ctrl else ctrl || meta
+private fun isPrimaryModifier(
+    ctrl: Boolean,
+    meta: Boolean,
+): Boolean = if (OsUtil.isMac) meta && !ctrl else ctrl || meta
 
 private fun handleShortcut(
     ctrl: Boolean,
@@ -204,7 +210,9 @@ private fun handleShortcut(
             true
         }
 
-        else -> false
+        else -> {
+            false
+        }
     }
 }
 
@@ -218,7 +226,11 @@ private fun isComposeModalActive(): Boolean =
         PlayerState.showAddToPlaylistSong != null ||
         PlayerState.showPlayerError
 
-private fun keyCodeMatches(keyCode: Any, composeKey: Key, awtKeyCode: Int): Boolean =
+private fun keyCodeMatches(
+    keyCode: Any,
+    composeKey: Key,
+    awtKeyCode: Int,
+): Boolean =
     when (keyCode) {
         is Key -> keyCode == composeKey
         is Int -> keyCode == awtKeyCode

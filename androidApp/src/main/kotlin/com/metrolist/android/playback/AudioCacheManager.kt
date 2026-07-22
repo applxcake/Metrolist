@@ -43,7 +43,8 @@ class AudioCacheManager(
     private val scope: CoroutineScope,
 ) {
     private val client =
-        OkHttpClient.Builder()
+        OkHttpClient
+            .Builder()
             .apply { AndroidNetworkInspector.configure(this) }
             .build()
     private val activeDownloads = mutableSetOf<String>()
@@ -229,7 +230,7 @@ class AudioCacheManager(
                 CachedAudioEntity(
                     songId = song.id,
                     title = song.title,
-            artist = song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown" },
+                    artist = song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown" },
                     album = song.album?.name,
                     thumbnailUrl = song.thumbnail,
                     filePath = finalFile.absolutePath,
@@ -334,22 +335,23 @@ class AudioCacheManager(
 
         coroutineScope {
             chunks.chunked(PARALLEL_RANGE_DOWNLOADS).forEach { batch ->
-                batch.map { (start, end) ->
-                    async(Dispatchers.IO) {
-                        downloadRangeChunk(
-                            resource = resource,
-                            tempFile = tempFile,
-                            start = start,
-                            end = end,
-                            totalBytes = totalBytes,
-                            downloadedBytes = downloadedBytes,
-                            control = control,
-                            onProgress = onProgress,
-                        )?.let { chunkMimeType ->
-                            if (mimeType[0] == null) mimeType[0] = chunkMimeType
+                batch
+                    .map { (start, end) ->
+                        async(Dispatchers.IO) {
+                            downloadRangeChunk(
+                                resource = resource,
+                                tempFile = tempFile,
+                                start = start,
+                                end = end,
+                                totalBytes = totalBytes,
+                                downloadedBytes = downloadedBytes,
+                                control = control,
+                                onProgress = onProgress,
+                            )?.let { chunkMimeType ->
+                                if (mimeType[0] == null) mimeType[0] = chunkMimeType
+                            }
                         }
-                    }
-                }.awaitAll()
+                    }.awaitAll()
             }
         }
         onProgress(totalBytes, totalBytes)
@@ -364,7 +366,11 @@ class AudioCacheManager(
                 val totalBytes = contentRange.substringAfter('/').toLongOrNull() ?: return null
                 RangeProbe(
                     totalBytes = totalBytes,
-                    mimeType = response.body.contentType()?.toString()?.substringBefore(';'),
+                    mimeType =
+                        response.body
+                            .contentType()
+                            ?.toString()
+                            ?.substringBefore(';'),
                 )
             }
         } catch (e: Exception) {
@@ -431,8 +437,7 @@ class AudioCacheManager(
         }
     }
 
-    private fun internalDirectory(kind: String): File =
-        File(context.filesDir, if (kind == KIND_DOWNLOAD) "downloads" else "audio_cache")
+    private fun internalDirectory(kind: String): File = File(context.filesDir, if (kind == KIND_DOWNLOAD) "downloads" else "audio_cache")
 
     @Suppress("DEPRECATION")
     private fun sharedMediaDirectory(kind: String): File {
@@ -448,17 +453,19 @@ class AudioCacheManager(
 
     private fun audioDirectory(kind: String): File =
         when (kind) {
-            KIND_DOWNLOAD ->
+            KIND_DOWNLOAD -> {
                 when (Settings.shared.downloadLocation) {
                     LOCATION_SHARED_MEDIA -> sharedMediaDirectory(kind)
                     else -> internalDirectory(kind)
                 }
+            }
 
-            else ->
+            else -> {
                 when (Settings.shared.audioCacheLocation) {
                     LOCATION_SHARED_MEDIA -> sharedMediaDirectory(kind)
                     else -> internalDirectory(kind)
                 }
+            }
         }.also { it.mkdirs() }
 
     private fun isShared(kind: String): Boolean =

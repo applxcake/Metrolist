@@ -26,15 +26,14 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -60,16 +59,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
-import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
+import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
@@ -78,10 +78,10 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
@@ -145,7 +145,12 @@ fun PlayerMenu(
                 null
             } else {
                 withContext(Dispatchers.IO) {
-                    val playlistIds = database.dao().playlistSongMaps(songId).map { it.playlistId }.toSet()
+                    val playlistIds =
+                        database
+                            .dao()
+                            .playlistSongMaps(songId)
+                            .map { it.playlistId }
+                            .toSet()
                     editablePlaylists.firstOrNull { it.id in playlistIds }?.title
                 }
             }
@@ -160,7 +165,9 @@ fun PlayerMenu(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
                 onCreatePlaylist =
-                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                            .canManagePlaylists()
+                    ) {
                         { name -> createEditablePlaylist(database, name) }
                     } else {
                         null
@@ -169,21 +176,35 @@ fun PlayerMenu(
                     val song = currentSong?.toSongItem()
                     if (song != null) {
                         coroutineScope.launch {
-                            val message = try {
-                                when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
-                                    AddSongToPlaylistResult.Added -> resources.getString(R.string.added_to_named_playlist, playlist.title)
-                                    AddSongToPlaylistResult.AlreadyPresent -> resources.getString(R.string.already_in_playlist_name, playlist.title)
+                            val message =
+                                try {
+                                    when (withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song) }) {
+                                        AddSongToPlaylistResult.Added -> {
+                                            resources.getString(R.string.added_to_named_playlist, playlist.title)
+                                        }
+
+                                        AddSongToPlaylistResult.AlreadyPresent -> {
+                                            resources.getString(
+                                                R.string.already_in_playlist_name,
+                                                playlist.title,
+                                            )
+                                        }
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    resources.getString(
+                                        R.string.could_not_add_to_playlist,
+                                        playlist.title,
+                                        e.message ?: resources.getString(R.string.error_unknown),
+                                    )
                                 }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                resources.getString(R.string.could_not_add_to_playlist, playlist.title, e.message ?: resources.getString(R.string.error_unknown))
-                            }
-                            Toast.makeText(
-                                context,
-                                message,
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            Toast
+                                .makeText(
+                                    context,
+                                    message,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
                             onDismiss()
                         }
                     }
@@ -192,21 +213,23 @@ fun PlayerMenu(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(
-                    bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-                ),
+                contentPadding =
+                    PaddingValues(
+                        bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+                    ),
             ) {
                 item {
                     PlayerMenuHeader(
                         songTitle = songTitle,
                         artistName = artistName,
                         thumbnail = thumbnail,
-                        onArtistClick = firstArtistId?.let { artistId ->
-                            {
-                                onNavigateToArtist(artistId)
-                                onDismiss()
-                            }
-                        },
+                        onArtistClick =
+                            firstArtistId?.let { artistId ->
+                                {
+                                    onNavigateToArtist(artistId)
+                                    onDismiss()
+                                }
+                            },
                     )
                 }
 
@@ -221,23 +244,29 @@ fun PlayerMenu(
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     PlayerMenuPrimaryActions(
-                        actions = listOfNotNull(
-                            currentSong
-                            ?.takeUnless { isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST }
-                            ?.let { song ->
-                                PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(R.string.start_radio), onClick = {
-                                    playerViewModel.startRadio(song.toSongItem())
+                        actions =
+                            listOfNotNull(
+                                currentSong
+                                    ?.takeUnless {
+                                        isInListenTogetherRoom &&
+                                            listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST
+                                    }?.let { song ->
+                                        PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(R.string.start_radio), onClick = {
+                                            playerViewModel.startRadio(song.toSongItem())
+                                            onDismiss()
+                                        })
+                                    },
+                                PlayerMenuAction(
+                                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                    stringResource(R.string.add_to_playlist),
+                                ) {
+                                    showPlaylistChooser = true
+                                },
+                                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share)) {
+                                    playerViewModel.shareSong()
                                     onDismiss()
-                                })
-                            },
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.add_to_playlist)) {
-                                showPlaylistChooser = true
-                            },
-                            PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(R.string.share)) {
-                                playerViewModel.shareSong()
-                                onDismiss()
-                            },
-                        ),
+                                },
+                            ),
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -246,17 +275,23 @@ fun PlayerMenu(
                     item {
                         Spacer(modifier = Modifier.height(24.dp))
                         PlayerMenuActionGroup(
-                            actions = listOf(
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                    title = stringResource(R.string.suggest_to_host),
-                                    onClick = {
-                                        currentSong?.toSongItem()?.let { listenTogetherManager?.suggestTrack(it) }
-                                        Toast.makeText(context, resources.getString(R.string.suggested_to_host), Toast.LENGTH_SHORT).show()
-                                        onDismiss()
-                                    },
+                            actions =
+                                listOf(
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                        title = stringResource(R.string.suggest_to_host),
+                                        onClick = {
+                                            currentSong?.toSongItem()?.let { listenTogetherManager?.suggestTrack(it) }
+                                            Toast
+                                                .makeText(
+                                                    context,
+                                                    resources.getString(R.string.suggested_to_host),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            onDismiss()
+                                        },
+                                    ),
                                 ),
-                            ),
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
@@ -264,32 +299,37 @@ fun PlayerMenu(
 
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
-                        PlayerMenuActionGroup(
-                            actions = listOfNotNull(
-                            firstArtistId?.let { artistId -> PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.Person,
-                                title = stringResource(R.string.view_artist),
-                                description = artistName,
-                                onClick = {
-                                    onNavigateToArtist(artistId)
-                                    onDismiss()
+                    PlayerMenuActionGroup(
+                        actions =
+                            listOfNotNull(
+                                firstArtistId?.let { artistId ->
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.Outlined.Person,
+                                        title = stringResource(R.string.view_artist),
+                                        description = artistName,
+                                        onClick = {
+                                            onNavigateToArtist(artistId)
+                                            onDismiss()
+                                        },
+                                    )
                                 },
-                            ) },
-                            currentSong?.albumId?.let { albumId -> PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.Album,
-                                title = stringResource(R.string.view_album),
-                                description = currentSong.album?.takeIf { it.isNotBlank() },
-                                onClick = {
-                                    onNavigateToAlbum(albumId)
-                                    onDismiss()
+                                currentSong?.albumId?.let { albumId ->
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.Outlined.Album,
+                                        title = stringResource(R.string.view_album),
+                                        description = currentSong.album?.takeIf { it.isNotBlank() },
+                                        onClick = {
+                                            onNavigateToAlbum(albumId)
+                                            onDismiss()
+                                        },
+                                    )
                                 },
-                            ) },
-                            PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.Info,
-                                title = stringResource(R.string.song_details),
-                                onClick = onShowSongDetails,
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Info,
+                                    title = stringResource(R.string.song_details),
+                                    onClick = onShowSongDetails,
+                                ),
                             ),
-                        ),
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -297,76 +337,98 @@ fun PlayerMenu(
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     PlayerMenuActionGroup(
-                        actions = buildList {
-                            add(PlayerMenuAction(
-                                icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                title = stringResource(R.string.add_to_playlist),
-                                description = containingPlaylistName,
-                                onClick = { showPlaylistChooser = true },
-                            ))
-                            add(PlayerMenuAction(
-                                icon = if (isDownloaded) MetrolistIcons.Outlined.LibraryAddCheck else MetrolistIcons.Outlined.Download,
-                                title = stringResource(if (isDownloaded) R.string.remove_download else R.string.action_download),
-                                onClick = {
-                                    val song = currentSong?.toSongItem()
-                                    if (song != null) {
-                                        if (isDownloaded) {
-                                            coroutineScope.launch {
-                                                val removed = audioCacheManager.removeDownload(song.id)
-                                                Toast.makeText(
-                                                    context,
-                                                    resources.getString(if (removed) R.string.removed_download else R.string.download_not_found),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                                downloadRefreshKey++
-                                                onDismiss()
-                                            }
-                                        } else {
-                                            requireDownloadNotifications {
-                                                coroutineScope.launch {
-                                                    val ok = downloadManager.download(song)
-                                                    Toast.makeText(
-                                                        context,
-                                                        if (ok) resources.getString(R.string.queued_song, song.title) else resources.getString(R.string.could_not_queue_download),
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                    if (ok) downloadRefreshKey++
+                        actions =
+                            buildList {
+                                add(
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                        title = stringResource(R.string.add_to_playlist),
+                                        description = containingPlaylistName,
+                                        onClick = { showPlaylistChooser = true },
+                                    ),
+                                )
+                                add(
+                                    PlayerMenuAction(
+                                        icon = if (isDownloaded) MetrolistIcons.Outlined.LibraryAddCheck else MetrolistIcons.Outlined.Download,
+                                        title = stringResource(if (isDownloaded) R.string.remove_download else R.string.action_download),
+                                        onClick = {
+                                            val song = currentSong?.toSongItem()
+                                            if (song != null) {
+                                                if (isDownloaded) {
+                                                    coroutineScope.launch {
+                                                        val removed = audioCacheManager.removeDownload(song.id)
+                                                        Toast
+                                                            .makeText(
+                                                                context,
+                                                                resources.getString(
+                                                                    if (removed) R.string.removed_download else R.string.download_not_found,
+                                                                ),
+                                                                Toast.LENGTH_SHORT,
+                                                            ).show()
+                                                        downloadRefreshKey++
+                                                        onDismiss()
+                                                    }
+                                                } else {
+                                                    requireDownloadNotifications {
+                                                        coroutineScope.launch {
+                                                            val ok = downloadManager.download(song)
+                                                            Toast
+                                                                .makeText(
+                                                                    context,
+                                                                    if (ok) {
+                                                                        resources.getString(
+                                                                            R.string.queued_song,
+                                                                            song.title,
+                                                                        )
+                                                                    } else {
+                                                                        resources.getString(R.string.could_not_queue_download)
+                                                                    },
+                                                                    Toast.LENGTH_SHORT,
+                                                                ).show()
+                                                            if (ok) downloadRefreshKey++
+                                                        }
+                                                    }
+                                                    onDismiss()
                                                 }
                                             }
+                                        },
+                                    ),
+                                )
+                                add(
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.Filled.Remove,
+                                        title = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike_song),
+                                        onClick = {
+                                            playerViewModel.toggleDislikeCurrentSong()
+                                            Toast
+                                                .makeText(
+                                                    context,
+                                                    resources.getString(
+                                                        if (isDisliked) R.string.removed_dislike else R.string.disliked_song,
+                                                    ),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
                                             onDismiss()
-                                        }
-                                    }
-                                },
-                            ))
-                            add(PlayerMenuAction(
-                                icon = MetrolistIcons.Filled.Remove,
-                                title = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike_song),
-                                onClick = {
-                                    playerViewModel.toggleDislikeCurrentSong()
-                                    Toast.makeText(
-                                        context,
-                                        resources.getString(if (isDisliked) R.string.removed_dislike else R.string.disliked_song),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                    onDismiss()
-                                },
-                            ))
-                            if (firstArtistId != null) {
-                                add(PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Block,
-                                    title = stringResource(R.string.block_artist),
-                                    description = artistName,
-                                    onClick = {
-                                        playerViewModel.blockCurrentArtist()
-                                        onDismiss()
-                                    },
-                                ))
-                            }
-                        },
+                                        },
+                                    ),
+                                )
+                                if (firstArtistId != null) {
+                                    add(
+                                        PlayerMenuAction(
+                                            icon = MetrolistIcons.Outlined.Block,
+                                            title = stringResource(R.string.block_artist),
+                                            description = artistName,
+                                            onClick = {
+                                                playerViewModel.blockCurrentArtist()
+                                                onDismiss()
+                                            },
+                                        ),
+                                    )
+                                }
+                            },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-
             }
         }
     }
@@ -381,17 +443,19 @@ private fun PlayerMenuHeader(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(top = 12.dp, bottom = 28.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(top = 12.dp, bottom = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier =
+                Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             if (thumbnail != null) {
                 AsyncImage(
@@ -420,9 +484,10 @@ private fun PlayerMenuHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .basicMarquee()
-                    .clickable(enabled = onArtistClick != null) { onArtistClick?.invoke() },
+                modifier =
+                    Modifier
+                        .basicMarquee()
+                        .clickable(enabled = onArtistClick != null) { onArtistClick?.invoke() },
             )
         }
     }
@@ -466,11 +531,12 @@ private fun VolumeCard(
                 value = volume,
                 onValueChange = onVolumeChange,
                 valueRange = 0f..1f,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
+                colors =
+                    SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
             )
         }
     }
@@ -513,14 +579,15 @@ internal fun PlaylistChooser(
                             onCreatePlaylist(name)
                                 .onSuccess(onChoosePlaylist)
                                 .onFailure { error ->
-                                    Toast.makeText(
-                                        context,
-                                        resources.getString(
-                                            R.string.could_not_create_playlist,
-                                            error.message ?: resources.getString(R.string.error_unknown),
-                                        ),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                                    Toast
+                                        .makeText(
+                                            context,
+                                            resources.getString(
+                                                R.string.could_not_create_playlist,
+                                                error.message ?: resources.getString(R.string.error_unknown),
+                                            ),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                 }
                         }
                     },
@@ -535,18 +602,21 @@ internal fun PlaylistChooser(
     }
 
     LazyColumn(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-        ),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        contentPadding =
+            PaddingValues(
+                bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            ),
     ) {
         item {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
@@ -595,20 +665,21 @@ internal fun PlaylistChooser(
         } else {
             item {
                 Material3MenuGroup(
-                    items = playlists.map { playlist ->
-                        Material3MenuItemData(
-                            icon = {
-                                Icon(
-                                    imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            },
-                            title = { Text(playlist.title) },
-                            description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
-                            onClick = { onChoosePlaylist(playlist) },
-                        )
-                    },
+                    items =
+                        playlists.map { playlist ->
+                            Material3MenuItemData(
+                                icon = {
+                                    Icon(
+                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                },
+                                title = { Text(playlist.title) },
+                                description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
+                                onClick = { onChoosePlaylist(playlist) },
+                            )
+                        },
                 )
             }
         }

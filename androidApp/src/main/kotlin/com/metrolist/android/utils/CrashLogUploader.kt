@@ -26,10 +26,12 @@ internal class CrashLogUploader(
     suspend fun upload(crashLog: String): CrashPaste =
         withContext(Dispatchers.IO) {
             val request =
-                Request.Builder()
+                Request
+                    .Builder()
                     .url(baseUrl.newBuilder().addPathSegments("api/v2/pastes").build())
                     .post(
-                        json.encodeToString(CreatePasteRequest(crashLog))
+                        json
+                            .encodeToString(CreatePasteRequest(crashLog))
                             .toRequestBody(JSON_MEDIA_TYPE),
                     ).build()
 
@@ -48,7 +50,12 @@ internal class CrashLogUploader(
 
                 CrashPaste(
                     id = id,
-                    url = baseUrl.newBuilder().addPathSegment(id).build().toString(),
+                    url =
+                        baseUrl
+                            .newBuilder()
+                            .addPathSegment(id)
+                            .build()
+                            .toString(),
                 )
             }
         }

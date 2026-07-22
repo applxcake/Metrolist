@@ -342,8 +342,12 @@ fun LastFmSection(colorScheme: ColorScheme) {
             if (isLoggedIn) {
                 OutlinedButton(onClick = {
                     scope.launch {
-                        com.metrolist.shared.utils.ScrobbleSessions.disconnect(com.metrolist.shared.utils.ScrobbleProvider.LAST_FM)
-                        withContext(Dispatchers.IO) { com.metrolist.desktop.utils.HistoryRepository.clearQueuedScrobbles() }
+                        com.metrolist.shared.utils.ScrobbleSessions
+                            .disconnect(com.metrolist.shared.utils.ScrobbleProvider.LAST_FM)
+                        withContext(Dispatchers.IO) {
+                            com.metrolist.desktop.utils.HistoryRepository
+                                .clearQueuedScrobbles()
+                        }
                     }
                 }) {
                     Text("Logout")
@@ -488,10 +492,11 @@ fun LastFmSection(colorScheme: ColorScheme) {
                     }
                     if (isLoggingIn) {
                         LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().semantics {
-                                liveRegion = LiveRegionMode.Polite
-                                contentDescription = "Logging in to Last.fm"
-                            },
+                            modifier =
+                                Modifier.fillMaxWidth().semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = "Logging in to Last.fm"
+                                },
                         )
                     }
                 }
@@ -508,7 +513,8 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                 .onSuccess { resp ->
                                     val session = resp.session
                                     if (session != null) {
-                                        com.metrolist.shared.utils.ScrobbleSessions.connectLastFm(session.name, session.key)
+                                        com.metrolist.shared.utils.ScrobbleSessions
+                                            .connectLastFm(session.name, session.key)
                                         scope.launch(Dispatchers.Main) {
                                             showLoginDialog = false
                                             isLoggingIn = false

@@ -15,9 +15,10 @@ class YouTubeClientInventoryTest {
         assertTrue(clients.size >= 10, "Expected the live suite to discover all active YouTubeClient companion profiles")
         assertEquals(clients.size, clients.map { it.propertyName }.distinct().size, "Client property names must be unique")
 
-        val duplicateProfiles = clients
-            .groupBy { profileKey(it) }
-            .filterValues { it.size > 1 }
+        val duplicateProfiles =
+            clients
+                .groupBy { profileKey(it) }
+                .filterValues { it.size > 1 }
         assertTrue(
             duplicateProfiles.isEmpty(),
             "Each YouTubeClient profile should be distinguishable. Duplicates: $duplicateProfiles",
@@ -28,13 +29,14 @@ class YouTubeClientInventoryTest {
     fun fallbackStrategyReferencesOnlyDeclaredYouTubeClients() {
         val knownClients = LiveInnerTubeSuite.allYouTubeClients().map { it.client }.toSet()
         val strategy = ContentAwareFallbackStrategy()
-        val strategyClients = listOf(
-            ContentHints(),
-            ContentHints(isExplicit = true),
-            ContentHints(isUploaded = true),
-            ContentHints(isKidsContent = true),
-            ContentHints(isLive = true),
-        ).flatMap(strategy::resolveClients)
+        val strategyClients =
+            listOf(
+                ContentHints(),
+                ContentHints(isExplicit = true),
+                ContentHints(isUploaded = true),
+                ContentHints(isKidsContent = true),
+                ContentHints(isLive = true),
+            ).flatMap(strategy::resolveClients)
 
         val unknownClients = strategyClients.filterNot { it in knownClients }
         assertTrue(

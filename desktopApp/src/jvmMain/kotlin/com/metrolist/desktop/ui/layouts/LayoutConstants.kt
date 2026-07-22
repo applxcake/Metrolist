@@ -21,6 +21,7 @@ object LayoutConstants {
 
     val MinimumPrimaryPaneWidth = 560.dp
     val MinimumSupportingPaneWidth = 240.dp
+
     // Page keys - replacing stringly-typed identifiers
     object PageKeys {
         const val SIGN_IN = "signIn"

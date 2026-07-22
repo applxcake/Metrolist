@@ -114,13 +114,14 @@ fun SearchResultsList(
                                 }
                             }
 
-                            val sectionSongs = summary.items.mapNotNull { item ->
-                                when (item) {
-                                    is SongItem -> item
-                                    is EpisodeItem -> item.toSongItem()
-                                    else -> null
+                            val sectionSongs =
+                                summary.items.mapNotNull { item ->
+                                    when (item) {
+                                        is SongItem -> item
+                                        is EpisodeItem -> item.toSongItem()
+                                        else -> null
+                                    }
                                 }
-                            }
                             itemsIndexed(summary.items, key = { index, item -> "${item::class.simpleName}_${item.id}_$index" }) { _, item ->
                                 Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                     YTListItem(item, colorScheme) {
@@ -150,14 +151,20 @@ fun SearchResultsList(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
-                        val sectionSongs = searchResult.items.mapNotNull { item ->
-                            when (item) {
-                                is SongItem -> item
-                                is EpisodeItem -> item.toSongItem()
-                                else -> null
+                        val sectionSongs =
+                            searchResult.items.mapNotNull { item ->
+                                when (item) {
+                                    is SongItem -> item
+                                    is EpisodeItem -> item.toSongItem()
+                                    else -> null
+                                }
                             }
-                        }
-                        itemsIndexed(searchResult.items, key = { index, item -> "${item::class.simpleName}_${item.id}_$index" }) { _, item ->
+                        itemsIndexed(searchResult.items, key = {
+                            index,
+                            item,
+                            ->
+                            "${item::class.simpleName}_${item.id}_$index"
+                        }) { _, item ->
                             Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                 YTListItem(item, colorScheme) {
                                     openSearchItem(item, sectionSongs)
@@ -182,39 +189,60 @@ fun SearchResultsList(
 @Composable
 private fun searchFilters(): List<Pair<SearchFilter?, String>> =
     listOfNotNull(
-            null to "All",
-            SearchFilter.SONG to "Songs",
-            (SearchFilter.VIDEO to "Videos").takeUnless { Settings.shared.hideVideoSongs },
-            SearchFilter.ALBUM to "Albums",
-            SearchFilter.ARTIST to "Artists",
-            SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
-            SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
-            SearchFilter.PODCAST to "Podcasts",
-            SearchFilter.EPISODE to "Episodes",
-            SearchFilter.PROFILE to "Profiles",
+        null to "All",
+        SearchFilter.SONG to "Songs",
+        (SearchFilter.VIDEO to "Videos").takeUnless { Settings.shared.hideVideoSongs },
+        SearchFilter.ALBUM to "Albums",
+        SearchFilter.ARTIST to "Artists",
+        SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
+        SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
+        SearchFilter.PODCAST to "Podcasts",
+        SearchFilter.EPISODE to "Episodes",
+        SearchFilter.PROFILE to "Profiles",
     )
 
-private fun summaryFilter(title: String, items: List<YTItem>): SearchFilter? {
+private fun summaryFilter(
+    title: String,
+    items: List<YTItem>,
+): SearchFilter? {
     val itemTypes = items.map { it::class }.distinct()
     if (itemTypes.size == 1) {
         return when (items.firstOrNull()) {
             is AlbumItem -> SearchFilter.ALBUM
+
             is ArtistItem -> SearchFilter.ARTIST
+
             is PodcastItem -> SearchFilter.PODCAST
+
             is EpisodeItem -> SearchFilter.EPISODE
-            is PlaylistItem -> null // The model does not distinguish featured from community playlists.
+
+            is PlaylistItem -> null
+
+            // The model does not distinguish featured from community playlists.
             is SongItem -> if (items.all { (it as SongItem).musicVideoType != null }) SearchFilter.VIDEO else SearchFilter.SONG
+
             else -> null
         }
     }
 
-    val normalizedTitle = title.trim().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    val normalizedTitle =
+        title
+            .trim()
+            .lowercase()
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
     return SearchFilter.entries.firstOrNull {
-        it.label.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() == normalizedTitle
+        it.label
+            .lowercase()
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim() == normalizedTitle
     }
 }
 
-private fun openSearchItem(item: YTItem, songs: List<SongItem>) {
+private fun openSearchItem(
+    item: YTItem,
+    songs: List<SongItem>,
+) {
     when (item) {
         is SongItem -> PlayerState.playTrack(item, songs)
         is EpisodeItem -> PlayerState.playTrack(item.toSongItem(), songs)

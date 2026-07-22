@@ -35,15 +35,16 @@ internal fun presentHistory(
     sortMode: HistorySortMode,
 ): List<HistoryEntry> {
     val normalized = query.trim()
-    val filtered = if (normalized.isEmpty()) {
-        entries
-    } else {
-        entries.filter { entry ->
-            entry.title.contains(normalized, ignoreCase = true) ||
-                entry.artists.contains(normalized, ignoreCase = true) ||
-                entry.album?.contains(normalized, ignoreCase = true) == true
+    val filtered =
+        if (normalized.isEmpty()) {
+            entries
+        } else {
+            entries.filter { entry ->
+                entry.title.contains(normalized, ignoreCase = true) ||
+                    entry.artists.contains(normalized, ignoreCase = true) ||
+                    entry.album?.contains(normalized, ignoreCase = true) == true
+            }
         }
-    }
     return when (sortMode) {
         HistorySortMode.NEWEST -> filtered.sortedByDescending(HistoryEntry::playedAt)
         HistorySortMode.OLDEST -> filtered.sortedBy(HistoryEntry::playedAt)
@@ -66,16 +67,20 @@ class HistoryViewModel(
     fun loadHistory() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
-            val entries = withContext(Dispatchers.IO) {
-                repository.syncFromYouTubeHistory()
-                repository.getRecentHistory(Int.MAX_VALUE)
-            }
-            _uiState.value = _uiState.value.copy(
-                entries = entries,
-                selectedIds = _uiState.value.selectedIds.intersect(entries.mapTo(mutableSetOf()) { it.id }),
-                isLoading = false,
-                canDeleteRemote = com.metrolist.shared.state.GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable(),
-            )
+            val entries =
+                withContext(Dispatchers.IO) {
+                    repository.syncFromYouTubeHistory()
+                    repository.getRecentHistory(Int.MAX_VALUE)
+                }
+            _uiState.value =
+                _uiState.value.copy(
+                    entries = entries,
+                    selectedIds = _uiState.value.selectedIds.intersect(entries.mapTo(mutableSetOf()) { it.id }),
+                    isLoading = false,
+                    canDeleteRemote =
+                        com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                            .isYouTubeHistoryAvailable(),
+                )
         }
     }
 
@@ -94,9 +99,10 @@ class HistoryViewModel(
 
     fun selectAll(ids: Set<Long>) {
         val selected = _uiState.value.selectedIds
-        _uiState.value = _uiState.value.copy(
-            selectedIds = if (ids.isNotEmpty() && ids.all(selected::contains)) selected - ids else selected + ids,
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                selectedIds = if (ids.isNotEmpty() && ids.all(selected::contains)) selected - ids else selected + ids,
+            )
     }
 
     fun clearSelection() {
@@ -125,7 +131,12 @@ class HistoryViewModel(
         }
     }
 
-    fun updateEntry(id: Long, title: String, artists: String, album: String?) {
+    fun updateEntry(
+        id: Long,
+        title: String,
+        artists: String,
+        album: String?,
+    ) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repository.updateHistoryEntry(id, title, artists, album) }
             loadHistory()

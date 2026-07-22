@@ -1,6 +1,5 @@
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -32,17 +31,18 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.SearchState
-import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.SearchState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
 import kotlinx.coroutines.delay
@@ -56,34 +56,45 @@ fun FloatingSearchOverlay(
     val focusRequester = remember { FocusRequester() }
     var query by remember { mutableStateOf("") }
     var selectedIndex by remember { mutableIntStateOf(-1) }
-    
+
     // Internal state to trigger exit animations before actual dismissal
     var isVisible by remember { mutableStateOf(false) }
-    
+
     val items = SearchState.searchHistory
     val remoteSuggestions = SearchState.searchSuggestions
     val presentation = searchPresentation(query, false, remoteSuggestions != null)
-    
+
     // Minimal history: show up to 5 items when empty, or matches when typing
-    val historyToDisplay = remember(query, items) {
-        if (query.isEmpty()) {
-            items.take(5)
-        } else {
-            items.filter { 
-                it.contains(query, ignoreCase = true) && it.lowercase() != query.lowercase() 
-            }.take(3)
+    val historyToDisplay =
+        remember(query, items) {
+            if (query.isEmpty()) {
+                items.take(5)
+            } else {
+                items
+                    .filter {
+                        it.contains(query, ignoreCase = true) && it.lowercase() != query.lowercase()
+                    }.take(3)
+            }
         }
-    }
-    val querySuggestions = remember(query, historyToDisplay, remoteSuggestions) {
-        val history: List<Pair<String, Boolean>> = historyToDisplay.map { it to true }
-        val remote: List<Pair<String, Boolean>> = if (presentation == SearchPresentation.SUGGESTIONS) remoteSuggestions?.queries.orEmpty()
-            .filterNot { suggestion -> history.any { it.first.equals(suggestion, ignoreCase = true) } }
-            .map { it to false } else emptyList()
-        (history + remote).take(8)
-    }
-    val recommendedItems = remember(presentation, remoteSuggestions) {
-        if (presentation == SearchPresentation.SUGGESTIONS) remoteSuggestions?.recommendedItems.orEmpty() else emptyList()
-    }
+    val querySuggestions =
+        remember(query, historyToDisplay, remoteSuggestions) {
+            val history: List<Pair<String, Boolean>> = historyToDisplay.map { it to true }
+            val remote: List<Pair<String, Boolean>> =
+                if (presentation == SearchPresentation.SUGGESTIONS) {
+                    remoteSuggestions
+                        ?.queries
+                        .orEmpty()
+                        .filterNot { suggestion -> history.any { it.first.equals(suggestion, ignoreCase = true) } }
+                        .map { it to false }
+                } else {
+                    emptyList()
+                }
+            (history + remote).take(8)
+        }
+    val recommendedItems =
+        remember(presentation, remoteSuggestions) {
+            if (presentation == SearchPresentation.SUGGESTIONS) remoteSuggestions?.recommendedItems.orEmpty() else emptyList()
+        }
     val totalItems = querySuggestions.size + recommendedItems.size
     val scrollState = rememberScrollState()
 
@@ -118,105 +129,123 @@ fun FloatingSearchOverlay(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .semantics {
-                paneTitle = "Search"
-                isTraversalGroup = true
-            },
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .semantics {
+                    paneTitle = "Search"
+                    isTraversalGroup = true
+                },
         contentAlignment = Alignment.Center,
     ) {
         // Scrim / Background Dim
         AnimatedVisibility(
             visible = isVisible,
             enter = fadeIn(tween(300)),
-            exit = fadeOut(tween(200))
+            exit = fadeOut(tween(200)),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                     .clickable(
-                         interactionSource = remember { MutableInteractionSource() },
-                         indication = null,
-                         onClickLabel = "Close search",
-                         onClick = animateDismiss
-                     )
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClickLabel = "Close search",
+                            onClick = animateDismiss,
+                        ),
             )
         }
 
         // Spotlight Card
         AnimatedVisibility(
             visible = isVisible,
-            enter = fadeIn(tween(300)) + scaleIn(
-                animationSpec = tween(300, easing = EaseOutBack),
-                initialScale = 0.92f
-            ),
-            exit = fadeOut(tween(150)) + scaleOut(
-                animationSpec = tween(150),
-                targetScale = 0.95f
-            ),
+            enter =
+                fadeIn(tween(300)) +
+                    scaleIn(
+                        animationSpec = tween(300, easing = EaseOutBack),
+                        initialScale = 0.92f,
+                    ),
+            exit =
+                fadeOut(tween(150)) +
+                    scaleOut(
+                        animationSpec = tween(150),
+                        targetScale = 0.95f,
+                    ),
         ) {
             Surface(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .focusGroup()
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown) {
-                            when (event.key) {
-                                Key.Escape -> { animateDismiss(); true }
-                                Key.DirectionDown -> {
-                                    if (totalItems > 0) {
-                                        selectedIndex = (selectedIndex + 1).coerceAtMost(totalItems - 1)
-                                    }
-                                    true
-                                }
-                                Key.DirectionUp -> {
-                                    if (totalItems > 0) {
-                                        selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
-                                    }
-                                    true
-                                }
-                                Key.Enter -> {
-                                    if (selectedIndex in querySuggestions.indices) {
-                                        val (finalQuery, _) = querySuggestions[selectedIndex]
-                                        if (finalQuery.isNotBlank()) {
-                                            SearchState.addSearchQuery(finalQuery)
-                                            SearchState.search(finalQuery)
-                                            animateDismiss()
-                                        }
-                                    } else if (selectedIndex >= querySuggestions.size && selectedIndex < totalItems) {
-                                        val itemIndex = selectedIndex - querySuggestions.size
-                                        when (val item = recommendedItems[itemIndex]) {
-                                            is SongItem -> PlayerState.playTrack(item, listOf(item))
-                                            is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
-                                            is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
-                                            is ArtistItem -> ArtistState.fetchArtistData(item.id)
-                                            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
-                                            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-                                            else -> Unit
-                                        }
+                modifier =
+                    Modifier
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .focusGroup()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) {
+                                when (event.key) {
+                                    Key.Escape -> {
                                         animateDismiss()
-                                    } else {
-                                        if (query.isNotBlank()) {
-                                            SearchState.addSearchQuery(query)
-                                            SearchState.search(query)
-                                            animateDismiss()
-                                        }
+                                        true
                                     }
-                                    true
+
+                                    Key.DirectionDown -> {
+                                        if (totalItems > 0) {
+                                            selectedIndex = (selectedIndex + 1).coerceAtMost(totalItems - 1)
+                                        }
+                                        true
+                                    }
+
+                                    Key.DirectionUp -> {
+                                        if (totalItems > 0) {
+                                            selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
+                                        }
+                                        true
+                                    }
+
+                                    Key.Enter -> {
+                                        if (selectedIndex in querySuggestions.indices) {
+                                            val (finalQuery, _) = querySuggestions[selectedIndex]
+                                            if (finalQuery.isNotBlank()) {
+                                                SearchState.addSearchQuery(finalQuery)
+                                                SearchState.search(finalQuery)
+                                                animateDismiss()
+                                            }
+                                        } else if (selectedIndex >= querySuggestions.size && selectedIndex < totalItems) {
+                                            val itemIndex = selectedIndex - querySuggestions.size
+                                            when (val item = recommendedItems[itemIndex]) {
+                                                is SongItem -> PlayerState.playTrack(item, listOf(item))
+                                                is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
+                                                is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
+                                                is ArtistItem -> ArtistState.fetchArtistData(item.id)
+                                                is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+                                                is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+                                                else -> Unit
+                                            }
+                                            animateDismiss()
+                                        } else {
+                                            if (query.isNotBlank()) {
+                                                SearchState.addSearchQuery(query)
+                                                SearchState.search(query)
+                                                animateDismiss()
+                                            }
+                                        }
+                                        true
+                                    }
+
+                                    else -> {
+                                        false
+                                    }
                                 }
-                                else -> false
+                            } else {
+                                false
                             }
-                        } else false
-                    },
+                        },
                 shape = RoundedCornerShape(16.dp),
                 color = colorScheme.surfaceContainerHigh,
                 shadowElevation = 32.dp,
                 tonalElevation = 6.dp,
-                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.2f))
+                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.2f)),
             ) {
                 Column(modifier = Modifier.animateContentSize(spring(stiffness = Spring.StiffnessLow))) {
                     // Search Bar Section
@@ -225,28 +254,30 @@ fun FloatingSearchOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            MetrolistIcons.Default.Search, 
-                            null, 
-                            Modifier.size(24.dp), 
-                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            MetrolistIcons.Default.Search,
+                            null,
+                            Modifier.size(24.dp),
+                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         )
                         Spacer(Modifier.width(16.dp))
                         Box(Modifier.weight(1f)) {
                             BasicTextField(
                                 value = query,
-                                onValueChange = { 
+                                onValueChange = {
                                     query = it
                                     SearchState.onQueryChange(it)
-                                    selectedIndex = -1 
+                                    selectedIndex = -1
                                 },
-                                textStyle = MaterialTheme.typography.titleLarge.copy(
-                                    color = colorScheme.onSurface,
-                                    fontWeight = FontWeight.Normal,
-                                ),
-                                 modifier = Modifier
-                                     .fillMaxWidth()
-                                     .semantics { contentDescription = "Search music" }
-                                     .focusRequester(focusRequester),
+                                textStyle =
+                                    MaterialTheme.typography.titleLarge.copy(
+                                        color = colorScheme.onSurface,
+                                        fontWeight = FontWeight.Normal,
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .semantics { contentDescription = "Search music" }
+                                        .focusRequester(focusRequester),
                                 singleLine = true,
                                 cursorBrush = SolidColor(colorScheme.primary),
                                 decorationBox = { inner ->
@@ -264,8 +295,16 @@ fun FloatingSearchOverlay(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = ""; SearchState.onQueryChange("") }, modifier = Modifier.size(40.dp)) {
-                                Icon(MetrolistIcons.Default.Close, "Clear", Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                            IconButton(onClick = {
+                                query = ""
+                                SearchState.onQueryChange("")
+                            }, modifier = Modifier.size(40.dp)) {
+                                Icon(
+                                    MetrolistIcons.Default.Close,
+                                    "Clear",
+                                    Modifier.size(18.dp),
+                                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                )
                             }
                         }
                     }
@@ -277,44 +316,51 @@ fun FloatingSearchOverlay(
                         HorizontalDivider(
                             modifier = Modifier.fillMaxWidth(),
                             thickness = 1.dp,
-                            color = colorScheme.outlineVariant.copy(alpha = 0.2f)
+                            color = colorScheme.outlineVariant.copy(alpha = 0.2f),
                         )
 
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 300.dp)
-                                .verticalScroll(scrollState)
-                                .padding(vertical = 6.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 300.dp)
+                                    .verticalScroll(scrollState)
+                                    .padding(vertical = 6.dp),
                         ) {
                             querySuggestions.forEachIndexed { index, suggestion ->
                                 val (entry, isHistory) = suggestion
                                 val isSelected = index == selectedIndex
                                 val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
-                                
+
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                         .background(bg)
-                                         .semantics {
-                                             selected = isSelected
-                                             role = Role.RadioButton
-                                         }
-                                         .clickable {
-                                            SearchState.addSearchQuery(entry)
-                                            SearchState.search(entry)
-                                            animateDismiss()
-                                        }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(bg)
+                                            .semantics {
+                                                selected = isSelected
+                                                role = Role.RadioButton
+                                            }.clickable {
+                                                SearchState.addSearchQuery(entry)
+                                                SearchState.search(entry)
+                                                animateDismiss()
+                                            }.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
                                         if (isHistory) MetrolistIcons.Default.History else MetrolistIcons.Default.Search,
                                         null,
                                         Modifier.size(18.dp),
-                                        tint = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        tint =
+                                            if (isSelected) {
+                                                colorScheme.onPrimaryContainer
+                                            } else {
+                                                colorScheme.onSurfaceVariant.copy(
+                                                    alpha = 0.6f,
+                                                )
+                                            },
                                     )
                                     Spacer(Modifier.width(16.dp))
                                     Text(
@@ -327,7 +373,7 @@ fun FloatingSearchOverlay(
                                     if (isHistory) {
                                         IconButton(
                                             onClick = { SearchState.removeSearchQuery(entry) },
-                                            modifier = Modifier.size(40.dp)
+                                            modifier = Modifier.size(40.dp),
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.Close,
@@ -346,15 +392,16 @@ fun FloatingSearchOverlay(
                                     val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
 
                                     Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 6.dp, vertical = 1.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(bg)
-                                            .semantics {
-                                                selected = isSelected
-                                                role = Role.RadioButton
-                                            }
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(bg)
+                                                .semantics {
+                                                    selected = isSelected
+                                                    role = Role.RadioButton
+                                                },
                                     ) {
                                         YTListItem(item, colorScheme) {
                                             when (item) {

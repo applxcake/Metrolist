@@ -47,18 +47,24 @@ internal fun rememberMediaDownloadAction(
 
     LaunchedEffect(item.id, refreshKey) {
         val songs = runCatching { loadSongs() }.getOrDefault(emptyList())
-        downloadedIds = withContext(Dispatchers.IO) {
-            songs.mapNotNull { song ->
-                song.id.takeIf { database.dao().cachedAudio(it)?.kind == KIND_DOWNLOAD }
+        downloadedIds =
+            withContext(Dispatchers.IO) {
+                songs.mapNotNull { song ->
+                    song.id.takeIf { database.dao().cachedAudio(it)?.kind == KIND_DOWNLOAD }
+                }
             }
-        }
     }
 
     return MediaDownloadAction(downloadedIds.isNotEmpty()) {
         if (downloadedIds.isNotEmpty()) {
             scope.launch {
                 val removed = downloadedIds.count { audioCacheManager.removeDownload(it) }
-                Toast.makeText(context, resources.getQuantityString(R.plurals.removed_downloads, removed, removed), Toast.LENGTH_SHORT).show()
+                Toast
+                    .makeText(
+                        context,
+                        resources.getQuantityString(R.plurals.removed_downloads, removed, removed),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 refreshKey++
             }
         } else {
@@ -68,7 +74,12 @@ internal fun rememberMediaDownloadAction(
                 } else {
                     scope.launch {
                         val count = downloadManager.downloadAll(loadSongs())
-                        Toast.makeText(context, resources.getQuantityString(R.plurals.queued_downloads, count, count), Toast.LENGTH_SHORT).show()
+                        Toast
+                            .makeText(
+                                context,
+                                resources.getQuantityString(R.plurals.queued_downloads, count, count),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         refreshKey++
                     }
                 }

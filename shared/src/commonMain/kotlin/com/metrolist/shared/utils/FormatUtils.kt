@@ -18,6 +18,11 @@ private fun Double.format(digits: Int): String {
     val factor = (1..digits).fold(1L) { acc, _ -> acc * 10L }
     val scaled = (this * factor).roundToLong()
     val whole = scaled / factor
-    val fraction = (scaled % factor).absoluteValue.toString().padStart(digits, '0').trimEnd('0')
+    val fraction =
+        (scaled % factor)
+            .absoluteValue
+            .toString()
+            .padStart(digits, '0')
+            .trimEnd('0')
     return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
 }

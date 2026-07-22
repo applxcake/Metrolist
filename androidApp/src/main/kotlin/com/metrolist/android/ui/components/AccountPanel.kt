@@ -78,7 +78,9 @@ fun AccountPanel(
     fun tone(name: String) =
         if (Settings.shared.useColorfulIcons) {
             iconTones[name] ?: iconTones.getValue("neutral")
-        } else tonicColors
+        } else {
+            tonicColors
+        }
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
@@ -88,102 +90,118 @@ fun AccountPanel(
     val panelScrollState = rememberScrollState()
 
     Box(
-            modifier = Modifier
+        modifier =
+            Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { onDismiss() })
                 },
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Surface(
-                modifier = Modifier
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Surface(
+            modifier =
+                Modifier
                     .fillMaxWidth()
                     .padding(top = 72.dp, start = 16.dp, end = 16.dp)
                     .clip(RoundedCornerShape(28.dp)),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp,
-            ) {
-                Column(
-                    modifier = Modifier
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp,
+        ) {
+            Column(
+                modifier =
+                    Modifier
                         .padding(vertical = 12.dp)
                         .focusGroup()
                         .verticalScroll(panelScrollState),
-                ) {
-                    // Header
-                    Row(
-                        modifier = Modifier
+            ) {
+                // Header
+                Row(
+                    modifier =
+                        Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 16.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 16.dp),
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) {
+                        Icon(
+                            imageVector = MetrolistIcons.Filled.Close,
+                            contentDescription = stringResource(R.string.close),
                         )
-                        Spacer(modifier = Modifier.weight(1f))
-                        IconButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) {
-                            Icon(
-                                imageVector = MetrolistIcons.Filled.Close,
-                                contentDescription = stringResource(R.string.close),
-                            )
-                        }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    // Account Section
-                    Material3SettingsGroup(
-                        items = listOf(
+                // Account Section
+                Material3SettingsGroup(
+                    items =
+                        listOf(
                             Material3SettingsItem(
                                 leadingContent = {
                                     if (isLoggedIn && accountImageUrl.isNotEmpty()) {
                                         AsyncImage(
                                             url = accountImageUrl,
                                             contentDescription = null,
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(CircleShape)
+                                            modifier =
+                                                Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape),
                                         )
                                     } else {
                                         Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
-                                            contentAlignment = Alignment.Center
+                                            modifier =
+                                                Modifier
+                                                    .size(40.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
                                                 imageVector = MetrolistIcons.Outlined.Person,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(24.dp)
+                                                modifier = Modifier.size(24.dp),
                                             )
                                         }
                                     }
                                 },
                                 title = {
                                     Text(
-                                        text = if (isLoggedIn && accountName.isNotBlank()) accountName else stringResource(
-                                            R.string.login
-                                        ),
+                                        text =
+                                            if (isLoggedIn && accountName.isNotBlank()) {
+                                                accountName
+                                            } else {
+                                                stringResource(
+                                                    R.string.login,
+                                                )
+                                            },
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 },
-                                description = if (isLoggedIn && accountEmail.isNotEmpty()) {
-                                    { Text(accountEmail, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                } else null,
+                                description =
+                                    if (isLoggedIn && accountEmail.isNotEmpty()) {
+                                        { Text(accountEmail, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    } else {
+                                        null
+                                    },
                                 trailingContent = {
                                     if (isLoggedIn) {
                                         OutlinedButton(
                                             onClick = { showLogoutDialog = true },
                                             shape = CircleShape,
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.onSurface
-                                            )
+                                            colors =
+                                                ButtonDefaults.outlinedButtonColors(
+                                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                                ),
                                         ) {
                                             Text(stringResource(R.string.action_logout))
                                         }
@@ -196,15 +214,16 @@ fun AccountPanel(
                                     }
                                 },
                                 modifier = Modifier.focusRequester(firstActionFocusRequester),
-                            )
-                        )
-                    )
+                            ),
+                        ),
+                )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    // Advanced Login
-                    Material3SettingsGroup(
-                        items = buildList {
+                // Advanced Login
+                Material3SettingsGroup(
+                    items =
+                        buildList {
                             add(
                                 Material3SettingsItem(
                                     icon = MetrolistIconsBrand.Token,
@@ -216,7 +235,7 @@ fun AccountPanel(
                                                 !isLoggedIn -> stringResource(R.string.advanced_login)
                                                 showToken -> stringResource(R.string.side_menu_view_token_confirm)
                                                 else -> stringResource(R.string.side_menu_view_token)
-                                            }
+                                            },
                                         )
                                     },
                                     onClick = {
@@ -229,8 +248,8 @@ fun AccountPanel(
                                             onDismiss()
                                             onNavigateToTokenLogin()
                                         }
-                                    }
-                                )
+                                    },
+                                ),
                             )
                             if (isLoggedIn) {
                                 add(
@@ -245,14 +264,14 @@ fun AccountPanel(
                                                 onCheckedChange = {
                                                     Settings.shared.useLoginForBrowse = it
                                                     authManager.setUseLoginForBrowse(it)
-                                                }
+                                                },
                                             )
                                         },
                                         onClick = {
                                             Settings.shared.useLoginForBrowse = !Settings.shared.useLoginForBrowse
                                             authManager.setUseLoginForBrowse(Settings.shared.useLoginForBrowse)
-                                        }
-                                    )
+                                        },
+                                    ),
                                 )
                                 add(
                                     Material3SettingsItem(
@@ -263,21 +282,22 @@ fun AccountPanel(
                                         trailingContent = {
                                             ExpressiveSwitch(
                                                 checked = Settings.shared.ytmSync,
-                                                onCheckedChange = { Settings.shared.ytmSync = it }
+                                                onCheckedChange = { Settings.shared.ytmSync = it },
                                             )
                                         },
-                                        onClick = { Settings.shared.ytmSync = !Settings.shared.ytmSync }
-                                    )
+                                        onClick = { Settings.shared.ytmSync = !Settings.shared.ytmSync },
+                                    ),
                                 )
                             }
-                        }
-                    )
+                        },
+                )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    // App Actions
-                    Material3SettingsGroup(
-                        items = buildList {
+                // App Actions
+                Material3SettingsGroup(
+                    items =
+                        buildList {
                             add(
                                 Material3SettingsItem(
                                     icon = MetrolistIcons.Outlined.Extension,
@@ -287,8 +307,8 @@ fun AccountPanel(
                                     onClick = {
                                         onDismiss()
                                         onNavigateToIntegrations()
-                                    }
-                                )
+                                    },
+                                ),
                             )
                             add(
                                 Material3SettingsItem(
@@ -299,41 +319,41 @@ fun AccountPanel(
                                     onClick = {
                                         onDismiss()
                                         onNavigateToSettings()
-                                    }
-                                )
+                                    },
+                                ),
                             )
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-
-            if (showLogoutDialog) {
-                AlertDialog(
-                    onDismissRequest = { showLogoutDialog = false },
-                    title = { Text(stringResource(R.string.action_logout)) },
-                    text = { Text(stringResource(R.string.logout_dialog_message)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showLogoutDialog = false
-                                onLogout()
-                                onDismiss()
-                            },
-                        ) {
-                            Text(
-                                text = stringResource(R.string.action_logout),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showLogoutDialog = false }) {
-                            Text(stringResource(R.string.cancel))
-                        }
-                    },
+                        },
                 )
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
+
+        if (showLogoutDialog) {
+            AlertDialog(
+                onDismissRequest = { showLogoutDialog = false },
+                title = { Text(stringResource(R.string.action_logout)) },
+                text = { Text(stringResource(R.string.logout_dialog_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showLogoutDialog = false
+                            onLogout()
+                            onDismiss()
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_logout),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showLogoutDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
     }
+}

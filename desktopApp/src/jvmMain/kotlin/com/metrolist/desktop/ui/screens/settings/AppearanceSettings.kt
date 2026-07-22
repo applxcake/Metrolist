@@ -5,18 +5,6 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.materialkolor.PaletteStyle
-import com.materialkolor.rememberDynamicColorScheme
-import com.metrolist.desktop.state.UiState
-import com.metrolist.shared.settings.AppLayout
-import com.metrolist.shared.settings.FontOption
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.SliderStyle
-import com.metrolist.shared.settings.ThemeMode
-import com.metrolist.shared.settings.ThemePaletteStyle
-import com.metrolist.shared.ui.theme.DefaultThemeColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -48,10 +36,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -69,39 +57,50 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.materialkolor.PaletteStyle
+import com.materialkolor.rememberDynamicColorScheme
+import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.FontOption
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.settings.ThemeMode
+import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 
 data class DesktopThemePalette(
     val name: String,
     val seedColor: Color,
 )
 
-private val desktopPaletteColors = listOf(
-    DesktopThemePalette("Dynamic", Color.Transparent),
-    DesktopThemePalette("Crimson", Color(0xFFEC5464)),
-    DesktopThemePalette("Rose", Color(0xFFD81B60)),
-    DesktopThemePalette("Purple", Color(0xFF8E24AA)),
-    DesktopThemePalette("Deep Purple", Color(0xFF5E35B1)),
-    DesktopThemePalette("Indigo", Color(0xFF3949AB)),
-    DesktopThemePalette("Blue", Color(0xFF1E88E5)),
-    DesktopThemePalette("Sky Blue", Color(0xFF039BE5)),
-    DesktopThemePalette("Cyan", Color(0xFF00ACC1)),
-    DesktopThemePalette("Teal", Color(0xFF00897B)),
-    DesktopThemePalette("Green", Color(0xFF43A047)),
-    DesktopThemePalette("Light Green", Color(0xFF7CB342)),
-    DesktopThemePalette("Lime", Color(0xFFC0CA33)),
-    DesktopThemePalette("Yellow", Color(0xFFFDD835)),
-    DesktopThemePalette("Amber", Color(0xFFFFB300)),
-    DesktopThemePalette("Orange", Color(0xFFFB8C00)),
-    DesktopThemePalette("Deep Orange", Color(0xFFF4511E)),
-    DesktopThemePalette("Brown", Color(0xFF6D4C41)),
-    DesktopThemePalette("Grey", Color(0xFF757575)),
-    DesktopThemePalette("Blue Grey", Color(0xFF546E7A)),
-)
+private val desktopPaletteColors =
+    listOf(
+        DesktopThemePalette("Dynamic", Color.Transparent),
+        DesktopThemePalette("Crimson", Color(0xFFEC5464)),
+        DesktopThemePalette("Rose", Color(0xFFD81B60)),
+        DesktopThemePalette("Purple", Color(0xFF8E24AA)),
+        DesktopThemePalette("Deep Purple", Color(0xFF5E35B1)),
+        DesktopThemePalette("Indigo", Color(0xFF3949AB)),
+        DesktopThemePalette("Blue", Color(0xFF1E88E5)),
+        DesktopThemePalette("Sky Blue", Color(0xFF039BE5)),
+        DesktopThemePalette("Cyan", Color(0xFF00ACC1)),
+        DesktopThemePalette("Teal", Color(0xFF00897B)),
+        DesktopThemePalette("Green", Color(0xFF43A047)),
+        DesktopThemePalette("Light Green", Color(0xFF7CB342)),
+        DesktopThemePalette("Lime", Color(0xFFC0CA33)),
+        DesktopThemePalette("Yellow", Color(0xFFFDD835)),
+        DesktopThemePalette("Amber", Color(0xFFFFB300)),
+        DesktopThemePalette("Orange", Color(0xFFFB8C00)),
+        DesktopThemePalette("Deep Orange", Color(0xFFF4511E)),
+        DesktopThemePalette("Brown", Color(0xFF6D4C41)),
+        DesktopThemePalette("Grey", Color(0xFF757575)),
+        DesktopThemePalette("Blue Grey", Color(0xFF546E7A)),
+    )
 
 @Composable
-fun AppearanceSettingsScreen(
-    colorScheme: ColorScheme,
-) {
+fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
     ) {
@@ -172,8 +171,6 @@ fun AppearanceSettingsScreen(
                                 isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
                                 onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
                             )
-
-
 
                             ModeCircle(
                                 mode = ThemeMode.LIGHT,
@@ -298,8 +295,7 @@ fun AppearanceSettingsScreen(
                                         .clickable {
                                             Settings.shared.appFont = option
                                             fontExpanded = false
-                                        }
-                                        .padding(12.dp),
+                                        }.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
@@ -378,8 +374,7 @@ fun AppearanceSettingsScreen(
                                         .clickable {
                                             Settings.shared.appLayout = layout
                                             appLayoutExpanded = false
-                                        }
-                                        .padding(12.dp),
+                                        }.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
@@ -590,8 +585,7 @@ fun AppearanceSettingsScreen(
                                         .clickable {
                                             Settings.shared.playerBackgroundStyle = style
                                             playerBackgroundExpanded = false
-                                        }
-                                        .padding(12.dp),
+                                        }.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
@@ -621,7 +615,6 @@ fun AppearanceSettingsScreen(
                 )
             }
         }
-
     }
 }
 
@@ -698,6 +691,7 @@ private fun ModeCircle(
                     modifier = Modifier.size(20.dp),
                 )
             }
+
             isSelected -> {
                 AnimatedVisibility(visible = true) {
                     Icon(
@@ -708,6 +702,7 @@ private fun ModeCircle(
                     )
                 }
             }
+
             !effectiveDark -> {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.LightMode,
@@ -716,6 +711,7 @@ private fun ModeCircle(
                     modifier = Modifier.size(18.dp),
                 )
             }
+
             pureBlack -> {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Brightness4,
@@ -724,6 +720,7 @@ private fun ModeCircle(
                     modifier = Modifier.size(18.dp),
                 )
             }
+
             else -> {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.DarkMode,
@@ -752,7 +749,12 @@ private fun ThemePaletteStyleChip(
                 .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(
-            text = paletteStyle.name.lowercase().replace('_', ' ').split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) },
+            text =
+                paletteStyle.name
+                    .lowercase()
+                    .replace('_', ' ')
+                    .split(' ')
+                    .joinToString(" ") { it.replaceFirstChar(Char::uppercase) },
             style = MaterialTheme.typography.labelMedium,
             color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         )

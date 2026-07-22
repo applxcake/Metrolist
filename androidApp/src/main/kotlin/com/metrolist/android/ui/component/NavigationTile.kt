@@ -23,9 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
 @Composable
@@ -40,14 +40,14 @@ fun NavigationTile(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier
-            .tvFocusHighlight(CircleShape, scale = 1.05f)
-            .clickable {
-                Timber.tag("Haptics").d("Trigger NavigationTile click title=%s", title)
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                onClick()
-            }
-            .padding(6.dp),
+        modifier =
+            modifier
+                .tvFocusHighlight(CircleShape, scale = 1.05f)
+                .clickable {
+                    Timber.tag("Haptics").d("Trigger NavigationTile click title=%s", title)
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onClick()
+                }.padding(6.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,

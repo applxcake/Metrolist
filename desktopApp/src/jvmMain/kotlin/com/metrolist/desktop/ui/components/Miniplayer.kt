@@ -12,8 +12,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -43,8 +43,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,16 +52,16 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.state.PlayerState
@@ -250,17 +250,18 @@ private fun StandardMiniplayer(
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onFocusChanged { progressFocused = it.isFocused }
-                        .semantics {
-                            contentDescription = "Playback position"
-                            progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
-                            setProgress { target ->
-                                PlayerState.seekTo(target.coerceIn(0f, 1f))
-                                true
-                            }
-                        },
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .onFocusChanged { progressFocused = it.isFocused }
+                            .semantics {
+                                contentDescription = "Playback position"
+                                progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
+                                setProgress { target ->
+                                    PlayerState.seekTo(target.coerceIn(0f, 1f))
+                                    true
+                                }
+                            },
                     isFocused = progressFocused,
                 )
             }
@@ -279,11 +280,12 @@ private fun FocusModeMiniplayer(
     val showControls = isHovered || hasFocus
 
     Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .hoverable(interactionSource)
-            .onFocusChanged { hasFocus = it.hasFocus }
-            .focusable(interactionSource = interactionSource),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .hoverable(interactionSource)
+                .onFocusChanged { hasFocus = it.hasFocus }
+                .focusable(interactionSource = interactionSource),
         shape = RoundedCornerShape(12.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.2f)),
@@ -409,18 +411,19 @@ private fun FocusModeMiniplayer(
                         style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(24.dp)
-                            .semantics {
-                                contentDescription = "Playback position"
-                                progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
-                                setProgress { target ->
-                                    PlayerState.seekTo(target.coerceIn(0f, 1f))
-                                    true
-                                }
-                            },
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(24.dp)
+                                .semantics {
+                                    contentDescription = "Playback position"
+                                    progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
+                                    setProgress { target ->
+                                        PlayerState.seekTo(target.coerceIn(0f, 1f))
+                                        true
+                                    }
+                                },
                         isFocused = hasFocus,
                     )
                 }
@@ -500,10 +503,11 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             colorScheme = colorScheme,
             isWide = false,
             interactionSource = playPauseInteractionSource,
-            modifier = Modifier
-                .fillMaxHeight()
-                .weight(playPauseWeight)
-                .semantics { contentDescription = if (PlayerState.isPlaying) "Pause" else "Play" },
+            modifier =
+                Modifier
+                    .fillMaxHeight()
+                    .weight(playPauseWeight)
+                    .semantics { contentDescription = if (PlayerState.isPlaying) "Pause" else "Play" },
         )
 
         Spacer(Modifier.width(8.dp))

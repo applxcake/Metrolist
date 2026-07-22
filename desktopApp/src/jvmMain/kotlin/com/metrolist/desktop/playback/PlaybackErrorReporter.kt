@@ -63,4 +63,6 @@ internal object PlaybackErrorReporter {
     }
 }
 
-private class DesktopPlaybackException(message: String) : IllegalStateException(message)
+private class DesktopPlaybackException(
+    message: String,
+) : IllegalStateException(message)

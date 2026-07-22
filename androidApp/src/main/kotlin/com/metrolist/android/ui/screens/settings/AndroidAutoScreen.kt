@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,15 +37,16 @@ import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.settings.AutomotiveAutoPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylistPlaybackMode
-import com.metrolist.shared.settings.AutomotiveAutoPlaylist
 import com.metrolist.shared.settings.AutomotivePlaylistSource
 import com.metrolist.shared.settings.MAX_AUTOMOTIVE_PINNED_PLAYLISTS
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.settings.setAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import org.koin.compose.koinInject
 
 @Composable
@@ -90,10 +90,22 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
     val automaticChoices =
         listOf(
             AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.LIKED.id, stringResource(R.string.liked_songs)),
-            AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.DOWNLOADED.id, stringResource(R.string.downloaded_songs)),
+            AutomotivePinnedPlaylist(
+                AutomotivePlaylistSource.AUTO,
+                AutomotiveAutoPlaylist.DOWNLOADED.id,
+                stringResource(R.string.downloaded_songs),
+            ),
             AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.TOP.id, stringResource(R.string.my_top_100)),
-            AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.CACHED.id, stringResource(R.string.cached_playlist_name)),
-            AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.UPLOADED.id, stringResource(R.string.uploaded_playlist_name)),
+            AutomotivePinnedPlaylist(
+                AutomotivePlaylistSource.AUTO,
+                AutomotiveAutoPlaylist.CACHED.id,
+                stringResource(R.string.cached_playlist_name),
+            ),
+            AutomotivePinnedPlaylist(
+                AutomotivePlaylistSource.AUTO,
+                AutomotiveAutoPlaylist.UPLOADED.id,
+                stringResource(R.string.uploaded_playlist_name),
+            ),
             AutomotivePinnedPlaylist(AutomotivePlaylistSource.AUTO, AutomotiveAutoPlaylist.PODCASTS.id, stringResource(R.string.podcasts)),
         )
     val availablePlaylists = (automaticChoices + localChoices + youtubeChoices).distinctBy { it.source to it.id }
@@ -233,9 +245,21 @@ private fun PinnedPlaylistDialog(
                                         Text(
                                             text =
                                                 when (playlist.source) {
-                                                    AutomotivePlaylistSource.LOCAL -> stringResource(R.string.android_auto_local_playlist)
-                                                    AutomotivePlaylistSource.YOUTUBE -> stringResource(R.string.android_auto_youtube_playlist)
-                                                    AutomotivePlaylistSource.AUTO -> stringResource(R.string.android_auto_automatic_playlist)
+                                                    AutomotivePlaylistSource.LOCAL -> {
+                                                        stringResource(R.string.android_auto_local_playlist)
+                                                    }
+
+                                                    AutomotivePlaylistSource.YOUTUBE -> {
+                                                        stringResource(
+                                                            R.string.android_auto_youtube_playlist,
+                                                        )
+                                                    }
+
+                                                    AutomotivePlaylistSource.AUTO -> {
+                                                        stringResource(
+                                                            R.string.android_auto_automatic_playlist,
+                                                        )
+                                                    }
                                                 },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,

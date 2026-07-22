@@ -44,7 +44,9 @@ import kotlin.time.Duration.Companion.milliseconds
  *   3. Collect ALL exact title+artist matches.
  *   4. Use album metadata to pick the best match; return null if still ambiguous.
  */
-class AppleMusicArtworkService(private val httpClient: HttpClient) {
+class AppleMusicArtworkService(
+    private val httpClient: HttpClient,
+) {
     private val cache = mutableMapOf<String, String?>()
     private val cacheMutex = Mutex()
     private val albumCache = mutableMapOf<String, String?>()
@@ -53,7 +55,11 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
     private val artistIdCacheMutex = Mutex()
     private var saveJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob())
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
     init {
         loadCacheFromDisk()
@@ -63,16 +69,27 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         private const val TAG = "AppleMusicArtwork"
         private const val ARTWORK_SIZE = 4000
 
-        private val titleCleanupPatterns = listOf(
-            Regex("""\s*\([^)]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^)]*\)""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[[^\]]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^\]]*]""", RegexOption.IGNORE_CASE),
-            Regex("""\s*【.*?】"""),
-            Regex("""\s*\|\s*.*$"""),
-            Regex("""\s*-\s*(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit).*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\([^)]*\d{4}[^)]*\)""", RegexOption.IGNORE_CASE),
-        )
+        private val titleCleanupPatterns =
+            listOf(
+                Regex(
+                    """\s*\([^)]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^)]*\)""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex(
+                    """\s*\[[^\]]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^\]]*]""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex("""\s*【.*?】"""),
+                Regex("""\s*\|\s*.*$"""),
+                Regex(
+                    """\s*-\s*(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit).*$""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex("""\s*\([^)]*\d{4}[^)]*\)""", RegexOption.IGNORE_CASE),
+            )
 
-        private val artistSeparators = listOf(" & ", " and ", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " with ", ", ")
+        private val artistSeparators =
+            listOf(" & ", " and ", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " with ", ", ")
     }
 
     private fun loadCacheFromDisk() {
@@ -81,11 +98,12 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             if (raw.isBlank() || raw == "{}") return
             val obj = json.parseToJsonElement(raw).jsonObject
             for ((key, value) in obj) {
-                cache[key] = when (value) {
-                    is JsonNull -> null
-                    is JsonPrimitive -> value.content.ifBlank { null }
-                    else -> null
-                }
+                cache[key] =
+                    when (value) {
+                        is JsonNull -> null
+                        is JsonPrimitive -> value.content.ifBlank { null }
+                        else -> null
+                    }
             }
             YtLogger.d(TAG, "Loaded ${cache.size} entries from disk cache")
         } catch (e: Exception) {
@@ -96,9 +114,10 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
     private suspend fun saveCacheToDisk() {
         try {
             val snapshot = cacheMutex.withLock { cache.toMap() }
-            val map = snapshot.mapValues { (_, v) ->
-                if (v != null) JsonPrimitive(v) else JsonNull
-            }
+            val map =
+                snapshot.mapValues { (_, v) ->
+                    if (v != null) JsonPrimitive(v) else JsonNull
+                }
             val encoded = json.encodeToString(JsonObject(map))
             Settings.shared.appleMusicArtworkCacheJson = encoded
         } catch (e: Exception) {
@@ -131,30 +150,37 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             }
         }
 
-        val result = try {
-            val allResults = searchAll(title, artist, album)
-            if (allResults.isEmpty()) {
-                YtLogger.d(TAG, "No iTunes results for \"$title\" — $artist")
-                null
-            } else {
-                val match = findExactMatch(allResults, title, artist, album)
-                if (match != null) {
-                    val artworkBase = match.artworkUrl100 ?: return null
-                    val upscaled = artworkBase.replace(
-                        Regex("""/\d+x\d+bb\.\w+$"""),
-                        "/${ARTWORK_SIZE}x${ARTWORK_SIZE}bb.jpg",
-                    )
-                    YtLogger.d(TAG, "Match: \"${match.trackName}\" by ${match.artistName} album=\"${match.collectionName}\" → ${sanitizeUrl(upscaled)}")
-                    upscaled
-                } else {
-                    YtLogger.d(TAG, "No match for \"$title\" — $artist (${allResults.size} results inspected)")
+        val result =
+            try {
+                val allResults = searchAll(title, artist, album)
+                if (allResults.isEmpty()) {
+                    YtLogger.d(TAG, "No iTunes results for \"$title\" — $artist")
                     null
+                } else {
+                    val match = findExactMatch(allResults, title, artist, album)
+                    if (match != null) {
+                        val artworkBase = match.artworkUrl100 ?: return null
+                        val upscaled =
+                            artworkBase.replace(
+                                Regex("""/\d+x\d+bb\.\w+$"""),
+                                "/${ARTWORK_SIZE}x${ARTWORK_SIZE}bb.jpg",
+                            )
+                        YtLogger.d(
+                            TAG,
+                            "Match: \"${match.trackName}\" by ${match.artistName} album=\"${match.collectionName}\" → ${sanitizeUrl(
+                                upscaled,
+                            )}",
+                        )
+                        upscaled
+                    } else {
+                        YtLogger.d(TAG, "No match for \"$title\" — $artist (${allResults.size} results inspected)")
+                        null
+                    }
                 }
+            } catch (e: Exception) {
+                YtLogger.w(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}")
+                return null
             }
-        } catch (e: Exception) {
-            YtLogger.w(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}")
-            return null
-        }
 
         cacheMutex.withLock { cache[cacheKey] = result }
         // Populate album-level cache so other songs from the same album skip the API
@@ -163,10 +189,11 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             albumCacheMutex.withLock { albumCache[albumKey] = result }
         }
         saveJob?.cancel()
-        saveJob = scope.launch {
-            delay(2000.milliseconds)
-            saveCacheToDisk()
-        }
+        saveJob =
+            scope.launch {
+                delay(2000.milliseconds)
+                saveCacheToDisk()
+            }
         return result
     }
 
@@ -183,22 +210,24 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         val allResults = mutableListOf<ITunesSearchResult>()
         var hadFailedResponse = false
 
-        val queries = buildList {
-            add("$cleanArtist $cleanTitle")
-            add("$cleanTitle $cleanArtist")
-            if (cleanAlbum != null) {
-                add("$cleanArtist $cleanTitle $cleanAlbum")
+        val queries =
+            buildList {
+                add("$cleanArtist $cleanTitle")
+                add("$cleanTitle $cleanArtist")
+                if (cleanAlbum != null) {
+                    add("$cleanArtist $cleanTitle $cleanAlbum")
+                }
             }
-        }
 
         for (query in queries.distinct()) {
             YtLogger.d(TAG, "Searching iTunes: \"$query\"")
-            val response = httpClient.get("https://itunes.apple.com/search") {
-                parameter("term", query)
-                parameter("entity", "song")
-                parameter("limit", 50)
-                parameter("country", "US")
-            }
+            val response =
+                httpClient.get("https://itunes.apple.com/search") {
+                    parameter("term", query)
+                    parameter("entity", "song")
+                    parameter("limit", 50)
+                    parameter("country", "US")
+                }
             val body = response.bodyAsText()
             if (!response.status.isSuccess() || body.isBlank()) {
                 YtLogger.w(
@@ -209,24 +238,29 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
                 continue
             }
             val parsed = json.decodeFromString<ITunesSearchResponse>(body)
-            val newResults = parsed.results.filter {
-                it.artworkUrl100 != null && it.kind == "song" && it.trackId !in seen
-            }
+            val newResults =
+                parsed.results.filter {
+                    it.artworkUrl100 != null && it.kind == "song" && it.trackId !in seen
+                }
             newResults.forEach { seen.add(it.trackId) }
             allResults.addAll(newResults)
             YtLogger.d(TAG, "Query \"$query\" → ${newResults.size} results (total: ${allResults.size})")
         }
 
-        val exactMatches = allResults.filter {
-            normalizeTitleForMatch(it.trackName) == normalizeTitleForMatch(title) &&
-                normalizeArtist(it.artistName) == normalizeArtist(artist)
-        }
+        val exactMatches =
+            allResults.filter {
+                normalizeTitleForMatch(it.trackName) == normalizeTitleForMatch(title) &&
+                    normalizeArtist(it.artistName) == normalizeArtist(artist)
+            }
         val hasArtistMatch = allResults.any { matchesArtist(it, cleanArtist) }
-        val needsLookup = allResults.isEmpty() ||
-            !hasArtistMatch ||
-            exactMatches.size > 1 ||
-            (exactMatches.size == 1 && album != null &&
-                scoreAlbumMatch(exactMatches.first().collectionName, album) < 100)
+        val needsLookup =
+            allResults.isEmpty() ||
+                !hasArtistMatch ||
+                exactMatches.size > 1 ||
+                (
+                    exactMatches.size == 1 && album != null &&
+                        scoreAlbumMatch(exactMatches.first().collectionName, album) < 100
+                )
 
         if (needsLookup) {
             YtLogger.d(TAG, "Artist lookup triggered for disambiguation (exact=${exactMatches.size}, album=$album)")
@@ -253,12 +287,13 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         val artistId = resolveArtistId(cleanArtist) ?: return emptyList()
 
         YtLogger.d(TAG, "Looking up artist $cleanArtist (id=$artistId) songs…")
-        val response = httpClient.get("https://itunes.apple.com/lookup") {
-            parameter("id", artistId)
-            parameter("entity", "song")
-            parameter("limit", 200)
-            parameter("country", "US")
-        }
+        val response =
+            httpClient.get("https://itunes.apple.com/lookup") {
+                parameter("id", artistId)
+                parameter("entity", "song")
+                parameter("limit", 200)
+                parameter("country", "US")
+            }
         val body = response.bodyAsText()
         if (!response.status.isSuccess() || body.isBlank()) {
             YtLogger.w(
@@ -278,13 +313,14 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             artistIdCache[artistName]?.let { return it }
         }
 
-        val response = httpClient.get("https://itunes.apple.com/search") {
-            parameter("term", artistName)
-            parameter("entity", "musicArtist")
-            parameter("attribute", "artistTerm")
-            parameter("limit", 3)
-            parameter("country", "US")
-        }
+        val response =
+            httpClient.get("https://itunes.apple.com/search") {
+                parameter("term", artistName)
+                parameter("entity", "musicArtist")
+                parameter("attribute", "artistTerm")
+                parameter("limit", 3)
+                parameter("country", "US")
+            }
         val body = response.bodyAsText()
         if (!response.status.isSuccess() || body.isBlank()) {
             YtLogger.w(
@@ -294,9 +330,10 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             throw IllegalStateException("iTunes artist search returned no usable response.")
         }
         val parsed = json.decodeFromString<ITunesArtistSearchResponse>(body)
-        val match = parsed.results.firstOrNull {
-            cleanArtist(it.artistName).equals(artistName, ignoreCase = true)
-        }
+        val match =
+            parsed.results.firstOrNull {
+                cleanArtist(it.artistName).equals(artistName, ignoreCase = true)
+            }
         val id = match?.artistId
         artistIdCacheMutex.withLock { artistIdCache[artistName] = id }
         if (id != null) YtLogger.d(TAG, "Resolved artist \"$artistName\" → id=$id")
@@ -312,16 +349,18 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         val normalizedTargetTitle = normalizeTitleForMatch(targetTitle)
         val normalizedTargetArtist = normalizeArtist(targetArtist)
 
-        val matches = results.filter { result ->
-            val resultTitle = normalizeTitleForMatch(result.trackName)
-            val resultArtist = normalizeArtist(result.artistName)
-            resultTitle == normalizedTargetTitle && resultArtist == normalizedTargetArtist
-        }
+        val matches =
+            results.filter { result ->
+                val resultTitle = normalizeTitleForMatch(result.trackName)
+                val resultArtist = normalizeArtist(result.artistName)
+                resultTitle == normalizedTargetTitle && resultArtist == normalizedTargetArtist
+            }
 
         if (matches.isEmpty()) {
-            val samples = results.take(5).joinToString(" | ") {
-                "\"${it.trackName}\" by ${it.artistName} [${it.collectionName}]"
-            }
+            val samples =
+                results.take(5).joinToString(" | ") {
+                    "\"${it.trackName}\" by ${it.artistName} [${it.collectionName}]"
+                }
             YtLogger.d(TAG, "No exact match: title=\"$targetTitle\" artist=\"$targetArtist\" — sampled: $samples")
             return null
         }
@@ -333,10 +372,16 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             }
             val score = scoreAlbumMatch(single.collectionName, targetAlbum)
             return if (score >= 100) {
-                YtLogger.d(TAG, "Single exact match selected via disambiguation (score=$score): \"${single.trackName}\" [${single.collectionName}]")
+                YtLogger.d(
+                    TAG,
+                    "Single exact match selected via disambiguation (score=$score): \"${single.trackName}\" [${single.collectionName}]",
+                )
                 single
             } else {
-                YtLogger.d(TAG, "Single exact match rejected (score=$score < 100): \"${single.trackName}\" [${single.collectionName}] vs album=\"$targetAlbum\"")
+                YtLogger.d(
+                    TAG,
+                    "Single exact match rejected (score=$score < 100): \"${single.trackName}\" [${single.collectionName}] vs album=\"$targetAlbum\"",
+                )
                 null
             }
         }
@@ -349,7 +394,10 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             }
             val bestScore = scores.maxOf { it.second }
             if (bestScore <= 0) {
-                YtLogger.d(TAG, "Ambiguous match (best score $bestScore ≤ 0): title=\"$targetTitle\" artist=\"$targetArtist\" — $targetAlbum")
+                YtLogger.d(
+                    TAG,
+                    "Ambiguous match (best score $bestScore ≤ 0): title=\"$targetTitle\" artist=\"$targetArtist\" — $targetAlbum",
+                )
                 return null
             }
             val bestMatches = scores.filter { it.second == bestScore }.map { it.first }
@@ -366,27 +414,35 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
                 YtLogger.d(TAG, "Selected via exact collection tie-break: \"${chosen.trackName}\" [${chosen.collectionName}]")
                 chosen
             } else {
-                val releases = matches.joinToString(" | ") {
-                    "\"${it.trackName}\" [${it.collectionName}]"
-                }
-                YtLogger.d(TAG, "Ambiguous match (${matches.size} releases, tie at $bestScore): title=\"$targetTitle\" artist=\"$targetArtist\" — $releases")
+                val releases =
+                    matches.joinToString(" | ") {
+                        "\"${it.trackName}\" [${it.collectionName}]"
+                    }
+                YtLogger.d(
+                    TAG,
+                    "Ambiguous match (${matches.size} releases, tie at $bestScore): title=\"$targetTitle\" artist=\"$targetArtist\" — $releases",
+                )
                 null
             }
         }
 
-        val releases = matches.joinToString(" | ") {
-            "\"${it.trackName}\" [${it.collectionName}]"
-        }
+        val releases =
+            matches.joinToString(" | ") {
+                "\"${it.trackName}\" [${it.collectionName}]"
+            }
         YtLogger.d(TAG, "Ambiguous match (${matches.size} releases): title=\"$targetTitle\" artist=\"$targetArtist\" — $releases")
         return null
     }
 
-    private fun matchesArtist(result: ITunesSearchResult, cleanArtist: String): Boolean {
-        return cleanArtist(result.artistName).equals(cleanArtist, ignoreCase = true)
-    }
+    private fun matchesArtist(
+        result: ITunesSearchResult,
+        cleanArtist: String,
+    ): Boolean = cleanArtist(result.artistName).equals(cleanArtist, ignoreCase = true)
 
-    private fun normalizeArtist(artist: String): String {
-        return artist.trim().lowercase()
+    private fun normalizeArtist(artist: String): String =
+        artist
+            .trim()
+            .lowercase()
             .replace(" & ", ", ")
             .replace(" and ", ", ")
             .replace(" feat. ", ", ")
@@ -395,7 +451,6 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
             .replace(" with ", ", ")
             .replace(" x ", ", ")
             .replace(" X ", ", ")
-    }
 
     /**
      * Normalize title for matching: strip metadata tags, then convert
@@ -406,10 +461,12 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         val stripped = cleanTitle(title).lowercase()
         val normalized = stripped.replace('[', '(').replace(']', ')')
         val groups = mutableListOf<String>()
-        val base = Regex("""\(([^)]*)\)""").replace(normalized) { match ->
-            groups.add(match.groupValues[1].trim())
-            ""
-        }.trim()
+        val base =
+            Regex("""\(([^)]*)\)""")
+                .replace(normalized) { match ->
+                    groups.add(match.groupValues[1].trim())
+                    ""
+                }.trim()
         groups.sort()
         val suffix = groups.joinToString(" ") { "($it)" }
         return if (suffix.isNotEmpty()) "$base $suffix" else base
@@ -432,31 +489,30 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         return cleaned.trim()
     }
 
-    private fun normalizeCollectionName(name: String): String {
-        return name.trim().lowercase().replace(Regex("""\s+"""), " ")
-    }
+    private fun normalizeCollectionName(name: String): String = name.trim().lowercase().replace(Regex("""\s+"""), " ")
 
     private fun stripReleaseTypeSuffixes(name: String): String {
         var stripped = name.trim().lowercase()
-        val suffixes = listOf(
-            Regex("""\s*[-–—]\s*single\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(\s*single\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*single\s*]\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*[-–—]\s*ep\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(\s*ep\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*ep\s*]\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*[-–—]\s*deluxe\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(\s*deluxe edition\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*deluxe edition\s*]\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(\s*deluxe\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*deluxe\s*]\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*[-–—]\s*explicit\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(\s*explicit\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*explicit\s*]\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*[-–—]\s*clean\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(\s*clean\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*clean\s*]\s*$""", RegexOption.IGNORE_CASE),
-        )
+        val suffixes =
+            listOf(
+                Regex("""\s*[-–—]\s*single\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(\s*single\s*\)\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\[\s*single\s*]\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*[-–—]\s*ep\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(\s*ep\s*\)\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\[\s*ep\s*]\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*[-–—]\s*deluxe\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(\s*deluxe edition\s*\)\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\[\s*deluxe edition\s*]\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(\s*deluxe\s*\)\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\[\s*deluxe\s*]\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*[-–—]\s*explicit\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(\s*explicit\s*\)\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\[\s*explicit\s*]\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*[-–—]\s*clean\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(\s*clean\s*\)\s*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\[\s*clean\s*]\s*$""", RegexOption.IGNORE_CASE),
+            )
         for (regex in suffixes) {
             stripped = stripped.replace(regex, "")
         }
@@ -479,7 +535,10 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         return indicators
     }
 
-    private fun scoreAlbumMatch(collectionName: String?, targetAlbum: String): Int {
+    private fun scoreAlbumMatch(
+        collectionName: String?,
+        targetAlbum: String,
+    ): Int {
         if (collectionName.isNullOrBlank() || targetAlbum.isBlank()) return 0
         val collectionBase = stripReleaseTypeSuffixes(collectionName)
         val targetBase = stripReleaseTypeSuffixes(targetAlbum)

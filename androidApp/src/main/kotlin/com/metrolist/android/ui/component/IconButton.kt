@@ -31,9 +31,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
 @Composable

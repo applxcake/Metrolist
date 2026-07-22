@@ -39,14 +39,16 @@ object AnimatedCoverCache {
         if (simpleCache == null || currentCacheSizeMb != cacheSizeMb) {
             simpleCache?.release()
             val cacheDir = File(context.filesDir, "animated_cover_video_cache")
-            val dbProvider = databaseProvider ?: StandaloneDatabaseProvider(context).also {
-                databaseProvider = it
-            }
+            val dbProvider =
+                databaseProvider ?: StandaloneDatabaseProvider(context).also {
+                    databaseProvider = it
+                }
             val evictor = LeastRecentlyUsedCacheEvictor(cacheSizeMb.toLong() * 1024L * 1024L)
-            simpleCache = SimpleCache(cacheDir, evictor, dbProvider).also {
-                currentCacheSizeMb = cacheSizeMb
-                YtLogger.d(TAG, "Created SimpleCache: ${cacheDir.absolutePath} (${cacheSizeMb}MB)")
-            }
+            simpleCache =
+                SimpleCache(cacheDir, evictor, dbProvider).also {
+                    currentCacheSizeMb = cacheSizeMb
+                    YtLogger.d(TAG, "Created SimpleCache: ${cacheDir.absolutePath} (${cacheSizeMb}MB)")
+                }
         }
         return simpleCache
     }
@@ -58,11 +60,14 @@ object AnimatedCoverCache {
     fun createDataSourceFactory(context: Context): DataSource.Factory? {
         val cache = getCache(context) ?: return null
 
-        val upstreamFactory = DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(30_000)
-            .setReadTimeoutMs(60_000)
+        val upstreamFactory =
+            DefaultHttpDataSource
+                .Factory()
+                .setConnectTimeoutMs(30_000)
+                .setReadTimeoutMs(60_000)
 
-        return CacheDataSource.Factory()
+        return CacheDataSource
+            .Factory()
             .setCache(cache)
             .setUpstreamDataSourceFactory(upstreamFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)

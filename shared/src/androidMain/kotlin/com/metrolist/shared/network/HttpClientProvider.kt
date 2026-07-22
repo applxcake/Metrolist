@@ -7,11 +7,11 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.EventListener
 import okhttp3.Protocol
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
@@ -78,7 +78,10 @@ private class NetworkDiagnosticsListener : EventListener() {
     private var connectStartTime = 0L
     private var dnsStartTime = 0L
 
-    override fun dnsStart(call: okhttp3.Call, domainName: String) {
+    override fun dnsStart(
+        call: okhttp3.Call,
+        domainName: String,
+    ) {
         dnsStartTime = System.nanoTime()
     }
 
@@ -121,10 +124,13 @@ private class NetworkDiagnosticsListener : EventListener() {
         protocol: Protocol?,
         ioe: IOException,
     ) {
-        YtLogger.d(TAG, "Connect attempt failed: [%s] %s".format(
-            ioe.javaClass.simpleName,
-            ioe.message,
-        ))
+        YtLogger.d(
+            TAG,
+            "Connect attempt failed: [%s] %s".format(
+                ioe.javaClass.simpleName,
+                ioe.message,
+            ),
+        )
         connectStartTime = 0L
     }
 
@@ -136,12 +142,16 @@ private class NetworkDiagnosticsListener : EventListener() {
         YtLogger.d(TAG, "HTTP call completed: %s".format(redactUrl(call.request().url.toString())))
     }
 
-    override fun callFailed(call: okhttp3.Call, ioe: IOException) {
-        val message = "HTTP call failed: %s — [%s] %s".format(
-            redactUrl(call.request().url.toString()),
-            ioe.javaClass.simpleName,
-            ioe.message,
-        )
+    override fun callFailed(
+        call: okhttp3.Call,
+        ioe: IOException,
+    ) {
+        val message =
+            "HTTP call failed: %s — [%s] %s".format(
+                redactUrl(call.request().url.toString()),
+                ioe.javaClass.simpleName,
+                ioe.message,
+            )
         if (call.isCanceled()) {
             YtLogger.d(TAG, message)
         } else {
@@ -149,13 +159,19 @@ private class NetworkDiagnosticsListener : EventListener() {
         }
     }
 
-    override fun responseHeadersEnd(call: okhttp3.Call, response: okhttp3.Response) {
-        YtLogger.d(TAG, "HTTP %d %s %s (fromCache=%s)".format(
-            response.code,
-            response.protocol,
-            redactUrl(call.request().url.toString()),
-            response.cacheResponse != null,
-        ))
+    override fun responseHeadersEnd(
+        call: okhttp3.Call,
+        response: okhttp3.Response,
+    ) {
+        YtLogger.d(
+            TAG,
+            "HTTP %d %s %s (fromCache=%s)".format(
+                response.code,
+                response.protocol,
+                redactUrl(call.request().url.toString()),
+                response.cacheResponse != null,
+            ),
+        )
     }
 }
 
@@ -163,11 +179,10 @@ private class NetworkDiagnosticsListener : EventListener() {
  * Redact query parameters from URLs to avoid logging sensitive tokens/keys.
  * Only keeps the scheme, host, and path.
  */
-private fun redactUrl(url: String): String {
-    return try {
+private fun redactUrl(url: String): String =
+    try {
         val uri = java.net.URI(url)
         uri.scheme + "://" + uri.host + uri.path
     } catch (_: Exception) {
         url.substringBefore("?")
     }
-}

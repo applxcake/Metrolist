@@ -17,7 +17,9 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-class MusicWidgetReceiver : AppWidgetProvider(), KoinComponent {
+class MusicWidgetReceiver :
+    AppWidgetProvider(),
+    KoinComponent {
     private val widgetManager: MetrolistWidgetManager by inject()
 
     override fun onUpdate(
@@ -38,7 +40,10 @@ class MusicWidgetReceiver : AppWidgetProvider(), KoinComponent {
         requestWidgetRefresh(context)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_PLAY_PAUSE,
@@ -70,7 +75,10 @@ class MusicWidgetReceiver : AppWidgetProvider(), KoinComponent {
         }
     }
 
-    private fun startMusicService(context: Context, action: String) {
+    private fun startMusicService(
+        context: Context,
+        action: String,
+    ) {
         runCatching {
             context.startService(
                 Intent(context, MusicService::class.java).apply {

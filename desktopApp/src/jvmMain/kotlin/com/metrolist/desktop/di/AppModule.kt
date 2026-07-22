@@ -12,16 +12,16 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.shared.state.AlbumLikeState
-import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.state.AlbumLikeState
+import com.metrolist.shared.state.NavigationState
 import org.koin.dsl.module
 
 val composeStateModule =

@@ -10,15 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,11 +25,10 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,11 +48,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import com.metrolist.desktop.ui.util.horizontalWheelScroll
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -63,11 +62,11 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.ui.components.ChipsRow
+import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.ArtistContextMenu
+import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.EpisodeContextMenu
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.NavigationTitleWithCarousel
@@ -78,15 +77,16 @@ import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
+import com.metrolist.desktop.ui.util.horizontalWheelScroll
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -120,15 +120,24 @@ fun HomeScreen(colorScheme: ColorScheme) {
     val shelves = remember(uiState) { buildHomeShelves(uiState) }
 
     when {
-        uiState.isLoading && uiState.hasNoHomeContent() -> LoadingScreen()
-        uiState.error != null && uiState.hasNoHomeContent() -> HomeError(uiState.error, colorScheme)
+        uiState.isLoading && uiState.hasNoHomeContent() -> {
+            LoadingScreen()
+        }
+
+        uiState.error != null && uiState.hasNoHomeContent() -> {
+            HomeError(uiState.error, colorScheme)
+        }
+
         else -> {
             PreloadUpcomingArtwork(lazyListState, shelves)
 
             LaunchedEffect(lazyListState) {
                 snapshotFlow {
-                    if (lazyListState.firstVisibleItemIndex > 0) Int.MAX_VALUE
-                    else lazyListState.firstVisibleItemScrollOffset
+                    if (lazyListState.firstVisibleItemIndex > 0) {
+                        Int.MAX_VALUE
+                    } else {
+                        lazyListState.firstVisibleItemScrollOffset
+                    }
                 }.collect { ArtistState.topBarScrollOffset = it }
             }
 
@@ -186,7 +195,10 @@ fun HomeScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun HomeError(message: String?, colorScheme: ColorScheme) {
+private fun HomeError(
+    message: String?,
+    colorScheme: ColorScheme,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.layout.Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -202,6 +214,7 @@ private fun HomeError(message: String?, colorScheme: ColorScheme) {
 private fun buildHomeShelves(state: com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState): List<HomeShelf> =
     buildList {
         fun browse(prefix: String): HomeSection? = state.data?.firstOrNull { it.browseId?.startsWith(prefix) == true }
+
         fun addShelf(
             key: String,
             title: String,
@@ -254,21 +267,32 @@ private fun buildHomeShelves(state: com.metrolist.shared.viewmodels.HomeViewMode
                     key = "section_${section.browseId ?: section.title}_$index",
                     title = section.title,
                     items = section.items,
-                    style = if (section.isListStyle || section.items.all { it is SongItem }) HomeShelfStyle.SONG_GRID else HomeShelfStyle.CAROUSEL,
+                    style =
+                        if (section.isListStyle ||
+                            section.items.all { it is SongItem }
+                        ) {
+                            HomeShelfStyle.SONG_GRID
+                        } else {
+                            HomeShelfStyle.CAROUSEL
+                        },
                     section = section,
                 )
             }
     }
 
 @Composable
-private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
+private fun SpeedDialSection(
+    items: List<YTItem>,
+    colorScheme: ColorScheme,
+) {
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
     val surprisePinned = HomeState.uiState.speedDialSurprisePinned
-    val entries = remember(items, surprisePinned) {
-        items.map<YTItem, YTItem?> { it }.toMutableList().apply {
-            if (shouldShowSpeedDialSurprise(size, surprisePinned)) add(minOf(8, size), null)
+    val entries =
+        remember(items, surprisePinned) {
+            items.map<YTItem, YTItem?> { it }.toMutableList().apply {
+                if (shouldShowSpeedDialSurprise(size, surprisePinned)) add(minOf(8, size), null)
+            }
         }
-    }
     val gridState = HomeState.rememberGridState("speed_dial")
     NavigationTitle(title = "Speed dial")
     LazyHorizontalGrid(
@@ -295,7 +319,10 @@ private fun SpeedDialSection(items: List<YTItem>, colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
+private fun SpeedDialItem(
+    item: YTItem,
+    onClick: () -> Unit,
+) {
     val contextMenu = rememberCursorContextMenuState()
     val pinnedIds = HomeState.uiState.speedDialPinnedIds
     val pinnedIndex = pinnedIds.indexOf(item.id)
@@ -323,12 +350,13 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
             emptyList()
         }
     Box(
-        modifier = Modifier
-            .width(156.dp)
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .cursorContextMenu(contextMenu)
-            .clickable(onClick = onClick),
+        modifier =
+            Modifier
+                .width(156.dp)
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .cursorContextMenu(contextMenu)
+                .clickable(onClick = onClick),
     ) {
         AsyncImage(
             url = item.thumbnail,
@@ -336,11 +364,12 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
         Box(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.62f)),
+            modifier =
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.62f)),
+                    ),
                 ),
-            ),
         )
         Text(
             text = item.title,
@@ -354,7 +383,9 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
         if (pinnedIndex >= 0) {
             SpeedDialPinBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
         }
-        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem || item is PodcastItem || item is EpisodeItem) {
+        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem || item is PodcastItem ||
+            item is EpisodeItem
+        ) {
             Box(modifier = Modifier.align(Alignment.TopEnd)) {
                 IconButton(
                     onClick = contextMenu::open,
@@ -369,49 +400,69 @@ private fun SpeedDialItem(item: YTItem, onClick: () -> Unit) {
             }
         }
         when (item) {
-            is SongItem -> SongContextMenu(
-                item,
-                contextMenu.expanded,
-                contextMenu.offset,
-                additionalActions = reorderActions,
-                onDismiss = contextMenu::dismiss,
-            )
-            is AlbumItem -> AlbumContextMenu(
-                item,
-                expanded = contextMenu.expanded,
-                offset = contextMenu.offset,
-                additionalActions = reorderActions,
-                onDismiss = contextMenu::dismiss,
-            )
-            is ArtistItem -> ArtistContextMenu(
-                item,
-                contextMenu.expanded,
-                contextMenu.offset,
-                contextMenu::dismiss,
-                additionalActions = reorderActions,
-            )
-            is PlaylistItem -> PlaylistContextMenu(
-                item,
-                expanded = contextMenu.expanded,
-                offset = contextMenu.offset,
-                additionalActions = reorderActions,
-                onDismiss = contextMenu::dismiss,
-            )
-            is PodcastItem -> PodcastContextMenu(
-                item,
-                expanded = contextMenu.expanded,
-                offset = contextMenu.offset,
-                additionalActions = reorderActions,
-                onDismiss = contextMenu::dismiss,
-            )
-            is EpisodeItem -> EpisodeContextMenu(
-                item,
-                contextMenu.expanded,
-                contextMenu.offset,
-                contextMenu::dismiss,
-                additionalActions = reorderActions,
-            )
-            else -> Unit
+            is SongItem -> {
+                SongContextMenu(
+                    item,
+                    contextMenu.expanded,
+                    contextMenu.offset,
+                    additionalActions = reorderActions,
+                    onDismiss = contextMenu::dismiss,
+                )
+            }
+
+            is AlbumItem -> {
+                AlbumContextMenu(
+                    item,
+                    expanded = contextMenu.expanded,
+                    offset = contextMenu.offset,
+                    additionalActions = reorderActions,
+                    onDismiss = contextMenu::dismiss,
+                )
+            }
+
+            is ArtistItem -> {
+                ArtistContextMenu(
+                    item,
+                    contextMenu.expanded,
+                    contextMenu.offset,
+                    contextMenu::dismiss,
+                    additionalActions = reorderActions,
+                )
+            }
+
+            is PlaylistItem -> {
+                PlaylistContextMenu(
+                    item,
+                    expanded = contextMenu.expanded,
+                    offset = contextMenu.offset,
+                    additionalActions = reorderActions,
+                    onDismiss = contextMenu::dismiss,
+                )
+            }
+
+            is PodcastItem -> {
+                PodcastContextMenu(
+                    item,
+                    expanded = contextMenu.expanded,
+                    offset = contextMenu.offset,
+                    additionalActions = reorderActions,
+                    onDismiss = contextMenu::dismiss,
+                )
+            }
+
+            is EpisodeItem -> {
+                EpisodeContextMenu(
+                    item,
+                    contextMenu.expanded,
+                    contextMenu.offset,
+                    contextMenu::dismiss,
+                    additionalActions = reorderActions,
+                )
+            }
+
+            else -> {
+                Unit
+            }
         }
     }
 }
@@ -425,12 +476,13 @@ private fun SpeedDialSurprise(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Box(
-        modifier = Modifier
-            .width(156.dp)
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable { items.randomOrNull()?.let(onSelected) },
+        modifier =
+            Modifier
+                .width(156.dp)
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .clickable { items.randomOrNull()?.let(onSelected) },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -490,16 +542,21 @@ private fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CarouselSection(shelf: HomeShelf, colorScheme: ColorScheme, index: Int) {
+private fun CarouselSection(
+    shelf: HomeShelf,
+    colorScheme: ColorScheme,
+    index: Int,
+) {
     val scope = rememberCoroutineScope()
     val state = HomeState.rememberListState("carousel_${shelf.key}_$index")
     val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
 
     NavigationTitleWithCarousel(
         title = shelf.title,
-        onClick = shelf.browseId?.let { browseId ->
-            { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
-        },
+        onClick =
+            shelf.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
+            },
         onPrevious = {
             scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex - 1).coerceAtLeast(0)) }
         },
@@ -532,16 +589,21 @@ private fun CarouselSection(shelf: HomeShelf, colorScheme: ColorScheme, index: I
 }
 
 @Composable
-private fun SongsGridSection(shelf: HomeShelf, colorScheme: ColorScheme, index: Int) {
+private fun SongsGridSection(
+    shelf: HomeShelf,
+    colorScheme: ColorScheme,
+    index: Int,
+) {
     val rows = minOf(4, shelf.items.size).coerceAtLeast(1)
     val state = HomeState.rememberGridState("grid_${shelf.key}_$index")
     val songs = remember(shelf.items) { shelf.items.filterIsInstance<SongItem>() }
 
     NavigationTitle(
         title = shelf.title,
-        onClick = shelf.browseId?.let { browseId ->
-            { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
-        },
+        onClick =
+            shelf.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, shelf.params, shelf.title) }
+            },
     )
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
@@ -560,7 +622,10 @@ private fun SongsGridSection(shelf: HomeShelf, colorScheme: ColorScheme, index: 
     Spacer(Modifier.height(24.dp))
 }
 
-private fun openHomeItem(item: YTItem, songs: List<SongItem>) {
+private fun openHomeItem(
+    item: YTItem,
+    songs: List<SongItem>,
+) {
     when (item) {
         is SongItem -> PlayerState.playTrack(item, songs.ifEmpty { null })
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
@@ -573,7 +638,10 @@ private fun openHomeItem(item: YTItem, songs: List<SongItem>) {
 }
 
 @Composable
-private fun PreloadUpcomingArtwork(listState: LazyListState, shelves: List<HomeShelf>) {
+private fun PreloadUpcomingArtwork(
+    listState: LazyListState,
+    shelves: List<HomeShelf>,
+) {
     val context = LocalPlatformContext.current
     val imageLoader = SingletonImageLoader.get(context)
     LaunchedEffect(listState, shelves, imageLoader) {
@@ -581,12 +649,15 @@ private fun PreloadUpcomingArtwork(listState: LazyListState, shelves: List<HomeS
             .distinctUntilChanged()
             .collect { firstVisible ->
                 val shelfIndex = (firstVisible - 2).coerceAtLeast(0)
-                shelves.drop(shelfIndex + 1).take(2)
+                shelves
+                    .drop(shelfIndex + 1)
+                    .take(2)
                     .flatMap { shelf -> shelf.items.mapNotNull(YTItem::thumbnail) }
                     .distinct()
                     .forEach { url ->
                         imageLoader.enqueue(
-                            ImageRequest.Builder(context)
+                            ImageRequest
+                                .Builder(context)
                                 .data(url)
                                 .size(320, 320)
                                 .build(),

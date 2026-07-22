@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +39,7 @@ import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -47,18 +47,26 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 fun PodcastScreen(colorScheme: ColorScheme) {
     val page = PodcastState.page
     when {
-        PodcastState.isLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            ContainedLoadingIndicator()
+        PodcastState.isLoading -> {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                ContainedLoadingIndicator()
+            }
         }
-        page == null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(PodcastState.error ?: "Unable to load podcast", color = colorScheme.error)
+
+        page == null -> {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(PodcastState.error ?: "Unable to load podcast", color = colorScheme.error)
+            }
         }
+
         else -> {
             val songs = page.episodes.map { it.toSongItem(page.podcast.title) }
             val podcastMenu = rememberCursorContextMenuState()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(32.dp, 24.dp, 32.dp, 120.dp),
+                contentPadding =
+                    androidx.compose.foundation.layout
+                        .PaddingValues(32.dp, 24.dp, 32.dp, 120.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
@@ -66,24 +74,34 @@ fun PodcastScreen(colorScheme: ColorScheme) {
                         val compact = maxWidth < 620.dp
                         val artworkSize = if (compact) 160.dp else 220.dp
                         val details: @Composable (Modifier) -> Unit = { detailsModifier ->
-                        Column(detailsModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(page.podcast.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                            page.podcast.author?.let { Text(it, color = colorScheme.onSurfaceVariant) }
-                            page.description?.let { Text(it, maxLines = 5, overflow = TextOverflow.Ellipsis, color = colorScheme.onSurfaceVariant) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Button(onClick = { songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } }, enabled = songs.isNotEmpty()) {
-                                    Icon(MetrolistIcons.Rounded.PlayArrow, null)
-                                    Spacer(Modifier.size(8.dp))
-                                    Text("Play latest")
+                            Column(detailsModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(page.podcast.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                                page.podcast.author?.let { Text(it, color = colorScheme.onSurfaceVariant) }
+                                page.description?.let {
+                                    Text(
+                                        it,
+                                        maxLines = 5,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                FilledTonalButton(onClick = PodcastState::togglePodcastSaved) {
-                                    Text(if (page.saved) "Saved" else "Save")
-                                }
-                                IconButton(onClick = podcastMenu::open) {
-                                    Icon(MetrolistIcons.Default.MoreVert, "Podcast actions")
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Button(
+                                        onClick = { songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
+                                        enabled = songs.isNotEmpty(),
+                                    ) {
+                                        Icon(MetrolistIcons.Rounded.PlayArrow, null)
+                                        Spacer(Modifier.size(8.dp))
+                                        Text("Play latest")
+                                    }
+                                    FilledTonalButton(onClick = PodcastState::togglePodcastSaved) {
+                                        Text(if (page.saved) "Saved" else "Save")
+                                    }
+                                    IconButton(onClick = podcastMenu::open) {
+                                        Icon(MetrolistIcons.Default.MoreVert, "Podcast actions")
+                                    }
                                 }
                             }
-                        }
                         }
                         if (compact) {
                             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -91,7 +109,13 @@ fun PodcastScreen(colorScheme: ColorScheme) {
                                     url = page.podcast.thumbnail,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.sizeIn(maxWidth = artworkSize, maxHeight = artworkSize).fillMaxWidth().clip(RoundedCornerShape(24.dp)),
+                                    modifier =
+                                        Modifier
+                                            .sizeIn(
+                                                maxWidth = artworkSize,
+                                                maxHeight = artworkSize,
+                                            ).fillMaxWidth()
+                                            .clip(RoundedCornerShape(24.dp)),
                                 )
                                 details(Modifier.fillMaxWidth())
                             }
@@ -125,13 +149,18 @@ fun PodcastScreen(colorScheme: ColorScheme) {
                     val episodeMenu = rememberCursorContextMenuState()
                     Box(Modifier.cursorContextMenu(episodeMenu)) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-                                PlayerState.playTrack(songs[index], songs)
-                            },
+                            modifier =
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                                    PlayerState.playTrack(songs[index], songs)
+                                },
                             color = colorScheme.surfaceContainer,
                             shape = RoundedCornerShape(14.dp),
                         ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(
+                                Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
                                 AsyncImage(
                                     url = episode.thumbnail,
                                     contentDescription = null,

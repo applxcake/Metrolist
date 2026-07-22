@@ -5,15 +5,15 @@
 
 package com.metrolist.desktop.utils
 
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -58,24 +58,23 @@ object WindowRestore {
                     }
 
                     window.setLocation(mouseLocation.x - dragStartX, mouseLocation.y - dragStartY)
-        },
+                },
             )
         }
     }
 
-    fun doubleClickModifier(
-        onMaximize: () -> Unit,
-    ): Modifier = Modifier.pointerInput(Unit) {
-        detectTapGestures(
-            onDoubleTap = {
-                onMaximize()
-            },
-            onPress = {
-                // Pass through pointer press events to underlying WindowDraggableArea
-                awaitRelease()
-            },
-        )
-    }
+    fun doubleClickModifier(onMaximize: () -> Unit): Modifier =
+        Modifier.pointerInput(Unit) {
+            detectTapGestures(
+                onDoubleTap = {
+                    onMaximize()
+                },
+                onPress = {
+                    // Pass through pointer press events to underlying WindowDraggableArea
+                    awaitRelease()
+                },
+            )
+        }
 
     @Composable
     fun WindowDragHandle(
@@ -91,9 +90,10 @@ object WindowRestore {
         val isWayland = remember { WaylandScale.isWayland() }
 
         Box(
-            modifier = Modifier.onGloballyPositioned { coordinates ->
-                titlebarHeight = coordinates.size.height
-            },
+            modifier =
+                Modifier.onGloballyPositioned { coordinates ->
+                    titlebarHeight = coordinates.size.height
+                },
         ) {
             content()
         }

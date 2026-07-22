@@ -130,13 +130,14 @@ fun SongMetadataRow(
             ExplicitBadge()
         }
         Text(
-            text = buildString {
-                append(song.artists.joinToString { it.name })
-                song.duration?.let {
-                    if (isNotEmpty()) append(" · ")
-                    append(formatListDuration(it))
-                }
-            },
+            text =
+                buildString {
+                    append(song.artists.joinToString { it.name })
+                    song.duration?.let {
+                        if (isNotEmpty()) append(" · ")
+                        append(formatListDuration(it))
+                    }
+                },
             style = MaterialTheme.typography.bodySmall,
             color = colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -230,10 +231,11 @@ fun YTGridItem(
                                 .clip(shape)
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Black.copy(alpha = 0.1f),
-                                            Color.Black.copy(alpha = 0.6f),
-                                        ),
+                                        colors =
+                                            listOf(
+                                                Color.Black.copy(alpha = 0.1f),
+                                                Color.Black.copy(alpha = 0.6f),
+                                            ),
                                     ),
                                 ),
                     ) {
@@ -256,11 +258,17 @@ fun YTGridItem(
                                             PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
                                         }
 
-                                        is PodcastItem -> PodcastState.fetch(item.id)
+                                        is PodcastItem -> {
+                                            PodcastState.fetch(item.id)
+                                        }
 
-                                        is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
+                                        is EpisodeItem -> {
+                                            PlayerState.playTrack(item.toSongItem())
+                                        }
 
-                                        is BrowseItem -> onClick()
+                                        is BrowseItem -> {
+                                            onClick()
+                                        }
                                     }
                                 },
                                 shape = CircleShape,
@@ -288,7 +296,12 @@ fun YTGridItem(
                                         .padding(4.dp)
                                         .size(32.dp),
                             ) {
-                                Icon(MetrolistIcons.Default.MoreVert, "More options for ${item.title}", tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    MetrolistIcons.Default.MoreVert,
+                                    "More options for ${item.title}",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
                             }
                         } else {
                             IconButton(
@@ -299,7 +312,12 @@ fun YTGridItem(
                                         .padding(4.dp)
                                         .size(32.dp),
                             ) {
-                                Icon(MetrolistIcons.Default.MoreVert, "More options for ${item.title}", tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    MetrolistIcons.Default.MoreVert,
+                                    "More options for ${item.title}",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
                             }
                         }
                     }
@@ -425,10 +443,11 @@ fun YTGridItem(
             } else {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = colorScheme.onSurfaceVariant,
-                        textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
-                    ),
+                    style =
+                        MaterialTheme.typography.bodyMedium.copy(
+                            color = colorScheme.onSurfaceVariant,
+                            textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
+                        ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().basicMarquee(),
@@ -532,8 +551,7 @@ fun YTListItem(
                         interactionSource = hoverIS,
                         indication = LocalIndication.current,
                         onClick = finalOnClick,
-                    )
-                    .padding(horizontal = 8.dp),
+                    ).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
@@ -587,7 +605,7 @@ fun YTListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
-                    modifier = Modifier
+                    modifier = Modifier,
                 )
 
                 val subtitle =
@@ -604,10 +622,10 @@ fun YTListItem(
                                     if (link != null) {
                                         withLink(link) {
                                             withStyle(
-                                            SpanStyle(
-                                                 textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
-                                            ),
-                                        ) {
+                                                SpanStyle(
+                                                    textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
+                                                ),
+                                            ) {
                                                 append(artist.name)
                                             }
                                         }
@@ -629,10 +647,10 @@ fun YTListItem(
                                     if (link != null) {
                                         withLink(link) {
                                             withStyle(
-                                            SpanStyle(
-                                                 textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
-                                            ),
-                                        ) {
+                                                SpanStyle(
+                                                    textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
+                                                ),
+                                            ) {
                                                 append(
                                                     album.name,
                                                 )
@@ -655,10 +673,10 @@ fun YTListItem(
                                     if (link != null) {
                                         withLink(link) {
                                             withStyle(
-                                            SpanStyle(
-                                                 textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
-                                            ),
-                                        ) {
+                                                SpanStyle(
+                                                    textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
+                                                ),
+                                            ) {
                                                 append(
                                                     artist.name,
                                                 )

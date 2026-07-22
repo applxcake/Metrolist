@@ -11,5 +11,5 @@ import kotlinx.serialization.Serializable
 data class NavItem(
     val id: String,
     val label: String,
-    val visible: Boolean = true
+    val visible: Boolean = true,
 )

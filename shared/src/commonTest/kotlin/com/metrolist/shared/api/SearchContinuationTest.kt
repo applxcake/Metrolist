@@ -9,22 +9,24 @@ import kotlin.test.assertNotNull
 class SearchContinuationTest {
     @Test
     fun continuationShelfReturnsItemsAndNextToken() {
-        val response = Json.parseToJsonElement(
-            """
-            {
-              "continuationContents": {
-                "musicShelfContinuation": {
-                  "contents": [
-                    {"musicResponsiveListItemRenderer": {"playlistItemData": {"videoId": "first"}}}
-                  ],
-                  "continuations": [
-                    {"nextContinuationData": {"continuation": "next-token"}}
-                  ]
-                }
-              }
-            }
-            """.trimIndent(),
-        ).jsonObject
+        val response =
+            Json
+                .parseToJsonElement(
+                    """
+                    {
+                      "continuationContents": {
+                        "musicShelfContinuation": {
+                          "contents": [
+                            {"musicResponsiveListItemRenderer": {"playlistItemData": {"videoId": "first"}}}
+                          ],
+                          "continuations": [
+                            {"nextContinuationData": {"continuation": "next-token"}}
+                          ]
+                        }
+                      }
+                    }
+                    """.trimIndent(),
+                ).jsonObject
 
         val shelf = assertNotNull(response.searchContinuationShelf())
 
@@ -34,20 +36,22 @@ class SearchContinuationTest {
 
     @Test
     fun continuationRendererProvidesTokenAndIsNotAnItem() {
-        val response = Json.parseToJsonElement(
-            """
-            {
-              "continuationContents": {
-                "musicShelfContinuation": {
-                  "contents": [
-                    {"musicResponsiveListItemRenderer": {"playlistItemData": {"videoId": "first"}}},
-                    {"continuationItemRenderer": {"continuationEndpoint": {"continuationCommand": {"token": "renderer-token"}}}}
-                  ]
-                }
-              }
-            }
-            """.trimIndent(),
-        ).jsonObject
+        val response =
+            Json
+                .parseToJsonElement(
+                    """
+                    {
+                      "continuationContents": {
+                        "musicShelfContinuation": {
+                          "contents": [
+                            {"musicResponsiveListItemRenderer": {"playlistItemData": {"videoId": "first"}}},
+                            {"continuationItemRenderer": {"continuationEndpoint": {"continuationCommand": {"token": "renderer-token"}}}}
+                          ]
+                        }
+                      }
+                    }
+                    """.trimIndent(),
+                ).jsonObject
 
         val shelf = assertNotNull(response.searchContinuationShelf())
 

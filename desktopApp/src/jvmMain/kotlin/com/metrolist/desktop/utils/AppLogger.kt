@@ -10,9 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.OutputStream
 import java.io.File
 import java.io.FileWriter
+import java.io.OutputStream
 import java.io.PrintStream
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -67,12 +67,13 @@ object AppLogger {
         System.setErr(createTeePrintStream(originalErr, Level.WARNING, "STDERR"))
 
         // Start periodic flush
-        flushJob = scope?.launch(Dispatchers.IO) {
-            while (true) {
-                delay(5000.milliseconds) // Flush every 5 seconds
-                flush()
+        flushJob =
+            scope?.launch(Dispatchers.IO) {
+                while (true) {
+                    delay(5000.milliseconds) // Flush every 5 seconds
+                    flush()
+                }
             }
-        }
 
         val defaultUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
@@ -98,44 +99,73 @@ object AppLogger {
         isInitialized.set(false)
     }
 
-    fun verbose(tag: String, message: String) {
+    fun verbose(
+        tag: String,
+        message: String,
+    ) {
         log(Level.VERBOSE, tag, message)
     }
 
-    fun debug(tag: String, message: String) {
+    fun debug(
+        tag: String,
+        message: String,
+    ) {
         log(Level.DEBUG, tag, message)
     }
 
-    fun info(tag: String, message: String) {
+    fun info(
+        tag: String,
+        message: String,
+    ) {
         log(Level.INFO, tag, message)
     }
 
-    fun warning(tag: String, message: String) {
+    fun warning(
+        tag: String,
+        message: String,
+    ) {
         log(Level.WARNING, tag, message)
     }
 
-    fun warning(tag: String, message: String, throwable: Throwable) {
+    fun warning(
+        tag: String,
+        message: String,
+        throwable: Throwable,
+    ) {
         log(Level.WARNING, tag, message, throwable)
     }
 
-    fun error(tag: String, message: String) {
+    fun error(
+        tag: String,
+        message: String,
+    ) {
         log(Level.ERROR, tag, message)
     }
 
-    fun error(tag: String, message: String, throwable: Throwable) {
+    fun error(
+        tag: String,
+        message: String,
+        throwable: Throwable,
+    ) {
         log(Level.ERROR, tag, message, throwable)
     }
 
-    private fun log(level: Level, tag: String, message: String, throwable: Throwable? = null) {
+    private fun log(
+        level: Level,
+        tag: String,
+        message: String,
+        throwable: Throwable? = null,
+    ) {
         if (!isInitialized.get()) return
 
-        val entry = LogEntry(
-            timestamp = System.currentTimeMillis(),
-            level = level,
-            tag = tag,
-            message = message,
-            throwable = throwable,
-        )
+        val entry =
+            LogEntry(
+                timestamp = System.currentTimeMillis(),
+                level = level,
+                tag = tag,
+                message = message,
+                throwable = throwable,
+            )
 
         // Add to buffer
         logBuffer.offer(entry)
@@ -172,14 +202,24 @@ object AppLogger {
                     }
                 }
 
-                override fun write(b: ByteArray, off: Int, len: Int) {
+                override fun write(
+                    b: ByteArray,
+                    off: Int,
+                    len: Int,
+                ) {
                     target?.write(b, off, len)
                     val text = String(b, off, len)
                     text.forEach { ch ->
                         when (ch) {
-                            '\n' -> flushBuffer()
+                            '\n' -> {
+                                flushBuffer()
+                            }
+
                             '\r' -> {}
-                            else -> buffer.append(ch)
+
+                            else -> {
+                                buffer.append(ch)
+                            }
                         }
                     }
                 }
@@ -215,11 +255,12 @@ object AppLogger {
     private fun formatEntry(entry: LogEntry): String {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(entry.timestamp))
         val levelStr = entry.level.name.take(4)
-        val throwableStr = if (entry.throwable != null) {
-            "\n${getStackTrace(entry.throwable)}"
-        } else {
-            ""
-        }
+        val throwableStr =
+            if (entry.throwable != null) {
+                "\n${getStackTrace(entry.throwable)}"
+            } else {
+                ""
+            }
         return "[$timestamp] [$levelStr] [${entry.tag}] ${entry.message}$throwableStr"
     }
 
@@ -297,8 +338,8 @@ object AppLogger {
         return logs.sortedByDescending { it.lastModified() }
     }
 
-    fun exportLogs(destination: File): Boolean {
-        return try {
+    fun exportLogs(destination: File): Boolean =
+        try {
             val zipFile = java.util.zip.ZipOutputStream(destination.outputStream())
             getLogFiles().forEach { logFile ->
                 val entry = java.util.zip.ZipEntry(logFile.name)
@@ -312,7 +353,6 @@ object AppLogger {
             error("AppLogger", "Failed to export logs", e)
             false
         }
-    }
 
     fun getLogDirectory(): File = logDir
 }

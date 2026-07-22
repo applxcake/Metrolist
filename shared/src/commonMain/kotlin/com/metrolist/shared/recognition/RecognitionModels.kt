@@ -35,9 +35,20 @@ fun RecognitionResult.toSongItem(): SongItem? =
 
 sealed interface RecognitionStatus {
     data object Ready : RecognitionStatus
+
     data object Listening : RecognitionStatus
+
     data object Processing : RecognitionStatus
-    data class Success(val result: RecognitionResult) : RecognitionStatus
-    data class NoMatch(val message: String = "No matching song found") : RecognitionStatus
-    data class Error(val message: String) : RecognitionStatus
+
+    data class Success(
+        val result: RecognitionResult,
+    ) : RecognitionStatus
+
+    data class NoMatch(
+        val message: String = "No matching song found",
+    ) : RecognitionStatus
+
+    data class Error(
+        val message: String,
+    ) : RecognitionStatus
 }

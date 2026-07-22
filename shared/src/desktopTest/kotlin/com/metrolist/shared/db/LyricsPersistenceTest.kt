@@ -11,47 +11,55 @@ import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.repository.LyricsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
-import java.nio.file.Files
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class LyricsPersistenceTest {
     @Test
-    fun offsetSurvivesLyricsProviderReplacement() = runBlocking {
-        val path = Files.createTempFile("metrolist-lyrics", ".db")
-        Files.deleteIfExists(path)
-        val database = getDesktopDatabaseBuilder(path.toFile()).build()
-        val client = HttpClient(MockEngine { error("Translation client must not be called") })
-        try {
-            database.dao().upsert(LyricsEntity("video", "first", "First"))
-            assertEquals(1, database.dao().updateLyricsOffset("video", 750))
-            val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
-            repository.selectProviderResult(
-                "video",
-                LyricsProviderResult(
-                    provider = LyricsProvider.YOUTUBE,
-                    providerName = "YouTube Music",
-                    lyrics = "second",
-                    timingKind = LyricsTimingKind.UNSYNCED,
-                ),
-            )
-
-            val stored = database.dao().lyrics("video").first()!!
-            assertEquals("second", stored.lyrics)
-            assertEquals("YouTube Music", stored.provider)
-            assertEquals(750, stored.offsetMs)
-
-            repository.saveCustomLyrics("video", "custom")
-            assertEquals(750, database.dao().lyrics("video").first()!!.offsetMs)
-        } finally {
-            client.close()
-            database.close()
+    fun offsetSurvivesLyricsProviderReplacement() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics", ".db")
             Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            try {
+                database.dao().upsert(LyricsEntity("video", "first", "First"))
+                assertEquals(1, database.dao().updateLyricsOffset("video", 750))
+                val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                repository.selectProviderResult(
+                    "video",
+                    LyricsProviderResult(
+                        provider = LyricsProvider.YOUTUBE,
+                        providerName = "YouTube Music",
+                        lyrics = "second",
+                        timingKind = LyricsTimingKind.UNSYNCED,
+                    ),
+                )
+
+                val stored = database.dao().lyrics("video").first()!!
+                assertEquals("second", stored.lyrics)
+                assertEquals("YouTube Music", stored.provider)
+                assertEquals(750, stored.offsetMs)
+
+                repository.saveCustomLyrics("video", "custom")
+                assertEquals(
+                    750,
+                    database
+                        .dao()
+                        .lyrics("video")
+                        .first()!!
+                        .offsetMs,
+                )
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
         }
-    }
 
     @Test
     fun migrationCopiesLegacySongOffset() {
@@ -87,32 +95,39 @@ class LyricsPersistenceTest {
         }
     }
 
-
     @Test
-    fun firstLyricsFetchPreservesLegacyOffsetWithoutCachedLyrics() = runBlocking {
-        val path = Files.createTempFile("metrolist-lyrics-legacy-offset", ".db")
-        Files.deleteIfExists(path)
-        val database = getDesktopDatabaseBuilder(path.toFile()).build()
-        val client = HttpClient(MockEngine { error("Translation client must not be called") })
-        try {
-            database.dao().upsert(SongEntity(id = "video", title = "Song", lyricsOffset = 625))
-            val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
-
-            repository.getLyrics(
-                videoId = "video",
-                title = "Song",
-                artist = "Artist",
-                duration = null,
-                preferredProviders = listOf(LyricsProvider.YOUTUBE),
-            )
-
-            assertEquals(625, database.dao().lyrics("video").first()!!.offsetMs)
-        } finally {
-            client.close()
-            database.close()
+    fun firstLyricsFetchPreservesLegacyOffsetWithoutCachedLyrics() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-legacy-offset", ".db")
             Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            try {
+                database.dao().upsert(SongEntity(id = "video", title = "Song", lyricsOffset = 625))
+                val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
+
+                repository.getLyrics(
+                    videoId = "video",
+                    title = "Song",
+                    artist = "Artist",
+                    duration = null,
+                    preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                )
+
+                assertEquals(
+                    625,
+                    database
+                        .dao()
+                        .lyrics("video")
+                        .first()!!
+                        .offsetMs,
+                )
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
         }
-    }
 }
 
 private object NoOpLyricsFetcher : LyricsFetcher {

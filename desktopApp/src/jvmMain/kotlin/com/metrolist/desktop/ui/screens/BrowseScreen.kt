@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -23,6 +21,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,11 +41,11 @@ import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.desktop.ui.util.horizontalWheelScroll
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.LoadingScreen
 import kotlinx.coroutines.launch
@@ -92,9 +92,10 @@ private fun BrowseCarouselSection(
 
     NavigationTitleWithCarousel(
         title = section.title,
-        onClick = section.browseId?.let { browseId ->
-            { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
-        },
+        onClick =
+            section.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
+            },
         onPrevious = {
             scope.launch {
                 listState.animateScrollToItem((listState.firstVisibleItemIndex - visibleItemCount).coerceAtLeast(0))
@@ -145,29 +146,34 @@ private fun BrowseListSection(
 
     NavigationTitle(
         title = section.title,
-        onClick = section.browseId?.let { browseId ->
-            { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
-        },
+        onClick =
+            section.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
+            },
     )
 
     LazyHorizontalGrid(
-        rows = GridCells.Fixed(
-            when {
-                items.size <= 4 -> 1
-                items.size <= 8 -> 2
-                items.size <= 16 -> 4
-                else -> 5
-            },
-        ),
+        rows =
+            GridCells.Fixed(
+                when {
+                    items.size <= 4 -> 1
+                    items.size <= 8 -> 2
+                    items.size <= 16 -> 4
+                    else -> 5
+                },
+            ),
         state = gridState,
-        modifier = Modifier.fillMaxWidth().height(
-            when {
-                items.size <= 4 -> 68.dp
-                items.size <= 8 -> 140.dp
-                items.size <= 16 -> 276.dp
-                else -> 344.dp
-            },
-        ).horizontalWheelScroll(gridState),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(
+                    when {
+                        items.size <= 4 -> 68.dp
+                        items.size <= 8 -> 140.dp
+                        items.size <= 16 -> 276.dp
+                        else -> 344.dp
+                    },
+                ).horizontalWheelScroll(gridState),
         contentPadding = PaddingValues(horizontal = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

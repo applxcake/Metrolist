@@ -22,5 +22,8 @@ class LibraryCacheTest {
         assertEquals(listOf("Fresh", "Local only"), mergeLibraryItems(local, remote).map { it.title })
     }
 
-    private fun playlist(id: String, title: String) = PlaylistItem(id, title, null)
+    private fun playlist(
+        id: String,
+        title: String,
+    ) = PlaylistItem(id, title, null)
 }

@@ -70,7 +70,7 @@ class DeviceConnectCryptoTest {
         assertEquals(AccountIdentity.accountFingerprint("same"), AccountIdentity.accountFingerprint("same"))
         assertNotEquals(
             AccountIdentity.accountFingerprint("a"),
-            AccountIdentity.accountFingerprint("b")
+            AccountIdentity.accountFingerprint("b"),
         )
     }
 

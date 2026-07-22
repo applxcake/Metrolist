@@ -1,15 +1,5 @@
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.model.RepeatMode
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.UiState
-import com.metrolist.shared.utils.formatDuration
-import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
-import com.metrolist.shared.ui.components.PlayerLikeShareButtons
-import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,18 +32,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
+import com.metrolist.shared.ui.components.PlayerLikeShareButtons
+import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.formatDuration
 
 @Composable
 fun PlayerContentColumn(
@@ -89,17 +89,19 @@ fun PlayerCoreContent(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier
-                    .size(artworkSize)
-                    .aspectRatio(1f),
+                modifier =
+                    Modifier
+                        .size(artworkSize)
+                        .aspectRatio(1f),
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
                     url = currentTrack?.thumbnail ?: "",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(28.dp))
-                        .shadow(24.dp, RoundedCornerShape(28.dp)),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(28.dp))
+                            .shadow(24.dp, RoundedCornerShape(28.dp)),
                     extractColor = true,
                 )
             }
@@ -157,7 +159,8 @@ fun PlayerCoreContent(
                         onLikeClick = { currentTrack?.let { PlayerState.toggleLike(it) } },
                         onShareClick = {
                             currentTrack?.let { track ->
-                                com.metrolist.desktop.state.AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                com.metrolist.desktop.state.AppState
+                                    .copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                             }
                         },
                     )
@@ -181,11 +184,12 @@ fun PlayerCoreContent(
                         onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
                         isShuffled = PlayerState.shuffleEnabled,
                         onRepeatClick = {
-                            PlayerState.repeatMode = when (PlayerState.repeatMode) {
-                                RepeatMode.OFF -> RepeatMode.ALL
-                                RepeatMode.ALL -> RepeatMode.ONE
-                                RepeatMode.ONE -> RepeatMode.OFF
-                            }
+                            PlayerState.repeatMode =
+                                when (PlayerState.repeatMode) {
+                                    RepeatMode.OFF -> RepeatMode.ALL
+                                    RepeatMode.ALL -> RepeatMode.ONE
+                                    RepeatMode.ONE -> RepeatMode.OFF
+                                }
                         },
                         repeatMode = PlayerState.repeatMode,
                     )
@@ -266,19 +270,20 @@ fun PlayerProgressSection() {
             style = Settings.shared.sliderStyle,
             isPlaying = PlayerState.isPlaying,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .onFocusChanged { isFocused = it.isFocused }
-                .semantics {
-                    contentDescription = "Playback position"
-                    progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
-                    setProgress { target ->
-                        sliderValue = target.coerceIn(0f, 1f)
-                        PlayerState.seekTo(sliderValue)
-                        true
-                    }
-                },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .semantics {
+                        contentDescription = "Playback position"
+                        progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
+                        setProgress { target ->
+                            sliderValue = target.coerceIn(0f, 1f)
+                            PlayerState.seekTo(sliderValue)
+                            true
+                        }
+                    },
             isFocused = isFocused,
         )
 
@@ -286,7 +291,11 @@ fun PlayerProgressSection() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(formatDuration(if (isDragging) (sliderValue * duration).toLong() else position), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+            Text(
+                formatDuration(if (isDragging) (sliderValue * duration).toLong() else position),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.7f),
+            )
             Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
         }
     }

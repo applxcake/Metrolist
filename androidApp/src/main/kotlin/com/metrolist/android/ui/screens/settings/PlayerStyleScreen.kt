@@ -1,17 +1,19 @@
 package com.metrolist.android.ui.screens.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
-import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
 
-private enum class MiniPlayerBg(@StringRes val labelRes: Int) {
+private enum class MiniPlayerBg(
+    @StringRes val labelRes: Int,
+) {
     DEFAULT(R.string.default_value),
     BLURRED_ARTWORK(R.string.blurred_artwork),
     GRADIENT(R.string.gradient),
@@ -41,94 +43,99 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            items = listOf(
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.player_thumbnail_style),
-                    options = PlayerThumbnailStyle.entries,
-                    selectedOption = Settings.shared.playerThumbnailStyle,
-                    optionToString = { stringResource(it.labelRes()) },
-                    onOptionSelected = { style ->
-                        Settings.shared.playerThumbnailStyle = style
-                        if (
-                            style == PlayerThumbnailStyle.FULLSCREEN &&
-                            Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
-                        ) {
-                            Settings.shared.playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
-                        }
-                    },
-                ),
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.player_background_style),
-                    options = playerBackgroundOptions,
-                    selectedOption =
-                        if (
-                            usesFullscreenThumbnail &&
-                            Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
-                        ) {
-                            PlayerBackgroundStyle.GRADIENT
-                        } else {
-                            Settings.shared.playerBackgroundStyle
+            items =
+                listOf(
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.player_thumbnail_style),
+                        options = PlayerThumbnailStyle.entries,
+                        selectedOption = Settings.shared.playerThumbnailStyle,
+                        optionToString = { stringResource(it.labelRes()) },
+                        onOptionSelected = { style ->
+                            Settings.shared.playerThumbnailStyle = style
+                            if (
+                                style == PlayerThumbnailStyle.FULLSCREEN &&
+                                Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
+                            ) {
+                                Settings.shared.playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
+                            }
                         },
-                    optionToString = { stringResource(it.labelRes()) },
-                    onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.player_background_style),
+                        options = playerBackgroundOptions,
+                        selectedOption =
+                            if (
+                                usesFullscreenThumbnail &&
+                                Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
+                            ) {
+                                PlayerBackgroundStyle.GRADIENT
+                            } else {
+                                Settings.shared.playerBackgroundStyle
+                            },
+                        optionToString = { stringResource(it.labelRes()) },
+                        onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.appearance_mini_player),
+                        options = MiniPlayerBg.entries,
+                        selectedOption =
+                            try {
+                                MiniPlayerBg.valueOf(Settings.shared.miniPlayerBackgroundStyle)
+                            } catch (e: Exception) {
+                                MiniPlayerBg.DEFAULT
+                            },
+                        optionToString = { stringResource(it.labelRes) },
+                        onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.slider_style),
+                        options =
+                            listOf(
+                                SliderStyle.DEFAULT,
+                                SliderStyle.LINEAR,
+                                SliderStyle.LINEAR_WAVY,
+                                SliderStyle.SQUIGGLY,
+                            ),
+                        selectedOption =
+                            when (Settings.shared.sliderStyle) {
+                                SliderStyle.WAVY, SliderStyle.SLIM -> SliderStyle.DEFAULT
+                                else -> Settings.shared.sliderStyle
+                            },
+                        optionToString = { stringResource(it.labelRes()) },
+                        onOptionSelected = { Settings.shared.sliderStyle = it },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.player_type),
+                        options = PlayerType.entries,
+                        selectedOption = Settings.shared.playerType,
+                        optionToString = { stringResource(it.labelRes()) },
+                        onOptionSelected = { Settings.shared.playerType = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.use_rounded_rect_play_button),
+                        checked = Settings.shared.useRoundedRectPlayButton,
+                        onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
+                    ),
                 ),
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.appearance_mini_player),
-                    options = MiniPlayerBg.entries,
-                    selectedOption = try {
-                        MiniPlayerBg.valueOf(Settings.shared.miniPlayerBackgroundStyle)
-                    } catch (e: Exception) {
-                        MiniPlayerBg.DEFAULT
-                    },
-                    optionToString = { stringResource(it.labelRes) },
-                    onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
-                ),
-                ListChooserSettingsItem(
-                                    title = stringResource(R.string.slider_style),
-                                    options = listOf(
-                                        SliderStyle.DEFAULT,
-                                        SliderStyle.LINEAR,
-                                        SliderStyle.LINEAR_WAVY,
-                                        SliderStyle.SQUIGGLY,
-                                    ),
-                                    selectedOption = when (Settings.shared.sliderStyle) {
-                                        SliderStyle.WAVY, SliderStyle.SLIM -> SliderStyle.DEFAULT
-                                        else -> Settings.shared.sliderStyle
-                                    },
-                                    optionToString = { stringResource(it.labelRes()) },
-                                    onOptionSelected = { Settings.shared.sliderStyle = it },
-                                ),
-                                ListChooserSettingsItem(
-                                                                    title = stringResource(R.string.player_type),
-                                                                    options = PlayerType.entries,
-                                                                    selectedOption = Settings.shared.playerType,
-                                                                    optionToString = { stringResource(it.labelRes()) },
-                                                                    onOptionSelected = { Settings.shared.playerType = it },
-                                                                ),
-                                SwitchSettingsItem(
-                    title = stringResource(R.string.use_rounded_rect_play_button),
-                    checked = Settings.shared.useRoundedRectPlayButton,
-                    onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
-                ),
-            ),
         )
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.artwork),
-            items = listOf(
-                SwitchSettingsItem(
-                    title = stringResource(R.string.apple_music_artwork_title),
-                    description = stringResource(R.string.apple_music_artwork_description),
-                    checked = Settings.shared.enableAppleMusicArtwork,
-                    onCheckedChange = { Settings.shared.enableAppleMusicArtwork = it },
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.apple_music_artwork_title),
+                        description = stringResource(R.string.apple_music_artwork_description),
+                        checked = Settings.shared.enableAppleMusicArtwork,
+                        onCheckedChange = { Settings.shared.enableAppleMusicArtwork = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.enable_animated_covers),
+                        description = stringResource(R.string.enable_animated_covers_desc),
+                        checked = Settings.shared.enableAnimatedCovers,
+                        onCheckedChange = { Settings.shared.enableAnimatedCovers = it },
+                    ),
                 ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.enable_animated_covers),
-                    description = stringResource(R.string.enable_animated_covers_desc),
-                    checked = Settings.shared.enableAnimatedCovers,
-                    onCheckedChange = { Settings.shared.enableAnimatedCovers = it },
-                ),
-            ),
         )
     }
 }

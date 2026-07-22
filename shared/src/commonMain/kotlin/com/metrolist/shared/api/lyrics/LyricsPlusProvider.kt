@@ -78,7 +78,10 @@ class LyricsPlusProvider(
     ): String? {
         for (backend in getPrioritizedBackends()) {
             val lyrics = fetchFromBackend(backend, title, artist, duration, videoId)
-            if (lyrics != null) { lastWorkingBackend = backend; return lyrics }
+            if (lyrics != null) {
+                lastWorkingBackend = backend
+                return lyrics
+            }
         }
         return null
     }
@@ -89,85 +92,112 @@ class LyricsPlusProvider(
         artist: String,
         duration: Long?,
         videoId: String?,
-    ): String? = try {
-        val response = httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
-            parameter("title", title)
-            parameter("artist", artist)
-            if (duration != null && duration > 0) parameter("duration", duration / 1000)
-            if (videoId != null) parameter("videoId", videoId)
+    ): String? =
+        try {
+            val response =
+                httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
+                    parameter("title", title)
+                    parameter("artist", artist)
+                    if (duration != null && duration > 0) parameter("duration", duration / 1000)
+                    if (videoId != null) parameter("videoId", videoId)
+                }
+            if (response.status == HttpStatusCode.OK) {
+                convertToMlx(response.body<LyricsPlusResponse>(), title, artist)
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
         }
-        if (response.status == HttpStatusCode.OK) {
-            convertToMlx(response.body<LyricsPlusResponse>(), title, artist)
-        } else null
-    } catch (_: Exception) { null }
 
-    private fun convertToMlx(response: LyricsPlusResponse, title: String, artist: String): String? {
-        val lyrics     = response.lyrics?.takeIf { it.isNotEmpty() } ?: return null
+    private fun convertToMlx(
+        response: LyricsPlusResponse,
+        title: String,
+        artist: String,
+    ): String? {
+        val lyrics = response.lyrics?.takeIf { it.isNotEmpty() } ?: return null
         val isWordSync = response.type.equals("Word", ignoreCase = true)
 
         // Build agent ID
-        data class AgentEntry(val mlxId: String, val type: AgentType, val name: String?)
+        data class AgentEntry(
+            val mlxId: String,
+            val type: AgentType,
+            val name: String?,
+        )
 
         val agentEntries = mutableMapOf<String, AgentEntry>()
-        val personCount  = intArrayOf(0)
-        val groupCount   = intArrayOf(0)
-        val otherCount   = intArrayOf(0)
+        val personCount = intArrayOf(0)
+        val groupCount = intArrayOf(0)
+        val otherCount = intArrayOf(0)
 
         response.metadata?.agents?.forEach { (id, info) ->
-            val type = when (info.type?.lowercase()) {
-                "group" -> AgentType.GROUP
-                "other" -> AgentType.OTHER
-                else    -> AgentType.PERSON
-            }
-            val mlxId = when (type) {
-                AgentType.GROUP  -> "v${1000 + ++groupCount[0]}"
-                AgentType.OTHER  -> "v${2000 + ++otherCount[0]}"
-                AgentType.PERSON -> "v${++personCount[0]}"
-            }
+            val type =
+                when (info.type?.lowercase()) {
+                    "group" -> AgentType.GROUP
+                    "other" -> AgentType.OTHER
+                    else -> AgentType.PERSON
+                }
+            val mlxId =
+                when (type) {
+                    AgentType.GROUP -> "v${1000 + ++groupCount[0]}"
+                    AgentType.OTHER -> "v${2000 + ++otherCount[0]}"
+                    AgentType.PERSON -> "v${++personCount[0]}"
+                }
             agentEntries[id.lowercase()] = AgentEntry(mlxId, type, info.name?.takeIf { it.isNotBlank() })
         }
 
         val isMultiAgent = agentEntries.size > 1
 
-        val builder = MlxBuilder()
-            .meta(source = "LyricsPlus")
-            .song(title = title, artist = artist)
+        val builder =
+            MlxBuilder()
+                .meta(source = "LyricsPlus")
+                .song(title = title, artist = artist)
 
         if (isMultiAgent) {
             agentEntries.values.forEach { e -> builder.agent(e.mlxId, e.type, e.name) }
         }
 
         for (line in lyrics) {
-            val startMs  = line.time
-            val endMs    = line.time + line.duration
+            val startMs = line.time
+            val endMs = line.time + line.duration
             val agentKey = line.element?.singer?.lowercase()
-            val agentId  = if (isMultiAgent) agentEntries[agentKey]?.mlxId else null
+            val agentId = if (isMultiAgent) agentEntries[agentKey]?.mlxId else null
 
             val mainSyls = line.syllabus?.filter { !it.isBackground } ?: emptyList()
-            val bgSyls   = line.syllabus?.filter { it.isBackground }  ?: emptyList()
+            val bgSyls = line.syllabus?.filter { it.isBackground } ?: emptyList()
 
             if (isWordSync && mainSyls.isNotEmpty()) {
-                val mainWords = mainSyls.map { w ->
-                    MlxWord(
-                        text             = w.text.trimEnd(),
-                        startMs          = w.time,
-                        endMs            = w.time + w.duration,
-                        hasTrailingSpace = w.text.endsWith(' '),
-                    )
-                }
-                val bgWords = if (bgSyls.isNotEmpty()) bgSyls.map { w ->
-                    MlxWord(
-                        text             = w.text.trimEnd(),
-                        startMs          = w.time,
-                        endMs            = w.time + w.duration,
-                        hasTrailingSpace = w.text.endsWith(' '),
-                    )
-                } else null
+                val mainWords =
+                    mainSyls.map { w ->
+                        MlxWord(
+                            text = w.text.trimEnd(),
+                            startMs = w.time,
+                            endMs = w.time + w.duration,
+                            hasTrailingSpace = w.text.endsWith(' '),
+                        )
+                    }
+                val bgWords =
+                    if (bgSyls.isNotEmpty()) {
+                        bgSyls.map { w ->
+                            MlxWord(
+                                text = w.text.trimEnd(),
+                                startMs = w.time,
+                                endMs = w.time + w.duration,
+                                hasTrailingSpace = w.text.endsWith(' '),
+                            )
+                        }
+                    } else {
+                        null
+                    }
 
                 builder.line(startMs, endMs, agentId, mainWords, bgWords)
             } else {
-                val mainText = if (mainSyls.isNotEmpty()) mainSyls.joinToString("") { it.text }.trim()
-                               else line.text.trim()
+                val mainText =
+                    if (mainSyls.isNotEmpty()) {
+                        mainSyls.joinToString("") { it.text }.trim()
+                    } else {
+                        line.text.trim()
+                    }
                 if (mainText.isNotBlank()) {
                     val bgText = if (bgSyls.isNotEmpty()) bgSyls.joinToString("") { it.text }.trim() else null
                     builder.line(startMs, endMs, mainText, agentId, bgText)
@@ -180,27 +210,37 @@ class LyricsPlusProvider(
                 val transBgSyls = trans.syllabus?.filter { it.isBackground } ?: emptyList()
 
                 if (isWordSync && transSyls.isNotEmpty()) {
-                    val mainTransWords = transSyls.map { w ->
-                        MlxWord(
-                            text             = w.text.trimEnd(),
-                            startMs          = w.time,
-                            endMs            = w.time + w.duration,
-                            hasTrailingSpace = w.text.endsWith(' '),
-                        )
-                    }
-                    val bgTransWords = if (transBgSyls.isNotEmpty()) transBgSyls.map { w ->
-                        MlxWord(
-                            text             = w.text.trimEnd(),
-                            startMs          = w.time,
-                            endMs            = w.time + w.duration,
-                            hasTrailingSpace = w.text.endsWith(' '),
-                        )
-                    } else null
+                    val mainTransWords =
+                        transSyls.map { w ->
+                            MlxWord(
+                                text = w.text.trimEnd(),
+                                startMs = w.time,
+                                endMs = w.time + w.duration,
+                                hasTrailingSpace = w.text.endsWith(' '),
+                            )
+                        }
+                    val bgTransWords =
+                        if (transBgSyls.isNotEmpty()) {
+                            transBgSyls.map { w ->
+                                MlxWord(
+                                    text = w.text.trimEnd(),
+                                    startMs = w.time,
+                                    endMs = w.time + w.duration,
+                                    hasTrailingSpace = w.text.endsWith(' '),
+                                )
+                            }
+                        } else {
+                            null
+                        }
 
                     builder.romanLine(startMs, endMs, agentId, mainTransWords, bgTransWords)
                 } else {
-                    val transText = if (transSyls.isNotEmpty()) transSyls.joinToString("") { it.text }.trim()
-                                    else trans.text?.trim() ?: ""
+                    val transText =
+                        if (transSyls.isNotEmpty()) {
+                            transSyls.joinToString("") { it.text }.trim()
+                        } else {
+                            trans.text?.trim() ?: ""
+                        }
                     if (transText.isNotBlank()) {
                         val bgTransText = if (transBgSyls.isNotEmpty()) transBgSyls.joinToString("") { it.text }.trim() else null
                         builder.romanLine(startMs, endMs, transText, agentId, bgTransText)
@@ -213,12 +253,16 @@ class LyricsPlusProvider(
     }
 
     private fun getPrioritizedBackends(): List<String> {
-        val backends = listOf(
-            "https://lyricsplus.prjktla.my.id",
-            "https://lyricsplus-seven.vercel.app",
-        )
+        val backends =
+            listOf(
+                "https://lyricsplus.prjktla.my.id",
+                "https://lyricsplus-seven.vercel.app",
+            )
         val last = lastWorkingBackend
-        return if (last != null && backends.contains(last)) listOf(last) + backends.filter { it != last }
-        else backends
+        return if (last != null && backends.contains(last)) {
+            listOf(last) + backends.filter { it != last }
+        } else {
+            backends
+        }
     }
 }

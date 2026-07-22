@@ -1,6 +1,8 @@
 package com.metrolist.shared.model
 
-enum class PlaylistSongSort(val label: String) {
+enum class PlaylistSongSort(
+    val label: String,
+) {
     DATE_ADDED("Date added"),
     TITLE("Title"),
     ARTIST("Artist"),
@@ -22,29 +24,56 @@ fun List<SongItem>.sortedForPlaylist(
         return if (direction == SortDirection.ASCENDING) this else asReversed()
     }
 
-    val valueComparator = Comparator<SongItem> { left, right ->
-        val result = when (sort) {
-            PlaylistSongSort.TITLE -> left.title.lowercase().compareTo(right.title.lowercase())
-            PlaylistSongSort.ARTIST -> left.artists.joinToString { it.name }.lowercase()
-                .compareTo(right.artists.joinToString { it.name }.lowercase())
-            PlaylistSongSort.ALBUM -> compareNullable(left.album?.name?.lowercase(), right.album?.name?.lowercase(), direction)
-            PlaylistSongSort.DURATION -> compareNullable(left.duration, right.duration, direction)
-            PlaylistSongSort.YEAR -> compareNullable(left.year, right.year, direction)
-            PlaylistSongSort.DATE_ADDED -> 0
+    val valueComparator =
+        Comparator<SongItem> { left, right ->
+            val result =
+                when (sort) {
+                    PlaylistSongSort.TITLE -> {
+                        left.title.lowercase().compareTo(right.title.lowercase())
+                    }
+
+                    PlaylistSongSort.ARTIST -> {
+                        left.artists
+                            .joinToString { it.name }
+                            .lowercase()
+                            .compareTo(right.artists.joinToString { it.name }.lowercase())
+                    }
+
+                    PlaylistSongSort.ALBUM -> {
+                        compareNullable(left.album?.name?.lowercase(), right.album?.name?.lowercase(), direction)
+                    }
+
+                    PlaylistSongSort.DURATION -> {
+                        compareNullable(left.duration, right.duration, direction)
+                    }
+
+                    PlaylistSongSort.YEAR -> {
+                        compareNullable(left.year, right.year, direction)
+                    }
+
+                    PlaylistSongSort.DATE_ADDED -> {
+                        0
+                    }
+                }
+            if (sort in setOf(PlaylistSongSort.TITLE, PlaylistSongSort.ARTIST) && direction == SortDirection.DESCENDING) -result else result
         }
-        if (sort in setOf(PlaylistSongSort.TITLE, PlaylistSongSort.ARTIST) && direction == SortDirection.DESCENDING) -result else result
-    }
     return withIndex()
-        .sortedWith { left, right -> valueComparator.compare(left.value, right.value).takeIf { it != 0 } ?: left.index.compareTo(right.index) }
-        .map { it.value }
+        .sortedWith { left, right ->
+            valueComparator.compare(left.value, right.value).takeIf { it != 0 }
+                ?: left.index.compareTo(right.index)
+        }.map { it.value }
 }
 
-private fun <T : Comparable<T>> compareNullable(left: T?, right: T?, direction: SortDirection): Int = when {
-    left == null && right == null -> 0
-    left == null -> 1
-    right == null -> -1
-    else -> left.compareTo(right).let { if (direction == SortDirection.ASCENDING) it else -it }
-}
+private fun <T : Comparable<T>> compareNullable(
+    left: T?,
+    right: T?,
+    direction: SortDirection,
+): Int =
+    when {
+        left == null && right == null -> 0
+        left == null -> 1
+        right == null -> -1
+        else -> left.compareTo(right).let { if (direction == SortDirection.ASCENDING) it else -it }
+    }
 
-fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String =
-    playlistSetVideoId ?: "$id@$fallbackIndex"
+fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"

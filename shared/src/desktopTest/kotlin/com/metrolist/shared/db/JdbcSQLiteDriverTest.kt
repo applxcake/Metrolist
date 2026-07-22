@@ -1,9 +1,9 @@
 package com.metrolist.shared.db
 
-import java.nio.file.Files
 import com.metrolist.shared.db.entities.PlaylistEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -68,31 +68,37 @@ class JdbcSQLiteDriverTest {
     }
 
     @Test
-    fun opensRoomAndPersistsPlaylist() = runBlocking {
-        val path = Files.createTempFile("metrolist-room-jdbc", ".db")
-        Files.deleteIfExists(path)
-        val database = getDesktopDatabaseBuilder(path.toFile()).build()
-        try {
-            database.dao().upsert(
-                PlaylistEntity(
-                    id = "PL_TEST",
-                    name = "JDBC playlist",
-                    description = "One native SQLite implementation",
-                ),
-            )
-            database.dao().upsert(
-                PlaylistEntity(
-                    id = "PL_TEST",
-                    name = "Updated JDBC playlist",
-                    description = "Upsert conflict handling",
-                ),
-            )
-            val stored = database.dao().allPlaylists().first().single()
-            assertEquals("Updated JDBC playlist", stored.name)
-            assertEquals("Upsert conflict handling", stored.description)
-        } finally {
-            database.close()
+    fun opensRoomAndPersistsPlaylist() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-room-jdbc", ".db")
             Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                database.dao().upsert(
+                    PlaylistEntity(
+                        id = "PL_TEST",
+                        name = "JDBC playlist",
+                        description = "One native SQLite implementation",
+                    ),
+                )
+                database.dao().upsert(
+                    PlaylistEntity(
+                        id = "PL_TEST",
+                        name = "Updated JDBC playlist",
+                        description = "Upsert conflict handling",
+                    ),
+                )
+                val stored =
+                    database
+                        .dao()
+                        .allPlaylists()
+                        .first()
+                        .single()
+                assertEquals("Updated JDBC playlist", stored.name)
+                assertEquals("Upsert conflict handling", stored.description)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
         }
-    }
 }

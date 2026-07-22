@@ -19,7 +19,9 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
 
-class PlaylistWidgetReceiver : AppWidgetProvider(), KoinComponent {
+class PlaylistWidgetReceiver :
+    AppWidgetProvider(),
+    KoinComponent {
     private val playlistWidgetManager: PlaylistWidgetManager by inject()
 
     override fun onUpdate(
@@ -40,27 +42,37 @@ class PlaylistWidgetReceiver : AppWidgetProvider(), KoinComponent {
         refreshIdleWidget(appWidgetId, newOptions)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_PLAY_TARGET -> {
-                val serviceIntent = Intent(context, MusicService::class.java).apply {
-                    action = ACTION_PLAY_TARGET
-                    putExtra(EXTRA_TARGET_TYPE, intent.getStringExtra(EXTRA_TARGET_TYPE))
-                    putExtra(EXTRA_TARGET_ID, intent.getStringExtra(EXTRA_TARGET_ID))
-                    putExtra(EXTRA_TARGET_TITLE, intent.getStringExtra(EXTRA_TARGET_TITLE))
-                }
+                val serviceIntent =
+                    Intent(context, MusicService::class.java).apply {
+                        action = ACTION_PLAY_TARGET
+                        putExtra(EXTRA_TARGET_TYPE, intent.getStringExtra(EXTRA_TARGET_TYPE))
+                        putExtra(EXTRA_TARGET_ID, intent.getStringExtra(EXTRA_TARGET_ID))
+                        putExtra(EXTRA_TARGET_TITLE, intent.getStringExtra(EXTRA_TARGET_TITLE))
+                    }
                 runCatching { context.startService(serviceIntent) }
                     .onFailure {
                         Timber.tag(TAG).w(it, "Failed to start playlist widget target")
                         openTargetInApp(context, intent)
                     }
             }
-            ACTION_UPDATE_WIDGET -> refreshIdleWidgets()
+
+            ACTION_UPDATE_WIDGET -> {
+                refreshIdleWidgets()
+            }
         }
     }
 
-    private fun refreshIdleWidgets(appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    private fun refreshIdleWidgets(
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
@@ -91,7 +103,10 @@ class PlaylistWidgetReceiver : AppWidgetProvider(), KoinComponent {
         }
     }
 
-    private fun refreshIdleWidget(appWidgetId: Int, options: Bundle) {
+    private fun refreshIdleWidget(
+        appWidgetId: Int,
+        options: Bundle,
+    ) {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
@@ -104,7 +119,10 @@ class PlaylistWidgetReceiver : AppWidgetProvider(), KoinComponent {
         }
     }
 
-    private fun openTargetInApp(context: Context, source: Intent) {
+    private fun openTargetInApp(
+        context: Context,
+        source: Intent,
+    ) {
         context.startActivity(
             Intent(context, MainActivity::class.java).apply {
                 action = MainActivity.ACTION_OPEN_WIDGET_TARGET

@@ -94,16 +94,17 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.ui.layouts.LayoutConstants
+import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
@@ -116,7 +117,6 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
@@ -125,7 +125,6 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-
 @Composable
 fun PersistentPlayerDrawer(
     colorScheme: ColorScheme,
@@ -133,7 +132,14 @@ fun PersistentPlayerDrawer(
     modifier: Modifier = Modifier,
 ) {
     val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
-    val preferredWidth = if (widthClass < 600) 240.dp else if (widthClass < 840) 280.dp else 380.dp
+    val preferredWidth =
+        if (widthClass < 600) {
+            240.dp
+        } else if (widthClass < 840) {
+            280.dp
+        } else {
+            380.dp
+        }
     val lyricsRequested = UiState.showLyricsDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
     val drawerWidth =
@@ -206,7 +212,14 @@ fun LyricsDrawer(
     modifier: Modifier = Modifier,
 ) {
     val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
-    val preferredWidth = if (widthClass < 600) 260.dp else if (widthClass < 840) 300.dp else 420.dp
+    val preferredWidth =
+        if (widthClass < 600) {
+            260.dp
+        } else if (widthClass < 840) {
+            300.dp
+        } else {
+            420.dp
+        }
     val queueRequested = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
     val drawerWidth =
@@ -236,108 +249,114 @@ fun LyricsDrawer(
             color = colorScheme.surfaceContainer,
             tonalElevation = 2.dp,
         ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    var showLyricsMenu by remember { mutableStateOf(false) }
+            Column(modifier = Modifier.fillMaxSize()) {
+                var showLyricsMenu by remember { mutableStateOf(false) }
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Lyrics",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
                     Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End,
                     ) {
-                        Text(
-                            "Lyrics",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            Box {
-                                IconButton(
-                                    onClick = { showLyricsMenu = !showLyricsMenu },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Outlined.MoreVert,
-                                        contentDescription = "Lyrics menu",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (showLyricsMenu) {
-                                    LyricsActionsMenuCard(
-                                        colorScheme = colorScheme,
-                                        onDismiss = { showLyricsMenu = false },
-                                    )
-                                }
-                            }
+                        Box {
                             IconButton(
-                                onClick = {
-                                    showLyricsMenu = false
-                                    UiState.showLyricsDrawer = false
-                                },
+                                onClick = { showLyricsMenu = !showLyricsMenu },
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    MetrolistIcons.Default.Close,
-                                    contentDescription = "Close",
+                                    MetrolistIcons.Outlined.MoreVert,
+                                    contentDescription = "Lyrics menu",
                                     modifier = Modifier.size(20.dp),
                                     tint = colorScheme.onSurfaceVariant,
                                 )
                             }
+                            if (showLyricsMenu) {
+                                LyricsActionsMenuCard(
+                                    colorScheme = colorScheme,
+                                    onDismiss = { showLyricsMenu = false },
+                                )
+                            }
                         }
-                    }
-
-                    Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        val lyricsRaw = LyricsState.currentLyrics ?: ""
-                        val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-                        val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
-                        val enrichedLyrics = LyricsState.currentLyricsEntries
-                        val lyrics = remember(lyricsDoc, enrichedLyrics) { enrichedLyrics.ifEmpty { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) } }
-                        var isSelectionMode by remember { mutableStateOf(false) }
-                        val selectedIndices = remember { mutableStateListOf<Int>() }
-
-                        LyricsView(
-                            noLyricsText = "No lyrics for this track",
-                            autoScrollText = "Auto scroll",
-                            lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
-                            lyrics = lyrics,
-                            agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
-                            provider = LyricsState.currentLyricsProvider,
-                            currentPosition = playerPos,
-                            timingOffsetMs = LyricsState.currentLyricsOffsetMs,
-                            isPlaying = PlayerState.isPlaying,
-                            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-                            isLoading = LyricsState.isLyricsLoading,
-                            onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
-                            isSelectionMode = isSelectionMode,
-                            selectedIndices = selectedIndices.toSet(),
-                            onToggleSelection = { idx ->
-                                if (selectedIndices.contains(idx)) {
-                                    selectedIndices.remove(idx)
-                                    if (selectedIndices.isEmpty()) isSelectionMode = false
-                                } else {
-                                    selectedIndices.add(idx)
-                                }
+                        IconButton(
+                            onClick = {
+                                showLyricsMenu = false
+                                UiState.showLyricsDrawer = false
                             },
-                            textColor = if (Settings.shared.getCurrentThemeIsDark()) Color.White else Color.Black,
-                        )
-                        if (showLyricsMenu) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .clickable(
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                        ) { showLyricsMenu = false },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Default.Close,
+                                contentDescription = "Close",
+                                modifier = Modifier.size(20.dp),
+                                tint = colorScheme.onSurfaceVariant,
                             )
                         }
                     }
+                }
+
+                Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    val lyricsRaw = LyricsState.currentLyrics ?: ""
+                    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
+                    val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
+                    val enrichedLyrics = LyricsState.currentLyricsEntries
+                    val lyrics =
+                        remember(lyricsDoc, enrichedLyrics) {
+                            enrichedLyrics.ifEmpty {
+                                lyricsDoc?.lines
+                                    ?: LyricsUtils.parseLyrics(lyricsRaw)
+                            }
+                        }
+                    var isSelectionMode by remember { mutableStateOf(false) }
+                    val selectedIndices = remember { mutableStateListOf<Int>() }
+
+                    LyricsView(
+                        noLyricsText = "No lyrics for this track",
+                        autoScrollText = "Auto scroll",
+                        lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
+                        lyrics = lyrics,
+                        agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
+                        provider = LyricsState.currentLyricsProvider,
+                        currentPosition = playerPos,
+                        timingOffsetMs = LyricsState.currentLyricsOffsetMs,
+                        isPlaying = PlayerState.isPlaying,
+                        onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                        isLoading = LyricsState.isLyricsLoading,
+                        onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
+                        isSelectionMode = isSelectionMode,
+                        selectedIndices = selectedIndices.toSet(),
+                        onToggleSelection = { idx ->
+                            if (selectedIndices.contains(idx)) {
+                                selectedIndices.remove(idx)
+                                if (selectedIndices.isEmpty()) isSelectionMode = false
+                            } else {
+                                selectedIndices.add(idx)
+                            }
+                        },
+                        textColor = if (Settings.shared.getCurrentThemeIsDark()) Color.White else Color.Black,
+                    )
+                    if (showLyricsMenu) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                    ) { showLyricsMenu = false },
+                        )
+                    }
+                }
             }
         }
     }
@@ -702,7 +721,6 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
     )
 }
 
-
 @Composable
 fun MetrolistPlayPauseButton(
     isPlaying: Boolean,
@@ -782,7 +800,6 @@ fun MetrolistPlayPauseButton(
     }
 }
 
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlayerSlider(
@@ -795,11 +812,12 @@ fun PlayerSlider(
     modifier: Modifier = Modifier,
     isFocused: Boolean = false,
 ) {
-    val sliderColors = SliderDefaults.colors(
-        activeTrackColor = color,
-        thumbColor = color,
-        inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-    )
+    val sliderColors =
+        SliderDefaults.colors(
+            activeTrackColor = color,
+            thumbColor = color,
+            inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+        )
     when (style) {
         SliderStyle.WAVY -> {
             WavySlider(
@@ -992,11 +1010,12 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             )
 
                             Row(
-                                modifier = Modifier.basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    initialDelayMillis = 2000,
-                                    velocity = 30.dp,
-                                ),
+                                modifier =
+                                    Modifier.basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 2000,
+                                        velocity = 30.dp,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 artists.forEachIndexed { idx, artist ->
@@ -1005,13 +1024,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
-                                        modifier = Modifier.clickable(
-                                            enabled = artist.id != null,
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                        ) {
-                                            artist.id?.let { ArtistState.fetchArtistData(it) }
-                                        },
+                                        modifier =
+                                            Modifier.clickable(
+                                                enabled = artist.id != null,
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() },
+                                            ) {
+                                                artist.id?.let { ArtistState.fetchArtistData(it) }
+                                            },
                                     )
                                     if (idx < artists.lastIndex) {
                                         Text(
@@ -1142,11 +1162,12 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             )
 
                             Row(
-                                modifier = Modifier.basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    initialDelayMillis = 2000,
-                                    velocity = 30.dp,
-                                ),
+                                modifier =
+                                    Modifier.basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 2000,
+                                        velocity = 30.dp,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 artists.forEachIndexed { idx, artist ->
@@ -1156,13 +1177,13 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         modifier =
-                                        Modifier.clickable(
-                                            enabled = artist.id != null,
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                        ) {
-                                            artist.id?.let { ArtistState.fetchArtistData(it) }
-                                        },
+                                            Modifier.clickable(
+                                                enabled = artist.id != null,
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() },
+                                            ) {
+                                                artist.id?.let { ArtistState.fetchArtistData(it) }
+                                            },
                                     )
                                     if (idx < artists.lastIndex) {
                                         Text(
@@ -1241,7 +1262,12 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 compact = true,
                                 volume = PlayerState.volume,
                                 onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                                onMiniplayerClick = if (isLargeOrExtraLarge) { { PlayerState.showMiniplayer = !PlayerState.showMiniplayer } } else null,
+                                onMiniplayerClick =
+                                    if (isLargeOrExtraLarge) {
+                                        { PlayerState.showMiniplayer = !PlayerState.showMiniplayer }
+                                    } else {
+                                        null
+                                    },
                                 showMiniplayer = PlayerState.showMiniplayer,
                                 onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
                                 isFullscreen = PlayerState.isExpanded,
@@ -1333,11 +1359,29 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         playerMenu.dismiss()
                                         showSleepDialog = true
                                     },
-                                    onToggleQueue = if (!showAllActions) { { UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer } } else null,
+                                    onToggleQueue =
+                                        if (!showAllActions) {
+                                            {
+                                                UiState.showPersistentPlayerDrawer =
+                                                    !UiState.showPersistentPlayerDrawer
+                                            }
+                                        } else {
+                                            null
+                                        },
                                     isQueueActive = UiState.showPersistentPlayerDrawer,
-                                    onToggleLyrics = if (!showAllActions) { { UiState.showLyricsDrawer = !UiState.showLyricsDrawer } } else null,
+                                    onToggleLyrics =
+                                        if (!showAllActions) {
+                                            { UiState.showLyricsDrawer = !UiState.showLyricsDrawer }
+                                        } else {
+                                            null
+                                        },
                                     isLyricsActive = UiState.showLyricsDrawer,
-                                    onToggleFullscreen = if (!showAllActions) { { PlayerState.isExpanded = !PlayerState.isExpanded } } else null,
+                                    onToggleFullscreen =
+                                        if (!showAllActions) {
+                                            { PlayerState.isExpanded = !PlayerState.isExpanded }
+                                        } else {
+                                            null
+                                        },
                                     isFullscreen = PlayerState.isExpanded,
                                 )
                             }

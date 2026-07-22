@@ -5,9 +5,9 @@ import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
-import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.StreamResolveException
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -77,15 +77,16 @@ class InnerTubeExtractor(
                 TAG,
                 "extract retry watch page with login cookies (no usable audio or empty clients) videoId=$videoId",
             )
-            val authenticatedStream = extractWithCachedConfig(
-                videoId = videoId,
-                hints = hints,
-                excludedClients = excludedClients,
-                useLoginCookies = true,
-                totalStartMs = totalStart,
-                audioQuality = audioQuality,
-                diagnostics = diagnostics,
-            )
+            val authenticatedStream =
+                extractWithCachedConfig(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                    useLoginCookies = true,
+                    totalStartMs = totalStart,
+                    audioQuality = audioQuality,
+                    diagnostics = diagnostics,
+                )
             if (authenticatedStream != null) return authenticatedStream
         }
         if (!diagnostics.sawPlayableResponse) {
@@ -96,7 +97,7 @@ class InnerTubeExtractor(
                         when (reason) {
                             StreamResolveException.Reason.AGE_RESTRICTED -> "This track is age-restricted."
                             else -> "This track is unavailable."
-                    },
+                        },
                 )
             }
             diagnostics.requestFailures.lastOrNull()?.let { failure ->
@@ -539,8 +540,7 @@ class InnerTubeExtractor(
         return "$this${separator}pot=${poToken.replace("=", "%3D")}"
     }
 
-    private fun String.extractCodecs(): String? =
-        Regex("codecs=\"([^\"]+)\"").find(this)?.groupValues?.getOrNull(1)
+    private fun String.extractCodecs(): String? = Regex("codecs=\"([^\"]+)\"").find(this)?.groupValues?.getOrNull(1)
 
     private fun selectBestAudioFormat(
         formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,

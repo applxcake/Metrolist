@@ -4,7 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 
-enum class ActivityType(val code: Int) {
+enum class ActivityType(
+    val code: Int,
+) {
     Playing(0),
     Streaming(1),
     Listening(2),
@@ -13,7 +15,9 @@ enum class ActivityType(val code: Int) {
     Competing(5),
 }
 
-enum class PresenceStatus(val wire: String) {
+enum class PresenceStatus(
+    val wire: String,
+) {
     Online("online"),
     Idle("idle"),
     Dnd("dnd"),
@@ -39,7 +43,6 @@ data class ActivityPayload(
 )
 
 object DiscordPresence {
-
     fun buildActivity(
         name: String = "",
         type: ActivityType,
@@ -56,29 +59,35 @@ object DiscordPresence {
         startMs: Long? = null,
         endMs: Long? = null,
         buttons: List<Pair<String, String>> = emptyList(),
-    ): ActivityPayload = ActivityPayload(
-        name = name,
-        type = type.code,
-        details = details,
-        state = state,
-        url = url,
-        largeImage = largeImage,
-        largeText = largeText,
-        largeUrl = largeUrl,
-        smallImage = smallImage,
-        smallText = smallText,
-        smallUrl = smallUrl,
-        inviteCoverImage = inviteCoverImage,
-        startMs = startMs,
-        endMs = endMs,
-        buttons = buttons,
-    ).also {
-        Timber.tag(TAG).d(
-            "buildActivity: name=%s, type=%d, details=%s, state=%s, buttons=%d, hasLargeImage=%s, hasSmallImage=%s",
-            name, type.code, details?.take(40), state?.take(40), buttons.size,
-            largeImage != null, smallImage != null,
-        )
-    }
+    ): ActivityPayload =
+        ActivityPayload(
+            name = name,
+            type = type.code,
+            details = details,
+            state = state,
+            url = url,
+            largeImage = largeImage,
+            largeText = largeText,
+            largeUrl = largeUrl,
+            smallImage = smallImage,
+            smallText = smallText,
+            smallUrl = smallUrl,
+            inviteCoverImage = inviteCoverImage,
+            startMs = startMs,
+            endMs = endMs,
+            buttons = buttons,
+        ).also {
+            Timber.tag(TAG).d(
+                "buildActivity: name=%s, type=%d, details=%s, state=%s, buttons=%d, hasLargeImage=%s, hasSmallImage=%s",
+                name,
+                type.code,
+                details?.take(40),
+                state?.take(40),
+                buttons.size,
+                largeImage != null,
+                smallImage != null,
+            )
+        }
 
     fun buildPresenceUpdate(
         status: PresenceStatus,

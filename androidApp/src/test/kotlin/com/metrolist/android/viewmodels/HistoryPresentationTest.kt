@@ -7,10 +7,11 @@ import org.junit.Test
 class HistoryPresentationTest {
     @Test
     fun searchMatchesMetadataAndSortsWithoutChangingStableIds() {
-        val entries = listOf(
-            entry(1, "Beta", "Artist Two", "Album", playedAt = 20, playTime = 5),
-            entry(2, "Alpha", "Artist One", null, playedAt = 10, playTime = 50),
-        )
+        val entries =
+            listOf(
+                entry(1, "Beta", "Artist Two", "Album", playedAt = 20, playTime = 5),
+                entry(2, "Alpha", "Artist One", null, playedAt = 10, playTime = 50),
+            )
 
         assertEquals(listOf(2L), presentHistory(entries, "artist one", HistorySortMode.NEWEST).map { it.id })
         assertEquals(listOf(2L, 1L), presentHistory(entries, "", HistorySortMode.TITLE).map { it.id })

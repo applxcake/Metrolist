@@ -34,12 +34,13 @@ internal fun ImageLoadingPlaceholder(
     )
     val highlight = MaterialTheme.colorScheme.surfaceVariant
     Box(
-        modifier = modifier.clearAndSetSemantics { }.background(
-            Brush.linearGradient(
-                colors = listOf(base, highlight, base),
-                start = Offset(progress * 360f, 0f),
-                end = Offset(progress * 360f + 240f, 240f),
+        modifier =
+            modifier.clearAndSetSemantics { }.background(
+                Brush.linearGradient(
+                    colors = listOf(base, highlight, base),
+                    start = Offset(progress * 360f, 0f),
+                    end = Offset(progress * 360f + 240f, 240f),
+                ),
             ),
-        ),
     )
 }

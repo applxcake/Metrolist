@@ -11,9 +11,10 @@ import android.content.Context
 private const val LowEndMemoryClassMb = 192
 
 fun isLowEndDevice(context: Context): Boolean {
-    val activityManager = context.applicationContext
-        .getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        ?: return false
+    val activityManager =
+        context.applicationContext
+            .getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return false
 
     return activityManager.isLowRamDevice || activityManager.memoryClass <= LowEndMemoryClassMb
 }

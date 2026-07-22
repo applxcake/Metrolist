@@ -6,10 +6,10 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Protocol
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.TimeUnit
 

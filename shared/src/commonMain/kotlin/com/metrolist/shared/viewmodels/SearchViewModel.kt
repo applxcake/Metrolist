@@ -7,11 +7,11 @@ import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -72,19 +72,21 @@ class SearchViewModel(
         cancelLoadMore()
         _uiState.update { queryChangeState(it, newQuery) }
         if (newQuery.length >= 2) {
-            suggestionsJob = scope.launch {
-                kotlinx.coroutines.delay(300L.milliseconds)
-                val result = GlobalYouTubeRepository.instance.getSearchSuggestions(newQuery)
-                if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
-                    _uiState.update { state ->
-                        state.copy(
-                            searchSuggestions = result.copy(
-                                recommendedItems = BlockedContent.filterItems(result.recommendedItems),
-                            ),
-                        )
+            suggestionsJob =
+                scope.launch {
+                    kotlinx.coroutines.delay(300L.milliseconds)
+                    val result = GlobalYouTubeRepository.instance.getSearchSuggestions(newQuery)
+                    if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
+                        _uiState.update { state ->
+                            state.copy(
+                                searchSuggestions =
+                                    result.copy(
+                                        recommendedItems = BlockedContent.filterItems(result.recommendedItems),
+                                    ),
+                            )
+                        }
                     }
                 }
-            }
         } else {
             _uiState.update { it.copy(searchSuggestions = null) }
         }
@@ -107,38 +109,39 @@ class SearchViewModel(
         searchJob?.cancel()
         filterJob?.cancel()
         cancelLoadMore()
-        searchJob = scope.launch {
-            _uiState.update {
-                it.copy(
-                    isSearching = true,
-                    hasSearched = true,
-                    selectedFilter = null,
-                    unfilteredResults = null,
-                    filteredResults = null,
-                )
-            }
+        searchJob =
+            scope.launch {
+                _uiState.update {
+                    it.copy(
+                        isSearching = true,
+                        hasSearched = true,
+                        selectedFilter = null,
+                        unfilteredResults = null,
+                        filteredResults = null,
+                    )
+                }
 
-            try {
-                val summary = GlobalYouTubeRepository.instance.getSearchSummary(currentQuery)
-                if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
-                    _uiState.update { state ->
-                        state.copy(
-                            unfilteredSearchSummary = summary,
-                            searchSummary = summary.withoutBlockedSongs(),
-                            isSearching = false,
-                        )
+                try {
+                    val summary = GlobalYouTubeRepository.instance.getSearchSummary(currentQuery)
+                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
+                        _uiState.update { state ->
+                            state.copy(
+                                unfilteredSearchSummary = summary,
+                                searchSummary = summary.withoutBlockedSongs(),
+                                isSearching = false,
+                            )
+                        }
+                    }
+                    if (_uiState.value.query == currentQuery) addSearchHistory(currentQuery)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (_uiState.value.query == currentQuery) {
+                        clearResults()
+                        _uiState.update { it.copy(isSearching = false) }
                     }
                 }
-                if (_uiState.value.query == currentQuery) addSearchHistory(currentQuery)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (_uiState.value.query == currentQuery) {
-                    clearResults()
-                    _uiState.update { it.copy(isSearching = false) }
-                }
             }
-        }
     }
 
     fun searchFiltered(filter: SearchFilter) {
@@ -148,35 +151,36 @@ class SearchViewModel(
         filterJob?.cancel()
         searchJob?.cancel()
         cancelLoadMore()
-        filterJob = scope.launch {
-            _uiState.update { it.copy(isSearching = true, selectedFilter = filter) }
+        filterJob =
+            scope.launch {
+                _uiState.update { it.copy(isSearching = true, selectedFilter = filter) }
 
-            try {
-                val result = GlobalYouTubeRepository.instance.searchFiltered(currentQuery, filter)
-                if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
-                    _uiState.update { state ->
-                        state.copy(
-                            unfilteredResults = result,
-                            filteredResults = result.withoutBlockedItems(),
-                            isSearching = false,
-                        )
+                try {
+                    val result = GlobalYouTubeRepository.instance.searchFiltered(currentQuery, filter)
+                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
+                        _uiState.update { state ->
+                            state.copy(
+                                unfilteredResults = result,
+                                filteredResults = result.withoutBlockedItems(),
+                                isSearching = false,
+                            )
+                        }
                     }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
-                    val emptyResult = SearchResultPage(emptyList(), null)
-                    _uiState.update {
-                        it.copy(
-                            unfilteredResults = emptyResult,
-                            filteredResults = emptyResult,
-                            isSearching = false,
-                        )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
+                        val emptyResult = SearchResultPage(emptyList(), null)
+                        _uiState.update {
+                            it.copy(
+                                unfilteredResults = emptyResult,
+                                filteredResults = emptyResult,
+                                isSearching = false,
+                            )
+                        }
                     }
                 }
             }
-        }
     }
 
     fun loadMoreFilteredResults() {
@@ -189,36 +193,38 @@ class SearchViewModel(
 
         loadingContinuation = continuation
         val generation = ++loadMoreGeneration
-        loadMoreJob = scope.launch {
-            _uiState.update { it.copy(isLoadingMore = true) }
-            try {
-                val nextPage = GlobalYouTubeRepository.instance.searchFiltered(query, filter, continuation)
-                _uiState.update { current ->
-                    if (!isCurrentSearchRequest(current, query, filter, submitted) ||
-                        current.filteredResults?.continuation != continuation
-                    ) {
-                        current
-                    } else {
-                        val merged = appendSearchResultPage(
-                            current.unfilteredResults ?: current.filteredResults,
-                            nextPage,
-                            continuation,
-                        )
-                        current.copy(
-                            unfilteredResults = merged,
-                            filteredResults = merged.withoutBlockedItems(),
-                        )
+        loadMoreJob =
+            scope.launch {
+                _uiState.update { it.copy(isLoadingMore = true) }
+                try {
+                    val nextPage = GlobalYouTubeRepository.instance.searchFiltered(query, filter, continuation)
+                    _uiState.update { current ->
+                        if (!isCurrentSearchRequest(current, query, filter, submitted) ||
+                            current.filteredResults?.continuation != continuation
+                        ) {
+                            current
+                        } else {
+                            val merged =
+                                appendSearchResultPage(
+                                    current.unfilteredResults ?: current.filteredResults,
+                                    nextPage,
+                                    continuation,
+                                )
+                            current.copy(
+                                unfilteredResults = merged,
+                                filteredResults = merged.withoutBlockedItems(),
+                            )
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } finally {
+                    if (loadMoreGeneration == generation) {
+                        loadingContinuation = null
+                        _uiState.update { it.copy(isLoadingMore = false) }
                     }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } finally {
-                if (loadMoreGeneration == generation) {
-                    loadingContinuation = null
-                    _uiState.update { it.copy(isLoadingMore = false) }
-                }
             }
-        }
     }
 
     private fun cancelLoadMore() {
@@ -304,25 +310,26 @@ class SearchViewModel(
 
     private fun saveRecentPlayedSearchSongs(items: List<YTItem>) {
         try {
-            Settings.shared.recentPlayedSearchSongsJson = if (items.isEmpty()) {
-                ""
-            } else {
-                json.encodeToString(PersistedSearchItems(items))
-            }
+            Settings.shared.recentPlayedSearchSongsJson =
+                if (items.isEmpty()) {
+                    ""
+                } else {
+                    json.encodeToString(PersistedSearchItems(items))
+                }
         } catch (_: Exception) {
         }
     }
 
     private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage =
         copy(
-            summaries = summaries.mapNotNull { summary ->
-                val items = BlockedContent.filterItems(summary.items)
-                if (items.isEmpty()) null else summary.copy(items = items)
-            },
+            summaries =
+                summaries.mapNotNull { summary ->
+                    val items = BlockedContent.filterItems(summary.items)
+                    if (items.isEmpty()) null else summary.copy(items = items)
+                },
         )
 
-    private fun SearchResultPage.withoutBlockedItems(): SearchResultPage =
-        copy(items = BlockedContent.filterItems(items))
+    private fun SearchResultPage.withoutBlockedItems(): SearchResultPage = copy(items = BlockedContent.filterItems(items))
 
     @Serializable
     private data class PersistedSearchItems(
@@ -344,7 +351,7 @@ class SearchViewModel(
                 filteredResults = null,
                 unfilteredResults = null,
                 selectedFilter = null,
-                searchSuggestions = null
+                searchSuggestions = null,
             )
         }
     }
@@ -356,7 +363,7 @@ class SearchViewModel(
                 unfilteredSearchSummary = null,
                 filteredResults = null,
                 unfilteredResults = null,
-                selectedFilter = null
+                selectedFilter = null,
             )
         }
     }
@@ -412,7 +419,11 @@ enum class SearchPresentation {
     RESULTS,
 }
 
-fun searchPresentation(query: String, isSubmitted: Boolean, hasSuggestions: Boolean): SearchPresentation =
+fun searchPresentation(
+    query: String,
+    isSubmitted: Boolean,
+    hasSuggestions: Boolean,
+): SearchPresentation =
     when {
         isSubmitted -> SearchPresentation.RESULTS
         query.length >= 2 && hasSuggestions -> SearchPresentation.SUGGESTIONS
@@ -432,12 +443,13 @@ fun isCurrentSearchRequest(
 fun queryChangeState(
     state: SearchViewModel.SearchUiState,
     query: String,
-): SearchViewModel.SearchUiState = state.copy(
-    query = query,
-    isQuerySubmitted = false,
-    isSearching = false,
-    searchSuggestions = state.searchSuggestions.takeIf { query.length >= 2 },
-)
+): SearchViewModel.SearchUiState =
+    state.copy(
+        query = query,
+        isQuerySubmitted = false,
+        isSearching = false,
+        searchSuggestions = state.searchSuggestions.takeIf { query.length >= 2 },
+    )
 
 internal fun appendSearchResultPage(
     current: SearchResultPage?,
@@ -461,5 +473,7 @@ internal fun canLoadMoreFilteredResults(
         !state.isLoadingMore &&
         loadingContinuation == null
 
-internal fun shouldAddSearchHistory(query: String, paused: Boolean): Boolean =
-    !paused && !YouTubeUrlParser.isYouTubeUrl(query)
+internal fun shouldAddSearchHistory(
+    query: String,
+    paused: Boolean,
+): Boolean = !paused && !YouTubeUrlParser.isYouTubeUrl(query)

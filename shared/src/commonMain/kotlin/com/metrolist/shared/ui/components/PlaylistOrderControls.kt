@@ -58,9 +58,10 @@ fun PlaylistOrderControls(
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = SplitButtonDefaults.MediumContainerHeight),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = SplitButtonDefaults.MediumContainerHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -87,9 +88,10 @@ fun PlaylistOrderControls(
                         Icon(
                             imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
                             contentDescription = text.sortOptions,
-                            modifier = Modifier
-                                .size(SplitButtonDefaults.TrailingIconSize)
-                                .graphicsLayer { rotationZ = rotation },
+                            modifier =
+                                Modifier
+                                    .size(SplitButtonDefaults.TrailingIconSize)
+                                    .graphicsLayer { rotationZ = rotation },
                         )
                     }
                 },
@@ -131,10 +133,11 @@ fun PlaylistOrderControls(
                 onClick = { onReorderModeChange(!reorderMode) },
                 modifier = Modifier.semantics { selected = reorderMode },
                 shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = if (reorderMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = if (reorderMode) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = if (reorderMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = if (reorderMode) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
             ) {
                 Text(text.reorder, maxLines = 1, softWrap = false)
             }

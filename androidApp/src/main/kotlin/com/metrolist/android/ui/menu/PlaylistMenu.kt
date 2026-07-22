@@ -89,16 +89,30 @@ fun PlaylistMenu(
                 actions =
                     listOfNotNull(
                         onPlayNext?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.play_next), stringResource(R.string.play_next_desc), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.play_next,
+                                ),
+                                stringResource(R.string.play_next_desc),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                         onAddToQueue?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.add_to_queue), stringResource(R.string.add_to_queue_desc), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.add_to_queue,
+                                ),
+                                stringResource(R.string.add_to_queue_desc),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                     ),
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -120,10 +134,14 @@ fun PlaylistMenu(
                         )
                     },
                     onHideFromLibrary?.let {
-                        PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, hideFromLibraryLabel ?: stringResource(R.string.remove_from_library), onClick = {
-                            it()
-                            onDismiss()
-                        })
+                        PlayerMenuAction(
+                            MetrolistIcons.Filled.VisibilityOff,
+                            hideFromLibraryLabel ?: stringResource(R.string.remove_from_library),
+                            onClick = {
+                                it()
+                                onDismiss()
+                            },
+                        )
                     },
                     PlayerMenuAction(
                         if (downloadAction.isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
@@ -159,10 +177,17 @@ fun PlaylistMenu(
                 actions =
                     listOfNotNull(
                         onRename?.let {
-                            PlayerMenuAction(MetrolistIcons.Outlined.Edit, stringResource(R.string.rename), stringResource(R.string.rename_playlist_description), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.Outlined.Edit,
+                                stringResource(
+                                    R.string.rename,
+                                ),
+                                stringResource(R.string.rename_playlist_description),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                         onDelete?.let {
                             PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(R.string.delete_playlist), onClick = {

@@ -64,30 +64,32 @@ object BrowseState {
         val requestKey = Triple(browseId, params, title)
         activeBrowseRequest = requestKey
         browseLoadJob?.cancel()
-        browseLoadJob = AppState.scope.launch {
-            try {
-                val pageData = withContext(Dispatchers.IO) {
-                    val result = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
-                    val allSections = result.sections.toMutableList()
-                    var continuation = result.continuation
-                    while (continuation != null) {
-                        val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
-                        allSections.addAll(moreSections)
-                        continuation = nextToken
+        browseLoadJob =
+            AppState.scope.launch {
+                try {
+                    val pageData =
+                        withContext(Dispatchers.IO) {
+                            val result = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
+                            val allSections = result.sections.toMutableList()
+                            var continuation = result.continuation
+                            while (continuation != null) {
+                                val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
+                                allSections.addAll(moreSections)
+                                continuation = nextToken
+                            }
+                            result.copy(sections = allSections, continuation = null)
+                        }
+                    if (activeBrowseRequest == requestKey) {
+                        unfilteredBrowsePageData = pageData
+                        browsePageData = unfilteredBrowsePageData.withoutBlockedContent()
+                        selectedBrowseTitle = browsePageData.title ?: title
                     }
-                    result.copy(sections = allSections, continuation = null)
+                } catch (e: Exception) {
+                    YtLogger.e("BrowseState", "fetchBrowseData failed for $browseId: ${e.message}", e)
+                } finally {
+                    if (activeBrowseRequest == requestKey) isBrowseLoading = false
                 }
-                if (activeBrowseRequest == requestKey) {
-                    unfilteredBrowsePageData = pageData
-                    browsePageData = unfilteredBrowsePageData.withoutBlockedContent()
-                    selectedBrowseTitle = browsePageData.title ?: title
-                }
-            } catch (e: Exception) {
-                YtLogger.e("BrowseState", "fetchBrowseData failed for $browseId: ${e.message}", e)
-            } finally {
-                if (activeBrowseRequest == requestKey) isBrowseLoading = false
             }
-        }
     }
 
     fun clear() {
@@ -101,6 +103,5 @@ object BrowseState {
         isBrowseLoading = false
     }
 
-    private fun BrowsePageData.withoutBlockedContent(): BrowsePageData =
-        copy(sections = BlockedContent.filterSections(sections))
+    private fun BrowsePageData.withoutBlockedContent(): BrowsePageData = copy(sections = BlockedContent.filterSections(sections))
 }

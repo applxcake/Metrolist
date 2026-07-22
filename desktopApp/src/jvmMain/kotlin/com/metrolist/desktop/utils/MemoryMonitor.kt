@@ -49,12 +49,13 @@ object MemoryMonitor {
         val totalUsagePercent: Float
             get() = if (totalMax > 0) (totalUsed.toFloat() / totalMax * 100) else 0f
 
-        fun formatBytes(bytes: Long): String = when {
-            bytes < 1024 -> "$bytes B"
-            bytes < 1024 * 1024 -> "${bytes / 1024} KB"
-            bytes < 1024 * 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
-            else -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
-        }
+        fun formatBytes(bytes: Long): String =
+            when {
+                bytes < 1024 -> "$bytes B"
+                bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+                bytes < 1024 * 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
+                else -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+            }
     }
 
     data class PoolUsage(
@@ -67,18 +68,22 @@ object MemoryMonitor {
             get() = if (max > 0) (used.toFloat() / max * 100) else 0f
     }
 
-    fun initialize(coroutineScope: CoroutineScope, intervalMs: Long = 5000L) {
+    fun initialize(
+        coroutineScope: CoroutineScope,
+        intervalMs: Long = 5000L,
+    ) {
         if (isMonitoring) return
 
         scope = coroutineScope
         isMonitoring = true
 
-        monitoringJob = scope?.launch(Dispatchers.IO) {
-            while (isMonitoring) {
-                updateMemoryInfo()
-                delay(intervalMs.milliseconds)
+        monitoringJob =
+            scope?.launch(Dispatchers.IO) {
+                while (isMonitoring) {
+                    updateMemoryInfo()
+                    delay(intervalMs.milliseconds)
+                }
             }
-        }
 
         AppLogger.info("MemoryMonitor", "Memory monitoring initialized")
     }
@@ -104,29 +109,31 @@ object MemoryMonitor {
             for (pool in memoryPools) {
                 val usage = pool.usage
                 if (usage != null && usage.max > 0) {
-                    poolInfo[pool.name] = PoolUsage(
-                        name = pool.name,
-                        used = usage.used,
-                        max = usage.max,
-                        committed = usage.committed,
-                    )
+                    poolInfo[pool.name] =
+                        PoolUsage(
+                            name = pool.name,
+                            used = usage.used,
+                            max = usage.max,
+                            committed = usage.committed,
+                        )
                 }
             }
 
-            val info = MemoryInfo(
-                heapUsed = heapUsage.used,
-                heapMax = heapUsage.max,
-                heapCommitted = heapUsage.committed,
-                nonHeapUsed = nonHeapUsage.used,
-                nonHeapMax = nonHeapUsage.max,
-                totalUsed = heapUsage.used + nonHeapUsage.used,
-                totalMax = heapUsage.max + nonHeapUsage.max,
-                nativeRss = readNativeRss(),
-                gcCount = totalGcCount,
-                gcTime = totalGcTime,
-                poolInfo = poolInfo,
-                lastUpdate = System.currentTimeMillis(),
-            )
+            val info =
+                MemoryInfo(
+                    heapUsed = heapUsage.used,
+                    heapMax = heapUsage.max,
+                    heapCommitted = heapUsage.committed,
+                    nonHeapUsed = nonHeapUsage.used,
+                    nonHeapMax = nonHeapUsage.max,
+                    totalUsed = heapUsage.used + nonHeapUsage.used,
+                    totalMax = heapUsage.max + nonHeapUsage.max,
+                    nativeRss = readNativeRss(),
+                    gcCount = totalGcCount,
+                    gcTime = totalGcTime,
+                    poolInfo = poolInfo,
+                    lastUpdate = System.currentTimeMillis(),
+                )
 
             _memoryInfo.value = info
 
@@ -163,9 +170,10 @@ object MemoryMonitor {
 
     private fun readNativeRss(): Long {
         return try {
-            val status = java.io.File("/proc/self/status").useLines { lines ->
-                lines.firstOrNull { it.startsWith("VmRSS:") }
-            } ?: return 0L
+            val status =
+                java.io.File("/proc/self/status").useLines { lines ->
+                    lines.firstOrNull { it.startsWith("VmRSS:") }
+                } ?: return 0L
             val parts = status.split("\\s+".toRegex())
             if (parts.size >= 2) parts[1].toLong() * 1024L else 0L
         } catch (_: Exception) {
@@ -229,6 +237,7 @@ object MemoryMonitor {
                 name.contains("Old Gen") && pool.usagePercent > 80f -> {
                     warnings.add("Old Gen usage is ${"%.1f".format(pool.usagePercent)}% - possible memory leak")
                 }
+
                 name.contains("Metaspace") && pool.usagePercent > 80f -> {
                     warnings.add("Metaspace usage is ${"%.1f".format(pool.usagePercent)}% - possible classloader leak")
                 }

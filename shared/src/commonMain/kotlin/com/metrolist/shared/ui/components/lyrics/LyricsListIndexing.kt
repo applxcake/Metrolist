@@ -3,9 +3,20 @@ package com.metrolist.shared.ui.components.lyrics
 import com.metrolist.shared.model.LyricsEntry
 
 internal sealed interface LyricsListItem {
-    data class Line(val index: Int, val entry: LyricsEntry) : LyricsListItem
-    data class Indicator(val gapStartMs: Long, val gapEndMs: Long, val afterLineIndex: Int) : LyricsListItem
-    data class Provider(val name: String) : LyricsListItem
+    data class Line(
+        val index: Int,
+        val entry: LyricsEntry,
+    ) : LyricsListItem
+
+    data class Indicator(
+        val gapStartMs: Long,
+        val gapEndMs: Long,
+        val afterLineIndex: Int,
+    ) : LyricsListItem
+
+    data class Provider(
+        val name: String,
+    ) : LyricsListItem
 }
 
 internal data class LyricsGapIndex(
@@ -37,10 +48,14 @@ internal fun buildLyricsItemIndex(
                     lineListIndices[item.index] = listIndex
                 }
             }
+
             is LyricsListItem.Indicator -> {
                 gaps.add(LyricsGapIndex(listIndex, item.gapStartMs, item.gapEndMs, item.afterLineIndex))
             }
-            is LyricsListItem.Provider -> Unit
+
+            is LyricsListItem.Provider -> {
+                Unit
+            }
         }
     }
 

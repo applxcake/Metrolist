@@ -29,9 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
-import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.settings.Settings
-
+import com.metrolist.shared.utils.XdgUtils
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -171,8 +170,8 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
                 searchKeywords = listOf("image", "cache"),
             ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                     val imageCacheDir = remember { File(XdgUtils.getXdgCacheHome(), "metrolist/image_cache") }
+                Column(modifier = Modifier.padding(16.dp)) {
+                    val imageCacheDir = remember { File(XdgUtils.getXdgCacheHome(), "metrolist/image_cache") }
                     val imageFiles = remember { imageCacheDir.listFiles()?.filter { it.isFile } ?: emptyList() }
                     val totalSize = imageFiles.sumOf { it.length() }
                     val formatBytesLocal = { bytes: Long ->

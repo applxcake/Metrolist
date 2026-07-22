@@ -21,17 +21,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.tv.tvFocusHighlight
 
@@ -60,18 +60,17 @@ fun BigSeekBar(
                     onProgressChange(target.coerceIn(0f, 1f))
                     true
                 }
-            }
-            .onKeyEvent { event ->
+            }.onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                val direction = when (event.key) {
-                    Key.DirectionLeft -> -1
-                    Key.DirectionRight -> 1
-                    else -> return@onKeyEvent false
-                }
+                val direction =
+                    when (event.key) {
+                        Key.DirectionLeft -> -1
+                        Key.DirectionRight -> 1
+                        else -> return@onKeyEvent false
+                    }
                 onProgressChange((progressProvider() + direction / steps.toFloat()).coerceIn(0f, 1f))
                 true
-            }
-            .focusable()
+            }.focusable()
             .onPlaced {
                 width = it.size.width.toFloat()
             }.pointerInput(width) {

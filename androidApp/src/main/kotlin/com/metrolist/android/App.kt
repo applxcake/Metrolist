@@ -11,15 +11,16 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.chuckerteam.chucker.api.RetentionManager
 import com.metrolist.android.di.appModule
-import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.playback.DownloadService
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
@@ -28,20 +29,21 @@ import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.android.get
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import timber.log.Timber
-import androidx.core.content.edit
 
-class App : Application(), SingletonImageLoader.Factory {
+class App :
+    Application(),
+    SingletonImageLoader.Factory {
     companion object {
         private const val TAG = "App"
         private const val CHUCKER_DATABASE_NAME = "chucker.db"
@@ -72,14 +74,14 @@ class App : Application(), SingletonImageLoader.Factory {
         SentryManager.initialize(this)
         migrateChuckerStorage()
         AndroidNetworkInspector.install(
-            ChuckerInterceptor.Builder(this)
+            ChuckerInterceptor
+                .Builder(this)
                 .collector(
                     ChuckerCollector(
                         context = this,
                         retentionPeriod = RetentionManager.Period.ONE_HOUR,
                     ),
-                )
-                .maxContentLength(16L * 1024L)
+                ).maxContentLength(16L * 1024L)
                 .redactHeaders("Authorization", "Cookie", "Set-Cookie")
                 .build(),
         )

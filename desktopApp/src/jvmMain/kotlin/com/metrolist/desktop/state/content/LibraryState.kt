@@ -8,17 +8,16 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.settings.LibraryViewType
-import com.metrolist.shared.settings.LibrarySortMode
-import com.metrolist.shared.settings.NavItem
-
-import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.LibrarySortMode
+import com.metrolist.shared.settings.LibraryViewType
+import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -84,7 +83,6 @@ object LibraryState {
     var hiddenLibraryItemKeys by mutableStateOf(HiddenLibraryItems.keys())
         private set
 
-
     fun refreshHiddenLibraryItems() {
         hiddenLibraryItemKeys = HiddenLibraryItems.keys()
     }
@@ -121,7 +119,7 @@ object LibraryState {
         Settings.shared.sidebarNavItems = stringValue
     }
 
-    /* TODO: use room for these */
+    // TODO: use room for these
     private fun loadPlaylistOrder(): List<String> {
         // val saved = Settings.shared.settings.getStringOrNull("PLAYLIST_ORDER") ?: return emptyList()
         // return saved.split(",").filter { it.isNotBlank() }

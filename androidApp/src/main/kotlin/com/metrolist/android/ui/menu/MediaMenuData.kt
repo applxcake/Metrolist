@@ -14,15 +14,36 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 suspend fun loadMediaItemSongs(item: YTItem): List<SongItem> {
     val repository = GlobalYouTubeRepository.instance
     return when (item) {
-        is SongItem -> listOf(item)
-        is EpisodeItem -> listOf(item.toSongItem())
-        is AlbumItem -> repository.getAlbum(item.id)?.songs.orEmpty()
-        is ArtistItem -> repository.getArtistSongs(item.id)
-        is PlaylistItem -> repository.getPlaylist(item.id).playlistSongs()
-        is PodcastItem ->
-            repository.getPodcast(item.id)?.let { page ->
-                page.episodes.map { it.toSongItem(page.podcast.title) }
-            }.orEmpty()
-        else -> emptyList()
+        is SongItem -> {
+            listOf(item)
+        }
+
+        is EpisodeItem -> {
+            listOf(item.toSongItem())
+        }
+
+        is AlbumItem -> {
+            repository.getAlbum(item.id)?.songs.orEmpty()
+        }
+
+        is ArtistItem -> {
+            repository.getArtistSongs(item.id)
+        }
+
+        is PlaylistItem -> {
+            repository.getPlaylist(item.id).playlistSongs()
+        }
+
+        is PodcastItem -> {
+            repository
+                .getPodcast(item.id)
+                ?.let { page ->
+                    page.episodes.map { it.toSongItem(page.podcast.title) }
+                }.orEmpty()
+        }
+
+        else -> {
+            emptyList()
+        }
     }
 }

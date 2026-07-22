@@ -2,13 +2,13 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +39,12 @@ fun CrossfadePreview(
     val outgoing = MaterialTheme.colorScheme.tertiary
     val waveform = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(144.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
-            .clearAndSetSemantics { contentDescription = chartDescription },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(144.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+                .clearAndSetSemantics { contentDescription = chartDescription },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Canvas(Modifier.fillMaxSize().padding(14.dp)) {
@@ -55,14 +56,30 @@ fun CrossfadePreview(
                 drawLine(waveform, Offset(x, middle - amplitude), Offset(x, middle + amplitude), 2f)
             }
 
-            val fadeOut = Path().apply {
-                moveTo(0f, middle - halfHeight)
-                cubicTo(size.width * 0.45f, middle - halfHeight, size.width * 0.55f, middle + halfHeight, size.width, middle + halfHeight)
-            }
-            val fadeIn = Path().apply {
-                moveTo(0f, middle + halfHeight)
-                cubicTo(size.width * 0.45f, middle + halfHeight, size.width * 0.55f, middle - halfHeight, size.width, middle - halfHeight)
-            }
+            val fadeOut =
+                Path().apply {
+                    moveTo(0f, middle - halfHeight)
+                    cubicTo(
+                        size.width * 0.45f,
+                        middle - halfHeight,
+                        size.width * 0.55f,
+                        middle + halfHeight,
+                        size.width,
+                        middle + halfHeight,
+                    )
+                }
+            val fadeIn =
+                Path().apply {
+                    moveTo(0f, middle + halfHeight)
+                    cubicTo(
+                        size.width * 0.45f,
+                        middle + halfHeight,
+                        size.width * 0.55f,
+                        middle - halfHeight,
+                        size.width,
+                        middle - halfHeight,
+                    )
+                }
             drawPath(fadeOut, outgoing, style = Stroke(4f, cap = StrokeCap.Round))
             drawPath(
                 fadeIn,
@@ -83,16 +100,21 @@ fun CrossfadePreview(
             text = durationText,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier
-                .padding(bottom = 8.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier =
+                Modifier
+                    .padding(bottom = 8.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }
 
 @Composable
-private fun CrossfadeLegendItem(label: String, color: androidx.compose.ui.graphics.Color, dashed: Boolean) {
+private fun CrossfadeLegendItem(
+    label: String,
+    color: androidx.compose.ui.graphics.Color,
+    dashed: Boolean,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.width(24.dp).height(8.dp)) {
             drawLine(

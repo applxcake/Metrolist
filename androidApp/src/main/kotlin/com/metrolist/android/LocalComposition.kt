@@ -7,11 +7,11 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.BottomSheetPageState
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.android.listentogether.AndroidListenTogetherManager
 
 /**
  * CompositionLocal for PlayerConnection

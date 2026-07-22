@@ -6,6 +6,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,16 +20,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -60,8 +60,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -71,15 +71,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.metrolist.android.LocalListenTogetherManager
-import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.ui.tv.tvVerticalScrollFocus
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.listentogether.AndroidListenTogetherManager.ListenTogetherServer
 import com.metrolist.android.listentogether.AndroidListenTogetherManager.LogEntry
 import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
+import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.ui.tv.tvVerticalScrollFocus
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
@@ -234,60 +234,64 @@ fun ListenTogetherSettingsScreen(
     ) {
         SettingsSubScreenGroup(
             title = stringResource(R.string.account),
-            items = listOf(
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.username),
-                    description = username.ifBlank { stringResource(R.string.not_set) },
-                    onClick = { showUsernameDialog = true },
+            items =
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.username),
+                        description = username.ifBlank { stringResource(R.string.not_set) },
+                        onClick = { showUsernameDialog = true },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.listen_together_blocked_users),
+                        description =
+                            blockedUsers.size.takeIf { it > 0 }?.let {
+                                pluralStringResource(R.plurals.listen_together_blocked_users_count, it, it)
+                            },
+                        onClick = onNavigateToBlockedUsers,
+                    ),
                 ),
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.listen_together_blocked_users),
-                    description = blockedUsers.size.takeIf { it > 0 }?.let {
-                        pluralStringResource(R.plurals.listen_together_blocked_users_count, it, it)
-                    },
-                    onClick = onNavigateToBlockedUsers,
-                ),
-            ),
         )
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.general),
-            items = listOf(
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.listen_together_server),
-                    description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
-                    onClick = onNavigateToServer,
+            items =
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.listen_together_server),
+                        description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
+                        onClick = onNavigateToServer,
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.listen_together_auto_approval_joins),
+                        description = stringResource(R.string.listen_together_auto_approval_joins_desc),
+                        checked = autoApproveJoinRequests,
+                        onCheckedChange = manager::setAutoApproveJoinRequests,
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.listen_together_auto_approval_suggestions),
+                        description = stringResource(R.string.listen_together_auto_approval_suggestions_desc),
+                        checked = autoApproveSongSuggestions,
+                        onCheckedChange = manager::setAutoApproveSongSuggestions,
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.listen_together_sync_volume),
+                        description = stringResource(R.string.listen_together_sync_volume_desc),
+                        checked = syncHostVolume,
+                        onCheckedChange = manager::setSyncHostVolume,
+                    ),
                 ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.listen_together_auto_approval_joins),
-                    description = stringResource(R.string.listen_together_auto_approval_joins_desc),
-                    checked = autoApproveJoinRequests,
-                    onCheckedChange = manager::setAutoApproveJoinRequests,
-                ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.listen_together_auto_approval_suggestions),
-                    description = stringResource(R.string.listen_together_auto_approval_suggestions_desc),
-                    checked = autoApproveSongSuggestions,
-                    onCheckedChange = manager::setAutoApproveSongSuggestions,
-                ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.listen_together_sync_volume),
-                    description = stringResource(R.string.listen_together_sync_volume_desc),
-                    checked = syncHostVolume,
-                    onCheckedChange = manager::setSyncHostVolume,
-                ),
-            ),
         )
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.listen_together_logs),
-            items = listOf(
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.listen_together_server),
-                    description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
-                    onClick = onNavigateToLogs,
+            items =
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.listen_together_server),
+                        description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
+                        onClick = onNavigateToLogs,
+                    ),
                 ),
-            ),
         )
     }
 
@@ -396,16 +400,17 @@ fun ListenTogetherBlockedUsersScreen(onNavigateBack: () -> Unit) {
         } else {
             SettingsSubScreenGroup(
                 title = stringResource(R.string.listen_together_users),
-                items = blockedUsers.sorted().map { username ->
-                    SettingsSubScreenItem(
-                        title = username,
-                        trailingContent = {
-                            IconButton(onClick = { manager.unblockUser(username) }) {
-                                Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = stringResource(R.string.unblock))
-                            }
-                        },
-                    )
-                },
+                items =
+                    blockedUsers.sorted().map { username ->
+                        SettingsSubScreenItem(
+                            title = username,
+                            trailingContent = {
+                                IconButton(onClick = { manager.unblockUser(username) }) {
+                                    Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = stringResource(R.string.unblock))
+                                }
+                            },
+                        )
+                    },
             )
         }
     }
@@ -444,10 +449,11 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
         ) {
             Button(
                 onClick = {
-                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, logText)
-                    }
+                    val shareIntent =
+                        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, logText)
+                        }
                     context.startActivitySafely(
                         android.content.Intent.createChooser(shareIntent, resources.getString(R.string.listen_together_share_logs)),
                     )
@@ -474,7 +480,12 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
         ) {
             Text(
                 text = logText.ifBlank { stringResource(R.string.listen_together_no_logs) },
-                modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(logScrollState).tvVerticalScrollFocus(logScrollState),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(20.dp)
+                        .verticalScroll(logScrollState)
+                        .tvVerticalScrollFocus(logScrollState),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -496,18 +507,20 @@ private fun ListenTogetherCreateJoinScreen(
     onNavigateBack: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    val isConnecting = connectionState == AndroidListenTogetherManager.ConnectionState.CONNECTING ||
-        connectionState == AndroidListenTogetherManager.ConnectionState.RECONNECTING
+    val isConnecting =
+        connectionState == AndroidListenTogetherManager.ConnectionState.CONNECTING ||
+            connectionState == AndroidListenTogetherManager.ConnectionState.RECONNECTING
 
     ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding = PaddingValues(
-                start = ListenTogetherScreenPadding,
-                end = ListenTogetherScreenPadding,
-                top = 88.dp,
-                bottom = 24.dp + LocalMiniPlayerBottomInset.current,
-            ),
+            contentPadding =
+                PaddingValues(
+                    start = ListenTogetherScreenPadding,
+                    end = ListenTogetherScreenPadding,
+                    top = 88.dp,
+                    bottom = 24.dp + LocalMiniPlayerBottomInset.current,
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -564,20 +577,35 @@ private fun ListenTogetherCreateJoinScreen(
                             )
                         }
                     }
-                    val statusText = when (connectionState) {
-                        AndroidListenTogetherManager.ConnectionState.CONNECTING -> stringResource(R.string.listen_together_connecting)
-                        AndroidListenTogetherManager.ConnectionState.RECONNECTING -> stringResource(R.string.listen_together_reconnecting)
-                        AndroidListenTogetherManager.ConnectionState.ERROR -> stringResource(R.string.listen_together_error)
-                        else -> null
-                    }
+                    val statusText =
+                        when (connectionState) {
+                            AndroidListenTogetherManager.ConnectionState.CONNECTING -> {
+                                stringResource(R.string.listen_together_connecting)
+                            }
+
+                            AndroidListenTogetherManager.ConnectionState.RECONNECTING -> {
+                                stringResource(
+                                    R.string.listen_together_reconnecting,
+                                )
+                            }
+
+                            AndroidListenTogetherManager.ConnectionState.ERROR -> {
+                                stringResource(R.string.listen_together_error)
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
                     statusText?.let {
                         Text(
                             text = it,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .semantics { liveRegion = LiveRegionMode.Polite },
+                            modifier =
+                                Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
                 }
@@ -629,21 +657,23 @@ private fun ListenTogetherTextField(
         onValueChange = onValueChange,
         label = { Text(label) },
         isError = error != null,
-        supportingText = error?.let {
-            {
-                Text(
-                    text = it,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        },
+        supportingText =
+            error?.let {
+                {
+                    Text(
+                        text = it,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            },
         modifier = Modifier.fillMaxWidth().tvFocusHighlight(TextFieldRadius),
         singleLine = true,
         shape = TextFieldRadius,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-        ),
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            ),
         trailingIcon = {
             if (value.isNotBlank()) {
                 IconButton(onClick = onClear) {
@@ -671,12 +701,13 @@ private fun ListenTogetherRoomScreen(
     ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding = PaddingValues(
-                start = ListenTogetherScreenPadding,
-                end = ListenTogetherScreenPadding,
-                top = 88.dp,
-                bottom = 24.dp + LocalMiniPlayerBottomInset.current,
-            ),
+            contentPadding =
+                PaddingValues(
+                    start = ListenTogetherScreenPadding,
+                    end = ListenTogetherScreenPadding,
+                    top = 88.dp,
+                    bottom = 24.dp + LocalMiniPlayerBottomInset.current,
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
@@ -689,7 +720,14 @@ private fun ListenTogetherRoomScreen(
             item {
                 RoomCodeCard(
                     roomCode = roomState.roomCode,
-                    onCopyLink = { manager.roomLink()?.let { context.copyToClipboard(resources.getString(R.string.listen_together_copy_link), it) } },
+                    onCopyLink = {
+                        manager.roomLink()?.let {
+                            context.copyToClipboard(
+                                resources.getString(R.string.listen_together_copy_link),
+                                it,
+                            )
+                        }
+                    },
                     onCopyCode = { context.copyToClipboard(resources.getString(R.string.listen_together_copy_code), roomState.roomCode) },
                 )
             }
@@ -702,9 +740,10 @@ private fun ListenTogetherRoomScreen(
             }
             item {
                 ConnectedUsersCard(
-                    users = roomState.users.ifEmpty {
-                        listOf(UserInfo(roomState.hostId, stringResource(R.string.listen_together_host), true))
-                    },
+                    users =
+                        roomState.users.ifEmpty {
+                            listOf(UserInfo(roomState.hostId, stringResource(R.string.listen_together_host), true))
+                        },
                     hostId = roomState.hostId,
                     isHost = isHost,
                     currentUserId = manager.userId.collectAsState().value,
@@ -750,7 +789,11 @@ private fun ListenTogetherRoomScreen(
                         onClick = manager::leaveRoom,
                         modifier = Modifier.fillMaxWidth(0.58f).height(100.dp).padding(top = 8.dp),
                         shape = ButtonRadius,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -784,10 +827,11 @@ private fun ListenTogetherScaffold(
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
             )
         },
         content = content,
@@ -831,7 +875,11 @@ private fun RoomCodeCard(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.listen_together_room_code), style = MaterialTheme.typography.titleMedium)
-                Text(roomCode.chunked(2).joinToString(""), style = MaterialTheme.typography.headlineMedium, letterSpacing = MaterialTheme.typography.headlineMedium.letterSpacing)
+                Text(
+                    roomCode.chunked(2).joinToString(""),
+                    style = MaterialTheme.typography.headlineMedium,
+                    letterSpacing = MaterialTheme.typography.headlineMedium.letterSpacing,
+                )
             }
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -907,17 +955,31 @@ private fun ConnectedUserAvatar(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .size(65.dp)
-                .clip(CircleShape)
-                .background(if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-                .tvFocusHighlight(CircleShape)
-                .clickable { menuExpanded = true },
+            modifier =
+                Modifier
+                    .size(65.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (user.isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    ).tvFocusHighlight(CircleShape)
+                    .clickable { menuExpanded = true },
             contentAlignment = Alignment.Center,
         ) {
-            Text(user.username.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                user.username
+                    .firstOrNull()
+                    ?.uppercaseChar()
+                    ?.toString()
+                    .orEmpty(),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                Text(user.username, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    user.username,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 if (showKick) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.kick_user)) },
@@ -939,7 +1001,13 @@ private fun ConnectedUserAvatar(
             }
         }
         Text(user.username, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-        if (isHost) Text(stringResource(R.string.listen_together_host), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (isHost) {
+            Text(
+                stringResource(R.string.listen_together_host),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -986,14 +1054,35 @@ private fun PendingActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = PendingButtonInnerRadius, bottomEnd = PendingButtonInnerRadius)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp),
+            modifier =
+                Modifier
+                    .weight(
+                        1f,
+                    ).fillMaxSize()
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 20.dp,
+                            bottomStart = 20.dp,
+                            topEnd = PendingButtonInnerRadius,
+                            bottomEnd = PendingButtonInnerRadius,
+                        ),
+                    ).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             leading()
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                subtitle?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         PendingButton(
@@ -1008,7 +1097,13 @@ private fun PendingActionRow(
             onClick = onReject,
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,
-            shape = RoundedCornerShape(topStart = PendingButtonInnerRadius, bottomStart = PendingButtonInnerRadius, topEnd = PendingButtonOuterRadius, bottomEnd = PendingButtonOuterRadius),
+            shape =
+                RoundedCornerShape(
+                    topStart = PendingButtonInnerRadius,
+                    bottomStart = PendingButtonInnerRadius,
+                    topEnd = PendingButtonOuterRadius,
+                    bottomEnd = PendingButtonOuterRadius,
+                ),
         ) {
             Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(R.string.reject))
         }
@@ -1040,7 +1135,15 @@ private fun AvatarLetter(text: String) {
         modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text
+                .firstOrNull()
+                ?.uppercaseChar()
+                ?.toString()
+                .orEmpty(),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            style = MaterialTheme.typography.titleMedium,
+        )
     }
 }
 
@@ -1050,7 +1153,14 @@ private fun TrackThumb(trackInfo: TrackInfo) {
         modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        Text(trackInfo.title.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            trackInfo.title
+                .firstOrNull()
+                ?.uppercaseChar()
+                ?.toString()
+                .orEmpty(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -1061,15 +1171,31 @@ private fun ServerRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 18.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .tvFocusHighlight(
+                    RoundedCornerShape(12.dp),
+                ).clickable(onClick = onClick)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Column(modifier = Modifier.weight(1f)) {
             Text(server.name, style = MaterialTheme.typography.titleMedium)
-            Text("${server.location} - ${server.operator}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(server.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${server.location} - ${server.operator}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                server.url,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -1105,14 +1231,15 @@ private fun ListenTogetherTextDialog(
                     },
                     label = { Text(label) },
                     isError = error != null,
-                    supportingText = error?.let {
-                        {
-                            Text(
-                                text = it,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
-                    },
+                    supportingText =
+                        error?.let {
+                            {
+                                Text(
+                                    text = it,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            }
+                        },
                     modifier = Modifier.fillMaxWidth().tvFocusHighlight(TextFieldRadius),
                     singleLine = true,
                     shape = TextFieldRadius,
@@ -1164,7 +1291,10 @@ private fun ListenTogetherEvents(manager: AndroidListenTogetherManager) {
     }
 }
 
-private fun Context.copyToClipboard(label: String, text: String) {
+private fun Context.copyToClipboard(
+    label: String,
+    text: String,
+) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()

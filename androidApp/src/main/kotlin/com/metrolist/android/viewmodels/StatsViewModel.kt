@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
-import com.metrolist.android.data.HistoryEntry as PlayHistoryEntry
 import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.data.PlayHistoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
+import com.metrolist.android.data.HistoryEntry as PlayHistoryEntry
 
 enum class StatsPeriod {
     WEEK,
@@ -19,7 +19,8 @@ enum class StatsPeriod {
     THREE_MONTHS,
     SIX_MONTHS,
     YEAR,
-    ALL;
+    ALL,
+    ;
 
     fun getRange(): Pair<Long, Long> {
         val now = ZonedDateTime.now()
@@ -81,25 +82,27 @@ class StatsViewModel(
             val hourly = repository.getScrobblesPerHour(sinceMs, untilMs)
             val recent = repository.getRecentHistory(20)
 
-            val songsWithArtists = songs.map { stat ->
-                val artistNames = repository.getArtistNamesForSong(stat.songId)
-                stat.copy(artists = artistNames)
-            }
+            val songsWithArtists =
+                songs.map { stat ->
+                    val artistNames = repository.getArtistNamesForSong(stat.songId)
+                    stat.copy(artists = artistNames)
+                }
 
-            _uiState.value = StatsUiState(
-                period = period,
-                topSongs = songsWithArtists,
-                topArtists = artists,
-                topAlbums = albums,
-                totalScrobbles = allRecent.size,
-                totalTimeMs = allRecent.sumOf { it.playTimeMs },
-                dailyStats = daily,
-                hourlyStats = hourly,
-                recentScrobbles = recent,
-                isLoading = false,
-                artistCount = artists.size,
-                albumCount = albums.size,
-            )
+            _uiState.value =
+                StatsUiState(
+                    period = period,
+                    topSongs = songsWithArtists,
+                    topArtists = artists,
+                    topAlbums = albums,
+                    totalScrobbles = allRecent.size,
+                    totalTimeMs = allRecent.sumOf { it.playTimeMs },
+                    dailyStats = daily,
+                    hourlyStats = hourly,
+                    recentScrobbles = recent,
+                    isLoading = false,
+                    artistCount = artists.size,
+                    albumCount = albums.size,
+                )
         }
     }
 }

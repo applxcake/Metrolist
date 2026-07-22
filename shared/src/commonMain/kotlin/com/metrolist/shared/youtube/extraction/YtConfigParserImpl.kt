@@ -47,8 +47,9 @@ class YtConfigParserImpl(
                     )
                 }.bodyAsText()
 
-        val playerUrl = extractPlayerUrl(html)
-            ?: error("Unable to parse YouTube player JS URL from watch page for videoId=$videoId")
+        val playerUrl =
+            extractPlayerUrl(html)
+                ?: error("Unable to parse YouTube player JS URL from watch page for videoId=$videoId")
         val sts = extractSignatureTimestamp(html)
         val visitorData = extractVisitorData(html)
         val resolvedSts = sts ?: remoteSignatureTimestamp(playerUrl)
@@ -56,7 +57,8 @@ class YtConfigParserImpl(
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         YtLogger.d(
             TAG,
-            "fetchConfig parsed videoId=$videoId htmlSize=${html.length} hasSts=${resolvedSts != null} hasVisitorData=${!visitorData.isNullOrBlank()} elapsed=${elapsed}ms",
+            "fetchConfig parsed videoId=$videoId htmlSize=${html.length} hasSts=${resolvedSts != null} hasVisitorData=${!visitorData
+                .isNullOrBlank()} elapsed=${elapsed}ms",
         )
 
         return PlayerConfig(

@@ -2,11 +2,11 @@ package com.metrolist.android.di
 
 import android.app.Application
 import com.metrolist.android.data.PlayHistoryRepository
-import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.AccountViewModel
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.android.viewmodels.HistoryViewModel
+import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.android.viewmodels.PlayerViewModel

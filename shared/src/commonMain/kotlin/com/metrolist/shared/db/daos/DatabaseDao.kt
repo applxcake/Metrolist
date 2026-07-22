@@ -5,4 +5,8 @@ import androidx.room.RoomWarnings
 
 @Dao
 @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
-interface DatabaseDao : SongDao, PlaylistDao, HistoryDao, CacheDao
+interface DatabaseDao :
+    SongDao,
+    PlaylistDao,
+    HistoryDao,
+    CacheDao

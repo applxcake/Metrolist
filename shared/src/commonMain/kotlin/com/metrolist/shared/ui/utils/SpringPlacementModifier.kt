@@ -34,8 +34,9 @@ class SpringPlacementModifierNode(
     var lookaheadScope: LookaheadScope,
     var itemKey: Any,
     var isManualScrolling: Boolean,
-    var stiffness: Float
-) : ApproachLayoutModifierNode, Modifier.Node() {
+    var stiffness: Float,
+) : Modifier.Node(),
+    ApproachLayoutModifierNode {
     private var offsetAnimation = DeferredTargetAnimation(IntOffset.VectorConverter)
 
     private var isFirstFrame = true
@@ -43,43 +44,45 @@ class SpringPlacementModifierNode(
     @Suppress("SameReturnValue")
     override fun isMeasurementApproachInProgress(lookaheadSize: IntSize): Boolean = false
 
-    override fun Placeable.PlacementScope.isPlacementApproachInProgress(
-        lookaheadCoordinates: LayoutCoordinates
-    ): Boolean {
-        val target = with(lookaheadScope) {
-            lookaheadScopeCoordinates.localLookaheadPositionOf(lookaheadCoordinates).round()
-        }
+    override fun Placeable.PlacementScope.isPlacementApproachInProgress(lookaheadCoordinates: LayoutCoordinates): Boolean {
+        val target =
+            with(lookaheadScope) {
+                lookaheadScopeCoordinates.localLookaheadPositionOf(lookaheadCoordinates).round()
+            }
         offsetAnimation.updateTarget(
             target,
             coroutineScope,
-            if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness)
+            if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness),
         )
         return !offsetAnimation.isIdle
     }
 
     override fun ApproachMeasureScope.approachMeasure(
         measurable: Measurable,
-        constraints: Constraints
+        constraints: Constraints,
     ): MeasureResult {
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) {
             val coordinates = coordinates
             if (coordinates != null) {
-                val target = with(lookaheadScope) {
-                    lookaheadScopeCoordinates.localLookaheadPositionOf(coordinates).round()
-                }
+                val target =
+                    with(lookaheadScope) {
+                        lookaheadScopeCoordinates.localLookaheadPositionOf(coordinates).round()
+                    }
 
-                val animatedOffset = offsetAnimation.updateTarget(
-                    target,
-                    coroutineScope,
-                    if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness)
-                )
+                val animatedOffset =
+                    offsetAnimation.updateTarget(
+                        target,
+                        coroutineScope,
+                        if (isFirstFrame || isManualScrolling) snap() else spring(dampingRatio = 0.95f, stiffness = stiffness),
+                    )
 
                 isFirstFrame = false
 
-                val placementOffset = with(lookaheadScope) {
-                    lookaheadScopeCoordinates.localPositionOf(coordinates, Offset.Zero).round()
-                }
+                val placementOffset =
+                    with(lookaheadScope) {
+                        lookaheadScopeCoordinates.localPositionOf(coordinates, Offset.Zero).round()
+                    }
 
                 val delta = animatedOffset - placementOffset
                 placeable.place(delta.x, delta.y)
@@ -89,7 +92,12 @@ class SpringPlacementModifierNode(
         }
     }
 
-    fun updateState(newScope: LookaheadScope, newKey: Any, newIsManualScrolling: Boolean, newStiffness: Float) {
+    fun updateState(
+        newScope: LookaheadScope,
+        newKey: Any,
+        newIsManualScrolling: Boolean,
+        newStiffness: Float,
+    ) {
         lookaheadScope = newScope
         isManualScrolling = newIsManualScrolling
         stiffness = newStiffness
@@ -105,10 +113,9 @@ data class SpringPlacementNodeElement(
     val lookaheadScope: LookaheadScope,
     val itemKey: Any,
     val isManualScrolling: Boolean,
-    val stiffness: Float
+    val stiffness: Float,
 ) : ModifierNodeElement<SpringPlacementModifierNode>() {
-    override fun create(): SpringPlacementModifierNode =
-        SpringPlacementModifierNode(lookaheadScope, itemKey, isManualScrolling, stiffness)
+    override fun create(): SpringPlacementModifierNode = SpringPlacementModifierNode(lookaheadScope, itemKey, isManualScrolling, stiffness)
 
     override fun update(node: SpringPlacementModifierNode) {
         node.updateState(lookaheadScope, itemKey, isManualScrolling, stiffness)
@@ -128,5 +135,5 @@ fun Modifier.springPlacement(
     lookaheadScope: LookaheadScope,
     itemKey: Any,
     isManualScrolling: Boolean,
-    stiffness: Float = 120f
+    stiffness: Float = 120f,
 ) = this.then(SpringPlacementNodeElement(lookaheadScope, itemKey, isManualScrolling, stiffness))

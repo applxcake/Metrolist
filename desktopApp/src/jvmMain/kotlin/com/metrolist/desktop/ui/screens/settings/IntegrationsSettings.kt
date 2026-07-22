@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,10 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.DiscordRpcState
+import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {

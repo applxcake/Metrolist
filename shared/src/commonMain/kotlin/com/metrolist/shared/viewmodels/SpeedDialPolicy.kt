@@ -5,8 +5,10 @@ import com.metrolist.shared.model.YTItem
 
 internal const val SPEED_DIAL_ITEM_LIMIT = 27
 
-fun shouldShowSpeedDialSurprise(mediaItemCount: Int, isPinned: Boolean): Boolean =
-    isPinned || mediaItemCount >= 9
+fun shouldShowSpeedDialSurprise(
+    mediaItemCount: Int,
+    isPinned: Boolean,
+): Boolean = isPinned || mediaItemCount >= 9
 
 internal fun speedDialRecommendations(
     apiQuickPicks: List<SongItem>,

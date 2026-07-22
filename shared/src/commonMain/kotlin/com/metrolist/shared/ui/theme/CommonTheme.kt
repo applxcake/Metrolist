@@ -45,7 +45,10 @@ fun MetrolistTheme(
 
 // Platform-specific implementations
 @Composable
-expect fun rememberDynamicColorScheme(seedColor: Color, isDark: Boolean): ColorScheme
+expect fun rememberDynamicColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+): ColorScheme
 
 fun ColorScheme.pureBlack() =
     copy(
@@ -62,7 +65,12 @@ fun ColorScheme.pureBlack() =
 // Unified ThemeColorExtractor that works on both platforms
 expect class ThemeColorExtractor() {
     fun extractSeedColor(image: Any): Color
-    fun extractGradientColors(image: Any, fallback: Color = DefaultThemeColor): List<Color>
+
+    fun extractGradientColors(
+        image: Any,
+        fallback: Color = DefaultThemeColor,
+    ): List<Color>
+
     fun isArtworkBright(image: Any): Boolean
 }
 

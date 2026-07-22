@@ -46,9 +46,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,8 +68,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-internal enum class DesktopHistorySortMode(val label: String) {
-    NEWEST("Newest"), OLDEST("Oldest"), TITLE("Title"), ARTIST("Artist")
+internal enum class DesktopHistorySortMode(
+    val label: String,
+) {
+    NEWEST("Newest"),
+    OLDEST("Oldest"),
+    TITLE("Title"),
+    ARTIST("Artist"),
 }
 
 internal fun presentDesktopHistory(
@@ -78,11 +83,16 @@ internal fun presentDesktopHistory(
     sortMode: DesktopHistorySortMode,
 ): List<HistoryEntry> {
     val normalized = query.trim()
-    val filtered = if (normalized.isEmpty()) entries else entries.filter { entry ->
-        entry.title.contains(normalized, ignoreCase = true) ||
-            entry.artists.contains(normalized, ignoreCase = true) ||
-            entry.album?.contains(normalized, ignoreCase = true) == true
-    }
+    val filtered =
+        if (normalized.isEmpty()) {
+            entries
+        } else {
+            entries.filter { entry ->
+                entry.title.contains(normalized, ignoreCase = true) ||
+                    entry.artists.contains(normalized, ignoreCase = true) ||
+                    entry.album?.contains(normalized, ignoreCase = true) == true
+            }
+        }
     return when (sortMode) {
         DesktopHistorySortMode.NEWEST -> filtered.sortedByDescending(HistoryEntry::playedAt)
         DesktopHistorySortMode.OLDEST -> filtered.sortedBy(HistoryEntry::playedAt)
@@ -110,10 +120,11 @@ fun HistoryScreen(colorScheme: ColorScheme) {
 
     LaunchedEffect(refreshKey) {
         isLoading = true
-        val fresh = withContext(Dispatchers.IO) {
-            HistoryRepository.syncFromYouTubeHistory()
-            HistoryRepository.getRecentHistory(Int.MAX_VALUE)
-        }
+        val fresh =
+            withContext(Dispatchers.IO) {
+                HistoryRepository.syncFromYouTubeHistory()
+                HistoryRepository.getRecentHistory(Int.MAX_VALUE)
+            }
         entries = fresh
         selectedIds = selectedIds.intersect(fresh.mapTo(mutableSetOf()) { it.id })
         isLoading = false
@@ -121,13 +132,14 @@ fun HistoryScreen(colorScheme: ColorScheme) {
 
     val displayedEntries = remember(entries, query, sortMode) { presentDesktopHistory(entries, query, sortMode) }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
-    val grouped = remember(displayedEntries, sortMode) {
-        if (sortMode == DesktopHistorySortMode.NEWEST || sortMode == DesktopHistorySortMode.OLDEST) {
-            groupHistoryByDate(displayedEntries)
-        } else {
-            linkedMapOf("" to displayedEntries)
+    val grouped =
+        remember(displayedEntries, sortMode) {
+            if (sortMode == DesktopHistorySortMode.NEWEST || sortMode == DesktopHistorySortMode.OLDEST) {
+                groupHistoryByDate(displayedEntries)
+            } else {
+                linkedMapOf("" to displayedEntries)
+            }
         }
-    }
 
     Box(Modifier.fillMaxSize()) {
         when {
@@ -198,7 +210,10 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                                         DesktopHistorySortMode.entries.forEach { mode ->
                                             DropdownMenuItem(
                                                 text = { Text(mode.label) },
-                                                onClick = { sortMode = mode; sortExpanded = false },
+                                                onClick = {
+                                                    sortMode = mode
+                                                    sortExpanded = false
+                                                },
                                             )
                                         }
                                     }
@@ -215,14 +230,23 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                                 if (isSelectMode) {
                                     TextButton(
                                         onClick = {
-                                            selectedIds = if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                                                selectedIds - displayedIds
-                                            } else {
-                                                selectedIds + displayedIds
-                                            }
+                                            selectedIds =
+                                                if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                                                    selectedIds - displayedIds
+                                                } else {
+                                                    selectedIds + displayedIds
+                                                }
                                         },
                                     ) {
-                                        Text(if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) "Deselect all" else "Select all")
+                                        Text(
+                                            if (displayedIds.isNotEmpty() &&
+                                                displayedIds.all(selectedIds::contains)
+                                            ) {
+                                                "Deselect all"
+                                            } else {
+                                                "Select all"
+                                            },
+                                        )
                                     }
                                     if (selectedIds.isNotEmpty()) {
                                         TextButton(onClick = { showBulkDelete = true }) {
@@ -310,9 +334,11 @@ fun HistoryScreen(colorScheme: ColorScheme) {
         }
 
         if (showBulkDelete) {
-            val canDeleteRemote = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() && entries.any {
-                it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank()
-            }
+            val canDeleteRemote =
+                GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() &&
+                    entries.any {
+                        it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank()
+                    }
             BulkDeleteHistoryDialog(
                 count = selectedIds.size,
                 colorScheme = colorScheme,
@@ -367,9 +393,10 @@ private fun HistoryEntryRow(
 ) {
     Surface(
         onClick = { if (isSelectMode) onToggleSelection() else PlayerState.playFromId(entry.songId) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics {
-            if (isSelectMode) this.selected = selected
-        },
+        modifier =
+            Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics {
+                if (isSelectMode) this.selected = selected
+            },
         shape = RoundedCornerShape(18.dp),
         color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
     ) {

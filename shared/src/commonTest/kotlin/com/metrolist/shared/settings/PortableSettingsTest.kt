@@ -1,10 +1,10 @@
 package com.metrolist.shared.settings
 
-import com.russhwolf.settings.Settings as KmpSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.russhwolf.settings.Settings as KmpSettings
 
 class PortableSettingsTest {
     @Test
@@ -67,11 +67,12 @@ class PortableSettingsTest {
 
         settings.importPortableSettings(
             PortableSettings(
-                entries = listOf(
-                    PortableSetting("contentCountry", SettingType.STRING, "DE"),
-                    PortableSetting("innerTubeCookie", SettingType.STRING, "stolen-cookie"),
-                    PortableSetting("listenBrainzToken", SettingType.STRING, "stolen-token"),
-                ),
+                entries =
+                    listOf(
+                        PortableSetting("contentCountry", SettingType.STRING, "DE"),
+                        PortableSetting("innerTubeCookie", SettingType.STRING, "stolen-cookie"),
+                        PortableSetting("listenBrainzToken", SettingType.STRING, "stolen-token"),
+                    ),
             ),
         )
 
@@ -83,11 +84,12 @@ class PortableSettingsTest {
 
     @Test
     fun stringBackedDesktopSettingsKeepDeclaredTypes() {
-        val desktop = Settings(FakeSettings(stringBacked = true)).apply {
-            dynamicTheme = false
-            maxSongCacheSize = 2048
-            volume = 0.5f
-        }
+        val desktop =
+            Settings(FakeSettings(stringBacked = true)).apply {
+                dynamicTheme = false
+                maxSongCacheSize = 2048
+                volume = 0.5f
+            }
         val backup = desktop.exportPortableSettings()
         val androidBacking = FakeSettings()
         Settings(androidBacking).importPortableSettings(backup)
@@ -101,10 +103,11 @@ class PortableSettingsTest {
     @Test
     fun importPreservesDestinationOnlySettingsMissingFromBackup() {
         val backing = FakeSettings()
-        val settings = Settings(backing).apply {
-            windowPlacement = "Floating"
-            androidMiniPlayerVisible = false
-        }
+        val settings =
+            Settings(backing).apply {
+                windowPlacement = "Floating"
+                androidMiniPlayerVisible = false
+            }
 
         settings.importPortableSettings(
             PortableSettings(entries = listOf(PortableSetting("contentCountry", SettingType.STRING, "DE"))),
@@ -124,10 +127,11 @@ class PortableSettingsTest {
         kotlin.test.assertFailsWith<IllegalArgumentException> {
             settings.importPortableSettings(
                 PortableSettings(
-                    entries = listOf(
-                        PortableSetting("contentCountry", SettingType.STRING, "DE"),
-                        PortableSetting("dynamicTheme", SettingType.BOOLEAN, "not-a-boolean"),
-                    ),
+                    entries =
+                        listOf(
+                            PortableSetting("contentCountry", SettingType.STRING, "DE"),
+                            PortableSetting("dynamicTheme", SettingType.BOOLEAN, "not-a-boolean"),
+                        ),
                 ),
             )
         }
@@ -138,14 +142,15 @@ class PortableSettingsTest {
     @Test
     fun legacySettingsMapAliasesAndKeepSecrets() {
         val settings = Settings(FakeSettings())
-        val portable = settings.portableSettingsFromLegacy(
-            mapOf(
-                "useNewPlayerDesign" to false,
-                "crossfadeDurationFloat" to 3.5f,
-                "innerTubeCookie" to "secret-cookie",
-                "listenTogetherUsername" to "private-user",
-            ),
-        )
+        val portable =
+            settings.portableSettingsFromLegacy(
+                mapOf(
+                    "useNewPlayerDesign" to false,
+                    "crossfadeDurationFloat" to 3.5f,
+                    "innerTubeCookie" to "secret-cookie",
+                    "listenTogetherUsername" to "private-user",
+                ),
+            )
 
         assertTrue(portable.entries.any { it.key == "newPlayerDesign" && it.value == "false" })
         assertTrue(portable.entries.any { it.key == "crossfadeDuration" && it.value == "3.5" })
@@ -154,33 +159,99 @@ class PortableSettingsTest {
     }
 }
 
-private class FakeSettings(private val stringBacked: Boolean = false) : KmpSettings {
+private class FakeSettings(
+    private val stringBacked: Boolean = false,
+) : KmpSettings {
     private val values = mutableMapOf<String, Any>()
     override val keys get() = values.keys
     override val size get() = values.size
+
     override fun clear() = values.clear()
-    override fun remove(key: String) { values.remove(key) }
+
+    override fun remove(key: String) {
+        values.remove(key)
+    }
+
     override fun hasKey(key: String) = key in values
-    override fun putInt(key: String, value: Int) = put(key, value)
-    override fun getInt(key: String, defaultValue: Int) = getIntOrNull(key) ?: defaultValue
+
+    override fun putInt(
+        key: String,
+        value: Int,
+    ) = put(key, value)
+
+    override fun getInt(
+        key: String,
+        defaultValue: Int,
+    ) = getIntOrNull(key) ?: defaultValue
+
     override fun getIntOrNull(key: String) = (values[key] as? Int) ?: values[key]?.toString()?.toIntOrNull()
-    override fun putLong(key: String, value: Long) = put(key, value)
-    override fun getLong(key: String, defaultValue: Long) = getLongOrNull(key) ?: defaultValue
+
+    override fun putLong(
+        key: String,
+        value: Long,
+    ) = put(key, value)
+
+    override fun getLong(
+        key: String,
+        defaultValue: Long,
+    ) = getLongOrNull(key) ?: defaultValue
+
     override fun getLongOrNull(key: String) = (values[key] as? Long) ?: values[key]?.toString()?.toLongOrNull()
-    override fun putString(key: String, value: String) { values[key] = value }
-    override fun getString(key: String, defaultValue: String) = values[key] as? String ?: defaultValue
+
+    override fun putString(
+        key: String,
+        value: String,
+    ) {
+        values[key] = value
+    }
+
+    override fun getString(
+        key: String,
+        defaultValue: String,
+    ) = values[key] as? String ?: defaultValue
+
     override fun getStringOrNull(key: String) = values[key] as? String
-    override fun putFloat(key: String, value: Float) = put(key, value)
-    override fun getFloat(key: String, defaultValue: Float) = getFloatOrNull(key) ?: defaultValue
+
+    override fun putFloat(
+        key: String,
+        value: Float,
+    ) = put(key, value)
+
+    override fun getFloat(
+        key: String,
+        defaultValue: Float,
+    ) = getFloatOrNull(key) ?: defaultValue
+
     override fun getFloatOrNull(key: String) = (values[key] as? Float) ?: values[key]?.toString()?.toFloatOrNull()
-    override fun putDouble(key: String, value: Double) = put(key, value)
-    override fun getDouble(key: String, defaultValue: Double) = getDoubleOrNull(key) ?: defaultValue
+
+    override fun putDouble(
+        key: String,
+        value: Double,
+    ) = put(key, value)
+
+    override fun getDouble(
+        key: String,
+        defaultValue: Double,
+    ) = getDoubleOrNull(key) ?: defaultValue
+
     override fun getDoubleOrNull(key: String) = (values[key] as? Double) ?: values[key]?.toString()?.toDoubleOrNull()
-    override fun putBoolean(key: String, value: Boolean) = put(key, value)
-    override fun getBoolean(key: String, defaultValue: Boolean) = getBooleanOrNull(key) ?: defaultValue
+
+    override fun putBoolean(
+        key: String,
+        value: Boolean,
+    ) = put(key, value)
+
+    override fun getBoolean(
+        key: String,
+        defaultValue: Boolean,
+    ) = getBooleanOrNull(key) ?: defaultValue
+
     override fun getBooleanOrNull(key: String) = (values[key] as? Boolean) ?: values[key]?.toString()?.toBooleanStrictOrNull()
 
-    private fun put(key: String, value: Any) {
+    private fun put(
+        key: String,
+        value: Any,
+    ) {
         values[key] = if (stringBacked) value.toString() else value
     }
 }

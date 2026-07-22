@@ -41,6 +41,7 @@ class PlaybackViewModel(
     }
 
     private val initStartTime: Long = SystemClock.elapsedRealtime()
+
     init {
         Timber.tag(TAG).d("PlayerConnection ready elapsed=%dms", SystemClock.elapsedRealtime() - initStartTime)
     }
@@ -132,5 +133,4 @@ class PlaybackViewModel(
             }
         setRepeatMode(nextMode)
     }
-
 }

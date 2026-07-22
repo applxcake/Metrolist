@@ -19,10 +19,11 @@ class HiddenLibraryItemsTest {
 
     @Test
     fun legacyPlaylistJsonDecodesAndNormalizesId() {
-        val store = HiddenLibraryItemStore(
-            read = { """[{"id":"VLPL123","title":"Legacy","thumbnail":"cover","author":"You"}]""" },
-            write = {},
-        )
+        val store =
+            HiddenLibraryItemStore(
+                read = { """[{"id":"VLPL123","title":"Legacy","thumbnail":"cover","author":"You"}]""" },
+                write = {},
+            )
 
         val item = store.all().single()
 

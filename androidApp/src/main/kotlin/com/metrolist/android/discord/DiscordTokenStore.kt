@@ -78,11 +78,16 @@ object DiscordTokenStore {
         storeFull(token, refreshToken = "", expiresInSec = 0L)
     }
 
-    fun storeFull(accessToken: String, refreshToken: String, expiresInSec: Long) {
-        val encryptedToken = encrypt(accessToken) ?: run {
-            Timber.tag(TAG).w("tokenStore: encryption failed, not persisting access token")
-            return
-        }
+    fun storeFull(
+        accessToken: String,
+        refreshToken: String,
+        expiresInSec: Long,
+    ) {
+        val encryptedToken =
+            encrypt(accessToken) ?: run {
+                Timber.tag(TAG).w("tokenStore: encryption failed, not persisting access token")
+                return
+            }
         prefs?.edit {
             putString(TOKEN_KEY, encryptedToken)
             if (refreshToken.isNotEmpty()) {
@@ -107,10 +112,11 @@ object DiscordTokenStore {
     }
 
     fun storeAccessToken(accessToken: String) {
-        val encryptedToken = encrypt(accessToken) ?: run {
-            Timber.tag(TAG).w("tokenStore: encryption failed, not persisting access token")
-            return
-        }
+        val encryptedToken =
+            encrypt(accessToken) ?: run {
+                Timber.tag(TAG).w("tokenStore: encryption failed, not persisting access token")
+                return
+            }
         prefs?.edit {
             putString(TOKEN_KEY, encryptedToken)
         }
@@ -141,15 +147,19 @@ object DiscordTokenStore {
 
     fun getClientUuid(): String? = getOrCreateId(CLIENT_UUID_KEY, "client_uuid")
 
-    private fun getOrCreateId(key: String, logName: String): String? = synchronized(this) {
-        val p = prefs ?: return null
-        val existing = p.getString(key, null)
-        if (existing != null) return@synchronized existing
-        val newId = UUID.randomUUID().toString()
-        p.edit { putString(key, newId) }
-        Timber.tag(TAG).d("tokenStore: generated new %s", logName)
-        newId
-    }
+    private fun getOrCreateId(
+        key: String,
+        logName: String,
+    ): String? =
+        synchronized(this) {
+            val p = prefs ?: return null
+            val existing = p.getString(key, null)
+            if (existing != null) return@synchronized existing
+            val newId = UUID.randomUUID().toString()
+            p.edit { putString(key, newId) }
+            Timber.tag(TAG).d("tokenStore: generated new %s", logName)
+            newId
+        }
 
     fun clear() {
         prefs?.edit {
@@ -189,15 +199,16 @@ object DiscordTokenStore {
         fun getOrCreateKey(): SecretKey {
             testKey?.let { return it }
             getKeyStore().getKey(KEY_ALIAS, null)?.let { return it as SecretKey }
-            val spec = KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .setRandomizedEncryptionRequired(true)
-                .build()
+            val spec =
+                KeyGenParameterSpec
+                    .Builder(
+                        KEY_ALIAS,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                    ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setRandomizedEncryptionRequired(true)
+                    .build()
             return KeyGenerator.getInstance("AES", ANDROID_KEYSTORE).apply { init(spec) }.generateKey()
         }
 

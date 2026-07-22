@@ -56,9 +56,10 @@ fun FullscreenContentLayout(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier
-                .widthIn(max = 1800.dp)
-                .fillMaxHeight(),
+            modifier =
+                Modifier
+                    .widthIn(max = 1800.dp)
+                    .fillMaxHeight(),
         ) {
             if (isWide) {
                 Row(Modifier.fillMaxSize()) {
@@ -71,9 +72,10 @@ fun FullscreenContentLayout(
 
                     if (UiState.showLyricsDrawer) {
                         Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(modifier = Modifier.fillMaxWidth().widthIn(max = 700.dp).padding(end = 32.dp)) {
@@ -84,19 +86,21 @@ fun FullscreenContentLayout(
                 }
             } else {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(24.dp))
 
                     IconButton(
                         onClick = { PlayerState.isExpanded = false },
-                        modifier = Modifier
-                            .align(Alignment.End)
-                            .padding(end = 24.dp)
-                            .size(48.dp),
+                        modifier =
+                            Modifier
+                                .align(Alignment.End)
+                                .padding(end = 24.dp)
+                                .size(48.dp),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Close,
@@ -118,10 +122,11 @@ fun FullscreenContentLayout(
 
                     if (UiState.showLyricsDrawer) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .heightIn(min = 200.dp, max = 400.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp)
+                                    .heightIn(min = 200.dp, max = 400.dp),
                         ) {
                             LyricsSection()
                         }
@@ -134,39 +139,52 @@ fun FullscreenContentLayout(
     }
 }
 
-                      @Composable
-                      private fun LyricsSection() {
-                          val lyricsRaw = LyricsState.currentLyrics ?: ""
-                          val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-                          val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
-                          val enrichedLyrics = LyricsState.currentLyricsEntries
-                          val lyrics = remember(lyricsDoc, enrichedLyrics) { enrichedLyrics.ifEmpty { lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw) } }
-                          val colorScheme = MaterialTheme.colorScheme
-                          var isSelectionMode by remember { mutableStateOf(false) }
-                          val selectedIndices = remember { mutableStateListOf<Int>() }
+@Composable
+private fun LyricsSection() {
+    val lyricsRaw = LyricsState.currentLyrics ?: ""
+    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
+    val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
+    val enrichedLyrics = LyricsState.currentLyricsEntries
+    val lyrics =
+        remember(lyricsDoc, enrichedLyrics) {
+            enrichedLyrics.ifEmpty {
+                lyricsDoc?.lines
+                    ?: LyricsUtils.parseLyrics(lyricsRaw)
+            }
+        }
+    val colorScheme = MaterialTheme.colorScheme
+    var isSelectionMode by remember { mutableStateOf(false) }
+    val selectedIndices = remember { mutableStateListOf<Int>() }
 
-                          Box(modifier = Modifier.fillMaxSize()) {
-                               LyricsView(
-                                    noLyricsText = "No lyrics for this track",
-                                    autoScrollText = "Auto scroll",
-                                    lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
-                                    lyrics = lyrics,
-                                    agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
-                                    provider = LyricsState.currentLyricsProvider,
-                                    currentPosition = playerPos,
-                                    timingOffsetMs = LyricsState.currentLyricsOffsetMs,
-                                    isPlaying = PlayerState.isPlaying,
-                                    onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-                                    isLoading = LyricsState.isLyricsLoading,
-                                    onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
-                                    textSizeMultiplier = 1.2f,
-                                  isSelectionMode = isSelectionMode,
-                                  selectedIndices = selectedIndices.toSet(),
-                                  onToggleSelection = { idx ->
-                                      if (selectedIndices.contains(idx)) { selectedIndices.remove(idx); if (selectedIndices.isEmpty()) isSelectionMode = false }
-                                      else { selectedIndices.add(idx) }
-                                  },
-                              )
+    Box(modifier = Modifier.fillMaxSize()) {
+        LyricsView(
+            noLyricsText = "No lyrics for this track",
+            autoScrollText = "Auto scroll",
+            lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
+            lyrics = lyrics,
+            agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
+            provider = LyricsState.currentLyricsProvider,
+            currentPosition = playerPos,
+            timingOffsetMs = LyricsState.currentLyricsOffsetMs,
+            isPlaying = PlayerState.isPlaying,
+            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+            isLoading = LyricsState.isLyricsLoading,
+            onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
+            textSizeMultiplier = 1.2f,
+            isSelectionMode = isSelectionMode,
+            selectedIndices = selectedIndices.toSet(),
+            onToggleSelection = { idx ->
+                if (selectedIndices.contains(idx)) {
+                    selectedIndices.remove(idx)
+                    if (selectedIndices.isEmpty()) {
+                        isSelectionMode =
+                            false
+                    }
+                } else {
+                    selectedIndices.add(idx)
+                }
+            },
+        )
 
         if (isSelectionMode) {
             Row(
@@ -174,10 +192,16 @@ fun FullscreenContentLayout(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
-                    onClick = { isSelectionMode = false; selectedIndices.clear() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.surfaceVariant, contentColor = colorScheme.onSurfaceVariant,
-                    ), shape = RoundedCornerShape(16.dp),
+                    onClick = {
+                        isSelectionMode = false
+                        selectedIndices.clear()
+                    },
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = colorScheme.surfaceVariant,
+                            contentColor = colorScheme.onSurfaceVariant,
+                        ),
+                    shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(MetrolistIcons.Default.Close, null, Modifier.padding(end = 8.dp))
                     Text("Cancel")
@@ -185,12 +209,17 @@ fun FullscreenContentLayout(
                 Button(
                     onClick = {
                         val text = selectedIndices.sorted().mapNotNull { lyrics.getOrNull(it)?.text }.joinToString("\n")
-                        com.metrolist.desktop.state.AppState.copyToClipboard(text)
-                        isSelectionMode = false; selectedIndices.clear()
+                        com.metrolist.desktop.state.AppState
+                            .copyToClipboard(text)
+                        isSelectionMode = false
+                        selectedIndices.clear()
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primaryContainer, contentColor = colorScheme.onPrimaryContainer,
-                    ), shape = RoundedCornerShape(16.dp),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = colorScheme.primaryContainer,
+                            contentColor = colorScheme.onPrimaryContainer,
+                        ),
+                    shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(MetrolistIcons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
                     Text("Copy")

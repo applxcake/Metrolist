@@ -44,7 +44,7 @@ class ArtistViewModel(
                         sections = filteredSections,
                         sectionBrowseIds = artistPage.sectionBrowseIds,
                         artistInfo = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
-                        isLoading = false
+                        isLoading = false,
                     )
                 }
             } catch (t: Throwable) {
@@ -90,6 +90,6 @@ class ArtistViewModel(
         val sections: Map<String, List<YTItem>> = emptyMap(),
         val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
         val isLoading: Boolean = false,
-        val errorMessage: String? = null
+        val errorMessage: String? = null,
     )
 }

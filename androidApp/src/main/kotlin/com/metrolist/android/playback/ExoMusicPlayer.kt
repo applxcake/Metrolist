@@ -11,16 +11,16 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.exoplayer.analytics.PlaybackStats
-import androidx.media3.exoplayer.analytics.PlaybackStatsListener
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.analytics.PlaybackStats
+import androidx.media3.exoplayer.analytics.PlaybackStatsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.metrolist.android.extensions.toPlatformMediaMetadata
 import com.metrolist.shared.model.SongItem
@@ -42,13 +42,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
-import java.util.concurrent.ConcurrentHashMap
 
 internal fun calculateCrossfadeVolume(
     requestedVolume: Float,
@@ -56,28 +56,27 @@ internal fun calculateCrossfadeVolume(
     sleepTimerGain: Float,
     crossfadeFactor: Float,
 ): Float =
-    ((requestedVolume * normalizationGain).coerceIn(0f, 1f) *
-        sleepTimerGain.coerceIn(0f, 1f) *
-        crossfadeFactor.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+    (
+        (requestedVolume * normalizationGain).coerceIn(0f, 1f) *
+            sleepTimerGain.coerceIn(0f, 1f) *
+            crossfadeFactor.coerceIn(0f, 1f)
+    ).coerceIn(0f, 1f)
 
 internal fun isCrossfadeIncomingReady(
     playbackState: Int,
     isPlaying: Boolean,
     currentIndex: Int,
     expectedIndex: Int,
-): Boolean =
-    playbackState == Player.STATE_READY && isPlaying && currentIndex == expectedIndex
+): Boolean = playbackState == Player.STATE_READY && isPlaying && currentIndex == expectedIndex
 
 internal fun crossfadeQueueMutationTouchesActivePair(
     mutationIndex: Int,
     incomingIndex: Int,
 ): Boolean = incomingIndex >= 0 && mutationIndex in 0..incomingIndex
 
-internal fun equalPowerOutgoingGain(progress: Float): Float =
-    cos(progress.coerceIn(0f, 1f) * PI.toFloat() / 2f).coerceIn(0f, 1f)
+internal fun equalPowerOutgoingGain(progress: Float): Float = cos(progress.coerceIn(0f, 1f) * PI.toFloat() / 2f).coerceIn(0f, 1f)
 
-internal fun equalPowerIncomingGain(progress: Float): Float =
-    sin(progress.coerceIn(0f, 1f) * PI.toFloat() / 2f).coerceIn(0f, 1f)
+internal fun equalPowerIncomingGain(progress: Float): Float = sin(progress.coerceIn(0f, 1f) * PI.toFloat() / 2f).coerceIn(0f, 1f)
 
 internal fun crossfadeMediaDurationMs(
     wallClockDurationMs: Long,
@@ -181,9 +180,7 @@ class ExoMusicPlayer {
             DataSource.Factory {
                 val httpDataSource = defaultHttpDataSourceFactory.createDataSource()
                 object : DataSource by httpDataSource {
-                    override fun open(dataSpec: DataSpec): Long {
-                        return httpDataSource.open(dataSpec)
-                    }
+                    override fun open(dataSpec: DataSpec): Long = httpDataSource.open(dataSpec)
                 }
             }
 
@@ -279,7 +276,10 @@ class ExoMusicPlayer {
                                 }
                             }
 
-                            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                            override fun onPlayWhenReadyChanged(
+                                playWhenReady: Boolean,
+                                reason: Int,
+                            ) {
                                 updateInitialBufferRecovery(playbackState)
                             }
 
@@ -362,9 +362,10 @@ class ExoMusicPlayer {
                     )
 
                     // Add AnalyticsListener for playback stats
-                    playbackStatsListener = PlaybackStatsListener(false) { eventTime, playbackStats ->
-                        onPlaybackStatsReady?.invoke(eventTime, playbackStats)
-                    }
+                    playbackStatsListener =
+                        PlaybackStatsListener(false) { eventTime, playbackStats ->
+                            onPlaybackStatsReady?.invoke(eventTime, playbackStats)
+                        }
                     playbackStatsListener?.let { addAnalyticsListener(it) }
                 }
 
@@ -422,8 +423,7 @@ class ExoMusicPlayer {
                         } else {
                             "metrolist://${resource.videoId}"
                         },
-                    )
-                    .setMediaMetadata(song.toPlatformMediaMetadata())
+                    ).setMediaMetadata(song.toPlatformMediaMetadata())
                     .build()
 
             player.setMediaItem(mediaItem, startPositionMs)
@@ -496,8 +496,7 @@ class ExoMusicPlayer {
         resourcesByVideoId[resource.videoId] = resource
     }
 
-    fun hasPlaybackResource(videoId: String): Boolean =
-        currentResource?.videoId == videoId || resourcesByVideoId.containsKey(videoId)
+    fun hasPlaybackResource(videoId: String): Boolean = currentResource?.videoId == videoId || resourcesByVideoId.containsKey(videoId)
 
     fun playbackResource(videoId: String): PlaybackResource? =
         resourcesByVideoId[videoId] ?: currentResource?.takeIf { it.videoId == videoId }
@@ -877,7 +876,11 @@ class ExoMusicPlayer {
                     val ready =
                         withTimeoutOrNull(2_500L.milliseconds) {
                             while (outgoing.playbackState != Player.STATE_READY) {
-                                if (outgoing.playerError != null || outgoing.playbackState == Player.STATE_ENDED) return@withTimeoutOrNull false
+                                if (outgoing.playerError != null ||
+                                    outgoing.playbackState == Player.STATE_ENDED
+                                ) {
+                                    return@withTimeoutOrNull false
+                                }
                                 delay(25L.milliseconds)
                             }
                             true
@@ -1113,44 +1116,48 @@ class ExoMusicPlayer {
         val recoveryGeneration = playbackGeneration
         val recoveryKey = "$recoveryGeneration:${resource.videoId}:${resource.profileId}"
         if (recoveryKey in attemptedStallRecoveries || initialBufferRecoveryJob?.isActive == true) return
-        initialBufferRecoveryJob = scope.launch {
-            delay(15_000L.milliseconds)
-            val activePlayer = exoPlayer ?: return@launch
-            val activeResource = currentResource ?: return@launch
-            if (activePlayer.playbackState != Player.STATE_BUFFERING ||
-                !activePlayer.playWhenReady ||
-                activePlayer.currentPosition >= 5_000L ||
-                activeResource.videoId != resource.videoId ||
-                activeResource.profileId != resource.profileId ||
-                playbackGeneration != recoveryGeneration
-            ) {
-                return@launch
+        initialBufferRecoveryJob =
+            scope.launch {
+                delay(15_000L.milliseconds)
+                val activePlayer = exoPlayer ?: return@launch
+                val activeResource = currentResource ?: return@launch
+                if (activePlayer.playbackState != Player.STATE_BUFFERING ||
+                    !activePlayer.playWhenReady ||
+                    activePlayer.currentPosition >= 5_000L ||
+                    activeResource.videoId != resource.videoId ||
+                    activeResource.profileId != resource.profileId ||
+                    playbackGeneration != recoveryGeneration
+                ) {
+                    return@launch
+                }
+                attemptedStallRecoveries += recoveryKey
+                Timber.tag(TAG).w(
+                    "initial stream stalled, requesting alternate profile videoId=%s client=%s profile=%s",
+                    resource.videoId,
+                    resource.clientName,
+                    resource.profileId,
+                )
+                onStreamExpired?.invoke(
+                    StreamFailure(
+                        videoId = resource.videoId,
+                        clientName = resource.clientName,
+                        profileId = resource.profileId,
+                        responseCode = -1,
+                        urlHost = runCatching { resource.url.toUri().host }.getOrNull(),
+                        rangeHeader = lastResolvedRangeHeader,
+                        playbackGeneration = recoveryGeneration,
+                    ),
+                )
             }
-            attemptedStallRecoveries += recoveryKey
-            Timber.tag(TAG).w(
-                "initial stream stalled, requesting alternate profile videoId=%s client=%s profile=%s",
-                resource.videoId,
-                resource.clientName,
-                resource.profileId,
-            )
-            onStreamExpired?.invoke(
-                StreamFailure(
-                    videoId = resource.videoId,
-                    clientName = resource.clientName,
-                    profileId = resource.profileId,
-                    responseCode = -1,
-                    urlHost = runCatching { resource.url.toUri().host }.getOrNull(),
-                    rangeHeader = lastResolvedRangeHeader,
-                    playbackGeneration = recoveryGeneration,
-                ),
-            )
-        }
     }
 
     val exoPlayerInstance: ExoPlayer?
         get() = exoPlayer
 
-    fun setEffectiveArtworkUrl(songId: String, url: String) {
+    fun setEffectiveArtworkUrl(
+        songId: String,
+        url: String,
+    ) {
         _effectiveArtworkSongId = songId
         _effectiveArtworkUrl.value = url
     }

@@ -57,20 +57,20 @@ fun AutoPlaylistListItem(
         ) {
             // Thumbnail with icon background matching Android
             Box(
-                        modifier =
-                            Modifier
-                                .size(ListThumbnailSize) // Standard list thumbnail size
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(iconBackground),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = title,
-                            tint = iconTint,
-                            modifier = Modifier.size(ListThumbnailSize / 2), // Half of thumbnail size like Android
-                        )
-                    }
+                modifier =
+                    Modifier
+                        .size(ListThumbnailSize) // Standard list thumbnail size
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconBackground),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = iconTint,
+                    modifier = Modifier.size(ListThumbnailSize / 2), // Half of thumbnail size like Android
+                )
+            }
 
             Spacer(modifier = Modifier.width(16.dp))
 
@@ -119,42 +119,42 @@ fun AutoPlaylistGridItem(
             modifier = Modifier.padding(0.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-                // Thumbnail with icon background matching Android
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(iconBackground),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = iconTint,
-                        modifier = Modifier.size(56.dp), // match Android grid icon size
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+            // Thumbnail with icon background matching Android
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(iconBackground),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = iconTint,
+                    modifier = Modifier.size(56.dp), // match Android grid icon size
                 )
+            }
 
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

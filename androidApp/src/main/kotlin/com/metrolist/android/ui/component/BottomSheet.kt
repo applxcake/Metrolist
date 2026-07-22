@@ -20,10 +20,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -156,8 +156,7 @@ fun BottomSheet(
                                     placeable.placeRelative(0, 0)
                                 }
                             }
-                        }
-                        .fillMaxSize()
+                        }.fillMaxSize()
                         .focusProperties { canFocus = state.isExpanded }
                         .graphicsLayer {
                             alpha = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)

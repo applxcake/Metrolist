@@ -14,9 +14,13 @@ import org.w3c.dom.Node
 import javax.xml.parsers.DocumentBuilderFactory
 
 @Serializable
-private data class BetterLyricsResponse(val ttml: String)
+private data class BetterLyricsResponse(
+    val ttml: String,
+)
 
-class BetterLyricsProvider(private val httpClient: HttpClient) {
+class BetterLyricsProvider(
+    private val httpClient: HttpClient,
+) {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun getLyrics(
@@ -24,19 +28,25 @@ class BetterLyricsProvider(private val httpClient: HttpClient) {
         artist: String,
         duration: Long?,
         album: String? = null,
-    ): String? = try {
-        val response = httpClient.get("https://lyrics-api.boidu.dev/getLyrics") {
-            parameter("s", title)
-            parameter("a", artist)
-            if (duration != null && duration > 0) parameter("d", duration / 1000)
-            if (!album.isNullOrBlank()) parameter("al", album)
-            header("Accept", "application/json")
+    ): String? =
+        try {
+            val response =
+                httpClient.get("https://lyrics-api.boidu.dev/getLyrics") {
+                    parameter("s", title)
+                    parameter("a", artist)
+                    if (duration != null && duration > 0) parameter("d", duration / 1000)
+                    if (!album.isNullOrBlank()) parameter("al", album)
+                    header("Accept", "application/json")
+                }
+            if (response.status == HttpStatusCode.OK) {
+                val ttml = json.decodeFromString<BetterLyricsResponse>(response.body<String>()).ttml
+                parseTtmlToMlx(ttml, title, artist, "BetterLyrics").takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
         }
-        if (response.status == HttpStatusCode.OK) {
-            val ttml = json.decodeFromString<BetterLyricsResponse>(response.body<String>()).ttml
-            parseTtmlToMlx(ttml, title, artist, "BetterLyrics").takeIf { it.isNotBlank() }
-        } else null
-    } catch (_: Exception) { null }
 }
 
 private const val TTML_PARAMETER_NS = "http://www.w3.org/ns/ttml#parameter"
@@ -58,22 +68,43 @@ private data class TtmlLine(
     val key: String? = null,
 )
 
-private data class AgentEntry(val mlxId: String, val type: AgentType)
+private data class AgentEntry(
+    val mlxId: String,
+    val type: AgentType,
+)
 
-internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source: String): String {
+internal fun parseTtmlToMlx(
+    ttml: String,
+    title: String,
+    artist: String,
+    source: String,
+): String {
     val lines = mutableListOf<TtmlLine>()
     val agentTypes = mutableMapOf<String, String>()
 
     try {
         val factory = DocumentBuilderFactory.newInstance()
         factory.isNamespaceAware = true
-        try { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) } catch (_: Exception) {}
-        try { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) } catch (_: Exception) {}
-        try { factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) } catch (_: Exception) {}
+        try {
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
+        } catch (_: Exception) {
+        }
+        try {
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        } catch (_: Exception) {
+        }
+        try {
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        } catch (_: Exception) {
+        }
         try {
             factory.isXIncludeAware = false
-        } catch (_: Exception) {}
-        try { factory.isExpandEntityReferences = false } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
+        try {
+            factory.isExpandEntityReferences = false
+        } catch (_: Exception) {
+        }
 
         val root = factory.newDocumentBuilder().parse(ttml.byteInputStream()).documentElement
 
@@ -104,16 +135,18 @@ internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source:
         var groupCount = 0
         var otherCount = 0
         agentTypes.forEach { (id, type) ->
-            val agentType = when (type) {
-                "group" -> AgentType.GROUP
-                "other" -> AgentType.OTHER
-                else    -> AgentType.PERSON
-            }
-            val mlxId = when (agentType) {
-                AgentType.GROUP  -> "v${1000 + ++groupCount}"
-                AgentType.OTHER  -> "v${2000 + ++otherCount}"
-                AgentType.PERSON -> "v${++personCount}"
-            }
+            val agentType =
+                when (type) {
+                    "group" -> AgentType.GROUP
+                    "other" -> AgentType.OTHER
+                    else -> AgentType.PERSON
+                }
+            val mlxId =
+                when (agentType) {
+                    AgentType.GROUP -> "v${1000 + ++groupCount}"
+                    AgentType.OTHER -> "v${2000 + ++otherCount}"
+                    AgentType.PERSON -> "v${++personCount}"
+                }
             agentMap[id] = AgentEntry(mlxId, agentType)
         }
 
@@ -128,17 +161,28 @@ internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source:
             if (idx in consumed) return@forEachIndexed
 
             val startMs = (line.startTime * 1000).toLong()
-            val endMs   = line.endTime?.let { (it * 1000).toLong() }
+            val endMs = line.endTime?.let { (it * 1000).toLong() }
             val agentId = if (isMultiAgent) line.agent?.let { agentMap[it]?.mlxId } else null
 
             val nextBg = sortedLines.getOrNull(idx + 1)?.takeIf { it.isBackground }
-            val bgWords = if (nextBg != null && !line.isBackground) {
-                consumed.add(idx + 1)
-                nextBg.words
-            } else null
+            val bgWords =
+                if (nextBg != null && !line.isBackground) {
+                    consumed.add(idx + 1)
+                    nextBg.words
+                } else {
+                    null
+                }
 
             if (line.words.isNotEmpty() && endMs != null) {
-                val mainWords = line.words.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
+                val mainWords =
+                    line.words.map {
+                        MlxWord(
+                            it.text,
+                            (it.startSec * 1000).toLong(),
+                            (it.endSec * 1000).toLong(),
+                            it.hasTrailingSpace,
+                        )
+                    }
                 val bg = bgWords?.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
                 builder.line(startMs, endMs, agentId, mainWords, bg)
             } else if (endMs != null) {
@@ -150,14 +194,23 @@ internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source:
 
             if (!line.isBackground) {
                 val currentIdx = mainLineCount++
-                val romanMatch = (if (!line.key.isNullOrBlank()) romanKeyMap[line.key] else null)
-                    ?: romanLinesList.find { kotlin.math.abs(it.startTime - line.startTime) < 0.25 }
-                    ?: romanLinesList.getOrNull(currentIdx)
+                val romanMatch =
+                    (if (!line.key.isNullOrBlank()) romanKeyMap[line.key] else null)
+                        ?: romanLinesList.find { kotlin.math.abs(it.startTime - line.startTime) < 0.25 }
+                        ?: romanLinesList.getOrNull(currentIdx)
 
                 if (romanMatch != null) {
                     val rEndMs = romanMatch.endTime?.let { (it * 1000).toLong() } ?: endMs
                     if (romanMatch.words.isNotEmpty() && rEndMs != null) {
-                        val rMainWords = romanMatch.words.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
+                        val rMainWords =
+                            romanMatch.words.map {
+                                MlxWord(
+                                    it.text,
+                                    (it.startSec * 1000).toLong(),
+                                    (it.endSec * 1000).toLong(),
+                                    it.hasTrailingSpace,
+                                )
+                            }
                         builder.romanLine(startMs, rEndMs, agentId, rMainWords, null)
                     } else if (rEndMs != null) {
                         builder.romanLine(startMs, rEndMs, romanMatch.text, agentId, null)
@@ -176,7 +229,10 @@ internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source:
 
 private fun localName(el: Element) = el.localName ?: el.nodeName.substringAfterLast(':')
 
-private fun findChild(parent: Element, name: String): Element? {
+private fun findChild(
+    parent: Element,
+    name: String,
+): Element? {
     var child = parent.firstChild
     while (child != null) {
         if (child is Element && localName(child) == name) return child
@@ -185,7 +241,10 @@ private fun findChild(parent: Element, name: String): Element? {
     return null
 }
 
-private fun getAttr(el: Element, localName: String): String {
+private fun getAttr(
+    el: Element,
+    localName: String,
+): String {
     val ttm = el.getAttribute("ttm:$localName")
     if (ttm.isNotEmpty()) return ttm
     val direct = el.getAttribute(localName)
@@ -193,7 +252,10 @@ private fun getAttr(el: Element, localName: String): String {
     return el.getAttributeNS("http://www.w3.org/ns/ttml#metadata", localName)
 }
 
-private fun timingAttr(el: Element, localName: String): String {
+private fun timingAttr(
+    el: Element,
+    localName: String,
+): String {
     val direct = el.getAttribute(localName)
     if (direct.isNotEmpty()) return direct
     return el.getAttributeNS(TTML_PARAMETER_NS, localName)
@@ -208,7 +270,10 @@ private fun findFirstSpanBegin(p: Element): String? {
             val b = timingAttr(child, "begin")
             if (b.isNotEmpty()) {
                 val s = parseTime(b)
-                if (s < bestSeconds) { bestSeconds = s; best = b }
+                if (s < bestSeconds) {
+                    bestSeconds = s
+                    best = b
+                }
             }
         }
         child = child.nextSibling
@@ -216,11 +281,22 @@ private fun findFirstSpanBegin(p: Element): String? {
     return best
 }
 
-private fun walk(element: Element, lines: MutableList<TtmlLine>, offset: Double, parentAgent: String?) {
+private fun walk(
+    element: Element,
+    lines: MutableList<TtmlLine>,
+    offset: Double,
+    parentAgent: String?,
+) {
     var currentAgent = parentAgent
     when (localName(element)) {
-        "div" -> getAttr(element, "agent").let { if (it.isNotEmpty()) currentAgent = it }
-        "p"   -> { parseP(element, lines, offset, currentAgent); return }
+        "div" -> {
+            getAttr(element, "agent").let { if (it.isNotEmpty()) currentAgent = it }
+        }
+
+        "p" -> {
+            parseP(element, lines, offset, currentAgent)
+            return
+        }
     }
     var child = element.firstChild
     while (child != null) {
@@ -229,7 +305,12 @@ private fun walk(element: Element, lines: MutableList<TtmlLine>, offset: Double,
     }
 }
 
-private fun parseP(p: Element, lines: MutableList<TtmlLine>, offset: Double, divAgent: String?) {
+private fun parseP(
+    p: Element,
+    lines: MutableList<TtmlLine>,
+    offset: Double,
+    divAgent: String?,
+) {
     val begin = timingAttr(p, "begin").ifEmpty { findFirstSpanBegin(p) } ?: return
     val startTime = parseTime(begin) + offset
     val end = timingAttr(p, "end")
@@ -246,10 +327,19 @@ private fun parseP(p: Element, lines: MutableList<TtmlLine>, offset: Double, div
     while (child != null) {
         if (child is Element && localName(child) == "span") {
             when (getAttr(child, "role")) {
-                "x-bg" -> if (isPBackground) parseWordSpan(child, offset, spanInfos)
-                          else parseBackgroundSpan(child, startTime, offset)?.let { backgroundLines.add(it) }
+                "x-bg" -> {
+                    if (isPBackground) {
+                        parseWordSpan(child, offset, spanInfos)
+                    } else {
+                        parseBackgroundSpan(child, startTime, offset)?.let { backgroundLines.add(it) }
+                    }
+                }
+
                 "x-translation", "x-roman" -> {}
-                else -> parseWordSpan(child, offset, spanInfos)
+
+                else -> {
+                    parseWordSpan(child, offset, spanInfos)
+                }
             }
         }
         child = child.nextSibling
@@ -266,18 +356,27 @@ private fun parseP(p: Element, lines: MutableList<TtmlLine>, offset: Double, div
     }
 }
 
-private fun parseWordSpan(span: Element, offset: Double, out: MutableList<TtmlWord>) {
+private fun parseWordSpan(
+    span: Element,
+    offset: Double,
+    out: MutableList<TtmlWord>,
+) {
     val begin = timingAttr(span, "begin")
     val end = timingAttr(span, "end")
     if (begin.isEmpty() || end.isEmpty()) return
     val text = span.textContent ?: ""
     val next = span.nextSibling
-    val hasTrailingSpace = (text.isNotEmpty() && text.last().isWhitespace()) ||
-        (next?.nodeType == Node.TEXT_NODE && next.textContent?.firstOrNull()?.isWhitespace() == true)
+    val hasTrailingSpace =
+        (text.isNotEmpty() && text.last().isWhitespace()) ||
+            (next?.nodeType == Node.TEXT_NODE && next.textContent?.firstOrNull()?.isWhitespace() == true)
     out.add(TtmlWord(text.trim(), parseTime(begin) + offset, parseTime(end) + offset, hasTrailingSpace))
 }
 
-private fun parseBackgroundSpan(span: Element, parentStart: Double, offset: Double): TtmlLine? {
+private fun parseBackgroundSpan(
+    span: Element,
+    parentStart: Double,
+    offset: Double,
+): TtmlLine? {
     val begin = timingAttr(span, "begin")
     val end = timingAttr(span, "end")
     val start = if (begin.isNotEmpty()) parseTime(begin) + offset else parentStart
@@ -309,8 +408,9 @@ private fun getDirectText(el: Element): String {
     val sb = StringBuilder()
     var child = el.firstChild
     while (child != null) {
-        if (child.nodeType == Node.TEXT_NODE) sb.append(child.textContent)
-        else if (child is Element && localName(child) == "span") {
+        if (child.nodeType == Node.TEXT_NODE) {
+            sb.append(child.textContent)
+        } else if (child is Element && localName(child) == "span") {
             val role = getAttr(child, "role")
             if (role != "x-bg" && role != "x-translation" && role != "x-roman") sb.append(child.textContent)
         }
@@ -319,18 +419,20 @@ private fun getDirectText(el: Element): String {
     return sb.toString()
 }
 
-private fun buildLineText(words: List<TtmlWord>) = buildString {
-    words.forEachIndexed { i, w ->
-        append(w.text)
-        if (w.hasTrailingSpace && !w.text.endsWith('-') && i < words.lastIndex) append(" ")
-    }
-}.trim()
+private fun buildLineText(words: List<TtmlWord>) =
+    buildString {
+        words.forEachIndexed { i, w ->
+            append(w.text)
+            if (w.hasTrailingSpace && !w.text.endsWith('-') && i < words.lastIndex) append(" ")
+        }
+    }.trim()
 
 private fun parseTransliterations(
     root: Element,
     globalOffset: Double,
 ): List<TtmlLine> {
     val result = mutableListOf<TtmlLine>()
+
     fun walkForTransliteration(node: Node) {
         var child = node.firstChild
         while (child != null) {
@@ -361,7 +463,11 @@ private fun parseTransliterationElement(
             if (name == "transliteration") {
                 parseTransliterationElement(child, offset, out)
             } else if (name == "text" || name == "p") {
-                val lineKey = getAttr(child, "for").ifEmpty { getAttr(child, "key") }.ifEmpty { getAttr(child, "id") }.takeIf { it.isNotEmpty() }
+                val lineKey =
+                    getAttr(
+                        child,
+                        "for",
+                    ).ifEmpty { getAttr(child, "key") }.ifEmpty { getAttr(child, "id") }.takeIf { it.isNotEmpty() }
                 val spanInfos = mutableListOf<TtmlWord>()
                 var spanChild = child.firstChild
                 var firstBegin: String? = null
@@ -397,7 +503,8 @@ private fun parseTime(time: String): Double {
         return if (c1 == c2) {
             (t.substring(0, c1).toIntOrNull() ?: 0) * 60.0 + (t.substring(c1 + 1).toDoubleOrNull() ?: 0.0)
         } else {
-            (t.substring(0, c1).toIntOrNull() ?: 0) * 3600.0 + (t.substring(c1 + 1, c2).toIntOrNull() ?: 0) * 60.0 + (t.substring(c2 + 1).toDoubleOrNull() ?: 0.0)
+            (t.substring(0, c1).toIntOrNull() ?: 0) * 3600.0 + (t.substring(c1 + 1, c2).toIntOrNull() ?: 0) * 60.0 +
+                (t.substring(c2 + 1).toDoubleOrNull() ?: 0.0)
         }
     }
     if (t.endsWith("ms")) return (t.substring(0, t.length - 2).toDoubleOrNull() ?: 0.0) / 1000.0
@@ -411,7 +518,10 @@ private fun parseTime(time: String): Double {
 }
 
 @Serializable
-private data class UnisonResponse(val success: Boolean, val data: UnisonData? = null)
+private data class UnisonResponse(
+    val success: Boolean,
+    val data: UnisonData? = null,
+)
 
 @Serializable
 private data class UnisonData(
@@ -419,7 +529,9 @@ private data class UnisonData(
     val format: String? = null,
 )
 
-class UnisonProvider(private val httpClient: HttpClient) {
+class UnisonProvider(
+    private val httpClient: HttpClient,
+) {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun getLyrics(
@@ -428,37 +540,48 @@ class UnisonProvider(private val httpClient: HttpClient) {
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
-    ): String? = try {
-        val response = httpClient.get("https://unison.boidu.dev/lyrics") {
-            if (!videoId.isNullOrBlank()) {
-                parameter("v", videoId)
-            } else {
-                parameter("song", title)
-                parameter("artist", artist)
-                if (!album.isNullOrBlank()) parameter("album", album)
-                if (duration != null && duration > 0) parameter("duration", duration / 1000)
-            }
-            header("Accept", "application/json")
+    ): String? =
+        try {
+            val response =
+                httpClient.get("https://unison.boidu.dev/lyrics") {
+                    if (!videoId.isNullOrBlank()) {
+                        parameter("v", videoId)
+                    } else {
+                        parameter("song", title)
+                        parameter("artist", artist)
+                        if (!album.isNullOrBlank()) parameter("album", album)
+                        if (duration != null && duration > 0) parameter("duration", duration / 1000)
+                    }
+                    header("Accept", "application/json")
+                }
+            if (response.status != HttpStatusCode.OK) return null
+
+            val body = json.decodeFromString<UnisonResponse>(response.body<String>())
+            if (!body.success) return null
+            val data = body.data ?: return null
+            val lyrics = data.lyrics?.takeIf { it.isNotBlank() } ?: return null
+
+            when (data.format?.lowercase()) {
+                "ttml" -> parseTtmlToMlx(lyrics, title, artist, "Unison")
+                "lrc" -> parseLrcToMlx(lyrics, title, artist)
+                else -> parsePlainToMlx(lyrics, title, artist)
+            }.takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
         }
-        if (response.status != HttpStatusCode.OK) return null
-
-        val body = json.decodeFromString<UnisonResponse>(response.body<String>())
-        if (!body.success) return null
-        val data = body.data ?: return null
-        val lyrics = data.lyrics?.takeIf { it.isNotBlank() } ?: return null
-
-        when (data.format?.lowercase()) {
-            "ttml" -> parseTtmlToMlx(lyrics, title, artist, "Unison")
-            "lrc"  -> parseLrcToMlx(lyrics, title, artist)
-            else   -> parsePlainToMlx(lyrics, title, artist)
-        }.takeIf { it.isNotBlank() }
-    } catch (_: Exception) { null }
 }
 
 private val lrcTimeTag = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
 
-private fun parseLrcToMlx(lrc: String, title: String, artist: String): String {
-    data class Entry(val ms: Long, val text: String)
+private fun parseLrcToMlx(
+    lrc: String,
+    title: String,
+    artist: String,
+): String {
+    data class Entry(
+        val ms: Long,
+        val text: String,
+    )
     val entries = mutableListOf<Entry>()
 
     lrc.lineSequence().forEach { rawLine ->
@@ -470,14 +593,15 @@ private fun parseLrcToMlx(lrc: String, title: String, artist: String): String {
         if (text.isEmpty()) return@forEach
 
         matches.forEach { m ->
-            val min  = m.groupValues[1].toLongOrNull() ?: return@forEach
-            val sec  = m.groupValues[2].toLongOrNull() ?: return@forEach
-            val frac = when (m.groupValues[3].length) {
-                0    -> 0L
-                1    -> m.groupValues[3].toLong() * 100
-                2    -> m.groupValues[3].toLong() * 10
-                else -> m.groupValues[3].take(3).toLong()
-            }
+            val min = m.groupValues[1].toLongOrNull() ?: return@forEach
+            val sec = m.groupValues[2].toLongOrNull() ?: return@forEach
+            val frac =
+                when (m.groupValues[3].length) {
+                    0 -> 0L
+                    1 -> m.groupValues[3].toLong() * 100
+                    2 -> m.groupValues[3].toLong() * 10
+                    else -> m.groupValues[3].take(3).toLong()
+                }
             entries.add(Entry(min * 60_000 + sec * 1_000 + frac, text))
         }
     }
@@ -487,7 +611,11 @@ private fun parseLrcToMlx(lrc: String, title: String, artist: String): String {
     return builder.build()
 }
 
-private fun parsePlainToMlx(text: String, title: String, artist: String): String {
+private fun parsePlainToMlx(
+    text: String,
+    title: String,
+    artist: String,
+): String {
     val builder = MlxBuilder().meta("Unison").song(title = title, artist = artist)
     text.lineSequence().forEach { builder.unsyncedLine(it.trimEnd()) }
     return builder.build()

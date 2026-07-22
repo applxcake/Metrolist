@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +34,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -279,6 +279,7 @@ class ListenTogetherClient {
     private var webSocketSession: DefaultClientWebSocketSession? = null
     private var pingJob: Job? = null
     private var reconnectAttempts = 0
+
     @Volatile
     private var closed = false
 
@@ -459,7 +460,15 @@ class ListenTogetherClient {
             clearPersistedSession()
             return
         }
-        val raw = listOf(token, roomCode, username, wasHost.toString(), sessionStartTime.toString(), serverUrl).joinToString(SECRET_SEPARATOR)
+        val raw =
+            listOf(
+                token,
+                roomCode,
+                username,
+                wasHost.toString(),
+                sessionStartTime.toString(),
+                serverUrl,
+            ).joinToString(SECRET_SEPARATOR)
         Settings.shared.listenTogetherDesktopSession = raw
     }
 
@@ -683,11 +692,12 @@ class ListenTogetherClient {
 
                 MessageTypes.USER_JOINED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? UserJoinedPayload ?: return
-                    _roomState.value = _roomState.value?.let { state ->
-                        state.copy(
-                            users = state.users + UserInfo(payload.userId, payload.username, false),
-                        )
-                    }
+                    _roomState.value =
+                        _roomState.value?.let { state ->
+                            state.copy(
+                                users = state.users + UserInfo(payload.userId, payload.username, false),
+                            )
+                        }
                     _pendingJoinRequests.value = _pendingJoinRequests.value.filter { it.userId != payload.userId }
 
                     log(LogLevel.INFO, "User joined", payload.username)
@@ -696,11 +706,12 @@ class ListenTogetherClient {
 
                 MessageTypes.USER_LEFT -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? UserLeftPayload ?: return
-                    _roomState.value = _roomState.value?.let { state ->
-                        state.copy(
-                            users = state.users.filter { it.userId != payload.userId },
-                        )
-                    }
+                    _roomState.value =
+                        _roomState.value?.let { state ->
+                            state.copy(
+                                users = state.users.filter { it.userId != payload.userId },
+                            )
+                        }
                     log(LogLevel.INFO, "User left", payload.username)
                     eventQueue.trySend(ListenTogetherEvent.UserLeft(payload.userId, payload.username))
                 }
@@ -708,14 +719,16 @@ class ListenTogetherClient {
                 MessageTypes.HOST_CHANGED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? HostChangedPayload ?: return
                     val previousRole = _role.value
-                    _roomState.value = _roomState.value?.let { state ->
-                        state.copy(
-                            hostId = payload.newHostId,
-                            users = state.users.map {
-                                it.copy(isHost = it.userId == payload.newHostId)
-                            },
-                        )
-                    }
+                    _roomState.value =
+                        _roomState.value?.let { state ->
+                            state.copy(
+                                hostId = payload.newHostId,
+                                users =
+                                    state.users.map {
+                                        it.copy(isHost = it.userId == payload.newHostId)
+                                    },
+                            )
+                        }
                     if (payload.newHostId == _userId.value) {
                         _role.value = RoomRole.HOST
                     } else if (_role.value == RoomRole.HOST) {
@@ -750,35 +763,38 @@ class ListenTogetherClient {
 
                     when (payload.action) {
                         PlaybackActions.PLAY -> {
-                            _roomState.value = _roomState.value?.let { state ->
-                                state.copy(
-                                    isPlaying = true,
-                                    position = payload.position ?: state.position,
-                                    lastUpdate = payload.serverTime ?: state.lastUpdate,
-                                    revision = maxOf(state.revision, payload.revision),
-                                )
-                            }
+                            _roomState.value =
+                                _roomState.value?.let { state ->
+                                    state.copy(
+                                        isPlaying = true,
+                                        position = payload.position ?: state.position,
+                                        lastUpdate = payload.serverTime ?: state.lastUpdate,
+                                        revision = maxOf(state.revision, payload.revision),
+                                    )
+                                }
                         }
 
                         PlaybackActions.PAUSE -> {
-                            _roomState.value = _roomState.value?.let { state ->
-                                state.copy(
-                                    isPlaying = false,
-                                    position = payload.position ?: state.position,
-                                    lastUpdate = payload.serverTime ?: state.lastUpdate,
-                                    revision = maxOf(state.revision, payload.revision),
-                                )
-                            }
+                            _roomState.value =
+                                _roomState.value?.let { state ->
+                                    state.copy(
+                                        isPlaying = false,
+                                        position = payload.position ?: state.position,
+                                        lastUpdate = payload.serverTime ?: state.lastUpdate,
+                                        revision = maxOf(state.revision, payload.revision),
+                                    )
+                                }
                         }
 
                         PlaybackActions.SEEK -> {
-                            _roomState.value = _roomState.value?.let { state ->
-                                state.copy(
-                                    position = payload.position ?: state.position,
-                                    lastUpdate = payload.serverTime ?: state.lastUpdate,
-                                    revision = maxOf(state.revision, payload.revision),
-                                )
-                            }
+                            _roomState.value =
+                                _roomState.value?.let { state ->
+                                    state.copy(
+                                        position = payload.position ?: state.position,
+                                        lastUpdate = payload.serverTime ?: state.lastUpdate,
+                                        revision = maxOf(state.revision, payload.revision),
+                                    )
+                                }
                         }
 
                         PlaybackActions.CHANGE_TRACK -> {
@@ -838,21 +854,30 @@ class ListenTogetherClient {
                         }
 
                         PlaybackActions.QUEUE_CLEAR -> {
-                            _roomState.value = _roomState.value?.copy(queue = emptyList(), revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision))
+                            _roomState.value =
+                                _roomState.value?.copy(
+                                    queue = emptyList(),
+                                    revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
+                                )
                         }
 
                         PlaybackActions.SET_VOLUME -> {
                             val vol = payload.volume
                             if (vol != null) {
-                                _roomState.value = _roomState.value?.copy(volume = vol.coerceIn(0f, 1f), revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision))
+                                _roomState.value =
+                                    _roomState.value?.copy(
+                                        volume = vol.coerceIn(0f, 1f),
+                                        revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
+                                    )
                             }
                         }
 
                         PlaybackActions.SYNC_QUEUE -> {
-                            _roomState.value = _roomState.value?.copy(
-                                queue = payload.queue.orEmpty(),
-                                revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
-                            )
+                            _roomState.value =
+                                _roomState.value?.copy(
+                                    queue = payload.queue.orEmpty(),
+                                    revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
+                                )
                         }
                     }
 
@@ -877,15 +902,16 @@ class ListenTogetherClient {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? SyncStatePayload ?: return
                     if (!acceptRevision(payload.revision)) return
                     log(LogLevel.DEBUG, "Sync state received")
-                    _roomState.value = _roomState.value?.copy(
-                        currentTrack = payload.currentTrack,
-                        isPlaying = payload.isPlaying,
-                        position = payload.position,
-                        lastUpdate = payload.lastUpdate,
-                        queue = payload.queue ?: _roomState.value?.queue.orEmpty(),
-                        volume = payload.volume ?: _roomState.value?.volume ?: 1f,
-                        revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
-                    )
+                    _roomState.value =
+                        _roomState.value?.copy(
+                            currentTrack = payload.currentTrack,
+                            isPlaying = payload.isPlaying,
+                            position = payload.position,
+                            lastUpdate = payload.lastUpdate,
+                            queue = payload.queue ?: _roomState.value?.queue.orEmpty(),
+                            volume = payload.volume ?: _roomState.value?.volume ?: 1f,
+                            revision = maxOf(_roomState.value?.revision ?: 0L, payload.revision),
+                        )
                     eventQueue.trySend(ListenTogetherEvent.SyncStateReceived(payload))
                 }
 

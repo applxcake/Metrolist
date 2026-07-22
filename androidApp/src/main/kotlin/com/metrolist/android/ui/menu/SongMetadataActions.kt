@@ -22,11 +22,12 @@ internal suspend fun editSongMetadata(
 
         val firstMap = dao.songArtistMap(song.id).minByOrNull { it.position }
         firstMap?.let { dao.delete(it) }
-        val localArtist = ArtistEntity(
-            id = ArtistEntity.generateArtistId(),
-            name = artistName,
-            isLocal = true,
-        )
+        val localArtist =
+            ArtistEntity(
+                id = ArtistEntity.generateArtistId(),
+                name = artistName,
+                isLocal = true,
+            )
         dao.upsert(localArtist)
         dao.upsert(SongArtistMap(song.id, localArtist.id, firstMap?.position ?: 0))
     }

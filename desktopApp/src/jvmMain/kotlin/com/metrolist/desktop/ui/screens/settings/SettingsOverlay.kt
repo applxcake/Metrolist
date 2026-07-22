@@ -146,246 +146,246 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val compact = maxWidth < 720.dp
                     Row(modifier = Modifier.fillMaxSize()) {
-                    if (!compact || !showCompactDetail) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .then(if (compact) Modifier.fillMaxWidth() else Modifier.width(280.dp))
-                                .fillMaxHeight()
-                                .background(colorScheme.surfaceContainerLowest)
-                                .padding(16.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "Settings",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.onSurface,
-                            )
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().height(40.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        if (!compact || !showCompactDetail) {
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .then(if (compact) Modifier.fillMaxWidth() else Modifier.width(280.dp))
+                                        .fillMaxHeight()
+                                        .background(colorScheme.surfaceContainerLowest)
+                                        .padding(16.dp),
                             ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.Search,
-                                    contentDescription = "Search",
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                                    if (searchQuery.isEmpty()) {
-                                        Text(
-                                            "Search settings...",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    androidx.compose.foundation.text.BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        textStyle =
-                                            MaterialTheme.typography.bodyMedium.copy(
-                                                color = colorScheme.onSurface,
-                                            ),
-                                        modifier = Modifier.fillMaxSize(),
-                                        singleLine = true,
-                                        cursorBrush = SolidColor(colorScheme.primary),
-                                        decorationBox = { innerTextField -> innerTextField() },
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Settings",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.onSurface,
                                     )
                                 }
-                            }
-                        }
 
-                        Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(12.dp))
 
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            items(SettingsSection.entries, key = { it.ordinal }) { section ->
-                                val isSelected = selectedSection == section
-
-                                val animatedIconColor by animateColorAsState(
-                                    targetValue = if (isSelected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                    label = "iconBgColor",
-                                )
-                                val animatedIconTint by animateColorAsState(
-                                    targetValue = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                    label = "iconTint",
-                                )
-
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .selectable(
-                                                selected = isSelected,
-                                                role = Role.Tab,
-                                                onClick = {
-                                                 selectedSection = section
-                                                 searchQuery = ""
-                                                 showCompactDetail = true
-                                                },
-                                            ).padding(horizontal = 8.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.size(40.dp),
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = animatedIconColor,
-                                    ) {
-                                        Icon(
-                                            section.icon,
-                                            contentDescription = section.title,
-                                            tint = animatedIconTint,
-                                            modifier = Modifier.fillMaxSize().padding(8.dp),
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            section.title,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    }
-
-                    if (!compact) {
-                    Box(
-                        modifier = Modifier.fillMaxHeight().width(1.dp).background(colorScheme.outlineVariant),
-                    )
-                    }
-
-                    if (!compact || showCompactDetail) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(top = if (compact) 56.dp else 0.dp),
-                        ) {
-                            if (UiState.showThemeSettings) {
-                                ThemeSettingsScreen()
-                            } else {
-                                androidx.compose.animation.AnimatedContent(
-                                    targetState = selectedSection,
-                                    transitionSpec = {
-                                        val isForward = targetState.ordinal > initialState.ordinal
-                                        (
-                                            slideInVertically(
-                                                animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                                initialOffsetY = { if (isForward) it else -it },
-                                            ) + fadeIn(animationSpec = tween(300))
-                                        ) togetherWith (
-                                            slideOutVertically(
-                                                animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                                targetOffsetY = { if (isForward) -it else it },
-                                            ) + fadeOut(animationSpec = tween(200))
-                                        )
-                                    },
-                                    label = "settingsContent",
-                                ) { section ->
-                                    when (section) {
-                                        SettingsSection.APPEARANCE -> {
-                                            AppearanceSettingsScreen(
-                                                colorScheme = colorScheme,
-                                            )
-                                        }
-
-                                        else -> {
-                                            section.screen(colorScheme)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (searchQuery.isNotEmpty()) {
                                 Surface(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = colorScheme.primaryContainer,
+                                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Icon(
                                             MetrolistIcons.Outlined.Search,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = colorScheme.onPrimaryContainer,
+                                            contentDescription = "Search",
+                                            tint = colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
                                         )
-                                        Text(
-                                            "Searching: \"$searchQuery\"",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colorScheme.onPrimaryContainer,
-                                        )
-                                        IconButton(
-                                            onClick = { searchQuery = "" },
-                                            modifier = Modifier.size(20.dp),
-                                        ) {
-                                            Icon(
-                                                MetrolistIcons.Default.Close,
-                                                contentDescription = "Clear search",
-                                                modifier = Modifier.size(14.dp),
-                                                tint = colorScheme.onPrimaryContainer,
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                                            if (searchQuery.isEmpty()) {
+                                                Text(
+                                                    "Search settings...",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            androidx.compose.foundation.text.BasicTextField(
+                                                value = searchQuery,
+                                                onValueChange = { searchQuery = it },
+                                                textStyle =
+                                                    MaterialTheme.typography.bodyMedium.copy(
+                                                        color = colorScheme.onSurface,
+                                                    ),
+                                                modifier = Modifier.fillMaxSize(),
+                                                singleLine = true,
+                                                cursorBrush = SolidColor(colorScheme.primary),
+                                                decorationBox = { innerTextField -> innerTextField() },
                                             )
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.height(16.dp))
+
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    items(SettingsSection.entries, key = { it.ordinal }) { section ->
+                                        val isSelected = selectedSection == section
+
+                                        val animatedIconColor by animateColorAsState(
+                                            targetValue = if (isSelected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
+                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                            label = "iconBgColor",
+                                        )
+                                        val animatedIconTint by animateColorAsState(
+                                            targetValue = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                            label = "iconTint",
+                                        )
+
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .selectable(
+                                                        selected = isSelected,
+                                                        role = Role.Tab,
+                                                        onClick = {
+                                                            selectedSection = section
+                                                            searchQuery = ""
+                                                            showCompactDetail = true
+                                                        },
+                                                    ).padding(horizontal = 8.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier.size(40.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = animatedIconColor,
+                                            ) {
+                                                Icon(
+                                                    section.icon,
+                                                    contentDescription = section.title,
+                                                    tint = animatedIconTint,
+                                                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    section.title,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = colorScheme.onSurface,
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
 
-                        IconButton(
-                            onClick = { UiState.showSettings = false },
-                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Default.Close,
-                                contentDescription = "Close",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                        if (!compact) {
+                            Box(
+                                modifier = Modifier.fillMaxHeight().width(1.dp).background(colorScheme.outlineVariant),
                             )
                         }
-                        if (compact) {
-                            IconButton(
-                                onClick = { showCompactDetail = false },
-                                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+
+                        if (!compact || showCompactDetail) {
+                            Box(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             ) {
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back to settings categories",
-                                    tint = colorScheme.onSurfaceVariant,
-                                )
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .padding(top = if (compact) 56.dp else 0.dp),
+                                ) {
+                                    if (UiState.showThemeSettings) {
+                                        ThemeSettingsScreen()
+                                    } else {
+                                        androidx.compose.animation.AnimatedContent(
+                                            targetState = selectedSection,
+                                            transitionSpec = {
+                                                val isForward = targetState.ordinal > initialState.ordinal
+                                                (
+                                                    slideInVertically(
+                                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                                        initialOffsetY = { if (isForward) it else -it },
+                                                    ) + fadeIn(animationSpec = tween(300))
+                                                ) togetherWith (
+                                                    slideOutVertically(
+                                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                                        targetOffsetY = { if (isForward) -it else it },
+                                                    ) + fadeOut(animationSpec = tween(200))
+                                                )
+                                            },
+                                            label = "settingsContent",
+                                        ) { section ->
+                                            when (section) {
+                                                SettingsSection.APPEARANCE -> {
+                                                    AppearanceSettingsScreen(
+                                                        colorScheme = colorScheme,
+                                                    )
+                                                }
+
+                                                else -> {
+                                                    section.screen(colorScheme)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (searchQuery.isNotEmpty()) {
+                                        Surface(
+                                            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = colorScheme.primaryContainer,
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Icon(
+                                                    MetrolistIcons.Outlined.Search,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = colorScheme.onPrimaryContainer,
+                                                )
+                                                Text(
+                                                    "Searching: \"$searchQuery\"",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = colorScheme.onPrimaryContainer,
+                                                )
+                                                IconButton(
+                                                    onClick = { searchQuery = "" },
+                                                    modifier = Modifier.size(20.dp),
+                                                ) {
+                                                    Icon(
+                                                        MetrolistIcons.Default.Close,
+                                                        contentDescription = "Clear search",
+                                                        modifier = Modifier.size(14.dp),
+                                                        tint = colorScheme.onPrimaryContainer,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = { UiState.showSettings = false },
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Default.Close,
+                                        contentDescription = "Close",
+                                        tint = colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                if (compact) {
+                                    IconButton(
+                                        onClick = { showCompactDetail = false },
+                                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Back to settings categories",
+                                            tint = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                    }
                     }
                     if (compact && !showCompactDetail) {
                         IconButton(

@@ -42,10 +42,11 @@ class SpeedDialItemTest {
                 id = "song",
                 title = "Song",
                 thumbnail = null,
-                artists = listOf(
-                    ArtistTiny(id = "artist-1", name = "Earth, Wind & Fire"),
-                    ArtistTiny(id = null, name = "Guest, Jr."),
-                ),
+                artists =
+                    listOf(
+                        ArtistTiny(id = "artist-1", name = "Earth, Wind & Fire"),
+                        ArtistTiny(id = null, name = "Guest, Jr."),
+                    ),
                 album = null,
             )
 

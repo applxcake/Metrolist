@@ -5,27 +5,25 @@
 
 package com.metrolist.shared.settings
 
-import com.russhwolf.settings.Settings as KmpSettings
-import kotlinx.serialization.Serializable
-import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
-import com.metrolist.shared.constants.AndroidMiniPlayerAnchorToNavBarKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
+import com.metrolist.shared.constants.AndroidMiniPlayerAnchorToNavBarKey
+import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
+import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
-import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
+import com.metrolist.shared.constants.GitHubNTransformEnabledKey
+import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
+import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
+import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
+import com.metrolist.shared.constants.PendingContinuePlaybackKey
+import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
-import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
-import com.metrolist.shared.constants.DownloadQueueJsonKey
-import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
-import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
-import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
-import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SlimNavBarKey
@@ -34,12 +32,16 @@ import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.UseColorfulIconsKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
+import kotlinx.serialization.Serializable
+import com.russhwolf.settings.Settings as KmpSettings
 
 /**
  * Central settings manager for Metrolist.
  * Handles persistence and reactivity for all user preferences.
  */
-class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
+class Settings(
+    settings: KmpSettings,
+) : BasePreferenceManager(settings) {
     // --- Account & Session ---
     var visitorData by preference("")
     var dataSyncId by preference("")
@@ -137,6 +139,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
     var lyricsClickToSeek by preference(true)
+
     /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
     var lyricsAutoScroll by preference(true)
@@ -157,9 +160,13 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lyricsRomanizationEnabled by preference(false)
     var lyricsRomanizeAsMain by preference(false)
     var lyricsRomanizeCyrillicByLine by preference(false)
-    var lyricsRomanizeLanguages by preference("Japanese:true,Korean:true,Chinese:true,Hindi:true,Punjabi:true,Russian:true,Ukrainian:true,Serbian:true,Bulgarian:true,Belarusian:true,Kyrgyz:true,Macedonian:true")
+    var lyricsRomanizeLanguages by preference(
+        "Japanese:true,Korean:true,Chinese:true,Hindi:true,Punjabi:true,Russian:true,Ukrainian:true,Serbian:true,Bulgarian:true,Belarusian:true,Kyrgyz:true,Macedonian:true",
+    )
+
     /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
     var respectAgentPositioning by preference(true)
+
     /** When true, status bars are hidden while lyrics fullscreen is active in the player. */
     var lyricsHideStatusBarInFullscreen by preference(false)
 
@@ -347,11 +354,10 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
             NavItem("history", "History"),
             NavItem("stats", "Stats"),
             NavItem("together", "Together"),
-        ).joinToString(",") { "${it.id}:${it.visible}" }
+        ).joinToString(",") { "${it.id}:${it.visible}" },
     )
 
-    fun getHomeSectionOrderList(): List<Int> =
-        homeSectionOrder.split(",").filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: 0 }
+    fun getHomeSectionOrderList(): List<Int> = homeSectionOrder.split(",").filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: 0 }
 
     fun setHomeSectionOrderList(value: List<Int>) {
         homeSectionOrder = value.joinToString(",")
@@ -359,20 +365,22 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
 
     fun exportPortableSettings(): PortableSettings =
         PortableSettings(
-            entries = settings.keys
-                .asSequence()
-                .mapNotNull { key ->
-                    val type = settingTypes[key] ?: return@mapNotNull null
-                    val value = when (type) {
-                        SettingType.STRING -> settings.getStringOrNull(key)
-                        SettingType.BOOLEAN -> settings.getBooleanOrNull(key)?.toString()
-                        SettingType.INT -> settings.getIntOrNull(key)?.toString()
-                        SettingType.LONG -> settings.getLongOrNull(key)?.toString()
-                        SettingType.FLOAT -> settings.getFloatOrNull(key)?.toString()
-                    }
-                    value?.let { PortableSetting(key, type, it) }
-                }.sortedBy(PortableSetting::key)
-                .toList(),
+            entries =
+                settings.keys
+                    .asSequence()
+                    .mapNotNull { key ->
+                        val type = settingTypes[key] ?: return@mapNotNull null
+                        val value =
+                            when (type) {
+                                SettingType.STRING -> settings.getStringOrNull(key)
+                                SettingType.BOOLEAN -> settings.getBooleanOrNull(key)?.toString()
+                                SettingType.INT -> settings.getIntOrNull(key)?.toString()
+                                SettingType.LONG -> settings.getLongOrNull(key)?.toString()
+                                SettingType.FLOAT -> settings.getFloatOrNull(key)?.toString()
+                            }
+                        value?.let { PortableSetting(key, type, it) }
+                    }.sortedBy(PortableSetting::key)
+                    .toList(),
         )
 
     fun importPortableSettings(backup: PortableSettings) {
@@ -401,12 +409,15 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
 
     fun portableSettingsFromLegacy(values: Map<String, Any>): PortableSettings =
         PortableSettings(
-            entries = values.mapNotNull { (sourceKey, rawValue) ->
-                val key = legacySettingAliases[sourceKey] ?: sourceKey
-                val type = settingTypes[key] ?: return@mapNotNull null
-                val value = legacyValue(key, type, rawValue) ?: return@mapNotNull null
-                PortableSetting(key, type, value)
-            }.distinctBy(PortableSetting::key).sortedBy(PortableSetting::key),
+            entries =
+                values
+                    .mapNotNull { (sourceKey, rawValue) ->
+                        val key = legacySettingAliases[sourceKey] ?: sourceKey
+                        val type = settingTypes[key] ?: return@mapNotNull null
+                        val value = legacyValue(key, type, rawValue) ?: return@mapNotNull null
+                        PortableSetting(key, type, value)
+                    }.distinctBy(PortableSetting::key)
+                    .sortedBy(PortableSetting::key),
         )
 
     private fun getHomeSectionVisibilityMap(): Map<String, Boolean> =
@@ -415,10 +426,12 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
             parts[0] to (parts.getOrNull(1) == "true")
         }
 
-    fun shouldShowHomeSection(sectionTitle: String): Boolean =
-        getHomeSectionVisibilityMap().getOrDefault(sectionTitle, true)
+    fun shouldShowHomeSection(sectionTitle: String): Boolean = getHomeSectionVisibilityMap().getOrDefault(sectionTitle, true)
 
-    fun toggleHomeSectionVisibility(sectionTitle: String, visible: Boolean) {
+    fun toggleHomeSectionVisibility(
+        sectionTitle: String,
+        visible: Boolean,
+    ) {
         val current = getHomeSectionVisibilityMap().toMutableMap()
         current[sectionTitle] = visible
         homeSectionVisibility = current.entries.joinToString(",") { "${it.key}:${it.value}" }
@@ -524,53 +537,146 @@ private val legacySettingAliases =
         "lastfmUseNowPlaying" to "lastFmUseNowPlaying",
     )
 
-private fun legacyValue(key: String, type: SettingType, value: Any): String? =
+private fun legacyValue(
+    key: String,
+    type: SettingType,
+    value: Any,
+): String? =
     when (type) {
-        SettingType.STRING -> value as? String
-        SettingType.BOOLEAN -> (value as? Boolean)?.toString()
-        SettingType.INT -> when (value) {
-            is Int -> value.toString()
-            is String -> legacyEnumOrdinal(key, value)?.toString()
-            else -> null
+        SettingType.STRING -> {
+            value as? String
         }
-        SettingType.LONG -> (value as? Long)?.toString()
-        SettingType.FLOAT -> (value as? Float)?.takeIf(Float::isFinite)?.toString()
+
+        SettingType.BOOLEAN -> {
+            (value as? Boolean)?.toString()
+        }
+
+        SettingType.INT -> {
+            when (value) {
+                is Int -> value.toString()
+                is String -> legacyEnumOrdinal(key, value)?.toString()
+                else -> null
+            }
+        }
+
+        SettingType.LONG -> {
+            (value as? Long)?.toString()
+        }
+
+        SettingType.FLOAT -> {
+            (value as? Float)?.takeIf(Float::isFinite)?.toString()
+        }
     }
 
-private fun legacyEnumOrdinal(key: String, value: String): Int? =
+private fun legacyEnumOrdinal(
+    key: String,
+    value: String,
+): Int? =
     when (key) {
-        "themeMode" -> ThemeMode.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
-        "sliderStyle" -> SliderStyle.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
-        "playerBackgroundStyle" -> PlayerBackgroundStyle.entries.indexOfFirst {
-            it.name == value || (value == "BLUR" && it == PlayerBackgroundStyle.BLURRED_ARTWORK)
-        }.takeIf { it >= 0 }
-        "libraryViewType", "editPlaylistViewType" -> LibraryViewType.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
-        else -> null
+        "themeMode" -> {
+            ThemeMode.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
+        }
+
+        "sliderStyle" -> {
+            SliderStyle.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
+        }
+
+        "playerBackgroundStyle" -> {
+            PlayerBackgroundStyle.entries
+                .indexOfFirst {
+                    it.name == value || (value == "BLUR" && it == PlayerBackgroundStyle.BLURRED_ARTWORK)
+                }.takeIf { it >= 0 }
+        }
+
+        "libraryViewType", "editPlaylistViewType" -> {
+            LibraryViewType.entries.indexOfFirst { it.name == value }.takeIf { it >= 0 }
+        }
+
+        else -> {
+            null
+        }
     }
 
 private class PreferenceTypeRecordingSettings : KmpSettings {
     val types = mutableMapOf<String, SettingType>()
     override val keys: Set<String> get() = emptySet()
     override val size: Int get() = 0
+
     override fun clear() = Unit
+
     override fun remove(key: String) = Unit
+
     override fun hasKey(key: String) = false
-    override fun putInt(key: String, value: Int) = Unit
-    override fun getInt(key: String, defaultValue: Int) = defaultValue.also { types[key] = SettingType.INT }
+
+    override fun putInt(
+        key: String,
+        value: Int,
+    ) = Unit
+
+    override fun getInt(
+        key: String,
+        defaultValue: Int,
+    ) = defaultValue.also { types[key] = SettingType.INT }
+
     override fun getIntOrNull(key: String): Int? = null
-    override fun putLong(key: String, value: Long) = Unit
-    override fun getLong(key: String, defaultValue: Long) = defaultValue.also { types[key] = SettingType.LONG }
+
+    override fun putLong(
+        key: String,
+        value: Long,
+    ) = Unit
+
+    override fun getLong(
+        key: String,
+        defaultValue: Long,
+    ) = defaultValue.also { types[key] = SettingType.LONG }
+
     override fun getLongOrNull(key: String): Long? = null
-    override fun putString(key: String, value: String) = Unit
-    override fun getString(key: String, defaultValue: String) = defaultValue.also { types[key] = SettingType.STRING }
+
+    override fun putString(
+        key: String,
+        value: String,
+    ) = Unit
+
+    override fun getString(
+        key: String,
+        defaultValue: String,
+    ) = defaultValue.also { types[key] = SettingType.STRING }
+
     override fun getStringOrNull(key: String): String? = null
-    override fun putFloat(key: String, value: Float) = Unit
-    override fun getFloat(key: String, defaultValue: Float) = defaultValue.also { types[key] = SettingType.FLOAT }
+
+    override fun putFloat(
+        key: String,
+        value: Float,
+    ) = Unit
+
+    override fun getFloat(
+        key: String,
+        defaultValue: Float,
+    ) = defaultValue.also { types[key] = SettingType.FLOAT }
+
     override fun getFloatOrNull(key: String): Float? = null
-    override fun putDouble(key: String, value: Double) = Unit
-    override fun getDouble(key: String, defaultValue: Double) = defaultValue
+
+    override fun putDouble(
+        key: String,
+        value: Double,
+    ) = Unit
+
+    override fun getDouble(
+        key: String,
+        defaultValue: Double,
+    ) = defaultValue
+
     override fun getDoubleOrNull(key: String): Double? = null
-    override fun putBoolean(key: String, value: Boolean) = Unit
-    override fun getBoolean(key: String, defaultValue: Boolean) = defaultValue.also { types[key] = SettingType.BOOLEAN }
+
+    override fun putBoolean(
+        key: String,
+        value: Boolean,
+    ) = Unit
+
+    override fun getBoolean(
+        key: String,
+        defaultValue: Boolean,
+    ) = defaultValue.also { types[key] = SettingType.BOOLEAN }
+
     override fun getBooleanOrNull(key: String): Boolean? = null
 }

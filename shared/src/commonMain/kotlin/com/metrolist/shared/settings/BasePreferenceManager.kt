@@ -17,98 +17,98 @@ private typealias Getter<T> = (key: String, defaultValue: T) -> T
 private typealias Setter<T> = (key: String, newValue: T) -> Unit
 
 @Suppress("SameParameterValue", "MemberVisibilityCanBePrivate")
-abstract class BasePreferenceManager(protected val settings: Settings) {
+abstract class BasePreferenceManager(
+    protected val settings: Settings,
+) {
     protected fun preference(
         key: String?,
-        defaultValue: String
+        defaultValue: String,
     ) = PreferenceProvider(
         key = key,
         defaultValue = defaultValue,
         getter = settings::get,
-        setter = settings::set
+        setter = settings::set,
     )
 
     protected fun preference(defaultValue: String) = preference(null, defaultValue)
 
     protected fun preference(
         key: String?,
-        defaultValue: Boolean
+        defaultValue: Boolean,
     ) = PreferenceProvider(
         key = key,
         defaultValue = defaultValue,
         getter = settings::get,
-        setter = settings::set
+        setter = settings::set,
     )
 
     protected fun preference(defaultValue: Boolean) = preference(null, defaultValue)
 
     protected fun preference(
         key: String?,
-        defaultValue: Int
+        defaultValue: Int,
     ) = PreferenceProvider(
         key = key,
         defaultValue = defaultValue,
         getter = settings::get,
-        setter = settings::set
+        setter = settings::set,
     )
 
     protected fun preference(defaultValue: Int) = preference(null, defaultValue)
 
     protected fun preference(
         key: String?,
-        defaultValue: Float
+        defaultValue: Float,
     ) = PreferenceProvider(
         key = key,
         defaultValue = defaultValue,
         getter = settings::get,
-        setter = settings::set
+        setter = settings::set,
     )
 
     protected fun preference(defaultValue: Float) = preference(null, defaultValue)
 
     protected fun preference(
         key: String?,
-        defaultValue: Long
+        defaultValue: Long,
     ) = PreferenceProvider(
         key = key,
         defaultValue = defaultValue,
         getter = settings::get,
-        setter = settings::set
+        setter = settings::set,
     )
 
     protected fun preference(defaultValue: Long) = preference(null, defaultValue)
 
     protected inline fun <reified E : Enum<E>> preference(
         key: String?,
-        defaultValue: E
+        defaultValue: E,
     ) = PreferenceProvider(
         key = key,
         defaultValue = defaultValue,
         getter = settings::getEnum,
-        setter = settings::putEnum
+        setter = settings::putEnum,
     )
 
-    protected inline fun <reified E : Enum<E>> preference(defaultValue: E): PreferenceProvider<E> {
-        return preference(null, defaultValue)
-    }
+    protected inline fun <reified E : Enum<E>> preference(defaultValue: E): PreferenceProvider<E> = preference(null, defaultValue)
 
     protected class Preferences<T>(
         private val key: String,
         defaultValue: T,
         getter: Getter<T>,
-        private val setter: Setter<T>
+        private val setter: Setter<T>,
     ) {
         private var value by mutableStateOf(getter(key, defaultValue))
 
         operator fun getValue(
             thisRef: Any,
-            property: KProperty<*>
+            property: KProperty<*>,
         ) = value
 
         operator fun setValue(
             thisRef: Any,
             property: KProperty<*>,
-            value: T
+            value: T,
         ) {
             this.value = value
             setter(key, value)
@@ -128,11 +128,11 @@ abstract class BasePreferenceManager(protected val settings: Settings) {
         private val key: String?,
         private val defaultValue: T,
         private val getter: Getter<T>,
-        private val setter: Setter<T>
+        private val setter: Setter<T>,
     ) {
         operator fun provideDelegate(
             thisRef: Any,
-            property: KProperty<*>
+            property: KProperty<*>,
         ) = Preferences(key ?: property.name, defaultValue, getter, setter)
     }
 
@@ -142,15 +142,13 @@ abstract class BasePreferenceManager(protected val settings: Settings) {
 @PublishedApi
 internal inline fun <reified E : Enum<E>> Settings.getEnum(
     key: String,
-    defaultValue: E
-): E {
-    return enumEntries<E>()[(getInt(key, defaultValue.ordinal))]
-}
+    defaultValue: E,
+): E = enumEntries<E>()[(getInt(key, defaultValue.ordinal))]
 
 @PublishedApi
 internal inline fun <reified E : Enum<E>> Settings.putEnum(
     key: String,
-    value: E
+    value: E,
 ) {
     putInt(key, value.ordinal)
 }

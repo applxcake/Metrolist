@@ -40,42 +40,53 @@ class LyricsClient(
         val durationMs = duration ?: 0L
         val durationSec = durationMs / 1000
         return when (provider) {
-            LyricsProvider.BETTERLYRICS ->
+            LyricsProvider.BETTERLYRICS -> {
                 result("BetterLyrics") { betterLyricsProvider.getLyrics(title, artist, duration, album) }
+            }
 
-            LyricsProvider.UNISON ->
+            LyricsProvider.UNISON -> {
                 result("Unison") { unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId) }
+            }
 
-            LyricsProvider.SIMPMUSIC ->
+            LyricsProvider.SIMPMUSIC -> {
                 result("SimpMusic") { videoId?.let { simpMusicProvider.getLyrics(it, duration) } }
+            }
 
-            LyricsProvider.LRCLIB ->
+            LyricsProvider.LRCLIB -> {
                 result("LrcLib") { lrcLibProvider.getLyrics(title, artist, duration, album) }
+            }
 
-            LyricsProvider.KUGOU ->
+            LyricsProvider.KUGOU -> {
                 result("KuGou") { kuGouLyricsProvider.getLyrics(title, artist, durationSec.toInt(), album) }
+            }
 
-            LyricsProvider.PAXSENIX ->
+            LyricsProvider.PAXSENIX -> {
                 result("Paxsenix") { paxsenixLyricsProvider.getLyrics(title, artist, duration, album) }
+            }
 
-            LyricsProvider.YOUTUBESUBTITLE ->
+            LyricsProvider.YOUTUBESUBTITLE -> {
                 result("YouTube Subtitle") { videoId?.let { youtubeSubtitleLyricsProvider.getLyrics(it).getOrNull() } }
+            }
 
-            LyricsProvider.LYRICSPLUS ->
+            LyricsProvider.LYRICSPLUS -> {
                 result("LyricsPlus") { lyricsPlusProvider.getLyrics(title, artist, duration, videoId) }
+            }
 
-            LyricsProvider.YOUTUBE ->
+            LyricsProvider.YOUTUBE -> {
                 result("YouTube Music") { videoId?.let { youtubeLyricsProvider.getLyrics(it) } }
+            }
 
-            LyricsProvider.AUTO -> defaultProviderOrder.firstNotNullOfOrNull { candidate ->
-                getLyrics(
-                    title = title,
-                    artist = artist,
-                    duration = duration,
-                    album = album,
-                    videoId = videoId,
-                    provider = candidate,
-                )
+            LyricsProvider.AUTO -> {
+                defaultProviderOrder.firstNotNullOfOrNull { candidate ->
+                    getLyrics(
+                        title = title,
+                        artist = artist,
+                        duration = duration,
+                        album = album,
+                        videoId = videoId,
+                        provider = candidate,
+                    )
+                }
             }
         }
     }
@@ -86,15 +97,16 @@ class LyricsClient(
     ): LyricsWithProvider? = fetch()?.let { LyricsWithProvider(it, provider) }
 
     private companion object {
-        val defaultProviderOrder = listOf(
-            LyricsProvider.BETTERLYRICS,
-            LyricsProvider.UNISON,
-            LyricsProvider.LRCLIB,
-            LyricsProvider.KUGOU,
-            LyricsProvider.PAXSENIX,
-            LyricsProvider.LYRICSPLUS,
-            LyricsProvider.YOUTUBESUBTITLE,
-            LyricsProvider.YOUTUBE,
-        )
+        val defaultProviderOrder =
+            listOf(
+                LyricsProvider.BETTERLYRICS,
+                LyricsProvider.UNISON,
+                LyricsProvider.LRCLIB,
+                LyricsProvider.KUGOU,
+                LyricsProvider.PAXSENIX,
+                LyricsProvider.LYRICSPLUS,
+                LyricsProvider.YOUTUBESUBTITLE,
+                LyricsProvider.YOUTUBE,
+            )
     }
 }

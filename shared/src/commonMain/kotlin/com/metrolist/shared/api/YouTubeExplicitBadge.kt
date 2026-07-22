@@ -1,8 +1,8 @@
 package com.metrolist.shared.api
 
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -20,8 +20,14 @@ private fun JsonElement.findStringValue(key: String): String? =
             (this[key] as? JsonPrimitive)?.content
                 ?: values.firstNotNullOfOrNull { it.findStringValue(key) }
         }
-        is JsonArray -> firstNotNullOfOrNull { it.findStringValue(key) }
-        else -> null
+
+        is JsonArray -> {
+            firstNotNullOfOrNull { it.findStringValue(key) }
+        }
+
+        else -> {
+            null
+        }
     }
 
 private fun hasExplicitBadgeArray(array: JsonArray?): Boolean =

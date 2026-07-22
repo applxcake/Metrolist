@@ -27,18 +27,20 @@ fun GradientCard(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    gradientColors: List<Color> = listOf(
-        Color.Black.copy(alpha = 0.2f),
-        Color.Transparent,
-        Color.Black.copy(alpha = 0.7f),
-    ),
+    gradientColors: List<Color> =
+        listOf(
+            Color.Black.copy(alpha = 0.2f),
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.7f),
+        ),
     shapeRadius: androidx.compose.ui.unit.Dp = 12.dp,
 ) {
     val shape = RoundedCornerShape(shapeRadius)
     Box(
-        modifier = modifier
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier =
+            modifier
+                .clip(shape)
+                .clickable(role = Role.Button, onClick = onClick),
     ) {
         if (thumbnailUrl != null) {
             AsyncImage(
@@ -50,28 +52,31 @@ fun GradientCard(
             )
         } else {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape,
-                    ),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape,
+                        ),
             )
         }
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(colors = gradientColors),
-                ),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(colors = gradientColors),
+                    ),
         )
 
         Text(
             text = title,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(8.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = Color.White,

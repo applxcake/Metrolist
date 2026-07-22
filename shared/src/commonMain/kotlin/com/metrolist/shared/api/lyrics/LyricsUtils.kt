@@ -32,7 +32,10 @@ object LyricsUtils {
 
     // Playback
 
-    fun findCurrentLineIndex(lines: List<LyricsEntry>, position: Long): Int {
+    fun findCurrentLineIndex(
+        lines: List<LyricsEntry>,
+        position: Long,
+    ): Int {
         val threshold = 100L
         for (index in lines.indices) {
             if (lines[index].time >= position + threshold) return index - 1
@@ -40,17 +43,23 @@ object LyricsUtils {
         return lines.lastIndex
     }
 
-    fun getLineEndTime(line: LyricsEntry, nextLine: LyricsEntry?): Long {
+    fun getLineEndTime(
+        line: LyricsEntry,
+        nextLine: LyricsEntry?,
+    ): Long {
         val words = line.words
         return when {
-            line.endTime != null   -> line.endTime
+            line.endTime != null -> line.endTime
             !words.isNullOrEmpty() -> (words.last().endTime * 1000).toLong()
-            nextLine != null       -> nextLine.time
-            else                   -> Long.MAX_VALUE
+            nextLine != null -> nextLine.time
+            else -> Long.MAX_VALUE
         }
     }
 
-    fun findActiveLineIndices(lines: List<LyricsEntry>, position: Long): Set<Int> {
+    fun findActiveLineIndices(
+        lines: List<LyricsEntry>,
+        position: Long,
+    ): Set<Int> {
         val active = mutableSetOf<Int>()
         val hasExplicitDurations = lines.any { !it.words.isNullOrEmpty() || it.endTime != null }
 
@@ -84,13 +93,13 @@ object LyricsUtils {
 
         if (currentAudioIndex != -1 && currentAudioIndex + 1 < lines.size) {
             val rawEnd = getLineEndTime(lines[currentAudioIndex], lines[currentAudioIndex + 1])
-            val gap    = lines[currentAudioIndex + 1].time - rawEnd
+            val gap = lines[currentAudioIndex + 1].time - rawEnd
             scrollLookAheadMs = gap.coerceIn(350L, 500L)
         }
 
-        val predictiveTime   = currentPosition + scrollLookAheadMs
-        val activeAtPred     = findActiveLineIndices(lines, predictiveTime)
-        var primaryIndex     = activeAtPred.maxOrNull() ?: -1
+        val predictiveTime = currentPosition + scrollLookAheadMs
+        val activeAtPred = findActiveLineIndices(lines, predictiveTime)
+        var primaryIndex = activeAtPred.maxOrNull() ?: -1
 
         if (primaryIndex != -1) {
             val endTime = getLineEndTime(lines[primaryIndex], lines.getOrNull(primaryIndex + 1))
@@ -98,20 +107,24 @@ object LyricsUtils {
         }
 
         if (primaryIndex != -1) {
-            val sorted    = activeAtPred.sorted()
-            val groupEnd  = sorted.size - 1
+            val sorted = activeAtPred.sorted()
+            val groupEnd = sorted.size - 1
             var groupStart = groupEnd
             while (groupStart > 0 && sorted[groupStart] - sorted[groupStart - 1] == 1) groupStart--
             val candidate = maxOf(sorted[groupStart], sorted[groupEnd] - 2)
             val lastStillActive = lastActiveIndex in activeAtPred
             primaryIndex = if (candidate < lastActiveIndex && lastStillActive) lastActiveIndex else candidate
         } else {
-            primaryIndex = if (predictiveTime < lines[0].time) 0
-            else lastActiveIndex.coerceIn(0, lines.lastIndex)
+            primaryIndex =
+                if (predictiveTime < lines[0].time) {
+                    0
+                } else {
+                    lastActiveIndex.coerceIn(0, lines.lastIndex)
+                }
         }
 
         if (lastActiveIndex in 0..<primaryIndex) {
-            val currentEnd  = getLineEndTime(lines[lastActiveIndex], lines.getOrNull(lastActiveIndex + 1))
+            val currentEnd = getLineEndTime(lines[lastActiveIndex], lines.getOrNull(lastActiveIndex + 1))
             val candidateEnd = getLineEndTime(lines[primaryIndex], lines.getOrNull(primaryIndex + 1))
             if (candidateEnd == currentEnd && activeAtPred.size <= 3) primaryIndex = lastActiveIndex
         }
@@ -133,47 +146,56 @@ object LyricsUtils {
         respectAgentPositioning: Boolean = true,
         lyricsTextPosition: String = "CENTER",
     ): Map<Int, TextAlign> {
-        val base = when (lyricsTextPosition.uppercase()) {
-            "LEFT"  -> TextAlign.Start
-            "RIGHT" -> TextAlign.End
-            else    -> TextAlign.Center
-        }
+        val base =
+            when (lyricsTextPosition.uppercase()) {
+                "LEFT" -> TextAlign.Start
+                "RIGHT" -> TextAlign.End
+                else -> TextAlign.Center
+            }
 
-        val assignments       = mutableMapOf<Int, TextAlign>()
+        val assignments = mutableMapOf<Int, TextAlign>()
         var currentSideIsLeft = true
         var lastPersonId: String? = null
         var rightCount = 0
         var totalCount = 0
 
         lyrics.forEachIndexed { index, line ->
-            val singerId  = line.agent
+            val singerId = line.agent
             var textAlign: TextAlign
 
             if (singerId != null) {
                 // Prefer explicit AgentInfo type; fall back to legacy heuristics
                 val agentInfo = agents[singerId]
-                val type = when {
-                    agentInfo?.type == AgentType.GROUP -> "group"
-                    agentInfo?.type == AgentType.OTHER -> "other"
-                    agentInfo != null                  -> "person"
-                    singerId == "v1000" || singerId.startsWith("g") -> "group"
-                    singerId == "v2000" || singerId.startsWith("o") -> "other"
-                    else -> "person"
-                }
-
-                textAlign = when {
-                    type == "group"          -> TextAlign.Center
-                    !respectAgentPositioning             -> base
-                    else -> {
-                        if (lastPersonId == null) {
-                            currentSideIsLeft = type != "other"
-                        } else if (singerId != lastPersonId) {
-                            currentSideIsLeft = !currentSideIsLeft
-                        }
-                        lastPersonId = singerId
-                        if (currentSideIsLeft) TextAlign.Start else TextAlign.End
+                val type =
+                    when {
+                        agentInfo?.type == AgentType.GROUP -> "group"
+                        agentInfo?.type == AgentType.OTHER -> "other"
+                        agentInfo != null -> "person"
+                        singerId == "v1000" || singerId.startsWith("g") -> "group"
+                        singerId == "v2000" || singerId.startsWith("o") -> "other"
+                        else -> "person"
                     }
-                }
+
+                textAlign =
+                    when {
+                        type == "group" -> {
+                            TextAlign.Center
+                        }
+
+                        !respectAgentPositioning -> {
+                            base
+                        }
+
+                        else -> {
+                            if (lastPersonId == null) {
+                                currentSideIsLeft = type != "other"
+                            } else if (singerId != lastPersonId) {
+                                currentSideIsLeft = !currentSideIsLeft
+                            }
+                            lastPersonId = singerId
+                            if (currentSideIsLeft) TextAlign.Start else TextAlign.End
+                        }
+                    }
             } else {
                 textAlign = base
             }
@@ -190,11 +212,12 @@ object LyricsUtils {
             (rightCount.toFloat() / totalCount) >= 0.85f
         ) {
             assignments.keys.forEach { idx ->
-                assignments[idx] = when (assignments[idx]) {
-                    TextAlign.Start -> TextAlign.End
-                    TextAlign.End   -> TextAlign.Start
-                    else            -> assignments[idx]!!
-                }
+                assignments[idx] =
+                    when (assignments[idx]) {
+                        TextAlign.Start -> TextAlign.End
+                        TextAlign.End -> TextAlign.Start
+                        else -> assignments[idx]!!
+                    }
             }
         }
 

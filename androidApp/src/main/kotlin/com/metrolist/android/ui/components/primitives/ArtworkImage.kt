@@ -1,6 +1,5 @@
 package com.metrolist.android.ui.components.primitives
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.SubcomposeAsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun ArtworkImage(

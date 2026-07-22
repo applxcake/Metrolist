@@ -53,11 +53,16 @@ object DiscordRpcManager {
     private var lastActivity: ActivityPayload? = null
 
     @Volatile private var currentSongId: String? = null
+
     @Volatile private var currentIsPlaying: Boolean = false
     private val currentActivityId = AtomicLong(0L)
+
     @Volatile private var imageResolutionJob: Job? = null
+
     @Volatile private var currentActivityHadImages: Boolean = false
+
     @Volatile private var imageResolutionFailed: Boolean = false
+
     @Volatile private var needsPresenceResend: Boolean = false
     private val reconnectMutex = Mutex()
 
@@ -93,7 +98,10 @@ object DiscordRpcManager {
 
     fun isReady(): Boolean = _ready
 
-    fun isShowingSong(songId: String, isPlaying: Boolean): Boolean {
+    fun isShowingSong(
+        songId: String,
+        isPlaying: Boolean,
+    ): Boolean {
         if (currentSongId != songId || currentIsPlaying != isPlaying) {
             return false
         }
@@ -161,7 +169,10 @@ object DiscordRpcManager {
         }
     }
 
-    fun authorize(activity: Activity, onComplete: (Boolean) -> Unit) {
+    fun authorize(
+        activity: Activity,
+        onComplete: (Boolean) -> Unit,
+    ) {
         if (authorizeInProgress) {
             Timber.tag(TAG).w("authorize: already in progress, ignoring double-tap")
             scope.launch(Dispatchers.Main) { onComplete(false) }
@@ -269,11 +280,12 @@ object DiscordRpcManager {
             conn.setRequestProperty("Accept", "application/json")
 
             val responseCode = conn.responseCode
-            val responseBody = if (responseCode in 200..299) {
-                conn.inputStream.bufferedReader().readText()
-            } else {
-                conn.errorStream?.bufferedReader()?.readText() ?: ""
-            }
+            val responseBody =
+                if (responseCode in 200..299) {
+                    conn.inputStream.bufferedReader().readText()
+                } else {
+                    conn.errorStream?.bufferedReader()?.readText() ?: ""
+                }
             conn.disconnect()
 
             if (responseCode !in 200..299) {
@@ -286,9 +298,12 @@ object DiscordRpcManager {
             val username = json.getString("username")
             val name = json.optString("global_name", username)
             val avatarHash = json.optString("avatar")
-            val avatar = if (avatarHash.isNotEmpty() && avatarHash != "null") {
-                "https://cdn.discordapp.com/avatars/$id/$avatarHash.png"
-            } else null
+            val avatar =
+                if (avatarHash.isNotEmpty() && avatarHash != "null") {
+                    "https://cdn.discordapp.com/avatars/$id/$avatarHash.png"
+                } else {
+                    null
+                }
 
             DiscordUser(id, username, name, avatar)
         } catch (e: Exception) {
@@ -309,9 +324,10 @@ object DiscordRpcManager {
             return
         }
 
-        val stateChanged = songId != currentSongId || isPlaying != currentIsPlaying ||
-            (activity.largeImage != null && activity.largeImage != lastActivity?.largeImage) ||
-            (activity.smallImage != null && activity.smallImage != lastActivity?.smallImage)
+        val stateChanged =
+            songId != currentSongId || isPlaying != currentIsPlaying ||
+                (activity.largeImage != null && activity.largeImage != lastActivity?.largeImage) ||
+                (activity.smallImage != null && activity.smallImage != lastActivity?.smallImage)
 
         val forceSend = needsPresenceResend
         if (forceSend) {
@@ -334,14 +350,15 @@ object DiscordRpcManager {
         currentActivityHadImages = !activity.largeImage.isNullOrEmpty() || !activity.smallImage.isNullOrEmpty()
         imageResolutionFailed = false
 
-        val buttons = buildList {
-            if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
-                add(activity.button1Label to activity.button1Url)
+        val buttons =
+            buildList {
+                if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
+                    add(activity.button1Label to activity.button1Url)
+                }
+                if (!activity.button2Label.isNullOrEmpty() && !activity.button2Url.isNullOrEmpty()) {
+                    add(activity.button2Label to activity.button2Url)
+                }
             }
-            if (!activity.button2Label.isNullOrEmpty() && !activity.button2Url.isNullOrEmpty()) {
-                add(activity.button2Label to activity.button2Url)
-            }
-        }
 
         imageResolutionJob?.cancel()
 
@@ -355,31 +372,42 @@ object DiscordRpcManager {
         val allCached = (largeImageUrl == null || largeCached != null) && (smallImageUrl == null || smallCached != null)
 
         if (allCached && anyImages) {
-            Timber.tag(TAG).d("setActivity: allCached — largeCached=%s, smallCached=%s, largeUrl=%s, smallUrl=%s",
-                largeCached?.take(40), smallCached?.take(40),
-                largeImageUrl?.take(60), smallImageUrl?.take(60))
-
-            val payloadWithImages = DiscordPresence.buildActivity(
-                name = activity.name.orEmpty(),
-                type = activityTypeToEnum(activity.activityType),
-                url = activityUrl,
-                details = activity.details,
-                state = activity.state,
-                largeImage = largeCached,
-                largeText = activity.largeText,
-                smallImage = smallCached,
-                smallText = activity.smallText,
-                startMs = activity.startTimestamp.takeIf { it > 0L },
-                endMs = activity.endTimestamp?.takeIf { it > 0L },
-                buttons = buttons,
+            Timber.tag(TAG).d(
+                "setActivity: allCached — largeCached=%s, smallCached=%s, largeUrl=%s, smallUrl=%s",
+                largeCached?.take(40),
+                smallCached?.take(40),
+                largeImageUrl?.take(60),
+                smallImageUrl?.take(60),
             )
-            try {
-                val presenceJson = DiscordPresence.buildPresenceUpdate(
-                    status = status,
-                    activities = listOf(payloadWithImages),
+
+            val payloadWithImages =
+                DiscordPresence.buildActivity(
+                    name = activity.name.orEmpty(),
+                    type = activityTypeToEnum(activity.activityType),
+                    url = activityUrl,
+                    details = activity.details,
+                    state = activity.state,
+                    largeImage = largeCached,
+                    largeText = activity.largeText,
+                    smallImage = smallCached,
+                    smallText = activity.smallText,
+                    startMs = activity.startTimestamp.takeIf { it > 0L },
+                    endMs = activity.endTimestamp?.takeIf { it > 0L },
+                    buttons = buttons,
                 )
-                Timber.tag(TAG).i("setActivity: sending with cached images (type=%d, name=%s, songId=%s, isPlaying=%s)",
-                    activity.activityType, activity.name, songId, isPlaying)
+            try {
+                val presenceJson =
+                    DiscordPresence.buildPresenceUpdate(
+                        status = status,
+                        activities = listOf(payloadWithImages),
+                    )
+                Timber.tag(TAG).i(
+                    "setActivity: sending with cached images (type=%d, name=%s, songId=%s, isPlaying=%s)",
+                    activity.activityType,
+                    activity.name,
+                    songId,
+                    isPlaying,
+                )
                 gateway.presenceUpdate(presenceJson)
                 lastActivity = payloadWithImages
             } catch (e: IllegalStateException) {
@@ -392,25 +420,32 @@ object DiscordRpcManager {
             return
         }
 
-
-        val payloadNoImages = DiscordPresence.buildActivity(
-            name = activity.name.orEmpty(),
-            type = activityTypeToEnum(activity.activityType),
-            url = activityUrl,
-            details = activity.details,
-            state = activity.state,
-            startMs = activity.startTimestamp.takeIf { it > 0L },
-            endMs = activity.endTimestamp?.takeIf { it > 0L },
-            buttons = buttons,
-        )
+        val payloadNoImages =
+            DiscordPresence.buildActivity(
+                name = activity.name.orEmpty(),
+                type = activityTypeToEnum(activity.activityType),
+                url = activityUrl,
+                details = activity.details,
+                state = activity.state,
+                startMs = activity.startTimestamp.takeIf { it > 0L },
+                endMs = activity.endTimestamp?.takeIf { it > 0L },
+                buttons = buttons,
+            )
 
         try {
-            val presenceJson = DiscordPresence.buildPresenceUpdate(
-                status = status,
-                activities = listOf(payloadNoImages),
+            val presenceJson =
+                DiscordPresence.buildPresenceUpdate(
+                    status = status,
+                    activities = listOf(payloadNoImages),
+                )
+            Timber.tag(TAG).i(
+                "setActivity: sending text-only (type=%d, name=%s, songId=%s, isPlaying=%s, buttons=%d)",
+                activity.activityType,
+                activity.name,
+                songId,
+                isPlaying,
+                buttons.size,
             )
-            Timber.tag(TAG).i("setActivity: sending text-only (type=%d, name=%s, songId=%s, isPlaying=%s, buttons=%d)",
-                activity.activityType, activity.name, songId, isPlaying, buttons.size)
             gateway.presenceUpdate(presenceJson)
             lastActivity = payloadNoImages
         } catch (e: IllegalStateException) {
@@ -432,87 +467,96 @@ object DiscordRpcManager {
 
         val activityIdAtLaunch = currentActivityId.get()
 
-        imageResolutionJob = scope.launch {
-            val tokenHeader = "Bearer $currentToken"
-            val maxRetries = 3
-            var largeResolved: String? = null
-            var smallResolved: String? = null
+        imageResolutionJob =
+            scope.launch {
+                val tokenHeader = "Bearer $currentToken"
+                val maxRetries = 3
+                var largeResolved: String? = null
+                var smallResolved: String? = null
 
-            val imageUrls = listOfNotNull(largeImageUrl, smallImageUrl)
-            for (attempt in 1..maxRetries) {
-                val resolved = DiscordExternalAssets.resolveAll(
-                    imageUrls.filter { url ->
-                        (url == largeImageUrl && largeResolved == null) ||
-                            (url == smallImageUrl && smallResolved == null)
-                    },
-                    appId,
-                    tokenHeader,
-                )
-                if (!largeImageUrl.isNullOrEmpty() && largeResolved == null) {
-                    largeResolved = resolved[largeImageUrl]
+                val imageUrls = listOfNotNull(largeImageUrl, smallImageUrl)
+                for (attempt in 1..maxRetries) {
+                    val resolved =
+                        DiscordExternalAssets.resolveAll(
+                            imageUrls.filter { url ->
+                                (url == largeImageUrl && largeResolved == null) ||
+                                    (url == smallImageUrl && smallResolved == null)
+                            },
+                            appId,
+                            tokenHeader,
+                        )
+                    if (!largeImageUrl.isNullOrEmpty() && largeResolved == null) {
+                        largeResolved = resolved[largeImageUrl]
+                    }
+                    if (!smallImageUrl.isNullOrEmpty() && smallResolved == null) {
+                        smallResolved = resolved[smallImageUrl]
+                    }
+
+                    if (largeResolved != null || smallResolved != null) break
+                    if (attempt < maxRetries) {
+                        Timber.tag(TAG).d("setActivity: image resolution attempt %d failed, retrying", attempt)
+                        kotlinx.coroutines.delay((1000L * attempt).milliseconds)
+                    }
                 }
-                if (!smallImageUrl.isNullOrEmpty() && smallResolved == null) {
-                    smallResolved = resolved[smallImageUrl]
+
+                if (largeResolved == null && smallResolved == null) {
+                    Timber.tag(TAG).i("setActivity: image resolution returned null, keeping text-only presence")
+                    imageResolutionFailed = true
+                    return@launch
                 }
 
-                if (largeResolved != null || smallResolved != null) break
-                if (attempt < maxRetries) {
-                    Timber.tag(TAG).d("setActivity: image resolution attempt %d failed, retrying", attempt)
-                    kotlinx.coroutines.delay((1000L * attempt).milliseconds)
+                if (activityIdAtLaunch != currentActivityId.get()) {
+                    Timber.tag(TAG).i(
+                        "setActivity: stale image resolution (launched activityId=%d, current=%d), skipping re-send",
+                        activityIdAtLaunch,
+                        currentActivityId.get(),
+                    )
+                    return@launch
+                }
+
+                val payloadWithImages =
+                    DiscordPresence.buildActivity(
+                        name = activity.name.orEmpty(),
+                        type = activityTypeToEnum(activity.activityType),
+                        url = activityUrl,
+                        details = activity.details,
+                        state = activity.state,
+                        largeImage = largeResolved,
+                        largeText = activity.largeText,
+                        smallImage = smallResolved,
+                        smallText = activity.smallText,
+                        startMs = activity.startTimestamp.takeIf { it > 0L },
+                        endMs = activity.endTimestamp?.takeIf { it > 0L },
+                        buttons = buttons,
+                    )
+
+                val timeSinceLastSend = System.currentTimeMillis() - lastActivitySentAtMs
+                if (timeSinceLastSend < 5_000L) {
+                    kotlinx.coroutines.delay((5_000L - timeSinceLastSend).milliseconds)
+                }
+
+                try {
+                    val presenceJson =
+                        DiscordPresence.buildPresenceUpdate(
+                            status = status,
+                            activities = listOf(payloadWithImages),
+                        )
+                    Timber.tag(TAG).i(
+                        "setActivity: re-sending with images for songId=%s — large=%s, small=%s",
+                        songId,
+                        largeResolved?.take(40),
+                        smallResolved?.take(40),
+                    )
+                    gateway.presenceUpdate(presenceJson)
+                    lastActivity = payloadWithImages
+                } catch (e: IllegalStateException) {
+                    Timber.tag(TAG).w(e, "setActivity: image re-send gateway not open")
+                    needsPresenceResend = true
+                } catch (e: Throwable) {
+                    Timber.tag(TAG).e(e, "setActivity: image re-send failed")
+                    needsPresenceResend = true
                 }
             }
-
-            if (largeResolved == null && smallResolved == null) {
-                Timber.tag(TAG).i("setActivity: image resolution returned null, keeping text-only presence")
-                imageResolutionFailed = true
-                return@launch
-            }
-
-            if (activityIdAtLaunch != currentActivityId.get()) {
-                Timber.tag(TAG).i(
-                    "setActivity: stale image resolution (launched activityId=%d, current=%d), skipping re-send",
-                    activityIdAtLaunch, currentActivityId.get(),
-                )
-                return@launch
-            }
-
-            val payloadWithImages = DiscordPresence.buildActivity(
-                name = activity.name.orEmpty(),
-                type = activityTypeToEnum(activity.activityType),
-                url = activityUrl,
-                details = activity.details,
-                state = activity.state,
-                largeImage = largeResolved,
-                largeText = activity.largeText,
-                smallImage = smallResolved,
-                smallText = activity.smallText,
-                startMs = activity.startTimestamp.takeIf { it > 0L },
-                endMs = activity.endTimestamp?.takeIf { it > 0L },
-                buttons = buttons,
-            )
-
-            val timeSinceLastSend = System.currentTimeMillis() - lastActivitySentAtMs
-            if (timeSinceLastSend < 5_000L) {
-                kotlinx.coroutines.delay((5_000L - timeSinceLastSend).milliseconds)
-            }
-
-            try {
-                val presenceJson = DiscordPresence.buildPresenceUpdate(
-                    status = status,
-                    activities = listOf(payloadWithImages),
-                )
-                Timber.tag(TAG).i("setActivity: re-sending with images for songId=%s — large=%s, small=%s",
-                    songId, largeResolved?.take(40), smallResolved?.take(40))
-                gateway.presenceUpdate(presenceJson)
-                lastActivity = payloadWithImages
-            } catch (e: IllegalStateException) {
-                Timber.tag(TAG).w(e, "setActivity: image re-send gateway not open")
-                needsPresenceResend = true
-            } catch (e: Throwable) {
-                Timber.tag(TAG).e(e, "setActivity: image re-send failed")
-                needsPresenceResend = true
-            }
-        }
     }
 
     fun clear() {
@@ -565,9 +609,10 @@ object DiscordRpcManager {
                     val refreshToken = DiscordTokenStore.getRefreshToken()
                     val expiresAt = DiscordTokenStore.getExpiresAt()
                     val nowSec = System.currentTimeMillis() / 1000L
-                    val needsRefresh = !refreshToken.isNullOrEmpty() &&
-                        expiresAt > 0L &&
-                        (expiresAt - nowSec) < 3600L
+                    val needsRefresh =
+                        !refreshToken.isNullOrEmpty() &&
+                            expiresAt > 0L &&
+                            (expiresAt - nowSec) < 3600L
 
                     Timber.tag(TAG).i(
                         "reconnectWithToken: hasRefreshToken=%s, expiresAt=%d, now=%d, needsRefresh=%s",
@@ -579,17 +624,18 @@ object DiscordRpcManager {
 
                     if (needsRefresh) {
                         Timber.tag(TAG).i("reconnectWithToken: proactive token refresh")
-                        val refreshed = try {
-                            auth.refresh(refreshToken)
-                        } catch (e: DiscordAuthException.InvalidGrant) {
-                            Timber.tag(TAG).w(e, "reconnectWithToken: refresh invalid_grant, logging out")
-                            _lastError.value = "discord_error_token_refresh_failed"
-                            logout()
-                            return@withLock
-                        } catch (e: Throwable) {
-                            Timber.tag(TAG).w(e, "reconnectWithToken: refresh failed, continuing with old token")
-                            null
-                        }
+                        val refreshed =
+                            try {
+                                auth.refresh(refreshToken)
+                            } catch (e: DiscordAuthException.InvalidGrant) {
+                                Timber.tag(TAG).w(e, "reconnectWithToken: refresh invalid_grant, logging out")
+                                _lastError.value = "discord_error_token_refresh_failed"
+                                logout()
+                                return@withLock
+                            } catch (e: Throwable) {
+                                Timber.tag(TAG).w(e, "reconnectWithToken: refresh failed, continuing with old token")
+                                null
+                            }
                         if (refreshed != null) {
                             Timber.tag(TAG).i(
                                 "reconnectWithToken: refresh succeeded (new token length=%d, expiresIn=%d)",
@@ -628,18 +674,19 @@ object DiscordRpcManager {
             return
         }
 
-        val refreshed = try {
-            auth.refresh(refreshToken)
-        } catch (e: DiscordAuthException.InvalidGrant) {
-            Timber.tag(TAG).w(e, "refreshAndReconnect: refresh token rejected, logging out")
-            _lastError.value = "discord_error_token_refresh_failed"
-            logout()
-            return
-        } catch (e: Throwable) {
-            Timber.tag(TAG).e(e, "refreshAndReconnect: token refresh failed")
-            _lastError.value = "discord_error_token_refresh_failed"
-            return
-        }
+        val refreshed =
+            try {
+                auth.refresh(refreshToken)
+            } catch (e: DiscordAuthException.InvalidGrant) {
+                Timber.tag(TAG).w(e, "refreshAndReconnect: refresh token rejected, logging out")
+                _lastError.value = "discord_error_token_refresh_failed"
+                logout()
+                return
+            } catch (e: Throwable) {
+                Timber.tag(TAG).e(e, "refreshAndReconnect: token refresh failed")
+                _lastError.value = "discord_error_token_refresh_failed"
+                return
+            }
 
         Timber.tag(TAG).i(
             "refreshAndReconnect: refresh succeeded (token length=%d, expiresIn=%d), reconnecting",
@@ -715,6 +762,7 @@ object DiscordRpcManager {
                     }
                 }
             }
+
             is GatewayEvent.Resumed -> {
                 Timber.tag(TAG).i("gateway: RESUMED")
                 _ready = true
@@ -723,9 +771,14 @@ object DiscordRpcManager {
                 _lastError.value = null
                 needsPresenceResend = true
             }
+
             is GatewayEvent.Disconnected -> {
-                Timber.tag(TAG).i("gateway: Disconnected (code=%d, remote=%s, reason=%s)",
-                    event.code, event.remote, event.reason)
+                Timber.tag(TAG).i(
+                    "gateway: Disconnected (code=%d, remote=%s, reason=%s)",
+                    event.code,
+                    event.remote,
+                    event.reason,
+                )
                 _ready = false
                 _authorized = false
                 _connectionStatus.value = Status.Disconnected
@@ -735,24 +788,34 @@ object DiscordRpcManager {
                 imageResolutionJob?.cancel()
                 imageResolutionJob = null
                 if (event.code in setOf(4001, 4004) && event.reason.contains("max reconnect", ignoreCase = true)) {
-                    _lastError.value = when (event.code) {
-                        4004 -> "discord_error_token_refresh_failed"
-                        4001 -> "discord_error_invalid_scope"
-                        else -> _lastError.value
-                    }
+                    _lastError.value =
+                        when (event.code) {
+                            4004 -> "discord_error_token_refresh_failed"
+                            4001 -> "discord_error_invalid_scope"
+                            else -> _lastError.value
+                        }
                 }
             }
+
             is GatewayEvent.InvalidSession -> {
                 Timber.tag(TAG).w("gateway: InvalidSession (resumable=%s), closing WS to trigger reconnect", event.resumable)
                 imageResolutionJob?.cancel()
                 imageResolutionJob = null
             }
+
             is GatewayEvent.RefreshToken -> {
                 Timber.tag(TAG).w("gateway: RefreshToken requested, refreshing and reconnecting")
                 scope.launch { refreshAndReconnect() }
             }
-            is GatewayEvent.Hello -> Unit
-            is GatewayEvent.HeartbeatAck -> Unit
+
+            is GatewayEvent.Hello -> {
+                Unit
+            }
+
+            is GatewayEvent.HeartbeatAck -> {
+                Unit
+            }
+
             is GatewayEvent.TextDispatch -> {
                 Timber.tag(TAG).v("gateway: TextDispatch op=%d t=%s", event.op, event.t)
             }
@@ -781,14 +844,15 @@ object DiscordRpcManager {
         lastRefreshAtMs = now
 
         // Build and send directly, bypassing setActivity's debounce and silent error handling
-        val buttons = buildList {
-            if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
-                add(activity.button1Label to activity.button1Url)
+        val buttons =
+            buildList {
+                if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
+                    add(activity.button1Label to activity.button1Url)
+                }
+                if (!activity.button2Label.isNullOrEmpty() && !activity.button2Url.isNullOrEmpty()) {
+                    add(activity.button2Label to activity.button2Url)
+                }
             }
-            if (!activity.button2Label.isNullOrEmpty() && !activity.button2Url.isNullOrEmpty()) {
-                add(activity.button2Label to activity.button2Url)
-            }
-        }
         val activityUrl = songId?.let { "${DiscordDefaults.YOUTUBE_WATCH_URL}$it" }
 
         return try {
@@ -798,40 +862,42 @@ object DiscordRpcManager {
             val largeCached = if (anyImages) largeImageUrl?.let { DiscordExternalAssets.peekCache(it) } else null
             val smallCached = if (anyImages) smallImageUrl?.let { DiscordExternalAssets.peekCache(it) } else null
 
-            val payload = if (largeCached != null || smallCached != null || !anyImages) {
-                // Use cached images or no images
-                DiscordPresence.buildActivity(
-                    name = activity.name.orEmpty(),
-                    type = activityTypeToEnum(activity.activityType),
-                    url = activityUrl,
-                    details = activity.details,
-                    state = activity.state,
-                    largeImage = largeCached ?: largeImageUrl,
-                    largeText = activity.largeText,
-                    smallImage = smallCached ?: smallImageUrl,
-                    smallText = activity.smallText,
-                    startMs = activity.startTimestamp.takeIf { it > 0L },
-                    endMs = activity.endTimestamp?.takeIf { it > 0L },
-                    buttons = buttons,
-                )
-            } else {
-                // No cache — send text-only, images will resolve via normal setActivity flow
-                DiscordPresence.buildActivity(
-                    name = activity.name.orEmpty(),
-                    type = activityTypeToEnum(activity.activityType),
-                    url = activityUrl,
-                    details = activity.details,
-                    state = activity.state,
-                    startMs = activity.startTimestamp.takeIf { it > 0L },
-                    endMs = activity.endTimestamp?.takeIf { it > 0L },
-                    buttons = buttons,
-                )
-            }
+            val payload =
+                if (largeCached != null || smallCached != null || !anyImages) {
+                    // Use cached images or no images
+                    DiscordPresence.buildActivity(
+                        name = activity.name.orEmpty(),
+                        type = activityTypeToEnum(activity.activityType),
+                        url = activityUrl,
+                        details = activity.details,
+                        state = activity.state,
+                        largeImage = largeCached ?: largeImageUrl,
+                        largeText = activity.largeText,
+                        smallImage = smallCached ?: smallImageUrl,
+                        smallText = activity.smallText,
+                        startMs = activity.startTimestamp.takeIf { it > 0L },
+                        endMs = activity.endTimestamp?.takeIf { it > 0L },
+                        buttons = buttons,
+                    )
+                } else {
+                    // No cache — send text-only, images will resolve via normal setActivity flow
+                    DiscordPresence.buildActivity(
+                        name = activity.name.orEmpty(),
+                        type = activityTypeToEnum(activity.activityType),
+                        url = activityUrl,
+                        details = activity.details,
+                        state = activity.state,
+                        startMs = activity.startTimestamp.takeIf { it > 0L },
+                        endMs = activity.endTimestamp?.takeIf { it > 0L },
+                        buttons = buttons,
+                    )
+                }
 
-            val presenceJson = DiscordPresence.buildPresenceUpdate(
-                status = PresenceStatus.Online,
-                activities = listOf(payload),
-            )
+            val presenceJson =
+                DiscordPresence.buildPresenceUpdate(
+                    status = PresenceStatus.Online,
+                    activities = listOf(payload),
+                )
             gateway.presenceUpdate(presenceJson)
             lastActivity = payload
             currentSongId = songId
@@ -847,13 +913,14 @@ object DiscordRpcManager {
         }
     }
 
-    private fun activityTypeToEnum(code: Int): ActivityType = when (code) {
-        0 -> ActivityType.Playing
-        1 -> ActivityType.Streaming
-        2 -> ActivityType.Listening
-        3 -> ActivityType.Watching
-        4 -> ActivityType.Custom
-        5 -> ActivityType.Competing
-        else -> ActivityType.Listening
-    }
+    private fun activityTypeToEnum(code: Int): ActivityType =
+        when (code) {
+            0 -> ActivityType.Playing
+            1 -> ActivityType.Streaming
+            2 -> ActivityType.Listening
+            3 -> ActivityType.Watching
+            4 -> ActivityType.Custom
+            5 -> ActivityType.Competing
+            else -> ActivityType.Listening
+        }
 }

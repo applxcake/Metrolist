@@ -54,16 +54,17 @@ object SongStatusIcons {
         path: String,
         color: Color,
     ): ImageVector =
-        ImageVector.Builder(
-            name = name,
-            defaultWidth = width.dp,
-            defaultHeight = height.dp,
-            viewportWidth = width,
-            viewportHeight = height,
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(path).toNodes(),
-                fill = SolidColor(color),
-            )
-        }.build()
+        ImageVector
+            .Builder(
+                name = name,
+                defaultWidth = width.dp,
+                defaultHeight = height.dp,
+                viewportWidth = width,
+                viewportHeight = height,
+            ).apply {
+                addPath(
+                    pathData = PathParser().parsePathString(path).toNodes(),
+                    fill = SolidColor(color),
+                )
+            }.build()
 }

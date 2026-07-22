@@ -55,20 +55,43 @@ fun EditingSidebarNavItem(
                 .fillMaxWidth()
                 .height(56.dp)
                 .semantics {
-                    customActions = listOfNotNull(
-                        onMoveUp?.let { action -> CustomAccessibilityAction("Move ${navItem.label} up") { action(); true } },
-                        onMoveDown?.let { action -> CustomAccessibilityAction("Move ${navItem.label} down") { action(); true } },
-                    )
-                }
-                .onPreviewKeyEvent { event ->
+                    customActions =
+                        listOfNotNull(
+                            onMoveUp?.let { action ->
+                                CustomAccessibilityAction("Move ${navItem.label} up") {
+                                    action()
+                                    true
+                                }
+                            },
+                            onMoveDown?.let { action ->
+                                CustomAccessibilityAction("Move ${navItem.label} down") {
+                                    action()
+                                    true
+                                }
+                            },
+                        )
+                }.onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
                     when (event.key) {
-                        Key.DirectionUp -> onMoveUp?.let { it(); true } ?: false
-                        Key.DirectionDown -> onMoveDown?.let { it(); true } ?: false
-                        else -> false
+                        Key.DirectionUp -> {
+                            onMoveUp?.let {
+                                it()
+                                true
+                            } ?: false
+                        }
+
+                        Key.DirectionDown -> {
+                            onMoveDown?.let {
+                                it()
+                                true
+                            } ?: false
+                        }
+
+                        else -> {
+                            false
+                        }
                     }
-                }
-                .padding(horizontal = 12.dp),
+                }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -116,20 +139,43 @@ fun EditingPlaylistItem(
                 .fillMaxWidth()
                 .height(52.dp)
                 .semantics {
-                    customActions = listOfNotNull(
-                        onMoveUp?.let { action -> CustomAccessibilityAction("Move ${playlist.title} up") { action(); true } },
-                        onMoveDown?.let { action -> CustomAccessibilityAction("Move ${playlist.title} down") { action(); true } },
-                    )
-                }
-                .onPreviewKeyEvent { event ->
+                    customActions =
+                        listOfNotNull(
+                            onMoveUp?.let { action ->
+                                CustomAccessibilityAction("Move ${playlist.title} up") {
+                                    action()
+                                    true
+                                }
+                            },
+                            onMoveDown?.let { action ->
+                                CustomAccessibilityAction("Move ${playlist.title} down") {
+                                    action()
+                                    true
+                                }
+                            },
+                        )
+                }.onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
                     when (event.key) {
-                        Key.DirectionUp -> onMoveUp?.let { it(); true } ?: false
-                        Key.DirectionDown -> onMoveDown?.let { it(); true } ?: false
-                        else -> false
+                        Key.DirectionUp -> {
+                            onMoveUp?.let {
+                                it()
+                                true
+                            } ?: false
+                        }
+
+                        Key.DirectionDown -> {
+                            onMoveDown?.let {
+                                it()
+                                true
+                            } ?: false
+                        }
+
+                        else -> {
+                            false
+                        }
                     }
-                }
-                .padding(horizontal = 8.dp),
+                }.padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -157,6 +203,3 @@ fun EditingPlaylistItem(
         )
     }
 }
-
-
-

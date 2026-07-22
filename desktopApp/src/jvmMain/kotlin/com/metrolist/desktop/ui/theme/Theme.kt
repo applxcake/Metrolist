@@ -17,17 +17,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistTypography
-import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
+import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
 
 private var resolvedSystemFontPath: String? = null
 
@@ -55,11 +55,12 @@ private fun runFcMatch(vararg args: String): String? {
 private fun resolveSystemSansSerifPath(): String? {
     if (resolvedSystemFontPath != null) return resolvedSystemFontPath
 
-    val candidates = listOf(
-        "sans-serif:charset=0041",
-        "sans-serif:lang=en",
-        "sans-serif",
-    )
+    val candidates =
+        listOf(
+            "sans-serif:charset=0041",
+            "sans-serif:lang=en",
+            "sans-serif",
+        )
     for (query in candidates) {
         val path = runFcMatch(query)
         if (path != null && !isEmojiFont(path)) {
@@ -84,27 +85,43 @@ private fun rememberSystemSansSerifPath(): String? {
 }
 
 @Composable
-fun AppFontFamily(): FontFamily {
-    return when (Settings.shared.appFont) {
-        FontOption.INTER -> FontFamily(
-            androidx.compose.ui.text.platform.Font("font/Inter-Regular.ttf", FontWeight.Normal),
-            androidx.compose.ui.text.platform.Font("font/Inter-Bold.ttf", FontWeight.Bold),
-        )
-        FontOption.GOOGLE_SANS -> FontFamily(
-            androidx.compose.ui.text.platform.Font("font/GoogleSans-Regular.ttf", FontWeight.Normal),
-        )
-        FontOption.MAPLE_MONO -> FontFamily(
-            androidx.compose.ui.text.platform.Font("font/MapleMono.ttf", FontWeight.Normal),
-            androidx.compose.ui.text.platform.Font("font/MapleMono.ttf", FontWeight.Bold),
-        )
+fun AppFontFamily(): FontFamily =
+    when (Settings.shared.appFont) {
+        FontOption.INTER -> {
+            FontFamily(
+                androidx.compose.ui.text.platform
+                    .Font("font/Inter-Regular.ttf", FontWeight.Normal),
+                androidx.compose.ui.text.platform
+                    .Font("font/Inter-Bold.ttf", FontWeight.Bold),
+            )
+        }
+
+        FontOption.GOOGLE_SANS -> {
+            FontFamily(
+                androidx.compose.ui.text.platform
+                    .Font("font/GoogleSans-Regular.ttf", FontWeight.Normal),
+            )
+        }
+
+        FontOption.MAPLE_MONO -> {
+            FontFamily(
+                androidx.compose.ui.text.platform
+                    .Font("font/MapleMono.ttf", FontWeight.Normal),
+                androidx.compose.ui.text.platform
+                    .Font("font/MapleMono.ttf", FontWeight.Bold),
+            )
+        }
+
         FontOption.SYSTEM -> {
             val fontPath = rememberSystemSansSerifPath()
             if (fontPath != null) {
                 try {
                     val file = File(fontPath)
                     FontFamily(
-                        androidx.compose.ui.text.platform.Font(file, FontWeight.Normal),
-                        androidx.compose.ui.text.platform.Font(file, FontWeight.Bold),
+                        androidx.compose.ui.text.platform
+                            .Font(file, FontWeight.Normal),
+                        androidx.compose.ui.text.platform
+                            .Font(file, FontWeight.Bold),
                     )
                 } catch (_: Exception) {
                     FontFamily.Default
@@ -114,7 +131,6 @@ fun AppFontFamily(): FontFamily {
             }
         }
     }
-}
 
 @Composable
 fun AppTypography(): Typography {

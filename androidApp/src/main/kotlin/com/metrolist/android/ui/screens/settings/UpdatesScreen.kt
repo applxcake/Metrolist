@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,15 +40,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.metrolist.android.R
+import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.update.UpdateFailure
-import com.metrolist.android.ui.utils.formatFileSize
-import com.metrolist.shared.settings.Settings as AppSettings
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.launch
+import com.metrolist.shared.settings.Settings as AppSettings
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -63,17 +63,19 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
     var autoInstallHandled by rememberSaveable { mutableStateOf(false) }
     var installerError by remember { mutableStateOf(false) }
 
-    val installPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        installAfterPermission?.let { downloaded ->
-            if (AppUpdateManager.canInstallPackages(context)) {
-                installerError = !AppUpdateManager.install(context, downloaded.file)
-                installAfterPermission = null
+    val installPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            installAfterPermission?.let { downloaded ->
+                if (AppUpdateManager.canInstallPackages(context)) {
+                    installerError = !AppUpdateManager.install(context, downloaded.file)
+                    installAfterPermission = null
+                }
             }
         }
-    }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        AppSettings.shared.updateNotifications = granted
-    }
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            AppSettings.shared.updateNotifications = granted
+        }
 
     fun install(downloaded: AppUpdateState.Downloaded) {
         installerError = false
@@ -81,14 +83,16 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
             installerError = !AppUpdateManager.install(context, downloaded.file)
         } else {
             installAfterPermission = downloaded
-            val permissionIntent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                "package:${context.packageName}".toUri(),
-            )
-            installerError = runCatching {
-                check(permissionIntent.resolveActivity(context.packageManager) != null)
-                installPermissionLauncher.launch(permissionIntent)
-            }.isFailure
+            val permissionIntent =
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    "package:${context.packageName}".toUri(),
+                )
+            installerError =
+                runCatching {
+                    check(permissionIntent.resolveActivity(context.packageManager) != null)
+                    installPermissionLauncher.launch(permissionIntent)
+                }.isFailure
         }
     }
 
@@ -119,56 +123,74 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.general),
-            items = listOf(
-                SwitchSettingsItem(
-                    title = stringResource(R.string.updates_auto_check),
-                    checked = AppSettings.shared.checkForUpdates,
-                    onCheckedChange = { AppSettings.shared.checkForUpdates = it },
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.updates_auto_check),
+                        checked = AppSettings.shared.checkForUpdates,
+                        onCheckedChange = { AppSettings.shared.checkForUpdates = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.updates_notifications),
+                        checked = AppSettings.shared.updateNotifications,
+                        onCheckedChange = { enabled ->
+                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                AppSettings.shared.updateNotifications = enabled
+                            }
+                        },
+                    ),
                 ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.updates_notifications),
-                    checked = AppSettings.shared.updateNotifications,
-                    onCheckedChange = { enabled ->
-                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            AppSettings.shared.updateNotifications = enabled
-                        }
-                    },
-                ),
-            ),
         )
 
         when (val current = state) {
-            AppUpdateState.Checking -> CheckingContent()
-            is AppUpdateState.Available -> UpdateDetails(
-                release = current.release,
-                buttonText = stringResource(R.string.updates_download),
-                onAction = { scope.launch { AppUpdateManager.download(context, current.release) } },
-            )
-            is AppUpdateState.Downloading -> UpdateDetails(
-                release = current.release,
-                progress = current.progress,
-                buttonText = stringResource(R.string.updates_download_progress, current.progress),
-                onAction = null,
-            )
-            is AppUpdateState.Downloaded -> UpdateDetails(
-                release = current.release,
-                buttonText = stringResource(R.string.updates_install),
-                onAction = { install(current) },
-            )
-            is AppUpdateState.Error -> ErrorContent(current.failure) {
-                val release = current.release
-                scope.launch {
-                    if (release == null || current.failure == UpdateFailure.CHECK) {
-                        AppUpdateManager.check(context)
-                    } else {
-                        AppUpdateManager.download(context, release)
+            AppUpdateState.Checking -> {
+                CheckingContent()
+            }
+
+            is AppUpdateState.Available -> {
+                UpdateDetails(
+                    release = current.release,
+                    buttonText = stringResource(R.string.updates_download),
+                    onAction = { scope.launch { AppUpdateManager.download(context, current.release) } },
+                )
+            }
+
+            is AppUpdateState.Downloading -> {
+                UpdateDetails(
+                    release = current.release,
+                    progress = current.progress,
+                    buttonText = stringResource(R.string.updates_download_progress, current.progress),
+                    onAction = null,
+                )
+            }
+
+            is AppUpdateState.Downloaded -> {
+                UpdateDetails(
+                    release = current.release,
+                    buttonText = stringResource(R.string.updates_install),
+                    onAction = { install(current) },
+                )
+            }
+
+            is AppUpdateState.Error -> {
+                ErrorContent(current.failure) {
+                    val release = current.release
+                    scope.launch {
+                        if (release == null || current.failure == UpdateFailure.CHECK) {
+                            AppUpdateManager.check(context)
+                        } else {
+                            AppUpdateManager.download(context, release)
+                        }
                     }
                 }
             }
-            AppUpdateState.Idle, is AppUpdateState.UpToDate -> UpToDateContent {
-                scope.launch { AppUpdateManager.check(context) }
+
+            AppUpdateState.Idle, is AppUpdateState.UpToDate -> {
+                UpToDateContent {
+                    scope.launch { AppUpdateManager.check(context) }
+                }
             }
         }
 
@@ -193,13 +215,14 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
 
 @Composable
 private fun UpdateStatusCard(state: AppUpdateState) {
-    val available = when (state) {
-        is AppUpdateState.Available -> state.release
-        is AppUpdateState.Downloading -> state.release
-        is AppUpdateState.Downloaded -> state.release
-        is AppUpdateState.Error -> state.release
-        else -> null
-    }
+    val available =
+        when (state) {
+            is AppUpdateState.Available -> state.release
+            is AppUpdateState.Downloading -> state.release
+            is AppUpdateState.Downloaded -> state.release
+            is AppUpdateState.Error -> state.release
+            else -> null
+        }
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -208,11 +231,12 @@ private fun UpdateStatusCard(state: AppUpdateState) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(stringResource(R.string.updates_status_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                text = if (available == null) {
-                    stringResource(R.string.updates_status_current, AppUpdateManager.currentVersion)
-                } else {
-                    stringResource(R.string.updates_status_pending)
-                },
+                text =
+                    if (available == null) {
+                        stringResource(R.string.updates_status_current, AppUpdateManager.currentVersion)
+                    } else {
+                        stringResource(R.string.updates_status_pending)
+                    },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -231,9 +255,12 @@ private fun UpToDateContent(onCheck: () -> Unit) {
             primary = stringResource(R.string.updates_version),
             value = AppUpdateManager.currentVersion,
             secondary = stringResource(R.string.updates_last_check),
-            secondaryValue = AppSettings.shared.lastUpdateCheckTimestamp.takeIf { it > 0 }?.let {
-                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))
-            }.orEmpty(),
+            secondaryValue =
+                AppSettings.shared.lastUpdateCheckTimestamp
+                    .takeIf { it > 0 }
+                    ?.let {
+                        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))
+                    }.orEmpty(),
         )
         Button(onClick = onCheck, modifier = Modifier.fillMaxWidth().height(56.dp)) {
             Text(stringResource(R.string.updates_check))
@@ -252,13 +279,17 @@ private fun CheckingContent() {
 }
 
 @Composable
-private fun ErrorContent(failure: UpdateFailure, onRetry: () -> Unit) {
-    val message = when (failure) {
-        UpdateFailure.NO_APK -> stringResource(R.string.updates_release_unavailable)
-        UpdateFailure.DIGEST -> stringResource(R.string.updates_digest_failed)
-        UpdateFailure.DOWNLOAD -> stringResource(R.string.updates_download_failed)
-        UpdateFailure.CHECK -> stringResource(R.string.updates_error)
-    }
+private fun ErrorContent(
+    failure: UpdateFailure,
+    onRetry: () -> Unit,
+) {
+    val message =
+        when (failure) {
+            UpdateFailure.NO_APK -> stringResource(R.string.updates_release_unavailable)
+            UpdateFailure.DIGEST -> stringResource(R.string.updates_digest_failed)
+            UpdateFailure.DOWNLOAD -> stringResource(R.string.updates_download_failed)
+            UpdateFailure.CHECK -> stringResource(R.string.updates_error)
+        }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(message, color = MaterialTheme.colorScheme.error)
         Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.updates_retry)) }
@@ -319,7 +350,11 @@ private fun InfoCard(
 }
 
 @Composable
-private fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
+private fun LabeledValue(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier) {
         Text(label, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -327,7 +362,10 @@ private fun LabeledValue(label: String, value: String, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ReleaseRow(release: GitHubRelease, onClick: () -> Unit) {
+private fun ReleaseRow(
+    release: GitHubRelease,
+    onClick: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),

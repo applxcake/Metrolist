@@ -5,7 +5,6 @@
 
 package com.metrolist.shared.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +12,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 /**
  * Material 3 Expressive Switch with custom thumb content and Android 16-style colors.

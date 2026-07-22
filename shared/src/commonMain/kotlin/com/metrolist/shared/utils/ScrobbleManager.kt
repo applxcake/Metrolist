@@ -28,6 +28,7 @@ class ScrobbleManager internal constructor(
     startRetryLoop: Boolean,
 ) {
     constructor(scope: CoroutineScope) : this(scope, ::getCurrentTimeMillis, true)
+
     var minSongDuration: Int by Settings.shared::lastFmMinDuration
     var scrobbleDelayPercent: Float by Settings.shared::lastFmDelayPercent
     var scrobbleDelaySeconds: Int by Settings.shared::lastFmMaxDelay
@@ -108,14 +109,15 @@ class ScrobbleManager internal constructor(
 
     private fun startTicker() {
         scrobbleJob?.cancel()
-        scrobbleJob = scope.launch {
-            while (true) {
-                delay(1000.milliseconds)
-                updatePlayedTime()
-                checkScrobble()
-                if (isScrobbled) break
+        scrobbleJob =
+            scope.launch {
+                while (true) {
+                    delay(1000.milliseconds)
+                    updatePlayedTime()
+                    checkScrobble()
+                    if (isScrobbled) break
+                }
             }
-        }
     }
 
     private fun updatePlayedTime() {
@@ -130,10 +132,11 @@ class ScrobbleManager internal constructor(
         if (isScrobbled) return
         val duration = song.duration ?: 0L
         if (duration < minSongDuration) return
-        val thresholdMs = min(
-            (duration * 1000 * scrobbleDelayPercent).toLong(),
-            scrobbleDelaySeconds * 1000L,
-        )
+        val thresholdMs =
+            min(
+                (duration * 1000 * scrobbleDelayPercent).toLong(),
+                scrobbleDelaySeconds * 1000L,
+            )
         if (totalPlayedMs >= thresholdMs) scrobbleSong(song)
     }
 
@@ -177,25 +180,31 @@ class ScrobbleManager internal constructor(
         val artist = song.artists.joinToString { it.name }
         currentAccounts(nowPlaying = true).forEach { account ->
             scope.launch(Dispatchers.IO) {
-                val result = when (account.provider) {
-                    ScrobbleProvider.LAST_FM -> LastFM.updateNowPlaying(
-                        GlobalInnerTube.client,
-                        artist,
-                        song.title,
-                        song.album?.name,
-                        song.artists.firstOrNull()?.name,
-                        song.duration,
-                        account.credential,
-                    )
-                    ScrobbleProvider.LISTEN_BRAINZ -> ListenBrainz.updateNowPlaying(
-                        GlobalInnerTube.client,
-                        account.credential,
-                        artist,
-                        song.title,
-                        song.album?.name,
-                        song.duration,
-                    )
-                }
+                val result =
+                    when (account.provider) {
+                        ScrobbleProvider.LAST_FM -> {
+                            LastFM.updateNowPlaying(
+                                GlobalInnerTube.client,
+                                artist,
+                                song.title,
+                                song.album?.name,
+                                song.artists.firstOrNull()?.name,
+                                song.duration,
+                                account.credential,
+                            )
+                        }
+
+                        ScrobbleProvider.LISTEN_BRAINZ -> {
+                            ListenBrainz.updateNowPlaying(
+                                GlobalInnerTube.client,
+                                account.credential,
+                                artist,
+                                song.title,
+                                song.album?.name,
+                                song.duration,
+                            )
+                        }
+                    }
                 val failure = result.exceptionOrNull() as? ScrobbleApiException
                 if (failure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION) {
                     ScrobbleSessions.disconnect(account.provider, account.credential)
@@ -214,25 +223,30 @@ class ScrobbleManager internal constructor(
         duration: Long?,
     ): Result<Unit> =
         when (account.provider) {
-            ScrobbleProvider.LAST_FM -> LastFM.scrobble(
-                GlobalInnerTube.client,
-                artist,
-                track,
-                timestamp,
-                album,
-                albumArtist,
-                duration,
-                account.credential,
-            )
-            ScrobbleProvider.LISTEN_BRAINZ -> ListenBrainz.scrobble(
-                GlobalInnerTube.client,
-                account.credential,
-                artist,
-                track,
-                timestamp,
-                album,
-                duration,
-            )
+            ScrobbleProvider.LAST_FM -> {
+                LastFM.scrobble(
+                    GlobalInnerTube.client,
+                    artist,
+                    track,
+                    timestamp,
+                    album,
+                    albumArtist,
+                    duration,
+                    account.credential,
+                )
+            }
+
+            ScrobbleProvider.LISTEN_BRAINZ -> {
+                ListenBrainz.scrobble(
+                    GlobalInnerTube.client,
+                    account.credential,
+                    artist,
+                    track,
+                    timestamp,
+                    album,
+                    duration,
+                )
+            }
         }
 
     private suspend fun handleFailure(
@@ -249,22 +263,29 @@ class ScrobbleManager internal constructor(
         if (failure == null) return
         val apiFailure = failure as? ScrobbleApiException
         when (apiFailure?.disposition) {
-            ScrobbleFailureDisposition.AUTHENTICATION -> ScrobbleSessions.disconnect(account.provider, account.credential)
-            ScrobbleFailureDisposition.PERMANENT -> Unit
+            ScrobbleFailureDisposition.AUTHENTICATION -> {
+                ScrobbleSessions.disconnect(account.provider, account.credential)
+            }
+
+            ScrobbleFailureDisposition.PERMANENT -> {
+                Unit
+            }
+
             ScrobbleFailureDisposition.RETRY, null -> {
-                val pending = PendingScrobble(
-                    id = "${account.provider.name}:${account.account}:$submissionId",
-                    provider = account.provider,
-                    account = account.account,
-                    track = track,
-                    artist = artist,
-                    album = album,
-                    albumArtist = albumArtist,
-                    duration = duration,
-                    timestamp = timestamp,
-                    attemptCount = 1,
-                    nextAttemptAtMs = nextAttemptAt(1, apiFailure?.retryAfterMs, track.hashCode()),
-                )
+                val pending =
+                    PendingScrobble(
+                        id = "${account.provider.name}:${account.account}:$submissionId",
+                        provider = account.provider,
+                        account = account.account,
+                        track = track,
+                        artist = artist,
+                        album = album,
+                        albumArtist = albumArtist,
+                        duration = duration,
+                        timestamp = timestamp,
+                        attemptCount = 1,
+                        nextAttemptAtMs = nextAttemptAt(1, apiFailure?.retryAfterMs, track.hashCode()),
+                    )
                 ScrobbleSessions.enqueueIfCurrent(account, pending)
             }
         }
@@ -277,15 +298,16 @@ class ScrobbleManager internal constructor(
             if (pending.provider in blockedProviders || pending.nextAttemptAtMs > now) continue
             val account = ScrobbleSessions.current(pending.provider) ?: continue
             if (account.account != pending.account) continue
-            val result = submit(
-                account,
-                pending.artist,
-                pending.track,
-                pending.timestamp,
-                pending.album,
-                pending.albumArtist,
-                pending.duration,
-            )
+            val result =
+                submit(
+                    account,
+                    pending.artist,
+                    pending.track,
+                    pending.timestamp,
+                    pending.album,
+                    pending.albumArtist,
+                    pending.duration,
+                )
             val failure = result.exceptionOrNull()
             val apiFailure = failure as? ScrobbleApiException
             when {
@@ -293,10 +315,15 @@ class ScrobbleManager internal constructor(
                     PendingScrobbleStore.remove(pending.id)
                     delay(1_000.milliseconds)
                 }
-                apiFailure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION ->
+
+                apiFailure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION -> {
                     ScrobbleSessions.disconnect(account.provider, account.credential)
-                apiFailure?.disposition == ScrobbleFailureDisposition.PERMANENT ->
+                }
+
+                apiFailure?.disposition == ScrobbleFailureDisposition.PERMANENT -> {
                     PendingScrobbleStore.remove(pending.id)
+                }
+
                 else -> {
                     val attempts = pending.attemptCount + 1
                     PendingScrobbleStore.upsert(
@@ -311,23 +338,31 @@ class ScrobbleManager internal constructor(
         }
     }
 
-    private fun currentAccounts(nowPlaying: Boolean = false): List<ScrobbleAccount> = buildList {
-        if (Settings.shared.lastFmEnabled && (!nowPlaying || Settings.shared.lastFmUseNowPlaying)) {
-            ScrobbleSessions.current(ScrobbleProvider.LAST_FM)?.let(::add)
+    private fun currentAccounts(nowPlaying: Boolean = false): List<ScrobbleAccount> =
+        buildList {
+            if (Settings.shared.lastFmEnabled && (!nowPlaying || Settings.shared.lastFmUseNowPlaying)) {
+                ScrobbleSessions.current(ScrobbleProvider.LAST_FM)?.let(::add)
+            }
+            if (Settings.shared.listenBrainzEnabled && (!nowPlaying || Settings.shared.listenBrainzUseNowPlaying)) {
+                ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ)?.let(::add)
+            }
         }
-        if (Settings.shared.listenBrainzEnabled && (!nowPlaying || Settings.shared.listenBrainzUseNowPlaying)) {
-            ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ)?.let(::add)
-        }
-    }
 
-    private fun nextAttemptAt(attempt: Int, retryAfterMs: Long?, seed: Int): Long {
+    private fun nextAttemptAt(
+        attempt: Int,
+        retryAfterMs: Long?,
+        seed: Int,
+    ): Long {
         val exponent = (attempt - 1).coerceIn(0, 10)
         val backoff = (BASE_RETRY_MS * (1L shl exponent)).coerceAtMost(MAX_RETRY_MS)
         val jitter = (seed.toLong().and(0x7fffffffL) % 10_000L)
         return clock() + maxOf(backoff + jitter, retryAfterMs ?: 0L)
     }
 
-    fun onPlayerStateChanged(isPlaying: Boolean, song: SongItem?) {
+    fun onPlayerStateChanged(
+        isPlaying: Boolean,
+        song: SongItem?,
+    ) {
         if (song == null) {
             onSongStop()
             return

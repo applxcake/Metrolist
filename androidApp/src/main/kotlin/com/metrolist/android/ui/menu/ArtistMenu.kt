@@ -65,16 +65,28 @@ fun ArtistMenu(
                 actions =
                     listOfNotNull(
                         onPlayNext?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.play_next), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.play_next,
+                                ),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                         onAddToQueue?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.add_to_queue), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.add_to_queue,
+                                ),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                     ),
                 modifier = Modifier.padding(horizontal = 16.dp),

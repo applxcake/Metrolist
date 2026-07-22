@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
-import androidx.compose.ui.window.ApplicationScope
-import com.kdroid.composetray.tray.api.TrayApp
 import com.kdroid.composetray.tray.api.ExperimentalTrayAppApi
+import com.kdroid.composetray.tray.api.TrayApp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 
@@ -20,16 +20,16 @@ object ComposeTrayManager {
     private var windowState: WindowState? = null
     private var onQuit: (() -> Unit)? = null
     private var isWindowVisible = mutableStateOf(true)
-    
+
     // Theme colors from Compose
     private var isDarkTheme: Boolean = false
-    
+
     // Optional theme override (set from Compose side)
     private var useThemeColors: Boolean = false
     private var themeBgColor: Color? = null
     private var themeFgColor: Color? = null
     private var themeBorderColor: Color? = null
-    
+
     fun initialize(
         mainWindowState: WindowState,
         onQuit: () -> Unit,
@@ -54,7 +54,7 @@ object ComposeTrayManager {
             // ignore invalid colors
         }
     }
-    
+
     fun toggleWindow() {
         windowState?.let { state ->
             if (state.isMinimized) {
@@ -66,7 +66,7 @@ object ComposeTrayManager {
             }
         }
     }
-    
+
     fun showWindow() {
         windowState?.let { state ->
             state.isMinimized = false
@@ -74,23 +74,24 @@ object ComposeTrayManager {
             isWindowVisible.value = true
         }
     }
-    
+
     @OptIn(ExperimentalTrayAppApi::class)
     @Composable
     fun ApplicationScope.TrayIcon() {
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
-        
+
         // Always use the app logo (SVG for better quality)
         @Suppress("DEPRECATION")
         val icon = painterResource("logo.svg")
-        
+
         // Build tooltip based on current track
-        val tooltip = currentTrack?.let { track ->
-            val state = if (isPlaying) "Playing" else "Paused"
-            "$state: ${track.title}\nby ${track.artists.joinToString { it.name }}\n\nMetrolist"
-        } ?: "Metrolist"
-        
+        val tooltip =
+            currentTrack?.let { track ->
+                val state = if (isPlaying) "Playing" else "Paused"
+                "$state: ${track.title}\nby ${track.artists.joinToString { it.name }}\n\nMetrolist"
+            } ?: "Metrolist"
+
         TrayApp(
             icon = icon,
             tooltip = tooltip,
@@ -102,39 +103,39 @@ object ComposeTrayManager {
                     Item(label = "by ${track.artists.joinToString { it.name }}", isEnabled = false)
                     Divider()
                 }
-                
+
                 // Playback controls
                 Item(
-                    label = if (isPlaying) "Pause" else "Play"
+                    label = if (isPlaying) "Pause" else "Play",
                 ) {
                     PlayerState.togglePlay()
                 }
-                
+
                 if (currentTrack != null) {
                     Item(label = "Next Track") {
                         PlayerState.skipNext()
                     }
-                    
+
                     Item(label = "Previous Track") {
                         PlayerState.skipPrevious()
                     }
                 }
-                
+
                 Divider()
-                
+
                 // Window controls
                 Item(
-                    label = if (isWindowVisible.value) "Hide Window" else "Show Window"
+                    label = if (isWindowVisible.value) "Hide Window" else "Show Window",
                 ) {
                     toggleWindow()
                 }
-                
+
                 Item(label = "Show Miniplayer") {
                     PlayerState.showMiniplayer = true
                 }
-                
+
                 Divider()
-                
+
                 // App controls
                 Item(label = "Settings") {
                     UiState.showSettings = true
@@ -143,17 +144,17 @@ object ComposeTrayManager {
                         showWindow()
                     }
                 }
-                
+
                 Divider()
-                
+
                 Item(label = "Quit Metrolist") {
                     onQuit?.invoke()
                 }
-            }
+            },
         ) {
         }
     }
-    
+
     fun cleanup() {
         windowState = null
         onQuit = null

@@ -82,22 +82,42 @@ fun AlbumMenu(
                 actions =
                     listOfNotNull(
                         onPlayNext?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.play_next), stringResource(R.string.play_next_desc), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.play_next,
+                                ),
+                                stringResource(R.string.play_next_desc),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                         onAddToQueue?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.add_to_queue), stringResource(R.string.add_to_queue_desc), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.add_to_queue,
+                                ),
+                                stringResource(R.string.add_to_queue_desc),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                         onAddToPlaylist?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.add_to_playlist), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                stringResource(
+                                    R.string.add_to_playlist,
+                                ),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                     ),
                 modifier = Modifier.padding(horizontal = 16.dp),

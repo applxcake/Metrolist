@@ -10,23 +10,27 @@ import kotlin.test.assertEquals
 
 class LyricsPlusProviderTest {
     @Test
-    fun triesOnlyConfiguredMirrors() = runBlocking {
-        val requestedHosts = mutableListOf<String>()
-        val client = HttpClient(MockEngine { request ->
-            requestedHosts += request.url.host
-            respond("", HttpStatusCode.NotFound)
-        })
+    fun triesOnlyConfiguredMirrors() =
+        runBlocking {
+            val requestedHosts = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requestedHosts += request.url.host
+                        respond("", HttpStatusCode.NotFound)
+                    },
+                )
 
-        client.use { client ->
-            LyricsPlusProvider(client).getLyrics("Title", "Artist", 180_000)
+            client.use { client ->
+                LyricsPlusProvider(client).getLyrics("Title", "Artist", 180_000)
+            }
+
+            assertEquals(
+                listOf(
+                    "lyricsplus.prjktla.my.id",
+                    "lyricsplus-seven.vercel.app",
+                ),
+                requestedHosts,
+            )
         }
-
-        assertEquals(
-            listOf(
-                "lyricsplus.prjktla.my.id",
-                "lyricsplus-seven.vercel.app",
-            ),
-            requestedHosts,
-        )
-    }
 }

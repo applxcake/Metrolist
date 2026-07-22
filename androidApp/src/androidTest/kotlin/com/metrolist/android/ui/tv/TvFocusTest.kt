@@ -14,8 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.Key
@@ -37,8 +37,8 @@ import com.metrolist.android.ui.Screen
 import com.metrolist.android.ui.SideNavigationRail
 import com.metrolist.android.ui.component.BigSeekBar
 import com.metrolist.android.ui.component.BottomSheet
-import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.BottomSheetMenu
+import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.collapsedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
@@ -102,10 +102,11 @@ class TvFocusTest {
 
     @Test
     fun tvMenuFocusesFirstAction() {
-        val menuState = MenuState(isVisible = true) {
-            Button(onClick = {}) { Text("First action") }
-            Button(onClick = {}) { Text("Second action") }
-        }
+        val menuState =
+            MenuState(isVisible = true) {
+                Button(onClick = {}) { Text("First action") }
+                Button(onClick = {}) { Text("Second action") }
+            }
         composeRule.setContent {
             CompositionLocalProvider(LocalIsTv provides true) {
                 MaterialTheme { BottomSheetMenu(state = menuState) }
@@ -148,13 +149,14 @@ class TvFocusTest {
                     val offsetXAnimatable = remember { Animatable(0f) }
                     val offsetYAnimatable = remember { Animatable(0f) }
                     MiniPlayerCard(
-                        currentSong = SongItem(
-                            id = "song",
-                            title = "Song",
-                            thumbnail = null,
-                            artists = listOf(ArtistTiny(id = "UCartist", name = "Artist")),
-                            album = null,
-                        ),
+                        currentSong =
+                            SongItem(
+                                id = "song",
+                                title = "Song",
+                                thumbnail = null,
+                                artists = listOf(ArtistTiny(id = "UCartist", name = "Artist")),
+                                album = null,
+                            ),
                         effectiveArtworkUrl = null,
                         isPlaying = false,
                         progress = 0f,
@@ -209,10 +211,11 @@ class TvFocusTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalIsTv provides true) {
                 MaterialTheme {
-                    val navigationState = rememberNavigationState(
-                        startRoute = Screen.Home,
-                        topLevelRoutes = setOf(Screen.Home, Screen.Search, Screen.Library),
-                    )
+                    val navigationState =
+                        rememberNavigationState(
+                            startRoute = Screen.Home,
+                            topLevelRoutes = setOf(Screen.Home, Screen.Search, Screen.Library),
+                        )
                     val railFocusRequester = androidx.compose.runtime.remember { FocusRequester() }
                     val miniPlayerFocusRequester = androidx.compose.runtime.remember { FocusRequester() }
                     val offsetXAnimatable = remember { Animatable(0f) }
@@ -228,24 +231,27 @@ class TvFocusTest {
                         )
                         Button(
                             onClick = {},
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .testTag("home_content")
-                                .focusProperties { left = railFocusRequester },
+                            modifier =
+                                Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .testTag("home_content")
+                                    .focusProperties { left = railFocusRequester },
                         ) { Text("Home content") }
                         Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .width(500.dp),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .width(500.dp),
                         ) {
                             MiniPlayerCard(
-                                currentSong = SongItem(
-                                    id = "song",
-                                    title = "Song",
-                                    thumbnail = null,
-                                    artists = listOf(ArtistTiny(id = "UCartist", name = "Artist")),
-                                    album = null,
-                                ),
+                                currentSong =
+                                    SongItem(
+                                        id = "song",
+                                        title = "Song",
+                                        thumbnail = null,
+                                        artists = listOf(ArtistTiny(id = "UCartist", name = "Artist")),
+                                        album = null,
+                                    ),
                                 effectiveArtworkUrl = null,
                                 isPlaying = true,
                                 progress = 0.5f,
@@ -287,12 +293,13 @@ class TvFocusTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalIsTv provides true) {
                 MaterialTheme {
-                    val state = rememberBottomSheetState(
-                        dismissedBound = 0.dp,
-                        collapsedBound = 64.dp,
-                        expandedBound = 300.dp,
-                        initialAnchor = collapsedAnchor,
-                    )
+                    val state =
+                        rememberBottomSheetState(
+                            dismissedBound = 0.dp,
+                            collapsedBound = 64.dp,
+                            expandedBound = 300.dp,
+                            initialAnchor = collapsedAnchor,
+                        )
                     sheetState = state
                     BottomSheet(
                         state = state,
@@ -314,20 +321,23 @@ class TvFocusTest {
         }
 
         composeRule.waitUntil { sheetState?.isCollapsed == true }
-        composeRule.onNodeWithTag("hidden_player_action")
+        composeRule
+            .onNodeWithTag("hidden_player_action")
             .performSemanticsAction(SemanticsActions.RequestFocus)
         composeRule.onNodeWithTag("hidden_player_action").assertIsNotFocused()
 
         composeRule.runOnIdle { sheetState?.snapTo(300.dp) }
         composeRule.waitUntil { sheetState?.isExpanded == true }
-        composeRule.onNodeWithTag("hidden_player_action")
+        composeRule
+            .onNodeWithTag("hidden_player_action")
             .performSemanticsAction(SemanticsActions.RequestFocus)
         composeRule.onNodeWithTag("hidden_player_action").assertIsFocused()
 
         composeRule.runOnIdle { sheetState?.snapTo(64.dp) }
         composeRule.waitUntil { sheetState?.isCollapsed == true }
         composeRule.onNodeWithTag("hidden_player_action").assertIsNotFocused()
-        composeRule.onNodeWithTag("collapsed_player")
+        composeRule
+            .onNodeWithTag("collapsed_player")
             .performSemanticsAction(SemanticsActions.RequestFocus)
         composeRule.onNodeWithTag("collapsed_player").assertIsFocused()
     }

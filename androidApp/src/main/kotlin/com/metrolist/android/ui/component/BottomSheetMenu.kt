@@ -86,12 +86,13 @@ fun AdaptiveModalBottomSheet(
                 tonalElevation = tonalElevation,
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(initialFocusRequester)
-                        .focusGroup()
-                        .focusRestorer()
-                        .padding(24.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(initialFocusRequester)
+                            .focusGroup()
+                            .focusRestorer()
+                            .padding(24.dp),
                     content = content,
                 )
             }
@@ -210,21 +211,23 @@ fun BottomSheetMenu(
                     initialFocusRequester.requestFocus()
                 }
                 Surface(
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 720.dp)
-                        .heightIn(max = 640.dp),
+                    modifier =
+                        modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 720.dp)
+                            .heightIn(max = 640.dp),
                     shape = ComponentShapes.MenuExteriorShape,
                     color = background,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(initialFocusRequester)
-                            .focusGroup()
-                            .focusRestorer()
-                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .focusRequester(initialFocusRequester)
+                                .focusGroup()
+                                .focusRestorer()
+                                .padding(horizontal = 20.dp, vertical = 24.dp),
                     ) {
                         state.content(this)
                     }

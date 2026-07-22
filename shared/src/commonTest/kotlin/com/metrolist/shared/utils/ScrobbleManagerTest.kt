@@ -42,12 +42,13 @@ class ScrobbleManagerTest {
         scope.cancel()
     }
 
-    private fun song() = SongItem(
-        id = "song",
-        title = "Song",
-        thumbnail = null,
-        artists = listOf(ArtistTiny(null, "Artist")),
-        album = null,
-        duration = 300,
-    )
+    private fun song() =
+        SongItem(
+            id = "song",
+            title = "Song",
+            thumbnail = null,
+            artists = listOf(ArtistTiny(null, "Artist")),
+            album = null,
+            duration = 300,
+        )
 }

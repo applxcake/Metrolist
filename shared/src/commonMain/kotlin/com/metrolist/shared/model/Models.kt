@@ -236,11 +236,18 @@ val SongItem.isVideoSong: Boolean
 val YTItem.isPodcast: Boolean
     get() =
         when (this) {
-            is PodcastItem, is EpisodeItem -> true
-            is SongItem ->
+            is PodcastItem, is EpisodeItem -> {
+                true
+            }
+
+            is SongItem -> {
                 !podcastId.isNullOrBlank() ||
                     musicVideoType.equals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", ignoreCase = true)
-            else -> false
+            }
+
+            else -> {
+                false
+            }
         }
 
 fun List<YTItem>.filterExplicit(hideExplicit: Boolean): List<YTItem> =
@@ -262,8 +269,7 @@ fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> =
         this.filter { it !is SongItem || !it.isVideoSong }
     }
 
-fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> =
-    if (hidePodcasts) filterNot { it.isPodcast } else this
+fun List<YTItem>.filterPodcasts(hidePodcasts: Boolean): List<YTItem> = if (hidePodcasts) filterNot { it.isPodcast } else this
 
 fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
     if (!hideYoutubeShorts) {

@@ -15,7 +15,6 @@ import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
 object DiscordExternalAssets {
-
     private const val TAG = "DiscordSvc"
     private const val EXTERNAL_ASSETS_API =
         "https://discord.com/api/v9/applications/%s/external-assets"
@@ -59,18 +58,25 @@ object DiscordExternalAssets {
         val resolved = mutableMapOf<String, String>()
         val missing = mutableListOf<String>()
 
-        imageUrls.asSequence()
+        imageUrls
+            .asSequence()
             .filter { it.isNotBlank() }
             .distinct()
             .forEach { imageUrl ->
                 val cached = cache[imageUrl]
                 when {
-                    imageUrl.startsWith("mp:") -> resolved[imageUrl] = imageUrl
+                    imageUrl.startsWith("mp:") -> {
+                        resolved[imageUrl] = imageUrl
+                    }
+
                     cached != null -> {
                         Timber.tag(TAG).d("resolve: cache hit for %s -> %s", imageUrl.take(60), cached)
                         resolved[imageUrl] = cached
                     }
-                    else -> missing.add(imageUrl)
+
+                    else -> {
+                        missing.add(imageUrl)
+                    }
                 }
             }
 
@@ -80,13 +86,14 @@ object DiscordExternalAssets {
 
         return try {
             val body = json.encodeToString(ExternalAssetRequest.serializer(), ExternalAssetRequest(missing))
-            val response = client.post(EXTERNAL_ASSETS_API.format(appId)) {
-                header("Authorization", token)
-                header("User-Agent", DiscordSuperProperties.USER_AGENT)
-                header("X-Super-Properties", DiscordSuperProperties.base64)
-                header("Content-Type", "application/json")
-                setBody(body)
-            }
+            val response =
+                client.post(EXTERNAL_ASSETS_API.format(appId)) {
+                    header("Authorization", token)
+                    header("User-Agent", DiscordSuperProperties.USER_AGENT)
+                    header("X-Super-Properties", DiscordSuperProperties.base64)
+                    header("Content-Type", "application/json")
+                    setBody(body)
+                }
 
             val responseBody = response.bodyAsText()
             val statusCode = response.status.value

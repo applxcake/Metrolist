@@ -5,15 +5,15 @@
 
 package com.metrolist.desktop.listentogether
 
-import com.metrolist.desktop.state.PlayerState
-
 import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.listentogether.network.*
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
-import kotlinx.coroutines.CoroutineScope
+import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.metrolist.shared.utils.XdgUtils
 import java.io.File
 import java.util.Properties
 import kotlin.time.Duration.Companion.milliseconds
@@ -78,13 +77,15 @@ class ListenTogetherManager(
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val prefsFile: File = File(XdgUtils.getXdgConfigHome(), "metrolist/listen_together.properties").apply {
-        parentFile?.mkdirs()
-        if (!exists()) createNewFile()
-    }
-    private val prefs = Properties().apply {
-        prefsFile.inputStream().use { load(it) }
-    }
+    private val prefsFile: File =
+        File(XdgUtils.getXdgConfigHome(), "metrolist/listen_together.properties").apply {
+            parentFile?.mkdirs()
+            if (!exists()) createNewFile()
+        }
+    private val prefs =
+        Properties().apply {
+            prefsFile.inputStream().use { load(it) }
+        }
 
     private var eventCollectorJob: Job? = null
     private var heartbeatJob: Job? = null
@@ -189,7 +190,8 @@ class ListenTogetherManager(
     }
 
     private fun loadCustomServerUrls(): List<String> =
-        prefs.getProperty(KEY_CUSTOM_SERVERS, "")
+        prefs
+            .getProperty(KEY_CUSTOM_SERVERS, "")
             .split(LIST_SEPARATOR)
             .map { it.trim() }
             .filter { it.startsWith("ws://") || it.startsWith("wss://") }
@@ -656,7 +658,9 @@ class ListenTogetherManager(
         val currentIndex = localQueue.indexOfFirst { it.id == track?.id }
         val localQueueIds = if (currentIndex >= 0) localQueue.drop(currentIndex + 1).map { it.id } else emptyList()
         val snapshotQueue = state.queue
-        if (track != null && PlayerState.currentTrack?.id == track.id && (snapshotQueue == null || localQueueIds == snapshotQueue.map { it.id })) {
+        if (track != null && PlayerState.currentTrack?.id == track.id &&
+            (snapshotQueue == null || localQueueIds == snapshotQueue.map { it.id })
+        ) {
             if (state.isPlaying && !PlayerState.isPlaying) PlayerState.togglePlayInternal()
             if (!state.isPlaying && PlayerState.isPlaying) PlayerState.togglePlayInternal()
             syncPlaybackPosition(state.position, state.lastUpdate, state.isPlaying)
@@ -692,65 +696,67 @@ class ListenTogetherManager(
         val generation = ++currentTrackGeneration
         isSyncing = true
 
-        activeSyncJob = scope.launch {
-            if (currentTrackGeneration != generation) return@launch
-
-            val song = currentTrack.toSongItem()
-            val queueSongs = queue?.let { upcoming ->
-                listOf(song) + upcoming.filterNot { it.id == currentTrack.id }.map { it.toSongItem() }
-            }
-
-            try {
-                // Set the queue first if provided, so the player knows about all tracks
-                if (!queueSongs.isNullOrEmpty()) {
-                    // Find the index of the current track in the queue
-                    val currentIndex = queueSongs.indexOfFirst { it.id == currentTrack.id }
-                    val indexToUse = if (currentIndex >= 0) currentIndex else 0
-                    PlayerState.replaceQueue(queueSongs, indexToUse)
-                }
-
-                // Then play the current track
-                val loaded = PlayerState.playTrackInternalSuspend(song, queueSongs)
+        activeSyncJob =
+            scope.launch {
                 if (currentTrackGeneration != generation) return@launch
-                if (!loaded) {
-                    recoverFromBufferFailure(currentTrack.id)
-                    return@launch
-                }
 
-                if (bypassBuffer) {
-                    val target = client.adjustedPosition(position, effectiveAtServerTime, isPlaying, PlayerState.player.duration.value)
-                    seekToPosition(target)
-                    if (isPlaying && !PlayerState.isPlaying) {
-                        PlayerState.togglePlayInternal()
-                    } else if (!isPlaying && PlayerState.isPlaying) {
-                        PlayerState.togglePlayInternal()
+                val song = currentTrack.toSongItem()
+                val queueSongs =
+                    queue?.let { upcoming ->
+                        listOf(song) + upcoming.filterNot { it.id == currentTrack.id }.map { it.toSongItem() }
                     }
-                    pendingSyncState = null
-                    bufferingTrackId = null
-                    bufferCompleteReceivedForTrack = null
-                    bufferTimeoutJob?.cancel()
-                    bufferTimeoutJob = null
-                } else {
-                    PlayerState.player.pause()
-                    pendingSyncState =
-                        SyncStatePayload(
-                            currentTrack = currentTrack,
-                            isPlaying = isPlaying,
-                            position = position,
-                            lastUpdate = effectiveAtServerTime ?: client.serverTimeNow() ?: System.currentTimeMillis(),
-                        )
-                    applyPendingSyncIfReady()
-                    client.sendBufferReady(currentTrack.id)
-                    startBufferTimeout(currentTrack.id)
+
+                try {
+                    // Set the queue first if provided, so the player knows about all tracks
+                    if (!queueSongs.isNullOrEmpty()) {
+                        // Find the index of the current track in the queue
+                        val currentIndex = queueSongs.indexOfFirst { it.id == currentTrack.id }
+                        val indexToUse = if (currentIndex >= 0) currentIndex else 0
+                        PlayerState.replaceQueue(queueSongs, indexToUse)
+                    }
+
+                    // Then play the current track
+                    val loaded = PlayerState.playTrackInternalSuspend(song, queueSongs)
+                    if (currentTrackGeneration != generation) return@launch
+                    if (!loaded) {
+                        recoverFromBufferFailure(currentTrack.id)
+                        return@launch
+                    }
+
+                    if (bypassBuffer) {
+                        val target = client.adjustedPosition(position, effectiveAtServerTime, isPlaying, PlayerState.player.duration.value)
+                        seekToPosition(target)
+                        if (isPlaying && !PlayerState.isPlaying) {
+                            PlayerState.togglePlayInternal()
+                        } else if (!isPlaying && PlayerState.isPlaying) {
+                            PlayerState.togglePlayInternal()
+                        }
+                        pendingSyncState = null
+                        bufferingTrackId = null
+                        bufferCompleteReceivedForTrack = null
+                        bufferTimeoutJob?.cancel()
+                        bufferTimeoutJob = null
+                    } else {
+                        PlayerState.player.pause()
+                        pendingSyncState =
+                            SyncStatePayload(
+                                currentTrack = currentTrack,
+                                isPlaying = isPlaying,
+                                position = position,
+                                lastUpdate = effectiveAtServerTime ?: client.serverTimeNow() ?: System.currentTimeMillis(),
+                            )
+                        applyPendingSyncIfReady()
+                        client.sendBufferReady(currentTrack.id)
+                        startBufferTimeout(currentTrack.id)
+                    }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    println("[$TAG] Error applying playback state: ${e.message}")
+                    e.printStackTrace()
+                } finally {
+                    if (currentTrackGeneration == generation) isSyncing = false
                 }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                println("[$TAG] Error applying playback state: ${e.message}")
-                e.printStackTrace()
-            } finally {
-                if (currentTrackGeneration == generation) isSyncing = false
             }
-        }
     }
 
     private fun syncToTrack(
@@ -792,7 +798,6 @@ class ListenTogetherManager(
                         applyPendingSyncIfReady()
                         client.sendBufferReady(track.id)
                         startBufferTimeout(track.id)
-
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         println("[$TAG] Error syncing to track: ${e.message}")
@@ -816,12 +821,13 @@ class ListenTogetherManager(
         )
         isSyncing = true
 
-        val targetPos = client.adjustedPosition(
-            pending.position,
-            pending.lastUpdate,
-            pending.isPlaying,
-            PlayerState.player.duration.value,
-        )
+        val targetPos =
+            client.adjustedPosition(
+                pending.position,
+                pending.lastUpdate,
+                pending.isPlaying,
+                PlayerState.player.duration.value,
+            )
         val currentPos = PlayerState.player.currentPosition.value
         val posDiff = kotlin.math.abs(currentPos - targetPos)
         val willPlay = pending.isPlaying
@@ -877,9 +883,15 @@ class ListenTogetherManager(
         val target = client.adjustedPosition(position, effectiveAtServerTime, isPlaying, PlayerState.player.duration.value)
         val drift = target - PlayerState.player.currentPosition.value
         when {
-            kotlin.math.abs(drift) < MIN_DRIFT_MS -> cancelDriftCorrection()
+            kotlin.math.abs(drift) < MIN_DRIFT_MS -> {
+                cancelDriftCorrection()
+            }
+
             isPlaying && effectiveAtServerTime != null && client.serverTimeNow() != null &&
-                kotlin.math.abs(drift) <= SOFT_DRIFT_LIMIT_MS -> startDriftCorrection(position, effectiveAtServerTime)
+                kotlin.math.abs(drift) <= SOFT_DRIFT_LIMIT_MS -> {
+                startDriftCorrection(position, effectiveAtServerTime)
+            }
+
             else -> {
                 cancelDriftCorrection()
                 seekToPosition(target)
@@ -899,7 +911,13 @@ class ListenTogetherManager(
             scope.launch {
                 val deadline = System.nanoTime() / 1_000_000L + DRIFT_CORRECTION_DURATION_MS
                 try {
-                    val initialTarget = client.adjustedPosition(anchorPosition, effectiveAtServerTime, true, PlayerState.player.duration.value)
+                    val initialTarget =
+                        client.adjustedPosition(
+                            anchorPosition,
+                            effectiveAtServerTime,
+                            true,
+                            PlayerState.player.duration.value,
+                        )
                     val initialDrift = initialTarget - PlayerState.player.currentPosition.value
                     val correctionSpeed =
                         (driftBaseSpeed + initialDrift / DRIFT_CORRECTION_DURATION_MS.toFloat()).coerceIn(0.97f, 1.03f)
@@ -910,7 +928,13 @@ class ListenTogetherManager(
                         if (kotlin.math.abs(drift) < MIN_DRIFT_MS) break
                         delay(250L.milliseconds)
                     }
-                    val finalTarget = client.adjustedPosition(anchorPosition, effectiveAtServerTime, true, PlayerState.player.duration.value)
+                    val finalTarget =
+                        client.adjustedPosition(
+                            anchorPosition,
+                            effectiveAtServerTime,
+                            true,
+                            PlayerState.player.duration.value,
+                        )
                     if (kotlin.math.abs(finalTarget - PlayerState.player.currentPosition.value) >= MIN_DRIFT_MS) {
                         seekToPosition(finalTarget)
                     }
@@ -933,7 +957,9 @@ class ListenTogetherManager(
     }
 
     private fun seekToPosition(position: Long) {
-        val duration = PlayerState.player.duration.value.coerceAtLeast(1L)
+        val duration =
+            PlayerState.player.duration.value
+                .coerceAtLeast(1L)
         PlayerState.seekToInternal((position.toFloat() / duration).coerceIn(0f, 1f))
     }
 

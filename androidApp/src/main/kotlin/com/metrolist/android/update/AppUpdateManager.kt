@@ -44,11 +44,12 @@ data class GitHubRelease(
     val version: String get() = tagName.removePrefix("v")
     val apk: GitHubReleaseAsset?
         get() {
-            val candidates = assets.filter { asset ->
-                asset.state == "uploaded" &&
-                    asset.name.endsWith(".apk", ignoreCase = true) &&
-                    BLOCKED_APK_MARKERS.none { marker -> asset.name.contains(marker, ignoreCase = true) }
-            }
+            val candidates =
+                assets.filter { asset ->
+                    asset.state == "uploaded" &&
+                        asset.name.endsWith(".apk", ignoreCase = true) &&
+                        BLOCKED_APK_MARKERS.none { marker -> asset.name.contains(marker, ignoreCase = true) }
+                }
             return PREFERRED_APK_NAMES.firstNotNullOfOrNull { preferred ->
                 candidates.firstOrNull { it.name.equals(preferred, ignoreCase = true) }
             } ?: candidates.singleOrNull()
@@ -66,12 +67,31 @@ data class GitHubReleaseAsset(
 
 sealed interface AppUpdateState {
     data object Idle : AppUpdateState
+
     data object Checking : AppUpdateState
-    data class UpToDate(val checkedAt: Long) : AppUpdateState
-    data class Available(val release: GitHubRelease) : AppUpdateState
-    data class Downloading(val release: GitHubRelease, val progress: Int) : AppUpdateState
-    data class Downloaded(val release: GitHubRelease, val file: File) : AppUpdateState
-    data class Error(val failure: UpdateFailure, val release: GitHubRelease? = null) : AppUpdateState
+
+    data class UpToDate(
+        val checkedAt: Long,
+    ) : AppUpdateState
+
+    data class Available(
+        val release: GitHubRelease,
+    ) : AppUpdateState
+
+    data class Downloading(
+        val release: GitHubRelease,
+        val progress: Int,
+    ) : AppUpdateState
+
+    data class Downloaded(
+        val release: GitHubRelease,
+        val file: File,
+    ) : AppUpdateState
+
+    data class Error(
+        val failure: UpdateFailure,
+        val release: GitHubRelease? = null,
+    ) : AppUpdateState
 }
 
 enum class UpdateFailure { CHECK, NO_APK, DOWNLOAD, DIGEST }
@@ -84,7 +104,8 @@ object AppUpdateManager {
     val currentVersion: String = BuildConfig.VERSION_NAME
 
     private val client =
-        OkHttpClient.Builder()
+        OkHttpClient
+            .Builder()
             .apply { AndroidNetworkInspector.configure(this) }
             .build()
     private val json = Json { ignoreUnknownKeys = true }
@@ -95,7 +116,10 @@ object AppUpdateManager {
     val state: StateFlow<AppUpdateState> = mutableState.asStateFlow()
     val releases: StateFlow<List<GitHubRelease>> = mutableReleases.asStateFlow()
 
-    suspend fun checkAtStartup(context: Context, networkEnabled: Boolean): GitHubRelease? {
+    suspend fun checkAtStartup(
+        context: Context,
+        networkEnabled: Boolean,
+    ): GitHubRelease? {
         if (Settings.shared.updateCacheSource != CACHE_SOURCE) {
             Settings.shared.updateCacheSource = CACHE_SOURCE
             Settings.shared.lastUpdateCheckAttemptTimestamp = 0L
@@ -112,54 +136,66 @@ object AppUpdateManager {
 
         val cached = cachedAvailableRelease()
         mutableReleases.value = cachedReleases().ifEmpty { listOfNotNull(cached) }
-        mutableState.value = if (cached == null) {
-            AppUpdateState.UpToDate(Settings.shared.lastUpdateCheckTimestamp)
-        } else {
-            AppUpdateState.Available(cached)
-        }
+        mutableState.value =
+            if (cached == null) {
+                AppUpdateState.UpToDate(Settings.shared.lastUpdateCheckTimestamp)
+            } else {
+                AppUpdateState.Available(cached)
+            }
         return cached
     }
 
-    suspend fun check(context: Context, notify: Boolean = false): GitHubRelease? = withContext(Dispatchers.IO) {
-        operationMutex.withLock {
-            when (val active = mutableState.value) {
-                is AppUpdateState.Downloading -> return@withLock active.release
-                is AppUpdateState.Downloaded -> return@withLock active.release
-                else -> Unit
-            }
-            mutableState.value = AppUpdateState.Checking
-            Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
-            runCatching {
-            val request = Request.Builder()
-                .url(RELEASES_URL)
-                .header("Accept", "application/vnd.github+json")
-                .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", "Metrolist/${BuildConfig.VERSION_NAME}")
-                .build()
-            val publicReleases = client.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "GitHub returned ${response.code}" }
-                json.decodeFromString<List<GitHubRelease>>(checkNotNull(response.body).string())
-                    .filter { release -> !release.draft && SemanticVersion.parse(release.tagName) != null }
-                    .sortedWith { left, right -> compareVersions(right.version, left.version) }
-            }
-            mutableReleases.value = publicReleases
-            Settings.shared.cachedUpdateReleasesJson = json.encodeToString(publicReleases)
-            val now = System.currentTimeMillis()
-            Settings.shared.lastUpdateCheckTimestamp = now
-            val update = publicReleases.firstOrNull { compareVersions(it.version, currentVersion) > 0 }
-            Settings.shared.cachedAvailableUpdateJson = update?.let { json.encodeToString(it) }.orEmpty()
-            mutableState.value = if (update == null) AppUpdateState.UpToDate(now) else AppUpdateState.Available(update)
-            if (update != null && notify) notifyAvailable(context, update)
-            update
-            }.getOrElse {
-                val cached = cachedAvailableRelease()
-                mutableState.value = cached?.let(AppUpdateState::Available) ?: AppUpdateState.Error(UpdateFailure.CHECK)
-                cached
+    suspend fun check(
+        context: Context,
+        notify: Boolean = false,
+    ): GitHubRelease? =
+        withContext(Dispatchers.IO) {
+            operationMutex.withLock {
+                when (val active = mutableState.value) {
+                    is AppUpdateState.Downloading -> return@withLock active.release
+                    is AppUpdateState.Downloaded -> return@withLock active.release
+                    else -> Unit
+                }
+                mutableState.value = AppUpdateState.Checking
+                Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
+                runCatching {
+                    val request =
+                        Request
+                            .Builder()
+                            .url(RELEASES_URL)
+                            .header("Accept", "application/vnd.github+json")
+                            .header("X-GitHub-Api-Version", "2022-11-28")
+                            .header("User-Agent", "Metrolist/${BuildConfig.VERSION_NAME}")
+                            .build()
+                    val publicReleases =
+                        client.newCall(request).execute().use { response ->
+                            check(response.isSuccessful) { "GitHub returned ${response.code}" }
+                            json
+                                .decodeFromString<List<GitHubRelease>>(checkNotNull(response.body).string())
+                                .filter { release -> !release.draft && SemanticVersion.parse(release.tagName) != null }
+                                .sortedWith { left, right -> compareVersions(right.version, left.version) }
+                        }
+                    mutableReleases.value = publicReleases
+                    Settings.shared.cachedUpdateReleasesJson = json.encodeToString(publicReleases)
+                    val now = System.currentTimeMillis()
+                    Settings.shared.lastUpdateCheckTimestamp = now
+                    val update = publicReleases.firstOrNull { compareVersions(it.version, currentVersion) > 0 }
+                    Settings.shared.cachedAvailableUpdateJson = update?.let { json.encodeToString(it) }.orEmpty()
+                    mutableState.value = if (update == null) AppUpdateState.UpToDate(now) else AppUpdateState.Available(update)
+                    if (update != null && notify) notifyAvailable(context, update)
+                    update
+                }.getOrElse {
+                    val cached = cachedAvailableRelease()
+                    mutableState.value = cached?.let(AppUpdateState::Available) ?: AppUpdateState.Error(UpdateFailure.CHECK)
+                    cached
+                }
             }
         }
-    }
 
-    suspend fun download(context: Context, release: GitHubRelease) = withContext(Dispatchers.IO) {
+    suspend fun download(
+        context: Context,
+        release: GitHubRelease,
+    ) = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             when (val active = mutableState.value) {
                 is AppUpdateState.Downloading -> if (active.release.version == release.version) return@withLock
@@ -172,38 +208,43 @@ object AppUpdateManager {
                 return@withLock
             }
             runCatching {
-            val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            updateDir.listFiles()?.forEach(File::delete)
-            val partial = File(updateDir, "Metrolist-${release.version}.apk.part")
-            val output = File(updateDir, "Metrolist-${release.version}.apk")
-            val request = Request.Builder().url(asset.downloadUrl).header("User-Agent", "Metrolist/${BuildConfig.VERSION_NAME}").build()
-            var downloaded = 0L
-            client.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "Download returned ${response.code}" }
-                val body = checkNotNull(response.body)
-                val total = asset.size.takeIf { it > 0 } ?: body.contentLength()
-                body.byteStream().use { input ->
-                    partial.outputStream().buffered().use { target ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            target.write(buffer, 0, count)
-                            downloaded += count
-                            val progress = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
-                            mutableState.value = AppUpdateState.Downloading(release, progress)
+                val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
+                updateDir.listFiles()?.forEach(File::delete)
+                val partial = File(updateDir, "Metrolist-${release.version}.apk.part")
+                val output = File(updateDir, "Metrolist-${release.version}.apk")
+                val request =
+                    Request
+                        .Builder()
+                        .url(asset.downloadUrl)
+                        .header("User-Agent", "Metrolist/${BuildConfig.VERSION_NAME}")
+                        .build()
+                var downloaded = 0L
+                client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "Download returned ${response.code}" }
+                    val body = checkNotNull(response.body)
+                    val total = asset.size.takeIf { it > 0 } ?: body.contentLength()
+                    body.byteStream().use { input ->
+                        partial.outputStream().buffered().use { target ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                target.write(buffer, 0, count)
+                                downloaded += count
+                                val progress = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
+                                mutableState.value = AppUpdateState.Downloading(release, progress)
+                            }
                         }
                     }
                 }
-            }
-            if (downloaded != asset.size || !verifyDigest(partial, asset.digest)) {
-                partial.delete()
-                mutableState.value = AppUpdateState.Error(UpdateFailure.DIGEST, release)
-                return@runCatching
-            }
-            check(partial.renameTo(output)) { "Could not finalize update" }
-            Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
-            mutableState.value = AppUpdateState.Downloaded(release, output)
+                if (downloaded != asset.size || !verifyDigest(partial, asset.digest)) {
+                    partial.delete()
+                    mutableState.value = AppUpdateState.Error(UpdateFailure.DIGEST, release)
+                    return@runCatching
+                }
+                check(partial.renameTo(output)) { "Could not finalize update" }
+                Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
+                mutableState.value = AppUpdateState.Downloaded(release, output)
             }.onFailure {
                 mutableState.value = AppUpdateState.Error(UpdateFailure.DOWNLOAD, release)
             }
@@ -213,15 +254,20 @@ object AppUpdateManager {
     fun canInstallPackages(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
-    fun install(context: Context, file: File): Boolean = runCatching {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        check(intent.resolveActivity(context.packageManager) != null) { "No package installer available" }
-        context.startActivity(intent)
-    }.isSuccess
+    fun install(
+        context: Context,
+        file: File,
+    ): Boolean =
+        runCatching {
+            val intent =
+                Intent(Intent.ACTION_VIEW).apply {
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            check(intent.resolveActivity(context.packageManager) != null) { "No package installer available" }
+            context.startActivity(intent)
+        }.isSuccess
 
     fun pendingReleaseForInstalledVersion(): GitHubRelease? =
         runCatching { json.decodeFromString<GitHubRelease>(Settings.shared.pendingUpdateReleaseJson) }
@@ -244,34 +290,46 @@ object AppUpdateManager {
     fun releaseForInstalledVersion(): GitHubRelease? =
         mutableReleases.value.firstOrNull { it.version == BuildConfig.VERSION_NAME.removePrefix("v") }
 
-    private fun notifyAvailable(context: Context, release: GitHubRelease) {
+    private fun notifyAvailable(
+        context: Context,
+        release: GitHubRelease,
+    ) {
         if (!Settings.shared.updateNotifications) return
         if (Settings.shared.lastNotifiedUpdateVersion == release.version) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = MainActivity.ACTION_UPDATES
-            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        ) {
+            return
         }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            NOTIFICATION_ID,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(context.getString(R.string.updates_notification_title, release.version))
-            .setContentText(context.getString(R.string.updates_notification_text))
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .build()
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                action = MainActivity.ACTION_UPDATES
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        val notification =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setContentTitle(context.getString(R.string.updates_notification_title, release.version))
+                .setContentText(context.getString(R.string.updates_notification_text))
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .build()
         context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
         Settings.shared.lastNotifiedUpdateVersion = release.version
     }
 
-    private fun verifyDigest(file: File, digest: String?): Boolean {
+    private fun verifyDigest(
+        file: File,
+        digest: String?,
+    ): Boolean {
         val expected = digest?.takeIf { it.matches(Regex("sha256:[0-9a-fA-F]{64}")) }?.removePrefix("sha256:") ?: return false
         val messageDigest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
@@ -286,7 +344,10 @@ object AppUpdateManager {
         return actual.equals(expected, ignoreCase = true)
     }
 
-    internal fun compareVersions(left: String, right: String): Int {
+    internal fun compareVersions(
+        left: String,
+        right: String,
+    ): Int {
         val parsedLeft = SemanticVersion.parse(left) ?: return 0
         val parsedRight = SemanticVersion.parse(right) ?: return 0
         return parsedLeft.compareTo(parsedRight)
@@ -295,12 +356,13 @@ object AppUpdateManager {
 
 private const val CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
 private const val CACHE_SOURCE = "github-releases-kmp-v1"
-private val PREFERRED_APK_NAMES = listOf(
-    "Metrolist-KMP.apk",
-    "Metrolist-Android-release.apk",
-    "androidApp-release.apk",
-    "nightly-Metrolist-Android-release.apk",
-)
+private val PREFERRED_APK_NAMES =
+    listOf(
+        "Metrolist-KMP.apk",
+        "Metrolist-Android-release.apk",
+        "androidApp-release.apk",
+        "nightly-Metrolist-Android-release.apk",
+    )
 private val BLOCKED_APK_MARKERS = listOf("debug", "unsigned", "unaligned", "test", "benchmark")
 
 private data class SemanticVersion(
@@ -320,12 +382,13 @@ private data class SemanticVersion(
             val right = other.prerelease.getOrNull(index) ?: return 1
             val leftNumber = left.toIntOrNull()
             val rightNumber = right.toIntOrNull()
-            val comparison = when {
-                leftNumber != null && rightNumber != null -> leftNumber.compareTo(rightNumber)
-                leftNumber != null -> -1
-                rightNumber != null -> 1
-                else -> left.compareTo(right)
-            }
+            val comparison =
+                when {
+                    leftNumber != null && rightNumber != null -> leftNumber.compareTo(rightNumber)
+                    leftNumber != null -> -1
+                    rightNumber != null -> 1
+                    else -> left.compareTo(right)
+                }
             if (comparison != 0) return comparison
         }
         return 0
@@ -340,7 +403,11 @@ private data class SemanticVersion(
                 major = match.groupValues[1].toIntOrNull() ?: return null,
                 minor = match.groupValues[2].toIntOrNull() ?: return null,
                 patch = match.groupValues[3].toIntOrNull() ?: return null,
-                prerelease = match.groupValues[4].takeIf(String::isNotEmpty)?.split('.').orEmpty(),
+                prerelease =
+                    match.groupValues[4]
+                        .takeIf(String::isNotEmpty)
+                        ?.split('.')
+                        .orEmpty(),
             )
         }
     }

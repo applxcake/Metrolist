@@ -89,7 +89,10 @@ class YouTubeCipherService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.d(TAG, "player JS preload failed elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms playerUrl=$playerUrl: ${e.message}")
+            YtLogger.d(
+                TAG,
+                "player JS preload failed elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms playerUrl=$playerUrl: ${e.message}",
+            )
         }
     }
 
@@ -281,11 +284,12 @@ class YouTubeCipherService(
                             nValues = missingRemoteChallenges,
                         ).nByChallenge
                     val legacySolvedN =
-                        githubPreprocessedPlayer.solve(
-                            playerUrl = playerUrl,
-                            sigValues = emptyList(),
-                            nValues = missingRemoteChallenges.filterNot { it in zemerSolvedN },
-                        ).nByChallenge
+                        githubPreprocessedPlayer
+                            .solve(
+                                playerUrl = playerUrl,
+                                sigValues = emptyList(),
+                                nValues = missingRemoteChallenges.filterNot { it in zemerSolvedN },
+                            ).nByChallenge
                     val remoteSolvedN = zemerSolvedN + legacySolvedN
                     solvedN += remoteSolvedN
                     if (remoteSolvedN.isNotEmpty()) {
@@ -366,7 +370,9 @@ class YouTubeCipherService(
 
             YtLogger.d(
                 TAG,
-                "processFormats done formats=${formats.size} usableAudio=${processedFormats.count { !it.url.isNullOrBlank() }} elapsed=${Clock.System.now().toEpochMilliseconds() - totalStartMs}ms playerUrl=$playerUrl",
+                "processFormats done formats=${formats.size} usableAudio=${processedFormats.count {
+                    !it.url.isNullOrBlank()
+                }} elapsed=${Clock.System.now().toEpochMilliseconds() - totalStartMs}ms playerUrl=$playerUrl",
             )
             processedFormats
         }
@@ -447,15 +453,17 @@ class YouTubeCipherService(
                     val joiner = if ('?' in url) "&" else "?"
                     return@withContext "$url$joiner$sigParam=$solvedSig"
                 }
-                githubPreprocessedPlayer.solve(
-                    playerUrl = playerUrl,
-                    sigValues = listOf(signature),
-                    nValues = emptyList(),
-                ).sigByChallenge[signature]?.let { solvedSig ->
-                    val sigParam = params["sp"] ?: "signature"
-                    val joiner = if ('?' in url) "&" else "?"
-                    return@withContext "$url$joiner$sigParam=$solvedSig"
-                }
+                githubPreprocessedPlayer
+                    .solve(
+                        playerUrl = playerUrl,
+                        sigValues = listOf(signature),
+                        nValues = emptyList(),
+                    ).sigByChallenge[signature]
+                    ?.let { solvedSig ->
+                        val sigParam = params["sp"] ?: "signature"
+                        val joiner = if ('?' in url) "&" else "?"
+                        return@withContext "$url$joiner$sigParam=$solvedSig"
+                    }
                 val solver = getOrCreateSolver(playerUrl)
                 val solvedSig =
                     solver.sigSolver(signature).takeUnless { it.isNullOrBlank() }
@@ -506,13 +514,15 @@ class YouTubeCipherService(
                 ).nByChallenge[nValue]?.let { solvedN ->
                     return@withContext url.replace("n=$nValue", "n=$solvedN")
                 }
-                githubPreprocessedPlayer.solve(
-                    playerUrl = playerUrl,
-                    sigValues = emptyList(),
-                    nValues = listOf(nValue),
-                ).nByChallenge[nValue]?.let { solvedN ->
-                    return@withContext url.replace("n=$nValue", "n=$solvedN")
-                }
+                githubPreprocessedPlayer
+                    .solve(
+                        playerUrl = playerUrl,
+                        sigValues = emptyList(),
+                        nValues = listOf(nValue),
+                    ).nByChallenge[nValue]
+                    ?.let { solvedN ->
+                        return@withContext url.replace("n=$nValue", "n=$solvedN")
+                    }
                 val solver = getOrCreateSolver(playerUrl)
                 val solvedN =
                     solver.nSolver(nValue).takeUnless { it.isNullOrBlank() }
@@ -552,13 +562,17 @@ class YouTubeCipherService(
             val solver = getOrCreateZemerSolver(faradayPlayerUrl, playerCode, config)
             RemoteSolveResult(
                 sigByChallenge =
-                    sigValues.distinct().mapNotNull { challenge ->
-                        solver.solveSignature(challenge)?.let { challenge to it }
-                    }.toMap(),
+                    sigValues
+                        .distinct()
+                        .mapNotNull { challenge ->
+                            solver.solveSignature(challenge)?.let { challenge to it }
+                        }.toMap(),
                 nByChallenge =
-                    nValues.distinct().mapNotNull { challenge ->
-                        solver.solveN(challenge)?.let { challenge to it }
-                    }.toMap(),
+                    nValues
+                        .distinct()
+                        .mapNotNull { challenge ->
+                            solver.solveN(challenge)?.let { challenge to it }
+                        }.toMap(),
             )
         } catch (e: CancellationException) {
             throw e
@@ -575,20 +589,21 @@ class YouTubeCipherService(
     ): ZemerCipherSolver {
         var evicted = emptyList<CachedZemerSolver>()
         var replaced: CachedZemerSolver? = null
-        val solver = cacheMutex.withLock {
-            zemerCache[playerUrl]?.let { cached ->
-                if (cached.config == config) {
-                    zemerCache.remove(playerUrl)
-                    zemerCache[playerUrl] = cached
-                    return@withLock cached.solver
+        val solver =
+            cacheMutex.withLock {
+                zemerCache[playerUrl]?.let { cached ->
+                    if (cached.config == config) {
+                        zemerCache.remove(playerUrl)
+                        zemerCache[playerUrl] = cached
+                        return@withLock cached.solver
+                    }
+                }
+                ZemerCipherSolver.create(playerCode, config).also { created ->
+                    replaced = zemerCache.remove(playerUrl)
+                    zemerCache[playerUrl] = CachedZemerSolver(config, created)
+                    evicted = trimZemerCacheLocked()
                 }
             }
-            ZemerCipherSolver.create(playerCode, config).also { created ->
-                replaced = zemerCache.remove(playerUrl)
-                zemerCache[playerUrl] = CachedZemerSolver(config, created)
-                evicted = trimZemerCacheLocked()
-            }
-        }
         replaced?.solver?.dispose()
         evicted.forEach { it.solver.dispose() }
         return solver
@@ -605,13 +620,14 @@ class YouTubeCipherService(
         playerCode: String,
     ): CachedSolver {
         var evicted = emptyList<CachedSolver>()
-        val solver = cacheMutex.withLock {
-            solverCacheHitLocked(playerUrl) ?: createSolver(playerUrl, playerCode).also { created ->
-                cache[playerUrl] = created
-                playerCodeCache.remove(playerUrl)
-                evicted = trimSolverCacheLocked()
+        val solver =
+            cacheMutex.withLock {
+                solverCacheHitLocked(playerUrl) ?: createSolver(playerUrl, playerCode).also { created ->
+                    cache[playerUrl] = created
+                    playerCodeCache.remove(playerUrl)
+                    evicted = trimSolverCacheLocked()
+                }
             }
-        }
         evicted.forEach { it.engine.dispose() }
         return solver
     }
@@ -678,12 +694,13 @@ class YouTubeCipherService(
      * Download the YouTube player JavaScript file.
      */
     private suspend fun downloadPlayerScript(playerUrl: String): String =
-        httpClient.get(playerUrl) {
-            header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
-            header(HttpHeaders.Accept, "*/*")
-            header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.9")
-            header("Referer", "https://www.youtube.com/")
-        }.bodyAsText()
+        httpClient
+            .get(playerUrl) {
+                header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
+                header(HttpHeaders.Accept, "*/*")
+                header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.9")
+                header("Referer", "https://www.youtube.com/")
+            }.bodyAsText()
 
     /**
      * Create a solver from the player JavaScript code using the parser (QuickJS _solveN / _solveSig).
@@ -735,8 +752,7 @@ class YouTubeCipherService(
         return CachedSolver(playerUrl, playerCode, solverEngine, nSolver, sigSolver)
     }
 
-    private fun solverCacheHitLocked(playerUrl: String): CachedSolver? =
-        cache.remove(playerUrl)?.also { cache[playerUrl] = it }
+    private fun solverCacheHitLocked(playerUrl: String): CachedSolver? = cache.remove(playerUrl)?.also { cache[playerUrl] = it }
 
     private fun trimSolverCacheLocked(): List<CachedSolver> {
         val evicted = mutableListOf<CachedSolver>()
@@ -787,15 +803,16 @@ class YouTubeCipherService(
      */
     suspend fun dispose() {
         engine.dispose()
-        val (cachedSolvers, cachedZemerSolvers) = cacheMutex.withLock {
-            val solvers = cache.values.toList()
-            val zemerSolvers = zemerCache.values.toList()
-            cache.clear()
-            zemerCache.clear()
-            playerCodeCache.clear()
-            playerCodeDownloads.clear()
-            solvers to zemerSolvers
-        }
+        val (cachedSolvers, cachedZemerSolvers) =
+            cacheMutex.withLock {
+                val solvers = cache.values.toList()
+                val zemerSolvers = zemerCache.values.toList()
+                cache.clear()
+                zemerCache.clear()
+                playerCodeCache.clear()
+                playerCodeDownloads.clear()
+                solvers to zemerSolvers
+            }
         cachedSolvers.forEach { it.engine.dispose() }
         cachedZemerSolvers.forEach { it.solver.dispose() }
     }

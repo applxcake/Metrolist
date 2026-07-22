@@ -1,6 +1,5 @@
 package com.metrolist.android.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
@@ -8,9 +7,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,25 +39,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -83,28 +83,28 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
+import androidx.palette.graphics.Palette
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.ui.utils.nativeBlurCompat
+import com.metrolist.android.ui.utils.supportsNativeBlur
 import com.metrolist.android.utils.HapticFeedbackManager
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.android.ui.utils.nativeBlurCompat
-import com.metrolist.android.ui.utils.supportsNativeBlur
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
-import androidx.compose.ui.graphics.Brush
-import androidx.palette.graphics.Palette
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.toBitmap
-import coil3.request.SuccessResult
-import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -152,9 +152,10 @@ fun MiniPlayer(
     val offsetXAnimatable = remember { Animatable(0f) }
     val offsetYAnimatable = remember { Animatable(0f) }
 
-    val animationSpec = remember {
-        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
-    }
+    val animationSpec =
+        remember {
+            spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
+        }
 
     // 73% → 1.0x (current behaviour), 100% → 0.73x (easier), 0% → 1.73x (harder).
     val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
@@ -168,28 +169,29 @@ fun MiniPlayer(
     )
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 12.dp)
-            .miniPlayerGestures(
-                layoutDirection = layoutDirection,
-                coroutineScope = coroutineScope,
-                hapticManager = hapticManager,
-                offsetXAnimatable = offsetXAnimatable,
-                offsetYAnimatable = offsetYAnimatable,
-                animationSpec = animationSpec,
-                swipeThreshold = swipeThreshold,
-                verticalThresholdPx = verticalThresholdPx,
-                dismissDistancePx = dismissDistancePx,
-                canSkipNext = canSkipNext,
-                canSkipPrevious = canSkipPrevious,
-                bottomSheetState = bottomSheetState,
-                onDismiss = onDismiss,
-                onSkipNext = { playerConnection.skipToNext() },
-                onSkipPrevious = { playerConnection.skipToPrevious() },
-            ),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = 12.dp)
+                .miniPlayerGestures(
+                    layoutDirection = layoutDirection,
+                    coroutineScope = coroutineScope,
+                    hapticManager = hapticManager,
+                    offsetXAnimatable = offsetXAnimatable,
+                    offsetYAnimatable = offsetYAnimatable,
+                    animationSpec = animationSpec,
+                    swipeThreshold = swipeThreshold,
+                    verticalThresholdPx = verticalThresholdPx,
+                    dismissDistancePx = dismissDistancePx,
+                    canSkipNext = canSkipNext,
+                    canSkipPrevious = canSkipPrevious,
+                    bottomSheetState = bottomSheetState,
+                    onDismiss = onDismiss,
+                    onSkipNext = { playerConnection.skipToNext() },
+                    onSkipPrevious = { playerConnection.skipToPrevious() },
+                ),
     ) {
         MiniPlayerCard(
             currentSong = song,
@@ -218,11 +220,12 @@ fun MiniPlayer(
                 coroutineScope.launch {
                     val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
                     if (subscribed) subscribedChannelId = channelId
-                    android.widget.Toast.makeText(
-                        context,
-                        if (subscribed) subscribedMessage else subscribeFailedMessage,
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    android.widget.Toast
+                        .makeText(
+                            context,
+                            if (subscribed) subscribedMessage else subscribeFailedMessage,
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
                 }
             },
             subscribedChannelId = subscribedChannelId,
@@ -282,7 +285,9 @@ private fun Modifier.miniPlayerGestures(
                     coroutineScope.launch {
                         offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
                     }
-                } else bottomSheetState?.dispatchRawDelta(dragAmount.y)
+                } else {
+                    bottomSheetState?.dispatchRawDelta(dragAmount.y)
+                }
             } else {
                 val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
                 coroutineScope.launch {
@@ -438,25 +443,30 @@ internal fun MiniPlayerCard(
                 gradientColors = cached
             } else {
                 withContext(Dispatchers.IO) {
-                    val request = ImageRequest.Builder(context)
-                        .data(artworkUrl)
-                        .size(100, 100)
-                        .build()
+                    val request =
+                        ImageRequest
+                            .Builder(context)
+                            .data(artworkUrl)
+                            .size(100, 100)
+                            .build()
                     val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
                     val bitmap = (result as? SuccessResult)?.image?.toBitmap()
                     if (bitmap != null) {
                         val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
                         if (swBitmap != null) {
-                            val palette = withContext(Dispatchers.Default) {
-                                Palette.from(swBitmap)
-                                    .maximumColorCount(8)
-                                    .resizeBitmapArea(100 * 100)
-                                    .generate()
-                            }
-                            val extracted = PlayerColorExtractor.extractGradientColors(
-                                palette = palette,
-                                fallbackColor = 0xFF000000.toInt(),
-                            )
+                            val palette =
+                                withContext(Dispatchers.Default) {
+                                    Palette
+                                        .from(swBitmap)
+                                        .maximumColorCount(8)
+                                        .resizeBitmapArea(100 * 100)
+                                        .generate()
+                                }
+                            val extracted =
+                                PlayerColorExtractor.extractGradientColors(
+                                    palette = palette,
+                                    fallbackColor = 0xFF000000.toInt(),
+                                )
                             gradientColorsCache[currentSong.id] = extracted
                             withContext(Dispatchers.Main) { gradientColors = extracted }
                         }
@@ -470,72 +480,78 @@ internal fun MiniPlayerCard(
     val isFocused by interactionSource.collectIsFocusedAsState()
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .offset { IntOffset(offsetXAnimatable.value.roundToInt(), offsetYAnimatable.value.roundToInt()) }
-            .graphicsLayer {
-                alpha = (1f - (offsetYAnimatable.value / dismissDistancePx)).coerceIn(0f, 1f)
-            }
-            .clip(RoundedCornerShape(32.dp))
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .testTag("mini_player_card")
-            .semantics { selected = isFocused }
-            .onPreviewKeyEvent { event ->
-                if (isFocused && event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
-                    onDpadExpand()
-                    true
-                } else {
-                    false
-                }
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onExpand,
-            ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .offset { IntOffset(offsetXAnimatable.value.roundToInt(), offsetYAnimatable.value.roundToInt()) }
+                .graphicsLayer {
+                    alpha = (1f - (offsetYAnimatable.value / dismissDistancePx)).coerceIn(0f, 1f)
+                }.clip(RoundedCornerShape(32.dp))
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .testTag("mini_player_card")
+                .semantics { selected = isFocused }
+                .onPreviewKeyEvent { event ->
+                    if (isFocused && event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                        onDpadExpand()
+                        true
+                    } else {
+                        false
+                    }
+                }.clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onExpand,
+                ),
         shape = RoundedCornerShape(32.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (useBlurMiniPlayer || useGradientMiniPlayer) Color.Transparent else backgroundColor,
-        ),
-        border = BorderStroke(
-            width = if (isFocused) 4.dp else 1.dp,
-            color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (useBlurMiniPlayer || useGradientMiniPlayer) Color.Transparent else backgroundColor,
+            ),
+        border =
+            BorderStroke(
+                width = if (isFocused) 4.dp else 1.dp,
+                color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+            ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (useBlurMiniPlayer) {
                 AsyncImage(
                     url = artworkUrl,
                     contentDescription = null,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .nativeBlurCompat(MiniPlayerBlurRadiusPx),
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .nativeBlurCompat(MiniPlayerBlurRadiusPx),
                     contentScale = ContentScale.Crop,
                 )
                 Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            backgroundColor.copy(alpha = if (nativeBlur) 0.48f else 0.78f),
-                        ),
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .background(
+                                backgroundColor.copy(alpha = if (nativeBlur) 0.48f else 0.78f),
+                            ),
                 )
             }
 
             if (useGradientMiniPlayer) {
-                val colors = if (gradientColors.isNotEmpty()) gradientColors
-                else listOf(
-                    MaterialTheme.colorScheme.surfaceContainer,
-                    MaterialTheme.colorScheme.surfaceContainer,
-                )
+                val colors =
+                    if (gradientColors.isNotEmpty()) {
+                        gradientColors
+                    } else {
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceContainer,
+                            MaterialTheme.colorScheme.surfaceContainer,
+                        )
+                    }
                 Box(
                     Modifier
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(colors),
-                        )
-                        .background(Color.Black.copy(alpha = 0.15f)),
+                        ).background(Color.Black.copy(alpha = 0.15f)),
                 )
             }
 
@@ -575,9 +591,10 @@ private fun MiniPlayerContent(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         PlayButtonWithProgress(
             isPlaying = isPlaying,
@@ -619,18 +636,20 @@ private fun MiniPlayerContent(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        val btnModifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .border(1.dp, buttonBorderColor, CircleShape)
-            .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
+        val btnModifier =
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .border(1.dp, buttonBorderColor, CircleShape)
+                .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
 
         if (channelId != null) {
             val isSubscribed = channelId == subscribedChannelId
             Box(
-                modifier = btnModifier
-                    .testTag("mini_player_subscribe")
-                    .clickable(enabled = !isSubscribed) { onSubscribe(channelId) },
+                modifier =
+                    btnModifier
+                        .testTag("mini_player_subscribe")
+                        .clickable(enabled = !isSubscribed) { onSubscribe(channelId) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -645,9 +664,10 @@ private fun MiniPlayerContent(
         }
 
         Box(
-            modifier = btnModifier
-                .testTag("mini_player_like")
-                .clickable { onLike(currentSong.id) },
+            modifier =
+                btnModifier
+                    .testTag("mini_player_like")
+                    .clickable { onLike(currentSong.id) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -675,42 +695,44 @@ private fun PlayButtonWithProgress(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(48.dp)
-            .drawWithContent {
-                drawContent()
-                val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
-                val diameter = size.minDimension
-                val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+        modifier =
+            Modifier
+                .size(48.dp)
+                .drawWithContent {
+                    drawContent()
+                    val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
+                    val diameter = size.minDimension
+                    val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
 
-                drawArc(
-                    color = trackColor.copy(alpha = arcAlpha),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(diameter, diameter),
-                    style = stroke,
-                )
-                drawArc(
-                    color = primaryColor.copy(alpha = arcAlpha),
-                    startAngle = -90f,
-                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(diameter, diameter),
-                    style = stroke,
-                )
-            },
+                    drawArc(
+                        color = trackColor.copy(alpha = arcAlpha),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = Size(diameter, diameter),
+                        style = stroke,
+                    )
+                    drawArc(
+                        color = primaryColor.copy(alpha = arcAlpha),
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = Size(diameter, diameter),
+                        style = stroke,
+                    )
+                },
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .testTag("mini_player_play")
-                .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
-                .clickable(onClick = onClick),
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .testTag("mini_player_play")
+                    .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
+                    .clickable(onClick = onClick),
         ) {
             AsyncImage(
                 url = thumbnailUrl,
@@ -721,9 +743,10 @@ private fun PlayButtonWithProgress(
 
             if (!isPlaying) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.4f), CircleShape),
                 )
                 Icon(
                     imageVector = MetrolistIcons.Outlined.PlayArrow,

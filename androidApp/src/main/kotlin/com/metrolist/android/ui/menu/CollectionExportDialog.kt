@@ -43,23 +43,33 @@ fun CollectionExportDialog(
     var format by remember { mutableStateOf(ExportFormat.CSV) }
     var exporting by remember { mutableStateOf(false) }
 
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mimeType)) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            exporting = true
-            val success = runCatching {
-                val songs = loadSongs()
-                val text = withContext(Dispatchers.Default) { format.render(songs) }
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(text) }
-                        ?: error("Could not open export file")
-                }
-            }.isSuccess
-            exporting = false
-            Toast.makeText(context, resources.getString(if (success) R.string.export_saved else R.string.export_failed), Toast.LENGTH_SHORT).show()
-            if (success) onDismiss()
+    val saveLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mimeType)) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                exporting = true
+                val success =
+                    runCatching {
+                        val songs = loadSongs()
+                        val text = withContext(Dispatchers.Default) { format.render(songs) }
+                        withContext(Dispatchers.IO) {
+                            context.contentResolver
+                                .openOutputStream(uri)
+                                ?.bufferedWriter()
+                                ?.use { it.write(text) }
+                                ?: error("Could not open export file")
+                        }
+                    }.isSuccess
+                exporting = false
+                Toast
+                    .makeText(
+                        context,
+                        resources.getString(if (success) R.string.export_saved else R.string.export_failed),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                if (success) onDismiss()
+            }
         }
-    }
 
     fun shareExport() {
         scope.launch {
@@ -70,14 +80,17 @@ fun CollectionExportDialog(
                 Toast.makeText(context, resources.getString(R.string.export_failed), Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, title)
-                putExtra(Intent.EXTRA_TEXT, text)
-            }
-            context.startActivitySafely(Intent.createChooser(intent, resources.getString(R.string.share_export)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
+            val intent =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+            context.startActivitySafely(
+                Intent.createChooser(intent, resources.getString(R.string.share_export)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
             onDismiss()
         }
     }
@@ -87,16 +100,17 @@ fun CollectionExportDialog(
         title = { Text(stringResource(R.string.export_collection, title)) },
         text = {
             Material3MenuGroup(
-                items = ExportFormat.entries.map { option ->
-                    Material3MenuItemData(
-                        title = { Text(stringResource(option.labelRes)) },
-                        description = { Text(stringResource(option.descriptionRes)) },
-                        trailingContent = {
-                            RadioButton(selected = format == option, onClick = null)
-                        },
-                        onClick = { format = option },
-                    )
-                },
+                items =
+                    ExportFormat.entries.map { option ->
+                        Material3MenuItemData(
+                            title = { Text(stringResource(option.labelRes)) },
+                            description = { Text(stringResource(option.descriptionRes)) },
+                            trailingContent = {
+                                RadioButton(selected = format == option, onClick = null)
+                            },
+                            onClick = { format = option },
+                        )
+                    },
             )
         },
         confirmButton = {
@@ -125,30 +139,34 @@ private enum class ExportFormat(
     M3U(R.string.export_format_m3u, R.string.export_format_m3u_description, "m3u", "audio/x-mpegurl"),
     ;
 
-    fun render(songs: List<SongItem>): String = when (this) {
-        CSV -> buildString {
-            appendLine("Title,Artist,Album,URL")
-            songs.forEach { song ->
-                appendLine(
-                    listOf(
-                        song.title,
-                        song.artists.joinToString(", ") { it.name },
-                        song.album?.name.orEmpty(),
-                        "https://music.youtube.com/watch?v=${song.id}",
-                    ).joinToString(",") { value -> "\"${value.replace("\"", "\"\"")}\"" },
-                )
+    fun render(songs: List<SongItem>): String =
+        when (this) {
+            CSV -> {
+                buildString {
+                    appendLine("Title,Artist,Album,URL")
+                    songs.forEach { song ->
+                        appendLine(
+                            listOf(
+                                song.title,
+                                song.artists.joinToString(", ") { it.name },
+                                song.album?.name.orEmpty(),
+                                "https://music.youtube.com/watch?v=${song.id}",
+                            ).joinToString(",") { value -> "\"${value.replace("\"", "\"\"")}\"" },
+                        )
+                    }
+                }
             }
-        }
 
-        M3U -> buildString {
-            appendLine("#EXTM3U")
-            songs.forEach { song ->
-                appendLine("#EXTINF:${song.duration ?: -1},${song.artists.joinToString(", ") { it.name }} - ${song.title}")
-                appendLine("https://music.youtube.com/watch?v=${song.id}")
+            M3U -> {
+                buildString {
+                    appendLine("#EXTM3U")
+                    songs.forEach { song ->
+                        appendLine("#EXTINF:${song.duration ?: -1},${song.artists.joinToString(", ") { it.name }} - ${song.title}")
+                        appendLine("https://music.youtube.com/watch?v=${song.id}")
+                    }
+                }
             }
         }
-    }
 }
 
-private fun String.toSafeFilename(): String =
-    replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifBlank { "playlist" }
+private fun String.toSafeFilename(): String = replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifBlank { "playlist" }

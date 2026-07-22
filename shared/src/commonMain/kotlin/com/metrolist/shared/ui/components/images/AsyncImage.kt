@@ -11,5 +11,5 @@ expect fun AsyncImage(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
-    shape: Shape? = null
+    shape: Shape? = null,
 )

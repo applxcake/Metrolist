@@ -17,8 +17,14 @@ class DownloadNotificationReceiver : BroadcastReceiver() {
     ) {
         val manager = GlobalContext.get().get<SongDownloadManager>()
         when (intent.action) {
-            SongDownloadManager.ACTION_PAUSE_ALL -> manager.pauseAll()
-            SongDownloadManager.ACTION_RESUME_ALL -> manager.resumeAll()
+            SongDownloadManager.ACTION_PAUSE_ALL -> {
+                manager.pauseAll()
+            }
+
+            SongDownloadManager.ACTION_RESUME_ALL -> {
+                manager.resumeAll()
+            }
+
             SongDownloadManager.ACTION_CANCEL_ALL -> {
                 manager.cancelAll()
                 DownloadService.stop(context)

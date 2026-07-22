@@ -23,13 +23,15 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -54,6 +56,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -63,12 +67,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selectableGroup
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,8 +102,7 @@ fun SettingsToggleWithIcon(
                     value = checked,
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
-                )
-                .padding(16.dp),
+                ).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Icon container to match Android app style
@@ -161,9 +160,10 @@ fun SettingsTextField(
     colorScheme: ColorScheme,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
     ) {
         androidx.compose.material3.OutlinedTextField(
             value = value,
@@ -280,8 +280,7 @@ fun SettingsToggle(
                     value = checked,
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
-                )
-                .padding(16.dp),
+                ).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -362,11 +361,12 @@ fun SettingsExpandableActionRow(
         val rotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, animationSpec = tween(200))
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onToggle() }
-                .padding(16.dp)
-                .animateContentSize(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggle() }
+                    .padding(16.dp)
+                    .animateContentSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -477,16 +477,22 @@ fun LyricsProviderPriorityDialog(
                                             customActions =
                                                 buildList {
                                                     if (index > 0) {
-                                                        add(CustomAccessibilityAction("Move up") {
-                                                            localOrder = localOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
-                                                            true
-                                                        })
+                                                        add(
+                                                            CustomAccessibilityAction("Move up") {
+                                                                localOrder =
+                                                                    localOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                                                                true
+                                                            },
+                                                        )
                                                     }
                                                     if (index < localOrder.lastIndex) {
-                                                        add(CustomAccessibilityAction("Move down") {
-                                                            localOrder = localOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
-                                                            true
-                                                        })
+                                                        add(
+                                                            CustomAccessibilityAction("Move down") {
+                                                                localOrder =
+                                                                    localOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                                                                true
+                                                            },
+                                                        )
                                                     }
                                                 }
                                         }.onPreviewKeyEvent { event ->
@@ -496,11 +502,15 @@ fun LyricsProviderPriorityDialog(
                                                     localOrder = localOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
                                                     true
                                                 }
+
                                                 event.key == Key.DirectionDown && index < localOrder.lastIndex -> {
                                                     localOrder = localOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
                                                     true
                                                 }
-                                                else -> false
+
+                                                else -> {
+                                                    false
+                                                }
                                             }
                                         }.focusable()
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -562,8 +572,7 @@ fun LanguageDialog(
                                     selected = current == code,
                                     role = Role.RadioButton,
                                     onClick = { onSelect(code) },
-                                )
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                                ).padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -621,8 +630,7 @@ fun CountryDialog(
                                     selected = current == code,
                                     role = Role.RadioButton,
                                     onClick = { onSelect(code) },
-                                )
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                                ).padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -751,8 +759,7 @@ fun QuickPicksDialog(
                                     selected = current == code,
                                     role = Role.RadioButton,
                                     onClick = { onSelect(code) },
-                                )
-                                .padding(vertical = 12.dp),
+                                ).padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -974,8 +981,7 @@ fun PlayerBackgroundStyleDialog(
                                     selected = Settings.shared.playerBackgroundStyle == style,
                                     role = Role.RadioButton,
                                     onClick = { onStyleSelected(style) },
-                                )
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                                ).padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

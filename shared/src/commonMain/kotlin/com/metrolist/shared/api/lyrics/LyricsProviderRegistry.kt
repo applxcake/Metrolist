@@ -12,11 +12,9 @@ import com.metrolist.shared.model.LyricsProvider
  * Fixed fallbacks are tried after enabled user sources (see [LyricsProvider.preferredProvidersForFetch]).
  */
 object LyricsProviderRegistry {
-    fun getProviderNames(): List<String> =
-        LyricsProvider.entries.filter { it != LyricsProvider.AUTO }.map { it.name }
+    fun getProviderNames(): List<String> = LyricsProvider.entries.filter { it != LyricsProvider.AUTO }.map { it.name }
 
-    fun userConfigurableProviderNames(): List<String> =
-        LyricsProvider.userConfigurable.map { it.name }
+    fun userConfigurableProviderNames(): List<String> = LyricsProvider.userConfigurable.map { it.name }
 
     fun deserializeProviderOrder(orderString: String): List<String> {
         if (orderString.isBlank()) {
@@ -31,8 +29,7 @@ object LyricsProviderRegistry {
         return providers.filter { it in names }.joinToString(",")
     }
 
-    fun getDefaultProviderOrder(): List<String> =
-        LyricsProvider.userConfigurable.map { it.name }
+    fun getDefaultProviderOrder(): List<String> = LyricsProvider.userConfigurable.map { it.name }
 
     /**
      * Order shown in lyrics settings: user CSV normalized, then any missing user-configurable names appended.
@@ -43,5 +40,4 @@ object LyricsProviderRegistry {
         return parsed.filter { it in names } +
             userConfigurableProviderNames().filter { it !in parsed.toSet() }
     }
-
 }

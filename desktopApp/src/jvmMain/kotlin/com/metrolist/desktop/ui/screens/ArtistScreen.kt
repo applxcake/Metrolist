@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.ui.screens
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -25,14 +24,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -57,8 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -66,12 +65,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.AuthState
-import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.HomeState
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.ArtistBanner
 import com.metrolist.desktop.ui.components.ArtistContextMenu
 import com.metrolist.desktop.ui.components.YTGridItem
@@ -83,7 +80,10 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 @Composable
@@ -149,7 +149,9 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         artistInfo?.banner ?: artistInfo?.thumbnail
                                     }
 
-                                    else -> null
+                                    else -> {
+                                        null
+                                    }
                                 }
 
                         Crossfade(
@@ -365,7 +367,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 .clickable {
                                                     when (photo.source) {
                                                         "Last.fm" -> ArtistState.selectLastFmPhoto(photo.url)
-                                                }
+                                                    }
                                                 },
                                     ) {
                                         AsyncImage(
@@ -467,17 +469,17 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         "See all",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colorScheme.primary,
-                                                modifier =
-                                                    Modifier.clickable {
-                                                        val linkFirst = browseLink.first
-                                                        if (linkFirst != null) {
-                                                            ArtistState.fetchArtistSection(
-                                                                sectionTitle,
-                                                                linkFirst,
-                                                                browseLink.second,
-                                                            )
-                                                        }
-                                                    },
+                                        modifier =
+                                            Modifier.clickable {
+                                                val linkFirst = browseLink.first
+                                                if (linkFirst != null) {
+                                                    ArtistState.fetchArtistSection(
+                                                        sectionTitle,
+                                                        linkFirst,
+                                                        browseLink.second,
+                                                    )
+                                                }
+                                            },
                                     )
                                 } else if (sectionTitle != "Songs" && sectionItems.size > 6) {
                                     // Fallback "Show all" for sections without browse links but with many items

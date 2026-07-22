@@ -150,7 +150,7 @@ private fun AlbumDesktopLayout(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
 
                         Spacer(Modifier.height(8.dp))
@@ -166,7 +166,7 @@ private fun AlbumDesktopLayout(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
 
                         Spacer(Modifier.height(8.dp))
@@ -388,7 +388,7 @@ private fun AlbumCompactLayout(
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
                         Spacer(Modifier.height(4.dp))
 
@@ -401,7 +401,7 @@ private fun AlbumCompactLayout(
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
                         Spacer(Modifier.height(16.dp))
 
@@ -500,7 +500,7 @@ private fun AlbumTrackRow(
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee()
+                    modifier = Modifier.basicMarquee(),
                 )
                 Spacer(Modifier.height(2.dp))
                 SongMetadataRow(song, colorScheme)

@@ -33,18 +33,19 @@ class InnerTubeParsingRegressionTest {
 
     @Test
     fun partialPlayerFormatsDoNotDropWholeResponse() {
-        val response = json.decodeFromString<PlayerResponse>(
-            """
-            {
-              "playabilityStatus": { "status": "OK" },
-              "streamingData": {
-                "adaptiveFormats": [
-                  { "url": "https://example.test/videoplayback" }
-                ]
-              }
-            }
-            """.trimIndent(),
-        )
+        val response =
+            json.decodeFromString<PlayerResponse>(
+                """
+                {
+                  "playabilityStatus": { "status": "OK" },
+                  "streamingData": {
+                    "adaptiveFormats": [
+                      { "url": "https://example.test/videoplayback" }
+                    ]
+                  }
+                }
+                """.trimIndent(),
+            )
 
         val format = assertNotNull(response.streamingData?.adaptiveFormats?.singleOrNull())
         assertEquals(-1, format.itag)

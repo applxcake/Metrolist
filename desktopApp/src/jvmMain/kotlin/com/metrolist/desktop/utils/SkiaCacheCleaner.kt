@@ -28,8 +28,8 @@ object SkiaCacheCleaner {
                         AppLogger.info(
                             "SkiaCacheCleaner",
                             "purged caches " +
-                            "(font: ${beforeFont / 1024}K->${afterFont / 1024}K, " +
-                            "resource: ${beforeResource / 1024}K->${afterResource / 1024}K)",
+                                "(font: ${beforeFont / 1024}K->${afterFont / 1024}K, " +
+                                "resource: ${beforeResource / 1024}K->${afterResource / 1024}K)",
                         )
                     }
                 }

@@ -5,8 +5,8 @@
 
 package com.metrolist.android.ui.screens
 
-import android.widget.Toast
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -51,9 +51,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -63,8 +63,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -144,11 +144,12 @@ fun AlbumScreen(
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(targetSongs)
                 val total = targetSongs.distinctBy { it.id }.size
-                Toast.makeText(
-                    context,
-                    resources.getQuantityString(R.plurals.queued_songs, total, completed, total),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                Toast
+                    .makeText(
+                        context,
+                        resources.getQuantityString(R.plurals.queued_songs, total, completed, total),
+                        Toast.LENGTH_SHORT,
+                    ).show()
             }
         }
     }
@@ -159,9 +160,10 @@ fun AlbumScreen(
     androidx.compose.runtime.LaunchedEffect(albumPage) {
         val page = albumPage ?: return@LaunchedEffect
         if (galleryItems.isEmpty()) {
-            galleryItems = (listOf(page.album) + page.artistAlbums)
-                .distinctBy { it.id }
-                .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
+            galleryItems =
+                (listOf(page.album) + page.artistAlbums)
+                    .distinctBy { it.id }
+                    .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
         }
     }
 
@@ -176,19 +178,22 @@ fun AlbumScreen(
                         Text(
                             text = albumInfo?.title ?: "",
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = onBackClick,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f)
-                                Color.Transparent
-                            else
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-                        ),
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor =
+                                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                                        Color.Transparent
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
+                                    },
+                            ),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button_desc))
                     }
@@ -196,21 +201,25 @@ fun AlbumScreen(
                 actions = {
                     FilledTonalIconButton(
                         onClick = { showMenu = true },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f)
-                                Color.Transparent
-                            else
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-                        ),
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor =
+                                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                                        Color.Transparent
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
+                                    },
+                            ),
                     ) {
                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                ),
-                scrollBehavior = scrollBehavior
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                scrollBehavior = scrollBehavior,
             )
         },
     ) { paddingValues ->
@@ -219,7 +228,8 @@ fun AlbumScreen(
             when {
                 isLoading && albumInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        com.metrolist.shared.ui.components.ContainedLoadingIndicator()
+                        com.metrolist.shared.ui.components
+                            .ContainedLoadingIndicator()
                     }
                 }
 
@@ -229,7 +239,7 @@ fun AlbumScreen(
                             .fillMaxSize()
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Text(text = error ?: stringResource(R.string.album_load_error))
                         Spacer(Modifier.height(8.dp))
@@ -243,7 +253,7 @@ fun AlbumScreen(
                             .fillMaxSize()
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Text(stringResource(R.string.album_no_songs))
                     }
@@ -252,19 +262,21 @@ fun AlbumScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            top = 0.dp,
-                            bottom = 16.dp
-                        )
+                        contentPadding =
+                            androidx.compose.foundation.layout.PaddingValues(
+                                top = 0.dp,
+                                bottom = 16.dp,
+                            ),
                     ) {
                         item {
                             Spacer(Modifier.height(paddingValues.calculateTopPadding()))
                         }
                         item {
                             DetailArtGallery(
-                                items = galleryItems.ifEmpty {
-                                    albumInfo?.let { listOf(DetailGalleryItem(it.id, it.title, it.thumbnail)) } ?: emptyList()
-                                },
+                                items =
+                                    galleryItems.ifEmpty {
+                                        albumInfo?.let { listOf(DetailGalleryItem(it.id, it.title, it.thumbnail)) } ?: emptyList()
+                                    },
                                 selectedId = albumInfo?.id,
                                 onItemSelected = { viewModel.loadAlbum(it.id) },
                             )
@@ -272,10 +284,11 @@ fun AlbumScreen(
 
                         item {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp)
-                                    .padding(top = 16.dp, bottom = 8.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp)
+                                        .padding(top = 16.dp, bottom = 8.dp),
                             ) {
                                 AlbumHeaderInfo(
                                     albumInfo = albumInfo!!,
@@ -295,12 +308,29 @@ fun AlbumScreen(
                             val isCurrentSong = song.id == currentSong?.id
                             val isLiked = SongLikeState.isLiked(song.id)
 
-                            val shape = when {
-                                songs.size == 1 -> RoundedCornerShape(20.dp)
-                                index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-                                index == songs.size - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-                                else -> RoundedCornerShape(5.dp)
-                            }
+                            val shape =
+                                when {
+                                    songs.size == 1 -> {
+                                        RoundedCornerShape(20.dp)
+                                    }
+
+                                    index == 0 -> {
+                                        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+                                    }
+
+                                    index == songs.size - 1 -> {
+                                        RoundedCornerShape(
+                                            topStart = 5.dp,
+                                            topEnd = 5.dp,
+                                            bottomStart = 20.dp,
+                                            bottomEnd = 20.dp,
+                                        )
+                                    }
+
+                                    else -> {
+                                        RoundedCornerShape(5.dp)
+                                    }
+                                }
 
                             Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
                                 TrackListItem(
@@ -334,12 +364,14 @@ fun AlbumScreen(
                                         text = stringResource(R.string.other_versions),
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                                     )
                                     LazyRow(
                                         modifier = Modifier.focusGroup().focusRestorer(),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                        contentPadding =
+                                            androidx.compose.foundation.layout
+                                                .PaddingValues(horizontal = 24.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
                                         items(otherVersions.size) { i ->
                                             val album = otherVersions[i]
@@ -359,11 +391,13 @@ fun AlbumScreen(
 
             if (isLoading && albumInfo != null) {
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = paddingValues.calculateTopPadding()),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    com.metrolist.shared.ui.components.ContainedLoadingIndicator()
+                    com.metrolist.shared.ui.components
+                        .ContainedLoadingIndicator()
                 }
             }
         }
@@ -374,8 +408,14 @@ fun AlbumScreen(
             AlbumMenu(
                 album = album,
                 onDismiss = { showMenu = false },
-                onPlay = { playQueue(songs, 0); showMenu = false },
-                onShuffle = { playQueue(songs.shuffled(), 0); showMenu = false },
+                onPlay = {
+                    playQueue(songs, 0)
+                    showMenu = false
+                },
+                onShuffle = {
+                    playQueue(songs.shuffled(), 0)
+                    showMenu = false
+                },
                 onDownload = { downloadSongs(songs) },
                 onPlayNext = { songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } },
                 onAddToQueue = { songs.forEach { playerConnection?.addToQueue(it) } },
@@ -390,7 +430,11 @@ fun AlbumScreen(
                         ),
                     )
                 },
-                onGoToArtist = album.artists.firstOrNull()?.id?.let { artistId -> { onArtistClick(artistId) } },
+                onGoToArtist =
+                    album.artists
+                        .firstOrNull()
+                        ?.id
+                        ?.let { artistId -> { onArtistClick(artistId) } },
             )
         }
     }
@@ -405,10 +449,13 @@ fun AlbumScreen(
             onLike = { SongLikeState.toggleLike(song) },
             onDownload = { downloadSongs(listOf(song)) },
             onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
-            onGoToArtist = song.artists.firstOrNull()?.id?.let { artistId -> { onArtistClick(artistId) } },
+            onGoToArtist =
+                song.artists
+                    .firstOrNull()
+                    ?.id
+                    ?.let { artistId -> { onArtistClick(artistId) } },
         )
     }
-
 }
 
 @Composable
@@ -430,9 +477,10 @@ private fun AlbumHeaderInfo(
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(
             text = albumInfo.title,
-            style = MaterialTheme.typography.headlineMedium.copy(
-                lineHeight = 32.sp
-            ),
+            style =
+                MaterialTheme.typography.headlineMedium.copy(
+                    lineHeight = 32.sp,
+                ),
             fontWeight = FontWeight.Bold,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
@@ -441,34 +489,38 @@ private fun AlbumHeaderInfo(
         val firstArtistId = albumInfo.artists.firstOrNull()?.id
         Text(
             text = albumInfo.artists.joinToString(", ") { it.name },
-            style = MaterialTheme.typography.titleLarge.copy(
-                lineHeight = 26.sp
-            ),
+            style =
+                MaterialTheme.typography.titleLarge.copy(
+                    lineHeight = 26.sp,
+                ),
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = if (firstArtistId != null) {
-                Modifier.clickable { onArtistClick(firstArtistId) }
-            } else {
-                Modifier
-            },
+            modifier =
+                if (firstArtistId != null) {
+                    Modifier.clickable { onArtistClick(firstArtistId) }
+                } else {
+                    Modifier
+                },
         )
 
         val defaultGenre = stringResource(R.string.album_default_genre)
-        val metadata = buildString {
-            append(defaultGenre) // The album model does not expose genre yet.
-            albumInfo.year?.let { append(" • $it") }
-            append(" • $trackCount")
-            val totalDuration = songs.sumOf { it.duration ?: 0L }
-            if (totalDuration > 0) {
-                val mins = totalDuration / 60
-                append(" • ${mins}m")
+        val metadata =
+            buildString {
+                append(defaultGenre) // The album model does not expose genre yet.
+                albumInfo.year?.let { append(" • $it") }
+                append(" • $trackCount")
+                val totalDuration = songs.sumOf { it.duration ?: 0L }
+                if (totalDuration > 0) {
+                    val mins = totalDuration / 60
+                    append(" • ${mins}m")
+                }
             }
-        }
         Text(
             text = metadata,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                lineHeight = 20.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style =
+                MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = 20.sp,
+                ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         if (!description.isNullOrBlank()) {
@@ -480,12 +532,13 @@ private fun AlbumHeaderInfo(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (isDescriptionExpanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .then(if (isLoading) Modifier.shimmer() else Modifier)
-                    .semantics { stateDescription = descriptionState }
-                    .clickable(
-                        onClickLabel = stringResource(if (isDescriptionExpanded) R.string.collapse else R.string.expand),
-                    ) { isDescriptionExpanded = !isDescriptionExpanded }
+                modifier =
+                    Modifier
+                        .then(if (isLoading) Modifier.shimmer() else Modifier)
+                        .semantics { stateDescription = descriptionState }
+                        .clickable(
+                            onClickLabel = stringResource(if (isDescriptionExpanded) R.string.collapse else R.string.expand),
+                        ) { isDescriptionExpanded = !isDescriptionExpanded },
             )
         }
 
@@ -498,16 +551,18 @@ private fun AlbumHeaderInfo(
         ) {
             FilledTonalIconButton(
                 onClick = onFavorite,
-                modifier = Modifier
-                    .size(48.dp)
-                    .semantics { selected = isFavorite },
-                shape = CircleShape
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .semantics { selected = isFavorite },
+                shape = CircleShape,
             ) {
                 Icon(
                     if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites,
-                    ),
+                    contentDescription =
+                        stringResource(
+                            if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites,
+                        ),
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -515,13 +570,15 @@ private fun AlbumHeaderInfo(
             Button(
                 onClick = onPlayAll,
                 shape = RoundedCornerShape(100.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
             ) {
                 Icon(
                     MetrolistIcons.Rounded.PlayArrow,
@@ -539,12 +596,14 @@ private fun AlbumHeaderInfo(
             FilledTonalButton(
                 onClick = onShuffle,
                 shape = RoundedCornerShape(100.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                )
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    ),
             ) {
                 Icon(
                     MetrolistIcons.Default.Shuffle,
@@ -583,110 +642,115 @@ private fun TrackListItem(
         enabled = Settings.shared.swipeToSong,
     ) {
         Surface(
-            color = if (isCurrentSong)
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-            else
-                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+            color =
+                if (isCurrentSong) {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
+                },
             shape = shape,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 4.dp)
-                .combinedClickable(onClick = onClick, onLongClick = onShowMenu)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 4.dp)
+                    .combinedClickable(onClick = onClick, onLongClick = onShowMenu),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier =
+                    Modifier
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
-            Box(
-                modifier = Modifier.width(40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isCurrentSong) {
-                    NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary, animated = !reduceVisualEffects)
-                } else {
-                    Text(
-                        text = "${index + 1}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                Box(
+                    modifier = Modifier.width(40.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isCurrentSong) {
+                        NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary, animated = !reduceVisualEffects)
+                    } else {
+                        Text(
+                            text = "${index + 1}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-            }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = song.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isLiked) {
-                        Icon(
-                            SongStatusIcons.Liked,
-                            contentDescription = stringResource(R.string.song_liked),
-                            modifier = Modifier.size(11.dp, 10.dp),
-                            tint = Color.Unspecified,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    if (song.libraryRemoveToken != null) {
-                        Icon(
-                            SongStatusIcons.Saved,
-                            contentDescription = stringResource(R.string.song_saved_to_library_description),
-                            modifier = Modifier.size(10.dp),
-                            tint = Color.Unspecified,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    if (song.isExplicit) {
-                        Icon(
-                            SongStatusIcons.Explicit,
-                            contentDescription = stringResource(R.string.song_explicit_description),
-                            modifier = Modifier.size(10.dp),
-                            tint = Color.Unspecified,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isLiked) {
+                            Icon(
+                                SongStatusIcons.Liked,
+                                contentDescription = stringResource(R.string.song_liked),
+                                modifier = Modifier.size(11.dp, 10.dp),
+                                tint = Color.Unspecified,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        if (song.libraryRemoveToken != null) {
+                            Icon(
+                                SongStatusIcons.Saved,
+                                contentDescription = stringResource(R.string.song_saved_to_library_description),
+                                modifier = Modifier.size(10.dp),
+                                tint = Color.Unspecified,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        if (song.isExplicit) {
+                            Icon(
+                                SongStatusIcons.Explicit,
+                                contentDescription = stringResource(R.string.song_explicit_description),
+                                modifier = Modifier.size(10.dp),
+                                tint = Color.Unspecified,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
 
-                    Row(modifier = Modifier.weight(1f, fill = false)) {
-                        Row(modifier = Modifier.weight(1f, fill = false).clipToBounds()) {
-                            song.artists.forEachIndexed { i, artist ->
+                        Row(modifier = Modifier.weight(1f, fill = false)) {
+                            Row(modifier = Modifier.weight(1f, fill = false).clipToBounds()) {
+                                song.artists.forEachIndexed { i, artist ->
+                                    Text(
+                                        text = artist.name + (if (i < song.artists.size - 1) ", " else ""),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier =
+                                            artist.id?.let { artistId ->
+                                                Modifier.clickable { onArtistClick(artistId) }
+                                            } ?: Modifier,
+                                    )
+                                }
+                            }
+                            song.duration?.let {
                                 Text(
-                                    text = artist.name + (if (i < song.artists.size - 1) ", " else ""),
+                                    text = " · " + formatDuration(it),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = artist.id?.let { artistId ->
-                                        Modifier.clickable { onArtistClick(artistId) }
-                                    } ?: Modifier,
                                 )
                             }
                         }
-                        song.duration?.let {
-                            Text(
-                                text = " · " + formatDuration(it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
                     }
                 }
-            }
-            IconButton(onClick = onShowMenu) {
-                Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
-            }
+                IconButton(onClick = onShowMenu) {
+                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
+                }
             }
         }
     }
@@ -695,20 +759,22 @@ private fun TrackListItem(
 @Composable
 private fun OtherVersionItem(
     album: AlbumItem,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .width(140.dp)
-            .clickable { onClick() }
+        modifier =
+            Modifier
+                .width(140.dp)
+                .clickable { onClick() },
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
             contentDescription = album.title,
-            modifier = Modifier
-                .size(140.dp)
-                .clip(RoundedCornerShape(12.dp)),
-            contentScale = ContentScale.Crop
+            modifier =
+                Modifier
+                    .size(140.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -716,12 +782,12 @@ private fun OtherVersionItem(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = stringResource(R.string.album_type_with_year, album.year ?: ""),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

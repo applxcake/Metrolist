@@ -10,10 +10,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 object HiddenLibraryItems {
-    private val store = HiddenLibraryItemStore(
-        read = { Settings.shared.hiddenLibraryPlaylistsJson },
-        write = { Settings.shared.hiddenLibraryPlaylistsJson = it },
-    )
+    private val store =
+        HiddenLibraryItemStore(
+            read = { Settings.shared.hiddenLibraryPlaylistsJson },
+            write = { Settings.shared.hiddenLibraryPlaylistsJson = it },
+        )
 
     fun all(): List<HiddenLibraryItem> = store.all()
 
@@ -25,8 +26,11 @@ object HiddenLibraryItems {
 
     fun hide(item: HiddenLibraryItem) = store.hide(item)
 
-    fun hideAuto(type: String, title: String, subtitle: String) =
-        store.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, type, title, subtitle = subtitle))
+    fun hideAuto(
+        type: String,
+        title: String,
+        subtitle: String,
+    ) = store.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, type, title, subtitle = subtitle))
 
     fun restore(key: HiddenLibraryItemKey) = store.restore(key)
 }
@@ -39,7 +43,8 @@ class HiddenLibraryItemStore(
 
     fun all(): List<HiddenLibraryItem> =
         try {
-            json.decodeFromString<List<HiddenLibraryItem>>(read())
+            json
+                .decodeFromString<List<HiddenLibraryItem>>(read())
                 .map(HiddenLibraryItem::normalized)
                 .distinctBy(HiddenLibraryItem::key)
         } catch (_: Exception) {
@@ -77,39 +82,57 @@ data class HiddenLibraryItem(
     companion object {
         fun from(item: YTItem): HiddenLibraryItem =
             HiddenLibraryItem(
-                type = when (item) {
-                    is PlaylistItem -> HiddenLibraryItemType.PLAYLIST
-                    is AlbumItem -> HiddenLibraryItemType.ALBUM
-                    is ArtistItem -> HiddenLibraryItemType.ARTIST
-                    is PodcastItem -> HiddenLibraryItemType.PODCAST
-                    else -> HiddenLibraryItemType.OTHER
-                },
+                type =
+                    when (item) {
+                        is PlaylistItem -> HiddenLibraryItemType.PLAYLIST
+                        is AlbumItem -> HiddenLibraryItemType.ALBUM
+                        is ArtistItem -> HiddenLibraryItemType.ARTIST
+                        is PodcastItem -> HiddenLibraryItemType.PODCAST
+                        else -> HiddenLibraryItemType.OTHER
+                    },
                 id = item.id,
                 title = item.title,
                 thumbnail = item.thumbnail,
-                author = when (item) {
-                    is PlaylistItem -> item.author
-                    is PodcastItem -> item.author
-                    is AlbumItem -> item.artists.joinToString { it.name }.ifBlank { null }
-                    else -> null
-                },
+                author =
+                    when (item) {
+                        is PlaylistItem -> item.author
+                        is PodcastItem -> item.author
+                        is AlbumItem -> item.artists.joinToString { it.name }.ifBlank { null }
+                        else -> null
+                    },
             ).normalized()
     }
 }
 
-data class HiddenLibraryItemKey(val type: HiddenLibraryItemType, val id: String) {
+data class HiddenLibraryItemKey(
+    val type: HiddenLibraryItemType,
+    val id: String,
+) {
     fun normalized(): HiddenLibraryItemKey = copy(id = normalizedId(type, id))
 }
 
 @Serializable
 enum class HiddenLibraryItemType {
-    @SerialName("auto") AUTO,
-    @SerialName("playlist") PLAYLIST,
-    @SerialName("album") ALBUM,
-    @SerialName("artist") ARTIST,
-    @SerialName("podcast") PODCAST,
-    @SerialName("other") OTHER,
+    @SerialName("auto")
+    AUTO,
+
+    @SerialName("playlist")
+    PLAYLIST,
+
+    @SerialName("album")
+    ALBUM,
+
+    @SerialName("artist")
+    ARTIST,
+
+    @SerialName("podcast")
+    PODCAST,
+
+    @SerialName("other")
+    OTHER,
 }
 
-private fun normalizedId(type: HiddenLibraryItemType, id: String): String =
-    if (type == HiddenLibraryItemType.PLAYLIST) id.removePrefix("VL") else id
+private fun normalizedId(
+    type: HiddenLibraryItemType,
+    id: String,
+): String = if (type == HiddenLibraryItemType.PLAYLIST) id.removePrefix("VL") else id

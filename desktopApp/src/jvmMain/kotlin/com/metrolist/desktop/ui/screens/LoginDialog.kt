@@ -15,19 +15,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.shared.utils.OsUtil
 import io.github.kdroidfilter.webview.cookie.Cookie
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
-import com.metrolist.shared.utils.OsUtil
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
-import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.rememberDialogState
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlin.time.Duration.Companion.milliseconds
 
 // TODO: dont actually store the cookies after logging in
@@ -35,13 +35,13 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun LoginDialog(
     onDismissRequest: () -> Unit,
-    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
 ) {
     DialogWindow(
         onCloseRequest = onDismissRequest,
         title = "Login",
         state = rememberDialogState(width = 600.dp, height = 700.dp),
-        visible = true
+        visible = true,
     ) {
         WebViewContent(onAuthDataExtracted)
     }
@@ -86,18 +86,23 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
                         println("cookieManager attempt $attempt/$maxAttempts failed: ${e.message}")
                     }
 
-                    hasSapisid = buildCookieString(
-                        primaryCookies = musicCookies,
-                        fallbackCookies = youtubeCookies + rootYoutubeCookies,
-                    ).contains("SAPISID")
+                    hasSapisid =
+                        buildCookieString(
+                            primaryCookies = musicCookies,
+                            fallbackCookies = youtubeCookies + rootYoutubeCookies,
+                        ).contains("SAPISID")
 
                     if (hasSapisid) break
                 }
 
                 if (OsUtil.isWindows && !hasSapisid) {
                     try {
-                        val iWebView = webViewState.javaClass.getMethod("getWebView").invoke(webViewState) ?: throw Exception("getWebView returned null")
-                        val nativeWebView = iWebView.javaClass.getMethod("getNativeWebView").invoke(iWebView) ?: throw Exception("getNativeWebView returned null")
+                        val iWebView =
+                            webViewState.javaClass.getMethod("getWebView").invoke(webViewState)
+                                ?: throw Exception("getWebView returned null")
+                        val nativeWebView =
+                            iWebView.javaClass.getMethod("getNativeWebView").invoke(iWebView)
+                                ?: throw Exception("getNativeWebView returned null")
                         val getCookiesForUrl = nativeWebView.javaClass.getMethod("getCookiesForUrl", String::class.java)
                         musicCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://music.youtube.com")
                         youtubeCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://www.youtube.com")

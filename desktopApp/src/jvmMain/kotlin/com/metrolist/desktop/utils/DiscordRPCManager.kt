@@ -124,8 +124,9 @@ object DiscordRPCManager {
         val elapsedSeconds = ((now - lastUpdateMillis).coerceAtLeast(0L)) / 1000L
         val expectedPositionDelta = if (isPlaying && lastIsPlaying == true) elapsedSeconds else 0L
         val actualPositionDelta = currentPositionSeconds - lastPositionSeconds
-        val seeked = !songChanged && lastUpdateMillis > 0L &&
-            kotlin.math.abs(actualPositionDelta - expectedPositionDelta) > SEEK_TOLERANCE_SECONDS
+        val seeked =
+            !songChanged && lastUpdateMillis > 0L &&
+                kotlin.math.abs(actualPositionDelta - expectedPositionDelta) > SEEK_TOLERANCE_SECONDS
         val durationFetched = !songChanged && lastDurationSeconds == 0L && durationSeconds > 0L
         val settingsSignature = buildSettingsSignature()
         val settingsChanged = settingsSignature != lastSettingsSignature
@@ -256,17 +257,18 @@ object DiscordRPCManager {
         }
     }
 
-    private fun buildSettingsSignature(): String = listOf(
-        DiscordRpcState.discordRpcShowIdle,
-        DiscordRpcState.discordRpcUseDetails,
-        DiscordRpcState.discordRpcShowButtons,
-        DiscordRpcState.discordRpcActivityType,
-        DiscordRpcState.discordRpcButton1Visible,
-        DiscordRpcState.discordRpcButton1Text,
-        DiscordRpcState.discordRpcButton1Url,
-        DiscordRpcState.discordRpcButton2Visible,
-        DiscordRpcState.discordRpcButton2Text,
-        DiscordRpcState.discordRpcButton2Url,
-        DiscordRpcState.discordRpcShowArtistIcon,
-    ).joinToString("|")
+    private fun buildSettingsSignature(): String =
+        listOf(
+            DiscordRpcState.discordRpcShowIdle,
+            DiscordRpcState.discordRpcUseDetails,
+            DiscordRpcState.discordRpcShowButtons,
+            DiscordRpcState.discordRpcActivityType,
+            DiscordRpcState.discordRpcButton1Visible,
+            DiscordRpcState.discordRpcButton1Text,
+            DiscordRpcState.discordRpcButton1Url,
+            DiscordRpcState.discordRpcButton2Visible,
+            DiscordRpcState.discordRpcButton2Text,
+            DiscordRpcState.discordRpcButton2Url,
+            DiscordRpcState.discordRpcShowArtistIcon,
+        ).joinToString("|")
 }

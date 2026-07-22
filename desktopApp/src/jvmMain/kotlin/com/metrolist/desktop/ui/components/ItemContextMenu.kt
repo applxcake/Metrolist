@@ -45,15 +45,15 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -115,7 +115,10 @@ class CursorContextMenuState {
         expanded = false
     }
 
-    internal fun updateCursor(position: Offset, density: androidx.compose.ui.unit.Density) {
+    internal fun updateCursor(
+        position: Offset,
+        density: androidx.compose.ui.unit.Density,
+    ) {
         with(density) { offset = DpOffset(position.x.toDp(), position.y.toDp()) }
     }
 }
@@ -126,31 +129,31 @@ fun rememberCursorContextMenuState(): CursorContextMenuState = remember { Cursor
 fun Modifier.cursorContextMenu(
     state: CursorContextMenuState,
     openOnSecondaryClick: Boolean = true,
-): Modifier = composed {
-    val density = LocalDensity.current
-    var windowOrigin by remember(state) { mutableStateOf(Offset.Zero) }
-    onGloballyPositioned { coordinates -> windowOrigin = coordinates.localToWindow(Offset.Zero) }
-        .onPreviewKeyEvent { event ->
-            val opensMenu = event.key == Key.Menu || event.key == Key.F10 && event.isShiftPressed
-            if (event.type == KeyEventType.KeyDown && opensMenu) {
-                state.openAnchored()
-                true
-            } else {
-                false
-            }
-        }
-        .pointerInput(state, density, windowOrigin) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    if (event.type == PointerEventType.Press) {
-                        event.changes.firstOrNull()?.let { state.updateCursor(windowOrigin + it.position, density) }
-                        if (openOnSecondaryClick && event.buttons.isSecondaryPressed) state.open()
+): Modifier =
+    composed {
+        val density = LocalDensity.current
+        var windowOrigin by remember(state) { mutableStateOf(Offset.Zero) }
+        onGloballyPositioned { coordinates -> windowOrigin = coordinates.localToWindow(Offset.Zero) }
+            .onPreviewKeyEvent { event ->
+                val opensMenu = event.key == Key.Menu || event.key == Key.F10 && event.isShiftPressed
+                if (event.type == KeyEventType.KeyDown && opensMenu) {
+                    state.openAnchored()
+                    true
+                } else {
+                    false
+                }
+            }.pointerInput(state, density, windowOrigin) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Press) {
+                            event.changes.firstOrNull()?.let { state.updateCursor(windowOrigin + it.position, density) }
+                            if (openOnSecondaryClick && event.buttons.isSecondaryPressed) state.open()
+                        }
                     }
                 }
             }
-        }
-}
+    }
 
 @Composable
 fun CursorDropdownMenu(
@@ -177,31 +180,32 @@ fun CursorDropdownMenu(
     val density = LocalDensity.current
     val cursor = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
     val anchorDelta = with(density) { IntOffset(anchorOffset.x.roundToPx(), anchorOffset.y.roundToPx()) }
-    val positionProvider = remember(cursor, anchorDelta, offset) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(
-                anchorBounds: androidx.compose.ui.unit.IntRect,
-                windowSize: IntSize,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                popupContentSize: IntSize,
-            ): IntOffset {
-                val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-                val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-                return if (offset != DpOffset.Zero) {
-                    IntOffset(cursor.x.coerceIn(0, maxX), cursor.y.coerceIn(0, maxY))
-                } else {
-                    val x =
-                        if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                            anchorBounds.right - popupContentSize.width + anchorDelta.x
-                        } else {
-                            anchorBounds.left - anchorDelta.x
-                        }
-                    val y = anchorBounds.top - popupContentSize.height + anchorDelta.y
-                    IntOffset(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
+    val positionProvider =
+        remember(cursor, anchorDelta, offset) {
+            object : PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: androidx.compose.ui.unit.IntRect,
+                    windowSize: IntSize,
+                    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                    popupContentSize: IntSize,
+                ): IntOffset {
+                    val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+                    val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+                    return if (offset != DpOffset.Zero) {
+                        IntOffset(cursor.x.coerceIn(0, maxX), cursor.y.coerceIn(0, maxY))
+                    } else {
+                        val x =
+                            if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                                anchorBounds.right - popupContentSize.width + anchorDelta.x
+                            } else {
+                                anchorBounds.left - anchorDelta.x
+                            }
+                        val y = anchorBounds.top - popupContentSize.height + anchorDelta.y
+                        IntOffset(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
+                    }
                 }
             }
         }
-    }
     Popup(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismissRequest,
@@ -339,8 +343,16 @@ private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
             val shape =
                 when {
                     actions.size == 1 -> ComponentShapes.MenuGroupShape
+
                     index == 0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 5.dp, bottomEnd = 5.dp)
-                    index == actions.take(3).lastIndex -> RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+
+                    index ==
+                        actions
+                            .take(
+                                3,
+                            ).lastIndex
+                    -> RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+
                     else -> RoundedCornerShape(5.dp)
                 }
             Surface(
@@ -389,16 +401,17 @@ private fun ExpressiveMenuActionGroup(
                 text = {
                     Text(action.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
-                supportingText = action.description?.let { description ->
-                    {
-                        Text(
-                            description,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
+                supportingText =
+                    action.description?.let { description ->
+                        {
+                            Text(
+                                description,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
                 shape = MenuDefaults.itemShape(index, actions.size).shape,
                 leadingIcon = {
                     Icon(action.icon, contentDescription = null, modifier = Modifier.size(22.dp))
@@ -466,7 +479,11 @@ fun SongContextMenu(
                             PlayerState.playNext(song)
                             onDismiss()
                         },
-                        PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, "Add to queue", "Add to the bottom of your queue") {
+                        PlayerMenuAction(
+                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                            "Add to queue",
+                            "Add to the bottom of your queue",
+                        ) {
                             PlayerState.addToQueue(song)
                             onDismiss()
                         },
@@ -921,7 +938,10 @@ private fun suggestToHost(song: SongItem) {
     )
 }
 
-private fun speedDialAction(item: YTItem, onDismiss: () -> Unit): PlayerMenuAction {
+private fun speedDialAction(
+    item: YTItem,
+    onDismiss: () -> Unit,
+): PlayerMenuAction {
     val isPinned = item.id in HomeState.uiState.speedDialPinnedIds
     return PlayerMenuAction(
         MetrolistIcons.Filled.PushPin,
@@ -932,75 +952,91 @@ private fun speedDialAction(item: YTItem, onDismiss: () -> Unit): PlayerMenuActi
     }
 }
 
+private fun hideFromLibraryAction(
+    action: () -> Unit,
+    onDismiss: () -> Unit,
+) = PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, "Remove from library") {
+    action()
+    onDismiss()
+}
 
-private fun hideFromLibraryAction(action: () -> Unit, onDismiss: () -> Unit) =
-    PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, "Remove from library") {
-        action()
-        onDismiss()
-    }
-
-internal fun songDownloadAction(song: SongItem, onDismiss: () -> Unit): PlayerMenuAction {
+internal fun songDownloadAction(
+    song: SongItem,
+    onDismiss: () -> Unit,
+): PlayerMenuAction {
     val state = LibraryState.downloadStates[song.id]
     return when (state) {
-        DownloadState.DOWNLOADING ->
+        DownloadState.DOWNLOADING -> {
             PlayerMenuAction(
                 MetrolistIcons.Outlined.Download,
                 "Downloading... ${((LibraryState.downloadProgress[song.id] ?: 0f) * 100).toInt()}%",
                 enabled = false,
             ) {}
+        }
 
-        DownloadState.DOWNLOADED ->
+        DownloadState.DOWNLOADED -> {
             PlayerMenuAction(MetrolistIcons.Outlined.OfflinePin, "Remove download", "Delete downloaded audio") {
                 DownloadManager.deleteDownload(song.id)
                 LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
                 LibraryState.downloadStates = DownloadManager.downloadStates.value
                 onDismiss()
             }
+        }
 
-        else ->
+        else -> {
             PlayerMenuAction(MetrolistIcons.Outlined.Download, "Download", "Make available for offline playback") {
                 DownloadManager.download(song)
                 onDismiss()
             }
+        }
     }
 }
 
-private fun collectionPlayAction(item: YTItem, songs: List<SongItem>, onDismiss: () -> Unit) =
-    PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", enabled = !PlayerState.isListenTogetherGuest()) {
-        onDismiss()
-        withMediaSongs(item, songs) { loaded -> PlayerState.playTrack(loaded.first(), loaded) }
-    }
+private fun collectionPlayAction(
+    item: YTItem,
+    songs: List<SongItem>,
+    onDismiss: () -> Unit,
+) = PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", enabled = !PlayerState.isListenTogetherGuest()) {
+    onDismiss()
+    withMediaSongs(item, songs) { loaded -> PlayerState.playTrack(loaded.first(), loaded) }
+}
 
-private fun collectionShuffleAction(item: YTItem, songs: List<SongItem>, onDismiss: () -> Unit) =
-    PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", enabled = !PlayerState.isListenTogetherGuest()) {
-        onDismiss()
-        withMediaSongs(item, songs) { loaded ->
-            val shuffled = loaded.shuffled()
-            PlayerState.playTrack(shuffled.first(), shuffled)
-        }
+private fun collectionShuffleAction(
+    item: YTItem,
+    songs: List<SongItem>,
+    onDismiss: () -> Unit,
+) = PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", enabled = !PlayerState.isListenTogetherGuest()) {
+    onDismiss()
+    withMediaSongs(item, songs) { loaded ->
+        val shuffled = loaded.shuffled()
+        PlayerState.playTrack(shuffled.first(), shuffled)
     }
+}
 
-private fun collectionQueueActions(item: YTItem, songs: List<SongItem>, onDismiss: () -> Unit) =
-    listOf(
-        PlayerMenuAction(
-            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-            "Play next",
-            "Add to the top of your queue",
-            enabled = !PlayerState.isListenTogetherGuest(),
-        ) {
-            onDismiss()
-            withMediaSongs(item, songs, PlayerState::playNext)
-        },
-        PlayerMenuAction(
-            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-            "Add to queue",
-            "Add to the bottom of your queue",
-            enabled = !PlayerState.isListenTogetherGuest(),
-        ) {
-            onDismiss()
-            withMediaSongs(item, songs, PlayerState::addToQueue)
-        },
-    )
+private fun collectionQueueActions(
+    item: YTItem,
+    songs: List<SongItem>,
+    onDismiss: () -> Unit,
+) = listOf(
+    PlayerMenuAction(
+        MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+        "Play next",
+        "Add to the top of your queue",
+        enabled = !PlayerState.isListenTogetherGuest(),
+    ) {
+        onDismiss()
+        withMediaSongs(item, songs, PlayerState::playNext)
+    },
+    PlayerMenuAction(
+        MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+        "Add to queue",
+        "Add to the bottom of your queue",
+        enabled = !PlayerState.isListenTogetherGuest(),
+    ) {
+        onDismiss()
+        withMediaSongs(item, songs, PlayerState::addToQueue)
+    },
+)
 
 private fun collectionDownloadAction(
     item: YTItem?,
@@ -1021,40 +1057,46 @@ private fun collectionDownloadAction(
     }
 }
 
-private fun directPlayAction(songs: List<SongItem>, onDismiss: () -> Unit) =
-    PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", enabled = songs.isNotEmpty() && !PlayerState.isListenTogetherGuest()) {
-        PlayerState.playTrack(songs.first(), songs)
-        onDismiss()
-    }
+private fun directPlayAction(
+    songs: List<SongItem>,
+    onDismiss: () -> Unit,
+) = PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, "Play", enabled = songs.isNotEmpty() && !PlayerState.isListenTogetherGuest()) {
+    PlayerState.playTrack(songs.first(), songs)
+    onDismiss()
+}
 
-private fun directShuffleAction(songs: List<SongItem>, onDismiss: () -> Unit) =
-    PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", enabled = songs.isNotEmpty() && !PlayerState.isListenTogetherGuest()) {
-        val shuffled = songs.shuffled()
-        PlayerState.playTrack(shuffled.first(), shuffled)
-        onDismiss()
-    }
+private fun directShuffleAction(
+    songs: List<SongItem>,
+    onDismiss: () -> Unit,
+) = PlayerMenuAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", enabled = songs.isNotEmpty() && !PlayerState.isListenTogetherGuest()) {
+    val shuffled = songs.shuffled()
+    PlayerState.playTrack(shuffled.first(), shuffled)
+    onDismiss()
+}
 
-private fun directQueueActions(songs: List<SongItem>, onDismiss: () -> Unit) =
-    listOf(
-        PlayerMenuAction(
-            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-            "Play next",
-            "Add to the top of your queue",
-            songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
-        ) {
-            PlayerState.playNext(songs)
-            onDismiss()
-        },
-        PlayerMenuAction(
-            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-            "Add to queue",
-            "Add to the bottom of your queue",
-            songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
-        ) {
-            PlayerState.addToQueue(songs)
-            onDismiss()
-        },
-    )
+private fun directQueueActions(
+    songs: List<SongItem>,
+    onDismiss: () -> Unit,
+) = listOf(
+    PlayerMenuAction(
+        MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+        "Play next",
+        "Add to the top of your queue",
+        songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
+    ) {
+        PlayerState.playNext(songs)
+        onDismiss()
+    },
+    PlayerMenuAction(
+        MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+        "Add to queue",
+        "Add to the bottom of your queue",
+        songs.isNotEmpty() && !PlayerState.isListenTogetherGuest(),
+    ) {
+        PlayerState.addToQueue(songs)
+        onDismiss()
+    },
+)
 
 private fun withMediaSongs(
     item: YTItem,
@@ -1069,16 +1111,40 @@ private fun withMediaSongs(
         val songs =
             withContext(Dispatchers.IO) {
                 when (item) {
-                    is SongItem -> listOf(item)
-                    is EpisodeItem -> listOf(item.toSongItem())
-                    is AlbumItem -> GlobalYouTubeRepository.instance.getAlbum(item.id)?.songs.orEmpty()
-                    is ArtistItem -> GlobalYouTubeRepository.instance.getArtistSongs(item.id)
-                    is PlaylistItem -> GlobalYouTubeRepository.instance.getPlaylist(item.id).playlistSongs()
-                    is PodcastItem ->
-                        GlobalYouTubeRepository.instance.getPodcast(item.id)?.let { page ->
-                            page.episodes.map { it.toSongItem(page.podcast.title) }
-                        }.orEmpty()
-                    else -> emptyList()
+                    is SongItem -> {
+                        listOf(item)
+                    }
+
+                    is EpisodeItem -> {
+                        listOf(item.toSongItem())
+                    }
+
+                    is AlbumItem -> {
+                        GlobalYouTubeRepository.instance
+                            .getAlbum(item.id)
+                            ?.songs
+                            .orEmpty()
+                    }
+
+                    is ArtistItem -> {
+                        GlobalYouTubeRepository.instance.getArtistSongs(item.id)
+                    }
+
+                    is PlaylistItem -> {
+                        GlobalYouTubeRepository.instance.getPlaylist(item.id).playlistSongs()
+                    }
+
+                    is PodcastItem -> {
+                        GlobalYouTubeRepository.instance
+                            .getPodcast(item.id)
+                            ?.let { page ->
+                                page.episodes.map { it.toSongItem(page.podcast.title) }
+                            }.orEmpty()
+                    }
+
+                    else -> {
+                        emptyList()
+                    }
                 }
             }
         if (songs.isNotEmpty()) action(songs)

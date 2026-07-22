@@ -18,7 +18,9 @@ data class LrcLibResponse(
     val syncedLyrics: String? = null,
 )
 
-class LrcLibLyricsProvider(private val httpClient: HttpClient) {
+class LrcLibLyricsProvider(
+    private val httpClient: HttpClient,
+) {
     private val baseUrl = "https://lrclib.net/api"
 
     suspend fun getLyrics(
@@ -26,24 +28,31 @@ class LrcLibLyricsProvider(private val httpClient: HttpClient) {
         artist: String,
         duration: Long?,
         album: String? = null,
-    ): String? = try {
-        val response: List<LrcLibResponse> = httpClient.get("$baseUrl/search") {
-            parameter("track_name", title)
-            parameter("artist_name", artist)
-            if (album != null) parameter("album_name", album)
-            if (duration != null) parameter("duration", duration / 1000)
-        }.body()
+    ): String? =
+        try {
+            val response: List<LrcLibResponse> =
+                httpClient
+                    .get("$baseUrl/search") {
+                        parameter("track_name", title)
+                        parameter("artist_name", artist)
+                        if (album != null) parameter("album_name", album)
+                        if (duration != null) parameter("duration", duration / 1000)
+                    }.body()
 
-        val best = response.firstOrNull() ?: return null
+            val best = response.firstOrNull() ?: return null
 
-        val synced = best.syncedLyrics?.takeIf { it.isNotBlank() }
-        if (synced != null) {
-            lrcToMlx(synced, title, artist)
-        } else {
-            val plain = best.plainLyrics?.takeIf { it.isNotBlank() } ?: return null
-            MlxBuilder().meta("LrcLib").song(title = title, artist = artist)
-                .apply { plain.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) } }
-                .build()
+            val synced = best.syncedLyrics?.takeIf { it.isNotBlank() }
+            if (synced != null) {
+                lrcToMlx(synced, title, artist)
+            } else {
+                val plain = best.plainLyrics?.takeIf { it.isNotBlank() } ?: return null
+                MlxBuilder()
+                    .meta("LrcLib")
+                    .song(title = title, artist = artist)
+                    .apply { plain.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) } }
+                    .build()
+            }
+        } catch (_: Exception) {
+            null
         }
-    } catch (_: Exception) { null }
 }

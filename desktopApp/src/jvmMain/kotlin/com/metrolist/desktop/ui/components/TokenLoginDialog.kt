@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AuthState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.Strings
 import com.metrolist.shared.ui.TokenLoginBody
@@ -30,7 +31,6 @@ import com.metrolist.shared.ui.sanitizeAuthUser
 import com.metrolist.shared.ui.sanitizeCookie
 import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.ui.sanitizeVisitorData
-import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.launch
 
 @Composable
@@ -144,7 +144,8 @@ fun TokenLoginDialog(
                                 )
                                 onSaved()
                             } catch (e: Exception) {
-                                errorMessage = Strings.token_login_error_failed.format(
+                                errorMessage =
+                                    Strings.token_login_error_failed.format(
                                         e.message ?: e.javaClass.simpleName,
                                     )
                                 isSaving = false

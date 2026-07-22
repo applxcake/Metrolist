@@ -55,9 +55,10 @@ fun ChangelogScreen(colorScheme: ColorScheme) {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -65,35 +66,38 @@ fun ChangelogScreen(colorScheme: ColorScheme) {
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.Start).padding(bottom = 24.dp),
-            color = colorScheme.onSurface
+            color = colorScheme.onSurface,
         )
 
         if (isLoading) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
             ) {
                 ContainedLoadingIndicator()
             }
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item {
                     Text(
                         text = "Release notes and changelog available on GitHub",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 32.dp),
-                        textAlign = TextAlign.Center
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -106,30 +110,30 @@ private fun ReleaseItem(
     version: String,
     date: String,
     description: String,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
                 color = colorScheme.secondaryContainer,
-                shape = CircleShape
+                shape = CircleShape,
             ) {
                 Text(
                     text = version,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelLarge,
-                    color = colorScheme.onSecondaryContainer
+                    color = colorScheme.onSecondaryContainer,
                 )
             }
 
             Text(
                 text = date,
                 style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant
+                color = colorScheme.onSurfaceVariant,
             )
         }
 
@@ -137,10 +141,11 @@ private fun ReleaseItem(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = colorScheme.surfaceContainerHigh
-            ),
-            shape = RoundedCornerShape(16.dp)
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = colorScheme.surfaceContainerHigh,
+                ),
+            shape = RoundedCornerShape(16.dp),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 MarkdownText(description, colorScheme)
@@ -151,7 +156,10 @@ private fun ReleaseItem(
 
 @Suppress("DEPRECATION")
 @Composable
-private fun MarkdownText(text: String, colorScheme: ColorScheme) {
+private fun MarkdownText(
+    text: String,
+    colorScheme: ColorScheme,
+) {
     val lines = text.split("\n")
     val uriHandler = LocalUriHandler.current
 
@@ -165,48 +173,53 @@ private fun MarkdownText(text: String, colorScheme: ColorScheme) {
 
                 Text(
                     text = headerText,
-                    style = when (level) {
-                        1 -> MaterialTheme.typography.headlineMedium
-                        2 -> MaterialTheme.typography.headlineSmall
-                        else -> MaterialTheme.typography.titleMedium
-                    },
+                    style =
+                        when (level) {
+                            1 -> MaterialTheme.typography.headlineMedium
+                            2 -> MaterialTheme.typography.headlineSmall
+                            else -> MaterialTheme.typography.titleMedium
+                        },
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    textAlign = TextAlign.Center
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                    textAlign = TextAlign.Center,
                 )
             } else {
                 val isListItem = trimmedLine.startsWith("- ") || trimmedLine.startsWith("* ")
-                val contentText = if (isListItem) {
-                    trimmedLine.substring(2).trim()
-                } else {
-                    trimmedLine
-                }
-
-                val annotatedString = buildAnnotatedString {
-                    var lastIndex = 0
-                    markdownLinkRegex.findAll(contentText).forEach { result ->
-                        append(contentText.substring(lastIndex, result.range.first))
-
-                        val match = result.value
-                        val link = if (match.startsWith("@")) "https://github.com/${match.substring(1)}" else match
-
-                        pushStringAnnotation(tag = "URL", annotation = link)
-                        withStyle(
-                            style = SpanStyle(
-                                color = colorScheme.primary,
-                                fontWeight = if (match.startsWith("@")) FontWeight.Bold else FontWeight.Normal,
-                                textDecoration = if (match.startsWith("@")) TextDecoration.None else TextDecoration.Underline
-                            )
-                        ) {
-                            append(match)
-                        }
-                        pop()
-                        lastIndex = result.range.last + 1
+                val contentText =
+                    if (isListItem) {
+                        trimmedLine.substring(2).trim()
+                    } else {
+                        trimmedLine
                     }
-                    append(contentText.substring(lastIndex))
-                }
+
+                val annotatedString =
+                    buildAnnotatedString {
+                        var lastIndex = 0
+                        markdownLinkRegex.findAll(contentText).forEach { result ->
+                            append(contentText.substring(lastIndex, result.range.first))
+
+                            val match = result.value
+                            val link = if (match.startsWith("@")) "https://github.com/${match.substring(1)}" else match
+
+                            pushStringAnnotation(tag = "URL", annotation = link)
+                            withStyle(
+                                style =
+                                    SpanStyle(
+                                        color = colorScheme.primary,
+                                        fontWeight = if (match.startsWith("@")) FontWeight.Bold else FontWeight.Normal,
+                                        textDecoration = if (match.startsWith("@")) TextDecoration.None else TextDecoration.Underline,
+                                    ),
+                            ) {
+                                append(match)
+                            }
+                            pop()
+                            lastIndex = result.range.last + 1
+                        }
+                        append(contentText.substring(lastIndex))
+                    }
 
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -214,23 +227,26 @@ private fun MarkdownText(text: String, colorScheme: ColorScheme) {
                             Text(
                                 text = "•",
                                 modifier = Modifier.padding(end = 8.dp),
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
                             )
                         }
                         ClickableText(
                             text = annotatedString,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                color = colorScheme.onSurface
-                            ),
+                            style =
+                                MaterialTheme.typography.bodyLarge.copy(
+                                    color = colorScheme.onSurface,
+                                ),
                             onClick = { offset ->
-                                annotatedString.getStringAnnotations(
-                                    tag = "URL",
-                                    start = offset,
-                                    end = offset
-                                ).firstOrNull()?.let { annotation ->
-                                    uriHandler.openUri(annotation.item)
-                                }
-                            }
+                                annotatedString
+                                    .getStringAnnotations(
+                                        tag = "URL",
+                                        start = offset,
+                                        end = offset,
+                                    ).firstOrNull()
+                                    ?.let { annotation ->
+                                        uriHandler.openUri(annotation.item)
+                                    }
+                            },
                         )
                     }
 
@@ -238,7 +254,7 @@ private fun MarkdownText(text: String, colorScheme: ColorScheme) {
                         Spacer(modifier = Modifier.height(4.dp))
                         HorizontalDivider(
                             thickness = 0.5.dp,
-                            color = colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            color = colorScheme.outlineVariant.copy(alpha = 0.3f),
                         )
                     }
                 }

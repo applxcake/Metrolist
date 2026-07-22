@@ -45,18 +45,20 @@ object BlockedContent {
     fun songs(): List<BlockedSong> {
         val stored = storedSongs()
         val knownIds = stored.mapTo(mutableSetOf()) { it.id }
-        val legacy = (Settings.shared.getBlockedSongIdSet() + csvSet(Settings.shared.dislikedSongIds))
-            .filterNot { it in knownIds }
-            .map { id -> BlockedSong(id = id, title = id) }
+        val legacy =
+            (Settings.shared.getBlockedSongIdSet() + csvSet(Settings.shared.dislikedSongIds))
+                .filterNot { it in knownIds }
+                .map { id -> BlockedSong(id = id, title = id) }
         return stored + legacy
     }
 
     fun artists(): List<BlockedArtist> {
         val stored = storedArtists()
         val knownIds = stored.mapTo(mutableSetOf()) { it.id }
-        val legacy = csvSet(Settings.shared.blockedArtistIds)
-            .filterNot { it in knownIds }
-            .map { id -> BlockedArtist(id = id, name = id) }
+        val legacy =
+            csvSet(Settings.shared.blockedArtistIds)
+                .filterNot { it in knownIds }
+                .map { id -> BlockedArtist(id = id, name = id) }
         return stored + legacy
     }
 
@@ -113,8 +115,7 @@ object BlockedContent {
             artistAlbums = filterItems(page.artistAlbums).filterIsInstance<AlbumItem>(),
         )
 
-    fun filterArtistPage(page: ArtistPageResult): ArtistPageResult =
-        page.copy(sections = filterItemSections(page.sections))
+    fun filterArtistPage(page: ArtistPageResult): ArtistPageResult = page.copy(sections = filterItemSections(page.sections))
 
     fun contentFiltersChanged() {
         _version.value += 1
@@ -122,12 +123,13 @@ object BlockedContent {
 
     fun rememberDislikedSong(song: SongItem) {
         if (song.id.isBlank()) return
-        val blockedSong = BlockedSong(
-            id = song.id,
-            title = song.title.ifBlank { song.id },
-            artistNames = song.artists.map { it.name }.filter { it.isNotBlank() },
-            thumbnail = song.thumbnail,
-        )
+        val blockedSong =
+            BlockedSong(
+                id = song.id,
+                title = song.title.ifBlank { song.id },
+                artistNames = song.artists.map { it.name }.filter { it.isNotBlank() },
+                thumbnail = song.thumbnail,
+            )
         saveSongs(listOf(blockedSong) + songs().filterNot { it.id == song.id })
     }
 
@@ -148,11 +150,12 @@ object BlockedContent {
         thumbnail: String? = null,
     ) {
         if (id.isBlank()) return
-        val blockedArtist = BlockedArtist(
-            id = id,
-            name = name.ifBlank { id },
-            thumbnail = thumbnail,
-        )
+        val blockedArtist =
+            BlockedArtist(
+                id = id,
+                name = name.ifBlank { id },
+                thumbnail = thumbnail,
+            )
         saveArtists(listOf(blockedArtist) + artists().filterNot { it.id == id })
     }
 

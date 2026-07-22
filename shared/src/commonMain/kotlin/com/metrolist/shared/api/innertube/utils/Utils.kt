@@ -1,7 +1,6 @@
 package com.metrolist.shared.api.innertube.utils
 
-fun sanitizeCookieString(cookie: String): String =
-    cookie.filterNot { it.isISOControl() }.trim()
+fun sanitizeCookieString(cookie: String): String = cookie.filterNot { it.isISOControl() }.trim()
 
 fun parseCookieString(cookie: String): Map<String, String> =
     sanitizeCookieString(cookie).split(";").map { it.trim() }.filter { it.isNotEmpty() }.associate {
@@ -17,8 +16,8 @@ expect fun sha1(input: String): String
 
 fun ByteArray.toHex(): String = joinToString(separator = "") { eachByte -> "%02x".format(eachByte) }
 
-fun String.parseTime(): Int? {
-    return try {
+fun String.parseTime(): Int? =
+    try {
         val parts = split(Regex("[:.,]")).map { it.toInt() }
         when (parts.size) {
             2 -> parts[0] * 60 + parts[1]
@@ -28,6 +27,5 @@ fun String.parseTime(): Int? {
     } catch (_: Exception) {
         null
     }
-}
 
 fun isPrivateId(browseId: String): Boolean = browseId.contains("privately")

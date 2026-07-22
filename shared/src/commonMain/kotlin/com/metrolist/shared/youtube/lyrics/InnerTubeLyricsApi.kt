@@ -13,14 +13,11 @@ import kotlinx.serialization.json.JsonObject
 class InnerTubeLyricsApi(
     private val innerTube: InnerTube,
 ) : YouTubeLyricsApi {
-    override suspend fun watchNext(videoId: String): JsonObject =
-        innerTube.next(YouTubeClient.WEB_REMIX, videoId = videoId).body()
+    override suspend fun watchNext(videoId: String): JsonObject = innerTube.next(YouTubeClient.WEB_REMIX, videoId = videoId).body()
 
-    override suspend fun browse(browseId: String): JsonObject =
-        innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId).body()
+    override suspend fun browse(browseId: String): JsonObject = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId).body()
 
-    override suspend fun player(videoId: String): JsonObject =
-        innerTube.player(YouTubeClient.WEB, videoId).body()
+    override suspend fun player(videoId: String): JsonObject = innerTube.player(YouTubeClient.WEB, videoId).body()
 
     override suspend fun transcript(videoId: String): List<YouTubeTranscriptCue> {
         val response = innerTube.getTranscript(YouTubeClient.WEB, videoId).body<GetTranscriptResponse>()
@@ -34,12 +31,18 @@ class InnerTubeLyricsApi(
             ?.cueGroups
             .orEmpty()
             .mapNotNull { group ->
-                val cue = group.transcriptCueGroupRenderer?.cues?.firstOrNull()?.transcriptCueRenderer ?: return@mapNotNull null
-                val text = cue.cue?.simpleText
-                    ?.trim('♪')
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
+                val cue =
+                    group.transcriptCueGroupRenderer
+                        ?.cues
+                        ?.firstOrNull()
+                        ?.transcriptCueRenderer ?: return@mapNotNull null
+                val text =
+                    cue.cue
+                        ?.simpleText
+                        ?.trim('♪')
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
                 val startMs = cue.startOffsetMs ?: return@mapNotNull null
                 YouTubeTranscriptCue(
                     text = text,
@@ -49,6 +52,5 @@ class InnerTubeLyricsApi(
             }
     }
 
-    override suspend fun getText(url: String): String =
-        innerTube.httpClient.get(url).bodyAsText()
+    override suspend fun getText(url: String): String = innerTube.httpClient.get(url).bodyAsText()
 }

@@ -32,8 +32,8 @@ import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,19 +80,21 @@ class PlayerViewModel(
                 }
 
                 val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
-                val previousAppleMusicUrl = if (Settings.shared.enableAppleMusicArtwork && !isNewSong) {
-                    _uiState.value.currentSong?.appleMusicArtworkUrl
-                } else {
-                    null
-                }
+                val previousAppleMusicUrl =
+                    if (Settings.shared.enableAppleMusicArtwork && !isNewSong) {
+                        _uiState.value.currentSong?.appleMusicArtworkUrl
+                    } else {
+                        null
+                    }
                 val previousAlbumId = _uiState.value.currentSong?.albumId
                 val newAlbumId = song?.album?.id
                 val sameAlbum = previousAlbumId != null && newAlbumId != null && previousAlbumId == newAlbumId
-                val previousAnimatedCoverUrl = if (Settings.shared.enableAnimatedCovers && (!isNewSong || sameAlbum)) {
-                    _uiState.value.currentSong?.animatedCoverUrl
-                } else {
-                    null
-                }
+                val previousAnimatedCoverUrl =
+                    if (Settings.shared.enableAnimatedCovers && (!isNewSong || sameAlbum)) {
+                        _uiState.value.currentSong?.animatedCoverUrl
+                    } else {
+                        null
+                    }
                 _uiState.value =
                     _uiState.value.copy(
                         isLiked = isSongLiked,
@@ -181,7 +183,8 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isShuffleOn = isShuffleOn)
             }.launchIn(viewModelScope)
 
-        androidx.compose.runtime.snapshotFlow { Settings.shared.enableAppleMusicArtwork }
+        androidx.compose.runtime
+            .snapshotFlow { Settings.shared.enableAppleMusicArtwork }
             .onEach { enabled ->
                 if (enabled) {
                     val current = _uiState.value.currentSong ?: return@onEach
@@ -192,15 +195,17 @@ class PlayerViewModel(
                     artworkFetchJob?.cancel()
                     val current = _uiState.value.currentSong ?: return@onEach
                     if (current.appleMusicArtworkUrl != null) {
-                        _uiState.value = _uiState.value.copy(
-                            currentSong = current.copy(appleMusicArtworkUrl = null),
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                currentSong = current.copy(appleMusicArtworkUrl = null),
+                            )
                         playerConnection.clearEffectiveArtworkUrl()
                     }
                 }
             }.launchIn(viewModelScope)
 
-        androidx.compose.runtime.snapshotFlow { Settings.shared.enableAnimatedCovers }
+        androidx.compose.runtime
+            .snapshotFlow { Settings.shared.enableAnimatedCovers }
             .onEach { enabled ->
                 if (enabled) {
                     val current = _uiState.value.currentSong ?: return@onEach
@@ -211,9 +216,10 @@ class PlayerViewModel(
                     animatedCoverFetchJob?.cancel()
                     val current = _uiState.value.currentSong ?: return@onEach
                     if (current.animatedCoverUrl != null) {
-                        _uiState.value = _uiState.value.copy(
-                            currentSong = current.copy(animatedCoverUrl = null),
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                currentSong = current.copy(animatedCoverUrl = null),
+                            )
                     }
                 }
             }.launchIn(viewModelScope)
@@ -221,7 +227,8 @@ class PlayerViewModel(
         // When the user changes animated cover resolution, invalidate all cached URLs
         // so the new resolution is picked up on the next fetch.
         var previousResolution: AnimatedCoverResolution? = null
-        androidx.compose.runtime.snapshotFlow { Settings.shared.animatedCoverResolution }
+        androidx.compose.runtime
+            .snapshotFlow { Settings.shared.animatedCoverResolution }
             .onEach { resolution ->
                 val prev = previousResolution
                 previousResolution = resolution
@@ -231,9 +238,10 @@ class PlayerViewModel(
                     animatedArtworkService.clearCache()
                     val current = _uiState.value.currentSong ?: return@onEach
                     if (current.animatedCoverUrl != null) {
-                        _uiState.value = _uiState.value.copy(
-                            currentSong = current.copy(animatedCoverUrl = null),
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                currentSong = current.copy(animatedCoverUrl = null),
+                            )
                     }
                     playerConnection.currentSong.value?.let { fetchAnimatedCover(it) }
                 }
@@ -253,23 +261,27 @@ class PlayerViewModel(
 
         YtLogger.d("PlayerVM", "Fetching animated cover: \"$title\" — $artist (album=$album)")
         animatedCoverFetchJob?.cancel()
-        animatedCoverFetchJob = viewModelScope.launch {
-            val result = animatedArtworkService.fetchAnimatedCover(
-                title = title,
-                artist = artist,
-                album = album,
-            )
-            if (result != null && _uiState.value.currentSong?.id == songId) {
-                YtLogger.d("PlayerVM", "Animated cover ready: ${result.url}")
-                _uiState.value = _uiState.value.copy(
-                    currentSong = _uiState.value.currentSong?.copy(
-                        animatedCoverUrl = result.url,
-                    ),
-                )
-            } else {
-                YtLogger.d("PlayerVM", "No animated cover available for $songId")
+        animatedCoverFetchJob =
+            viewModelScope.launch {
+                val result =
+                    animatedArtworkService.fetchAnimatedCover(
+                        title = title,
+                        artist = artist,
+                        album = album,
+                    )
+                if (result != null && _uiState.value.currentSong?.id == songId) {
+                    YtLogger.d("PlayerVM", "Animated cover ready: ${result.url}")
+                    _uiState.value =
+                        _uiState.value.copy(
+                            currentSong =
+                                _uiState.value.currentSong?.copy(
+                                    animatedCoverUrl = result.url,
+                                ),
+                        )
+                } else {
+                    YtLogger.d("PlayerVM", "No animated cover available for $songId")
+                }
             }
-        }
     }
 
     private fun fetchAppleMusicArtwork(song: SongItem) {
@@ -281,39 +293,48 @@ class PlayerViewModel(
         val songId = song.id
 
         artworkFetchJob?.cancel()
-        artworkFetchJob = viewModelScope.launch {
-            val artworkUrl = appleMusicArtworkService.fetchArtwork(
-                title = title,
-                artist = artist,
-                album = album,
-            )
-            if (artworkUrl != null && _uiState.value.currentSong?.id == songId) {
-                _uiState.value = _uiState.value.copy(
-                    currentSong = _uiState.value.currentSong?.copy(
-                        appleMusicArtworkUrl = artworkUrl,
-                    ),
-                )
-                playerConnection.setEffectiveArtworkUrl(songId, artworkUrl)
-                extractColors(songId, artworkUrl)
+        artworkFetchJob =
+            viewModelScope.launch {
+                val artworkUrl =
+                    appleMusicArtworkService.fetchArtwork(
+                        title = title,
+                        artist = artist,
+                        album = album,
+                    )
+                if (artworkUrl != null && _uiState.value.currentSong?.id == songId) {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            currentSong =
+                                _uiState.value.currentSong?.copy(
+                                    appleMusicArtworkUrl = artworkUrl,
+                                ),
+                        )
+                    playerConnection.setEffectiveArtworkUrl(songId, artworkUrl)
+                    extractColors(songId, artworkUrl)
+                }
             }
-        }
     }
 
-    private fun extractColors(songId: String, thumbnailUrl: String?) {
+    private fun extractColors(
+        songId: String,
+        thumbnailUrl: String?,
+    ) {
         if (thumbnailUrl == null) {
-            _uiState.value = _uiState.value.copy(
-                dominantColor = DefaultThemeColor,
-                gradientColors = createDefaultGradient(DefaultThemeColor)
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    dominantColor = DefaultThemeColor,
+                    gradientColors = createDefaultGradient(DefaultThemeColor),
+                )
             return
         }
 
         val cached = gradientColorsCache[songId]
         if (cached != null) {
-            _uiState.value = _uiState.value.copy(
-                dominantColor = cached.firstOrNull() ?: DefaultThemeColor,
-                gradientColors = cached
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    dominantColor = cached.firstOrNull() ?: DefaultThemeColor,
+                    gradientColors = cached,
+                )
             return
         }
 
@@ -361,25 +382,25 @@ class PlayerViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    dominantColor = DefaultThemeColor,
-                    gradientColors = createDefaultGradient(DefaultThemeColor)
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        dominantColor = DefaultThemeColor,
+                        gradientColors = createDefaultGradient(DefaultThemeColor),
+                    )
             }
         }
     }
 
-    private fun createDefaultGradient(color: Color): List<Color> {
-        return listOf(
+    private fun createDefaultGradient(color: Color): List<Color> =
+        listOf(
             color,
             color.copy(
                 red = (color.red * 0.6f).coerceAtLeast(0f),
                 green = (color.green * 0.6f).coerceAtLeast(0f),
                 blue = (color.blue * 0.6f).coerceAtLeast(0f),
             ),
-            Color.Black
+            Color.Black,
         )
-    }
 
     fun togglePlayPause() {
         playerConnection.togglePlayPause()
@@ -428,43 +449,50 @@ class PlayerViewModel(
         SongLikeState.toggleLike(currentSong)
 
         // Update UI immediately
-        _uiState.value = _uiState.value.copy(
-            isLiked = newIsLiked,
-            currentSong = _uiState.value.currentSong?.copy(isLiked = newIsLiked),
-            queueItems = _uiState.value.queueItems.map { item ->
-                if (item.id == currentSong.id) item.copy(isLiked = newIsLiked) else item
-            }
-        )
-
+        _uiState.value =
+            _uiState.value.copy(
+                isLiked = newIsLiked,
+                currentSong = _uiState.value.currentSong?.copy(isLiked = newIsLiked),
+                queueItems =
+                    _uiState.value.queueItems.map { item ->
+                        if (item.id == currentSong.id) item.copy(isLiked = newIsLiked) else item
+                    },
+            )
     }
 
     fun toggleLikeQueueItem(index: Int) {
         val song = getQueueSongAt(index) ?: return
         val liked = SongLikeState.toggleLike(song)
-        _uiState.value = _uiState.value.copy(
-            isLiked = if (_uiState.value.currentSong?.id == song.id) liked else _uiState.value.isLiked,
-            currentSong = _uiState.value.currentSong?.let { current ->
-                if (current.id == song.id) current.copy(isLiked = liked) else current
-            },
-            queueItems = _uiState.value.queueItems.map { item ->
-                if (item.id == song.id) item.copy(isLiked = liked) else item
-            },
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                isLiked = if (_uiState.value.currentSong?.id == song.id) liked else _uiState.value.isLiked,
+                currentSong =
+                    _uiState.value.currentSong?.let { current ->
+                        if (current.id == song.id) current.copy(isLiked = liked) else current
+                    },
+                queueItems =
+                    _uiState.value.queueItems.map { item ->
+                        if (item.id == song.id) item.copy(isLiked = liked) else item
+                    },
+            )
     }
 
     fun likeQueueItems(indices: Set<Int>) {
         val songs = indices.mapNotNull(::getQueueSongAt).distinctBy { it.id }
         songs.forEach(SongLikeState::addLike)
         val likedIds = songs.mapTo(mutableSetOf()) { it.id }
-        _uiState.value = _uiState.value.copy(
-            isLiked = _uiState.value.isLiked || _uiState.value.currentSong?.id in likedIds,
-            currentSong = _uiState.value.currentSong?.let { current ->
-                if (current.id in likedIds) current.copy(isLiked = true) else current
-            },
-            queueItems = _uiState.value.queueItems.map { item ->
-                if (item.id in likedIds) item.copy(isLiked = true) else item
-            },
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                isLiked = _uiState.value.isLiked || _uiState.value.currentSong?.id in likedIds,
+                currentSong =
+                    _uiState.value.currentSong?.let { current ->
+                        if (current.id in likedIds) current.copy(isLiked = true) else current
+                    },
+                queueItems =
+                    _uiState.value.queueItems.map { item ->
+                        if (item.id in likedIds) item.copy(isLiked = true) else item
+                    },
+            )
     }
 
     fun startRadio(song: SongItem) {
@@ -497,11 +525,12 @@ class PlayerViewModel(
     }
 
     private fun shareSong(songId: String) {
-        val intent = Intent().apply {
-            action = Intent.ACTION_SEND
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$songId")
-        }
+        val intent =
+            Intent().apply {
+                action = Intent.ACTION_SEND
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$songId")
+            }
         val chooser = Intent.createChooser(intent, null)
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
@@ -538,14 +567,16 @@ class PlayerViewModel(
         BlockedContent.blockArtist(artist)
         artist.id?.let(playerConnection::blockArtist)
         val blockedArtistName = artist.name
-        _uiState.value = _uiState.value.copy(
-            queueItems = _uiState.value.queueItems.filterNot { item ->
-                item.artists
-                    .split(",")
-                    .map { it.trim() }
-                    .any { it.equals(blockedArtistName, ignoreCase = true) }
-            },
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                queueItems =
+                    _uiState.value.queueItems.filterNot { item ->
+                        item.artists
+                            .split(",")
+                            .map { it.trim() }
+                            .any { it.equals(blockedArtistName, ignoreCase = true) }
+                    },
+            )
     }
 
     fun toggleDislikeCurrentSong() {
@@ -555,18 +586,19 @@ class PlayerViewModel(
         if (disliked) {
             playerConnection.onSongDisliked(song.id)
         }
-        _uiState.value = _uiState.value.copy(
-            isLiked = isLiked,
-            currentSong = _uiState.value.currentSong?.copy(isLiked = isLiked),
-            queueItems =
-                if (disliked) {
-                    _uiState.value.queueItems.filterNot { it.id == song.id }
-                } else {
-                    _uiState.value.queueItems.map { item ->
-                        if (item.id == song.id) item.copy(isLiked = isLiked) else item
-                    }
-                },
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                isLiked = isLiked,
+                currentSong = _uiState.value.currentSong?.copy(isLiked = isLiked),
+                queueItems =
+                    if (disliked) {
+                        _uiState.value.queueItems.filterNot { it.id == song.id }
+                    } else {
+                        _uiState.value.queueItems.map { item ->
+                            if (item.id == song.id) item.copy(isLiked = isLiked) else item
+                        }
+                    },
+            )
     }
 
     fun getQueueSongAt(index: Int): SongItem? = playerConnection.queueSongs.value.getOrNull(index)
@@ -583,64 +615,67 @@ class PlayerViewModel(
         forceAiTranslation: Boolean = false,
     ) {
         lyricsFetchJob?.cancel()
-        lyricsFetchJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLyricsLoading = true)
+        lyricsFetchJob =
+            viewModelScope.launch {
+                _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
-            val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
+                val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
 
-            val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
+                val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
 
-            val preferredProviders =
-                LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
+                val preferredProviders =
+                    LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
 
-            val result =
-                lyricsRepository.getLyrics(
-                    videoId = songId,
-                    title = title,
-                    artist = artist,
-                    duration = duration,
-                    album = album,
-                    preferredProviders = preferredProviders,
-                    skipCache = skipCache,
-                )
-            val lyricsOffsetMs = lyricsRepository.getLyricsOffset(songId)
+                val result =
+                    lyricsRepository.getLyrics(
+                        videoId = songId,
+                        title = title,
+                        artist = artist,
+                        duration = duration,
+                        album = album,
+                        preferredProviders = preferredProviders,
+                        skipCache = skipCache,
+                    )
+                val lyricsOffsetMs = lyricsRepository.getLyricsOffset(songId)
 
-            if (_uiState.value.currentSong?.id != songId) return@launch
+                if (_uiState.value.currentSong?.id != songId) return@launch
 
-            val rawLyrics = result?.lyrics
-            val lyricsDoc =
-                rawLyrics?.let {
-                    com.metrolist.shared.api.lyrics.LyricsUtils
-                        .parseMlxDocument(it)
-                }
-            val parsedLyrics = lyricsDoc?.lines ?: rawLyrics?.let {
-                com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(it)
-            } ?: emptyList()
+                val rawLyrics = result?.lyrics
+                val lyricsDoc =
+                    rawLyrics?.let {
+                        com.metrolist.shared.api.lyrics.LyricsUtils
+                            .parseMlxDocument(it)
+                    }
+                val parsedLyrics =
+                    lyricsDoc?.lines ?: rawLyrics?.let {
+                        com.metrolist.shared.api.lyrics.LyricsUtils
+                            .parseLyrics(it)
+                    } ?: emptyList()
 
-            _uiState.value =
-                _uiState.value.copy(
-                    lyrics = parsedLyrics,
-                    lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                    rawLyrics = rawLyrics,
-                    isLyricsLoading = false,
-                    currentLyricLine = 0,
-                    lyricsProvider = result?.provider,
-                    lyricsOffsetMs = lyricsOffsetMs,
-                    manualAiTranslationEnabled = forceAiTranslation,
-                )
-
-            if (parsedLyrics.isEmpty()) return@launch
-
-            val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
-            if (_uiState.value.currentSong?.id != songId) return@launch
-            if (enrichedLyrics != parsedLyrics) {
                 _uiState.value =
                     _uiState.value.copy(
-                        lyrics = enrichedLyrics,
+                        lyrics = parsedLyrics,
+                        lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                        rawLyrics = rawLyrics,
+                        isLyricsLoading = false,
+                        currentLyricLine = 0,
+                        lyricsProvider = result?.provider,
+                        lyricsOffsetMs = lyricsOffsetMs,
                         manualAiTranslationEnabled = forceAiTranslation,
                     )
+
+                if (parsedLyrics.isEmpty()) return@launch
+
+                val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
+                if (_uiState.value.currentSong?.id != songId) return@launch
+                if (enrichedLyrics != parsedLyrics) {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            lyrics = enrichedLyrics,
+                            manualAiTranslationEnabled = forceAiTranslation,
+                        )
+                }
             }
-        }
     }
 
     fun loadLyricsProviderResults(
@@ -653,30 +688,35 @@ class PlayerViewModel(
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
     ) {
         lyricsProviderResultsJob?.cancel()
-        lyricsProviderResultsJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isLyricsProviderResultsLoading = true,
-                lyricsProviderResultsError = null,
-            )
-            val preferredProviders = LyricsProvider.preferredProvidersForFetch(
-                LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
-                LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
-            )
-            val results = lyricsRepository.getProviderResults(
-                videoId = songId,
-                title = title,
-                artist = artist,
-                duration = duration,
-                album = album,
-                preferredProviders = preferredProviders,
-            )
-            if (_uiState.value.currentSong?.id != songId) return@launch
-            _uiState.value = _uiState.value.copy(
-                lyricsProviderResults = results,
-                isLyricsProviderResultsLoading = false,
-                lyricsProviderResultsError = null,
-            )
-        }
+        lyricsProviderResultsJob =
+            viewModelScope.launch {
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLyricsProviderResultsLoading = true,
+                        lyricsProviderResultsError = null,
+                    )
+                val preferredProviders =
+                    LyricsProvider.preferredProvidersForFetch(
+                        LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
+                        LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
+                    )
+                val results =
+                    lyricsRepository.getProviderResults(
+                        videoId = songId,
+                        title = title,
+                        artist = artist,
+                        duration = duration,
+                        album = album,
+                        preferredProviders = preferredProviders,
+                    )
+                if (_uiState.value.currentSong?.id != songId) return@launch
+                _uiState.value =
+                    _uiState.value.copy(
+                        lyricsProviderResults = results,
+                        isLyricsProviderResultsLoading = false,
+                        lyricsProviderResultsError = null,
+                    )
+            }
     }
 
     fun selectLyricsProviderResult(
@@ -684,26 +724,32 @@ class PlayerViewModel(
         result: LyricsProviderResult,
     ) {
         lyricsFetchJob?.cancel()
-        lyricsFetchJob = viewModelScope.launch {
-            lyricsRepository.selectProviderResult(songId, result)
-            if (_uiState.value.currentSong?.id != songId) return@launch
-            val document = com.metrolist.shared.api.lyrics.LyricsUtils.parseMlxDocument(result.lyrics)
-            val parsed = document?.lines
-                ?: com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(result.lyrics)
-            _uiState.value = _uiState.value.copy(
-                lyrics = parsed,
-                lyricsAgents = document?.agents ?: emptyMap(),
-                rawLyrics = result.lyrics,
-                lyricsProvider = result.providerName,
-                currentLyricLine = 0,
-                manualAiTranslationEnabled = false,
-                isLyricsLoading = false,
-            )
-            val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
-            if (_uiState.value.currentSong?.id == songId && enriched != parsed) {
-                _uiState.value = _uiState.value.copy(lyrics = enriched)
+        lyricsFetchJob =
+            viewModelScope.launch {
+                lyricsRepository.selectProviderResult(songId, result)
+                if (_uiState.value.currentSong?.id != songId) return@launch
+                val document =
+                    com.metrolist.shared.api.lyrics.LyricsUtils
+                        .parseMlxDocument(result.lyrics)
+                val parsed =
+                    document?.lines
+                        ?: com.metrolist.shared.api.lyrics.LyricsUtils
+                            .parseLyrics(result.lyrics)
+                _uiState.value =
+                    _uiState.value.copy(
+                        lyrics = parsed,
+                        lyricsAgents = document?.agents ?: emptyMap(),
+                        rawLyrics = result.lyrics,
+                        lyricsProvider = result.providerName,
+                        currentLyricLine = 0,
+                        manualAiTranslationEnabled = false,
+                        isLyricsLoading = false,
+                    )
+                val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
+                if (_uiState.value.currentSong?.id == songId && enriched != parsed) {
+                    _uiState.value = _uiState.value.copy(lyrics = enriched)
+                }
             }
-        }
     }
 
     fun setLyricsOffset(
@@ -722,19 +768,27 @@ class PlayerViewModel(
      * Persists user-edited lyrics text directly to the Room database and immediately
      * updates [uiState] so the player reflects the changes without a network re-fetch.
      */
-    fun saveCustomLyrics(songId: String, lyricsText: String) {
+    fun saveCustomLyrics(
+        songId: String,
+        lyricsText: String,
+    ) {
         viewModelScope.launch {
             lyricsRepository.saveCustomLyrics(songId, lyricsText)
             if (_uiState.value.currentSong?.id != songId) return@launch
-            val lyricsDoc = com.metrolist.shared.api.lyrics.LyricsUtils.parseMlxDocument(lyricsText)
-            val parsed = lyricsDoc?.lines ?: com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(lyricsText)
-            _uiState.value = _uiState.value.copy(
-                lyrics = parsed,
-                lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                rawLyrics = lyricsText,
-                lyricsProvider = context.getString(R.string.local),
-                currentLyricLine = 0,
-            )
+            val lyricsDoc =
+                com.metrolist.shared.api.lyrics.LyricsUtils
+                    .parseMlxDocument(lyricsText)
+            val parsed =
+                lyricsDoc?.lines ?: com.metrolist.shared.api.lyrics.LyricsUtils
+                    .parseLyrics(lyricsText)
+            _uiState.value =
+                _uiState.value.copy(
+                    lyrics = parsed,
+                    lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                    rawLyrics = lyricsText,
+                    lyricsProvider = context.getString(R.string.local),
+                    currentLyricLine = 0,
+                )
         }
     }
 
@@ -771,15 +825,16 @@ class PlayerViewModel(
         val isLyricsVisible: Boolean = false,
         val isLyricsExpanded: Boolean = false,
         val dominantColor: Color = DefaultThemeColor,
-        val gradientColors: List<Color> = listOf(
-            DefaultThemeColor,
-            Color(
-                (DefaultThemeColor.red * 0.6f),
-                (DefaultThemeColor.green * 0.6f),
-                (DefaultThemeColor.blue * 0.6f)
+        val gradientColors: List<Color> =
+            listOf(
+                DefaultThemeColor,
+                Color(
+                    (DefaultThemeColor.red * 0.6f),
+                    (DefaultThemeColor.green * 0.6f),
+                    (DefaultThemeColor.blue * 0.6f),
+                ),
+                Color.Black,
             ),
-            Color.Black
-        ),
         val isLiked: Boolean = false,
         val repeatMode: Int = 0,
         val isShuffleOn: Boolean = false,
@@ -825,8 +880,8 @@ class PlayerViewModel(
         val sourceTitle: String? = null,
     )
 
-    private fun SongItem.toQueueItemUiModel(): QueueItemUiModel {
-        return QueueItemUiModel(
+    private fun SongItem.toQueueItemUiModel(): QueueItemUiModel =
+        QueueItemUiModel(
             id = id,
             title = title,
             artists = artists.joinToString(", ") { it.name }.ifBlank { context.getString(R.string.unknown) },
@@ -837,7 +892,6 @@ class PlayerViewModel(
             isSaved = libraryRemoveToken != null,
             sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(context),
         )
-    }
 
     private fun Long?.toDurationMillis(): Long = (this ?: 0L).coerceAtLeast(0L) * 1000L
 

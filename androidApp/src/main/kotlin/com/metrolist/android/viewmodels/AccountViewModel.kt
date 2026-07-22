@@ -38,13 +38,14 @@ class AccountViewModel(
         val artists = repository.getArtistStats(limit = 5)
         val songs = repository.getMostPlayed(limit = 5)
 
-        val topSongs = songs.map { song ->
-            SongStat(
-                title = song.title.ifBlank { song.songId },
-                artist = repository.getArtistNamesForSong(song.songId).ifBlank { song.artists },
-                playCount = song.playCount,
-            )
-        }
+        val topSongs =
+            songs.map { song ->
+                SongStat(
+                    title = song.title.ifBlank { song.songId },
+                    artist = repository.getArtistNamesForSong(song.songId).ifBlank { song.artists },
+                    playCount = song.playCount,
+                )
+            }
 
         _uiState.update { current ->
             current.copy(

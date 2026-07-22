@@ -149,8 +149,12 @@ fun SideMenu(
                                 } else {
                                     palette.surfaceContainer
                                 },
-                            )
-                            .clickable { if (!isLoggedIn) { onClose(); onNavigateToLogin() } },
+                            ).clickable {
+                                if (!isLoggedIn) {
+                                    onClose()
+                                    onNavigateToLogin()
+                                }
+                            },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isLoggedIn && accountImageUrl.isNotEmpty()) {
@@ -233,7 +237,10 @@ fun SideMenu(
                 )
                 Spacer(Modifier.height(18.dp))
                 FilledTonalButton(
-                    onClick = { onClose(); onNavigateToLogin() },
+                    onClick = {
+                        onClose()
+                        onNavigateToLogin()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 12.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -252,7 +259,10 @@ fun SideMenu(
                 }
                 Spacer(Modifier.height(10.dp))
                 TextButton(
-                    onClick = { onClose(); onNavigateToTokenLogin() },
+                    onClick = {
+                        onClose()
+                        onNavigateToTokenLogin()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
@@ -278,13 +288,19 @@ fun SideMenu(
             icon = MetrolistIcons.Outlined.Extension,
             iconTint = tone("cyan").first,
             label = stringResource(R.string.integrations),
-            onClick = { onClose(); onNavigateToIntegrations() },
+            onClick = {
+                onClose()
+                onNavigateToIntegrations()
+            },
         )
         SideMenuItem(
             icon = MetrolistIcons.Outlined.Settings,
             iconTint = tone("neutral").first,
             label = stringResource(R.string.settings),
-            onClick = { onClose(); onNavigateToSettings() },
+            onClick = {
+                onClose()
+                onNavigateToSettings()
+            },
         )
 
         Spacer(Modifier.height(12.dp))
@@ -301,7 +317,7 @@ fun SideMenu(
                         showLogoutDialog = false
                         onLogout()
                         onClose()
-                    }
+                    },
                 ) {
                     Text(
                         text = stringResource(R.string.action_logout),

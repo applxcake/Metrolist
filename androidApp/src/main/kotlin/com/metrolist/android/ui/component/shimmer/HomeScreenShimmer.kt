@@ -7,11 +7,11 @@ package com.metrolist.android.ui.component.shimmer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,11 +34,12 @@ fun HomeScreenShimmer(modifier: Modifier = Modifier) {
         ) {
             repeat(5) {
                 Spacer(
-                    modifier = Modifier
-                        .width(80.dp)
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    modifier =
+                        Modifier
+                            .width(80.dp)
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
             }
         }
@@ -47,11 +48,12 @@ fun HomeScreenShimmer(modifier: Modifier = Modifier) {
         // Speed dial grid placeholder
         Column(modifier = Modifier.padding(horizontal = 12.dp)) {
             Spacer(
-                modifier = Modifier
-                    .width(100.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                modifier =
+                    Modifier
+                        .width(100.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.height(12.dp))
             repeat(2) {
@@ -62,11 +64,12 @@ fun HomeScreenShimmer(modifier: Modifier = Modifier) {
                     repeat(3) {
                         Box(modifier = Modifier.weight(1f).aspectRatio(1f).padding(2.dp)) {
                             Spacer(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
                             )
                         }
                     }
@@ -78,11 +81,12 @@ fun HomeScreenShimmer(modifier: Modifier = Modifier) {
         // Track carousel placeholder
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Spacer(
-                modifier = Modifier
-                    .width(120.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                modifier =
+                    Modifier
+                        .width(120.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,11 +100,12 @@ fun HomeScreenShimmer(modifier: Modifier = Modifier) {
         // Another carousel placeholder
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Spacer(
-                modifier = Modifier
-                    .width(120.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                modifier =
+                    Modifier
+                        .width(120.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

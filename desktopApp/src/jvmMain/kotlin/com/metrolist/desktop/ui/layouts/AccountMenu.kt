@@ -58,9 +58,9 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.ui.sanitizeAuthUser
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.sanitizeAuthUser
 
 @Composable
 fun AccountMenu(
@@ -454,9 +454,9 @@ fun AccountMenu(
                     val cookieMap = parseCookieString(cookieString)
                     val hasAuth =
                         cookieMap.containsKey("SAPISID") ||
-                                cookieMap.containsKey("APISID") ||
-                                cookieMap.containsKey("__Secure-3PAPISID") ||
-                                cookieMap.containsKey("__Secure-1PAPISID")
+                            cookieMap.containsKey("APISID") ||
+                            cookieMap.containsKey("__Secure-3PAPISID") ||
+                            cookieMap.containsKey("__Secure-1PAPISID")
 
                     if (!hasAuth) {
                         loginError = "Cookie must contain SAPISID, APISID, or __Secure-3PAPISID."

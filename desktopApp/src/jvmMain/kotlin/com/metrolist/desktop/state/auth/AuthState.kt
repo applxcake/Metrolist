@@ -22,8 +22,6 @@ import kotlinx.coroutines.launch
 object AuthState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
-
-
     var callbacks: AuthCallbacks? = null
 
     val isSignedIn: Boolean

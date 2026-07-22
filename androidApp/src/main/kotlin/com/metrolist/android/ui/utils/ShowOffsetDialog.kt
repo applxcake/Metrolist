@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.utils
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +43,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
+import com.metrolist.shared.ui.icons.MetrolistIcons
+
 @Composable
 fun ShowOffsetDialog(
     initialOffsetMs: Int,
@@ -53,11 +54,12 @@ fun ShowOffsetDialog(
     var lyricsOffset by rememberSaveable(initialOffsetMs) { mutableIntStateOf(initialOffsetMs.coerceIn(-3000, 3000)) }
     var textFieldValue by rememberSaveable(initialOffsetMs) { mutableStateOf(initialOffsetMs.toString()) }
     val parsedOffset = textFieldValue.toIntOrNull()
-    val inputError = when {
-        parsedOffset == null -> stringResource(R.string.lyrics_offset_invalid_format)
-        parsedOffset !in -3000..3000 -> stringResource(R.string.lyrics_offset_out_of_range)
-        else -> null
-    }
+    val inputError =
+        when {
+            parsedOffset == null -> stringResource(R.string.lyrics_offset_invalid_format)
+            parsedOffset !in -3000..3000 -> stringResource(R.string.lyrics_offset_out_of_range)
+            else -> null
+        }
 
     LaunchedEffect(inputError) {
         onValidityChange(inputError == null)
@@ -102,15 +104,16 @@ fun ShowOffsetDialog(
                     }
                 },
                 isError = inputError != null,
-                supportingText = inputError?.let { error ->
-                    {
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                },
+                supportingText =
+                    inputError?.let { error ->
+                        {
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    },
                 singleLine = true,
                 textStyle =
                     MaterialTheme.typography.displaySmall.copy(

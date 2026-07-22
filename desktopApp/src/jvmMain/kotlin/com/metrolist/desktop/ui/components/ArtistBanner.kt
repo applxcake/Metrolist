@@ -44,10 +44,11 @@ fun ArtistBanner(
         val centerBlur by animateDpAsState(targetValue = if (blurMode) 8.dp else 0.dp, animationSpec = tween(320))
 
         Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .widthIn(max = maxContentWidth)
-                .fillMaxHeight(),
+            modifier =
+                Modifier
+                    .align(Alignment.Center)
+                    .widthIn(max = maxContentWidth)
+                    .fillMaxHeight(),
         ) {
             if (blurMode) {
                 Box(modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.03f, scaleY = 1.03f, alpha = 0.92f)) {

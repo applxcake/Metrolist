@@ -1,8 +1,8 @@
 package com.metrolist.shared.api.innertube.models.body
 
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.serialization.json.jsonPrimitive
 
 class EditPlaylistBodyTest {
     @Test

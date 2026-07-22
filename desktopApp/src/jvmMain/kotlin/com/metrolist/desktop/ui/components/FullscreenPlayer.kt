@@ -86,93 +86,97 @@ fun FullscreenPlayerView(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .focusRequester(fullscreenFocusRequester)
-            .onPreviewKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                    PlayerState.isExpanded = false
-                    true
-                } else {
-                    false
-                }
-            }
-            .focusable(),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .focusRequester(fullscreenFocusRequester)
+                .onPreviewKeyEvent {
+                    if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
+                        PlayerState.isExpanded = false
+                        true
+                    } else {
+                        false
+                    }
+                }.focusable(),
     ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val maxW = maxWidth
-                val maxH = maxHeight
-                val isWide = maxW > 900.dp
-                val artworkSize = (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val maxW = maxWidth
+            val maxH = maxHeight
+            val isWide = maxW > 900.dp
+            val artworkSize = (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
 
-                val content = @Composable {
-                    FullscreenContentLayout(
-                        currentTrack = currentTrack,
-                        isPlaying = isPlaying,
-                        artworkSize = artworkSize,
-                        isWide = isWide,
-                    )
-                }
+            val content = @Composable {
+                FullscreenContentLayout(
+                    currentTrack = currentTrack,
+                    isPlaying = isPlaying,
+                    artworkSize = artworkSize,
+                    isWide = isWide,
+                )
+            }
 
-                val closeButton = @Composable {
-                    if (isWide) {
-                        IconButton(
-                            onClick = { PlayerState.isExpanded = false },
-                            modifier = Modifier
+            val closeButton = @Composable {
+                if (isWide) {
+                    IconButton(
+                        onClick = { PlayerState.isExpanded = false },
+                        modifier =
+                            Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(24.dp)
                                 .size(48.dp),
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Close,
-                                contentDescription = "Close fullscreen player",
-                                tint = Color.White.copy(alpha = 0.8f),
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                }
-
-                when (playerBackgroundStyle) {
-                    PlayerBackgroundStyle.GRADIENT -> GradientBackground(seedColor) {
-                        content()
-                        closeButton()
-                    }
-
-                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> AnimatedGradientBackground(seedColor) {
-                        content()
-                        closeButton()
-                    }
-
-                    PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                        Box(modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f)) {
-                            AsyncImage(
-                                url = currentTrack?.thumbnail ?: "",
-                                modifier = Modifier.fillMaxSize(),
-                                extractColor = true,
-                            )
-                        }
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
-                        content()
-                        closeButton()
-                    }
-
-                    PlayerBackgroundStyle.SOLID -> {
-                        content()
-                        closeButton()
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Close,
+                            contentDescription = "Close fullscreen player",
+                            tint = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
             }
 
-            QueueSideSheet(
-                visible = UiState.showPersistentPlayerDrawer,
-                onDismiss = { UiState.showPersistentPlayerDrawer = false },
-                colorScheme = MaterialTheme.colorScheme,
-            )
-        }
-    }
+            when (playerBackgroundStyle) {
+                PlayerBackgroundStyle.GRADIENT -> {
+                    GradientBackground(seedColor) {
+                        content()
+                        closeButton()
+                    }
+                }
 
+                PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
+                    AnimatedGradientBackground(seedColor) {
+                        content()
+                        closeButton()
+                    }
+                }
+
+                PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+                    Box(modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f)) {
+                        AsyncImage(
+                            url = currentTrack?.thumbnail ?: "",
+                            modifier = Modifier.fillMaxSize(),
+                            extractColor = true,
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                    content()
+                    closeButton()
+                }
+
+                PlayerBackgroundStyle.SOLID -> {
+                    content()
+                    closeButton()
+                }
+            }
+        }
+
+        QueueSideSheet(
+            visible = UiState.showPersistentPlayerDrawer,
+            onDismiss = { UiState.showPersistentPlayerDrawer = false },
+            colorScheme = MaterialTheme.colorScheme,
+        )
+    }
+}
 
 @Composable
 internal fun QueueSideSheet(
@@ -367,14 +371,16 @@ private fun GradientBackground(
 ) {
     val colors = remember(seedColor) { getGradientColors(seedColor) }
     if (colors.isNotEmpty()) {
-        val stops = if (colors.size >= 3) {
-            arrayOf(0.0f to colors[0], 0.5f to colors[1], 1.0f to colors[2])
-        } else {
-            arrayOf(0.0f to colors[0], 0.6f to colors[0].copy(alpha = 0.7f), 1.0f to Color.Black)
-        }
+        val stops =
+            if (colors.size >= 3) {
+                arrayOf(0.0f to colors[0], 0.5f to colors[1], 1.0f to colors[2])
+            } else {
+                arrayOf(0.0f to colors[0], 0.6f to colors[0].copy(alpha = 0.7f), 1.0f to Color.Black)
+            }
         Box(
-            Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(colorStops = stops))
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(colorStops = stops)),
         ) {
             content()
         }
@@ -392,22 +398,26 @@ private fun AnimatedGradientBackground(
     if (colors.isNotEmpty()) {
         val transition = rememberInfiniteTransition(label = "animatedGradient")
         val phase by transition.animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
-                AnimationRepeatMode.Reverse,
-            ), label = "phase",
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
+                    AnimationRepeatMode.Reverse,
+                ),
+            label = "phase",
         )
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to colors.getOrElse(0) { seedColor }.copy(alpha = 0.5f + phase * 0.5f),
-                        0.5f to colors.getOrElse(1) { seedColor.copy(alpha = 0.7f) }.copy(alpha = 0.7f + phase * 0.3f),
-                        1.0f to colors.getOrElse(2) { Color.Black },
-                    )
-                )
-            )
+                    colorStops =
+                        arrayOf(
+                            0.0f to colors.getOrElse(0) { seedColor }.copy(alpha = 0.5f + phase * 0.5f),
+                            0.5f to colors.getOrElse(1) { seedColor.copy(alpha = 0.7f) }.copy(alpha = 0.7f + phase * 0.3f),
+                            1.0f to colors.getOrElse(2) { Color.Black },
+                        ),
+                ),
+            ),
         ) {
             content()
         }

@@ -84,15 +84,16 @@ class RemotePlayerConfigStore(
             }
             val body =
                 try {
-                    httpClient.get(sourceUrl) {
-                        header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
-                        header(HttpHeaders.Accept, "application/json")
-                        timeout {
-                            requestTimeoutMillis = REQUEST_TIMEOUT_MS
-                            connectTimeoutMillis = REQUEST_TIMEOUT_MS
-                            socketTimeoutMillis = REQUEST_TIMEOUT_MS
-                        }
-                    }.bodyAsText()
+                    httpClient
+                        .get(sourceUrl) {
+                            header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
+                            header(HttpHeaders.Accept, "application/json")
+                            timeout {
+                                requestTimeoutMillis = REQUEST_TIMEOUT_MS
+                                connectTimeoutMillis = REQUEST_TIMEOUT_MS
+                                socketTimeoutMillis = REQUEST_TIMEOUT_MS
+                            }
+                        }.bodyAsText()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -117,6 +118,7 @@ class RemotePlayerConfigStore(
                         Settings.shared.playerConfigRemoteSourceUrl = sourceUrl
                         YtLogger.d(TAG, "Remote player configs applied (${result.configs.size} entries)")
                     }
+
                     is RemotePlayerConfigParser.ParseResult.Failure -> {
                         YtLogger.w(TAG, "Remote player configs rejected: ${result.reason}")
                         ensureLoadedFromCache(sourceUrl)
@@ -126,9 +128,8 @@ class RemotePlayerConfigStore(
         }
     }
 
-    suspend fun getSignatureTimestamp(playerUrl: String): Int? {
-        return getConfig(playerUrl)?.signatureTimestamp ?: getLegacySignatureTimestamp(playerUrl)
-    }
+    suspend fun getSignatureTimestamp(playerUrl: String): Int? =
+        getConfig(playerUrl)?.signatureTimestamp ?: getLegacySignatureTimestamp(playerUrl)
 
     suspend fun getConfig(playerUrl: String): RemotePlayerConfigParser.HardcodedPlayerConfig? {
         if (!Settings.shared.githubNTransformEnabled) return null
@@ -165,7 +166,10 @@ class RemotePlayerConfigStore(
                 configs = result.configs
                 configSourceUrl = sourceUrl
             }
-            is RemotePlayerConfigParser.ParseResult.Failure -> YtLogger.w(TAG, "Cached remote player configs rejected: ${result.reason}")
+
+            is RemotePlayerConfigParser.ParseResult.Failure -> {
+                YtLogger.w(TAG, "Cached remote player configs rejected: ${result.reason}")
+            }
         }
     }
 
@@ -175,7 +179,8 @@ class RemotePlayerConfigStore(
         val url = legacyConfigUrl(playerHash) ?: return null
         val now = Clock.System.now().toEpochMilliseconds()
         mutex.withLock {
-            legacyTimestampCache.remove(url)
+            legacyTimestampCache
+                .remove(url)
                 ?.takeIf { now - it.fetchedAtMs < REFRESH_TTL_MS }
                 ?.let { cached ->
                     legacyTimestampCache[url] = cached
@@ -185,15 +190,17 @@ class RemotePlayerConfigStore(
 
         val value =
             try {
-                val body = httpClient.get(url) {
-                    header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
-                    header(HttpHeaders.Accept, "application/json")
-                    timeout {
-                        requestTimeoutMillis = REQUEST_TIMEOUT_MS
-                        connectTimeoutMillis = REQUEST_TIMEOUT_MS
-                        socketTimeoutMillis = REQUEST_TIMEOUT_MS
-                    }
-                }.bodyAsText()
+                val body =
+                    httpClient
+                        .get(url) {
+                            header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
+                            header(HttpHeaders.Accept, "application/json")
+                            timeout {
+                                requestTimeoutMillis = REQUEST_TIMEOUT_MS
+                                connectTimeoutMillis = REQUEST_TIMEOUT_MS
+                                socketTimeoutMillis = REQUEST_TIMEOUT_MS
+                            }
+                        }.bodyAsText()
                 RemotePlayerConfigParser.parseLegacySignatureTimestamp(body, playerHash)
             } catch (e: CancellationException) {
                 throw e

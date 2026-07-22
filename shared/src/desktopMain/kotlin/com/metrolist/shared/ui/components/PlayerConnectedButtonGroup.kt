@@ -2,7 +2,6 @@
 
 package com.metrolist.shared.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,8 +12,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -23,8 +22,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.metrolist.shared.ui.icons.LyricsIcon
-import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -52,9 +49,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.ui.icons.LyricsIcon
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.PictureInPictureIcon
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -115,42 +115,44 @@ actual fun PlayerConnectedButtonGroup(
     val popupWidth = popupContentWidth + sliderPadding * 2
     val popupHeight = sliderHeight + sliderPadding * 2
 
-    val volumeIcon = when {
-        volume > 0.66f -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
-        volume > 0.33f -> MetrolistIcons.AutoMirrored.Filled.VolumeDown
-        volume > 0f -> MetrolistIcons.AutoMirrored.Filled.VolumeMute
-        else -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
-    }
+    val volumeIcon =
+        when {
+            volume > 0.66f -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
+            volume > 0.33f -> MetrolistIcons.AutoMirrored.Filled.VolumeDown
+            volume > 0f -> MetrolistIcons.AutoMirrored.Filled.VolumeMute
+            else -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
+        }
 
-    val actions = listOfNotNull(
-        PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
-        PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
-        onMiniplayerClick?.let {
-            PlayerControlAction(
-                PictureInPictureIcon,
-                if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
-                it,
-                showMiniplayer,
-            )
-        },
-        onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
-        onRepeatClick?.let {
-            PlayerControlAction(
-                if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
-                "Repeat",
-                it,
-                repeatMode != RepeatMode.OFF,
-            )
-        },
-        onFullscreenClick?.let {
-            PlayerControlAction(
-                if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                if (isFullscreen) "Exit fullscreen" else "Fullscreen",
-                it,
-                isFullscreen,
-            )
-        },
-    )
+    val actions =
+        listOfNotNull(
+            PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
+            PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
+            onMiniplayerClick?.let {
+                PlayerControlAction(
+                    PictureInPictureIcon,
+                    if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
+                    it,
+                    showMiniplayer,
+                )
+            },
+            onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
+            onRepeatClick?.let {
+                PlayerControlAction(
+                    if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
+                    "Repeat",
+                    it,
+                    repeatMode != RepeatMode.OFF,
+                )
+            },
+            onFullscreenClick?.let {
+                PlayerControlAction(
+                    if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                    if (isFullscreen) "Exit fullscreen" else "Fullscreen",
+                    it,
+                    isFullscreen,
+                )
+            },
+        )
 
     ButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
@@ -174,16 +176,21 @@ actual fun PlayerConnectedButtonGroup(
                         shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .hoverable(volumeInteractionSource)
-                            .onPointerEvent(PointerEventType.Scroll) { event ->
-                                val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                                if (delta != 0f) {
-                                    isInteracting = true
-                                    onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
-                                }
-                            },
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .hoverable(volumeInteractionSource)
+                                .onPointerEvent(PointerEventType.Scroll) { event ->
+                                    val delta =
+                                        event.changes
+                                            .firstOrNull()
+                                            ?.scrollDelta
+                                            ?.y ?: 0f
+                                    if (delta != 0f) {
+                                        isInteracting = true
+                                        onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
+                                    }
+                                },
                     ) {
                         Icon(
                             volumeIcon,
@@ -194,16 +201,16 @@ actual fun PlayerConnectedButtonGroup(
 
                     if (showSlider) {
                         Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .offset(y = -(popupHeight + 4.dp))
-                                .requiredSize(width = popupWidth, height = popupHeight)
-                                .shadow(8.dp, RoundedCornerShape(12.dp))
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    RoundedCornerShape(12.dp),
-                                )
-                                .hoverable(sliderInteractionSource),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .offset(y = -(popupHeight + 4.dp))
+                                    .requiredSize(width = popupWidth, height = popupHeight)
+                                    .shadow(8.dp, RoundedCornerShape(12.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        RoundedCornerShape(12.dp),
+                                    ).hoverable(sliderInteractionSource),
                             contentAlignment = Alignment.Center,
                         ) {
                             MetrolistVerticalVolumeSlider(
@@ -229,10 +236,11 @@ actual fun PlayerConnectedButtonGroup(
         actions.forEachIndexed { index, action ->
             customItem(
                 buttonGroupContent = {
-                    val shapes = when (index) {
-                        actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    }
+                    val shapes =
+                        when (index) {
+                            actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
                     ToggleButton(
                         checked = action.checked == true,
                         onCheckedChange = { action.onClick() },
@@ -278,50 +286,57 @@ private fun MetrolistVerticalVolumeSlider(
         modifier = modifier,
     ) {
         Box(
-            modifier = Modifier
-                .width(trackWidth)
-                .fillMaxHeight()
-                .align(Alignment.Center)
-                .clip(RoundedCornerShape(trackWidth / 2))
-                .background(accentColor.copy(alpha = 0.2f)),
+            modifier =
+                Modifier
+                    .width(trackWidth)
+                    .fillMaxHeight()
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(trackWidth / 2))
+                    .background(accentColor.copy(alpha = 0.2f)),
         )
 
         Box(
-            modifier = Modifier
-                .width(trackWidth)
-                .fillMaxHeight(value)
-                .align(Alignment.BottomCenter)
-                .clip(RoundedCornerShape(bottomStart = trackWidth / 2, bottomEnd = trackWidth / 2))
-                .background(accentColor),
+            modifier =
+                Modifier
+                    .width(trackWidth)
+                    .fillMaxHeight(value)
+                    .align(Alignment.BottomCenter)
+                    .clip(RoundedCornerShape(bottomStart = trackWidth / 2, bottomEnd = trackWidth / 2))
+                    .background(accentColor),
         )
 
         Box(
-            modifier = Modifier
-                .width(28.dp)
-                .height(4.dp)
-                .align(Alignment.Center)
-                .offset(y = (sliderHeight / 2 - 2.dp) * (1f - 2f * value))
-                .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(2.dp)),
+            modifier =
+                Modifier
+                    .width(28.dp)
+                    .height(4.dp)
+                    .align(Alignment.Center)
+                    .offset(y = (sliderHeight / 2 - 2.dp) * (1f - 2f * value))
+                    .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(2.dp)),
         )
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectDragGestures { change, _ ->
-                        change.consume()
-                        onInteractionChange(true)
-                        val newValue = 1f - (change.position.y / size.height).coerceIn(0f, 1f)
-                        onVolumeChange(newValue.coerceIn(0f, 1f))
-                    }
-                }
-                .onPointerEvent(PointerEventType.Scroll) { event ->
-                    val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                    if (delta != 0f) {
-                        onInteractionChange(true)
-                        onVolumeChange((value - delta * 0.05f).coerceIn(0f, 1f))
-                    }
-                },
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            onInteractionChange(true)
+                            val newValue = 1f - (change.position.y / size.height).coerceIn(0f, 1f)
+                            onVolumeChange(newValue.coerceIn(0f, 1f))
+                        }
+                    }.onPointerEvent(PointerEventType.Scroll) { event ->
+                        val delta =
+                            event.changes
+                                .firstOrNull()
+                                ?.scrollDelta
+                                ?.y ?: 0f
+                        if (delta != 0f) {
+                            onInteractionChange(true)
+                            onVolumeChange((value - delta * 0.05f).coerceIn(0f, 1f))
+                        }
+                    },
         )
 
         AnimatedVisibility(

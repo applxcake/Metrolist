@@ -31,8 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.android.R
-import com.metrolist.shared.db.entities.SongWithStats
 import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.shared.db.entities.SongWithStats
 
 @Composable
 fun SongSelectDropdown(
@@ -119,10 +119,11 @@ fun SongSelectDropdown(
 
                 if (remainingCount > 0) {
                     Text(
-                        text = stringResource(
-                            R.string.song_dropdown_more_results,
-                            remainingCount,
-                        ),
+                        text =
+                            stringResource(
+                                R.string.song_dropdown_more_results,
+                                remainingCount,
+                            ),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }

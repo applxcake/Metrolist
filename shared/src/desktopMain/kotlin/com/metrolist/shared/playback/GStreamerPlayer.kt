@@ -59,6 +59,7 @@ class GStreamerPlayer {
     private var hasStreamError = false
     private var playbackSpeed = 1f
     private var lastDefaultOutputDevice: String? = null
+
     @Volatile private var isHotSwapping = false
 
     init {
@@ -85,23 +86,24 @@ class GStreamerPlayer {
                 )
             }
             // Start a background thread for GStreamer's main loop to ensure signals/bus work
-            val loopThread = Thread({
-                try {
-                    Gst.main()
-                } catch (e: Exception) {
-                    YtLogger.e(TAG, "GStreamer main loop error: ${e.message}")
-                    setLoadFailure(
-                        DesktopPlaybackFailure(
-                            stage = "gstreamer_main_loop",
-                            message = e.message ?: "GStreamer main loop failed.",
-                            cause = e,
-                        ),
-                    )
-                    if (System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("linux") }) {
-                        YtLogger.e(TAG, "Verify the bundled or locally installed GStreamer runtime")
+            val loopThread =
+                Thread({
+                    try {
+                        Gst.main()
+                    } catch (e: Exception) {
+                        YtLogger.e(TAG, "GStreamer main loop error: ${e.message}")
+                        setLoadFailure(
+                            DesktopPlaybackFailure(
+                                stage = "gstreamer_main_loop",
+                                message = e.message ?: "GStreamer main loop failed.",
+                                cause = e,
+                            ),
+                        )
+                        if (System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("linux") }) {
+                            YtLogger.e(TAG, "Verify the bundled or locally installed GStreamer runtime")
+                        }
                     }
-                }
-            }, "GStreamer-MainLoop")
+                }, "GStreamer-MainLoop")
             loopThread.isDaemon = true
             loopThread.start()
             YtLogger.d(TAG, "GStreamer initialized successfully")
@@ -151,11 +153,12 @@ class GStreamerPlayer {
         }
 
         if (!osName.contains("mac")) return
-        val developmentPaths = listOf(
-            "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib",
-            "/opt/homebrew/lib",
-            "/usr/local/lib"
-        ).filter { File(it).isDirectory }
+        val developmentPaths =
+            listOf(
+                "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib",
+                "/opt/homebrew/lib",
+                "/usr/local/lib",
+            ).filter { File(it).isDirectory }
         if (developmentPaths.isNotEmpty()) {
             val primaryLibPath = developmentPaths.first()
             val pluginPath = File(primaryLibPath, "gstreamer-1.0").takeIf(File::isDirectory)?.absolutePath
@@ -201,7 +204,8 @@ class GStreamerPlayer {
                                 val dur = bin.queryDuration(Format.TIME)
                                 if (pos >= 0 && !isHotSwapping) _currentPosition.value = pos / 1_000_000L
                                 if (dur >= 0) _duration.value = dur / 1_000_000L
-                            } catch (_: Exception) {}
+                            } catch (_: Exception) {
+                            }
                         }
                     }
                 }
@@ -211,15 +215,20 @@ class GStreamerPlayer {
     }
 
     fun play(resource: PlaybackResource) {
-        val headers = if (resource.requireBoundedRange) {
-            resource.headers + ("Range" to "bytes=0-")
-        } else {
-            resource.headers
-        }
+        val headers =
+            if (resource.requireBoundedRange) {
+                resource.headers + ("Range" to "bytes=0-")
+            } else {
+                resource.headers
+            }
         play(resource.url, resource.videoId, headers)
     }
 
-    fun play(url: String, videoId: String = "unknown", headers: Map<String, String> = emptyMap()) {
+    fun play(
+        url: String,
+        videoId: String = "unknown",
+        headers: Map<String, String> = emptyMap(),
+    ) {
         if (released.get()) return
 
         val isRemote = url.startsWith("http")
@@ -244,66 +253,76 @@ class GStreamerPlayer {
 
             // Set headers directly via source-setup signal
             if (isRemote) {
-                bin.connect(PlayBin.SOURCE_SETUP { playBin, source ->
-                    if (source != null && (source.name.contains("http") || source.factory.name.contains("http"))) {
-                        try {
-                            source.set("user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-                            if (headers.isNotEmpty()) {
-                                val headerItems = headers.entries.joinToString(", ") { (k, v) ->
-                                    val escapedValue = v.replace("\"", "\\\"")
-                                    "$k=(string)\"$escapedValue\""
+                bin.connect(
+                    PlayBin.SOURCE_SETUP { playBin, source ->
+                        if (source != null && (source.name.contains("http") || source.factory.name.contains("http"))) {
+                            try {
+                                source.set(
+                                    "user-agent",
+                                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                                )
+                                if (headers.isNotEmpty()) {
+                                    val headerItems =
+                                        headers.entries.joinToString(", ") { (k, v) ->
+                                            val escapedValue = v.replace("\"", "\\\"")
+                                            "$k=(string)\"$escapedValue\""
+                                        }
+                                    val extraHeaders = Structure.fromString("extra-headers, $headerItems")
+                                    source.set("extra-headers", extraHeaders)
                                 }
-                                val extraHeaders = Structure.fromString("extra-headers, $headerItems")
-                                source.set("extra-headers", extraHeaders)
+                                YtLogger.d(TAG, "Applied User-Agent and ${headers.size} headers to GStreamer source")
+                            } catch (e: Exception) {
+                                YtLogger.e(TAG, "Failed to set headers on source: ${e.message}", e)
                             }
-                            YtLogger.d(TAG, "Applied User-Agent and ${headers.size} headers to GStreamer source")
-                        } catch (e: Exception) {
-                            YtLogger.e(TAG, "Failed to set headers on source: ${e.message}", e)
                         }
-                    }
-                })
+                    },
+                )
             }
 
             val playUrl = if (!isRemote && url.startsWith("/")) "file://$url" else url
             bin.setURI(java.net.URI.create(playUrl))
 
-            bin.bus.connect(Bus.EOS { source ->
-                YtLogger.d(TAG, "GStreamer EOS from ${source.name}")
-                _isPlaying.value = false
-                _onEOF.tryEmit(Unit)
-            })
+            bin.bus.connect(
+                Bus.EOS { source ->
+                    YtLogger.d(TAG, "GStreamer EOS from ${source.name}")
+                    _isPlaying.value = false
+                    _onEOF.tryEmit(Unit)
+                },
+            )
 
-            bin.bus.connect(Bus.ERROR { source, code, message ->
-                YtLogger.e(TAG, "GStreamer Error from ${source.name} ($code): $message")
-                _isPlaying.value = false
-                val missingHttpsHandler = message.contains("No URI handler", ignoreCase = true)
-                val failureMessage =
-                    if (missingHttpsHandler) {
-                        "GStreamer HTTPS plugins are missing (souphttpsrc). " +
-                            "On Arch/CachyOS install: sudo pacman -S gst-plugins-good"
-                    } else {
-                        message
-                    }
-                val failure =
-                    DesktopPlaybackFailure(
-                        stage = if (missingHttpsHandler) "gstreamer_missing_https" else "gstreamer_bus",
-                        message = failureMessage,
-                        sourceName = source.name,
-                        code = code.toString(),
-                        isReportable = !missingHttpsHandler,
-                    )
-                // Missing system URI handlers are not stream/profile failures; avoid client retries.
-                if (!missingHttpsHandler && isStreamUrlError(source.name, message)) {
-                    if (!hasStreamError) {
+            bin.bus.connect(
+                Bus.ERROR { source, code, message ->
+                    YtLogger.e(TAG, "GStreamer Error from ${source.name} ($code): $message")
+                    _isPlaying.value = false
+                    val missingHttpsHandler = message.contains("No URI handler", ignoreCase = true)
+                    val failureMessage =
+                        if (missingHttpsHandler) {
+                            "GStreamer HTTPS plugins are missing (souphttpsrc). " +
+                                "On Arch/CachyOS install: sudo pacman -S gst-plugins-good"
+                        } else {
+                            message
+                        }
+                    val failure =
+                        DesktopPlaybackFailure(
+                            stage = if (missingHttpsHandler) "gstreamer_missing_https" else "gstreamer_bus",
+                            message = failureMessage,
+                            sourceName = source.name,
+                            code = code.toString(),
+                            isReportable = !missingHttpsHandler,
+                        )
+                    // Missing system URI handlers are not stream/profile failures; avoid client retries.
+                    if (!missingHttpsHandler && isStreamUrlError(source.name, message)) {
+                        if (!hasStreamError) {
+                            hasStreamError = true
+                            _streamError.tryEmit(failureMessage)
+                            _streamFailure.tryEmit(failure)
+                        }
+                    } else if (!hasStreamError) {
                         hasStreamError = true
-                        _streamError.tryEmit(failureMessage)
-                        _streamFailure.tryEmit(failure)
+                        setLoadFailure(failure)
                     }
-                } else if (!hasStreamError) {
-                    hasStreamError = true
-                    setLoadFailure(failure)
-                }
-            })
+                },
+            )
 
             bin.bus.connect { source, old, new, pending ->
                 if (source == bin) {
@@ -355,17 +374,19 @@ class GStreamerPlayer {
 
     private fun findBestAudioSink(): Element? {
         val osName = System.getProperty("os.name").lowercase()
-        val sinks = when {
-            osName.contains("mac") -> listOf("osxaudiosink", "autoaudiosink")
-            osName.contains("win") -> listOf("wasapisink", "directsoundsink", "autoaudiosink")
-            osName.contains("linux") -> listOf("pipewiresink", "pulsesink", "autoaudiosink", "alsasink")
-            else -> listOf("autoaudiosink", "pulsesink", "alsasink")
-        }
+        val sinks =
+            when {
+                osName.contains("mac") -> listOf("osxaudiosink", "autoaudiosink")
+                osName.contains("win") -> listOf("wasapisink", "directsoundsink", "autoaudiosink")
+                osName.contains("linux") -> listOf("pipewiresink", "pulsesink", "autoaudiosink", "alsasink")
+                else -> listOf("autoaudiosink", "pulsesink", "alsasink")
+            }
         for (sinkName in sinks) {
             try {
                 val element = ElementFactory.make(sinkName, sinkName)
                 if (element != null) return element
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
         return null
     }
@@ -373,16 +394,21 @@ class GStreamerPlayer {
     private fun getDefaultOutputDeviceName(): String? =
         try {
             val defaultMixerName = runCatching { AudioSystem.getMixer(null).mixerInfo.name }.getOrNull().orEmpty()
-            val allMixers = AudioSystem.getMixerInfo()
-                .filter { info ->
-                    try {
-                        val mixer = AudioSystem.getMixer(info)
-                        mixer.sourceLineInfo.isNotEmpty()
-                    } catch (_: Exception) { false }
-                }
-                .joinToString("|") { it.name }
+            val allMixers =
+                AudioSystem
+                    .getMixerInfo()
+                    .filter { info ->
+                        try {
+                            val mixer = AudioSystem.getMixer(info)
+                            mixer.sourceLineInfo.isNotEmpty()
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }.joinToString("|") { it.name }
             "$defaultMixerName::$allMixers"
-        } catch (_: Exception) { null }
+        } catch (_: Exception) {
+            null
+        }
 
     private fun startAudioDeviceMonitor() {
         lastDefaultOutputDevice = getDefaultOutputDeviceName()
@@ -427,9 +453,10 @@ class GStreamerPlayer {
                 scope.launch {
                     delay(100.milliseconds)
                     for (attempt in 1..8) {
-                        val seekOk = runCatching {
-                            bin.seekSimple(Format.TIME, EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE), posNs)
-                        }.getOrDefault(false)
+                        val seekOk =
+                            runCatching {
+                                bin.seekSimple(Format.TIME, EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE), posNs)
+                            }.getOrDefault(false)
                         if (seekOk) {
                             _currentPosition.value = posNs / 1_000_000L
                             YtLogger.d(TAG, "Restored position after audio device hot-swap to ${posNs / 1_000_000L} ms")
@@ -455,17 +482,24 @@ class GStreamerPlayer {
             false
         }
 
-    private fun isStreamUrlError(sourceName: String, message: String): Boolean {
+    private fun isStreamUrlError(
+        sourceName: String,
+        message: String,
+    ): Boolean {
         if (sourceName.contains("souphttpsrc", ignoreCase = true) ||
             sourceName.contains("http", ignoreCase = true)
-        ) return true
+        ) {
+            return true
+        }
         if (message.contains("not enough data", ignoreCase = true) ||
             message.contains("internal data stream error", ignoreCase = true) ||
             message.contains("Forbidden", ignoreCase = true) ||
             message.contains("HTTP", ignoreCase = true) ||
             message.contains("403", ignoreCase = true) ||
             message.contains("503", ignoreCase = true)
-        ) return true
+        ) {
+            return true
+        }
         return false
     }
 
@@ -481,7 +515,8 @@ class GStreamerPlayer {
         playBin?.let { bin ->
             try {
                 bin.state = State.NULL
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
             bin.dispose()
         }
         playBin = null
@@ -527,6 +562,7 @@ class GStreamerPlayer {
         scope.cancel()
         try {
             Gst.quit()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 }

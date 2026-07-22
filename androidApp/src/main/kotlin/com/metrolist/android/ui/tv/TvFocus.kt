@@ -53,15 +53,13 @@ fun Modifier.tvFocusHighlight(
             if (state.isFocused && bringIntoView) {
                 scope.launch { bringIntoViewRequester.bringIntoView() }
             }
-        }
-        .zIndex(if (isFocused) 1f else 0f)
+        }.zIndex(if (isFocused) 1f else 0f)
         .scale(if (isFocused) scale else 1f)
         .border(
             width = borderWidth,
             color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
             shape = shape,
-        )
-        .clip(shape)
+        ).clip(shape)
 }
 
 @Composable
@@ -89,17 +87,17 @@ fun Modifier.tvVerticalScrollFocus(
     return tvFocusHighlight(shape = shape)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            val delta = when (event.key) {
-                Key.DirectionDown -> scrollStepPx
-                Key.DirectionUp -> -scrollStepPx
-                else -> return@onPreviewKeyEvent false
-            }
+            val delta =
+                when (event.key) {
+                    Key.DirectionDown -> scrollStepPx
+                    Key.DirectionUp -> -scrollStepPx
+                    else -> return@onPreviewKeyEvent false
+                }
             val target = (scrollState.value + delta).toInt().coerceIn(0, scrollState.maxValue)
             if (target == scrollState.value) return@onPreviewKeyEvent false
             scope.launch { scrollState.animateScrollTo(target) }
             true
-        }
-        .focusable()
+        }.focusable()
 }
 
 @Composable
@@ -113,15 +111,15 @@ fun Modifier.tvHorizontalScrollFocus(
     return tvFocusHighlight(shape = shape)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            val delta = when (event.key) {
-                Key.DirectionRight -> scrollStepPx
-                Key.DirectionLeft -> -scrollStepPx
-                else -> return@onPreviewKeyEvent false
-            }
+            val delta =
+                when (event.key) {
+                    Key.DirectionRight -> scrollStepPx
+                    Key.DirectionLeft -> -scrollStepPx
+                    else -> return@onPreviewKeyEvent false
+                }
             val target = (scrollState.value + delta).toInt().coerceIn(0, scrollState.maxValue)
             if (target == scrollState.value) return@onPreviewKeyEvent false
             scope.launch { scrollState.animateScrollTo(target) }
             true
-        }
-        .focusable()
+        }.focusable()
 }

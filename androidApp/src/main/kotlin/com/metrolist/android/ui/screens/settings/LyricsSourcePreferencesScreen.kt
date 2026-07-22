@@ -32,8 +32,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.model.LyricsProvider
@@ -110,8 +110,10 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, tween(200))
                     val checked = providerName in enabledProviders
                     Surface(
-                        modifier = Modifier.fillMaxWidth()
-                            .tvFocusHighlight(RoundedCornerShape(12.dp)),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .tvFocusHighlight(RoundedCornerShape(12.dp)),
                         onClick = {
                             enabledProviders = if (checked) enabledProviders - providerName else enabledProviders + providerName
                             Settings.shared.lyricsEnabledProviders = enabledProviders.joinToString(",")
@@ -179,7 +181,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                                             enabledProviders + providerName
                                         } else {
                                             enabledProviders - providerName
-                                    }
+                                        }
                                     Settings.shared.lyricsEnabledProviders = enabledProviders.joinToString(",")
                                 },
                                 modifier = Modifier.focusProperties { canFocus = !isTv },

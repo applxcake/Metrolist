@@ -15,16 +15,17 @@ class RecognitionSongItemTest {
 
     @Test
     fun resultMapsRecognitionMetadataAndPrefersHqArtwork() {
-        val song = RecognitionResult(
-            trackId = "track",
-            title = "Title",
-            artist = "Artist",
-            album = "Album",
-            coverArtUrl = "standard",
-            coverArtHqUrl = "hq",
-            genre = "Genre",
-            youtubeVideoId = "video",
-        ).toSongItem()
+        val song =
+            RecognitionResult(
+                trackId = "track",
+                title = "Title",
+                artist = "Artist",
+                album = "Album",
+                coverArtUrl = "standard",
+                coverArtHqUrl = "hq",
+                genre = "Genre",
+                youtubeVideoId = "video",
+            ).toSongItem()
 
         assertEquals("video", song?.id)
         assertEquals("Title", song?.title)
@@ -36,15 +37,16 @@ class RecognitionSongItemTest {
 
     @Test
     fun historyUsesTheSameCanonicalMapping() {
-        val history = RecognitionHistory(
-            trackId = "track",
-            title = "Title",
-            artist = "Artist",
-            album = "Album",
-            coverArtUrl = "standard",
-            genre = "Genre",
-            youtubeVideoId = "video",
-        )
+        val history =
+            RecognitionHistory(
+                trackId = "track",
+                title = "Title",
+                artist = "Artist",
+                album = "Album",
+                coverArtUrl = "standard",
+                genre = "Genre",
+                youtubeVideoId = "video",
+            )
 
         val song = history.toSongItem()
         assertEquals("video", song?.id)

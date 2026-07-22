@@ -179,7 +179,9 @@ internal class EjsChallengeSolver(
             val raw = engine.evaluate(js).trim()
             YtLogger.d(
                 TAG,
-                "EJS evaluate done preprocessed=${preprocessed != null} requests=${requestOrder.sumOf { it.second.size }} elapsed=${Clock.System.now().toEpochMilliseconds() - evaluateStartMs}ms playerUrl=$playerUrl",
+                "EJS evaluate done preprocessed=${preprocessed != null} requests=${requestOrder.sumOf {
+                    it.second.size
+                }} elapsed=${Clock.System.now().toEpochMilliseconds() - evaluateStartMs}ms playerUrl=$playerUrl",
             )
             parseOutput(playerUrl, raw, requestOrder)
         } catch (e: CancellationException) {

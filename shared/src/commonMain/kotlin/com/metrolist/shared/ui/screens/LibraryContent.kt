@@ -2,10 +2,10 @@ package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,15 +16,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -32,8 +32,8 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -128,32 +128,35 @@ fun LibraryContent(
     bottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
-    val visibleItems = remember(items, selectedFilter, hiddenItemKeys, sortType) {
-        items
-            .filterNot { it is SongItem || it is EpisodeItem }
-            .filterForLibrary(selectedFilter, hiddenItemKeys)
-            .let { filtered ->
-                when (sortType) {
-                    LibrarySortType.RECENTLY_ADDED -> filtered
-                    LibrarySortType.NAME -> filtered.sortedBy { it.title.lowercase() }
-                    LibrarySortType.LAST_UPDATED -> filtered.asReversed()
+    val visibleItems =
+        remember(items, selectedFilter, hiddenItemKeys, sortType) {
+            items
+                .filterNot { it is SongItem || it is EpisodeItem }
+                .filterForLibrary(selectedFilter, hiddenItemKeys)
+                .let { filtered ->
+                    when (sortType) {
+                        LibrarySortType.RECENTLY_ADDED -> filtered
+                        LibrarySortType.NAME -> filtered.sortedBy { it.title.lowercase() }
+                        LibrarySortType.LAST_UPDATED -> filtered.asReversed()
+                    }
                 }
-            }
-    }
-    val visibleAutoPlaylists = remember(autoPlaylists, hiddenItemKeys) {
-        autoPlaylists.filterNot { HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.type) in hiddenItemKeys }
-    }
+        }
+    val visibleAutoPlaylists =
+        remember(autoPlaylists, hiddenItemKeys) {
+            autoPlaylists.filterNot { HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.type) in hiddenItemKeys }
+        }
 
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (compactGrid) 120.dp else 168.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = topPadding,
-                start = 16.dp,
-                end = 16.dp,
-                bottom = bottomPadding + 96.dp,
-            ),
+            contentPadding =
+                PaddingValues(
+                    top = topPadding,
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = bottomPadding + 96.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -230,9 +233,10 @@ fun LibraryContent(
                 onClick = create,
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
                 text = { Text(text.newPlaylist) },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = bottomPadding + 16.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = bottomPadding + 16.dp),
             )
         }
     }
@@ -288,13 +292,16 @@ private fun LibraryHeader(
                                 modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer { rotationZ = rotation },
                             )
                         }
-                    }
+                    },
                 )
                 DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
                     LibrarySortType.entries.forEach { option ->
                         DropdownMenuItem(
                             text = { Text(text.sortLabels.getValue(option)) },
-                            onClick = { onSortTypeChange(option); sortExpanded = false },
+                            onClick = {
+                                onSortTypeChange(option)
+                                sortExpanded = false
+                            },
                         )
                     }
                 }
@@ -313,7 +320,14 @@ private fun LibraryHeader(
                             ToggleButton(
                                 checked = isGridView == grid,
                                 onCheckedChange = { onGridViewChange(grid) },
-                                shapes = if (index == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                                shapes =
+                                    if (index ==
+                                        0
+                                    ) {
+                                        ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    } else {
+                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    },
                                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                             ) {
                                 Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
@@ -333,14 +347,18 @@ private fun LibraryHeader(
     }
 }
 
-private fun LibrarySortType.next(): LibrarySortType = when (this) {
-    LibrarySortType.RECENTLY_ADDED -> LibrarySortType.NAME
-    LibrarySortType.NAME -> LibrarySortType.LAST_UPDATED
-    LibrarySortType.LAST_UPDATED -> LibrarySortType.RECENTLY_ADDED
-}
+private fun LibrarySortType.next(): LibrarySortType =
+    when (this) {
+        LibrarySortType.RECENTLY_ADDED -> LibrarySortType.NAME
+        LibrarySortType.NAME -> LibrarySortType.LAST_UPDATED
+        LibrarySortType.LAST_UPDATED -> LibrarySortType.RECENTLY_ADDED
+    }
 
 @Composable
-private fun AutoPlaylistItem(playlist: LibraryAutoPlaylist, isGridView: Boolean) {
+private fun AutoPlaylistItem(
+    playlist: LibraryAutoPlaylist,
+    isGridView: Boolean,
+) {
     AnimatedContent(
         targetState = isGridView,
         transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
@@ -360,37 +378,65 @@ private fun LibraryItem(
     item: YTItem,
     isGridView: Boolean,
 ) {
-    val subtitle = when (item) {
-        is SongItem -> item.artists.joinToString { it.name }
-        is AlbumItem -> item.artists.joinToString { it.name }
-        is ArtistItem -> text.artist
-        is PlaylistItem -> item.author.orEmpty()
-        is PodcastItem -> item.author.orEmpty()
-        is EpisodeItem -> item.author?.name.orEmpty()
-        else -> ""
-    }
-    AnimatedContent(
-            targetState = isGridView,
-            transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
-            label = "Library item layout",
-        ) { grid ->
-            if (grid) GridCard(item.title, subtitle, item.thumbnail, null)
-            else ListCard(item.title, subtitle, item.thumbnail, null)
+    val subtitle =
+        when (item) {
+            is SongItem -> item.artists.joinToString { it.name }
+            is AlbumItem -> item.artists.joinToString { it.name }
+            is ArtistItem -> text.artist
+            is PlaylistItem -> item.author.orEmpty()
+            is PodcastItem -> item.author.orEmpty()
+            is EpisodeItem -> item.author?.name.orEmpty()
+            else -> ""
         }
+    AnimatedContent(
+        targetState = isGridView,
+        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
+        label = "Library item layout",
+    ) { grid ->
+        if (grid) {
+            GridCard(item.title, subtitle, item.thumbnail, null)
+        } else {
+            ListCard(item.title, subtitle, item.thumbnail, null)
+        }
+    }
 }
 
 @Composable
-private fun GridCard(title: String, subtitle: String, thumbnail: String?, icon: ImageVector?) {
+private fun GridCard(
+    title: String,
+    subtitle: String,
+    thumbnail: String?,
+    icon: ImageVector?,
+) {
     Column(Modifier.fillMaxWidth()) {
         Artwork(thumbnail, icon, Modifier.fillMaxWidth().aspectRatio(1f), 56.dp, 12.dp)
         Spacer(Modifier.height(6.dp))
-        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle.isNotEmpty()) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 @Composable
-private fun ListCard(title: String, subtitle: String, thumbnail: String?, icon: ImageVector?) {
+private fun ListCard(
+    title: String,
+    subtitle: String,
+    thumbnail: String?,
+    icon: ImageVector?,
+) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -399,13 +445,27 @@ private fun ListCard(title: String, subtitle: String, thumbnail: String?, icon: 
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 40.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun Artwork(thumbnail: String?, icon: ImageVector?, modifier: Modifier, iconSize: Dp, cornerRadius: Dp) {
+private fun Artwork(
+    thumbnail: String?,
+    icon: ImageVector?,
+    modifier: Modifier,
+    iconSize: Dp,
+    cornerRadius: Dp,
+) {
     val shape = RoundedCornerShape(cornerRadius)
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (thumbnail != null) {
@@ -416,16 +476,39 @@ private fun Artwork(thumbnail: String?, icon: ImageVector?, modifier: Modifier, 
     }
 }
 
-private fun List<YTItem>.filterForLibrary(filter: LibraryFilter?, hiddenItemKeys: Set<HiddenLibraryItemKey>): List<YTItem> =
+private fun List<YTItem>.filterForLibrary(
+    filter: LibraryFilter?,
+    hiddenItemKeys: Set<HiddenLibraryItemKey>,
+): List<YTItem> =
     filter { item -> (item !is PlaylistItem || !item.isSystemPlaylist()) && HiddenLibraryItem.from(item).key !in hiddenItemKeys }
         .let { visible ->
             when (filter) {
-                LibraryFilter.PLAYLISTS -> visible.filterIsInstance<PlaylistItem>()
-                LibraryFilter.OWNED -> visible.filterIsInstance<PlaylistItem>().filter { it.id.startsWith("VL") || it.author.isNullOrBlank() || it.author == "You" }
-                LibraryFilter.ARTISTS -> visible.filterIsInstance<ArtistItem>()
-                LibraryFilter.ALBUMS -> visible.filterIsInstance<AlbumItem>()
-                LibraryFilter.PODCASTS -> visible.filterIsInstance<PodcastItem>()
-                null -> visible
+                LibraryFilter.PLAYLISTS -> {
+                    visible.filterIsInstance<PlaylistItem>()
+                }
+
+                LibraryFilter.OWNED -> {
+                    visible.filterIsInstance<PlaylistItem>().filter {
+                        it.id.startsWith("VL") || it.author.isNullOrBlank() ||
+                            it.author == "You"
+                    }
+                }
+
+                LibraryFilter.ARTISTS -> {
+                    visible.filterIsInstance<ArtistItem>()
+                }
+
+                LibraryFilter.ALBUMS -> {
+                    visible.filterIsInstance<AlbumItem>()
+                }
+
+                LibraryFilter.PODCASTS -> {
+                    visible.filterIsInstance<PodcastItem>()
+                }
+
+                null -> {
+                    visible
+                }
             }
         }
 

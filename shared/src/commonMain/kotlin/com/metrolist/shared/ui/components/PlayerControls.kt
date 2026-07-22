@@ -81,9 +81,10 @@ fun PlayerControlStrip(
     val buttonHeight = 48.dp
     val iconSize = if (compact) 20.dp else 22.dp
 
-    val interactionSources = remember(actions.size) {
-        List(actions.size) { MutableInteractionSource() }
-    }
+    val interactionSources =
+        remember(actions.size) {
+            List(actions.size) { MutableInteractionSource() }
+        }
 
     ButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
@@ -97,18 +98,32 @@ fun PlayerControlStrip(
                 buttonGroupContent = {
                     val actionWidth = if (action.wide) 64.dp else buttonWidth
 
-                    val shapes = when {
-                        actions.size == 1 && roundStart && roundEnd -> ToggleButtonDefaults.shapes()
-                        index == 0 -> {
-                            if (roundStart) ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            else ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    val shapes =
+                        when {
+                            actions.size == 1 && roundStart && roundEnd -> {
+                                ToggleButtonDefaults.shapes()
+                            }
+
+                            index == 0 -> {
+                                if (roundStart) {
+                                    ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                } else {
+                                    ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }
+                            }
+
+                            index == actions.lastIndex -> {
+                                if (roundEnd) {
+                                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                } else {
+                                    ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }
+                            }
+
+                            else -> {
+                                ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            }
                         }
-                        index == actions.lastIndex -> {
-                            if (roundEnd) ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        }
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    }
 
                     ToggleButton(
                         checked = action.checked == true,
@@ -118,22 +133,23 @@ fun PlayerControlStrip(
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                         interactionSource = interactionSources[index],
-                        modifier = Modifier
-                            .size(width = actionWidth, height = buttonHeight)
-                            .then(
-                                if (action.checked == null) {
-                                    Modifier.clearAndSetSemantics {
-                                        contentDescription = action.contentDescription
-                                        role = Role.Button
-                                        onClick {
-                                            action.onClick()
-                                            true
+                        modifier =
+                            Modifier
+                                .size(width = actionWidth, height = buttonHeight)
+                                .then(
+                                    if (action.checked == null) {
+                                        Modifier.clearAndSetSemantics {
+                                            contentDescription = action.contentDescription
+                                            role = Role.Button
+                                            onClick {
+                                                action.onClick()
+                                                true
+                                            }
                                         }
-                                    }
-                                } else {
-                                    Modifier.semantics { contentDescription = action.contentDescription }
-                                },
-                            ),
+                                    } else {
+                                        Modifier.semantics { contentDescription = action.contentDescription }
+                                    },
+                                ),
                     ) {
                         if (action.progress != null) {
                             Box(contentAlignment = Alignment.Center) {
@@ -168,7 +184,10 @@ fun PlayerControlStrip(
                     DropdownMenuItem(
                         leadingIcon = { Icon(action.icon, contentDescription = null) },
                         text = { Text(action.contentDescription) },
-                        onClick = { action.onClick(); menuState.dismiss() },
+                        onClick = {
+                            action.onClick()
+                            menuState.dismiss()
+                        },
                     )
                 },
             )
@@ -206,38 +225,53 @@ fun PlayerPrimaryControls(
 
     val playPauseWeight by animateFloatAsState(
         targetValue =
-            if (isPlayPausePressed) 2.2f
-            else if (isPrevPressed || isNextPressed) 1.3f
-            else 1.9f,
+            if (isPlayPausePressed) {
+                2.2f
+            } else if (isPrevPressed || isNextPressed) {
+                1.3f
+            } else {
+                1.9f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val backButtonWeight by animateFloatAsState(
         targetValue =
-            if (isPrevPressed) 0.9f
-            else if (isPlayPausePressed) 0.4f
-            else if (isNextPressed) 0.5f
-            else 0.6f,
+            if (isPrevPressed) {
+                0.9f
+            } else if (isPlayPausePressed) {
+                0.4f
+            } else if (isNextPressed) {
+                0.5f
+            } else {
+                0.6f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val nextButtonWeight by animateFloatAsState(
         targetValue =
-            if (isNextPressed) 0.9f
-            else if (isPlayPausePressed) 0.4f
-            else if (isPrevPressed) 0.5f
-            else 0.6f,
+            if (isNextPressed) {
+                0.9f
+            } else if (isPlayPausePressed) {
+                0.4f
+            } else if (isPrevPressed) {
+                0.5f
+            } else {
+                0.6f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
 
     val effectiveButtonHeight = buttonHeight.coerceAtLeast(48.dp)
     val isCompact = effectiveButtonHeight < 56.dp
     val sideShape = if (isCompact) RoundedCornerShape(24.dp) else RoundedCornerShape(48.dp)
-    val playShape = if (useRoundedRect) {
-        RoundedCornerShape(16.dp)
-    } else if (isCompact) {
-        if (isPlaying) RoundedCornerShape(14.dp) else RoundedCornerShape(28.dp)
-    } else {
-        if (isPlaying) RoundedCornerShape(20.dp) else RoundedCornerShape(48.dp)
-    }
+    val playShape =
+        if (useRoundedRect) {
+            RoundedCornerShape(16.dp)
+        } else if (isCompact) {
+            if (isPlaying) RoundedCornerShape(14.dp) else RoundedCornerShape(28.dp)
+        } else {
+            if (isPlaying) RoundedCornerShape(20.dp) else RoundedCornerShape(48.dp)
+        }
     val iconSize = if (isCompact) 20.dp else 24.dp
 
     Row(
@@ -249,14 +283,16 @@ fun PlayerPrimaryControls(
             onClick = onSkipPrevious,
             shape = sideShape,
             interactionSource = prevInteractionSource,
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = sideButtonContainerColor,
-                contentColor = sideButtonContentColor,
-            ),
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = sideButtonContainerColor,
+                    contentColor = sideButtonContentColor,
+                ),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-            modifier = Modifier
-                .height(effectiveButtonHeight)
-                .weight(backButtonWeight),
+            modifier =
+                Modifier
+                    .height(effectiveButtonHeight)
+                    .weight(backButtonWeight),
         ) {
             Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
         }
@@ -267,22 +303,24 @@ fun PlayerPrimaryControls(
             onClick = onTogglePlay,
             shape = playShape,
             interactionSource = playPauseInteractionSource,
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = centerButtonContainerColor,
-                contentColor = centerButtonContentColor,
-            ),
-            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-            modifier = Modifier
-                .height(effectiveButtonHeight)
-                .widthIn(min = if (isCompact) 100.dp else 160.dp)
-                .weight(playPauseWeight)
-                .then(
-                    if (playPauseFocusRequester != null) {
-                        Modifier.focusRequester(playPauseFocusRequester)
-                    } else {
-                        Modifier
-                    },
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = centerButtonContainerColor,
+                    contentColor = centerButtonContentColor,
                 ),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            modifier =
+                Modifier
+                    .height(effectiveButtonHeight)
+                    .widthIn(min = if (isCompact) 100.dp else 160.dp)
+                    .weight(playPauseWeight)
+                    .then(
+                        if (playPauseFocusRequester != null) {
+                            Modifier.focusRequester(playPauseFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    ),
         ) {
             Row(
                 horizontalArrangement = Arrangement.Center,
@@ -290,7 +328,13 @@ fun PlayerPrimaryControls(
             ) {
                 Icon(
                     if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    if (showLabels) null else if (isPlaying) pauseText else playText,
+                    if (showLabels) {
+                        null
+                    } else if (isPlaying) {
+                        pauseText
+                    } else {
+                        playText
+                    },
                     modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
                 )
                 if (showLabels) {
@@ -310,14 +354,16 @@ fun PlayerPrimaryControls(
             onClick = onSkipNext,
             shape = sideShape,
             interactionSource = nextInteractionSource,
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = sideButtonContainerColor,
-                contentColor = sideButtonContentColor,
-            ),
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = sideButtonContainerColor,
+                    contentColor = sideButtonContentColor,
+                ),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-            modifier = Modifier
-                .height(effectiveButtonHeight)
-                .weight(nextButtonWeight),
+            modifier =
+                Modifier
+                    .height(effectiveButtonHeight)
+                    .weight(nextButtonWeight),
         ) {
             Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
         }
@@ -341,57 +387,60 @@ fun PlayerUtilityControls(
     val iconSize = if (compact) 20.dp else 22.dp
     val buttonHeight = 48.dp
 
-    val actions = buildList {
-        if (showLikeShare) {
+    val actions =
+        buildList {
+            if (showLikeShare) {
+                add(
+                    PlayerControlAction(
+                        icon = MetrolistIcons.Outlined.Share,
+                        contentDescription = "Share",
+                        onClick = onShareClick,
+                    ),
+                )
+                add(
+                    PlayerControlAction(
+                        icon = if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                        contentDescription = "Like",
+                        onClick = onLikeClick,
+                        checked = isLiked,
+                    ),
+                )
+            }
             add(
                 PlayerControlAction(
-                    icon = MetrolistIcons.Outlined.Share,
-                    contentDescription = "Share",
-                    onClick = onShareClick,
+                    icon = MetrolistIcons.Outlined.Shuffle,
+                    contentDescription = "Shuffle",
+                    onClick = onShuffleClick,
+                    checked = isShuffled,
                 ),
             )
             add(
                 PlayerControlAction(
-                    icon = if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = "Like",
-                    onClick = onLikeClick,
-                    checked = isLiked,
+                    icon =
+                        when (repeatMode) {
+                            RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
+                            else -> MetrolistIcons.Outlined.Repeat
+                        },
+                    contentDescription = "Repeat",
+                    onClick = onRepeatClick,
+                    checked = repeatMode != RepeatMode.OFF,
+                ),
+            )
+            add(
+                PlayerControlAction(
+                    icon = MetrolistIcons.Outlined.MoreVert,
+                    contentDescription = "More",
+                    onClick = onMoreClick,
                 ),
             )
         }
-        add(
-            PlayerControlAction(
-                icon = MetrolistIcons.Outlined.Shuffle,
-                contentDescription = "Shuffle",
-                onClick = onShuffleClick,
-                checked = isShuffled,
-            ),
-        )
-        add(
-            PlayerControlAction(
-                icon = when (repeatMode) {
-                    RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
-                    else -> MetrolistIcons.Outlined.Repeat
-                },
-                contentDescription = "Repeat",
-                onClick = onRepeatClick,
-                checked = repeatMode != RepeatMode.OFF,
-            ),
-        )
-        add(
-            PlayerControlAction(
-                icon = MetrolistIcons.Outlined.MoreVert,
-                contentDescription = "More",
-                onClick = onMoreClick,
-            ),
-        )
-    }
 
     if (actions.isEmpty()) return
 
-    val interactionSources = remember(actions.size) {
-        List(actions.size) { MutableInteractionSource() }
-    }
+    val interactionSources =
+        remember(actions.size) {
+            List(actions.size) { MutableInteractionSource() }
+        }
 
     ButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
@@ -403,11 +452,12 @@ fun PlayerUtilityControls(
         actions.forEachIndexed { index, action ->
             customItem(
                 buttonGroupContent = {
-                    val shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    }
+                    val shapes =
+                        when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
                     ToggleButton(
                         checked = action.checked == true,
                         onCheckedChange = { action.onClick() },
@@ -415,23 +465,24 @@ fun PlayerUtilityControls(
                         shapes = shapes,
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                         interactionSource = interactionSources[index],
-                        modifier = Modifier
-                            .size(width = buttonHeight, height = buttonHeight)
-                            .then(
-                                if (action.checked == null) {
-                                    Modifier.clearAndSetSemantics {
-                                        contentDescription = action.contentDescription
-                                        role = Role.Button
-                                        onClick {
-                                            action.onClick()
-                                            true
+                        interactionSource = interactionSources[index],
+                        modifier =
+                            Modifier
+                                .size(width = buttonHeight, height = buttonHeight)
+                                .then(
+                                    if (action.checked == null) {
+                                        Modifier.clearAndSetSemantics {
+                                            contentDescription = action.contentDescription
+                                            role = Role.Button
+                                            onClick {
+                                                action.onClick()
+                                                true
+                                            }
                                         }
-                                    }
-                                } else {
-                                    Modifier.semantics { contentDescription = action.contentDescription }
-                                },
-                            ),
+                                    } else {
+                                        Modifier.semantics { contentDescription = action.contentDescription }
+                                    },
+                                ),
                     ) {
                         Icon(
                             imageVector = action.icon,
@@ -444,7 +495,10 @@ fun PlayerUtilityControls(
                     DropdownMenuItem(
                         leadingIcon = { Icon(action.icon, contentDescription = null) },
                         text = { Text(action.contentDescription) },
-                        onClick = { action.onClick(); menuState.dismiss() },
+                        onClick = {
+                            action.onClick()
+                            menuState.dismiss()
+                        },
                     )
                 },
             )
@@ -474,10 +528,11 @@ fun PlayerLikeShareButtons(
         onShareClick()
         isCopied = true
         copyJob?.cancel()
-        copyJob = coroutineScope.launch {
-            delay(800.milliseconds)
-            isCopied = false
-        }
+        copyJob =
+            coroutineScope.launch {
+                delay(800.milliseconds)
+                isCopied = false
+            }
     }
 
     ButtonGroup(
@@ -496,16 +551,17 @@ fun PlayerLikeShareButtons(
                     contentPadding = PaddingValues(0.dp),
                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                     interactionSource = shareInteractionSource,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clearAndSetSemantics {
-                            contentDescription = if (isCopied) "Link copied to clipboard" else "Share"
-                            role = Role.Button
-                            onClick {
-                                handleShareClick()
-                                true
-                            }
-                        },
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clearAndSetSemantics {
+                                contentDescription = if (isCopied) "Link copied to clipboard" else "Share"
+                                role = Role.Button
+                                onClick {
+                                    handleShareClick()
+                                    true
+                                }
+                            },
                 ) {
                     Icon(
                         if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
@@ -523,7 +579,10 @@ fun PlayerLikeShareButtons(
                         )
                     },
                     text = { Text(if (isCopied) "Copied!" else "Share") },
-                    onClick = { handleShareClick(); menuState.dismiss() },
+                    onClick = {
+                        handleShareClick()
+                        menuState.dismiss()
+                    },
                 )
             },
         )
@@ -536,9 +595,10 @@ fun PlayerLikeShareButtons(
                     contentPadding = PaddingValues(0.dp),
                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                     interactionSource = likeInteractionSource,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .semantics { contentDescription = "Like" },
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .semantics { contentDescription = "Like" },
                 ) {
                     Icon(
                         if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
@@ -557,7 +617,10 @@ fun PlayerLikeShareButtons(
                         )
                     },
                     text = { Text("Like") },
-                    onClick = { onLikeClick(); menuState.dismiss() },
+                    onClick = {
+                        onLikeClick()
+                        menuState.dismiss()
+                    },
                 )
             },
         )

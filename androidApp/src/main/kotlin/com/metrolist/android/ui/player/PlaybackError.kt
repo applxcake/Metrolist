@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.player
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackException
 import com.metrolist.android.R
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun PlaybackError(

@@ -56,11 +56,12 @@ object HomeState {
         AppState.scope.launch {
             homeViewModel.uiState.collect { state ->
                 uiState = state
-                homePageData = HomePageData(
-                    chips = state.chips,
-                    sections = state.data.orEmpty(),
-                    continuation = state.continuation,
-                )
+                homePageData =
+                    HomePageData(
+                        chips = state.chips,
+                        sections = state.data.orEmpty(),
+                        continuation = state.continuation,
+                    )
                 selectedChip = state.selectedChip
                 isHomeLoading = state.isLoading || state.isRefreshing
                 isLoadingMore = state.isLoadingMore
@@ -81,19 +82,25 @@ object HomeState {
         }
     }
 
-    fun saveListScroll(key: String, index: Int, offset: Int) {
+    fun saveListScroll(
+        key: String,
+        index: Int,
+        offset: Int,
+    ) {
         listScrollPositions[key] = index to offset
     }
 
-    fun saveGridScroll(key: String, index: Int, offset: Int) {
+    fun saveGridScroll(
+        key: String,
+        index: Int,
+        offset: Int,
+    ) {
         gridScrollPositions[key] = index to offset
     }
 
-    fun restoreListScroll(key: String): Pair<Int, Int> =
-        listScrollPositions.getOrPut(key) { 0 to 0 }
+    fun restoreListScroll(key: String): Pair<Int, Int> = listScrollPositions.getOrPut(key) { 0 to 0 }
 
-    fun restoreGridScroll(key: String): Pair<Int, Int> =
-        gridScrollPositions.getOrPut(key) { 0 to 0 }
+    fun restoreGridScroll(key: String): Pair<Int, Int> = gridScrollPositions.getOrPut(key) { 0 to 0 }
 
     @Composable
     fun rememberListState(key: String): LazyListState {
@@ -139,8 +146,7 @@ object HomeState {
 
     private fun <T> boundedStateCache() =
         object : LinkedHashMap<String, T>(MAX_SCROLL_STATES, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?): Boolean =
-                size > MAX_SCROLL_STATES
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>?): Boolean = size > MAX_SCROLL_STATES
         }
 
     fun fetchHomeData(
@@ -205,15 +211,16 @@ object HomeState {
         onResult: (Result<Unit>) -> Unit,
     ) {
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.renamePlaylist(playlist.id, name).also { mutation ->
-                    mutation.onSuccess {
-                        database.dao().findPlaylistEntity(playlist.id)?.let { entity ->
-                            database.dao().update(entity.copy(name = name.trim()))
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.renamePlaylist(playlist.id, name).also { mutation ->
+                        mutation.onSuccess {
+                            database.dao().findPlaylistEntity(playlist.id)?.let { entity ->
+                                database.dao().update(entity.copy(name = name.trim()))
+                            }
                         }
                     }
                 }
-            }
             if (result.isSuccess) fetchLibraryData(force = true)
             onResult(result)
         }
@@ -224,13 +231,14 @@ object HomeState {
         onResult: (Result<Unit>) -> Unit,
     ) {
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.deletePlaylist(playlist.id).also { mutation ->
-                    mutation.onSuccess {
-                        database.dao().findPlaylistEntity(playlist.id)?.let { database.dao().delete(it) }
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.deletePlaylist(playlist.id).also { mutation ->
+                        mutation.onSuccess {
+                            database.dao().findPlaylistEntity(playlist.id)?.let { database.dao().delete(it) }
+                        }
                     }
                 }
-            }
             if (result.isSuccess) fetchLibraryData(force = true)
             onResult(result)
         }
@@ -239,5 +247,4 @@ object HomeState {
     private fun applyBlockedContentFilter() {
         librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
     }
-
 }

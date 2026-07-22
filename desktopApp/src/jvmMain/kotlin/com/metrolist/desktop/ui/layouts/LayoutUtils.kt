@@ -32,21 +32,50 @@ object LayoutUtils {
 
     fun refreshCurrentPage() {
         when (currentPageKey) {
-            LayoutConstants.PageKeys.ARTIST -> ArtistState.selectedArtistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
-            LayoutConstants.PageKeys.PLAYLIST -> PlaylistAlbumState.selectedPlaylistId?.let {
-                PlaylistAlbumState.fetchPlaylistData(it, PlaylistAlbumState.pendingPlaylistThumbnail, addToHistory = false)
+            LayoutConstants.PageKeys.ARTIST -> {
+                ArtistState.selectedArtistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
             }
-            LayoutConstants.PageKeys.ALBUM -> PlaylistAlbumState.selectedAlbumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) }
-            "browse" -> BrowseState.selectedBrowseId?.let {
-                BrowseState.fetchBrowseData(it, BrowseState.selectedBrowseParams, BrowseState.selectedBrowseTitle, addToHistory = false)
+
+            LayoutConstants.PageKeys.PLAYLIST -> {
+                PlaylistAlbumState.selectedPlaylistId?.let {
+                    PlaylistAlbumState.fetchPlaylistData(it, PlaylistAlbumState.pendingPlaylistThumbnail, addToHistory = false)
+                }
             }
-            "podcast" -> PodcastState.selectedPodcastId?.let { PodcastState.fetch(it, addToHistory = false) }
-            LayoutConstants.PageKeys.SEARCH -> SearchState.selectedSearchFilter?.let(SearchState::updateSearchFilter)
-                ?: SearchState.currentSearchQuery.takeIf { it.isNotBlank() }?.let(SearchState::search)
-            LayoutConstants.PageKeys.HOME -> HomeState.refresh()
-            LayoutConstants.NavIds.LIBRARY -> HomeState.fetchLibraryData()
-            LayoutConstants.NavIds.HISTORY -> contentRefreshKey++
-            else -> contentRefreshKey++
+
+            LayoutConstants.PageKeys.ALBUM -> {
+                PlaylistAlbumState.selectedAlbumId?.let { PlaylistAlbumState.fetchAlbumData(it, addToHistory = false) }
+            }
+
+            "browse" -> {
+                BrowseState.selectedBrowseId?.let {
+                    BrowseState.fetchBrowseData(it, BrowseState.selectedBrowseParams, BrowseState.selectedBrowseTitle, addToHistory = false)
+                }
+            }
+
+            "podcast" -> {
+                PodcastState.selectedPodcastId?.let { PodcastState.fetch(it, addToHistory = false) }
+            }
+
+            LayoutConstants.PageKeys.SEARCH -> {
+                SearchState.selectedSearchFilter?.let(SearchState::updateSearchFilter)
+                    ?: SearchState.currentSearchQuery.takeIf { it.isNotBlank() }?.let(SearchState::search)
+            }
+
+            LayoutConstants.PageKeys.HOME -> {
+                HomeState.refresh()
+            }
+
+            LayoutConstants.NavIds.LIBRARY -> {
+                HomeState.fetchLibraryData()
+            }
+
+            LayoutConstants.NavIds.HISTORY -> {
+                contentRefreshKey++
+            }
+
+            else -> {
+                contentRefreshKey++
+            }
         }
     }
 
@@ -136,34 +165,44 @@ object LayoutUtils {
         ) {
             derivedStateOf {
                 when {
-                    UiState.showIntegrations -> "Integrations"
+                    UiState.showIntegrations -> {
+                        "Integrations"
+                    }
 
-                    PodcastState.selectedPodcastId != null -> PodcastState.page?.podcast?.title ?: "Podcast"
+                    PodcastState.selectedPodcastId != null -> {
+                        PodcastState.page?.podcast?.title ?: "Podcast"
+                    }
 
                     BrowseState.selectedBrowseId != null &&
                         PlaylistAlbumState.selectedLocalPlaylist == null &&
                         ArtistState.selectedArtistId == null &&
                         PlaylistAlbumState.selectedPlaylistId == null &&
-                        PlaylistAlbumState.selectedAlbumId == null -> BrowseState.selectedBrowseTitle ?: "Browse"
+                        PlaylistAlbumState.selectedAlbumId == null -> {
+                        BrowseState.selectedBrowseTitle ?: "Browse"
+                    }
 
-                    else -> when (PlaylistAlbumState.selectedLocalPlaylist) {
-                        LayoutConstants.PlaylistTypes.TOP50 -> {
-                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50] ?: "Top 50"
+                    else -> {
+                        when (PlaylistAlbumState.selectedLocalPlaylist) {
+                            LayoutConstants.PlaylistTypes.TOP50 -> {
+                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50] ?: "Top 50"
+                            }
+
+                            LayoutConstants.PlaylistTypes.DOWNLOADED -> {
+                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED] ?: "Downloaded"
+                            }
+
+                            LayoutConstants.PlaylistTypes.CACHED -> {
+                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED] ?: "Cached"
+                            }
+
+                            LayoutConstants.PlaylistTypes.UPLOADED -> {
+                                LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED] ?: "Uploaded"
+                            }
+
+                            else -> {
+                                visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
+                            }
                         }
-
-                        LayoutConstants.PlaylistTypes.DOWNLOADED -> {
-                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED] ?: "Downloaded"
-                        }
-
-                        LayoutConstants.PlaylistTypes.CACHED -> {
-                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED] ?: "Cached"
-                        }
-
-                        LayoutConstants.PlaylistTypes.UPLOADED -> {
-                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED] ?: "Uploaded"
-                        }
-
-                        else -> visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
                     }
                 }
             }
@@ -191,5 +230,3 @@ object LayoutUtils {
         mainTabIndex?.let { NavigationState.navigateTo(mainTabIndex = it) }
     }
 }
-
-

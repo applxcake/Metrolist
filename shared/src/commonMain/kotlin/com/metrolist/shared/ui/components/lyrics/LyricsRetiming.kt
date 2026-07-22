@@ -104,18 +104,20 @@ internal fun calculatePrimaryRetimedLineIndex(
 
         val candidateIndex = max(activeIndices[groupStart], activeIndices[groupEnd] - 2)
         val lastPrimaryStillActive = activeIndices.contains(lastActiveIndex)
-        primaryIndex = if (candidateIndex < lastActiveIndex && lastPrimaryStillActive) {
-            lastActiveIndex
-        } else {
-            candidateIndex
-        }
+        primaryIndex =
+            if (candidateIndex < lastActiveIndex && lastPrimaryStillActive) {
+                lastActiveIndex
+            } else {
+                candidateIndex
+            }
     } else {
         val firstStart = retimedLyrics.first().entry.time
-        primaryIndex = if (positionMs < firstStart) {
-            0
-        } else {
-            findLastStartedLineIndex(retimedLyrics, positionMs).coerceIn(0, retimedLyrics.lastIndex)
-        }
+        primaryIndex =
+            if (positionMs < firstStart) {
+                0
+            } else {
+                findLastStartedLineIndex(retimedLyrics, positionMs).coerceIn(0, retimedLyrics.lastIndex)
+            }
     }
 
     val currentPrimaryRetimed = retimedLyrics.getOrNull(lastActiveIndex)
@@ -145,14 +147,16 @@ internal fun retimeLyrics(
         var newEndMs: Long,
     )
 
-    val lines = lyrics.map { e ->
-        val endMs = when {
-            e.endTime != null -> e.endTime
-            !e.words.isNullOrEmpty() -> (e.words.last().endTime * 1000).toLong()
-            else -> e.time
+    val lines =
+        lyrics.map { e ->
+            val endMs =
+                when {
+                    e.endTime != null -> e.endTime
+                    !e.words.isNullOrEmpty() -> (e.words.last().endTime * 1000).toLong()
+                    else -> e.time
+                }
+            Work(entry = e, startMs = e.time, originalEndMs = endMs, newEndMs = endMs)
         }
-        Work(entry = e, startMs = e.time, originalEndMs = endMs, newEndMs = endMs)
-    }
 
     val len = lines.size
     var i = 0
@@ -166,7 +170,9 @@ internal fun retimeLyrics(
             if (overlap > RETIMING_OVERLAP_THRESHOLD_MS) {
                 clusterEnd++
                 maxEndInRange = max(maxEndInRange, next.originalEndMs)
-            } else break
+            } else {
+                break
+            }
         }
 
         val clusterBaseEnd = lines.subList(i, clusterEnd + 1).maxOf { it.originalEndMs }
@@ -201,8 +207,12 @@ internal fun retimeLyrics(
         RetimedEntry(
             entry = w.entry,
             actualEndTimeMs = w.originalEndMs,
-            adjustedEndTimeMs = if (abs(w.newEndMs - w.originalEndMs) > RETIMING_GAP_THRESHOLD_MS)
-                w.newEndMs else w.originalEndMs,
+            adjustedEndTimeMs =
+                if (abs(w.newEndMs - w.originalEndMs) > RETIMING_GAP_THRESHOLD_MS) {
+                    w.newEndMs
+                } else {
+                    w.originalEndMs
+                },
         )
     }
 }

@@ -4,13 +4,12 @@
  */
 
 package com.metrolist.desktop.state
-import com.metrolist.shared.settings.Settings
-import java.util.LinkedHashMap
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.utils.DiscordRPCManager
+import com.metrolist.shared.settings.Settings
+import java.util.LinkedHashMap
 
 object DiscordRpcState {
     // Discord RPC Preferences
@@ -32,11 +31,10 @@ object DiscordRpcState {
 
     // Discord RPC - cached artist icon
     var cachedArtistIcon by mutableStateOf<String?>(null)
-    val artistIconCache = object : LinkedHashMap<String, String>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>): Boolean {
-            return size > 30
+    val artistIconCache =
+        object : LinkedHashMap<String, String>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>): Boolean = size > 30
         }
-    }
 
     fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
         discordRpcShowArtistIcon = enabled
@@ -122,7 +120,12 @@ object DiscordRpcState {
 
     internal fun updateDiscordRpc() {
         if (discordRpcEnabled) {
-            DiscordRPCManager.update(PlayerState.currentTrack, PlayerState.isPlaying, PlayerState.player.currentPosition.value, cachedArtistIcon)
+            DiscordRPCManager.update(
+                PlayerState.currentTrack,
+                PlayerState.isPlaying,
+                PlayerState.player.currentPosition.value,
+                cachedArtistIcon,
+            )
         } else {
             DiscordRPCManager.clear()
         }

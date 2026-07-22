@@ -3,8 +3,8 @@ package com.metrolist.android.ui.screens.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 
 @Composable
 fun ContentFiltersScreen(onNavigateBack: () -> Unit) {

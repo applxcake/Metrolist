@@ -27,7 +27,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.data.SongListeningStats
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.utils.numberFormatter
 import com.metrolist.android.utils.makeTimeString
@@ -149,8 +149,16 @@ fun SongDetailsSheet(
                 add(stringResource(R.string.media_id) to song.id)
                 add(stringResource(R.string.explicit) to stringResource(if (isExplicit) R.string.yes else R.string.no))
                 runtimeResource?.let { add(stringResource(R.string.source) to streamSource(it)) }
-                runtimeResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add(stringResource(R.string.client) to it) }
-                runtimeResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add(stringResource(R.string.profile) to it) }
+                runtimeResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let {
+                    add(
+                        stringResource(R.string.client) to it,
+                    )
+                }
+                runtimeResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let {
+                    add(
+                        stringResource(R.string.profile) to it,
+                    )
+                }
                 (runtimeResource?.itag ?: storedFormat?.itag)?.let { add(stringResource(R.string.itag) to it.toString()) }
                 (runtimeResource?.mimeType ?: storedFormat?.mimeType)?.takeIf { it.isNotBlank() }?.let {
                     add(stringResource(R.string.mime_type) to it)
@@ -180,21 +188,28 @@ fun SongDetailsSheet(
                 val likes = watchInformation?.likeCount ?: voteInformation?.likeCount
                 buildList {
                     add(stringResource(R.string.subscribers) to detailValue(watchInformation?.subscriberCount, watchInformationLoading))
-                    add(stringResource(R.string.views) to detailCount(views, playerInformationLoading || watchInformationLoading || voteInformationLoading))
+                    add(
+                        stringResource(R.string.views) to
+                            detailCount(views, playerInformationLoading || watchInformationLoading || voteInformationLoading),
+                    )
                     add(stringResource(R.string.likes) to detailCount(likes, watchInformationLoading || voteInformationLoading))
                     add(stringResource(R.string.dislikes) to detailCount(voteInformation?.dislikeCount, voteInformationLoading))
-                    add(stringResource(R.string.song_artist_short) to detailValue(displayArtist, playerInformationLoading || watchInformationLoading))
+                    add(
+                        stringResource(R.string.song_artist_short) to
+                            detailValue(displayArtist, playerInformationLoading || watchInformationLoading),
+                    )
                     add(stringResource(R.string.description) to detailValue(watchInformation?.description, watchInformationLoading))
                 }
             }
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = 16.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-            ),
+            contentPadding =
+                PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = 16.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+                ),
         ) {
             item {
                 SongDetailsHeader(
@@ -208,10 +223,16 @@ fun SongDetailsSheet(
             item {
                 SongDetailsSection(
                     title = stringResource(R.string.statistics),
-                    rows = listOf(
-                        stringResource(R.string.total_listening) to pluralStringResource(R.plurals.listening_times, listeningStats.totalListening, numberFormatter(listeningStats.totalListening)),
-                        stringResource(R.string.total_time_listening) to formatLongDuration(listeningStats.totalTimeMs),
-                    ),
+                    rows =
+                        listOf(
+                            stringResource(R.string.total_listening) to
+                                pluralStringResource(
+                                    R.plurals.listening_times,
+                                    listeningStats.totalListening,
+                                    numberFormatter(listeningStats.totalListening),
+                                ),
+                            stringResource(R.string.total_time_listening) to formatLongDuration(listeningStats.totalTimeMs),
+                        ),
                 )
             }
 
@@ -241,16 +262,18 @@ private fun SongDetailsHeader(
     thumbnail: String?,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier =
+                Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             if (thumbnail != null) {
                 AsyncImage(
@@ -293,9 +316,10 @@ private fun SongDetailsSection(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
+            ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(

@@ -9,8 +9,8 @@ package com.metrolist.android.utils
 
 import android.content.Context
 import android.os.Build
-import android.os.VibrationEffect
 import android.os.VibrationAttributes
+import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.annotation.RequiresApi
@@ -66,26 +66,27 @@ class HapticFeedbackManager(
             return
         }
 
-        val (timings, amplitudes) = when (type) {
-            HapticType.LIGHT,
-            HapticType.SELECTION,
-            HapticType.VIRTUAL_KEY,
-            HapticType.TEXT_HANDLE_MOVE,
-            HapticType.KEYBOARD_RELEASE,
-            -> longArrayOf(0L, 18L) to intArrayOf(0, 105)
+        val (timings, amplitudes) =
+            when (type) {
+                HapticType.LIGHT,
+                HapticType.SELECTION,
+                HapticType.VIRTUAL_KEY,
+                HapticType.TEXT_HANDLE_MOVE,
+                HapticType.KEYBOARD_RELEASE,
+                -> longArrayOf(0L, 18L) to intArrayOf(0, 105)
 
-            HapticType.MEDIUM,
-            HapticType.KEYBOARD_TAP,
-            HapticType.CONTEXT_CLICK,
-            -> longArrayOf(0L, 16L, 10L, 20L) to intArrayOf(0, 120, 0, 155)
+                HapticType.MEDIUM,
+                HapticType.KEYBOARD_TAP,
+                HapticType.CONTEXT_CLICK,
+                -> longArrayOf(0L, 16L, 10L, 20L) to intArrayOf(0, 120, 0, 155)
 
-            HapticType.HEAVY,
-            HapticType.LONG_PRESS,
-            HapticType.SUCCESS,
-            HapticType.WARNING,
-            HapticType.ERROR,
-            -> longArrayOf(0L, 20L, 12L, 28L) to intArrayOf(0, 180, 0, 220)
-        }
+                HapticType.HEAVY,
+                HapticType.LONG_PRESS,
+                HapticType.SUCCESS,
+                HapticType.WARNING,
+                HapticType.ERROR,
+                -> longArrayOf(0L, 20L, 12L, 28L) to intArrayOf(0, 180, 0, 220)
+            }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vibrateWithEffect(activeVibrator, timings, amplitudes)

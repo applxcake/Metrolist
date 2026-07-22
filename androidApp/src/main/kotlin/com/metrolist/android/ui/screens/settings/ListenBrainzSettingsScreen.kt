@@ -22,13 +22,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
@@ -56,49 +56,66 @@ fun ListenBrainzSettingsScreen(onNavigateBack: () -> Unit) {
     ) {
         SettingsSubScreenGroup(
             title = stringResource(R.string.scrobble_account),
-            items = listOf(
-                SettingsSubScreenItem(
-                    title = if (isConnected) stringResource(R.string.scrobble_connected_as, Settings.shared.listenBrainzUsername) else stringResource(R.string.scrobble_not_connected),
-                    description = if (isConnected) stringResource(R.string.scrobble_tap_to_disconnect) else stringResource(R.string.listenbrainz_connect_token),
-                    onClick = {
-                        if (isConnected) {
-                            scope.launch {
-                                ScrobbleSessions.disconnect(ScrobbleProvider.LISTEN_BRAINZ)
+            items =
+                listOf(
+                    SettingsSubScreenItem(
+                        title =
+                            if (isConnected) {
+                                stringResource(
+                                    R.string.scrobble_connected_as,
+                                    Settings.shared.listenBrainzUsername,
+                                )
+                            } else {
+                                stringResource(R.string.scrobble_not_connected)
+                            },
+                        description =
+                            if (isConnected) {
+                                stringResource(
+                                    R.string.scrobble_tap_to_disconnect,
+                                )
+                            } else {
+                                stringResource(R.string.listenbrainz_connect_token)
+                            },
+                        onClick = {
+                            if (isConnected) {
+                                scope.launch {
+                                    ScrobbleSessions.disconnect(ScrobbleProvider.LISTEN_BRAINZ)
+                                }
+                            } else {
+                                showLoginSheet = true
                             }
-                        } else {
-                            showLoginSheet = true
-                        }
-                    },
+                        },
+                    ),
                 ),
-            ),
         )
 
         Spacer(Modifier.height(16.dp))
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.scrobble_section),
-            items = listOf(
-                SwitchSettingsItem(
-                    title = stringResource(R.string.scrobble_enable),
-                    description = stringResource(R.string.listenbrainz_enable_description),
-                    checked = scrobblingEnabled,
-                    onCheckedChange = {
-                        scrobblingEnabled = it
-                        Settings.shared.listenBrainzEnabled = it
-                    },
-                    enabled = isConnected,
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.scrobble_enable),
+                        description = stringResource(R.string.listenbrainz_enable_description),
+                        checked = scrobblingEnabled,
+                        onCheckedChange = {
+                            scrobblingEnabled = it
+                            Settings.shared.listenBrainzEnabled = it
+                        },
+                        enabled = isConnected,
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.scrobble_now_playing),
+                        description = stringResource(R.string.listenbrainz_now_playing_description),
+                        checked = useNowPlaying,
+                        onCheckedChange = {
+                            useNowPlaying = it
+                            Settings.shared.listenBrainzUseNowPlaying = it
+                        },
+                        enabled = isConnected && scrobblingEnabled,
+                    ),
                 ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.scrobble_now_playing),
-                    description = stringResource(R.string.listenbrainz_now_playing_description),
-                    checked = useNowPlaying,
-                    onCheckedChange = {
-                        useNowPlaying = it
-                        Settings.shared.listenBrainzUseNowPlaying = it
-                    },
-                    enabled = isConnected && scrobblingEnabled,
-                ),
-            ),
         )
     }
 
@@ -110,14 +127,19 @@ fun ListenBrainzSettingsScreen(onNavigateBack: () -> Unit) {
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp)
-                    .navigationBarsPadding(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp)
+                        .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(R.string.listenbrainz_connect_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.listenbrainz_connect_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     value = token,
@@ -127,14 +149,15 @@ fun ListenBrainzSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                     label = { Text(stringResource(R.string.listenbrainz_user_token)) },
                     isError = tokenError != null,
-                    supportingText = tokenError?.let { error ->
-                        {
-                            Text(
-                                text = error,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
-                    },
+                    supportingText =
+                        tokenError?.let { error ->
+                            {
+                                Text(
+                                    text = error,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            }
+                        },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -146,7 +169,8 @@ fun ListenBrainzSettingsScreen(onNavigateBack: () -> Unit) {
                         isLoading = true
                         tokenError = null
                         scope.launch {
-                            ListenBrainz.validateToken(GlobalInnerTube.client, token.trim())
+                            ListenBrainz
+                                .validateToken(GlobalInnerTube.client, token.trim())
                                 .onSuccess { user ->
                                     ScrobbleSessions.connectListenBrainz(user.username, token.trim())
                                     scrobblingEnabled = true

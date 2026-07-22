@@ -42,14 +42,17 @@ class MainActivity : ComponentActivity() {
             SideEffect {
                 val preferredRefreshRate =
                     if (highRefreshRate) {
-                        window.decorView.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
+                        window.decorView.display
+                            ?.supportedModes
+                            ?.maxOfOrNull { it.refreshRate } ?: 0f
                     } else {
                         0f
                     }
 
-                window.attributes = window.attributes.apply {
-                    this.preferredRefreshRate = preferredRefreshRate
-                }
+                window.attributes =
+                    window.attributes.apply {
+                        this.preferredRefreshRate = preferredRefreshRate
+                    }
             }
             MetrolistApp(
                 incomingIntent = incomingIntentState.value,

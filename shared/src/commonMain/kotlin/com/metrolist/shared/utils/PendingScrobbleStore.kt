@@ -1,12 +1,12 @@
 package com.metrolist.shared.utils
 
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 @Serializable
 enum class ScrobbleProvider { LAST_FM, LISTEN_BRAINZ }
@@ -32,23 +32,27 @@ object PendingScrobbleStore {
 
     suspend fun all(): List<PendingScrobble> = mutex.withLock { read() }
 
-    suspend fun enqueue(scrobble: PendingScrobble) = mutex.withLock {
-        val entries = read().filterNot { it.id == scrobble.id } + scrobble
-        write(entries.takeLast(MAX_PENDING))
-    }
+    suspend fun enqueue(scrobble: PendingScrobble) =
+        mutex.withLock {
+            val entries = read().filterNot { it.id == scrobble.id } + scrobble
+            write(entries.takeLast(MAX_PENDING))
+        }
 
-    suspend fun upsert(scrobble: PendingScrobble) = mutex.withLock {
-        val entries = read().filterNot { it.id == scrobble.id } + scrobble
-        write(entries.takeLast(MAX_PENDING))
-    }
+    suspend fun upsert(scrobble: PendingScrobble) =
+        mutex.withLock {
+            val entries = read().filterNot { it.id == scrobble.id } + scrobble
+            write(entries.takeLast(MAX_PENDING))
+        }
 
-    suspend fun remove(id: String) = mutex.withLock {
-        write(read().filterNot { it.id == id })
-    }
+    suspend fun remove(id: String) =
+        mutex.withLock {
+            write(read().filterNot { it.id == id })
+        }
 
-    suspend fun clear(provider: ScrobbleProvider) = mutex.withLock {
-        write(read().filterNot { it.provider == provider })
-    }
+    suspend fun clear(provider: ScrobbleProvider) =
+        mutex.withLock {
+            write(read().filterNot { it.provider == provider })
+        }
 
     private fun read(): List<PendingScrobble> {
         val raw = Settings.shared.pendingScrobblesJson

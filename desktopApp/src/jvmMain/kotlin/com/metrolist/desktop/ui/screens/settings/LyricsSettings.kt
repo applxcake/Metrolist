@@ -160,7 +160,14 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
                                         },
                                         thumbContent = {
                                             Icon(
-                                                imageVector = if (provider in localEnabled) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
+                                                imageVector =
+                                                    if (provider in
+                                                        localEnabled
+                                                    ) {
+                                                        MetrolistIcons.Filled.Check
+                                                    } else {
+                                                        MetrolistIcons.Filled.Close
+                                                    },
                                                 contentDescription = null,
                                                 modifier = Modifier.size(SwitchDefaults.IconSize),
                                             )
@@ -250,8 +257,7 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
                             .clickable {
                                 Settings.shared.lyricsTextPosition = value
                                 textPositionExpanded = false
-                            }
-                            .padding(12.dp),
+                            }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
@@ -309,7 +315,9 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
 private fun AnimationStyleSelector(colorScheme: ColorScheme) {
     var expanded by remember { mutableStateOf(false) }
     val options = listOf("Apple", "Expressive", "Simple", "None")
-    val currentStyle = com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
+    val currentStyle =
+        com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
+            .fromString(Settings.shared.lyricsAnimationStyle)
     val labels =
         mapOf(
             "Apple" to "Apple Music",
@@ -338,8 +346,7 @@ private fun AnimationStyleSelector(colorScheme: ColorScheme) {
                             .clickable {
                                 Settings.shared.lyricsAnimationStyle = value
                                 expanded = false
-                            }
-                            .padding(12.dp),
+                            }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
@@ -397,11 +404,12 @@ private fun TextSizeSelector(colorScheme: ColorScheme) {
                         valueRange = 10f..40f,
                         steps = 30,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = SliderDefaults.colors(
-                            thumbColor = colorScheme.primary,
-                            activeTrackColor = colorScheme.primary,
-                            inactiveTrackColor = colorScheme.outline,
-                        ),
+                        colors =
+                            SliderDefaults.colors(
+                                thumbColor = colorScheme.primary,
+                                activeTrackColor = colorScheme.primary,
+                                inactiveTrackColor = colorScheme.outline,
+                            ),
                     )
                 }
             },
@@ -465,11 +473,12 @@ private fun LineSpacingSelector(colorScheme: ColorScheme) {
                         valueRange = 10f..25f,
                         steps = 15,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = SliderDefaults.colors(
-                            thumbColor = colorScheme.primary,
-                            activeTrackColor = colorScheme.primary,
-                            inactiveTrackColor = colorScheme.outline,
-                        ),
+                        colors =
+                            SliderDefaults.colors(
+                                thumbColor = colorScheme.primary,
+                                activeTrackColor = colorScheme.primary,
+                                inactiveTrackColor = colorScheme.outline,
+                            ),
                     )
                 }
             },

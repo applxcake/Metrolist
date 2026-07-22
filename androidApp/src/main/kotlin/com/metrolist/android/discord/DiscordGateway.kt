@@ -26,14 +26,40 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface GatewayEvent {
-    data class Hello(val heartbeatIntervalMs: Long) : GatewayEvent
-    data class Ready(val sessionId: String, val resumeGatewayUrl: String?) : GatewayEvent
-    data class Resumed(val sessionId: String) : GatewayEvent
-    data class HeartbeatAck(val lastSeq: Int?) : GatewayEvent
-    data class InvalidSession(val resumable: Boolean) : GatewayEvent
-    data class Disconnected(val code: Int, val reason: String, val remote: Boolean) : GatewayEvent
+    data class Hello(
+        val heartbeatIntervalMs: Long,
+    ) : GatewayEvent
+
+    data class Ready(
+        val sessionId: String,
+        val resumeGatewayUrl: String?,
+    ) : GatewayEvent
+
+    data class Resumed(
+        val sessionId: String,
+    ) : GatewayEvent
+
+    data class HeartbeatAck(
+        val lastSeq: Int?,
+    ) : GatewayEvent
+
+    data class InvalidSession(
+        val resumable: Boolean,
+    ) : GatewayEvent
+
+    data class Disconnected(
+        val code: Int,
+        val reason: String,
+        val remote: Boolean,
+    ) : GatewayEvent
+
     data object RefreshToken : GatewayEvent
-    data class TextDispatch(val op: Int, val t: String?, val d: JSONObject) : GatewayEvent
+
+    data class TextDispatch(
+        val op: Int,
+        val t: String?,
+        val d: JSONObject,
+    ) : GatewayEvent
 }
 
 class DiscordGateway(
@@ -41,12 +67,12 @@ class DiscordGateway(
     private val tokenProvider: suspend () -> String,
     private val externalScope: CoroutineScope,
 ) {
-
-    private val _events = MutableSharedFlow<GatewayEvent>(
-        replay = 0,
-        extraBufferCapacity = 64,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val _events =
+        MutableSharedFlow<GatewayEvent>(
+            replay = 0,
+            extraBufferCapacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
     val events: SharedFlow<GatewayEvent> = _events.asSharedFlow()
 
     @Volatile
@@ -80,12 +106,14 @@ class DiscordGateway(
 
     private val lastAckAtMs = AtomicLong(0L)
 
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(0, TimeUnit.MILLISECONDS)
-        .apply { AndroidNetworkInspector.configure(this) }
-        .build()
+    private val httpClient: OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(0, TimeUnit.MILLISECONDS)
+            .apply { AndroidNetworkInspector.configure(this) }
+            .build()
 
     suspend fun connect() {
         val myId = webSocketIdCounter.incrementAndGet()
@@ -106,7 +134,10 @@ class DiscordGateway(
         }
     }
 
-    fun close(code: Int = 1000, reason: String? = null) {
+    fun close(
+        code: Int = 1000,
+        reason: String? = null,
+    ) {
         Timber.tag(TAG).i("close: code=%d, reason=%s", code, reason ?: "")
         heartbeatJob?.cancel()
         heartbeatJob = null
@@ -145,7 +176,11 @@ class DiscordGateway(
         send(presenceJson)
     }
 
-    fun resume(sessionId: String, seq: Int, token: String) {
+    fun resume(
+        sessionId: String,
+        seq: Int,
+        token: String,
+    ) {
         val frame = buildResumeFrame(sessionId, seq, token)
         send(frame)
         Timber.tag(TAG).i("resume: RESUME sent (sessionId prefix=%s, seq=%d)", sessionId.take(8), seq)
@@ -177,10 +212,15 @@ class DiscordGateway(
         }
     }
 
-    private fun createListener(openDeferred: CompletableDeferred<Unit>, wsId: Long): WebSocketListener =
+    private fun createListener(
+        openDeferred: CompletableDeferred<Unit>,
+        wsId: Long,
+    ): WebSocketListener =
         object : WebSocketListener() {
-
-            override fun onOpen(webSocket: WebSocket, response: Response) {
+            override fun onOpen(
+                webSocket: WebSocket,
+                response: Response,
+            ) {
                 if (wsId != activeWebSocketId) return
                 Timber.tag(TAG).i("onOpen: response.code=%d, wsId=%d", response.code, wsId)
                 this@DiscordGateway.webSocket = webSocket
@@ -189,7 +229,10 @@ class DiscordGateway(
                 openDeferred.complete(Unit)
             }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
+            override fun onMessage(
+                webSocket: WebSocket,
+                text: String,
+            ) {
                 if (wsId != activeWebSocketId) return
                 externalScope.launch {
                     try {
@@ -200,23 +243,38 @@ class DiscordGateway(
                 }
             }
 
-            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+            override fun onMessage(
+                webSocket: WebSocket,
+                bytes: ByteString,
+            ) {
                 Timber.tag(TAG).w("onMessage: binary frame received (%d bytes), ignoring", bytes.size)
             }
 
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            override fun onClosing(
+                webSocket: WebSocket,
+                code: Int,
+                reason: String,
+            ) {
                 Timber.tag(TAG).i("onClosing: code=%d, reason=%s, wsId=%d", code, reason, wsId)
                 runCatching { webSocket.close(1000, null) }
             }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            override fun onClosed(
+                webSocket: WebSocket,
+                code: Int,
+                reason: String,
+            ) {
                 Timber.tag(TAG).i("onClosed: code=%d, reason=%s, wsId=%d", code, reason, wsId)
                 externalScope.launch {
                     handleClose(code, reason, remote = true, closedWebSocketId = wsId)
                 }
             }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            override fun onFailure(
+                webSocket: WebSocket,
+                t: Throwable,
+                response: Response?,
+            ) {
                 if (wsId != activeWebSocketId) return
                 Timber.tag(TAG).i(
                     "onFailure: response=%s, wsId=%d, cause=[%s] %s",
@@ -231,30 +289,36 @@ class DiscordGateway(
                 externalScope.launch {
                     val code = response?.code ?: 4000
                     val retryAfter = response?.header("Retry-After")
-                    val reason = if (retryAfter != null) {
-                        "${t.message ?: "failure"};retry_after=$retryAfter"
-                    } else {
-                        t.message ?: "failure"
-                    }
+                    val reason =
+                        if (retryAfter != null) {
+                            "${t.message ?: "failure"};retry_after=$retryAfter"
+                        } else {
+                            t.message ?: "failure"
+                        }
                     handleClose(code, reason, remote = false, closedWebSocketId = wsId)
                 }
             }
         }
 
     private suspend fun handleFrame(text: String) {
-        val json = try {
-            JSONObject(text)
-        } catch (e: Throwable) {
-            Timber.tag(TAG).e(e, "handleFrame: invalid JSON")
-            return
-        }
+        val json =
+            try {
+                JSONObject(text)
+            } catch (e: Throwable) {
+                Timber.tag(TAG).e(e, "handleFrame: invalid JSON")
+                return
+            }
 
         val op = json.optInt("op", -1)
         val d: JSONObject? = json.optJSONObject("d")
         val t: String? = if (json.has("t")) json.optString("t") else null
 
-        Timber.tag(TAG).v("handleFrame: op=%d t=%s seq=%d",
-            op, t ?: "", json.optInt("s", 0))
+        Timber.tag(TAG).v(
+            "handleFrame: op=%d t=%s seq=%d",
+            op,
+            t ?: "",
+            json.optInt("s", 0),
+        )
 
         if (json.has("s") && !json.isNull("s")) {
             val seq = json.optInt("s", 0)
@@ -263,42 +327,51 @@ class DiscordGateway(
 
         when (op) {
             HELLO -> {
-                val interval = d?.optLong("heartbeat_interval", DEFAULT_HEARTBEAT_MS)
-                    ?: DEFAULT_HEARTBEAT_MS
+                val interval =
+                    d?.optLong("heartbeat_interval", DEFAULT_HEARTBEAT_MS)
+                        ?: DEFAULT_HEARTBEAT_MS
                 Timber.tag(TAG).d("handleFrame: HELLO received, heartbeatInterval=%dms", interval)
                 startHeartbeat(interval)
                 _events.emit(GatewayEvent.Hello(interval))
             }
+
             HEARTBEAT_ACK -> {
                 lastAckAtMs.set(System.currentTimeMillis())
                 _events.emit(GatewayEvent.HeartbeatAck(_currentSeq))
             }
+
             DISPATCH -> {
                 when (t) {
                     "READY" -> {
                         val data = d ?: JSONObject()
                         val sessionId = data.optString("session_id", "")
-                        val resumeUrl: String? = data.optString("resume_gateway_url", "")
-                            .takeIf { it.isNotEmpty() }
+                        val resumeUrl: String? =
+                            data
+                                .optString("resume_gateway_url", "")
+                                .takeIf { it.isNotEmpty() }
                         _sessionId = sessionId
                         Timber.tag(TAG).d(
                             "handleFrame: READY parsed (sessionId prefix=%s, resumeUrl=%s)",
-                            sessionId.take(8), resumeUrl?.take(60),
+                            sessionId.take(8),
+                            resumeUrl?.take(60),
                         )
                         if (resumeUrl != null) setGatewayUrl(resumeUrl)
                         reconnectAttempts = 0
                         _events.emit(GatewayEvent.Ready(sessionId, resumeUrl))
                     }
+
                     "RESUMED" -> {
                         reconnectAttempts = 0
                         Timber.tag(TAG).d("handleFrame: RESUMED parsed (sessionId prefix=%s)", _sessionId?.take(8))
                         _events.emit(GatewayEvent.Resumed(_sessionId.orEmpty()))
                     }
+
                     else -> {
                         _events.emit(GatewayEvent.TextDispatch(op, t, d ?: JSONObject()))
                     }
                 }
             }
+
             INVALID_SESSION -> {
                 val resumable = (json.opt("d") as? Boolean) ?: false
                 Timber.tag(TAG).w("INVALID_SESSION: resumable=%s", resumable)
@@ -308,24 +381,34 @@ class DiscordGateway(
                 _events.emit(GatewayEvent.InvalidSession(resumable))
                 webSocket?.close(4000, "invalid session")
             }
+
             HEARTBEAT -> {
                 heartbeat(_currentSeq)
             }
+
             RECONNECT -> {
                 Timber.tag(TAG).w("RECONNECT requested by server, closing 4000")
                 webSocket?.close(4000, "reconnect requested")
             }
+
             else -> {
                 _events.emit(GatewayEvent.TextDispatch(op, t, d ?: JSONObject()))
             }
         }
     }
 
-    private suspend fun handleClose(code: Int, reason: String, remote: Boolean, closedWebSocketId: Long) {
+    private suspend fun handleClose(
+        code: Int,
+        reason: String,
+        remote: Boolean,
+        closedWebSocketId: Long,
+    ) {
         if (closedWebSocketId != activeWebSocketId) {
             Timber.tag(TAG).i(
                 "handleClose: ignoring stale WS close (closedId=%d, activeId=%d, code=%d)",
-                closedWebSocketId, activeWebSocketId, code,
+                closedWebSocketId,
+                activeWebSocketId,
+                code,
             )
             return
         }
@@ -345,12 +428,13 @@ class DiscordGateway(
             return
         }
 
-        val action = DiscordReconnectStrategy.decide(
-            closeCode = code,
-            hadSession = _sessionId != null,
-            seq = _currentSeq,
-            sessionId = _sessionId,
-        )
+        val action =
+            DiscordReconnectStrategy.decide(
+                closeCode = code,
+                hadSession = _sessionId != null,
+                seq = _currentSeq,
+                sessionId = _sessionId,
+            )
         Timber.tag(TAG).i("handleClose: strategy=%s for closeCode=%d", action::class.simpleName, code)
 
         when (action) {
@@ -358,12 +442,15 @@ class DiscordGateway(
                 Timber.tag(TAG).w("SurfaceFatal for closeCode=%d, giving up", code)
                 resetForFreshIdentify()
             }
+
             is ReconnectAction.RefreshAndReIdentify -> {
                 Timber.tag(TAG).w("RefreshAndReIdentify for closeCode=%d, delegating to manager", code)
                 _events.emit(GatewayEvent.RefreshToken)
             }
+
             is ReconnectAction.Resume,
-            is ReconnectAction.ReIdentify -> {
+            is ReconnectAction.ReIdentify,
+            -> {
                 if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
                     Timber.tag(TAG).w("max reconnect attempts reached (%d), giving up", MAX_RECONNECT_ATTEMPTS)
                     _events.emit(
@@ -372,12 +459,13 @@ class DiscordGateway(
                     return
                 }
                 reconnectAttempts++
-                val delay = if (code == 429) {
-                    val retryAfter = parseRetryAfter(reason)
-                    retryAfter.coerceAtLeast(60_000L)
-                } else {
-                    reconnectDelayMs(reconnectAttempts)
-                }
+                val delay =
+                    if (code == 429) {
+                        val retryAfter = parseRetryAfter(reason)
+                        retryAfter.coerceAtLeast(60_000L)
+                    } else {
+                        reconnectDelayMs(reconnectAttempts)
+                    }
                 Timber.tag(TAG).i("handleClose: reconnecting in %dms (attempt %d, code=%d)", delay, reconnectAttempts, code)
                 delay(delay.milliseconds)
                 performReconnect(action)
@@ -403,6 +491,7 @@ class DiscordGateway(
                     webSocket?.close(1011, "resume failed")
                 }
             }
+
             is ReconnectAction.ReIdentify -> {
                 try {
                     val token = tokenProvider()
@@ -412,7 +501,9 @@ class DiscordGateway(
                     webSocket?.close(1011, "identify failed")
                 }
             }
+
             is ReconnectAction.SurfaceFatal -> {}
+
             is ReconnectAction.RefreshAndReIdentify -> {}
         }
     }
@@ -423,32 +514,33 @@ class DiscordGateway(
         val graceMs = jittered + HEARTBEAT_GRACE_MS
         Timber.tag(TAG).i("startHeartbeat: interval=%dms, jittered=%dms, grace=%dms", intervalMs, jittered, graceMs)
         lastAckAtMs.set(System.currentTimeMillis())
-        heartbeatJob = externalScope.launch {
-            var lastSentAt = System.currentTimeMillis()
-            var missStartMs: Long? = null
-            while (isActive && isOpen) {
-                delay(jittered.milliseconds)
-                if (!isActive || !isOpen) break
-                val lastAck = lastAckAtMs.get()
-                if (lastAck < lastSentAt) {
-                    val now = System.currentTimeMillis()
-                    val missStart = missStartMs ?: now.also { missStartMs = it }
-                    val missedDuration = now - missStart
-                    if (missedDuration > graceMs) {
-                        Timber.tag(TAG).w("heartbeat: no ACK in %d ms (grace=%d ms), closing with 4000", missedDuration, graceMs)
-                        webSocket?.close(4000, "heartbeat timeout")
-                        break
+        heartbeatJob =
+            externalScope.launch {
+                var lastSentAt = System.currentTimeMillis()
+                var missStartMs: Long? = null
+                while (isActive && isOpen) {
+                    delay(jittered.milliseconds)
+                    if (!isActive || !isOpen) break
+                    val lastAck = lastAckAtMs.get()
+                    if (lastAck < lastSentAt) {
+                        val now = System.currentTimeMillis()
+                        val missStart = missStartMs ?: now.also { missStartMs = it }
+                        val missedDuration = now - missStart
+                        if (missedDuration > graceMs) {
+                            Timber.tag(TAG).w("heartbeat: no ACK in %d ms (grace=%d ms), closing with 4000", missedDuration, graceMs)
+                            webSocket?.close(4000, "heartbeat timeout")
+                            break
+                        } else {
+                            Timber.tag(TAG).d("heartbeat: no ACK yet but within grace period (%d ms / %d ms)", missedDuration, graceMs)
+                        }
                     } else {
-                        Timber.tag(TAG).d("heartbeat: no ACK yet but within grace period (%d ms / %d ms)", missedDuration, graceMs)
+                        missStartMs = null
                     }
-                } else {
-                    missStartMs = null
+                    lastSentAt = System.currentTimeMillis()
+                    runCatching { heartbeat(_currentSeq) }
+                        .onFailure { Timber.tag(TAG).w(it, "heartbeat: send failed") }
                 }
-                lastSentAt = System.currentTimeMillis()
-                runCatching { heartbeat(_currentSeq) }
-                    .onFailure { Timber.tag(TAG).w(it, "heartbeat: send failed") }
             }
-        }
     }
 
     private fun buildIdentifyFrame(token: String): String {
@@ -464,7 +556,11 @@ class DiscordGateway(
         return wrapOp(IDENTIFY, d)
     }
 
-    private fun buildResumeFrame(sessionId: String, seq: Int, token: String): String {
+    private fun buildResumeFrame(
+        sessionId: String,
+        seq: Int,
+        token: String,
+    ): String {
         val d = JSONObject()
         d.put("token", token)
         d.put("session_id", sessionId)
@@ -483,7 +579,10 @@ class DiscordGateway(
         return root.toString()
     }
 
-    private fun wrapOp(op: Int, d: JSONObject): String {
+    private fun wrapOp(
+        op: Int,
+        d: JSONObject,
+    ): String {
         val root = JSONObject()
         root.put("op", op)
         root.put("d", d)
@@ -491,8 +590,9 @@ class DiscordGateway(
     }
 
     private fun reconnectDelayMs(attempt: Int): Long {
-        val base = (RECONNECT_BASE_DELAY_MS * (1L shl (attempt - 1)))
-            .coerceAtMost(RECONNECT_MAX_DELAY_MS)
+        val base =
+            (RECONNECT_BASE_DELAY_MS * (1L shl (attempt - 1)))
+                .coerceAtMost(RECONNECT_MAX_DELAY_MS)
         return applyJitter(base, 0.25)
     }
 
@@ -505,7 +605,10 @@ class DiscordGateway(
         return if (seconds != null) (seconds * 1000.0).toLong().coerceAtLeast(60_000L) else 60_000L
     }
 
-    private fun applyJitter(intervalMs: Long, ratio: Double): Long {
+    private fun applyJitter(
+        intervalMs: Long,
+        ratio: Double,
+    ): Long {
         if (intervalMs <= 0L) return intervalMs
         val delta = (intervalMs * ratio).toLong()
         if (delta <= 0L) return intervalMs

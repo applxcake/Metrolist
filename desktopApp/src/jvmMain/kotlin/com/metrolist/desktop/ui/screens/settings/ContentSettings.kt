@@ -139,11 +139,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                             selected = Settings.shared.contentCountry == code,
                                             role = Role.RadioButton,
                                             onClick = {
-                                            Settings.shared.contentCountry = code
-                                            countryExpanded = false
+                                                Settings.shared.contentCountry = code
+                                                countryExpanded = false
                                             },
-                                        )
-                                        .padding(12.dp),
+                                        ).padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
@@ -411,7 +410,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                         checked = Settings.shared.getHomeSectionOrderList().isNotEmpty(),
                         onCheckedChange = { enabled ->
                             if (enabled) {
-                                Settings.shared.setHomeSectionOrderList(HomeState.homePageData.sections.indices.toList())
+                                Settings.shared.setHomeSectionOrderList(
+                                    HomeState.homePageData.sections.indices
+                                        .toList(),
+                                )
                             } else {
                                 Settings.shared.setHomeSectionOrderList(emptyList())
                             }
@@ -496,11 +498,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                             selected = Settings.shared.quickPicksMode == code,
                                             role = Role.RadioButton,
                                             onClick = {
-                                            Settings.shared.quickPicksMode = code
-                                            quickPicksExpanded = false
+                                                Settings.shared.quickPicksMode = code
+                                                quickPicksExpanded = false
                                             },
-                                        )
-                                        .padding(12.dp),
+                                        ).padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
@@ -547,6 +548,7 @@ fun HomeSectionOrderList(colorScheme: ColorScheme) {
             val section = sections.getOrNull(sectionIndex)
             if (section != null) {
                 val orderIndex = currentOrder.indexOf(sectionIndex)
+
                 fun moveSection(toIndex: Int) {
                     Settings.shared.setHomeSectionOrderList(
                         currentOrder.toMutableList().apply { add(toIndex, removeAt(orderIndex)) },
@@ -566,15 +568,43 @@ fun HomeSectionOrderList(colorScheme: ColorScheme) {
                                     .semantics {
                                         customActions =
                                             buildList {
-                                                if (orderIndex > 0) add(CustomAccessibilityAction("Move up") { moveSection(orderIndex - 1); true })
-                                                if (orderIndex < currentOrder.lastIndex) add(CustomAccessibilityAction("Move down") { moveSection(orderIndex + 1); true })
+                                                if (orderIndex >
+                                                    0
+                                                ) {
+                                                    add(
+                                                        CustomAccessibilityAction("Move up") {
+                                                            moveSection(orderIndex - 1)
+                                                            true
+                                                        },
+                                                    )
+                                                }
+                                                if (orderIndex <
+                                                    currentOrder.lastIndex
+                                                ) {
+                                                    add(
+                                                        CustomAccessibilityAction("Move down") {
+                                                            moveSection(orderIndex + 1)
+                                                            ; true
+                                                        },
+                                                    )
+                                                }
                                             }
                                     }.onPreviewKeyEvent { event ->
                                         if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
                                         when {
-                                            event.key == Key.DirectionUp && orderIndex > 0 -> { moveSection(orderIndex - 1); true }
-                                            event.key == Key.DirectionDown && orderIndex < currentOrder.lastIndex -> { moveSection(orderIndex + 1); true }
-                                            else -> false
+                                            event.key == Key.DirectionUp && orderIndex > 0 -> {
+                                                moveSection(orderIndex - 1)
+                                                true
+                                            }
+
+                                            event.key == Key.DirectionDown && orderIndex < currentOrder.lastIndex -> {
+                                                moveSection(orderIndex + 1)
+                                                true
+                                            }
+
+                                            else -> {
+                                                false
+                                            }
                                         }
                                     }.focusable()
                                     .padding(horizontal = 8.dp, vertical = 4.dp),

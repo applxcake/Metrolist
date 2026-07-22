@@ -48,8 +48,7 @@ class PlayerClientDirector(
                 .filterNot {
                     it.clientName in excludedClients ||
                         (!it.useWebPoTokens && it.profileId(usedPoToken = false) in excludedClients)
-                }
-                .let { resolvedClients ->
+                }.let { resolvedClients ->
                     if (directAudioOnlyClients) resolvedClients.filterNot { it.useWebPoTokens } else resolvedClients
                 }
         YtLogger.d(
@@ -74,8 +73,10 @@ class PlayerClientDirector(
                         client.useWebPoTokens && innerTube.hasSapCookieAuth(),
                     forcePoToken =
                         untokenizedProfileFailed ||
-                            (forceTokenizedTvHtml5 &&
-                                client.clientName == YouTubeClient.TVHTML5.clientName),
+                            (
+                                forceTokenizedTvHtml5 &&
+                                    client.clientName == YouTubeClient.TVHTML5.clientName
+                            ),
                 )
             val attempt = attemptResult.attempt
             if (attempt != null) {
@@ -337,8 +338,7 @@ class PlayerClientDirector(
         return response
     }
 
-    private fun isPlayable(response: PlayerResponse): Boolean =
-        response.playabilityStatus.status == "OK" && hasUsableAudioFormat(response)
+    private fun isPlayable(response: PlayerResponse): Boolean = response.playabilityStatus.status == "OK" && hasUsableAudioFormat(response)
 
     private fun hasUsableAudioFormat(response: PlayerResponse): Boolean {
         val streamingData = response.streamingData ?: return false
@@ -359,12 +359,13 @@ class PlayerClientDirector(
     }
 
     private fun YouTubeClient.profileId(usedPoToken: Boolean): String {
-        val base = buildString {
-            append(clientName)
-            append('_')
-            append(friendlyName ?: clientVersion)
-            if (isEmbedded) append("_embedded")
-        }
+        val base =
+            buildString {
+                append(clientName)
+                append('_')
+                append(friendlyName ?: clientVersion)
+                if (isEmbedded) append("_embedded")
+            }
         val safeBase = base.replace(Regex("[^A-Za-z0-9_.-]"), "_")
         return "${safeBase}_${if (usedPoToken) "po" else "nopo"}"
     }

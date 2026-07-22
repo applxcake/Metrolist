@@ -12,11 +12,6 @@ import android.webkit.WebViewClient
 import androidx.annotation.MainThread
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.youtube.logging.YtLogger
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -33,6 +28,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -90,7 +90,10 @@ internal class BotGuardPoTokenMinter private constructor(
         scope.launch(exceptionHandler) {
             val html =
                 withContext(Dispatchers.IO) {
-                    webView.context.assets.open(ASSET_NAME).bufferedReader().use { it.readText() }
+                    webView.context.assets
+                        .open(ASSET_NAME)
+                        .bufferedReader()
+                        .use { it.readText() }
                 }
             val data = html.replaceFirst("</script>", "\n$JS_INTERFACE.downloadAndRunBotguard()</script>")
             webView.loadDataWithBaseURL("https://www.youtube.com", data, "text/html", "utf-8", null)
@@ -105,7 +108,8 @@ internal class BotGuardPoTokenMinter private constructor(
         ) { responseBody ->
             val challengeData = parseChallengeData(responseBody)
             webView.evaluateJavascript(
-                """try {
+                """
+                try {
                     const data = $challengeData;
                     runBotGuard(data).then(function(result) {
                         globalThis.webPoSignalOutput = result.webPoSignalOutput;
@@ -115,7 +119,8 @@ internal class BotGuardPoTokenMinter private constructor(
                     });
                 } catch (error) {
                     $JS_INTERFACE.onJsInitializationError(String(error));
-                }""".trimIndent(),
+                }
+                """.trimIndent(),
                 null,
             )
         }
@@ -130,7 +135,8 @@ internal class BotGuardPoTokenMinter private constructor(
             val (integrityToken, lifetimeSeconds) = parseIntegrityTokenData(responseBody)
             expiresAtMs = System.currentTimeMillis() + (lifetimeSeconds - EXPIRY_MARGIN_SECONDS).coerceAtLeast(60L) * 1000L
             webView.evaluateJavascript(
-                """try {
+                """
+                try {
                     globalThis.integrityToken = $integrityToken;
                     createPoTokenMinter(webPoSignalOutput, integrityToken).then(function() {
                         $JS_INTERFACE.onMinterCreated();
@@ -139,7 +145,8 @@ internal class BotGuardPoTokenMinter private constructor(
                     });
                 } catch (error) {
                     $JS_INTERFACE.onJsInitializationError(String(error));
-                }""".trimIndent(),
+                }
+                """.trimIndent(),
                 null,
             )
         }
@@ -167,7 +174,8 @@ internal class BotGuardPoTokenMinter private constructor(
                         pendingTokens[requestKey] = continuation
                         continuation.invokeOnCancellation { pendingTokens.remove(requestKey) }
                         webView.evaluateJavascript(
-                            """(function() {
+                            """
+                            (function() {
                                 const requestKey = "$requestKey";
                                 try {
                                     obtainPoToken(${stringToU8(identifier)}).then(function(token) {
@@ -178,7 +186,8 @@ internal class BotGuardPoTokenMinter private constructor(
                                 } catch (error) {
                                     $JS_INTERFACE.onTokenError(requestKey, String(error));
                                 }
-                            })();""".trimIndent(),
+                            })();
+                            """.trimIndent(),
                             null,
                         )
                     }
@@ -298,7 +307,8 @@ internal class BotGuardPoTokenMinter private constructor(
         private const val GENERATE_TIMEOUT_MS = 5_000L
         private const val EXPIRY_MARGIN_SECONDS = 600L
         private val httpClient =
-            OkHttpClient.Builder()
+            OkHttpClient
+                .Builder()
                 .apply { AndroidNetworkInspector.configure(this) }
                 .build()
 

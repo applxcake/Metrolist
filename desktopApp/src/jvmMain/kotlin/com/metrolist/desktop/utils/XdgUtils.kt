@@ -12,8 +12,19 @@ import java.io.File
  * Prefer using the shared version directly.
  */
 object XdgUtils {
-    fun getXdgDataHome(): File = com.metrolist.shared.utils.XdgUtils.getXdgDataHome()
-    fun getXdgCacheHome(): File = com.metrolist.shared.utils.XdgUtils.getXdgCacheHome()
-    fun getXdgStateHome(): File = com.metrolist.shared.utils.XdgUtils.getXdgStateHome()
-    fun getXdgConfigHome(): File = com.metrolist.shared.utils.XdgUtils.getXdgConfigHome()
+    fun getXdgDataHome(): File =
+        com.metrolist.shared.utils.XdgUtils
+            .getXdgDataHome()
+
+    fun getXdgCacheHome(): File =
+        com.metrolist.shared.utils.XdgUtils
+            .getXdgCacheHome()
+
+    fun getXdgStateHome(): File =
+        com.metrolist.shared.utils.XdgUtils
+            .getXdgStateHome()
+
+    fun getXdgConfigHome(): File =
+        com.metrolist.shared.utils.XdgUtils
+            .getXdgConfigHome()
 }

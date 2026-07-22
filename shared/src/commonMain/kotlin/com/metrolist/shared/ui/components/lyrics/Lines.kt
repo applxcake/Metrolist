@@ -71,54 +71,58 @@ internal fun InlineLyricsLine(
     textMeasurer: TextMeasurer,
     isInteractive: Boolean = true,
 ) {
-    val animStyle = remember(Settings.shared.lyricsAnimationStyle) {
-        LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
-    }
+    val animStyle =
+        remember(Settings.shared.lyricsAnimationStyle) {
+            LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
+        }
     val hasRealWords = !entry.words.isNullOrEmpty() || !entry.romanizedWords.isNullOrEmpty()
     val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE && hasRealWords
 
     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
-    val allWords = if (romanizeAsMain) {
-        entry.romanizedWords ?: entry.words
-    } else {
-        entry.words
-    }
+    val allWords =
+        if (romanizeAsMain) {
+            entry.romanizedWords ?: entry.words
+        } else {
+            entry.words
+        }
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
-    val bgWords   = remember(allWords) {
-        allWords
-            ?.filter { it.isBackground }
-            ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
-            .takeIf { !it.isNullOrEmpty() }
-    }
-    val hasBg     = bgWords != null
+    val bgWords =
+        remember(allWords) {
+            allWords
+                ?.filter { it.isBackground }
+                ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
+                .takeIf { !it.isNullOrEmpty() }
+        }
+    val hasBg = bgWords != null
 
-    val colorScheme       = MaterialTheme.colorScheme
-    val lyricsTextSize    = Settings.shared.lyricsTextSize * textSizeMultiplier
+    val colorScheme = MaterialTheme.colorScheme
+    val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    val activeAlpha  = 1f
+    val activeAlpha = 1f
     val focusedAlpha = 0.15f
-    val targetAlpha = if (isActive || isSelectionMode) {
-        activeAlpha
-    } else if (isAutoScrollEnabled) {
-        when (distance) {
-            0    -> focusedAlpha
-            1, 2 -> 0.12f
-            3    -> 0.09f
-            else -> 0.06f
+    val targetAlpha =
+        if (isActive || isSelectionMode) {
+            activeAlpha
+        } else if (isAutoScrollEnabled) {
+            when (distance) {
+                0 -> focusedAlpha
+                1, 2 -> 0.12f
+                3 -> 0.09f
+                else -> 0.06f
+            }
+        } else {
+            0.6f
         }
-    } else {
-        0.6f
-    }
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
-    val animatedAlpha    by animateFloatAsState(
+    val animatedAlpha by animateFloatAsState(
         targetAlpha,
         tween(staggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsLineAlpha"
+        label = "lyricsLineAlpha",
     )
     val visibilityFactor by animateFloatAsState(
         if (isActive || isSelectionMode) 1f else 0f,
@@ -126,127 +130,134 @@ internal fun InlineLyricsLine(
         label = "lyricsLineVisibility",
     )
 
-    val targetScale = if (isActive || isSelectionMode) {
-        1.0f
-    } else if (isAutoScrollEnabled) {
-        when (distance) {
-            0, 1 -> 0.97f
-            2, 3 -> 0.93f
-            4    -> 0.90f
-            else -> 0.85f
+    val targetScale =
+        if (isActive || isSelectionMode) {
+            1.0f
+        } else if (isAutoScrollEnabled) {
+            when (distance) {
+                0, 1 -> 0.97f
+                2, 3 -> 0.93f
+                4 -> 0.90f
+                else -> 0.85f
+            }
+        } else {
+            0.92f
         }
-    } else {
-        0.92f
-    }
-    val animatedScaleState = animateFloatAsState(
-        targetScale,
-        tween(scaleStaggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsLineScale"
-    )
+    val animatedScaleState =
+        animateFloatAsState(
+            targetScale,
+            tween(scaleStaggerDurationMs, easing = FastOutSlowInEasing),
+            label = "lyricsLineScale",
+        )
     val lineColor = textColor.copy(alpha = animatedAlpha)
 
     val isRtlContent = remember(entry.text) { isRtlText(entry.text) }
     val hasJoiningScript = remember(entry.text) { containsJoiningScript(entry.text) }
 
     val bodyFontFamily = MaterialTheme.typography.bodyLarge.fontFamily
-    val mainStyle = remember(lyricsTextSize, lyricsLineSpacing, hasJoiningScript, alignment, isRtlContent, bodyFontFamily) {
-        TextStyle(
-            fontSize      = lyricsTextSize.sp,
-            fontWeight    = FontWeight.Bold,
-            lineHeight    = (lyricsTextSize * lyricsLineSpacing).sp,
-            letterSpacing = if (hasJoiningScript) 0.sp else (-0.5).sp,
-            textAlign     = alignment,
-            textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
-            fontFamily    = bodyFontFamily,
-            textMotion    = TextMotion.Animated,
-            lineHeightStyle = LineHeightStyle(
-                alignment = LineHeightStyle.Alignment.Center,
-                trim      = LineHeightStyle.Trim.Both,
-            ),
-        )
-    }
+    val mainStyle =
+        remember(lyricsTextSize, lyricsLineSpacing, hasJoiningScript, alignment, isRtlContent, bodyFontFamily) {
+            TextStyle(
+                fontSize = lyricsTextSize.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = (lyricsTextSize * lyricsLineSpacing).sp,
+                letterSpacing = if (hasJoiningScript) 0.sp else (-0.5).sp,
+                textAlign = alignment,
+                textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
+                fontFamily = bodyFontFamily,
+                textMotion = TextMotion.Animated,
+                lineHeightStyle =
+                    LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both,
+                    ),
+            )
+        }
 
-    val bgStyle = remember(mainStyle, lyricsTextSize, lyricsLineSpacing) {
-        mainStyle.copy(
-            fontSize   = (lyricsTextSize * 0.7f).sp,
-            lineHeight = (lyricsTextSize * 0.7f * lyricsLineSpacing).sp,
-            fontStyle  = FontStyle.Italic,
-        )
-    }
+    val bgStyle =
+        remember(mainStyle, lyricsTextSize, lyricsLineSpacing) {
+            mainStyle.copy(
+                fontSize = (lyricsTextSize * 0.7f).sp,
+                lineHeight = (lyricsTextSize * 0.7f * lyricsLineSpacing).sp,
+                fontStyle = FontStyle.Italic,
+            )
+        }
 
-    val bgText   = remember(bgWords) {
-        bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
-    }
+    val bgText =
+        remember(bgWords) {
+            bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+        }
 
-    val hAlign = when (alignment) {
-        TextAlign.Center -> Alignment.CenterHorizontally
-        TextAlign.End    -> Alignment.End
-        else             -> Alignment.Start
-    }
+    val hAlign =
+        when (alignment) {
+            TextAlign.Center -> Alignment.CenterHorizontally
+            TextAlign.End -> Alignment.End
+            else -> Alignment.Start
+        }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val s = animatedScaleState.value
-                scaleX = s
-                scaleY = s
-                transformOrigin = TransformOrigin.Center
-            }
-            .background(
-                color = if (isSelected) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
-                shape = RoundedCornerShape(12.dp),
-            )
-            .clip(RoundedCornerShape(12.dp))
-            .then(
-                if (isInteractive) {
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button) { onSeek() }
-                        .semantics {
-                            if (isSelectionMode) selected = isSelected
-                        }
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        contentAlignment = when (alignment) {
-            TextAlign.Center -> Alignment.Center
-            TextAlign.End    -> Alignment.CenterEnd
-            else             -> Alignment.CenterStart
-        },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val s = animatedScaleState.value
+                    scaleX = s
+                    scaleY = s
+                    transformOrigin = TransformOrigin.Center
+                }.background(
+                    color = if (isSelected) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
+                    shape = RoundedCornerShape(12.dp),
+                ).clip(RoundedCornerShape(12.dp))
+                .then(
+                    if (isInteractive) {
+                        Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) { onSeek() }
+                            .semantics {
+                                if (isSelectionMode) selected = isSelected
+                            }
+                    } else {
+                        Modifier
+                    },
+                ).padding(horizontal = 12.dp, vertical = 12.dp),
+        contentAlignment =
+            when (alignment) {
+                TextAlign.Center -> Alignment.Center
+                TextAlign.End -> Alignment.CenterEnd
+                else -> Alignment.CenterStart
+            },
     ) {
         Column(horizontalAlignment = hAlign) {
             val bgMargin = 10.dp
-            val bgBeforeMain = remember(mainWords, bgWords) {
-                val mainStart = mainWords?.firstOrNull()?.startTime
-                val bgStart = bgWords?.firstOrNull()?.startTime
-                mainStart != null && bgStart != null && bgStart < mainStart
-            }
+            val bgBeforeMain =
+                remember(mainWords, bgWords) {
+                    val mainStart = mainWords?.firstOrNull()?.startTime
+                    val bgStart = bgWords?.firstOrNull()?.startTime
+                    mainStart != null && bgStart != null && bgStart < mainStart
+                }
 
             val mainContent: @Composable () -> Unit = {
                 // Main vocal
                 if (isWordAnimEnabled && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode) {
                     WordLevelLyrics(
-                        mainText        = mainText,
-                        words           = mainWords,
-                        isActiveLine    = isActive,
+                        mainText = mainText,
+                        words = mainWords,
+                        isActiveLine = isActive,
                         currentPosition = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
-                        lyricStyle      = mainStyle,
-                        lineColor       = lineColor,
+                        lyricStyle = mainStyle,
+                        lineColor = lineColor,
                         expressiveAccent = textColor,
-                        isBackground    = false,
-                        focusedAlpha    = focusedAlpha,
-                        alignment       = alignment,
-                        textMeasurer    = textMeasurer,
-                        animationStyle  = animStyle,
+                        isBackground = false,
+                        focusedAlpha = focusedAlpha,
+                        alignment = alignment,
+                        textMeasurer = textMeasurer,
+                        animationStyle = animStyle,
                     )
                 } else {
                     Text(
-                        text     = mainText,
-                        style    = mainStyle.copy(color = lineColor),
+                        text = mainText,
+                        style = mainStyle.copy(color = lineColor),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -258,43 +269,45 @@ internal fun InlineLyricsLine(
                     val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
                     AnimatedVisibility(
                         visible = isActive || isSelectionMode,
-                        enter = fadeIn(tween(350, easing = FastOutSlowInEasing)) +
-                            expandVertically(
-                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                            ),
-                        exit = fadeOut(tween(300, easing = FastOutSlowInEasing)) +
-                            shrinkVertically(
-                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-                            ),
+                        enter =
+                            fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                                expandVertically(
+                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                ),
+                        exit =
+                            fadeOut(tween(300, easing = FastOutSlowInEasing)) +
+                                shrinkVertically(
+                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                                ),
                     ) {
                         Box(
-                            modifier = Modifier
-                                .padding(
-                                    top    = if (bgBeforeMain) 0.dp else bgMargin,
-                                    bottom = if (bgBeforeMain) bgMargin else 0.dp,
-                                )
-                                .graphicsLayer { alpha = targetBgAlpha },
+                            modifier =
+                                Modifier
+                                    .padding(
+                                        top = if (bgBeforeMain) 0.dp else bgMargin,
+                                        bottom = if (bgBeforeMain) bgMargin else 0.dp,
+                                    ).graphicsLayer { alpha = targetBgAlpha },
                         ) {
                             if (isWordAnimEnabled && isActive && bgWords.isNotEmpty() && !isSelectionMode) {
                                 WordLevelLyrics(
-                                    mainText        = bgText,
-                                    words           = bgWords,
-                                    isActiveLine    = isActive,
+                                    mainText = bgText,
+                                    words = bgWords,
+                                    isActiveLine = isActive,
                                     currentPosition = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle      = bgStyle,
-                                    lineColor       = textColor,
+                                    lyricStyle = bgStyle,
+                                    lineColor = textColor,
                                     expressiveAccent = textColor,
-                                    isBackground    = true,
-                                    focusedAlpha    = focusedAlpha,
-                                    alignment       = alignment,
-                                    textMeasurer    = textMeasurer,
-                                    animationStyle  = animStyle,
+                                    isBackground = true,
+                                    focusedAlpha = focusedAlpha,
+                                    alignment = alignment,
+                                    textMeasurer = textMeasurer,
+                                    animationStyle = animStyle,
                                 )
                             } else if (bgText.isNotBlank()) {
                                 Text(
-                                    text     = bgText,
-                                    style    = bgStyle.copy(color = textColor),
+                                    text = bgText,
+                                    style = bgStyle.copy(color = textColor),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -312,108 +325,127 @@ internal fun InlineLyricsLine(
             }
 
             val romanizeAsMainSetting = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain
-            val roman = remember(entry.romanizedText, entry.text, isRomanizationEnabled) {
-                if (isRomanizationEnabled) {
-                    entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
-                } else null
-            }
-            val translated = remember(entry.translatedText, entry.text, roman) {
-                entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
-            }
+            val roman =
+                remember(entry.romanizedText, entry.text, isRomanizationEnabled) {
+                    if (isRomanizationEnabled) {
+                        entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
+                    } else {
+                        null
+                    }
+                }
+            val translated =
+                remember(entry.translatedText, entry.text, roman) {
+                    entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
+                }
 
             if (romanizeAsMainSetting && roman != null) {
                 val origWords = remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
                 if (isActive && isWordAnimEnabled && !isSelectionMode && !origWords.isNullOrEmpty()) {
                     WordLevelLyrics(
-                        mainText          = entry.text,
-                        words             = origWords,
-                        isActiveLine      = true,
-                        currentPosition   = currentPosition,
+                        mainText = entry.text,
+                        words = origWords,
+                        isActiveLine = true,
+                        currentPosition = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
-                        lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor         = lineColor,
-                        expressiveAccent  = textColor,
-                        isBackground      = false,
-                        focusedAlpha      = focusedAlpha,
-                        alignment         = alignment,
-                        textMeasurer      = textMeasurer,
-                        animationStyle    = animStyle,
+                        lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
+                        lineColor = lineColor,
+                        expressiveAccent = textColor,
+                        isBackground = false,
+                        focusedAlpha = focusedAlpha,
+                        alignment = alignment,
+                        textMeasurer = textMeasurer,
+                        animationStyle = animStyle,
                     )
                 } else {
                     Text(
                         text = entry.text,
-                        style = bgStyle.copy(
-                            color = lineColor,
-                            fontStyle = FontStyle.Normal,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
+                        style =
+                            bgStyle.copy(
+                                color = lineColor,
+                                fontStyle = FontStyle.Normal,
+                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
                     )
                 }
             } else if (roman != null) {
-                val romanSecondaryWords = remember(roman, entry.romanizedWords) {
-                    entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
-                }
+                val romanSecondaryWords =
+                    remember(roman, entry.romanizedWords) {
+                        entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
+                    }
                 if (isActive && isWordAnimEnabled && !isSelectionMode && !romanSecondaryWords.isNullOrEmpty()) {
                     WordLevelLyrics(
-                        mainText          = roman,
-                        words             = romanSecondaryWords,
-                        isActiveLine      = true,
-                        currentPosition   = currentPosition,
+                        mainText = roman,
+                        words = romanSecondaryWords,
+                        isActiveLine = true,
+                        currentPosition = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
-                        lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor         = lineColor,
-                        expressiveAccent  = textColor,
-                        isBackground      = false,
-                        focusedAlpha      = focusedAlpha,
-                        alignment         = alignment,
-                        textMeasurer      = textMeasurer,
-                        animationStyle    = animStyle,
+                        lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
+                        lineColor = lineColor,
+                        expressiveAccent = textColor,
+                        isBackground = false,
+                        focusedAlpha = focusedAlpha,
+                        alignment = alignment,
+                        textMeasurer = textMeasurer,
+                        animationStyle = animStyle,
                     )
                 } else {
                     Text(
                         text = roman,
-                        style = bgStyle.copy(
-                            color = lineColor,
-                            fontStyle = FontStyle.Normal,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
+                        style =
+                            bgStyle.copy(
+                                color = lineColor,
+                                fontStyle = FontStyle.Normal,
+                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
                     )
                 }
             }
 
             if (translated != null && !romanizeAsMainSetting) {
-                val translatedWords = remember(translated, entry.words, entry.time, entry.endTime) {
-                    if (!entry.words.isNullOrEmpty()) buildFakeTranslatedWords(translated, entry)?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() } else null
-                }
+                val translatedWords =
+                    remember(translated, entry.words, entry.time, entry.endTime) {
+                        if (!entry.words.isNullOrEmpty()) {
+                            buildFakeTranslatedWords(translated, entry)
+                                ?.filter {
+                                    !it.isBackground
+                                }?.takeIf { !it.isNullOrEmpty() }
+                        } else {
+                            null
+                        }
+                    }
                 if (isActive && isWordAnimEnabled && !isSelectionMode && !translatedWords.isNullOrEmpty()) {
                     WordLevelLyrics(
-                        mainText          = translated,
-                        words             = translatedWords,
-                        isActiveLine      = true,
-                        currentPosition   = currentPosition,
+                        mainText = translated,
+                        words = translatedWords,
+                        isActiveLine = true,
+                        currentPosition = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
-                        lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor         = lineColor,
-                        expressiveAccent  = textColor,
-                        isBackground      = false,
-                        focusedAlpha      = focusedAlpha,
-                        alignment         = alignment,
-                        textMeasurer      = textMeasurer,
+                        lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
+                        lineColor = lineColor,
+                        expressiveAccent = textColor,
+                        isBackground = false,
+                        focusedAlpha = focusedAlpha,
+                        alignment = alignment,
+                        textMeasurer = textMeasurer,
                     )
                 } else {
                     Text(
                         text = translated,
-                        style = bgStyle.copy(
-                            color = lineColor,
-                            fontStyle = FontStyle.Normal,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
+                        style =
+                            bgStyle.copy(
+                                color = lineColor,
+                                fontStyle = FontStyle.Normal,
+                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
                     )
                 }
             }
@@ -461,9 +493,10 @@ private fun buildFakeTranslatedWords(
 
     val sourceWords = entry.words?.filter { !it.isBackground }.orEmpty()
     val startTime = sourceWords.firstOrNull()?.startTime ?: (entry.time / 1000.0)
-    val endTime = sourceWords.lastOrNull()?.endTime
-        ?: entry.endTime?.let { it / 1000.0 }
-        ?: (startTime + (chunks.size * 0.24).coerceAtLeast(1.2))
+    val endTime =
+        sourceWords.lastOrNull()?.endTime
+            ?: entry.endTime?.let { it / 1000.0 }
+            ?: (startTime + (chunks.size * 0.24).coerceAtLeast(1.2))
     val duration = (endTime - startTime).coerceAtLeast(0.4)
     val totalWeight = chunks.sumOf { (_, clean) -> clean.length.coerceAtLeast(1) }.toDouble().coerceAtLeast(1.0)
 
@@ -483,11 +516,14 @@ private fun buildFakeTranslatedWords(
 }
 
 private fun splitTranslatedLyricChunks(text: String): List<Pair<String, String>> {
-    val matches = Regex("\\S+\\s*").findAll(text).mapNotNull { match ->
-        val raw = match.value
-        val clean = raw.trimEnd()
-        clean.takeIf { it.isNotBlank() }?.let { raw to it }
-    }.toList()
+    val matches =
+        Regex("\\S+\\s*")
+            .findAll(text)
+            .mapNotNull { match ->
+                val raw = match.value
+                val clean = raw.trimEnd()
+                clean.takeIf { it.isNotBlank() }?.let { raw to it }
+            }.toList()
     if (matches.size > 1) return matches
 
     return text.mapIndexedNotNull { index, char ->
@@ -508,15 +544,15 @@ internal class LyricAnimationState {
     val growAnimations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
     var isFirstRun = true
 
-    fun elevationFor(key: Long): Animatable<Float, AnimationVector1D> =
-        elevations.getOrPut(key) { Animatable(0f) }
+    fun elevationFor(key: Long): Animatable<Float, AnimationVector1D> = elevations.getOrPut(key) { Animatable(0f) }
 
-    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> =
-        growAnimations.getOrPut(index) { Animatable(0f) }
+    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> = growAnimations.getOrPut(index) { Animatable(0f) }
 }
 
-internal fun packElevationKey(isHeavy: Boolean, value: Long): Long =
-    (value shl 1) or (if (isHeavy) 1L else 0L)
+internal fun packElevationKey(
+    isHeavy: Boolean,
+    value: Long,
+): Long = (value shl 1) or (if (isHeavy) 1L else 0L)
 
 internal class VisualCluster(
     val start: Int,
@@ -568,7 +604,7 @@ internal class ClusterMeta(
 internal class AlignedSyllable(
     val syllable: WordTimestamp,
     val startOffset: Int,
-    val endOffset: Int
+    val endOffset: Int,
 )
 
 internal class ReconstructedWord(
@@ -577,12 +613,13 @@ internal class ReconstructedWord(
     val wordStartTimeMs: Long,
     val wordEndTimeMs: Long,
     val wordLen: Int,
-    val syllables: List<AlignedSyllable>
+    val syllables: List<AlignedSyllable>,
 )
 
-internal fun Char.Companion.toCodePoint(high: Char, low: Char): Int {
-    return ((high.code - 0xD800) shl 10) + (low.code - 0xDC00) + 0x10000
-}
+internal fun Char.Companion.toCodePoint(
+    high: Char,
+    low: Char,
+): Int = ((high.code - 0xD800) shl 10) + (low.code - 0xDC00) + 0x10000
 
 internal fun String.codePointAt(index: Int): Int {
     if (index >= length) return 0
@@ -600,10 +637,10 @@ internal fun isCJK(text: String): Boolean {
     if (text.isEmpty()) return false
     val codePoint = text.codePointAt(0)
     return codePoint in 0x4E00..0x9FFF ||
-           codePoint in 0x3040..0x309F ||
-           codePoint in 0x30A0..0x30FF ||
-           codePoint in 0xAC00..0xD7AF ||
-           codePoint in 0x2E80..0x2EFF
+        codePoint in 0x3040..0x309F ||
+        codePoint in 0x30A0..0x30FF ||
+        codePoint in 0xAC00..0xD7AF ||
+        codePoint in 0x2E80..0x2EFF
 }
 
 internal fun isArabic(text: String): Boolean {
@@ -616,33 +653,38 @@ internal fun isJoiningScript(text: String): Boolean {
     if (text.isEmpty()) return false
     val codePoint = text.codePointAt(0)
     return codePoint in 0x0600..0x06FF || // Arabic
-           codePoint in 0x0750..0x077F || // Arabic Supplement
-           codePoint in 0x08A0..0x08FF || // Arabic Extended-A
-           codePoint in 0x0700..0x074F    // Syriac
+        codePoint in 0x0750..0x077F || // Arabic Supplement
+        codePoint in 0x08A0..0x08FF || // Arabic Extended-A
+        codePoint in 0x0700..0x074F // Syriac
 }
 
 internal fun containsJoiningScript(text: String): Boolean {
     var i = 0
     while (i < text.length) {
         val cp = text.codePointAt(i)
-        val isJoining = cp in 0x0600..0x06FF ||
-                        cp in 0x0750..0x077F ||
-                        cp in 0x08A0..0x08FF ||
-                        cp in 0x0700..0x074F
+        val isJoining =
+            cp in 0x0600..0x06FF ||
+                cp in 0x0750..0x077F ||
+                cp in 0x08A0..0x08FF ||
+                cp in 0x0700..0x074F
         if (isJoining) return true
         i += if (cp > 0xFFFF) 2 else 1
     }
     return false
 }
 
-internal fun Char.isBidiOrInvisible(): Boolean = when (this) {
-    '\u200B', '\u200C', '\u200D', // ZWSP, ZWNJ, ZWJ
-    '\u200E', '\u200F',           // LRM, RLM
-    '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', // LRE, RLE, PDF, LRO, RLO
-    '\u2066', '\u2067', '\u2068', '\u2069', // LRI, RLI, FSI, PDI
-    '\uFEFF' -> true // BOM / ZWNBSP
-    else -> false
-}
+internal fun Char.isBidiOrInvisible(): Boolean =
+    when (this) {
+        '\u200B', '\u200C', '\u200D', // ZWSP, ZWNJ, ZWJ
+        '\u200E', '\u200F', // LRM, RLM
+        '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', // LRE, RLE, PDF, LRO, RLO
+        '\u2066', '\u2067', '\u2068', '\u2069', // LRI, RLI, FSI, PDI
+        '\uFEFF',
+        -> true
+
+        // BOM / ZWNBSP
+        else -> false
+    }
 
 internal fun String.stripBidiControls(): String =
     if (this.none { it.isBidiOrInvisible() }) this else this.filterNot { it.isBidiOrInvisible() }
@@ -652,9 +694,9 @@ internal fun isRtlText(text: String): Boolean {
         if (ch.isBidiOrInvisible() || ch.isWhitespace()) continue
         val cp = ch.code
         val isRtlChar =
-            cp in 0x0590..0x08FF ||   // Hebrew, Arabic, Syriac, Thaana, Arabic Extended-A
-            cp in 0xFB1D..0xFDFF ||   // Hebrew/Arabic presentation forms A
-            cp in 0xFE70..0xFEFF     // Arabic presentation forms B
+            cp in 0x0590..0x08FF || // Hebrew, Arabic, Syriac, Thaana, Arabic Extended-A
+                cp in 0xFB1D..0xFDFF || // Hebrew/Arabic presentation forms A
+                cp in 0xFE70..0xFEFF // Arabic presentation forms B
         if (ch.isLetter()) return isRtlChar
     }
     return false

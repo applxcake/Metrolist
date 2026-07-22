@@ -2,6 +2,7 @@ package com.metrolist.android.discord
 
 import android.content.Context
 import android.text.TextUtils
+import androidx.core.text.htmlEncode
 import com.metrolist.android.R
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
@@ -13,9 +14,11 @@ import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
-import androidx.core.text.htmlEncode
 
-data class AuthCodeResult(val code: String, val state: String)
+data class AuthCodeResult(
+    val code: String,
+    val state: String,
+)
 
 class LoopbackAuthServer(
     context: Context,
@@ -57,12 +60,13 @@ class LoopbackAuthServer(
         thread(name = "DiscordLoopbackServer", isDaemon = true) {
             try {
                 while (!ss.isClosed) {
-                    val client = try {
-                        ss.accept()
-                    } catch (e: Exception) {
-                        if (ss.isClosed) break
-                        null
-                    }
+                    val client =
+                        try {
+                            ss.accept()
+                        } catch (e: Exception) {
+                            if (ss.isClosed) break
+                            null
+                        }
                     if (client != null) {
                         handleClient(client)
                     }
@@ -88,16 +92,18 @@ class LoopbackAuthServer(
 
                 val path = requestLine.split(" ").getOrElse(1) { "/" }
                 val queryStart = path.indexOf('?')
-                val queryParams = if (queryStart >= 0) {
-                    parseQueryString(path.substring(queryStart + 1))
-                } else {
-                    emptyMap()
-                }
+                val queryParams =
+                    if (queryStart >= 0) {
+                        parseQueryString(path.substring(queryStart + 1))
+                    } else {
+                        emptyMap()
+                    }
 
-                val body = when {
-                    path.startsWith("/callback") -> handleCallback(queryParams)
-                    else -> resources.getString(R.string.discord_oauth_loopback_page)
-                }
+                val body =
+                    when {
+                        path.startsWith("/callback") -> handleCallback(queryParams)
+                        else -> resources.getString(R.string.discord_oauth_loopback_page)
+                    }
 
                 val bytes = body.toByteArray(Charsets.UTF_8)
                 writer.println("HTTP/1.1 200 OK")
@@ -146,8 +152,11 @@ class LoopbackAuthServer(
         }
 
         if (state != expectedState) {
-            Timber.tag(TAG).w("loopback: state mismatch (expected=%s, got=%s)",
-                expectedState.take(8), state?.take(8))
+            Timber.tag(TAG).w(
+                "loopback: state mismatch (expected=%s, got=%s)",
+                expectedState.take(8),
+                state?.take(8),
+            )
             synchronized(lock) {
                 error = DiscordAuthException.StateMismatch()
                 completion.countDown()
@@ -163,8 +172,8 @@ class LoopbackAuthServer(
         return resources.getString(R.string.discord_oauth_complete_page)
     }
 
-    private fun parseQueryString(query: String): Map<String, String> {
-        return query.split("&").associate { part ->
+    private fun parseQueryString(query: String): Map<String, String> =
+        query.split("&").associate { part ->
             val idx = part.indexOf('=')
             if (idx >= 0) {
                 urlDecode(part.substring(0, idx)) to urlDecode(part.substring(idx + 1))
@@ -172,11 +181,8 @@ class LoopbackAuthServer(
                 urlDecode(part) to ""
             }
         }
-    }
 
-    private fun urlDecode(s: String): String {
-        return java.net.URLDecoder.decode(s, "UTF-8")
-    }
+    private fun urlDecode(s: String): String = java.net.URLDecoder.decode(s, "UTF-8")
 
     fun awaitCode(timeoutMs: Long = 120_000L): AuthCodeResult {
         if (!completion.await(timeoutMs, TimeUnit.MILLISECONDS)) {

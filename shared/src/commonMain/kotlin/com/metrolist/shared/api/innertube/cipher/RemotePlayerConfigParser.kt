@@ -32,7 +32,9 @@ object RemotePlayerConfigParser {
             val skippedEntries: List<String>,
         ) : ParseResult()
 
-        data class Failure(val reason: String) : ParseResult()
+        data class Failure(
+            val reason: String,
+        ) : ParseResult()
     }
 
     fun buildNJsExpression(nClass: String): String =
@@ -40,23 +42,28 @@ object RemotePlayerConfigParser {
             "var t=u.get('n');return(t&&t!==n)?t:n;}catch(e){return n;}})(INPUT)"
 
     fun parse(jsonText: String): ParseResult {
-        val root = try {
-            Json.parseToJsonElement(jsonText) as? JsonObject
-                ?: return ParseResult.Failure("root is not a JSON object")
-        } catch (e: Exception) {
-            return ParseResult.Failure("malformed JSON: ${e.message}")
-        }
+        val root =
+            try {
+                Json.parseToJsonElement(jsonText) as? JsonObject
+                    ?: return ParseResult.Failure("root is not a JSON object")
+            } catch (e: Exception) {
+                return ParseResult.Failure("malformed JSON: ${e.message}")
+            }
 
-        val schemaVersion = (root["schemaVersion"] as? JsonPrimitive)
-            ?.takeIf { !it.isString }?.content?.toIntOrNull()
-            ?: return ParseResult.Failure("schemaVersion missing or not an int")
+        val schemaVersion =
+            (root["schemaVersion"] as? JsonPrimitive)
+                ?.takeIf { !it.isString }
+                ?.content
+                ?.toIntOrNull()
+                ?: return ParseResult.Failure("schemaVersion missing or not an int")
         if (schemaVersion <= 0) return ParseResult.Failure("schemaVersion must be positive")
         if (schemaVersion > SUPPORTED_SCHEMA_VERSION) {
             return ParseResult.Failure("unsupported schemaVersion $schemaVersion (supported: $SUPPORTED_SCHEMA_VERSION)")
         }
 
-        val players = root["players"] as? JsonObject
-            ?: return ParseResult.Failure("players missing or not an object")
+        val players =
+            root["players"] as? JsonObject
+                ?: return ParseResult.Failure("players missing or not an object")
 
         val configs = mutableMapOf<String, HardcodedPlayerConfig>()
         val skipped = mutableListOf<String>()
@@ -69,8 +76,14 @@ object RemotePlayerConfigParser {
             }
             val (config, aliases) = entry
             val keys = listOf(hash) + aliases
-            val duplicate = keys.firstOrNull { it in configs }
-                ?: keys.groupingBy { it }.eachCount().entries.firstOrNull { it.value > 1 }?.key
+            val duplicate =
+                keys.firstOrNull { it in configs }
+                    ?: keys
+                        .groupingBy { it }
+                        .eachCount()
+                        .entries
+                        .firstOrNull { it.value > 1 }
+                        ?.key
             if (duplicate != null) {
                 return ParseResult.Failure("duplicate hash/alias '$duplicate' (entry $hash)")
             }
@@ -109,8 +122,7 @@ object RemotePlayerConfigParser {
             ?: player?.positiveInt("sts")
     }
 
-    private fun JsonObject.positiveInt(name: String): Int? =
-        (get(name) as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it > 0 }
+    private fun JsonObject.positiveInt(name: String): Int? = (get(name) as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it > 0 }
 
     private fun parseEntry(
         hash: String,
@@ -128,32 +140,38 @@ object RemotePlayerConfigParser {
         val sts = stsPrimitive.content.toIntOrNull() ?: return null
         if (sts <= 0) return null
 
-        val aliases = when (val aliasesElement = obj["aliases"]) {
-            null -> emptyList()
-            else -> {
-                val array = try {
-                    aliasesElement.jsonArray
-                } catch (e: Exception) {
-                    return null
+        val aliases =
+            when (val aliasesElement = obj["aliases"]) {
+                null -> {
+                    emptyList()
                 }
-                array.map { element ->
-                    val alias = (element as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
-                    if (!HASH_RE.matches(alias)) return null
-                    alias
+
+                else -> {
+                    val array =
+                        try {
+                            aliasesElement.jsonArray
+                        } catch (e: Exception) {
+                            return null
+                        }
+                    array.map { element ->
+                        val alias = (element as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+                        if (!HASH_RE.matches(alias)) return null
+                        alias
+                    }
                 }
             }
-        }
 
-        val config = HardcodedPlayerConfig(
-            sigFuncName = "_expr_sig",
-            sigConstantArg = null,
-            sigJsExpression = sig,
-            nFuncName = "_expr_n",
-            nArrayIndex = null,
-            nConstantArgs = null,
-            nJsExpression = buildNJsExpression(nClass),
-            signatureTimestamp = sts,
-        )
+        val config =
+            HardcodedPlayerConfig(
+                sigFuncName = "_expr_sig",
+                sigConstantArg = null,
+                sigJsExpression = sig,
+                nFuncName = "_expr_n",
+                nArrayIndex = null,
+                nConstantArgs = null,
+                nJsExpression = buildNJsExpression(nClass),
+                signatureTimestamp = sts,
+            )
         return config to aliases
     }
 }

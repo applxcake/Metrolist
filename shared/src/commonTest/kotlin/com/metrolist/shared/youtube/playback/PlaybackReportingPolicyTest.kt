@@ -14,7 +14,9 @@ class PlaybackReportingPolicyTest {
     fun expectedAvailabilityFailuresAreNotReported() {
         assertFalse(streamFailure(StreamResolveException.Reason.UNAVAILABLE).shouldReportPlaybackFailure())
         assertFalse(streamFailure(StreamResolveException.Reason.AGE_RESTRICTED).shouldReportPlaybackFailure())
-        assertFalse(IllegalStateException("wrapper", streamFailure(StreamResolveException.Reason.UNAVAILABLE)).shouldReportPlaybackFailure())
+        assertFalse(
+            IllegalStateException("wrapper", streamFailure(StreamResolveException.Reason.UNAVAILABLE)).shouldReportPlaybackFailure(),
+        )
     }
 
     @Test
@@ -51,8 +53,7 @@ class PlaybackReportingPolicyTest {
         assertNull(classifyPlayabilityFailures(listOf(PlayabilityFailure("LOGIN_REQUIRED", "Sign in to continue"))))
     }
 
-    private fun streamFailure(reason: StreamResolveException.Reason) =
-        StreamResolveException(reason, "playback failed")
+    private fun streamFailure(reason: StreamResolveException.Reason) = StreamResolveException(reason, "playback failed")
 }
 
 private class UnknownHostException : Exception()

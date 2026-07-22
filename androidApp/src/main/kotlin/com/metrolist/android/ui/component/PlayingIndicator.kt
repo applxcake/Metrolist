@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.component
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.constants.ThumbnailCornerRadius
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random

@@ -237,7 +237,7 @@ private fun SidebarSearchField(
                     trailingIcon = {
                         IconButton(
                             onClick = { SearchState.removeSearchQuery(query) },
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(40.dp),
                         ) {
                             Icon(MetrolistIcons.Default.Close, "Remove $query from search history", modifier = Modifier.size(14.dp))
                         }
@@ -268,6 +268,7 @@ private fun ColumnScope.EditableSidebarNavigation(
     ) {
         items(LibraryState.sidebarNavItems, key = { it.id }) { navItem ->
             val index = LibraryState.sidebarNavItems.indexOf(navItem)
+
             fun moveTo(target: Int) {
                 val newList = LibraryState.sidebarNavItems.toMutableList()
                 val moved = newList.removeAt(index)
@@ -317,9 +318,10 @@ private fun SidebarNavigationRail(
     onNavSelect: (Int) -> Unit,
     railExpanded: Boolean = false,
 ) {
-    val railState = rememberWideNavigationRailState(
-        initialValue = if (railExpanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed
-    )
+    val railState =
+        rememberWideNavigationRailState(
+            initialValue = if (railExpanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed,
+        )
     LaunchedEffect(railExpanded) {
         if (railExpanded) {
             railState.expand()
@@ -330,17 +332,18 @@ private fun SidebarNavigationRail(
     WideNavigationRail(
         state = railState,
         modifier = Modifier.fillMaxWidth(),
-        colors = WideNavigationRailDefaults.colors(
-            containerColor = colorScheme.surfaceContainer,
-        ),
+        colors =
+            WideNavigationRailDefaults.colors(
+                containerColor = colorScheme.surfaceContainer,
+            ),
     ) {
         visibleItems.forEachIndexed { idx, navItem ->
             val icons =
                 iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
             val selected =
                 selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
-                        !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
-                        PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
+                    !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
+                    PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
 
             WideNavigationRailItem(
                 selected = selected,
@@ -387,6 +390,7 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
             val orderedPlaylists = LibraryState.getOrderedPlaylists(editPlaylists)
             items(orderedPlaylists, key = { it.id }) { playlist ->
                 val index = orderedPlaylists.indexOf(playlist)
+
                 fun moveTo(target: Int) {
                     val ids = orderedPlaylists.map { it.id }.toMutableList()
                     val moved = ids.removeAt(index)
@@ -460,6 +464,3 @@ fun SidebarWithPlayerAndSearch(
 
 private val MyStatsIcon = MetrolistIcons.Outlined.Whatshot
 private val MyTogetherIcon = MetrolistIcons.Outlined.Group
-
-
-

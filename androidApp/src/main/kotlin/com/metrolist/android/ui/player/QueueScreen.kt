@@ -56,8 +56,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,15 +73,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
-import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.QueueMenu
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -245,7 +245,7 @@ fun QueueScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxSize(),
         ) { padding ->
             Box(
                 modifier =
@@ -330,22 +330,24 @@ fun QueueScreen(
                                         }
                                     },
                                     dragHandleModifier = dragModifier,
-                                    onMoveUp = if (index > 0) {
-                                        {
-                                            onEvent(QueueEvent.ReorderTrack(index, index - 1))
-                                            onEvent(QueueEvent.CommitReorder)
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onMoveDown = if (index < state.tracks.lastIndex) {
-                                        {
-                                            onEvent(QueueEvent.ReorderTrack(index, index + 1))
-                                            onEvent(QueueEvent.CommitReorder)
-                                        }
-                                    } else {
-                                        null
-                                    },
+                                    onMoveUp =
+                                        if (index > 0) {
+                                            {
+                                                onEvent(QueueEvent.ReorderTrack(index, index - 1))
+                                                onEvent(QueueEvent.CommitReorder)
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    onMoveDown =
+                                        if (index < state.tracks.lastIndex) {
+                                            {
+                                                onEvent(QueueEvent.ReorderTrack(index, index + 1))
+                                                onEvent(QueueEvent.CommitReorder)
+                                            }
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
                         } else {
@@ -456,69 +458,70 @@ private fun NowPlayingBar(
         )
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
             modifier =
                 Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (nowPlaying.thumbnailUrl != null) {
-                 AsyncImage(
-                     url = nowPlaying.thumbnailUrl,
-                     contentDescription = null,
-                     modifier = Modifier.fillMaxSize(),
-                     contentScale = ContentScale.Crop,
-                 )
-            } else {
-                Icon(
-                    imageVector = MetrolistIcons.Rounded.MusicNote,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = nowPlaying.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Box(
+                modifier =
+                    Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
             ) {
-                if (nowPlaying.isExplicit) {
-                    ExplicitTag()
+                if (nowPlaying.thumbnailUrl != null) {
+                    AsyncImage(
+                        url = nowPlaying.thumbnailUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Icon(
+                        imageVector = MetrolistIcons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+            ) {
                 Text(
-                    text = nowPlaying.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = nowPlaying.title,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (nowPlaying.isExplicit) {
+                        ExplicitTag()
+                    }
+                    Text(
+                        text = nowPlaying.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-        }
 
-        PlaybackControls(
-            isPlaying = nowPlaying.isPlaying,
-            onTogglePlayPause = { onEvent(QueueEvent.TogglePlayPause) },
-            onPrevious = { onEvent(QueueEvent.Previous) },
-            onNext = { onEvent(QueueEvent.Next) },
-        )
+            PlaybackControls(
+                isPlaying = nowPlaying.isPlaying,
+                onTogglePlayPause = { onEvent(QueueEvent.TogglePlayPause) },
+                onPrevious = { onEvent(QueueEvent.Previous) },
+                onNext = { onEvent(QueueEvent.Next) },
+            )
         }
     }
 }
@@ -682,11 +685,12 @@ private fun TrackItem(
         )
 
     val interactionSource = remember { MutableInteractionSource() }
-    val trackActionDescription = stringResource(
-        if (isUnlocked) R.string.select_track_by_artist else R.string.play_track_by_artist,
-        track.title,
-        track.artist.toString(),
-    )
+    val trackActionDescription =
+        stringResource(
+            if (isUnlocked) R.string.select_track_by_artist else R.string.play_track_by_artist,
+            track.title,
+            track.artist.toString(),
+        )
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.98f else 1f,
@@ -733,12 +737,12 @@ private fun TrackItem(
                 contentAlignment = Alignment.Center,
             ) {
                 if (track.thumbnailUrl != null) {
-                     AsyncImage(
-                         url = track.thumbnailUrl,
-                         contentDescription = null,
-                         modifier = Modifier.fillMaxSize(),
-                         contentScale = ContentScale.Crop,
-                     )
+                    AsyncImage(
+                        url = track.thumbnailUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
                 } else {
                     Icon(
                         imageVector = MetrolistIcons.Rounded.MusicNote,
@@ -938,7 +942,11 @@ fun QueueScreen(
             val seenIds = mutableSetOf<String>()
             val defaultSourceTitle =
                 uiState.queueTitle?.takeIf { it.isNotBlank() }
-                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { startedFromFormat.format(it) }
+                    ?: uiState.queueItems
+                        .firstOrNull()
+                        ?.title
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { startedFromFormat.format(it) }
             uiState.queueItems.mapIndexed { index, item ->
                 val baseId = item.id
                 val uniqueKey = if (baseId in seenIds) "${baseId}_dup$index" else baseId
@@ -969,16 +977,17 @@ fun QueueScreen(
         requireDownloadNotifications {
             coroutineScope.launch {
                 val completed = downloadManager.downloadAll(songs)
-                Toast.makeText(
-                    context,
-                    resources.getQuantityString(
-                        R.plurals.queued_songs,
-                        songs.distinctBy { it.id }.size,
-                        completed,
-                        songs.distinctBy { it.id }.size,
-                    ),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                Toast
+                    .makeText(
+                        context,
+                        resources.getQuantityString(
+                            R.plurals.queued_songs,
+                            songs.distinctBy { it.id }.size,
+                            completed,
+                            songs.distinctBy { it.id }.size,
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
             }
         }
     }
@@ -987,7 +996,11 @@ fun QueueScreen(
         remember(uiState.queueItems, uiState.currentQueueIndex, uiState.queueTitle, startedFromFormat) {
             val defaultSourceTitle =
                 uiState.queueTitle?.takeIf { it.isNotBlank() }
-                    ?: uiState.queueItems.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { startedFromFormat.format(it) }
+                    ?: uiState.queueItems
+                        .firstOrNull()
+                        ?.title
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { startedFromFormat.format(it) }
             uiState.queueItems
                 .drop((uiState.currentQueueIndex + 1).coerceAtLeast(0))
                 .take(8)
@@ -1005,7 +1018,7 @@ fun QueueScreen(
                         isPlaying = false,
                         sourceTitle = item.sourceTitle ?: defaultSourceTitle,
                         uniqueKey = "suggested_${item.id}_$index",
-                )
+                    )
                 }
         }
 
@@ -1117,10 +1130,11 @@ fun QueueScreen(
                     selectedIndices = emptySet()
                     if (removed.isNotEmpty()) {
                         coroutineScope.launch {
-                            val result = snackbarHostState.showSnackbar(
-                                resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
-                                resources.getString(R.string.undo),
-                            )
+                            val result =
+                                snackbarHostState.showSnackbar(
+                                    resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
+                                    resources.getString(R.string.undo),
+                                )
                             if (result == SnackbarResult.ActionPerformed) viewModel.restoreQueueItems(removed)
                         }
                     }
@@ -1219,7 +1233,11 @@ fun QueueScreen(
                     viewModel.toggleLikeQueueItem(menuIndex)
                 },
                 onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
-                onGoToArtist = song.artists.firstOrNull()?.id?.let { artistId -> { onNavigateToArtist(artistId) } },
+                onGoToArtist =
+                    song.artists
+                        .firstOrNull()
+                        ?.id
+                        ?.let { artistId -> { onNavigateToArtist(artistId) } },
                 onShare = {
                     viewModel.shareSong(song)
                 },

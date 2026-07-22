@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -22,7 +22,8 @@ import com.metrolist.shared.ui.components.CrossfadePreview
 enum class AudioQuality {
     AUTO,
     HIGH,
-    LOW;
+    LOW,
+    ;
 
     companion object {
         fun fromPreference(value: String): AudioQuality =

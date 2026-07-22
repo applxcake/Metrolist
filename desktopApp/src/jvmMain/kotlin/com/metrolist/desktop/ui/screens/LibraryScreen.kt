@@ -4,11 +4,11 @@
  */
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,9 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,10 +56,10 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.HiddenLibraryItems
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.LibraryViewType
-import com.metrolist.shared.state.NavigationState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
@@ -84,15 +84,36 @@ fun LibraryScreen(
     var showHiddenItems by remember { mutableStateOf(false) }
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
-    val autoPlaylists = remember {
-        buildList {
-            if (Settings.shared.showLikedPlaylist) add(LibraryAutoPlaylist("liked", "Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder))
-            if (Settings.shared.showDownloadedPlaylist) add(LibraryAutoPlaylist("downloaded", "Downloaded", "Offline songs", MetrolistIcons.Outlined.Download))
-            if (Settings.shared.showTopPlaylist) add(LibraryAutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp))
-            if (Settings.shared.showCachedPlaylist) add(LibraryAutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached))
-            if (Settings.shared.showUploadedPlaylist) add(LibraryAutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload))
+    val autoPlaylists =
+        remember {
+            buildList {
+                if (Settings.shared.showLikedPlaylist) {
+                    add(
+                        LibraryAutoPlaylist("liked", "Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder),
+                    )
+                }
+                if (Settings.shared.showDownloadedPlaylist) {
+                    add(
+                        LibraryAutoPlaylist("downloaded", "Downloaded", "Offline songs", MetrolistIcons.Outlined.Download),
+                    )
+                }
+                if (Settings.shared.showTopPlaylist) {
+                    add(
+                        LibraryAutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp),
+                    )
+                }
+                if (Settings.shared.showCachedPlaylist) {
+                    add(
+                        LibraryAutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached),
+                    )
+                }
+                if (Settings.shared.showUploadedPlaylist) {
+                    add(
+                        LibraryAutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload),
+                    )
+                }
+            }
         }
-    }
 
     Box(Modifier.fillMaxSize()) {
         LibraryContent(
@@ -130,72 +151,97 @@ fun LibraryScreen(
                     itemContent()
                 }
                 val hideFromLibrary = {
-                        HiddenLibraryItems.hide(hiddenItem)
-                        LibraryState.refreshHiddenLibraryItems()
-                        hiddenItemVersion++
-                        Unit
-                    }
+                    HiddenLibraryItems.hide(hiddenItem)
+                    LibraryState.refreshHiddenLibraryItems()
+                    hiddenItemVersion++
+                    Unit
+                }
                 when (item) {
-                    is SongItem -> SongContextMenu(
-                        song = item,
-                        expanded = contextMenu.expanded,
-                        offset = contextMenu.offset,
-                        onHideFromLibrary = hideFromLibrary,
-                        onDismiss = contextMenu::dismiss,
-                    )
-                    is EpisodeItem -> EpisodeContextMenu(
-                        episode = item,
-                        expanded = contextMenu.expanded,
-                        offset = contextMenu.offset,
-                        onHideFromLibrary = hideFromLibrary,
-                        onDismiss = contextMenu::dismiss,
-                    )
-                    is AlbumItem -> AlbumContextMenu(
-                        album = item,
-                        expanded = contextMenu.expanded,
-                        offset = contextMenu.offset,
-                        onHideFromLibrary = hideFromLibrary,
-                        pinnedId = pinnedId,
-                        onDismiss = contextMenu::dismiss,
-                    )
-                    is ArtistItem -> ArtistContextMenu(
-                        artist = item,
-                        expanded = contextMenu.expanded,
-                        offset = contextMenu.offset,
-                        onHideFromLibrary = hideFromLibrary,
-                        pinnedId = pinnedId,
-                        onDismiss = contextMenu::dismiss,
-                    )
-                    is PlaylistItem -> PlaylistContextMenu(
-                        playlist = item,
-                        expanded = contextMenu.expanded,
-                        offset = contextMenu.offset,
-                        onHideFromLibrary = hideFromLibrary,
-                        pinnedId = pinnedId,
-                        onRename = item.takeIf { it.isEditable }?.let {
-                            { renameName = it.title; playlistToRename = it }
-                        },
-                        onDelete = item.takeIf { it.isEditable }?.let {
-                            { playlistToDelete = it }
-                        },
-                        onDismiss = contextMenu::dismiss,
-                    )
-                    is PodcastItem -> PodcastContextMenu(
-                        podcast = item,
-                        expanded = contextMenu.expanded,
-                        offset = contextMenu.offset,
-                        onRemoveFromLibrary = hideFromLibrary,
-                        pinnedId = pinnedId,
-                        onDismiss = contextMenu::dismiss,
-                    )
-                    else -> LibraryItemContextMenu(
-                        playlist = playlist,
-                        pinnedId = pinnedId,
-                        expanded = contextMenu.expanded,
-                        offset = contextMenu.offset,
-                        onDismiss = contextMenu::dismiss,
-                        onHide = hideFromLibrary,
-                    )
+                    is SongItem -> {
+                        SongContextMenu(
+                            song = item,
+                            expanded = contextMenu.expanded,
+                            offset = contextMenu.offset,
+                            onHideFromLibrary = hideFromLibrary,
+                            onDismiss = contextMenu::dismiss,
+                        )
+                    }
+
+                    is EpisodeItem -> {
+                        EpisodeContextMenu(
+                            episode = item,
+                            expanded = contextMenu.expanded,
+                            offset = contextMenu.offset,
+                            onHideFromLibrary = hideFromLibrary,
+                            onDismiss = contextMenu::dismiss,
+                        )
+                    }
+
+                    is AlbumItem -> {
+                        AlbumContextMenu(
+                            album = item,
+                            expanded = contextMenu.expanded,
+                            offset = contextMenu.offset,
+                            onHideFromLibrary = hideFromLibrary,
+                            pinnedId = pinnedId,
+                            onDismiss = contextMenu::dismiss,
+                        )
+                    }
+
+                    is ArtistItem -> {
+                        ArtistContextMenu(
+                            artist = item,
+                            expanded = contextMenu.expanded,
+                            offset = contextMenu.offset,
+                            onHideFromLibrary = hideFromLibrary,
+                            pinnedId = pinnedId,
+                            onDismiss = contextMenu::dismiss,
+                        )
+                    }
+
+                    is PlaylistItem -> {
+                        PlaylistContextMenu(
+                            playlist = item,
+                            expanded = contextMenu.expanded,
+                            offset = contextMenu.offset,
+                            onHideFromLibrary = hideFromLibrary,
+                            pinnedId = pinnedId,
+                            onRename =
+                                item.takeIf { it.isEditable }?.let {
+                                    {
+                                        renameName = it.title
+                                        playlistToRename = it
+                                    }
+                                },
+                            onDelete =
+                                item.takeIf { it.isEditable }?.let {
+                                    { playlistToDelete = it }
+                                },
+                            onDismiss = contextMenu::dismiss,
+                        )
+                    }
+
+                    is PodcastItem -> {
+                        PodcastContextMenu(
+                            podcast = item,
+                            expanded = contextMenu.expanded,
+                            offset = contextMenu.offset,
+                            onRemoveFromLibrary = hideFromLibrary,
+                            pinnedId = pinnedId,
+                            onDismiss = contextMenu::dismiss,
+                        )
+                    }
+
+                    else -> {
+                        LibraryItemContextMenu(
+                            playlist = playlist,
+                            pinnedId = pinnedId,
+                            expanded = contextMenu.expanded,
+                            offset = contextMenu.offset,
+                            onDismiss = contextMenu::dismiss,
+                            onHide = hideFromLibrary,
+                        )
+                    }
                 }
             },
             onCreatePlaylist = if (GlobalYouTubeRepository.instance.canManagePlaylists()) ({ showCreateDialog = true }) else null,
@@ -256,7 +302,10 @@ fun LibraryScreen(
             text = { Text("This removes ${playlist.title} from YouTube Music.") },
             confirmButton = {
                 Button(
-                    onClick = { HomeState.deletePlaylist(playlist) {}; playlistToDelete = null },
+                    onClick = {
+                        HomeState.deletePlaylist(playlist) {}
+                        playlistToDelete = null
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
                 ) { Text("Delete") }
             },
@@ -296,17 +345,35 @@ private val desktopLibraryContentText =
 
 private fun openLibraryItem(item: YTItem) {
     when (item) {
-        is SongItem -> PlayerState.playTrack(item)
-        is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
-        is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+        is SongItem -> {
+            PlayerState.playTrack(item)
+        }
+
+        is EpisodeItem -> {
+            PlayerState.playTrack(item.toSongItem())
+        }
+
+        is PlaylistItem -> {
+            PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+        }
+
         is AlbumItem -> {
             val id = item.playlistId ?: item.id
             PlaylistAlbumState.selectedAlbumIdSetter = id
             PlaylistAlbumState.fetchAlbumData(id)
         }
-        is ArtistItem -> ArtistState.fetchArtistData(item.id)
-        is PodcastItem -> PodcastState.fetch(item.id)
-        else -> Unit
+
+        is ArtistItem -> {
+            ArtistState.fetchArtistData(item.id)
+        }
+
+        is PodcastItem -> {
+            PodcastState.fetch(item.id)
+        }
+
+        else -> {
+            Unit
+        }
     }
 }
 
@@ -322,7 +389,9 @@ private fun PlaylistNameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value, onValueChange, label = { Text("Playlist name") }, singleLine = true) },
-        confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(if (title.startsWith("Create")) "Create" else "Rename") } },
+        confirmButton = {
+            TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(if (title.startsWith("Create")) "Create" else "Rename") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

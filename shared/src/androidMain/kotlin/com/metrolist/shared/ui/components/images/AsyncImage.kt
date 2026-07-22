@@ -25,8 +25,7 @@ private val loadedUrls: MutableSet<String> =
     Collections.synchronizedSet(
         Collections.newSetFromMap(
             object : LinkedHashMap<String, Boolean>(LOADED_URLS_CAP, 0.75f, true) {
-                override fun removeEldestEntry(eldest: Map.Entry<String, Boolean>): Boolean =
-                    size > LOADED_URLS_CAP
+                override fun removeEldestEntry(eldest: Map.Entry<String, Boolean>): Boolean = size > LOADED_URLS_CAP
             },
         ),
     )
@@ -37,7 +36,7 @@ actual fun AsyncImage(
     modifier: Modifier,
     contentDescription: String?,
     contentScale: ContentScale,
-    shape: Shape?
+    shape: Shape?,
 ) {
     val painter = rememberAsyncImagePainter(model = url)
     val state by painter.state.collectAsState()

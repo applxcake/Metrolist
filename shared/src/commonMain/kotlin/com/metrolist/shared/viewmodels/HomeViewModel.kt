@@ -54,11 +54,12 @@ fun Song.toSongItem(): SongItem =
         isUploaded = song.isUploaded,
         year = song.year ?: album?.year,
         uploadEntityId = song.uploadEntityId,
-        musicVideoType = when {
-            song.isEpisode -> "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
-            song.isVideo -> "MUSIC_VIDEO_TYPE_OMV"
-            else -> null
-        },
+        musicVideoType =
+            when {
+                song.isEpisode -> "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+                song.isVideo -> "MUSIC_VIDEO_TYPE_OMV"
+                else -> null
+            },
         podcastId = song.albumId.takeIf { song.isEpisode },
     )
 
@@ -88,9 +89,10 @@ class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) {
-    private val _uiState = MutableStateFlow(
-        HomeUiState(speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
-    )
+    private val _uiState =
+        MutableStateFlow(
+            HomeUiState(speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
+        )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var cachedAllContent: HomeUiState? = null
@@ -106,9 +108,10 @@ class HomeViewModel(
                 latestSpeedDialPins = pinned
                 initialSpeedDialPins.complete(Unit)
                 _uiState.update { state -> state.withSpeedDialPins(pinned, speedDialRecommendationItems) }
-                cachedAllContent = cachedAllContent?.let { cached ->
-                    cached.withSpeedDialPins(pinned, cached.speedDialUnpinnedItems())
-                }
+                cachedAllContent =
+                    cachedAllContent?.let { cached ->
+                        cached.withSpeedDialPins(pinned, cached.speedDialUnpinnedItems())
+                    }
             }
         }
 
@@ -120,13 +123,14 @@ class HomeViewModel(
 
         val restoredState = loadLastHomePage()
         if (restoredState != null) {
-            _uiState.value = restoredState.copy(
-                isLoading = false,
-                isRefreshing = true,
-                isLoadingMore = false,
-                error = null,
-                speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
-            )
+            _uiState.value =
+                restoredState.copy(
+                    isLoading = false,
+                    isRefreshing = true,
+                    isLoadingMore = false,
+                    error = null,
+                    speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
+                )
             if (restoredState.selectedChip == null) {
                 cachedAllContent = _uiState.value.copy(isRefreshing = false)
             }
@@ -187,9 +191,10 @@ class HomeViewModel(
                 val sections =
                     BlockedContent.filterSections(homePageData.sections).map { section ->
                         section.copy(
-                            items = section.items.map { item ->
-                                if (item is SongItem) item.withLocalLibraryMetadata(localSongMetadata[item.id]) else item
-                            },
+                            items =
+                                section.items.map { item ->
+                                    if (item is SongItem) item.withLocalLibraryMetadata(localSongMetadata[item.id]) else item
+                                },
                         )
                     }
 
@@ -489,9 +494,22 @@ class HomeViewModel(
                 val sections = BlockedContent.filterSections(homePageData.sections)
 
                 // Fetch local data for personalized sections
-                val localQuickPicks = BlockedContent.filterSongs(database.dao().quickPicks().first().map { it.toSongItem() })
+                val localQuickPicks =
+                    BlockedContent.filterSongs(
+                        database
+                            .dao()
+                            .quickPicks()
+                            .first()
+                            .map { it.toSongItem() },
+                    )
                 val localForgottenFavorites =
-                    BlockedContent.filterSongs(database.dao().forgottenFavorites().first().map { it.toSongItem() })
+                    BlockedContent.filterSongs(
+                        database
+                            .dao()
+                            .forgottenFavorites()
+                            .first()
+                            .map { it.toSongItem() },
+                    )
                 val localKeepListening =
                     BlockedContent.filterSongs(
                         database
@@ -598,14 +616,15 @@ class HomeViewModel(
             newReleases = BlockedContent.filterItems(newReleases).filterIsInstance<AlbumItem>(),
             keepListening = BlockedContent.filterSongs(keepListening),
             forgottenFavorites = BlockedContent.filterSongs(forgottenFavorites),
-            similarRecommendations = similarRecommendations.mapNotNull { recommendation ->
-                val items = BlockedContent.filterItems(recommendation.items)
-                if (BlockedContent.isBlocked(recommendation.artist) || items.isEmpty()) {
-                    null
-                } else {
-                    recommendation.copy(items = items)
-                }
-            },
+            similarRecommendations =
+                similarRecommendations.mapNotNull { recommendation ->
+                    val items = BlockedContent.filterItems(recommendation.items)
+                    if (BlockedContent.isBlocked(recommendation.artist) || items.isEmpty()) {
+                        null
+                    } else {
+                        recommendation.copy(items = items)
+                    }
+                },
             sections = BlockedContent.filterSections(sections),
         )
 
@@ -635,8 +654,7 @@ class HomeViewModel(
             recommendations = recommendations,
         )
 
-    private fun HomeUiState.speedDialUnpinnedItems(): List<YTItem> =
-        speedDialItems.filterNot { it.id in speedDialPinnedIds }
+    private fun HomeUiState.speedDialUnpinnedItems(): List<YTItem> = speedDialItems.filterNot { it.id in speedDialPinnedIds }
 
     private fun HomeUiState.withSpeedDialPins(
         pinned: List<SpeedDialItem>,

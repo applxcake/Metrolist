@@ -76,8 +76,7 @@ private fun descramble(scrambledChallenge: String): String =
 
 private fun base64ToU8(base64: String): String = newUint8Array(base64ToByteArray(base64))
 
-private fun newUint8Array(contents: ByteArray): String =
-    "new Uint8Array([${contents.joinToString(",") { it.toUByte().toString() }}])"
+private fun newUint8Array(contents: ByteArray): String = "new Uint8Array([${contents.joinToString(",") { it.toUByte().toString() }}])"
 
 private fun base64ToByteArray(base64: String): ByteArray {
     val normalized =

@@ -222,10 +222,11 @@ class MusicService :
     private val discordArtistThumbnailMisses = ConcurrentHashMap.newKeySet<String>()
     private var isRestoringPlayback = false
 
-    private val persistenceJson = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val persistenceJson =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
 
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
@@ -304,7 +305,8 @@ class MusicService :
         val lastFmStart = SystemClock.elapsedRealtime()
         LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)
         LastFM.sessionKey = Settings.shared.lastFmSession.ifBlank { null }
-        com.metrolist.shared.utils.ScrobbleSessions.restorePersistedAccounts()
+        com.metrolist.shared.utils.ScrobbleSessions
+            .restorePersistedAccounts()
         Timber.tag(TAG).d("onCreate LastFM init complete elapsed=%dms", SystemClock.elapsedRealtime() - lastFmStart)
 
         val scrobbleStart = SystemClock.elapsedRealtime()
@@ -336,7 +338,11 @@ class MusicService :
                         failure.responseCode,
                     )
                     val resource = streamResolver.refresh(failure.videoId, song.toContentHints(), resolveAudioQuality())
-                    if (player.currentSong.value?.id != failure.videoId || player.currentPlaybackGeneration != failure.playbackGeneration) return@launch
+                    if (player.currentSong.value?.id != failure.videoId ||
+                        player.currentPlaybackGeneration != failure.playbackGeneration
+                    ) {
+                        return@launch
+                    }
                     val currentPos = player.currentPosition.value
                     Timber.tag(TAG).d(
                         "refresh success videoId=%s elapsed=%dms resumePosition=%d nextClient=%s nextProfile=%s",
@@ -488,10 +494,22 @@ class MusicService :
     ): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
-            ACTION_PLAY -> player.resume()
-            ACTION_PAUSE -> player.pause()
-            ACTION_NEXT -> skipToNext()
-            ACTION_PREVIOUS -> skipToPrevious()
+            ACTION_PLAY -> {
+                player.resume()
+            }
+
+            ACTION_PAUSE -> {
+                player.pause()
+            }
+
+            ACTION_NEXT -> {
+                skipToNext()
+            }
+
+            ACTION_PREVIOUS -> {
+                skipToPrevious()
+            }
+
             ACTION_REFRESH_AUTOMOTIVE_LIBRARY -> {
                 mediaSession?.notifyChildrenChanged(
                     AutomotiveMediaIds.ROOT,
@@ -504,18 +522,32 @@ class MusicService :
                     null,
                 )
             }
-            MusicWidgetReceiver.ACTION_PLAY_PAUSE -> toggleWidgetPlayback()
-            MusicWidgetReceiver.ACTION_LIKE -> toggleWidgetLike()
+
+            MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
+                toggleWidgetPlayback()
+            }
+
+            MusicWidgetReceiver.ACTION_LIKE -> {
+                toggleWidgetLike()
+            }
+
             MusicWidgetReceiver.ACTION_NEXT -> {
                 skipToNext()
                 updateWidgetsNow()
             }
+
             MusicWidgetReceiver.ACTION_PREVIOUS -> {
                 skipToPrevious()
                 updateWidgetsNow()
             }
-            MusicWidgetReceiver.ACTION_UPDATE_WIDGET -> updateWidgetsNow()
-            PlaylistWidgetReceiver.ACTION_PLAY_TARGET -> playWidgetTarget(intent)
+
+            MusicWidgetReceiver.ACTION_UPDATE_WIDGET -> {
+                updateWidgetsNow()
+            }
+
+            PlaylistWidgetReceiver.ACTION_PLAY_TARGET -> {
+                playWidgetTarget(intent)
+            }
         }
         return START_NOT_STICKY
     }
@@ -895,8 +927,7 @@ class MusicService :
         mediaSession?.notifyChildrenChanged(parentId, count, null)
     }
 
-    private fun automotiveControllerKey(controller: MediaSession.ControllerInfo): String =
-        "${controller.packageName}:${controller.uid}"
+    private fun automotiveControllerKey(controller: MediaSession.ControllerInfo): String = "${controller.packageName}:${controller.uid}"
 
     private data class PreparedSessionQueue(
         val items: List<MediaItem>,
@@ -1109,7 +1140,10 @@ class MusicService :
         }
     }
 
-    private suspend fun updateDiscordRPC(song: SongItem, isPlaying: Boolean) {
+    private suspend fun updateDiscordRPC(
+        song: SongItem,
+        isPlaying: Boolean,
+    ) {
         if (!DiscordRpcManager.isReady()) {
             Timber.tag("DiscordSvc").w("updateDiscordRPC: skipping — not ready")
             return
@@ -1121,9 +1155,10 @@ class MusicService :
 
         Timber.tag("DiscordSvc").i("updateDiscordRPC: song=%s, isPlaying=%s", song.title, isPlaying)
 
-        val (currentPosition, speed) = withContext(Dispatchers.Main) {
-            player.currentPosition.value to (player.exoPlayerInstance?.playbackParameters?.speed ?: 1.0f)
-        }
+        val (currentPosition, speed) =
+            withContext(Dispatchers.Main) {
+                player.currentPosition.value to (player.exoPlayerInstance?.playbackParameters?.speed ?: 1.0f)
+            }
         val adjustedTime = (currentPosition / speed).toLong()
         val now = System.currentTimeMillis()
         val startTime = if (isPlaying) now - adjustedTime else 0L
@@ -1134,17 +1169,20 @@ class MusicService :
 
         val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
         val albumName = song.album?.name
-        val songTitle = if (speed != 1.0f) {
-            "${song.title} [${String.format(Locale.ROOT, "%.2fx", speed)}]"
-        } else {
-            song.title
-        }
+        val songTitle =
+            if (speed != 1.0f) {
+                "${song.title} [${String.format(Locale.ROOT, "%.2fx", speed)}]"
+            } else {
+                song.title
+            }
         val artistThumbnail = song.artists.firstOrNull()?.thumbnail
 
         Timber.tag("DiscordSvc").d(
             "updateDiscordRPC: artistThumbnail=%s (null=%s), hasArtists=%d, firstArtist=%s",
-            artistThumbnail?.take(80), artistThumbnail == null,
-            song.artists.size, song.artists.firstOrNull()?.name,
+            artistThumbnail?.take(80),
+            artistThumbnail == null,
+            song.artists.size,
+            song.artists.firstOrNull()?.name,
         )
 
         val settings = Settings.shared
@@ -1160,26 +1198,27 @@ class MusicService :
         val btn2Label = settings.discordButton2Text
         val btn2Url = settings.discordButton2Url
 
-        val activity = DiscordActivityBuilder.build(
-            song = song,
-            artistName = artistName,
-            albumName = albumName,
-            artistThumbnail = artistThumbnail,
-            songTitle = songTitle,
-            startTimestamp = startTime,
-            endTimestamp = endTime,
-            advancedMode = advancedMode,
-            activityType = activityType,
-            activityName = activityName,
-            stateTemplate = stateTemplate,
-            detailsTemplate = detailsTemplate,
-            btn1Enabled = btn1Enabled,
-            btn1Label = btn1Label,
-            btn1Url = btn1Url,
-            btn2Enabled = btn2Enabled,
-            btn2Label = btn2Label,
-            btn2Url = btn2Url,
-        )
+        val activity =
+            DiscordActivityBuilder.build(
+                song = song,
+                artistName = artistName,
+                albumName = albumName,
+                artistThumbnail = artistThumbnail,
+                songTitle = songTitle,
+                startTimestamp = startTime,
+                endTimestamp = endTime,
+                advancedMode = advancedMode,
+                activityType = activityType,
+                activityName = activityName,
+                stateTemplate = stateTemplate,
+                detailsTemplate = detailsTemplate,
+                btn1Enabled = btn1Enabled,
+                btn1Label = btn1Label,
+                btn1Url = btn1Url,
+                btn2Enabled = btn2Enabled,
+                btn2Label = btn2Label,
+                btn2Url = btn2Url,
+            )
 
         val presenceStatus = PresenceStatus.Online
 
@@ -1194,13 +1233,14 @@ class MusicService :
         if (thumbnailResult != null && DiscordRpcManager.isReady() && discordRpcEnabled) {
             Timber.tag("DiscordSvc").i("updateDiscordRPC: updating with fetched thumbnail")
 
-            val (freshPosition, freshSpeed, freshIsPlaying) = withContext(Dispatchers.Main.immediate) {
-                Triple(
-                    player.currentPosition.value,
-                    player.exoPlayerInstance?.playbackParameters?.speed ?: 1.0f,
-                    player.isPlaying.value,
-                )
-            }
+            val (freshPosition, freshSpeed, freshIsPlaying) =
+                withContext(Dispatchers.Main.immediate) {
+                    Triple(
+                        player.currentPosition.value,
+                        player.exoPlayerInstance?.playbackParameters?.speed ?: 1.0f,
+                        player.isPlaying.value,
+                    )
+                }
             val freshAdjustedTime = (freshPosition / freshSpeed).toLong()
             val freshNow = System.currentTimeMillis()
             val freshStartTime = if (freshIsPlaying) freshNow - freshAdjustedTime else 0L
@@ -1209,26 +1249,27 @@ class MusicService :
             val freshAdjustedRemainingMs = freshRemainingMs?.let { (it / freshSpeed).toLong() }
             val freshEndTime = if (freshIsPlaying && freshAdjustedRemainingMs != null) freshNow + freshAdjustedRemainingMs else null
 
-            val fetchedActivity = DiscordActivityBuilder.build(
-                song = song,
-                artistName = thumbnailResult.artistName,
-                albumName = albumName,
-                artistThumbnail = thumbnailResult.thumbnailUrl,
-                songTitle = songTitle,
-                startTimestamp = freshStartTime,
-                endTimestamp = freshEndTime,
-                advancedMode = advancedMode,
-                activityType = activityType,
-                activityName = activityName,
-                stateTemplate = stateTemplate,
-                detailsTemplate = detailsTemplate,
-                btn1Enabled = btn1Enabled,
-                btn1Label = btn1Label,
-                btn1Url = btn1Url,
-                btn2Enabled = btn2Enabled,
-                btn2Label = btn2Label,
-                btn2Url = btn2Url,
-            )
+            val fetchedActivity =
+                DiscordActivityBuilder.build(
+                    song = song,
+                    artistName = thumbnailResult.artistName,
+                    albumName = albumName,
+                    artistThumbnail = thumbnailResult.thumbnailUrl,
+                    songTitle = songTitle,
+                    startTimestamp = freshStartTime,
+                    endTimestamp = freshEndTime,
+                    advancedMode = advancedMode,
+                    activityType = activityType,
+                    activityName = activityName,
+                    stateTemplate = stateTemplate,
+                    detailsTemplate = detailsTemplate,
+                    btn1Enabled = btn1Enabled,
+                    btn1Label = btn1Label,
+                    btn1Url = btn1Url,
+                    btn2Enabled = btn2Enabled,
+                    btn2Label = btn2Label,
+                    btn2Url = btn2Url,
+                )
 
             DiscordRpcManager.setActivity(
                 fetchedActivity,
@@ -1260,13 +1301,17 @@ class MusicService :
             Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s has no id", artist.name)
             return null
         }
-        val browseId = when {
-            !artistId.startsWith("LA") && !artistId.startsWith("FEmusic_library_privately_owned") -> artistId
-            else -> {
-                Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s has LA/private id %s, skipping", artist.name, artistId)
-                null
-            }
-        } ?: return null
+        val browseId =
+            when {
+                !artistId.startsWith("LA") && !artistId.startsWith("FEmusic_library_privately_owned") -> {
+                    artistId
+                }
+
+                else -> {
+                    Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s has LA/private id %s, skipping", artist.name, artistId)
+                    null
+                }
+            } ?: return null
 
         discordArtistThumbnailCache[browseId]?.let {
             Timber.tag("DiscordSvc").d("fetchArtistThumbnail: cache hit for artist=%s", artist.name)
@@ -1280,10 +1325,11 @@ class MusicService :
         Timber.tag("DiscordSvc").d("fetchArtistThumbnail: fetching for artist=%s, browseId=%s", artist.name, browseId)
 
         return try {
-            val storedThumbnail = withContext(Dispatchers.IO) {
-                database.dao().getArtistById(artistId)?.thumbnailUrl
-                    ?: database.dao().artistByName(artist.name)?.thumbnailUrl
-            }
+            val storedThumbnail =
+                withContext(Dispatchers.IO) {
+                    database.dao().getArtistById(artistId)?.thumbnailUrl
+                        ?: database.dao().artistByName(artist.name)?.thumbnailUrl
+                }
             if (!storedThumbnail.isNullOrEmpty()) {
                 val result = ThumbnailResult(storedThumbnail, artist.name)
                 cacheDiscordArtistThumbnail(browseId, result)
@@ -1292,9 +1338,10 @@ class MusicService :
             }
 
             Timber.tag("DiscordSvc").d("fetchArtistThumbnail: calling getArtist for browseId=%s", browseId)
-            val artistPage = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.getArtist(browseId)
-            }
+            val artistPage =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.getArtist(browseId)
+                }
             val header = artistPage.sections["header"]?.firstOrNull()
             val artistItem = header as? ArtistItem
             val thumbnail = artistItem?.thumbnail?.resize()
@@ -1304,8 +1351,12 @@ class MusicService :
                 Timber.tag("DiscordSvc").i("fetchArtistThumbnail: got thumbnail for %s: %s", artist.name, thumbnail.take(80))
                 result
             } else {
-                Timber.tag("DiscordSvc").d("fetchArtistThumbnail: no thumbnail in artist page header for %s (header=%s, item=%s)",
-                    artist.name, header?.javaClass?.simpleName, artistItem?.javaClass?.simpleName)
+                Timber.tag("DiscordSvc").d(
+                    "fetchArtistThumbnail: no thumbnail in artist page header for %s (header=%s, item=%s)",
+                    artist.name,
+                    header?.javaClass?.simpleName,
+                    artistItem?.javaClass?.simpleName,
+                )
                 cacheDiscordArtistThumbnailMiss(browseId)
                 null
             }
@@ -1315,7 +1366,10 @@ class MusicService :
         }
     }
 
-    private fun cacheDiscordArtistThumbnail(browseId: String, result: ThumbnailResult) {
+    private fun cacheDiscordArtistThumbnail(
+        browseId: String,
+        result: ThumbnailResult,
+    ) {
         discordArtistThumbnailMisses.remove(browseId)
         discordArtistThumbnailCache[browseId] = result
         trimDiscordArtistThumbnailCache()
@@ -1348,10 +1402,11 @@ class MusicService :
             DiscordRpcManager.init(this@MusicService)
         }
 
-        val intentFilter = android.content.IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-        }
+        val intentFilter =
+            android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
         registerReceiver(screenStateReceiver, intentFilter)
 
         startDiscordCollectors()
@@ -1368,8 +1423,12 @@ class MusicService :
                     val enabled = Settings.shared.enableDiscordIntegration
                     if (enabled != lastEnabled) {
                         lastEnabled = enabled
-                        Timber.tag("DiscordSvc").i("RPC toggle: enabled=%s, isReady=%s, hasToken=%s",
-                            enabled, DiscordRpcManager.isReady(), DiscordRpcManager.getAccessToken() != null)
+                        Timber.tag("DiscordSvc").i(
+                            "RPC toggle: enabled=%s, isReady=%s, hasToken=%s",
+                            enabled,
+                            DiscordRpcManager.isReady(),
+                            DiscordRpcManager.getAccessToken() != null,
+                        )
                         discordRpcEnabled = enabled
                         if (enabled) {
                             withContext(Dispatchers.Main.immediate) { initializeDiscord() }
@@ -1392,43 +1451,55 @@ class MusicService :
         discordCollectorJobs.forEach { it.cancel() }
         discordCollectorJobs.clear()
 
-        discordCollectorJobs += discordScope.launch {
-            DiscordRpcManager.accessTokenFlow.collectLatest { token ->
-                Timber.tag("DiscordSvc").i("Token change: hasToken=%s, initialized=%s, authorized=%s, enabled=%s",
-                    token != null, DiscordRpcManager.isInitialized(), DiscordRpcManager.isAuthorized(), discordRpcEnabled)
-                if (token == null) {
-                    if (DiscordRpcManager.isReady()) {
-                        DiscordRpcManager.disconnect()
+        discordCollectorJobs +=
+            discordScope.launch {
+                DiscordRpcManager.accessTokenFlow.collectLatest { token ->
+                    Timber.tag("DiscordSvc").i(
+                        "Token change: hasToken=%s, initialized=%s, authorized=%s, enabled=%s",
+                        token != null,
+                        DiscordRpcManager.isInitialized(),
+                        DiscordRpcManager.isAuthorized(),
+                        discordRpcEnabled,
+                    )
+                    if (token == null) {
+                        if (DiscordRpcManager.isReady()) {
+                            DiscordRpcManager.disconnect()
+                        }
+                        return@collectLatest
                     }
-                    return@collectLatest
-                }
-                if (!discordRpcEnabled) return@collectLatest
-                if (!DiscordRpcManager.isInitialized()) {
-                    DiscordRpcManager.init(this@MusicService)
-                }
-                if (!DiscordRpcManager.isAuthorized()) {
-                    DiscordRpcManager.reconnectWithToken(token)
+                    if (!discordRpcEnabled) return@collectLatest
+                    if (!DiscordRpcManager.isInitialized()) {
+                        DiscordRpcManager.init(this@MusicService)
+                    }
+                    if (!DiscordRpcManager.isAuthorized()) {
+                        DiscordRpcManager.reconnectWithToken(token)
+                    }
                 }
             }
-        }
 
-        discordCollectorJobs += discordScope.launch {
-            DiscordRpcManager.connectionStatus.collect { status ->
-                Timber.tag("DiscordSvc").i("Status change: %s (discordRpcEnabled=%s, playing=%s)",
-                    status, discordRpcEnabled, player.isPlaying.value)
-                if (status == DiscordRpcManager.Status.Connected && discordRpcEnabled) {
-                    syncDiscordState()
+        discordCollectorJobs +=
+            discordScope.launch {
+                DiscordRpcManager.connectionStatus.collect { status ->
+                    Timber.tag("DiscordSvc").i(
+                        "Status change: %s (discordRpcEnabled=%s, playing=%s)",
+                        status,
+                        discordRpcEnabled,
+                        player.isPlaying.value,
+                    )
+                    if (status == DiscordRpcManager.Status.Connected && discordRpcEnabled) {
+                        syncDiscordState()
+                    }
                 }
             }
-        }
 
-        discordCollectorJobs += discordScope.launch {
-            DiscordRpcManager.settingsChanged.collect {
-                if (discordRpcEnabled && DiscordRpcManager.isReady()) {
-                    syncDiscordState()
+        discordCollectorJobs +=
+            discordScope.launch {
+                DiscordRpcManager.settingsChanged.collect {
+                    if (discordRpcEnabled && DiscordRpcManager.isReady()) {
+                        syncDiscordState()
+                    }
                 }
             }
-        }
     }
 
     private fun startDiscordPeriodicPoll() {
@@ -1500,29 +1571,34 @@ class MusicService :
         updateWidgetsNow()
     }
 
-    fun startSleepTimer(durationMs: Long, fadeOut: Boolean) {
+    fun startSleepTimer(
+        durationMs: Long,
+        fadeOut: Boolean,
+    ) {
         if (durationMs <= 0L) return
         cancelSleepTimer()
         val deadline = SystemClock.elapsedRealtime() + durationMs
-        _sleepTimerState.value = SleepTimerState(
-            isActive = true,
-            remainingMs = durationMs,
-            totalDurationMs = durationMs,
-            fadeOut = fadeOut,
-        )
-        sleepTimerJob = serviceScope.launch {
-            while (isActive) {
-                val remainingMs = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-                _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
-                updateSleepTimerFade(remainingMs)
-                if (remainingMs == 0L) {
-                    player.pause()
-                    finishSleepTimer()
-                    break
+        _sleepTimerState.value =
+            SleepTimerState(
+                isActive = true,
+                remainingMs = durationMs,
+                totalDurationMs = durationMs,
+                fadeOut = fadeOut,
+            )
+        sleepTimerJob =
+            serviceScope.launch {
+                while (isActive) {
+                    val remainingMs = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                    _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
+                    updateSleepTimerFade(remainingMs)
+                    if (remainingMs == 0L) {
+                        player.pause()
+                        finishSleepTimer()
+                        break
+                    }
+                    delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.coerceAtMost(remainingMs).milliseconds)
                 }
-                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.coerceAtMost(remainingMs).milliseconds)
             }
-        }
     }
 
     fun stopAfterCurrentSong(fadeOut: Boolean) {
@@ -1531,21 +1607,23 @@ class MusicService :
         val exoPlayer = player.exoPlayerInstance ?: return
         val remainingMs = currentTrackRemainingMs()
         exoPlayer.pauseAtEndOfMediaItems = true
-        _sleepTimerState.value = SleepTimerState(
-            isActive = true,
-            remainingMs = remainingMs,
-            totalDurationMs = remainingMs,
-            stopAfterCurrentSong = true,
-            fadeOut = fadeOut,
-        )
-        sleepTimerJob = serviceScope.launch {
-            while (isActive && _sleepTimerState.value.stopAfterCurrentSong) {
-                val remainingMs = currentTrackRemainingMs()
-                _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
-                updateSleepTimerFade(remainingMs)
-                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.milliseconds)
+        _sleepTimerState.value =
+            SleepTimerState(
+                isActive = true,
+                remainingMs = remainingMs,
+                totalDurationMs = remainingMs,
+                stopAfterCurrentSong = true,
+                fadeOut = fadeOut,
+            )
+        sleepTimerJob =
+            serviceScope.launch {
+                while (isActive && _sleepTimerState.value.stopAfterCurrentSong) {
+                    val remainingMs = currentTrackRemainingMs()
+                    _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
+                    updateSleepTimerFade(remainingMs)
+                    delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.milliseconds)
+                }
             }
-        }
     }
 
     fun cancelSleepTimer() {
@@ -1619,33 +1697,51 @@ class MusicService :
         }
     }
 
-    private suspend fun loadWidgetTargetSongs(targetType: String?, targetId: String?): List<SongItem> {
+    private suspend fun loadWidgetTargetSongs(
+        targetType: String?,
+        targetId: String?,
+    ): List<SongItem> {
         val dao = database.dao()
         return when (targetType) {
-            PlaylistWidgetReceiver.TARGET_TYPE_LOCAL -> targetId
-                ?.let { dao.playlistSongs(it).first().map { playlistSong -> playlistSong.song.toSongItem() } }
-                .orEmpty()
-
-            PlaylistWidgetReceiver.TARGET_TYPE_ONLINE -> targetId
-                ?.let { GlobalYouTubeRepository.instance.getPlaylist(it).playlistSongs() }
-                .orEmpty()
-
-            PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> SongLikeState.likedSongs.ifEmpty {
-                dao.likedSongsByCreateDateAsc().first().map { it.toSongItem() }
+            PlaylistWidgetReceiver.TARGET_TYPE_LOCAL -> {
+                targetId
+                    ?.let { dao.playlistSongs(it).first().map { playlistSong -> playlistSong.song.toSongItem() } }
+                    .orEmpty()
             }
 
-            PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> dao.downloadedSongsByCreateDateAsc().first().map { it.toSongItem() }
+            PlaylistWidgetReceiver.TARGET_TYPE_ONLINE -> {
+                targetId
+                    ?.let { GlobalYouTubeRepository.instance.getPlaylist(it).playlistSongs() }
+                    .orEmpty()
+            }
 
-            PlaylistWidgetReceiver.TARGET_TYPE_TOP -> dao
-                .mostPlayedSongs(
-                    fromTimeStamp = 0L,
-                    limit = targetId?.toIntOrNull() ?: Settings.shared.topListLength.toInt().coerceAtLeast(1),
-                    offset = 0,
-                    toTimeStamp = Clock.System.now().toEpochMilliseconds(),
-                ).first()
-                .map { it.toSongItem() }
+            PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> {
+                SongLikeState.likedSongs.ifEmpty {
+                    dao.likedSongsByCreateDateAsc().first().map { it.toSongItem() }
+                }
+            }
 
-            else -> emptyList()
+            PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> {
+                dao.downloadedSongsByCreateDateAsc().first().map { it.toSongItem() }
+            }
+
+            PlaylistWidgetReceiver.TARGET_TYPE_TOP -> {
+                dao
+                    .mostPlayedSongs(
+                        fromTimeStamp = 0L,
+                        limit =
+                            targetId?.toIntOrNull() ?: Settings.shared.topListLength
+                                .toInt()
+                                .coerceAtLeast(1),
+                        offset = 0,
+                        toTimeStamp = Clock.System.now().toEpochMilliseconds(),
+                    ).first()
+                    .map { it.toSongItem() }
+            }
+
+            else -> {
+                emptyList()
+            }
         }
     }
 
@@ -1653,8 +1749,7 @@ class MusicService :
         serviceScope.launch {
             combine(player.currentSong, player.isPlaying, player.duration) { song, isPlaying, duration ->
                 WidgetPlaybackState(song, isPlaying, duration)
-            }
-                .distinctUntilChanged()
+            }.distinctUntilChanged()
                 .collectLatest { updateWidgetsSnapshot() }
         }
         serviceScope.launch {
@@ -1674,11 +1769,12 @@ class MusicService :
     private suspend fun updateWidgetsSnapshot() {
         val song = player.currentSong.value
         val duration = player.duration.value.takeIf { it > 0 } ?: song?.duration?.times(1000L) ?: 0L
-        val artist = song
-            ?.artists
-            ?.joinToString { it.name }
-            ?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.tap_to_play)
+        val artist =
+            song
+                ?.artists
+                ?.joinToString { it.name }
+                ?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.tap_to_play)
         widgetManager.updateWidgets(
             title = song?.title ?: getString(R.string.not_playing),
             artist = artist,
@@ -1738,10 +1834,11 @@ class MusicService :
             return
         }
 
-        val rawState = Settings.shared.persistentPlaybackState.takeIf { it.isNotBlank() } ?: run {
-            Settings.shared.pendingContinuePlayback = false
-            return
-        }
+        val rawState =
+            Settings.shared.persistentPlaybackState.takeIf { it.isNotBlank() } ?: run {
+                Settings.shared.pendingContinuePlayback = false
+                return
+            }
         val state =
             runCatching {
                 persistenceJson.decodeFromString(PersistPlayerState.serializer(), rawState)
@@ -1910,7 +2007,10 @@ class MusicService :
         val startSongId = songs.getOrNull(startIndex)?.id
         val initialQueueSource =
             queueTitle?.takeIf { it.isNotBlank() }
-                ?: songs.getOrNull(startIndex)?.title?.takeIf { it.isNotBlank() }
+                ?: songs
+                    .getOrNull(startIndex)
+                    ?.title
+                    ?.takeIf { it.isNotBlank() }
                     ?.let(::queueSourceStartedFrom)
         val playableSongs =
             BlockedContent.filterSongs(songs).map { song ->
@@ -2002,7 +2102,9 @@ class MusicService :
             return
         }
         if (Settings.shared.preventDuplicateTracksInQueue && queuedSongIds.contains(song.id)) {
-            val matchingIndices = player.songQueue.value.indices.filter { player.songQueue.value[it].id == song.id }
+            val matchingIndices =
+                player.songQueue.value.indices
+                    .filter { player.songQueue.value[it].id == song.id }
             if (player.currentMediaItemIndex in matchingIndices) return
             removeQueueItems(matchingIndices.toSet())
         }
@@ -2046,7 +2148,8 @@ class MusicService :
                 player.removeQueueItem(index)
             }
         }
-        BlockedContent.filterSongs(songs)
+        BlockedContent
+            .filterSongs(songs)
             .distinctBy { it.id }
             .filterNot { it.id == currentId }
             .forEach { song ->
@@ -2115,10 +2218,11 @@ class MusicService :
     }
 
     fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
-        val removed = indices
-            .filter { it in player.songQueue.value.indices && it != player.currentMediaItemIndex }
-            .sorted()
-            .map { RemovedQueueItem(it, player.songQueue.value[it]) }
+        val removed =
+            indices
+                .filter { it in player.songQueue.value.indices && it != player.currentMediaItemIndex }
+                .sorted()
+                .map { RemovedQueueItem(it, player.songQueue.value[it]) }
         removed.asReversed().forEach { player.removeQueueItem(it.index) }
         removed.map { it.song.id }.distinct().forEach { id ->
             if (player.songQueue.value.none { it.id == id }) queuedSongIds.remove(id)
@@ -2340,12 +2444,16 @@ class MusicService :
                 if (url != null && (currentSongId == null || artworkSongId != currentSongId)) return@collect
                 val artworkUri = url ?: player.currentSong.value?.thumbnail
                 val currentItem = exoPlayer.getMediaItemAt(currentIndex)
-                val updatedMetadata = currentItem.mediaMetadata.buildUpon()
-                    .setArtworkUri(artworkUri?.toUri())
-                    .build()
-                val updatedItem = currentItem.buildUpon()
-                    .setMediaMetadata(updatedMetadata)
-                    .build()
+                val updatedMetadata =
+                    currentItem.mediaMetadata
+                        .buildUpon()
+                        .setArtworkUri(artworkUri?.toUri())
+                        .build()
+                val updatedItem =
+                    currentItem
+                        .buildUpon()
+                        .setMediaMetadata(updatedMetadata)
+                        .build()
                 exoPlayer.replaceMediaItem(currentIndex, updatedItem)
             }
         }
@@ -2406,7 +2514,10 @@ class MusicService :
                     triggerQueuePrefetch(reason = "playbackReady")
                 }
 
-                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
                     resumePlaybackOnBluetoothConnect =
                         !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     if (!playWhenReady &&
@@ -2433,7 +2544,8 @@ class MusicService :
     @SuppressLint("InlinedApi")
     private fun AudioDeviceInfo.isBluetoothPlaybackDevice(): Boolean =
         isSink &&
-            type in setOf(
+            type in
+            setOf(
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
                 AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
                 AudioDeviceInfo.TYPE_BLE_HEADSET,
@@ -2465,16 +2577,21 @@ class MusicService :
         if (youtubeHistoryRegisteredSessionId == youtubeHistorySessionId) return
 
         val sessionId = youtubeHistorySessionId
-        val delayMs = Settings.shared.historyDuration.times(1000f).toLong().coerceAtLeast(0L)
+        val delayMs =
+            Settings.shared.historyDuration
+                .times(1000f)
+                .toLong()
+                .coerceAtLeast(0L)
         youtubeHistoryRegistrationJob =
             serviceScope.launch {
                 delay(delayMs.milliseconds)
                 if (youtubeHistorySessionId != sessionId) return@launch
                 if (player.currentSong.value?.id != mediaId || !player.isPlaying.value) return@launch
 
-                val registered = withContext(Dispatchers.IO) {
-                    registerPlaybackToYouTube(mediaId)
-                }
+                val registered =
+                    withContext(Dispatchers.IO) {
+                        registerPlaybackToYouTube(mediaId)
+                    }
                 if (registered && youtubeHistorySessionId == sessionId) {
                     youtubeHistoryRegisteredSessionId = sessionId
                 }
@@ -2844,9 +2961,7 @@ class MusicService :
         return !(disableWhenRepeatAll && exoPlayer.repeatMode == Player.REPEAT_MODE_ALL)
     }
 
-    private fun isSimilarContentEnabled(): Boolean {
-        return Settings.shared.similarContent
-    }
+    private fun isSimilarContentEnabled(): Boolean = Settings.shared.similarContent
 
     private fun isSongBlocked(songId: String?): Boolean {
         if (songId.isNullOrBlank()) return false
@@ -2870,7 +2985,10 @@ class MusicService :
                 index.takeIf { index != currentIndex && song.artists.any { it.id == artistId } }
             }.asReversed()
             .forEach { index ->
-                player.songQueue.value.getOrNull(index)?.id?.let(queuedSongIds::remove)
+                player.songQueue.value
+                    .getOrNull(index)
+                    ?.id
+                    ?.let(queuedSongIds::remove)
                 player.removeQueueItem(index)
             }
     }
@@ -2977,8 +3095,7 @@ class MusicService :
                 } else {
                     "metrolist://${resource.videoId}"
                 },
-            )
-            .setMediaMetadata(song.toPlatformMediaMetadata(player.effectiveArtworkUrl.value ?: song.thumbnail))
+            ).setMediaMetadata(song.toPlatformMediaMetadata(player.effectiveArtworkUrl.value ?: song.thumbnail))
             .build()
 
     private fun buildQueuePlaceholderMediaItem(song: SongItem): MediaItem =
@@ -3030,7 +3147,10 @@ class MusicService :
             return false
         }
 
-        if (player.songQueue.value.getOrNull(index)?.id != song.id || player.getMediaItemAt(index)?.mediaId != song.id) {
+        if (player.songQueue.value
+                .getOrNull(index)
+                ?.id != song.id || player.getMediaItemAt(index)?.mediaId != song.id
+        ) {
             Timber.tag(TAG).d("discarding resolved resource after queue changed songId=%s index=%d", song.id, index)
             return false
         }
@@ -3063,18 +3183,20 @@ class MusicService :
             val startTime = SystemClock.elapsedRealtime()
             try {
                 if (videoId.startsWith("local_")) {
-                    val uri = hints.endpointParams
-                        ?: return@withContext PlaybackFetchResult(errorReason = getString(R.string.playback_no_local_uri))
+                    val uri =
+                        hints.endpointParams
+                            ?: return@withContext PlaybackFetchResult(errorReason = getString(R.string.playback_no_local_uri))
                     return@withContext PlaybackFetchResult(
-                        resource = PlaybackResource(
-                            videoId = videoId,
-                            url = uri,
-                            headers = emptyMap(),
-                            loudnessDb = null,
-                            expiresAt = null,
-                            clientName = "local",
-                            profileId = "device-file"
-                        )
+                        resource =
+                            PlaybackResource(
+                                videoId = videoId,
+                                url = uri,
+                                headers = emptyMap(),
+                                loudnessDb = null,
+                                expiresAt = null,
+                                clientName = "local",
+                                profileId = "device-file",
+                            ),
                     )
                 }
 
@@ -3167,7 +3289,10 @@ class MusicService :
             }
         }
 
-    private fun recordPlayHistory(song: SongItem, playTimeMs: Long) {
+    private fun recordPlayHistory(
+        song: SongItem,
+        playTimeMs: Long,
+    ) {
         val historyDurationMs = Settings.shared.historyDuration.times(1000f)
         if (playTimeMs < historyDurationMs || Settings.shared.pauseListenHistory) return
 

@@ -30,99 +30,103 @@ class LiveLyricsProviderParserTest {
     )
 
     @Test
-    fun liveProviderLyricsCanBeParsed() = runBlocking {
-        if (!liveLyricsTestsEnabled()) return@runBlocking
+    fun liveProviderLyricsCanBeParsed() =
+        runBlocking {
+            if (!liveLyricsTestsEnabled()) return@runBlocking
 
-        createHttpClient().use { httpClient ->
-            val innerTube = InnerTube(httpClient)
-            val youtubeLyricsApi = InnerTubeLyricsApi(innerTube)
-            val betterLyricsProvider = BetterLyricsProvider(httpClient)
-            val unisonLyricsProvider = UnisonProvider(httpClient)
-            val simpMusicLyricsProvider = SimpMusicLyricsProvider(httpClient)
-            val lrcLibLyricsProvider = LrcLibLyricsProvider(httpClient)
-            val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
-            val paxsenixLyricsProvider = PaxsenixLyricsProvider(httpClient)
-            val lyricsPlusProvider = LyricsPlusProvider(httpClient)
-            val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(youtubeLyricsApi)
-            val youtubeLyricsProvider = YouTubeLyricsProvider(youtubeLyricsApi)
+            createHttpClient().use { httpClient ->
+                val innerTube = InnerTube(httpClient)
+                val youtubeLyricsApi = InnerTubeLyricsApi(innerTube)
+                val betterLyricsProvider = BetterLyricsProvider(httpClient)
+                val unisonLyricsProvider = UnisonProvider(httpClient)
+                val simpMusicLyricsProvider = SimpMusicLyricsProvider(httpClient)
+                val lrcLibLyricsProvider = LrcLibLyricsProvider(httpClient)
+                val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
+                val paxsenixLyricsProvider = PaxsenixLyricsProvider(httpClient)
+                val lyricsPlusProvider = LyricsPlusProvider(httpClient)
+                val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(youtubeLyricsApi)
+                val youtubeLyricsProvider = YouTubeLyricsProvider(youtubeLyricsApi)
 
-            val providerCases = listOf(
-                ProviderCase(
-                    LyricsProvider.BETTERLYRICS,
-                    "BetterLyrics",
-                    betterLyricsTracks,
-                ) { betterLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
-                ProviderCase(
-                    LyricsProvider.UNISON,
-                    "Unison",
-                    commonTracks,
-                ) { unisonLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album, it.id) },
-                ProviderCase(
-                    LyricsProvider.SIMPMUSIC,
-                    "SimpMusic",
-                    youtubeTracks,
-                ) { simpMusicLyricsProvider.getLyrics(it.id, it.durationMs) },
-                ProviderCase(
-                    LyricsProvider.LRCLIB,
-                    "LrcLib",
-                    commonTracks,
-                ) { lrcLibLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
-                ProviderCase(
-                    LyricsProvider.KUGOU,
-                    "KuGou",
-                    kugouTracks,
-                ) { kuGouLyricsProvider.getLyrics(it.title, it.artist, (it.durationMs / 1000).toInt(), it.album) },
-                ProviderCase(
-                    LyricsProvider.PAXSENIX,
-                    "Paxsenix",
-                    commonTracks,
-                ) { paxsenixLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
-                ProviderCase(
-                    LyricsProvider.LYRICSPLUS,
-                    "LyricsPlus",
-                    commonTracks,
-                ) { lyricsPlusProvider.getLyrics(it.title, it.artist, it.durationMs, it.id) },
-                ProviderCase(
-                    LyricsProvider.YOUTUBESUBTITLE,
-                    "YouTube Subtitle",
-                    youtubeTracks,
-                ) { youtubeSubtitleLyricsProvider.getLyrics(it.id).getOrElse { error(it.message ?: "failed") } },
-                ProviderCase(
-                    LyricsProvider.YOUTUBE,
-                    "YouTube Music",
-                    youtubeTracks,
-                ) { youtubeLyricsProvider.getLyrics(it.id) },
-            )
+                val providerCases =
+                    listOf(
+                        ProviderCase(
+                            LyricsProvider.BETTERLYRICS,
+                            "BetterLyrics",
+                            betterLyricsTracks,
+                        ) { betterLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
+                        ProviderCase(
+                            LyricsProvider.UNISON,
+                            "Unison",
+                            commonTracks,
+                        ) { unisonLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album, it.id) },
+                        ProviderCase(
+                            LyricsProvider.SIMPMUSIC,
+                            "SimpMusic",
+                            youtubeTracks,
+                        ) { simpMusicLyricsProvider.getLyrics(it.id, it.durationMs) },
+                        ProviderCase(
+                            LyricsProvider.LRCLIB,
+                            "LrcLib",
+                            commonTracks,
+                        ) { lrcLibLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
+                        ProviderCase(
+                            LyricsProvider.KUGOU,
+                            "KuGou",
+                            kugouTracks,
+                        ) { kuGouLyricsProvider.getLyrics(it.title, it.artist, (it.durationMs / 1000).toInt(), it.album) },
+                        ProviderCase(
+                            LyricsProvider.PAXSENIX,
+                            "Paxsenix",
+                            commonTracks,
+                        ) { paxsenixLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
+                        ProviderCase(
+                            LyricsProvider.LYRICSPLUS,
+                            "LyricsPlus",
+                            commonTracks,
+                        ) { lyricsPlusProvider.getLyrics(it.title, it.artist, it.durationMs, it.id) },
+                        ProviderCase(
+                            LyricsProvider.YOUTUBESUBTITLE,
+                            "YouTube Subtitle",
+                            youtubeTracks,
+                        ) { youtubeSubtitleLyricsProvider.getLyrics(it.id).getOrElse { error(it.message ?: "failed") } },
+                        ProviderCase(
+                            LyricsProvider.YOUTUBE,
+                            "YouTube Music",
+                            youtubeTracks,
+                        ) { youtubeLyricsProvider.getLyrics(it.id) },
+                    )
 
-            assertEquals(
-                LyricsProvider.entries.filter { it != LyricsProvider.AUTO }.toSet(),
-                providerCases.map { it.provider }.toSet(),
-                "Live parser coverage must include every concrete lyrics provider",
-            )
+                assertEquals(
+                    LyricsProvider.entries.filter { it != LyricsProvider.AUTO }.toSet(),
+                    providerCases.map { it.provider }.toSet(),
+                    "Live parser coverage must include every concrete lyrics provider",
+                )
 
-            val failures = mutableListOf<String>()
-            val unavailable = mutableListOf<String>()
-            val parsedProviders = mutableListOf<String>()
-            providerCases.forEach { providerCase ->
-                val parsed = fetchFirstParsedLyrics(providerCase, failures, unavailable)
-                if (parsed != null) {
-                    parsedProviders += providerCase.label
-                    assertParsedLyrics(providerCase.label, parsed)
+                val failures = mutableListOf<String>()
+                val unavailable = mutableListOf<String>()
+                val parsedProviders = mutableListOf<String>()
+                providerCases.forEach { providerCase ->
+                    val parsed = fetchFirstParsedLyrics(providerCase, failures, unavailable)
+                    if (parsed != null) {
+                        parsedProviders += providerCase.label
+                        assertParsedLyrics(providerCase.label, parsed)
+                    }
                 }
-            }
 
-            println("Live lyrics providers parsed successfully: ${parsedProviders.joinToString(", ")}")
-            if (unavailable.isNotEmpty()) {
-                println("Live lyrics providers unavailable during this run:\n${unavailable.joinToString("\n")}")
-            }
+                println("Live lyrics providers parsed successfully: ${parsedProviders.joinToString(", ")}")
+                if (unavailable.isNotEmpty()) {
+                    println("Live lyrics providers unavailable during this run:\n${unavailable.joinToString("\n")}")
+                }
 
-            val parserFailures = failures.filter { it.startsWith(UNPARSED_PREFIX) }
-            assertTrue(
-                parserFailures.isEmpty(),
-                "Every live lyrics provider that returned lyrics should parse correctly. Failures:\n${parserFailures.joinToString("\n")}",
-            )
+                val parserFailures = failures.filter { it.startsWith(UNPARSED_PREFIX) }
+                assertTrue(
+                    parserFailures.isEmpty(),
+                    "Every live lyrics provider that returned lyrics should parse correctly. Failures:\n${parserFailures.joinToString(
+                        "\n",
+                    )}",
+                )
+            }
         }
-    }
 
     private suspend fun fetchFirstParsedLyrics(
         providerCase: ProviderCase,
@@ -130,11 +134,12 @@ class LiveLyricsProviderParserTest {
         unavailable: MutableList<String>,
     ): List<LyricsEntry>? {
         for (track in providerCase.tracks) {
-            val lyricsResult = runCatching {
-                withTimeout(PROVIDER_TIMEOUT_MS.milliseconds) {
-                    providerCase.fetch(track)
+            val lyricsResult =
+                runCatching {
+                    withTimeout(PROVIDER_TIMEOUT_MS.milliseconds) {
+                        providerCase.fetch(track)
+                    }
                 }
-            }
             if (lyricsResult.isFailure) {
                 val error = lyricsResult.exceptionOrNull()
                 val message = error?.message ?: error?.let { it::class.simpleName } ?: "unknown failure"
@@ -157,7 +162,10 @@ class LiveLyricsProviderParserTest {
         return null
     }
 
-    private fun assertParsedLyrics(providerName: String, lyrics: List<LyricsEntry>) {
+    private fun assertParsedLyrics(
+        providerName: String,
+        lyrics: List<LyricsEntry>,
+    ) {
         assertFalse(lyrics.isEmpty(), "$providerName should parse at least one lyric entry")
         assertTrue(
             lyrics.zipWithNext().all { (current, next) -> current.time <= next.time },
@@ -182,83 +190,87 @@ class LiveLyricsProviderParserTest {
         private const val PROVIDER_TIMEOUT_MS = 25_000L
         private const val UNPARSED_PREFIX = "UNPARSED:"
 
-        private val betterLyricsTracks = listOf(
-            Track(
-                id = "kPa7bsKwL-c",
-                title = "Die With A Smile",
-                artist = "Lady Gaga & Bruno Mars",
-                durationMs = 251_000,
-            ),
-            Track(
-                id = "dQw4w9WgXcQ",
-                title = "Never Gonna Give You Up",
-                artist = "Rick Astley",
-                durationMs = 213_000,
-                album = "Whenever You Need Somebody",
-            ),
-        )
+        private val betterLyricsTracks =
+            listOf(
+                Track(
+                    id = "kPa7bsKwL-c",
+                    title = "Die With A Smile",
+                    artist = "Lady Gaga & Bruno Mars",
+                    durationMs = 251_000,
+                ),
+                Track(
+                    id = "dQw4w9WgXcQ",
+                    title = "Never Gonna Give You Up",
+                    artist = "Rick Astley",
+                    durationMs = 213_000,
+                    album = "Whenever You Need Somebody",
+                ),
+            )
 
-        private val commonTracks = listOf(
-            Track(
-                id = "JGwWNGJdvx8",
-                title = "Shape of You",
-                artist = "Ed Sheeran",
-                durationMs = 233_000,
-                album = "Divide",
-            ),
-            Track(
-                id = "4NRXx6U8ABQ",
-                title = "Blinding Lights",
-                artist = "The Weeknd",
-                durationMs = 200_000,
-                album = "After Hours",
-            ),
-            Track(
-                id = "dQw4w9WgXcQ",
-                title = "Never Gonna Give You Up",
-                artist = "Rick Astley",
-                durationMs = 213_000,
-                album = "Whenever You Need Somebody",
-            ),
-        )
+        private val commonTracks =
+            listOf(
+                Track(
+                    id = "JGwWNGJdvx8",
+                    title = "Shape of You",
+                    artist = "Ed Sheeran",
+                    durationMs = 233_000,
+                    album = "Divide",
+                ),
+                Track(
+                    id = "4NRXx6U8ABQ",
+                    title = "Blinding Lights",
+                    artist = "The Weeknd",
+                    durationMs = 200_000,
+                    album = "After Hours",
+                ),
+                Track(
+                    id = "dQw4w9WgXcQ",
+                    title = "Never Gonna Give You Up",
+                    artist = "Rick Astley",
+                    durationMs = 213_000,
+                    album = "Whenever You Need Somebody",
+                ),
+            )
 
-        private val kugouTracks = listOf(
-            Track(
-                id = "",
-                title = "演员",
-                artist = "薛之谦",
-                durationMs = 261_000,
-            ),
-            Track(
-                id = "",
-                title = "晴天",
-                artist = "周杰伦",
-                durationMs = 314_000,
-            ),
-        )
+        private val kugouTracks =
+            listOf(
+                Track(
+                    id = "",
+                    title = "演员",
+                    artist = "薛之谦",
+                    durationMs = 261_000,
+                ),
+                Track(
+                    id = "",
+                    title = "晴天",
+                    artist = "周杰伦",
+                    durationMs = 314_000,
+                ),
+            )
 
-        private val youtubeTracks = listOf(
-            Track(
-                id = "dQw4w9WgXcQ",
-                title = "Never Gonna Give You Up",
-                artist = "Rick Astley",
-                durationMs = 213_000,
-                album = "Whenever You Need Somebody",
-            ),
-            Track(
-                id = "JGwWNGJdvx8",
-                title = "Shape of You",
-                artist = "Ed Sheeran",
-                durationMs = 233_000,
-                album = "Divide",
-            ),
-            Track(
-                id = "4NRXx6U8ABQ",
-                title = "Blinding Lights",
-                artist = "The Weeknd",
-                durationMs = 200_000,
-                album = "After Hours",
-            ),
-        )
+        private val youtubeTracks =
+            listOf(
+                Track(
+                    id = "dQw4w9WgXcQ",
+                    title = "Never Gonna Give You Up",
+                    artist = "Rick Astley",
+                    durationMs = 213_000,
+                    album = "Whenever You Need Somebody",
+                ),
+                Track(
+                    id = "JGwWNGJdvx8",
+                    title = "Shape of You",
+                    artist = "Ed Sheeran",
+                    durationMs = 233_000,
+                    album = "Divide",
+                ),
+                Track(
+                    id = "4NRXx6U8ABQ",
+                    title = "Blinding Lights",
+                    artist = "The Weeknd",
+                    durationMs = 200_000,
+                    album = "After Hours",
+                ),
+            )
     }
 }

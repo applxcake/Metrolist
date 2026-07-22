@@ -26,10 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.metrolist.desktop.ui.util.horizontalWheelScroll
-import com.metrolist.desktop.ui.util.bringIntoViewOnFocus
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.ui.util.bringIntoViewOnFocus
+import com.metrolist.desktop.ui.util.horizontalWheelScroll
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

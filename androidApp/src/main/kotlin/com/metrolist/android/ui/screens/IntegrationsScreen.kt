@@ -64,7 +64,7 @@ fun IntegrationsScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },

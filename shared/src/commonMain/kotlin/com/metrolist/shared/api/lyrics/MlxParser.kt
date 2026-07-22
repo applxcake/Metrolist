@@ -40,7 +40,6 @@ import com.metrolist.shared.model.WordTimestamp
  * ```
  */
 object MlxParser {
-
     //  Regexes
 
     private val SECTION_HEADER = """^\[([a-zA-Z_]+)\]$""".toRegex()
@@ -73,36 +72,37 @@ object MlxParser {
         val agents = parseAgents(sections["agents"] ?: emptyList())
         val mainLines = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents)
         val romanSection = sections["romanlyrics"] ?: sections["roman_lyrics"]
-        val finalLines = if (!romanSection.isNullOrEmpty()) {
-            val romanLines = parseLyricsSection(romanSection, agents)
-            val romanMap = romanLines.associateBy { it.time }
-            mainLines.mapIndexed { index, mainEntry ->
-                val matchingRoman = romanMap[mainEntry.time] ?: romanLines.getOrNull(index)
-                if (matchingRoman != null) {
-                    mainEntry.copy(
-                        romanizedText = matchingRoman.text.takeIf { it.isNotBlank() },
-                        romanizedWords = matchingRoman.words,
-                    )
-                } else {
-                    mainEntry
+        val finalLines =
+            if (!romanSection.isNullOrEmpty()) {
+                val romanLines = parseLyricsSection(romanSection, agents)
+                val romanMap = romanLines.associateBy { it.time }
+                mainLines.mapIndexed { index, mainEntry ->
+                    val matchingRoman = romanMap[mainEntry.time] ?: romanLines.getOrNull(index)
+                    if (matchingRoman != null) {
+                        mainEntry.copy(
+                            romanizedText = matchingRoman.text.takeIf { it.isNotBlank() },
+                            romanizedWords = matchingRoman.words,
+                        )
+                    } else {
+                        mainEntry
+                    }
                 }
+            } else {
+                mainLines
             }
-        } else {
-            mainLines
-        }
 
         return MlxDocument(
-            meta   = parseMeta(sections["meta"]   ?: emptyList()),
-            song   = parseSong(sections["song"]   ?: emptyList()),
+            meta = parseMeta(sections["meta"] ?: emptyList()),
+            song = parseSong(sections["song"] ?: emptyList()),
             agents = agents,
-            lines  = finalLines,
+            lines = finalLines,
         )
     }
 
     private fun parseMeta(lines: List<String>): MlxMeta {
         val kv = parseKeyValue(lines)
         return MlxMeta(
-            version     = kv["mlx_version"] ?: "1.0",
+            version = kv["mlx_version"] ?: "1.0",
             lyricSource = kv["lyric_source"]?.takeIf { it.isNotBlank() },
             lastFetched = kv["last_fetched"]?.takeIf { it.isNotBlank() },
         )
@@ -111,8 +111,8 @@ object MlxParser {
     private fun parseSong(lines: List<String>): MlxSong {
         val kv = parseKeyValue(lines)
         return MlxSong(
-            title     = kv["title"]?.takeIf { it.isNotBlank() },
-            artist    = kv["artist"]?.takeIf { it.isNotBlank() },
+            title = kv["title"]?.takeIf { it.isNotBlank() },
+            artist = kv["artist"]?.takeIf { it.isNotBlank() },
             youtubeId = kv["youtube_id"]?.takeIf { it.isNotBlank() },
         )
     }
@@ -123,18 +123,18 @@ object MlxParser {
             val trimmed = rawLine.trim()
             if (trimmed.isBlank() || trimmed.startsWith("//")) continue
             val eq = trimmed.indexOf('=').takeIf { it > 0 } ?: continue
-            val id    = trimmed.substring(0, eq).trim()
+            val id = trimmed.substring(0, eq).trim()
             val value = trimmed.substring(eq + 1).trim()
             val parts = value.split(",", limit = 2)
-            result[id] = AgentInfo(
-                id   = id,
-                type = AgentType.fromString(parts[0]),
-                name = parts.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() },
-            )
+            result[id] =
+                AgentInfo(
+                    id = id,
+                    type = AgentType.fromString(parts[0]),
+                    name = parts.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() },
+                )
         }
         return result
     }
-
 
     private fun parseLyricsSection(
         lines: List<String>,
@@ -153,37 +153,41 @@ object MlxParser {
                 continue
             }
 
-            val startMs  = tsToMs(headerMatch.groupValues[1])
-            val endMs    = headerMatch.groupValues[2].takeIf { it.isNotBlank() }?.let { tsToMs(it) }
-            val agentId  = headerMatch.groupValues[3].takeIf { it.isNotBlank() }
+            val startMs = tsToMs(headerMatch.groupValues[1])
+            val endMs = headerMatch.groupValues[2].takeIf { it.isNotBlank() }?.let { tsToMs(it) }
+            val agentId = headerMatch.groupValues[3].takeIf { it.isNotBlank() }
 
             val afterHeader = trimmed.substring(headerMatch.range.last + 1)
 
-            val bgMatch     = INLINE_BG.find(afterHeader)
+            val bgMatch = INLINE_BG.find(afterHeader)
             val mainContent = if (bgMatch != null) afterHeader.substring(0, bgMatch.range.first) else afterHeader
-            val bgContent   = bgMatch?.groupValues?.get(1)
+            val bgContent = bgMatch?.groupValues?.get(1)
             val (mainText, mainWords) = parseContent(mainContent, startMs, endMs)
 
-            val bgWords: List<WordTimestamp>? = if (!bgContent.isNullOrBlank()) {
-                val (_, parsed) = parseContent(bgContent, startMs, endMs)
-                parsed?.map { it.copy(isBackground = true) }
-            } else null
+            val bgWords: List<WordTimestamp>? =
+                if (!bgContent.isNullOrBlank()) {
+                    val (_, parsed) = parseContent(bgContent, startMs, endMs)
+                    parsed?.map { it.copy(isBackground = true) }
+                } else {
+                    null
+                }
 
-            val allWords: List<WordTimestamp>? = when {
-                mainWords != null && bgWords != null -> mainWords + bgWords
-                mainWords != null                    -> mainWords
-                bgWords   != null                    -> bgWords
-                else                                 -> null
-            }
+            val allWords: List<WordTimestamp>? =
+                when {
+                    mainWords != null && bgWords != null -> mainWords + bgWords
+                    mainWords != null -> mainWords
+                    bgWords != null -> bgWords
+                    else -> null
+                }
 
             result.add(
                 LyricsEntry(
-                    time    = startMs,
-                    text    = mainText,
-                    words   = allWords,
-                    agent   = agentId,
+                    time = startMs,
+                    text = mainText,
+                    words = allWords,
+                    agent = agentId,
                     endTime = endMs,
-                )
+                ),
             )
         }
 
@@ -226,7 +230,7 @@ object MlxParser {
             return content.trim() to null
         }
 
-        val words   = mutableListOf<WordTimestamp>()
+        val words = mutableListOf<WordTimestamp>()
         val textBuf = StringBuilder()
 
         var pendingText: String? = null
@@ -240,21 +244,21 @@ object MlxParser {
             val syllableText = if (hasTrailingSpace) raw.dropLast(1) else raw
             words.add(
                 WordTimestamp(
-                    text             = syllableText,
-                    startTime        = pendingStartMs / 1000.0,
-                    endTime          = endMs / 1000.0,
+                    text = syllableText,
+                    startTime = pendingStartMs / 1000.0,
+                    endTime = endMs / 1000.0,
                     hasTrailingSpace = hasTrailingSpace,
-                )
+                ),
             )
         }
 
         for (i in markers.indices) {
-            val marker   = markers[i]
+            val marker = markers[i]
             val markerMs = groupsToMs(marker.groupValues[1], marker.groupValues[2], marker.groupValues[3])
 
             val segStart = marker.range.last + 1
-            val segEnd   = if (i + 1 < markers.size) markers[i + 1].range.first else content.length
-            val rawSeg   = content.substring(segStart, segEnd)
+            val segEnd = if (i + 1 < markers.size) markers[i + 1].range.first else content.length
+            val rawSeg = content.substring(segStart, segEnd)
             textBuf.append(rawSeg)
 
             if (rawSeg.isEmpty()) {
@@ -279,14 +283,14 @@ object MlxParser {
 
     fun tsToMs(ts: String): Long {
         val normalized = ts.trim()
-        val colonIdx   = normalized.indexOf(':')
+        val colonIdx = normalized.indexOf(':')
         if (colonIdx < 0) return 0L
         val min = normalized.substring(0, colonIdx).toLongOrNull() ?: 0L
 
-        val rest        = normalized.substring(colonIdx + 1)
-        val msSepDot    = rest.lastIndexOf('.')
-        val msSepColon  = rest.lastIndexOf(':')
-        val msSep       = maxOf(msSepDot, msSepColon)
+        val rest = normalized.substring(colonIdx + 1)
+        val msSepDot = rest.lastIndexOf('.')
+        val msSepColon = rest.lastIndexOf(':')
+        val msSep = maxOf(msSepDot, msSepColon)
 
         val sec = if (msSep > 0) rest.substring(0, msSep).toLongOrNull() ?: 0L else rest.toLongOrNull() ?: 0L
         val msStr = if (msSep >= 0 && msSep + 1 < rest.length) rest.substring(msSep + 1) else "0"
@@ -296,10 +300,14 @@ object MlxParser {
         return min * 60_000L + sec * 1_000L + msNorm
     }
 
-    private fun groupsToMs(min: String, sec: String, ms: String): Long {
-        val m      = min.toLongOrNull() ?: 0L
-        val s      = sec.toLongOrNull() ?: 0L
-        val raw    = ms.toLongOrNull()  ?: 0L
+    private fun groupsToMs(
+        min: String,
+        sec: String,
+        ms: String,
+    ): Long {
+        val m = min.toLongOrNull() ?: 0L
+        val s = sec.toLongOrNull() ?: 0L
+        val raw = ms.toLongOrNull() ?: 0L
         val msNorm = if (ms.length == 2) raw * 10L else raw
         return m * 60_000L + s * 1_000L + msNorm
     }

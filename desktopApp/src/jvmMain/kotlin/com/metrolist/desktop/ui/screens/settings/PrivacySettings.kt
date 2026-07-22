@@ -43,12 +43,14 @@ import com.metrolist.shared.state.SongLikeState
 fun PrivacySettingsScreen(colorScheme: ColorScheme) {
     var showClearSearchConfirm by remember { mutableStateOf(false) }
     var blocklistVersion by remember { mutableStateOf(0) }
-    val dislikedSongs = remember(blocklistVersion, Settings.shared.blockedSongsJson, Settings.shared.blockedSongIds, Settings.shared.dislikedSongIds) {
-        BlockedContent.songs()
-    }
-    val blockedArtists = remember(blocklistVersion, Settings.shared.blockedArtistsJson, Settings.shared.blockedArtistIds) {
-        BlockedContent.artists()
-    }
+    val dislikedSongs =
+        remember(blocklistVersion, Settings.shared.blockedSongsJson, Settings.shared.blockedSongIds, Settings.shared.dislikedSongIds) {
+            BlockedContent.songs()
+        }
+    val blockedArtists =
+        remember(blocklistVersion, Settings.shared.blockedArtistsJson, Settings.shared.blockedArtistIds) {
+            BlockedContent.artists()
+        }
 
     if (showClearSearchConfirm) {
         androidx.compose.material3.AlertDialog(
@@ -130,8 +132,7 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                                         .clickable {
                                             Settings.shared.historyDuration = option
                                             historyDelayExpanded = false
-                                        }
-                                        .padding(12.dp),
+                                        }.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
@@ -201,7 +202,9 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                     colorScheme = colorScheme,
                     onClick = {
                         try {
-                            java.awt.Desktop.getDesktop().open(AppLogger.getLogDirectory())
+                            java.awt.Desktop
+                                .getDesktop()
+                                .open(AppLogger.getLogDirectory())
                         } catch (e: Exception) {
                             AppLogger.warning("PrivacySettings", "Could not open log directory", e)
                         }

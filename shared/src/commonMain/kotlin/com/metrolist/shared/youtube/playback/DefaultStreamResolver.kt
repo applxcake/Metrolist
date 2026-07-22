@@ -66,12 +66,13 @@ class DefaultStreamResolver(
         profileId: String?,
     ) {
         resourceCacheByVideo.remove(videoId)
-        val failureKeys = buildSet {
-            profileId?.takeIf { it.isNotBlank() }?.let(::add)
-            if (responseCode == 403 || isEmpty()) {
-                clientName?.takeIf { it.isNotBlank() }?.let(::add)
+        val failureKeys =
+            buildSet {
+                profileId?.takeIf { it.isNotBlank() }?.let(::add)
+                if (responseCode == 403 || isEmpty()) {
+                    clientName?.takeIf { it.isNotBlank() }?.let(::add)
+                }
             }
-        }
         if (failureKeys.isEmpty()) return
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val expiresAt = nowMs + FAILED_PROFILE_TTL_MS

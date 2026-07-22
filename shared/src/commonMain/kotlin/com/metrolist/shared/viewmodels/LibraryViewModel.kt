@@ -35,11 +35,15 @@ import kotlin.time.Clock
 
 const val LIBRARY_REFRESH_TTL_MILLIS = 5 * 60 * 1000L
 
-fun shouldRefreshLibrary(nowEpochMillis: Long, lastRefreshEpochMillis: Long): Boolean =
-    lastRefreshEpochMillis <= 0L || nowEpochMillis - lastRefreshEpochMillis >= LIBRARY_REFRESH_TTL_MILLIS
+fun shouldRefreshLibrary(
+    nowEpochMillis: Long,
+    lastRefreshEpochMillis: Long,
+): Boolean = lastRefreshEpochMillis <= 0L || nowEpochMillis - lastRefreshEpochMillis >= LIBRARY_REFRESH_TTL_MILLIS
 
-fun mergeLibraryItems(local: List<YTItem>, remote: List<YTItem>): List<YTItem> =
-    (remote + local).distinctBy(::libraryItemKey)
+fun mergeLibraryItems(
+    local: List<YTItem>,
+    remote: List<YTItem>,
+): List<YTItem> = (remote + local).distinctBy(::libraryItemKey)
 
 class LibraryViewModel(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
@@ -85,7 +89,11 @@ class LibraryViewModel(
             Settings.shared.lastLibraryRefreshEpoch = 0L
             _uiState.update { it.copy(items = emptyList(), isLoading = true) }
         }
-        if (!force && !accountChanged && !shouldRefreshLibrary(Clock.System.now().toEpochMilliseconds(), Settings.shared.lastLibraryRefreshEpoch)) return
+        if (!force && !accountChanged &&
+            !shouldRefreshLibrary(Clock.System.now().toEpochMilliseconds(), Settings.shared.lastLibraryRefreshEpoch)
+        ) {
+            return
+        }
         refreshInProgress = true
         val generation = ++refreshGeneration
         scope.launch {
@@ -95,14 +103,17 @@ class LibraryViewModel(
                 val repository = GlobalYouTubeRepository.instance
                 val canReconcile = repository.canManagePlaylists()
                 val musicResult = repository.getCompleteLibraryItemsResult()
-                val podcastsResult = runCatching {
-                    if (canReconcile) repository.getLibraryPodcastsForSync() else repository.getLibraryPodcasts()
-                }
-                val episodesResult = runCatching {
-                    if (canReconcile) repository.getSavedEpisodesForSync() else repository.getSavedEpisodes()
-                }
+                val podcastsResult =
+                    runCatching {
+                        if (canReconcile) repository.getLibraryPodcastsForSync() else repository.getLibraryPodcasts()
+                    }
+                val episodesResult =
+                    runCatching {
+                        if (canReconcile) repository.getSavedEpisodesForSync() else repository.getSavedEpisodes()
+                    }
                 if (musicResult.items.isEmpty() && podcastsResult.isFailure && episodesResult.isFailure) {
-                    throw podcastsResult.exceptionOrNull() ?: episodesResult.exceptionOrNull() ?: IllegalStateException("Library refresh failed")
+                    throw podcastsResult.exceptionOrNull() ?: episodesResult.exceptionOrNull()
+                        ?: IllegalStateException("Library refresh failed")
                 }
                 val podcasts = podcastsResult.getOrDefault(emptyList())
                 val episodes = episodesResult.getOrDefault(emptyList())
@@ -118,11 +129,12 @@ class LibraryViewModel(
                     return@launch
                 }
                 val loadedLocal = database?.let { loadLocalItems(it) }.orEmpty()
-                val local = if ((canReconcile && completeRefresh) || accountChanged) {
-                    filterReconciledLocalItems(loadedLocal, remote)
-                } else {
-                    loadedLocal
-                }
+                val local =
+                    if ((canReconcile && completeRefresh) || accountChanged) {
+                        filterReconciledLocalItems(loadedLocal, remote)
+                    } else {
+                        loadedLocal
+                    }
                 _uiState.value = LibraryUiState(items = mergeLibraryItems(local, remote).ifEmpty { previousItems })
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
@@ -152,57 +164,71 @@ class LibraryViewModel(
 
     private suspend fun loadLocalItems(database: MusicDatabase): List<YTItem> {
         val dao = database.dao()
-        val autoPlaylistIds = setOf(
-            PlaylistEntity.LIKED_PLAYLIST_ID,
-            PlaylistEntity.DOWNLOADED_PLAYLIST_ID,
-            PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
-            PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
-        )
-        val playlists = dao.allPlaylists().first().filter { entity ->
-            entity.id !in autoPlaylistIds && (entity.bookmarkedAt != null || entity.isLocal)
-        }.map { entity ->
-            PlaylistItem(
-                id = entity.browseId ?: entity.id,
-                title = entity.name,
-                thumbnail = entity.thumbnailUrl,
-                author = "You",
-                songCount = entity.remoteSongCount?.toString(),
-                playEndpointParams = entity.playEndpointParams,
-                radioEndpointParams = entity.radioEndpointParams,
-                isEditable = entity.isEditable,
-                description = entity.description,
+        val autoPlaylistIds =
+            setOf(
+                PlaylistEntity.LIKED_PLAYLIST_ID,
+                PlaylistEntity.DOWNLOADED_PLAYLIST_ID,
+                PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
+                PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
             )
-        }
-        val episodes = dao.songsByCreateDateAsc().first().mapNotNull { song ->
-            if (song.song.isEpisode) {
-                EpisodeItem(
-                    id = song.song.id,
-                    title = song.song.title,
-                    thumbnail = song.song.thumbnailUrl,
-                    author = song.orderedArtists.firstOrNull()?.let { ArtistTiny(it.id, it.name, it.thumbnailUrl) },
-                    duration = song.song.duration.takeIf { it > 0 }?.toLong(),
-                    podcastId = song.song.albumId,
-                    saved = true,
+        val playlists =
+            dao
+                .allPlaylists()
+                .first()
+                .filter { entity ->
+                    entity.id !in autoPlaylistIds && (entity.bookmarkedAt != null || entity.isLocal)
+                }.map { entity ->
+                    PlaylistItem(
+                        id = entity.browseId ?: entity.id,
+                        title = entity.name,
+                        thumbnail = entity.thumbnailUrl,
+                        author = "You",
+                        songCount = entity.remoteSongCount?.toString(),
+                        playEndpointParams = entity.playEndpointParams,
+                        radioEndpointParams = entity.radioEndpointParams,
+                        isEditable = entity.isEditable,
+                        description = entity.description,
+                    )
+                }
+        val episodes =
+            dao.songsByCreateDateAsc().first().mapNotNull { song ->
+                if (song.song.isEpisode) {
+                    EpisodeItem(
+                        id = song.song.id,
+                        title = song.song.title,
+                        thumbnail = song.song.thumbnailUrl,
+                        author = song.orderedArtists.firstOrNull()?.let { ArtistTiny(it.id, it.name, it.thumbnailUrl) },
+                        duration =
+                            song.song.duration
+                                .takeIf { it > 0 }
+                                ?.toLong(),
+                        podcastId = song.song.albumId,
+                        saved = true,
+                    )
+                } else {
+                    null
+                }
+            }
+        val artists =
+            dao.artistsBookmarkedByCreateDateAsc().first().map {
+                ArtistItem(it.artist.id, it.artist.name, it.artist.thumbnailUrl, isSubscribed = true)
+            }
+        val albums =
+            dao.albumsLikedByCreateDateAsc().first().map {
+                AlbumItem(
+                    id = it.album.id,
+                    title = it.album.title,
+                    thumbnail = it.album.thumbnailUrl,
+                    artists = it.artists.map { artist -> ArtistTiny(artist.id, artist.name, artist.thumbnailUrl) },
+                    year = it.album.year?.toString(),
+                    playlistId = it.album.playlistId,
+                    isExplicit = it.album.explicit,
                 )
-            } else null
-        }
-        val artists = dao.artistsBookmarkedByCreateDateAsc().first().map {
-            ArtistItem(it.artist.id, it.artist.name, it.artist.thumbnailUrl, isSubscribed = true)
-        }
-        val albums = dao.albumsLikedByCreateDateAsc().first().map {
-            AlbumItem(
-                id = it.album.id,
-                title = it.album.title,
-                thumbnail = it.album.thumbnailUrl,
-                artists = it.artists.map { artist -> ArtistTiny(artist.id, artist.name, artist.thumbnailUrl) },
-                year = it.album.year?.toString(),
-                playlistId = it.album.playlistId,
-                isExplicit = it.album.explicit,
-            )
-        }
-        val podcasts = dao.subscribedPodcasts().first().map {
-            PodcastItem(it.id, it.title, it.thumbnailUrl, author = it.author)
-        }
+            }
+        val podcasts =
+            dao.subscribedPodcasts().first().map {
+                PodcastItem(it.id, it.title, it.thumbnailUrl, author = it.author)
+            }
         return (playlists + episodes + artists + albums + podcasts).distinctBy(::libraryItemKey)
     }
 
@@ -245,6 +271,7 @@ class LibraryViewModel(
                         ),
                     )
                 }
+
                 is SongItem -> {
                     val existing = dao.getSongById(item.id)?.song
                     dao.upsert(
@@ -280,14 +307,27 @@ class LibraryViewModel(
                     item.artists.forEachIndexed { index, artist ->
                         val artistId = artist.id ?: return@forEachIndexed
                         val old = dao.getArtistById(artistId)
-                        dao.upsert(old?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: old.thumbnailUrl) ?: ArtistEntity(artistId, artist.name, artist.thumbnail))
+                        dao.upsert(
+                            old?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: old.thumbnailUrl)
+                                ?: ArtistEntity(artistId, artist.name, artist.thumbnail),
+                        )
                         dao.upsert(SongArtistMap(item.id, artistId, index))
                     }
                 }
+
                 is ArtistItem -> {
                     val old = dao.getArtistById(item.id)
-                    dao.upsert(old?.copy(name = item.title, thumbnailUrl = item.thumbnail ?: old.thumbnailUrl, bookmarkedAt = old.bookmarkedAt ?: now) ?: ArtistEntity(item.id, item.title, item.thumbnail, bookmarkedAt = now))
+                    dao.upsert(
+                        old?.copy(
+                            name = item.title,
+                            thumbnailUrl = item.thumbnail ?: old.thumbnailUrl,
+                            bookmarkedAt =
+                                old.bookmarkedAt ?: now,
+                        )
+                            ?: ArtistEntity(item.id, item.title, item.thumbnail, bookmarkedAt = now),
+                    )
                 }
+
                 is AlbumItem -> {
                     val old = dao.album(item.id).first()?.album
                     dao.upsert(
@@ -314,20 +354,28 @@ class LibraryViewModel(
                     item.artists.forEachIndexed { index, artist ->
                         val artistId = artist.id ?: return@forEachIndexed
                         val existingArtist = dao.getArtistById(artistId)
-                        dao.upsert(existingArtist?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: existingArtist.thumbnailUrl) ?: ArtistEntity(artistId, artist.name, artist.thumbnail))
+                        dao.upsert(
+                            existingArtist?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: existingArtist.thumbnailUrl)
+                                ?: ArtistEntity(artistId, artist.name, artist.thumbnail),
+                        )
                         dao.upsert(AlbumArtistMap(item.id, artistId, index))
                     }
                 }
-                is PodcastItem, is EpisodeItem, is BrowseItem -> Unit
+
+                is PodcastItem, is EpisodeItem, is BrowseItem -> {
+                    Unit
+                }
             }
         }
         if (reconcile) {
-            val previousRemoteKeys = runCatching {
-                Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
-            }.getOrDefault(emptySet())
-            val previousPendingRemovals = runCatching {
-                Json.decodeFromString<Set<String>>(Settings.shared.pendingRemoteLibraryRemovalKeysJson)
-            }.getOrDefault(emptySet())
+            val previousRemoteKeys =
+                runCatching {
+                    Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
+                }.getOrDefault(emptySet())
+            val previousPendingRemovals =
+                runCatching {
+                    Json.decodeFromString<Set<String>>(Settings.shared.pendingRemoteLibraryRemovalKeysJson)
+                }.getOrDefault(emptySet())
             val currentRemoteKeys = items.mapTo(mutableSetOf(), ::libraryItemKey)
             val absentRemoteKeys = previousRemoteKeys - currentRemoteKeys
             val confirmedRemovals = absentRemoteKeys intersect previousPendingRemovals
@@ -370,7 +418,8 @@ class LibraryViewModel(
                     dao.upsert(podcast.copy(bookmarkedAt = null))
                 }
             }
-            Settings.shared.lastRemoteLibraryItemKeysJson = Json.encodeToString((previousRemoteKeys - confirmedRemovals) + currentRemoteKeys)
+            Settings.shared.lastRemoteLibraryItemKeysJson =
+                Json.encodeToString((previousRemoteKeys - confirmedRemovals) + currentRemoteKeys)
             Settings.shared.pendingRemoteLibraryRemovalKeysJson = Json.encodeToString(absentRemoteKeys - confirmedRemovals)
         }
     }
@@ -388,10 +437,14 @@ private fun currentLibraryAccountKey(): String =
         Settings.shared.accountEmail.ifBlank { "signed-out" }
     }
 
-private fun filterReconciledLocalItems(local: List<YTItem>, remote: List<YTItem>): List<YTItem> {
-    val trackedRemoteKeys = runCatching {
-        Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
-    }.getOrDefault(emptySet())
+private fun filterReconciledLocalItems(
+    local: List<YTItem>,
+    remote: List<YTItem>,
+): List<YTItem> {
+    val trackedRemoteKeys =
+        runCatching {
+            Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
+        }.getOrDefault(emptySet())
     val currentRemoteKeys = remote.mapTo(mutableSetOf(), ::libraryItemKey)
     return local.filter { item ->
         val key = libraryItemKey(item)

@@ -44,14 +44,20 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * Resolution selection respects [Settings.shared.animatedCoverResolution].
  */
-class AnimatedArtworkService(private val httpClient: HttpClient) {
+class AnimatedArtworkService(
+    private val httpClient: HttpClient,
+) {
     private val cache = mutableMapOf<String, String?>()
     private val cacheMutex = Mutex()
     private val albumCache = mutableMapOf<String, String?>()
     private val albumCacheMutex = Mutex()
     private var saveJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob())
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
     private var tokenCache: TokenCache? = null
     private val tokenMutex = Mutex()
@@ -64,19 +70,32 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         private const val TAG = "AnimatedArtwork"
         private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
 
-        private val titleCleanupPatterns = listOf(
-            Regex("""\s*\([^)]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^)]*\)""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[[^\]]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^\]]*]""", RegexOption.IGNORE_CASE),
-            Regex("""\s*【.*?】"""),
-            Regex("""\s*\|\s*.*$"""),
-            Regex("""\s*-\s*(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit).*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\([^)]*\d{4}[^)]*\)""", RegexOption.IGNORE_CASE),
-        )
+        private val titleCleanupPatterns =
+            listOf(
+                Regex(
+                    """\s*\([^)]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^)]*\)""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex(
+                    """\s*\[[^\]]*?(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit)[^\]]*]""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex("""\s*【.*?】"""),
+                Regex("""\s*\|\s*.*$"""),
+                Regex(
+                    """\s*-\s*(official|video|music|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|live|acoustic|version|edit|extended|radio|clean|explicit).*$""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex("""\s*\([^)]*\d{4}[^)]*\)""", RegexOption.IGNORE_CASE),
+            )
 
         private val smartQuotePattern = Regex("""[\u2018\u2019\u201C\u201D]""")
     }
 
-    private class TokenCache(val token: String, val expiresAt: Long)
+    private class TokenCache(
+        val token: String,
+        val expiresAt: Long,
+    )
 
     private fun loadCacheFromDisk() {
         try {
@@ -84,11 +103,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             if (raw.isBlank() || raw == "{}") return
             val obj = json.parseToJsonElement(raw).jsonObject
             for ((key, value) in obj) {
-                cache[key] = when (value) {
-                    is JsonNull -> null
-                    is JsonPrimitive -> value.content.ifBlank { null }
-                    else -> null
-                }
+                cache[key] =
+                    when (value) {
+                        is JsonNull -> null
+                        is JsonPrimitive -> value.content.ifBlank { null }
+                        else -> null
+                    }
             }
             YtLogger.d(TAG, "Loaded ${cache.size} entries from disk cache")
         } catch (e: Exception) {
@@ -99,9 +119,10 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
     private suspend fun saveCacheToDisk() {
         try {
             val snapshot = cacheMutex.withLock { cache.toMap() }
-            val map = snapshot.mapValues { (_, v) ->
-                if (v != null) JsonPrimitive(v) else JsonNull
-            }
+            val map =
+                snapshot.mapValues { (_, v) ->
+                    if (v != null) JsonPrimitive(v) else JsonNull
+                }
             val encoded = json.encodeToString(JsonObject(map))
             Settings.shared.animatedCoverCacheJson = encoded
         } catch (e: CancellationException) {
@@ -174,13 +195,17 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         }
     }
 
-    private suspend fun cacheAndSave(key: String, value: String?) {
+    private suspend fun cacheAndSave(
+        key: String,
+        value: String?,
+    ) {
         cacheMutex.withLock { cache[key] = value }
         saveJob?.cancel()
-        saveJob = scope.launch {
-            delay(2000.milliseconds)
-            saveCacheToDisk()
-        }
+        saveJob =
+            scope.launch {
+                delay(2000.milliseconds)
+                saveCacheToDisk()
+            }
     }
 
     /**
@@ -195,7 +220,11 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         YtLogger.d(TAG, "Animated cover URL cache cleared")
     }
 
-    private fun buildCacheKey(title: String, artist: String, album: String?): String {
+    private fun buildCacheKey(
+        title: String,
+        artist: String,
+        album: String?,
+    ): String {
         val cleanArtist = artist.lowercase().trim()
         val cleanAlbum = album?.lowercase()?.trim()
         return if (!cleanAlbum.isNullOrBlank()) {
@@ -234,9 +263,10 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         }
 
         // Strategy 3: if we have few results or no match, fall back to artist lookup
-        val hasGoodMatch = allResults.any { (r, _) ->
-            matchesArtist(r, cleanArtist) && matchesTitle(r, cleanTitle, title)
-        }
+        val hasGoodMatch =
+            allResults.any { (r, _) ->
+                matchesArtist(r, cleanArtist) && matchesTitle(r, cleanTitle, title)
+            }
         if (!hasGoodMatch || allResults.size < 5) {
             val artistId = resolveArtistId(cleanArtist)
             if (artistId != null) {
@@ -260,30 +290,41 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
         // Prefer album name match when available
         if (cleanAlbum != null) {
-            val albumMatch = artistMatches.firstOrNull { (r, _) ->
-                val collectionName = r.collectionName
-                collectionName != null && albumNamesMatch(collectionName, cleanAlbum)
-            }
+            val albumMatch =
+                artistMatches.firstOrNull { (r, _) ->
+                    val collectionName = r.collectionName
+                    collectionName != null && albumNamesMatch(collectionName, cleanAlbum)
+                }
             if (albumMatch != null) {
-                YtLogger.d(TAG, "Resolved via album: \"${albumMatch.first.trackName}\" [${albumMatch.first.collectionName}] → ${albumMatch.first.collectionId}")
+                YtLogger.d(
+                    TAG,
+                    "Resolved via album: \"${albumMatch.first.trackName}\" [${albumMatch.first.collectionName}] → ${albumMatch.first.collectionId}",
+                )
                 return albumMatch.first.collectionId
             }
         }
 
         // Fall back to title match
-        val titleMatches = artistMatches.filter { (r, _) ->
-            matchesTitle(r, cleanTitle, title)
-        }
+        val titleMatches =
+            artistMatches.filter { (r, _) ->
+                matchesTitle(r, cleanTitle, title)
+            }
         val bestMatch = titleMatches.firstOrNull()
         if (bestMatch != null) {
-            YtLogger.d(TAG, "Resolved via title: \"${bestMatch.first.trackName}\" [${bestMatch.first.collectionName}] → ${bestMatch.first.collectionId}")
+            YtLogger.d(
+                TAG,
+                "Resolved via title: \"${bestMatch.first.trackName}\" [${bestMatch.first.collectionName}] → ${bestMatch.first.collectionId}",
+            )
             return bestMatch.first.collectionId
         }
 
         // Last resort: any artist match with a collectionId
         val anyMatch = artistMatches.firstOrNull { (r, _) -> r.collectionId != null }
         if (anyMatch != null) {
-            YtLogger.d(TAG, "Resolved via fallback: \"${anyMatch.first.trackName}\" [${anyMatch.first.collectionName}] → ${anyMatch.first.collectionId}")
+            YtLogger.d(
+                TAG,
+                "Resolved via fallback: \"${anyMatch.first.trackName}\" [${anyMatch.first.collectionName}] → ${anyMatch.first.collectionId}",
+            )
             return anyMatch.first.collectionId
         }
 
@@ -296,14 +337,15 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         seen: MutableSet<Long>,
     ): List<AniTunesSearchResult> {
         try {
-            val response = withTimeout(8_000.milliseconds) {
-                httpClient.get("https://itunes.apple.com/search") {
-                    parameter("term", query)
-                    parameter("entity", "song")
-                    parameter("limit", 50)
-                    parameter("country", "US")
+            val response =
+                withTimeout(8_000.milliseconds) {
+                    httpClient.get("https://itunes.apple.com/search") {
+                        parameter("term", query)
+                        parameter("entity", "song")
+                        parameter("limit", 50)
+                        parameter("country", "US")
+                    }
                 }
-            }
             val body = response.bodyAsText()
             if (!response.status.isSuccess() || body.isBlank()) {
                 YtLogger.w(TAG, "iTunes search skipped for \"$query\": status=${response.status}, emptyBody=${body.isBlank()}")
@@ -329,14 +371,15 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         seen: MutableSet<Long>,
     ): List<AniTunesSearchResult> {
         try {
-            val response = withTimeout(10_000.milliseconds) {
-                httpClient.get("https://itunes.apple.com/lookup") {
-                    parameter("id", artistId)
-                    parameter("entity", "song")
-                    parameter("limit", 200)
-                    parameter("country", "US")
+            val response =
+                withTimeout(10_000.milliseconds) {
+                    httpClient.get("https://itunes.apple.com/lookup") {
+                        parameter("id", artistId)
+                        parameter("entity", "song")
+                        parameter("limit", 200)
+                        parameter("country", "US")
+                    }
                 }
-            }
             val body = response.bodyAsText()
             if (!response.status.isSuccess() || body.isBlank()) {
                 YtLogger.w(TAG, "Artist lookup skipped for $artistId: status=${response.status}, emptyBody=${body.isBlank()}")
@@ -359,24 +402,26 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
     private suspend fun resolveArtistId(artistName: String): Long? {
         try {
-            val response = withTimeout(8_000.milliseconds) {
-                httpClient.get("https://itunes.apple.com/search") {
-                    parameter("term", artistName)
-                    parameter("entity", "musicArtist")
-                    parameter("attribute", "artistTerm")
-                    parameter("limit", 3)
-                    parameter("country", "US")
+            val response =
+                withTimeout(8_000.milliseconds) {
+                    httpClient.get("https://itunes.apple.com/search") {
+                        parameter("term", artistName)
+                        parameter("entity", "musicArtist")
+                        parameter("attribute", "artistTerm")
+                        parameter("limit", 3)
+                        parameter("country", "US")
+                    }
                 }
-            }
             val body = response.bodyAsText()
             if (!response.status.isSuccess() || body.isBlank()) {
                 YtLogger.w(TAG, "Artist ID lookup skipped for \"$artistName\": status=${response.status}, emptyBody=${body.isBlank()}")
                 return null
             }
             val parsed = json.decodeFromString<AniTunesArtistSearchResponse>(body)
-            val match = parsed.results.firstOrNull {
-                normalizeArtist(it.artistName) == artistName
-            }
+            val match =
+                parsed.results.firstOrNull {
+                    normalizeArtist(it.artistName) == artistName
+                }
             return match?.artistId
         } catch (e: TimeoutCancellationException) {
             YtLogger.w(TAG, "Artist ID lookup timed out: ${e.message}")
@@ -389,11 +434,16 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         return null
     }
 
-    private fun matchesArtist(result: AniTunesSearchResult, cleanArtist: String): Boolean {
-        return normalizeArtist(result.artistName) == cleanArtist
-    }
+    private fun matchesArtist(
+        result: AniTunesSearchResult,
+        cleanArtist: String,
+    ): Boolean = normalizeArtist(result.artistName) == cleanArtist
 
-    private fun matchesTitle(result: AniTunesSearchResult, cleanTitle: String, rawTitle: String): Boolean {
+    private fun matchesTitle(
+        result: AniTunesSearchResult,
+        cleanTitle: String,
+        rawTitle: String,
+    ): Boolean {
         val resultClean = cleanTitleText(result.trackName)
         // Exact match after cleaning
         if (resultClean == cleanTitle) return true
@@ -402,7 +452,10 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         return false
     }
 
-    private fun albumNamesMatch(itunesAlbum: String, targetAlbum: String): Boolean {
+    private fun albumNamesMatch(
+        itunesAlbum: String,
+        targetAlbum: String,
+    ): Boolean {
         val a = normalizeAlbum(itunesAlbum)
         val b = normalizeAlbum(targetAlbum)
         if (a == b) return true
@@ -426,8 +479,10 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         return cleaned.trim().lowercase()
     }
 
-    private fun normalizeArtist(artistName: String): String {
-        return artistName.trim().lowercase()
+    private fun normalizeArtist(artistName: String): String =
+        artistName
+            .trim()
+            .lowercase()
             .replace(" & ", ", ")
             .replace(" and ", ", ")
             .replace(" feat. ", ", ")
@@ -436,14 +491,16 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             .replace(" with ", ", ")
             .replace(" x ", ", ")
             .replace(" X ", ", ")
-            .split(",").firstOrNull()?.trim() ?: artistName.trim().lowercase()
-    }
+            .split(",")
+            .firstOrNull()
+            ?.trim() ?: artistName.trim().lowercase()
 
-    private fun normalizeAlbum(name: String): String {
-        return name.trim().lowercase()
+    private fun normalizeAlbum(name: String): String =
+        name
+            .trim()
+            .lowercase()
             .replace(smartQuotePattern, "'")
             .replace(Regex("""\s+"""), " ")
-    }
 
     private fun stripReleaseSuffixes(name: String): String {
         var stripped = name
@@ -478,12 +535,14 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
         try {
             YtLogger.d(TAG, "Fetching Apple Music browse page for dev token...")
-            val browseHtml = withTimeout(15_000.milliseconds) {
-                httpClient.get("https://music.apple.com/us/browse") {
-                    header("User-Agent", UA)
-                    header("Accept", "text/html")
-                }.bodyAsText()
-            }
+            val browseHtml =
+                withTimeout(15_000.milliseconds) {
+                    httpClient
+                        .get("https://music.apple.com/us/browse") {
+                            header("User-Agent", UA)
+                            header("Accept", "text/html")
+                        }.bodyAsText()
+                }
             YtLogger.d(TAG, "Browse page fetched: ${browseHtml.length} bytes")
 
             val bundleRegex = Regex("""/assets/index[^"'\s]*\.js""")
@@ -495,11 +554,13 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             YtLogger.d(TAG, "Found bundle: $bundlePath")
 
             val jsUrl = "https://music.apple.com$bundlePath"
-            val js = withTimeout(15_000.milliseconds) {
-                httpClient.get(jsUrl) {
-                    header("User-Agent", UA)
-                }.bodyAsText()
-            }
+            val js =
+                withTimeout(15_000.milliseconds) {
+                    httpClient
+                        .get(jsUrl) {
+                            header("User-Agent", UA)
+                        }.bodyAsText()
+                }
             YtLogger.d(TAG, "Bundle JS fetched: ${js.length} bytes")
 
             val jwtRegex = Regex("""eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
@@ -536,40 +597,57 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
     }
 
     private fun decodeBase64Url(input: String): String {
-        val padded = input.replace('-', '+').replace('_', '/')
-            .let { it + "=".repeat((4 - it.length % 4) % 4) }
+        val padded =
+            input
+                .replace('-', '+')
+                .replace('_', '/')
+                .let { it + "=".repeat((4 - it.length % 4) % 4) }
         return try {
-            kotlin.io.encoding.Base64.decode(padded).decodeToString()
+            kotlin.io.encoding.Base64
+                .decode(padded)
+                .decodeToString()
         } catch (_: Exception) {
             padded
         }
     }
 
-    private suspend fun fetchMotionVideo(collectionId: Long, token: String): String? {
+    private suspend fun fetchMotionVideo(
+        collectionId: Long,
+        token: String,
+    ): String? {
         val url = "https://amp-api.music.apple.com/v1/catalog/us/albums/$collectionId?extend=editorialVideo"
         try {
-            val response = withTimeout(10_000.milliseconds) {
-                httpClient.get(url) {
-                    header("Authorization", "Bearer $token")
-                    header("Origin", "https://music.apple.com")
-                    header("Accept", "application/json")
+            val response =
+                withTimeout(10_000.milliseconds) {
+                    httpClient.get(url) {
+                        header("Authorization", "Bearer $token")
+                        header("Origin", "https://music.apple.com")
+                        header("Accept", "application/json")
+                    }
                 }
-            }
             val body = response.bodyAsText()
             if (response.status.value == 401) {
                 tokenMutex.withLock { tokenCache = null }
                 YtLogger.w(TAG, "AMP API 401 - token rejected")
             }
-            if (!response.status.value.toString().startsWith("2")) {
+            if (!response.status.value
+                    .toString()
+                    .startsWith("2")
+            ) {
                 YtLogger.w(TAG, "AMP API returned ${response.status.value} (body omitted)")
                 return null
             }
 
             val parsed = json.parseToJsonElement(body)
-            val ev = parsed.jsonObject["data"]?.jsonArray
-                ?.firstOrNull()?.jsonObject
-                ?.get("attributes")?.jsonObject
-                ?.get("editorialVideo")?.jsonObject
+            val ev =
+                parsed.jsonObject["data"]
+                    ?.jsonArray
+                    ?.firstOrNull()
+                    ?.jsonObject
+                    ?.get("attributes")
+                    ?.jsonObject
+                    ?.get("editorialVideo")
+                    ?.jsonObject
 
             if (ev == null) {
                 YtLogger.d(TAG, "No editorialVideo in AMP response for collection $collectionId")
@@ -602,9 +680,10 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         if (!masterUrl.contains(".m3u8")) return null
 
         try {
-            val playlist = withTimeout(10_000.milliseconds) {
-                httpClient.get(masterUrl).bodyAsText()
-            }
+            val playlist =
+                withTimeout(10_000.milliseconds) {
+                    httpClient.get(masterUrl).bodyAsText()
+                }
             val lines = playlist.lines()
 
             var currentInfo: String? = null
@@ -624,11 +703,12 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                         val pixels = width * height.toLong()
 
                         if (pixels in (bestPixels + 1)..maxRes) {
-                            val mp4 = if (trimmed.contains("_-.m3u8")) {
-                                trimmed.replace("_-.m3u8", "_-.mp4")
-                            } else {
-                                trimmed.replace(".m3u8", "-.mp4")
-                            }
+                            val mp4 =
+                                if (trimmed.contains("_-.m3u8")) {
+                                    trimmed.replace("_-.m3u8", "_-.mp4")
+                                } else {
+                                    trimmed.replace(".m3u8", "-.mp4")
+                                }
                             bestMp4 = mp4
                             bestPixels = pixels
                         }
@@ -649,17 +729,15 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         }
     }
 
-    private fun maxResolutionForSetting(): Long {
-        return when (Settings.shared.animatedCoverResolution) {
+    private fun maxResolutionForSetting(): Long =
+        when (Settings.shared.animatedCoverResolution) {
             AnimatedCoverResolution.LOW_360 -> 360L * 360L
             AnimatedCoverResolution.MEDIUM_720 -> 720L * 720L
             AnimatedCoverResolution.HIGH_1080 -> 1080L * 1080L
             AnimatedCoverResolution.ORIGINAL -> Long.MAX_VALUE
         }
-    }
 
-    private fun currentTimeSeconds(): Long =
-        (Clock.System.now().toEpochMilliseconds() / 1000)
+    private fun currentTimeSeconds(): Long = (Clock.System.now().toEpochMilliseconds() / 1000)
 }
 
 data class AnimatedCoverResult(

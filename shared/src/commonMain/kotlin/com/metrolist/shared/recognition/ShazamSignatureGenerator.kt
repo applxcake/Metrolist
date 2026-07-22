@@ -18,10 +18,11 @@ object ShazamSignatureGenerator {
 
     fun fromI16(samples: ByteArray): String {
         require(samples.size >= 2 && samples.size % 2 == 0) { "samples must be non-empty 16-bit little-endian PCM" }
-        val pcm = ShortArray(samples.size / 2) { index ->
-            val offset = index * 2
-            ((samples[offset].toInt() and 0xff) or (samples[offset + 1].toInt() shl 8)).toShort()
-        }
+        val pcm =
+            ShortArray(samples.size / 2) { index ->
+                val offset = index * 2
+                ((samples[offset].toInt() and 0xff) or (samples[offset + 1].toInt() shl 8)).toShort()
+            }
         return State().process(pcm)
     }
 
@@ -95,16 +96,19 @@ object ShazamSignatureGenerator {
                 val peakMagnitude = ln(max(1.0 / 64.0, fftValue)) * 1477.3 + 6144
                 val peakMagnitudeBefore = ln(max(1.0 / 64.0, fftMinus46[binPos - 1])) * 1477.3 + 6144
                 val peakMagnitudeAfter = ln(max(1.0 / 64.0, fftMinus46[binPos + 1])) * 1477.3 + 6144
-                val correctedBin = binPos * 64.0 + (peakMagnitudeAfter - peakMagnitudeBefore) * 32 / (peakMagnitude * 2 - peakMagnitudeBefore - peakMagnitudeAfter)
+                val correctedBin =
+                    binPos * 64.0 +
+                        (peakMagnitudeAfter - peakMagnitudeBefore) * 32 / (peakMagnitude * 2 - peakMagnitudeBefore - peakMagnitudeAfter)
                 val frequencyHz = correctedBin * (SAMPLE_RATE / 2.0 / 1024.0 / 64.0)
-                val band = when {
-                    frequencyHz < 250.0 -> continue
-                    frequencyHz < 520.0 -> 0
-                    frequencyHz < 1450.0 -> 1
-                    frequencyHz < 3500.0 -> 2
-                    frequencyHz <= 5500.0 -> 3
-                    else -> continue
-                }
+                val band =
+                    when {
+                        frequencyHz < 250.0 -> continue
+                        frequencyHz < 520.0 -> 0
+                        frequencyHz < 1450.0 -> 1
+                        frequencyHz < 3500.0 -> 2
+                        frequencyHz <= 5500.0 -> 3
+                        else -> continue
+                    }
                 bandPeaks[band].add(FrequencyPeak(spreadNumWritten - 46, peakMagnitude.toInt(), correctedBin.toInt()))
                 totalPeaks++
             }
@@ -136,17 +140,19 @@ object ShazamSignatureGenerator {
                 repeat((4 - peakBytes.size % 4) % 4) { contentsStream.write(0) }
             }
             val contents = contentsStream.toByteArray()
-            val header = ByteBufferWriter().apply {
-                writeLe32(this, 0xcafe2580.toInt())
-                writeLe32(this, 0)
-                writeLe32(this, contents.size + 8)
-                writeLe32(this, 0x94119c00.toInt())
-                repeat(3) { writeLe32(this, 0) }
-                writeLe32(this, 3 shl 27)
-                repeat(2) { writeLe32(this, 0) }
-                writeLe32(this, (numSamples + SAMPLE_RATE * 0.24).toInt())
-                writeLe32(this, (15 shl 19) + 0x40000)
-            }.toByteArray()
+            val header =
+                ByteBufferWriter()
+                    .apply {
+                        writeLe32(this, 0xcafe2580.toInt())
+                        writeLe32(this, 0)
+                        writeLe32(this, contents.size + 8)
+                        writeLe32(this, 0x94119c00.toInt())
+                        repeat(3) { writeLe32(this, 0) }
+                        writeLe32(this, 3 shl 27)
+                        repeat(2) { writeLe32(this, 0) }
+                        writeLe32(this, (numSamples + SAMPLE_RATE * 0.24).toInt())
+                        writeLe32(this, (15 shl 19) + 0x40000)
+                    }.toByteArray()
             val full = ByteBufferWriter()
             full.write(header)
             writeLe32(full, 0x40000000)
@@ -162,14 +168,28 @@ object ShazamSignatureGenerator {
         }
     }
 
-    private data class FrequencyPeak(val fftPassNumber: Int, val peakMagnitude: Int, val correctedPeakFrequencyBin: Int)
+    private data class FrequencyPeak(
+        val fftPassNumber: Int,
+        val peakMagnitude: Int,
+        val correctedPeakFrequencyBin: Int,
+    )
 
-    private fun writeLe32(out: ByteBufferWriter, value: Int) {
-        out.write(value and 0xff); out.write((value ushr 8) and 0xff); out.write((value ushr 16) and 0xff); out.write((value ushr 24) and 0xff)
+    private fun writeLe32(
+        out: ByteBufferWriter,
+        value: Int,
+    ) {
+        out.write(value and 0xff)
+        out.write((value ushr 8) and 0xff)
+        out.write((value ushr 16) and 0xff)
+        out.write((value ushr 24) and 0xff)
     }
 
-    private fun writeLe16(out: ByteBufferWriter, value: Int) {
-        out.write(value and 0xff); out.write((value ushr 8) and 0xff)
+    private fun writeLe16(
+        out: ByteBufferWriter,
+        value: Int,
+    ) {
+        out.write(value and 0xff)
+        out.write((value ushr 8) and 0xff)
     }
 
     private class ByteBufferWriter {
@@ -213,8 +233,12 @@ object ShazamSignatureGenerator {
             }
             j = j xor bit
             if (i < j) {
-                val tr = re[i]; re[i] = re[j]; re[j] = tr
-                val ti = im[i]; im[i] = im[j]; im[j] = ti
+                val tr = re[i]
+                re[i] = re[j]
+                re[j] = tr
+                val ti = im[i]
+                im[i] = im[j]
+                im[j] = ti
             }
         }
         var len = 2

@@ -22,80 +22,87 @@ class PaxsenixLyricsProvider(
         artist: String,
         duration: Long?,
         album: String? = null,
-    ): String? = try {
-        val durationMs = duration ?: 0L
-        val queries = buildList {
-            val cleanTitle = cleanTitle(title)
-            val cleanArtist = cleanArtist(artist)
-            add("$cleanTitle $cleanArtist")
-            add(cleanTitle)
-            if (!album.isNullOrBlank()) add("$cleanTitle $cleanArtist $album")
-        }
+    ): String? =
+        try {
+            val durationMs = duration ?: 0L
+            val queries =
+                buildList {
+                    val cleanTitle = cleanTitle(title)
+                    val cleanArtist = cleanArtist(artist)
+                    add("$cleanTitle $cleanArtist")
+                    add(cleanTitle)
+                    if (!album.isNullOrBlank()) add("$cleanTitle $cleanArtist $album")
+                }
 
-        val resultsById = LinkedHashMap<String, Pair<PaxsenixSearchResult, Double>>()
-        for (query in queries) {
-            val scored = scoreAndFilterResults(search(query), title, artist, durationMs, album)
-            for ((result, score) in scored) {
-                val existing = resultsById[result.id]
-                if (existing == null || score > existing.second) {
-                    resultsById[result.id] = result to score
+            val resultsById = LinkedHashMap<String, Pair<PaxsenixSearchResult, Double>>()
+            for (query in queries) {
+                val scored = scoreAndFilterResults(search(query), title, artist, durationMs, album)
+                for ((result, score) in scored) {
+                    val existing = resultsById[result.id]
+                    if (existing == null || score > existing.second) {
+                        resultsById[result.id] = result to score
+                    }
                 }
             }
-        }
-        val scoredResults = resultsById.values.sortedByDescending { it.second }
+            val scoredResults = resultsById.values.sortedByDescending { it.second }
 
-        var bestLyrics: String? = null
-        var bestQuality = 0
-        var bestScore = Double.NEGATIVE_INFINITY
-        val topScore = scoredResults.firstOrNull()?.second ?: 0.0
+            var bestLyrics: String? = null
+            var bestQuality = 0
+            var bestScore = Double.NEGATIVE_INFINITY
+            val topScore = scoredResults.firstOrNull()?.second ?: 0.0
 
-        for ((result, score) in scoredResults.take(10)) {
-            if (topScore - score > 15.0) break
-            val lyrics = fetchLyricsForTrack(result.id, title, artist) ?: continue
-            val quality = getQuality(lyrics)
-            if (bestLyrics == null || score > bestScore || (score == bestScore && quality > bestQuality)) {
-                bestQuality = quality
-                bestScore = score
-                bestLyrics = lyrics
+            for ((result, score) in scoredResults.take(10)) {
+                if (topScore - score > 15.0) break
+                val lyrics = fetchLyricsForTrack(result.id, title, artist) ?: continue
+                val quality = getQuality(lyrics)
+                if (bestLyrics == null || score > bestScore || (score == bestScore && quality > bestQuality)) {
+                    bestQuality = quality
+                    bestScore = score
+                    bestLyrics = lyrics
+                }
+                if (bestQuality == 3 && bestScore == topScore) break
             }
-            if (bestQuality == 3 && bestScore == topScore) break
+
+            bestLyrics
+        } catch (_: Exception) {
+            null
         }
 
-        bestLyrics
-    } catch (_: Exception) {
-        null
-    }
-
-    private suspend fun search(query: String): List<PaxsenixSearchResult> = try {
-        searchWithToken(tokenManager.getToken(), query)
-    } catch (e: ClientRequestException) {
-        if (e.response.status.value == 401) {
-            tokenManager.clearToken()
-            runCatching { searchWithToken(tokenManager.getToken(), query) }.getOrDefault(emptyList())
-        } else {
+    private suspend fun search(query: String): List<PaxsenixSearchResult> =
+        try {
+            searchWithToken(tokenManager.getToken(), query)
+        } catch (e: ClientRequestException) {
+            if (e.response.status.value == 401) {
+                tokenManager.clearToken()
+                runCatching { searchWithToken(tokenManager.getToken(), query) }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
             emptyList()
         }
-    } catch (_: Exception) {
-        emptyList()
-    }
 
-    private suspend fun searchWithToken(token: String, query: String): List<PaxsenixSearchResult> {
-        val response = httpClient.get(APPLE_MUSIC_API_BASE) {
-            parameter("term", query)
-            parameter("types", "songs")
-            parameter("limit", 25)
-            parameter("l", "en-US")
-            parameter("platform", "web")
-            parameter("format[resources]", "map")
-            parameter("include[songs]", "artists")
-            parameter("extend", "artistUrl")
-            header("Authorization", "Bearer $token")
-            header("Origin", "https://music.apple.com")
-            header("Referer", "https://music.apple.com/")
-            header("User-Agent", APPLE_USER_AGENT)
-            header("Accept", "application/json")
-            header("x-apple-renewal", "true")
-        }
+    private suspend fun searchWithToken(
+        token: String,
+        query: String,
+    ): List<PaxsenixSearchResult> {
+        val response =
+            httpClient.get(APPLE_MUSIC_API_BASE) {
+                parameter("term", query)
+                parameter("types", "songs")
+                parameter("limit", 25)
+                parameter("l", "en-US")
+                parameter("platform", "web")
+                parameter("format[resources]", "map")
+                parameter("include[songs]", "artists")
+                parameter("extend", "artistUrl")
+                header("Authorization", "Bearer $token")
+                header("Origin", "https://music.apple.com")
+                header("Referer", "https://music.apple.com/")
+                header("User-Agent", APPLE_USER_AGENT)
+                header("Accept", "application/json")
+                header("x-apple-renewal", "true")
+            }
         val body = appleJson.decodeFromString<AppleMusicSearchResponse>(response.bodyAsText())
         val songs = body.results.songs?.data ?: return emptyList()
         return songs.mapNotNull { songData ->
@@ -116,10 +123,12 @@ class PaxsenixLyricsProvider(
         title: String,
         artist: String,
     ): String? {
-        val responseJson = httpClient.get("https://lyrics.paxsenix.org/apple-music/lyrics") {
-            parameter("id", id)
-            header("User-Agent", "Metrolist")
-        }.bodyAsText()
+        val responseJson =
+            httpClient
+                .get("https://lyrics.paxsenix.org/apple-music/lyrics") {
+                    parameter("id", id)
+                    header("User-Agent", "Metrolist")
+                }.bodyAsText()
 
         return paxsenixLyricsJsonToMlx(responseJson, title, artist)
     }
@@ -138,61 +147,79 @@ class PaxsenixLyricsProvider(
         val targetIsMixed = Regex("""\bmixed\b""").containsMatchIn(title.lowercase())
         val targetIsRemix = Regex("""\bremix\b""").containsMatchIn(title.lowercase())
 
-        return results.map { result ->
-            var score = 0.0
+        return results
+            .map { result ->
+                var score = 0.0
 
-            if (durationMs > 0 && result.durationMs != null) {
-                val delta = abs(result.durationMs - durationMs)
-                score += when {
-                    delta <= 2_000 -> 30.0
-                    delta <= 5_000 -> 20.0
-                    delta <= 10_000 -> 5.0
-                    else -> -30.0
+                if (durationMs > 0 && result.durationMs != null) {
+                    val delta = abs(result.durationMs - durationMs)
+                    score +=
+                        when {
+                            delta <= 2_000 -> 30.0
+                            delta <= 5_000 -> 20.0
+                            delta <= 10_000 -> 5.0
+                            else -> -30.0
+                        }
                 }
-            }
 
-            val resultTitle = normalizeForMatch(stripVariantTags(result.trackName))
-            val titleSim = similarity(targetTitle, resultTitle)
-            score += when {
-                resultTitle == targetTitle -> 90.0
-                resultTitle.contains(targetTitle) || targetTitle.contains(resultTitle) -> 60.0 + titleSim * 20.0
-                titleSim >= 0.75 -> titleSim * 70.0
-                else -> titleSim * 30.0
-            }
+                val resultTitle = normalizeForMatch(stripVariantTags(result.trackName))
+                val titleSim = similarity(targetTitle, resultTitle)
+                score +=
+                    when {
+                        resultTitle == targetTitle -> 90.0
+                        resultTitle.contains(targetTitle) || targetTitle.contains(resultTitle) -> 60.0 + titleSim * 20.0
+                        titleSim >= 0.75 -> titleSim * 70.0
+                        else -> titleSim * 30.0
+                    }
 
-            val resultVariantTags = extractVariantTags(result.trackName)
-            score += when {
-                targetVariantTags.isEmpty() && resultVariantTags.isEmpty() -> 0.0
-                targetVariantTags.isNotEmpty() && resultVariantTags.isNotEmpty() -> {
-                    val overlap = targetVariantTags.any { t -> resultVariantTags.any { r -> tokensMatch(t, r) } }
-                    if (overlap) 25.0 else -70.0
+                val resultVariantTags = extractVariantTags(result.trackName)
+                score +=
+                    when {
+                        targetVariantTags.isEmpty() && resultVariantTags.isEmpty() -> {
+                            0.0
+                        }
+
+                        targetVariantTags.isNotEmpty() && resultVariantTags.isNotEmpty() -> {
+                            val overlap = targetVariantTags.any { t -> resultVariantTags.any { r -> tokensMatch(t, r) } }
+                            if (overlap) 25.0 else -70.0
+                        }
+
+                        targetVariantTags.isNotEmpty() -> {
+                            -50.0
+                        }
+
+                        else -> {
+                            -35.0
+                        }
+                    }
+
+                val resultTitleLower = result.trackName.lowercase()
+                if (Regex("""\bmixed\b""").containsMatchIn(resultTitleLower) && !targetIsMixed) score -= 60.0
+                if (Regex("""\bremix\b""").containsMatchIn(resultTitleLower) && !targetIsRemix) score -= 40.0
+
+                val resultArtists = splitArtistTokens(result.artistName)
+                val artistOverlap = artistMatchScore(targetArtists, resultArtists)
+                score += artistOverlap * 60.0
+                if (artistOverlap == 0.0) score -= 40.0
+
+                if (targetAlbum != null && !result.albumName.isNullOrBlank()) {
+                    if (similarity(targetAlbum, normalizeForMatch(result.albumName)) >= 0.8) score += 15.0
                 }
-                targetVariantTags.isNotEmpty() -> -50.0
-                else -> -35.0
-            }
 
-            val resultTitleLower = result.trackName.lowercase()
-            if (Regex("""\bmixed\b""").containsMatchIn(resultTitleLower) && !targetIsMixed) score -= 60.0
-            if (Regex("""\bremix\b""").containsMatchIn(resultTitleLower) && !targetIsRemix) score -= 40.0
-
-            val resultArtists = splitArtistTokens(result.artistName)
-            val artistOverlap = artistMatchScore(targetArtists, resultArtists)
-            score += artistOverlap * 60.0
-            if (artistOverlap == 0.0) score -= 40.0
-
-            if (targetAlbum != null && !result.albumName.isNullOrBlank()) {
-                if (similarity(targetAlbum, normalizeForMatch(result.albumName)) >= 0.8) score += 15.0
-            }
-
-            result to score
-        }.filter { it.second >= 40.0 }.sortedByDescending { it.second }.take(10)
+                result to score
+            }.filter { it.second >= 40.0 }
+            .sortedByDescending { it.second }
+            .take(10)
     }
 
     private fun extractVariantTags(raw: String): Set<String> =
-        variantTagRegex.findAll(raw).map { normalizeForMatch(it.value) }.filter { it.isNotEmpty() }.toSet()
+        variantTagRegex
+            .findAll(raw)
+            .map { normalizeForMatch(it.value) }
+            .filter { it.isNotEmpty() }
+            .toSet()
 
-    private fun stripVariantTags(raw: String): String =
-        raw.replace(variantTagRegex, " ")
+    private fun stripVariantTags(raw: String): String = raw.replace(variantTagRegex, " ")
 
     private fun normalizeForMatch(input: String): String {
         var text = input.lowercase()
@@ -203,21 +230,30 @@ class PaxsenixLyricsProvider(
     }
 
     private fun splitArtistTokens(artist: String): List<String> =
-        artist.split(Regex("""(?i),|&|\+|/|\bx\b|\bvs\.?\b|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b"""))
+        artist
+            .split(Regex("""(?i),|&|\+|/|\bx\b|\bvs\.?\b|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b"""))
             .map { normalizeForMatch(it) }
             .filter { it.isNotEmpty() }
 
-    private fun tokensMatch(a: String, b: String): Boolean =
-        a == b || a.contains(b) || b.contains(a) || similarity(a, b) >= 0.82
+    private fun tokensMatch(
+        a: String,
+        b: String,
+    ): Boolean = a == b || a.contains(b) || b.contains(a) || similarity(a, b) >= 0.82
 
-    private fun artistMatchScore(target: List<String>, result: List<String>): Double {
+    private fun artistMatchScore(
+        target: List<String>,
+        result: List<String>,
+    ): Double {
         if (target.isEmpty() || result.isEmpty()) return 0.0
         val matchedTarget = target.count { t -> result.any { r -> tokensMatch(t, r) } }
         val matchedResult = result.count { r -> target.any { t -> tokensMatch(t, r) } }
         return maxOf(matchedTarget.toDouble() / target.size, matchedResult.toDouble() / result.size)
     }
 
-    private fun similarity(a: String, b: String): Double {
+    private fun similarity(
+        a: String,
+        b: String,
+    ): Double {
         if (a.isEmpty() && b.isEmpty()) return 1.0
         if (a.isEmpty() || b.isEmpty()) return 0.0
         if (a == b) return 1.0
@@ -226,17 +262,21 @@ class PaxsenixLyricsProvider(
         return 1.0 - distance.toDouble() / maxLen
     }
 
-    private fun levenshtein(a: String, b: String): Int {
+    private fun levenshtein(
+        a: String,
+        b: String,
+    ): Int {
         val dp = Array(a.length + 1) { IntArray(b.length + 1) }
         for (i in 0..a.length) dp[i][0] = i
         for (j in 0..b.length) dp[0][j] = j
         for (i in 1..a.length) {
             for (j in 1..b.length) {
-                dp[i][j] = if (a[i - 1] == b[j - 1]) {
-                    dp[i - 1][j - 1]
-                } else {
-                    1 + minOf(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
-                }
+                dp[i][j] =
+                    if (a[i - 1] == b[j - 1]) {
+                        dp[i - 1][j - 1]
+                    } else {
+                        1 + minOf(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
+                    }
             }
         }
         return dp[a.length][b.length]
@@ -269,21 +309,26 @@ class PaxsenixLyricsProvider(
         return cleaned.trim()
     }
 
-    private class AppleTokenManager(private val httpClient: HttpClient) {
+    private class AppleTokenManager(
+        private val httpClient: HttpClient,
+    ) {
         private var cachedToken: String? = null
         private val mutex = Mutex()
 
-        suspend fun getToken(): String = mutex.withLock {
-            cachedToken?.let { return it }
-            val mainPage = httpClient.get("https://beta.music.apple.com").bodyAsText()
-            val indexJs = Regex("""/assets/index~[^/]+\.js""").find(mainPage)?.value
-                ?: error("Could not find Apple Music index JS")
-            val js = httpClient.get("https://beta.music.apple.com$indexJs").bodyAsText()
-            val token = Regex("""eyJ[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+""").find(js)?.value
-                ?: error("Could not find Apple Music token")
-            cachedToken = token
-            token
-        }
+        suspend fun getToken(): String =
+            mutex.withLock {
+                cachedToken?.let { return it }
+                val mainPage = httpClient.get("https://beta.music.apple.com").bodyAsText()
+                val indexJs =
+                    Regex("""/assets/index~[^/]+\.js""").find(mainPage)?.value
+                        ?: error("Could not find Apple Music index JS")
+                val js = httpClient.get("https://beta.music.apple.com$indexJs").bodyAsText()
+                val token =
+                    Regex("""eyJ[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+""").find(js)?.value
+                        ?: error("Could not find Apple Music token")
+                cachedToken = token
+                token
+            }
 
         fun clearToken() {
             cachedToken = null
@@ -294,26 +339,34 @@ class PaxsenixLyricsProvider(
         const val APPLE_MUSIC_API_BASE = "https://amp-api.music.apple.com/v1/catalog/us/search"
         const val APPLE_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:95.0) Gecko/20100101 Firefox/95.0"
 
-        val titleCleanupPatterns = listOf(
-            Regex("""\s*\(.*?(official|video|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|remix|live|acoustic|version|edit|extended|radio|clean|explicit).*?\)""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[.*?(official|video|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|remix|live|acoustic|version|edit|extended|radio|clean|explicit).*?]""", RegexOption.IGNORE_CASE),
-            Regex("""\s*【.*?】"""),
-            Regex("""\s*\|.*$"""),
-            Regex("""\s*-\s*(official|video|audio|lyrics|lyric|visualizer).*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(feat\..*?\)""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(ft\..*?\)""", RegexOption.IGNORE_CASE),
-            Regex("""\s*feat\..*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*ft\..*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\([^)]*\d{4}[^)]*\)""", RegexOption.IGNORE_CASE),
-        )
+        val titleCleanupPatterns =
+            listOf(
+                Regex(
+                    """\s*\(.*?(official|video|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|remix|live|acoustic|version|edit|extended|radio|clean|explicit).*?\)""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex(
+                    """\s*\[.*?(official|video|audio|lyrics|lyric|visualizer|hd|hq|4k|remaster|remix|live|acoustic|version|edit|extended|radio|clean|explicit).*?]""",
+                    RegexOption.IGNORE_CASE,
+                ),
+                Regex("""\s*【.*?】"""),
+                Regex("""\s*\|.*$"""),
+                Regex("""\s*-\s*(official|video|audio|lyrics|lyric|visualizer).*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(feat\..*?\)""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\(ft\..*?\)""", RegexOption.IGNORE_CASE),
+                Regex("""\s*feat\..*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*ft\..*$""", RegexOption.IGNORE_CASE),
+                Regex("""\s*\([^)]*\d{4}[^)]*\)""", RegexOption.IGNORE_CASE),
+            )
 
         val artistSeparators = listOf(" & ", " and ", ", ", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " with ")
 
-        val variantTagRegex = Regex(
-            """\((?:[^()]*\b(?:ver\.?|version|remix|acoustic|live|instrumental|extended|radio\s*edit|remaster(?:ed)?|clean|explicit|english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|vietnamese|german|french|italian|portuguese|russian|hindi|indonesian|malay|arabic|filipino|tagalog)\b[^()]*)\)""" +
-                """|\[(?:[^\[\]]*\b(?:ver\.?|version|remix|acoustic|live|instrumental|extended|radio\s*edit|remaster(?:ed)?|clean|explicit|english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|vietnamese|german|french|italian|portuguese|russian|hindi|indonesian|malay|arabic|filipino|tagalog)\b[^\[\]]*)]""",
-            RegexOption.IGNORE_CASE,
-        )
+        val variantTagRegex =
+            Regex(
+                """\((?:[^()]*\b(?:ver\.?|version|remix|acoustic|live|instrumental|extended|radio\s*edit|remaster(?:ed)?|clean|explicit|english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|vietnamese|german|french|italian|portuguese|russian|hindi|indonesian|malay|arabic|filipino|tagalog)\b[^()]*)\)""" +
+                    """|\[(?:[^\[\]]*\b(?:ver\.?|version|remix|acoustic|live|instrumental|extended|radio\s*edit|remaster(?:ed)?|clean|explicit|english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|vietnamese|german|french|italian|portuguese|russian|hindi|indonesian|malay|arabic|filipino|tagalog)\b[^\[\]]*)]""",
+                RegexOption.IGNORE_CASE,
+            )
     }
 }
 
@@ -399,9 +452,17 @@ private data class AppleMusicSongAttributes(
 private val paxsenixLineRegex = Regex("""^\[(\d{1,2}:\d{2}[.:]\d{2,3})](?:(v\d+):\s*)?(.*)$""")
 private val paxsenixBgRegex = Regex("""^\[bg:\s*(.*)]$""")
 private val paxsenixPackedWordRegex = Regex("""<([^:|<>]+):([0-9.]+):([0-9.]+)>""")
-private val appleJson = Json { ignoreUnknownKeys = true; isLenient = true }
+private val appleJson =
+    Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
-internal fun paxsenixLyricsJsonToMlx(jsonText: String, title: String, artist: String): String? {
+internal fun paxsenixLyricsJsonToMlx(
+    jsonText: String,
+    title: String,
+    artist: String,
+): String? {
     val response = appleJson.decodeFromString<PaxsenixLyricsResponse>(jsonText)
 
     response.ttmlContent?.takeIf { it.isNotBlank() }?.let { ttml ->
@@ -419,42 +480,59 @@ internal fun paxsenixLyricsJsonToMlx(jsonText: String, title: String, artist: St
     return contentToMlx(response.content, title, artist)
 }
 
-private fun plainToMlx(plain: String, title: String?, artist: String?): String =
-    MlxBuilder().meta("Paxsenix").song(title = title, artist = artist).apply {
-        plain.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) }
-    }.build()
+private fun plainToMlx(
+    plain: String,
+    title: String?,
+    artist: String?,
+): String =
+    MlxBuilder()
+        .meta("Paxsenix")
+        .song(title = title, artist = artist)
+        .apply {
+            plain.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) }
+        }.build()
 
-private fun contentToMlx(content: List<PaxsenixLyricsContent>, title: String, artist: String): String? {
+private fun contentToMlx(
+    content: List<PaxsenixLyricsContent>,
+    title: String,
+    artist: String,
+): String? {
     if (content.isEmpty()) return null
-    val builder = MlxBuilder().meta("Paxsenix").song(title = title, artist = artist)
-        .agent("v1", com.metrolist.shared.model.AgentType.PERSON)
-        .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
+    val builder =
+        MlxBuilder()
+            .meta("Paxsenix")
+            .song(title = title, artist = artist)
+            .agent("v1", com.metrolist.shared.model.AgentType.PERSON)
+            .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
     var hasLyrics = false
     var index = 0
     while (index < content.size) {
         val line = content[index]
         val next = content.getOrNull(index + 1)
         val words = line.text.toMlxWords()
-        val lineEnd = line.endtime.takeIf { it > line.timestamp }
-            ?: (line.timestamp + line.duration).takeIf { it > line.timestamp }
-            ?: line.timestamp
+        val lineEnd =
+            line.endtime.takeIf { it > line.timestamp }
+                ?: (line.timestamp + line.duration).takeIf { it > line.timestamp }
+                ?: line.timestamp
         val nextWords = next?.text?.toMlxWords().orEmpty()
-        val nextEnd = next?.let {
-            it.endtime.takeIf { end -> end > it.timestamp }
-                ?: (it.timestamp + it.duration).takeIf { end -> end > it.timestamp }
-                ?: it.timestamp
-        } ?: 0L
-        val nextIsInlineBackground = next != null &&
-            !line.background &&
-            line.backgroundText.isEmpty() &&
-            !next.background &&
-            next.backgroundText.isEmpty() &&
-            line.structure == next.structure &&
-            line.oppositeTurn == next.oppositeTurn &&
-            next.timestamp < lineEnd &&
-            nextEnd > lineEnd &&
-            words.isNotEmpty() &&
-            nextWords.isNotEmpty()
+        val nextEnd =
+            next?.let {
+                it.endtime.takeIf { end -> end > it.timestamp }
+                    ?: (it.timestamp + it.duration).takeIf { end -> end > it.timestamp }
+                    ?: it.timestamp
+            } ?: 0L
+        val nextIsInlineBackground =
+            next != null &&
+                !line.background &&
+                line.backgroundText.isEmpty() &&
+                !next.background &&
+                next.backgroundText.isEmpty() &&
+                line.structure == next.structure &&
+                line.oppositeTurn == next.oppositeTurn &&
+                next.timestamp < lineEnd &&
+                nextEnd > lineEnd &&
+                words.isNotEmpty() &&
+                nextWords.isNotEmpty()
 
         val bgWords = if (nextIsInlineBackground) nextWords else line.backgroundText.toMlxWords()
         val text = words.toPlainText()
@@ -483,15 +561,21 @@ private fun List<PaxsenixLyricText>.toMlxWords(): List<MlxWord> =
         )
     }
 
-private fun List<MlxWord>.toPlainText(): String =
-    joinToString("") { word -> word.text + if (word.hasTrailingSpace) " " else "" }.trim()
+private fun List<MlxWord>.toPlainText(): String = joinToString("") { word -> word.text + if (word.hasTrailingSpace) " " else "" }.trim()
 
-private fun paxsenixElrcToMlx(elrc: String, title: String, artist: String): String? {
+private fun paxsenixElrcToMlx(
+    elrc: String,
+    title: String,
+    artist: String,
+): String? {
     val lines = elrc.lines().filter { it.isNotBlank() }
     if (lines.isEmpty()) return null
-    val builder = MlxBuilder().meta("Paxsenix").song(title = title, artist = artist)
-        .agent("v1", com.metrolist.shared.model.AgentType.PERSON)
-        .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
+    val builder =
+        MlxBuilder()
+            .meta("Paxsenix")
+            .song(title = title, artist = artist)
+            .agent("v1", com.metrolist.shared.model.AgentType.PERSON)
+            .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
     var hasLyrics = false
     var pendingBg: String? = null
 
@@ -533,21 +617,27 @@ private fun parsePaxsenixWords(content: String): List<MlxWord> {
             val raw = content.substring(segmentStart, segmentEnd)
             val text = raw.trimEnd()
             if (text.isBlank()) return@mapIndexedNotNull null
-            val end = timestampMatches.getOrNull(index + 1)?.groupValues?.get(1)?.let { MlxParser.tsToMs(it) } ?: (start + 500L)
+            val end =
+                timestampMatches
+                    .getOrNull(index + 1)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.let { MlxParser.tsToMs(it) } ?: (start + 500L)
             MlxWord(text, start, end, raw.endsWith(' '))
         }
     }
 
-    return paxsenixPackedWordRegex.findAll(content).mapNotNull { match ->
-        val text = match.groupValues[1]
-        val start = (match.groupValues[2].toDoubleOrNull()?.times(1000))?.toLong() ?: return@mapNotNull null
-        val end = (match.groupValues[3].toDoubleOrNull()?.times(1000))?.toLong() ?: return@mapNotNull null
-        MlxWord(text.trimEnd(), start, end, text.endsWith(' '))
-    }.toList()
+    return paxsenixPackedWordRegex
+        .findAll(content)
+        .mapNotNull { match ->
+            val text = match.groupValues[1]
+            val start = (match.groupValues[2].toDoubleOrNull()?.times(1000))?.toLong() ?: return@mapNotNull null
+            val end = (match.groupValues[3].toDoubleOrNull()?.times(1000))?.toLong() ?: return@mapNotNull null
+            MlxWord(text.trimEnd(), start, end, text.endsWith(' '))
+        }.toList()
 }
 
 private fun stripWordMarkers(content: String): String =
-    content.replace(Regex("""<\d{1,2}:\d{2}[.:]\d{2,3}>"""), "")
+    content
+        .replace(Regex("""<\d{1,2}:\d{2}[.:]\d{2,3}>"""), "")
         .replace(Regex("""<[^:|<>]+:[0-9.]+:[0-9.]+>"""), "")
-
-

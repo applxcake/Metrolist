@@ -51,45 +51,46 @@ actual fun PlayerConnectedButtonGroup(
     val iconSize = if (compact) 20.dp else 22.dp
     val buttonHeight = 48.dp
 
-    val actions = listOfNotNull(
-        PlayerControlAction(
-            icon = MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
-            contentDescription = "Queue",
-            onClick = onQueueClick,
-            checked = isQueueActive
-        ),
-        onSleepTimerClick?.let {
+    val actions =
+        listOfNotNull(
             PlayerControlAction(
-                icon = MetrolistIcons.Default.Bedtime,
-                contentDescription = sleepTimerContentDescription ?: "Sleep Timer",
-                onClick = it,
-                checked = isSleepTimerActive,
-                progress = sleepTimerProgress
-            )
-        },
-        onShuffleClick?.let {
+                icon = MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
+                contentDescription = "Queue",
+                onClick = onQueueClick,
+                checked = isQueueActive,
+            ),
+            onSleepTimerClick?.let {
+                PlayerControlAction(
+                    icon = MetrolistIcons.Default.Bedtime,
+                    contentDescription = sleepTimerContentDescription ?: "Sleep Timer",
+                    onClick = it,
+                    checked = isSleepTimerActive,
+                    progress = sleepTimerProgress,
+                )
+            },
+            onShuffleClick?.let {
+                PlayerControlAction(
+                    icon = MetrolistIcons.Default.Shuffle,
+                    contentDescription = "Shuffle",
+                    onClick = it,
+                    checked = isShuffled,
+                )
+            },
             PlayerControlAction(
-                icon = MetrolistIcons.Default.Shuffle,
-                contentDescription = "Shuffle",
-                onClick = it,
-                checked = isShuffled
-            )
-        },
-        PlayerControlAction(
-            icon = LyricsIcon,
-            contentDescription = "Lyrics",
-            onClick = onLyricsClick,
-            checked = isLyricsActive
-        ),
-        onRepeatClick?.let {
-            PlayerControlAction(
-                icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                contentDescription = "Repeat",
-                onClick = it,
-                checked = repeatMode != RepeatMode.OFF
-            )
-        },
-    )
+                icon = LyricsIcon,
+                contentDescription = "Lyrics",
+                onClick = onLyricsClick,
+                checked = isLyricsActive,
+            ),
+            onRepeatClick?.let {
+                PlayerControlAction(
+                    icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
+                    contentDescription = "Repeat",
+                    onClick = it,
+                    checked = repeatMode != RepeatMode.OFF,
+                )
+            },
+        )
 
     if (actions.isEmpty()) return
 
@@ -103,11 +104,12 @@ actual fun PlayerConnectedButtonGroup(
         actions.forEachIndexed { index, action ->
             customItem(
                 buttonGroupContent = {
-                    val shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    }
+                    val shapes =
+                        when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
                     ToggleButton(
                         checked = action.checked == true,
                         onCheckedChange = { action.onClick() },

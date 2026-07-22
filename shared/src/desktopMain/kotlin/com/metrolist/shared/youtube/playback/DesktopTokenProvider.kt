@@ -11,16 +11,18 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.security.MessageDigest
 
 @Serializable
-private data class PotRequestBody(val video_id: String)
+private data class PotRequestBody(
+    val video_id: String,
+)
 
 class DesktopTokenProvider : TokenProvider {
     companion object {
@@ -105,9 +107,11 @@ class DesktopTokenProvider : TokenProvider {
         try {
             val pb =
                 ProcessBuilder(
-                    path, "server", "--port", "4416",
-                )
-                    .redirectErrorStream(true)
+                    path,
+                    "server",
+                    "--port",
+                    "4416",
+                ).redirectErrorStream(true)
             val p = pb.start()
             process = p
             val deadlineMs = 5_000L
@@ -148,7 +152,8 @@ class DesktopTokenProvider : TokenProvider {
 
     private fun hasExpectedSha256(candidate: java.io.File): Boolean {
         val expected =
-            java.io.File("${candidate.absolutePath}.sha256")
+            java.io
+                .File("${candidate.absolutePath}.sha256")
                 .takeIf { it.isFile }
                 ?.readText()
                 ?.trim()

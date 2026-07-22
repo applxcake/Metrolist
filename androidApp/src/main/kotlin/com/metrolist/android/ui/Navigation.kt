@@ -246,7 +246,7 @@ fun NavKey.shouldHideMiniPlayerOverlay(): Boolean {
     return when (this) {
         Screen.TokenLogin,
         Screen.Discord,
-            -> true
+        -> true
 
         else -> false
     }
@@ -306,27 +306,31 @@ fun BottomBar(
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarTotalHeight = navigationBarBottomPadding + navigationBarContentHeight
 
-    val barModifier = modifier
-        .height(navBarTotalHeight)
-        .graphicsLayer {
-            val navBarHeightPx = navigationBarHeight.toPx()
-            val totalHeightPx = navBarTotalHeight.toPx()
+    val barModifier =
+        modifier
+            .height(navBarTotalHeight)
+            .graphicsLayer {
+                val navBarHeightPx = navigationBarHeight.toPx()
+                val totalHeightPx = navBarTotalHeight.toPx()
 
-            translationY =
-                if (navBarHeightPx == 0f) {
-                    totalHeightPx
-                } else {
-                    // Read progress only during draw phase
-                    val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
-                    val slideOffset = totalHeightPx * progress
-                    val hideOffset =
-                        totalHeightPx * (1 - navBarHeightPx / navigationBarContentHeight.toPx())
-                    slideOffset + hideOffset
-                }
-        }
+                translationY =
+                    if (navBarHeightPx == 0f) {
+                        totalHeightPx
+                    } else {
+                        // Read progress only during draw phase
+                        val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                        val slideOffset = totalHeightPx * progress
+                        val hideOffset =
+                            totalHeightPx * (1 - navBarHeightPx / navigationBarContentHeight.toPx())
+                        slideOffset + hideOffset
+                    }
+            }
 
     @Composable
-    fun ItemIcon(screen: Screen, isSelected: Boolean) {
+    fun ItemIcon(
+        screen: Screen,
+        isSelected: Boolean,
+    ) {
         val label = screen.labelRes?.let { stringResource(it) }
         AnimatedContent(
             targetState = isSelected,
@@ -357,15 +361,15 @@ fun BottomBar(
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
             Modifier
                 .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(recognizeNearbyMusic) {
-                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                            onSearchLongClick()
-                            true
-                        },
-                    )
-                }
-                .navigationLongPress(
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(recognizeNearbyMusic) {
+                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                onSearchLongClick()
+                                true
+                            },
+                        )
+                }.navigationLongPress(
                     onLongPress = {
                         suppressSearchClick = true
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
@@ -431,15 +435,15 @@ fun SideNavigationRail(
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
             Modifier
                 .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(recognizeNearbyMusic) {
-                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                            onSearchLongClick()
-                            true
-                        },
-                    )
-                }
-                .navigationLongPress(
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(recognizeNearbyMusic) {
+                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                onSearchLongClick()
+                                true
+                            },
+                        )
+                }.navigationLongPress(
                     onLongPress = {
                         suppressSearchClick = true
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
@@ -457,7 +461,10 @@ fun SideNavigationRail(
         }
 
     @Composable
-    fun ItemIcon(screen: Screen, isSelected: Boolean) {
+    fun ItemIcon(
+        screen: Screen,
+        isSelected: Boolean,
+    ) {
         val label = screen.labelRes?.let { stringResource(it) }
         AnimatedContent(
             targetState = isSelected,
@@ -477,9 +484,10 @@ fun SideNavigationRail(
     WideNavigationRail(
         modifier = modifier.focusGroup().focusRestorer(selectedItemFocusRequester),
         arrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
-        colors = WideNavigationRailDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        colors =
+            WideNavigationRailDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
     ) {
         items.forEachIndexed { index, screen ->
             val isSelected = navigationState.topLevelRoute == screen
@@ -497,17 +505,17 @@ fun SideNavigationRail(
                 icon = { ItemIcon(screen, isSelected) },
                 label = { screen.labelRes?.let { Text(stringResource(it)) } },
                 railExpanded = false,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .then(
-                        if (index == items.lastIndex) {
-                            Modifier.focusProperties { down = bottomExitFocusRequester }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .then(if (isSelected) Modifier.focusRequester(selectedItemFocusRequester) else Modifier)
-                    .then(searchLongPressModifier(screen)),
+                modifier =
+                    Modifier
+                        .padding(horizontal = 12.dp)
+                        .then(
+                            if (index == items.lastIndex) {
+                                Modifier.focusProperties { down = bottomExitFocusRequester }
+                            } else {
+                                Modifier
+                            },
+                        ).then(if (isSelected) Modifier.focusRequester(selectedItemFocusRequester) else Modifier)
+                        .then(searchLongPressModifier(screen)),
             )
         }
     }
@@ -519,37 +527,37 @@ private fun Modifier.navigationLongPress(
 ): Modifier {
     var keyLongPressHandled = false
     return pointerInput(onLongPress) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                val releasedBeforeLongPress =
-                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                        waitForUpOrCancellation()
-                        true
-                    }
-                if (releasedBeforeLongPress == null) {
-                    onLongPress()
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            val releasedBeforeLongPress =
+                withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     waitForUpOrCancellation()
-                    onLongPressRelease()
+                    true
                 }
-            }
-        }.onPreviewKeyEvent { event ->
-            val isActivationKey = event.key == Key.DirectionCenter || event.key == Key.Enter
-            if (!isActivationKey) return@onPreviewKeyEvent false
-            if (event.type == KeyEventType.KeyUp && keyLongPressHandled) {
-                keyLongPressHandled = false
-                onLongPressRelease()
-                return@onPreviewKeyEvent true
-            }
-            if (
-                event.type == KeyEventType.KeyDown &&
-                event.nativeKeyEvent.repeatCount > 0 &&
-                !keyLongPressHandled
-            ) {
-                keyLongPressHandled = true
+            if (releasedBeforeLongPress == null) {
                 onLongPress()
-                true
-            } else {
-                false
+                waitForUpOrCancellation()
+                onLongPressRelease()
             }
         }
+    }.onPreviewKeyEvent { event ->
+        val isActivationKey = event.key == Key.DirectionCenter || event.key == Key.Enter
+        if (!isActivationKey) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyUp && keyLongPressHandled) {
+            keyLongPressHandled = false
+            onLongPressRelease()
+            return@onPreviewKeyEvent true
+        }
+        if (
+            event.type == KeyEventType.KeyDown &&
+            event.nativeKeyEvent.repeatCount > 0 &&
+            !keyLongPressHandled
+        ) {
+            keyLongPressHandled = true
+            onLongPress()
+            true
+        } else {
+            false
+        }
+    }
 }

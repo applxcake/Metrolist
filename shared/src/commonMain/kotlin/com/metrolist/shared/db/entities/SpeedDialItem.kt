@@ -40,9 +40,13 @@ data class SpeedDialItem(
                     title = title,
                     thumbnail = thumbnailUrl,
                     artists = decodedArtists(),
-                    album = if (albumId != null && albumName != null) {
-                        com.metrolist.shared.model.AlbumTiny(id = albumId, name = albumName)
-                    } else null,
+                    album =
+                        if (albumId != null && albumName != null) {
+                            com.metrolist.shared.model
+                                .AlbumTiny(id = albumId, name = albumName)
+                        } else {
+                            null
+                        },
                     isExplicit = explicit,
                 )
             }

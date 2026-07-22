@@ -108,8 +108,7 @@ object IconUtils {
         }
     }
 
-    private fun AppIcon.componentName(context: Context) =
-        ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
+    private fun AppIcon.componentName(context: Context) = ComponentName(context, "$MANIFEST_PACKAGE.$aliasName")
 
     private fun PackageManager.isEnabled(
         component: ComponentName,

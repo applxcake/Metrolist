@@ -14,7 +14,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
 
 @Composable
-actual fun rememberDynamicColorScheme(seedColor: Color, isDark: Boolean): ColorScheme {
+actual fun rememberDynamicColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+): ColorScheme {
     val paletteStyle =
         when (Settings.shared.themePaletteStyle) {
             ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
@@ -35,15 +38,12 @@ actual fun rememberDynamicColorScheme(seedColor: Color, isDark: Boolean): ColorS
 
 @Suppress("SameReturnValue")
 actual class ThemeColorExtractor {
-    actual fun extractSeedColor(image: Any): Color {
-        return DefaultThemeColor
-    }
+    actual fun extractSeedColor(image: Any): Color = DefaultThemeColor
 
-    actual fun extractGradientColors(image: Any, fallback: Color): List<Color> {
-        return getGradientColors(fallback)
-    }
+    actual fun extractGradientColors(
+        image: Any,
+        fallback: Color,
+    ): List<Color> = getGradientColors(fallback)
 
-    actual fun isArtworkBright(image: Any): Boolean {
-        return false
-    }
+    actual fun isArtworkBright(image: Any): Boolean = false
 }

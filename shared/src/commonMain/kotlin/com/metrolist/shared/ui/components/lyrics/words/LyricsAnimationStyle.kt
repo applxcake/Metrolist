@@ -8,11 +8,15 @@ import androidx.compose.ui.text.style.TextAlign
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 
-enum class LyricsAnimationStyle(val id: String, val label: String) {
+enum class LyricsAnimationStyle(
+    val id: String,
+    val label: String,
+) {
     APPLE("Apple", "Apple"),
     EXPRESSIVE("Expressive", "Expressive"),
     SIMPLE("Simple", "Simple"),
-    NONE("None", "None");
+    NONE("None", "None"),
+    ;
 
     companion object {
         fun fromString(value: String?): LyricsAnimationStyle {
@@ -61,6 +65,7 @@ fun WordLevelLyrics(
                 textMeasurer = textMeasurer,
             )
         }
+
         LyricsAnimationStyle.EXPRESSIVE -> {
             ExpressiveWordAnimation(
                 mainText = mainText,
@@ -77,6 +82,7 @@ fun WordLevelLyrics(
                 textMeasurer = textMeasurer,
             )
         }
+
         LyricsAnimationStyle.SIMPLE -> {
             SimpleWordAnimation(
                 mainText = mainText,
@@ -93,6 +99,7 @@ fun WordLevelLyrics(
                 textMeasurer = textMeasurer,
             )
         }
+
         LyricsAnimationStyle.NONE -> {
             // Handled directly in Lines.kt, but if invoked falls back safely
         }

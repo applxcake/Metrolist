@@ -86,6 +86,7 @@ class DeviceConnectManager {
     // Keyed by deviceId for the UI. ConcurrentHashMap: read without the mutex (e.g. UI-triggered
     // connectToDiscovered) while mutations happen under stateMutex.
     private val peerById = ConcurrentHashMap<String, PeerDevice>()
+
     // Keyed by connectionId for live links. ConcurrentHashMap: mutated from the multi-threaded
     // scope (handleIncomingChannel, onClosed, heartbeat, disconnect) without a single lock.
     private val connections = ConcurrentHashMap<String, PeerSession>()
@@ -238,7 +239,10 @@ class DeviceConnectManager {
         return actual
     }
 
-    private fun startDiscovery(instanceName: String, port: Int) {
+    private fun startDiscovery(
+        instanceName: String,
+        port: Int,
+    ) {
         if (context == null) {
             log("No context available for discovery.")
             return
@@ -386,11 +390,13 @@ class DeviceConnectManager {
         private val keypair = DeviceCrypto.generateEcKeyPair()
         private var peerPub: ByteArray? = null
         private var sessionKey: ByteArray? = null
+
         @Volatile var device: PeerDevice = initial
             private set
         private var collectJob: Job? = null
         private var handshakeTimeoutJob: Job? = null
         private val done = CompletableDeferred<Unit>()
+
         // Replay protection: per-direction monotonic counters.
         private val sendMutex = Mutex()
         private var outSeq = 0L
@@ -441,23 +447,41 @@ class DeviceConnectManager {
             // Encrypted frames must arrive with a strictly increasing sequence number.
             if (wire.encrypted) {
                 if (wire.seq <= lastInSeq) {
-                    log("[$connectionId] dropped replayed/old frame (seq=${wire.seq}, last=${lastInSeq}).")
+                    log("[$connectionId] dropped replayed/old frame (seq=${wire.seq}, last=$lastInSeq).")
                     return
                 }
                 lastInSeq = wire.seq
             }
             log("[$connectionId] ← ${wire.type}${if (wire.encrypted) " (enc)" else ""}")
             when (wire.type) {
-                DcMessageTypes.HELLO -> onHello(wire)
-                DcMessageTypes.AUTH_PROOF -> onAuthProof(wire)
-                DcMessageTypes.AUTH_RESULT -> onAuthResult(wire)
-                DcMessageTypes.DEVICE_INFO -> onDeviceInfo(wire)
-                DcMessageTypes.PING -> onPing(wire)
+                DcMessageTypes.HELLO -> {
+                    onHello(wire)
+                }
+
+                DcMessageTypes.AUTH_PROOF -> {
+                    onAuthProof(wire)
+                }
+
+                DcMessageTypes.AUTH_RESULT -> {
+                    onAuthResult(wire)
+                }
+
+                DcMessageTypes.DEVICE_INFO -> {
+                    onDeviceInfo(wire)
+                }
+
+                DcMessageTypes.PING -> {
+                    onPing(wire)
+                }
+
                 DcMessageTypes.BYE -> {
                     log("[$connectionId] peer said bye.")
                     close()
                 }
-                else -> Unit
+
+                else -> {
+                    Unit
+                }
             }
         }
 
@@ -509,9 +533,9 @@ class DeviceConnectManager {
                 payload.fingerprint == fingerprint &&
                     AccountIdentity.verifyAccountProof(key, secret.orEmpty(), payload.challenge)
             if (!sameAccount) {
-                    log(
-                        "[$connectionId] account mismatch — devices must be signed into the SAME YouTube Music account (or both signed out).",
-                    )
+                log(
+                    "[$connectionId] account mismatch — devices must be signed into the SAME YouTube Music account (or both signed out).",
+                )
                 sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(false, "account mismatch"))
                 notifyPeerState(payload.deviceId, payload.deviceName, PeerState.ACCOUNT_MISMATCH)
                 close()
@@ -624,7 +648,9 @@ class DeviceConnectManager {
             }
         }
 
-        private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val closed =
+            java.util.concurrent.atomic
+                .AtomicBoolean(false)
 
         private suspend fun notifyPeerState(
             id: String,
@@ -633,22 +659,22 @@ class DeviceConnectManager {
             model: String = device.model,
         ) {
             handshakeTimeoutJob?.cancel()
-        val prev = peerById[id]
-        val host = prev?.host?.takeIf { it.isNotBlank() } ?: device.host
-        val port = prev?.port?.takeIf { it != 0 } ?: device.port
-        device = device.copy(id = id, name = name, state = state, model = model, host = host, port = port)
-        stateMutex.withLock {
-            // Merge any other entry that is the same physical device (same host:port) but
-            // was keyed differently (e.g. a discovered mDNS id vs the handshake device id).
-            // Without this, one device shows up twice in the list.
-            val dup =
-                peerById.entries.firstOrNull {
-                    it.key != id && it.value.host == host && it.value.port == port && port != 0
-                }
-            if (dup != null) peerById.remove(dup.key)
-            peerById[id] = PeerDevice(id, name, host, port, state, model)
-            rebuildPeers()
-        }
+            val prev = peerById[id]
+            val host = prev?.host?.takeIf { it.isNotBlank() } ?: device.host
+            val port = prev?.port?.takeIf { it != 0 } ?: device.port
+            device = device.copy(id = id, name = name, state = state, model = model, host = host, port = port)
+            stateMutex.withLock {
+                // Merge any other entry that is the same physical device (same host:port) but
+                // was keyed differently (e.g. a discovered mDNS id vs the handshake device id).
+                // Without this, one device shows up twice in the list.
+                val dup =
+                    peerById.entries.firstOrNull {
+                        it.key != id && it.value.host == host && it.value.port == port && port != 0
+                    }
+                if (dup != null) peerById.remove(dup.key)
+                peerById[id] = PeerDevice(id, name, host, port, state, model)
+                rebuildPeers()
+            }
         }
     }
 

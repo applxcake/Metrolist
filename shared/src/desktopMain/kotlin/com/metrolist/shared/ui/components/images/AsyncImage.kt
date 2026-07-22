@@ -22,7 +22,7 @@ actual fun AsyncImage(
     modifier: Modifier,
     contentDescription: String?,
     contentScale: ContentScale,
-    shape: Shape?
+    shape: Shape?,
 ) {
     var loaded by remember(url) { mutableStateOf(url.isNullOrBlank()) }
     val imageAlpha by animateFloatAsState(

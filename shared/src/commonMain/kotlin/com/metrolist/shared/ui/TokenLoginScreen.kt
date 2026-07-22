@@ -242,30 +242,30 @@ fun TokenLoginScreen(
             modifier = if (isSaving) Modifier.clearAndSetSemantics { } else Modifier,
             topBar = {
                 TopAppBar(
-                title = {
-                    Text(
-                        text = text.title,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 32.sp,
-                    )
-                },
-                navigationIcon = {
-                    FilledTonalIconButton(onClick = onNavigateBack) {
-                        Icon(
-                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = text.back,
+                    title = {
+                        Text(
+                            text = text.title,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 32.sp,
                         )
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                        navigationIconContentColor = Color.Unspecified,
-                        titleContentColor = Color.Unspecified,
-                        actionIconContentColor = Color.Unspecified,
-                    ),
+                    },
+                    navigationIcon = {
+                        FilledTonalIconButton(onClick = onNavigateBack) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = text.back,
+                            )
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                            navigationIconContentColor = Color.Unspecified,
+                            titleContentColor = Color.Unspecified,
+                            actionIconContentColor = Color.Unspecified,
+                        ),
                 )
             },
         ) { paddingValues ->
@@ -279,62 +279,62 @@ fun TokenLoginScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 TokenLoginBody(
-                text = text,
-                rawToken = rawToken,
-                onRawTokenChange = { newValue ->
-                    rawToken = newValue
-                    errorMessage = null
-                    val parsedToken = parseToken(newValue)
-                    val parsedCookie = parsedToken.cookie
-                    cookie = parsedCookie
-                    visitorData = parsedToken.visitorData
-                    dataSyncId = parsedToken.dataSyncId
-                    authUser = parsedToken.authUser
+                    text = text,
+                    rawToken = rawToken,
+                    onRawTokenChange = { newValue ->
+                        rawToken = newValue
+                        errorMessage = null
+                        val parsedToken = parseToken(newValue)
+                        val parsedCookie = parsedToken.cookie
+                        cookie = parsedCookie
+                        visitorData = parsedToken.visitorData
+                        dataSyncId = parsedToken.dataSyncId
+                        authUser = parsedToken.authUser
 
-                    if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
-                        errorMessage = text.parsedCookieMissingAuthError
-                    }
-                },
-                showToken = showToken,
-                onShowTokenChange = { showToken = it },
-                showSensitiveWarning = showSensitiveWarning,
-                onDismissSensitiveWarning = { showSensitiveWarning = false },
-                errorMessage = errorMessage,
-                isSaving = isSaving,
-                onSave = {
-                    val normalizedCookie = sanitizeCookie(cookie)
-                    if (normalizedCookie.isBlank()) {
-                        errorMessage = text.emptyCookieError
-                        return@TokenLoginBody
-                    }
-
-                    if (!hasAuthCookie(normalizedCookie)) {
-                        errorMessage = text.missingAuthCookieError
-                        return@TokenLoginBody
-                    }
-
-                    isSaving = true
-                    coroutineScope.launch {
-                        try {
-                            authManager.saveCredentials(
-                                cookie = normalizedCookie,
-                                visitorData = sanitizeVisitorData(visitorData),
-                                dataSyncId = sanitizeDataSyncId(dataSyncId),
-                                accountInfo = AccountInfo("", null, null, null),
-                                authUser = sanitizeAuthUser(authUser),
-                            )
-
-                            withTimeoutOrNull(10_000L.milliseconds) {
-                                authManager.fetchAndSaveAccountInfo()
-                            }
-                            isSaving = false
-                            onNavigateBack()
-                        } catch (e: Exception) {
-                            errorMessage = text.loginFailed(e.message ?: e.javaClass.simpleName)
-                            isSaving = false
+                        if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
+                            errorMessage = text.parsedCookieMissingAuthError
                         }
-                    }
-                },
+                    },
+                    showToken = showToken,
+                    onShowTokenChange = { showToken = it },
+                    showSensitiveWarning = showSensitiveWarning,
+                    onDismissSensitiveWarning = { showSensitiveWarning = false },
+                    errorMessage = errorMessage,
+                    isSaving = isSaving,
+                    onSave = {
+                        val normalizedCookie = sanitizeCookie(cookie)
+                        if (normalizedCookie.isBlank()) {
+                            errorMessage = text.emptyCookieError
+                            return@TokenLoginBody
+                        }
+
+                        if (!hasAuthCookie(normalizedCookie)) {
+                            errorMessage = text.missingAuthCookieError
+                            return@TokenLoginBody
+                        }
+
+                        isSaving = true
+                        coroutineScope.launch {
+                            try {
+                                authManager.saveCredentials(
+                                    cookie = normalizedCookie,
+                                    visitorData = sanitizeVisitorData(visitorData),
+                                    dataSyncId = sanitizeDataSyncId(dataSyncId),
+                                    accountInfo = AccountInfo("", null, null, null),
+                                    authUser = sanitizeAuthUser(authUser),
+                                )
+
+                                withTimeoutOrNull(10_000L.milliseconds) {
+                                    authManager.fetchAndSaveAccountInfo()
+                                }
+                                isSaving = false
+                                onNavigateBack()
+                            } catch (e: Exception) {
+                                errorMessage = text.loginFailed(e.message ?: e.javaClass.simpleName)
+                                isSaving = false
+                            }
+                        }
+                    },
                 )
             }
         }
@@ -478,9 +478,10 @@ fun TokenLoginBody(
                         label = { Text(text.tokenLabel) },
                         placeholder = { Text(text.tokenPlaceholder) },
                         isError = errorMessage != null,
-                        supportingText = errorMessage?.let { message ->
-                            { Text(message) }
-                        },
+                        supportingText =
+                            errorMessage?.let { message ->
+                                { Text(message) }
+                            },
                         modifier =
                             Modifier
                                 .fillMaxWidth()

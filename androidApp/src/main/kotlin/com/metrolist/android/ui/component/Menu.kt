@@ -25,11 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.android.ui.tv.tvFocusHighlight
-import timber.log.Timber
 import com.metrolist.shared.ui.theme.ComponentShapes
+import timber.log.Timber
 
 @Composable
 fun Material3MenuGroup(

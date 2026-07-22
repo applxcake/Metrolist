@@ -1,54 +1,53 @@
 package com.metrolist.desktop.utils
 
 import coil3.ImageLoader
+import coil3.PlatformContext
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
 import coil3.size.Dimension
-import coil3.PlatformContext
 import com.metrolist.shared.utils.sizedArtworkUrl
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody
-import okhttp3.Interceptor as OkHttpInterceptor
 import okio.Buffer
 import okio.ForwardingSource
 import okio.buffer
 import java.io.IOException
+import okhttp3.Interceptor as OkHttpInterceptor
 
 private const val MaxRemoteArtworkBytes = 12L * 1024 * 1024
 
 object DesktopImageLoader {
-
     private var imageLoader: ImageLoader? = null
 
     fun create(context: PlatformContext): ImageLoader {
         val maxMemory = Runtime.getRuntime().maxMemory()
         val cacheSize = (maxMemory * 0.15).toLong()
 
-        val loader = ImageLoader
-            .Builder(context)
-            .components {
-                add(ArtworkSizingInterceptor)
-                add(
-                    OkHttpNetworkFetcherFactory(
-                        callFactory = {
-                            OkHttpClient.Builder()
-                                .addNetworkInterceptor(ResponseSizeLimitInterceptor)
-                                .build()
-                        },
-                    ),
-                )
-            }
-            .memoryCache {
-                MemoryCache
-                    .Builder()
-                    .maxSizeBytes(cacheSize)
-                    .build()
-            }
-            .memoryCachePolicy(CachePolicy.ENABLED)
-            .build()
+        val loader =
+            ImageLoader
+                .Builder(context)
+                .components {
+                    add(ArtworkSizingInterceptor)
+                    add(
+                        OkHttpNetworkFetcherFactory(
+                            callFactory = {
+                                OkHttpClient
+                                    .Builder()
+                                    .addNetworkInterceptor(ResponseSizeLimitInterceptor)
+                                    .build()
+                            },
+                        ),
+                    )
+                }.memoryCache {
+                    MemoryCache
+                        .Builder()
+                        .maxSizeBytes(cacheSize)
+                        .build()
+                }.memoryCachePolicy(CachePolicy.ENABLED)
+                .build()
 
         imageLoader = loader
         return loader
@@ -64,9 +63,10 @@ private object ArtworkSizingInterceptor : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed()
-        val requestedSizePx = listOf(chain.size.width, chain.size.height)
-            .mapNotNull { (it as? Dimension.Pixels)?.px }
-            .maxOrNull()
+        val requestedSizePx =
+            listOf(chain.size.width, chain.size.height)
+                .mapNotNull { (it as? Dimension.Pixels)?.px }
+                .maxOrNull()
         val sizedUrl = sizedArtworkUrl(url, requestedSizePx)
         return if (sizedUrl == url) {
             chain.proceed()
@@ -86,18 +86,23 @@ private object ResponseSizeLimitInterceptor : OkHttpInterceptor {
         }
 
         var bytesRead = 0L
-        val limitedSource = object : ForwardingSource(body.source()) {
-            override fun read(sink: Buffer, byteCount: Long): Long {
-                val read = super.read(sink, minOf(byteCount, MaxRemoteArtworkBytes + 1 - bytesRead))
-                if (read > 0L) bytesRead += read
-                if (bytesRead > MaxRemoteArtworkBytes) {
-                    response.close()
-                    throw IOException("Remote artwork exceeds the response size limit")
+        val limitedSource =
+            object : ForwardingSource(body.source()) {
+                override fun read(
+                    sink: Buffer,
+                    byteCount: Long,
+                ): Long {
+                    val read = super.read(sink, minOf(byteCount, MaxRemoteArtworkBytes + 1 - bytesRead))
+                    if (read > 0L) bytesRead += read
+                    if (bytesRead > MaxRemoteArtworkBytes) {
+                        response.close()
+                        throw IOException("Remote artwork exceeds the response size limit")
+                    }
+                    return read
                 }
-                return read
-            }
-        }.buffer()
-        return response.newBuilder()
+            }.buffer()
+        return response
+            .newBuilder()
             .body(limitedSource.asResponseBody(body.contentType(), body.contentLength()))
             .build()
     }

@@ -130,15 +130,19 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                             val timestamp =
                                 java.time.LocalDateTime
                                     .now()
-                                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+                                    .format(
+                                        java.time.format.DateTimeFormatter
+                                            .ofPattern("yyyyMMdd-HHmmss"),
+                                    )
                             val zipFile = java.io.File(logDir, "metrolist-logs-$timestamp.zip")
 
                             val success = AppLogger.exportLogs(zipFile)
-                            exportMessage = if (success) {
-                                "Logs exported to: ${zipFile.absolutePath}"
-                            } else {
-                                "Failed to export logs"
-                            }
+                            exportMessage =
+                                if (success) {
+                                    "Logs exported to: ${zipFile.absolutePath}"
+                                } else {
+                                    "Failed to export logs"
+                                }
                         } catch (e: Exception) {
                             exportMessage = "Error: ${e.message}"
                             AppLogger.error("ApplicationLogsDialog", "Failed to export logs", e)

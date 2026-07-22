@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,9 +49,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.ThumbnailCornerRadius
+import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URI
@@ -60,7 +61,6 @@ import java.util.LinkedHashMap
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.skia.Image as SkiaImage
-import com.metrolist.desktop.state.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,22 +176,20 @@ fun MetrolistVolumeSlider(
     }
 }
 
-private val imageMemoryCache = object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>): Boolean {
-        return size > 10
+private val imageMemoryCache =
+    object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>): Boolean = size > 10
     }
-}
 
 private data class ArtworkThemeData(
     val seedColor: Color,
     val isBright: Boolean,
 )
 
-private val artworkThemeCache = object : LinkedHashMap<String, ArtworkThemeData>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArtworkThemeData>): Boolean {
-        return size > 15
+private val artworkThemeCache =
+    object : LinkedHashMap<String, ArtworkThemeData>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ArtworkThemeData>): Boolean = size > 15
     }
-}
 
 @Composable
 fun AsyncImage(
@@ -213,7 +211,12 @@ fun AsyncImage(
         if (extractColor) {
             artworkThemeCache[url]?.let { cachedTheme ->
                 UiState.seedColor = cachedTheme.seedColor
-                Settings.shared.applyAutoNightMode(cachedTheme.isBright, UiState.seedColor.red, UiState.seedColor.green, UiState.seedColor.blue)
+                Settings.shared.applyAutoNightMode(
+                    cachedTheme.isBright,
+                    UiState.seedColor.red,
+                    UiState.seedColor.green,
+                    UiState.seedColor.blue,
+                )
                 if (bitmap != null) return@LaunchedEffect
             }
         } else if (bitmap != null) {
@@ -254,15 +257,22 @@ fun AsyncImage(
                     }
                 }
 
-                val bytes = try {
-                    fetchBytes(url)
-                } catch (e: Exception) {
-                    val idx = url.indexOf("=w")
-                    if (idx != -1) {
-                        val alt = url.substring(0, idx)
-                        try { fetchBytes(alt) } catch (_: Exception) { throw e }
-                    } else throw e
-                }
+                val bytes =
+                    try {
+                        fetchBytes(url)
+                    } catch (e: Exception) {
+                        val idx = url.indexOf("=w")
+                        if (idx != -1) {
+                            val alt = url.substring(0, idx)
+                            try {
+                                fetchBytes(alt)
+                            } catch (_: Exception) {
+                                throw e
+                            }
+                        } else {
+                            throw e
+                        }
+                    }
 
                 SkiaImage.makeFromEncoded(bytes).use { skiaImage ->
                     if (needsBitmap) {

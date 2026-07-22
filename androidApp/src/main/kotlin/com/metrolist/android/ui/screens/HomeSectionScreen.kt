@@ -2,6 +2,7 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import android.content.res.Resources
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,14 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -57,11 +56,12 @@ import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playQueue
-import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 import com.metrolist.shared.viewmodels.UserPlaylist
@@ -83,9 +83,10 @@ fun HomeSectionScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val uiState by viewModel.uiState.collectAsState()
-    val items = remember(uiState, sectionKey, title, resources) {
-        uiState.itemsForSection(sectionKey, title, resources)
-    }
+    val items =
+        remember(uiState, sectionKey, title, resources) {
+            uiState.itemsForSection(sectionKey, title, resources)
+        }
     val songs = remember(items) { items.filterIsInstance<SongItem>() }
     val showSongActions = songs.isNotEmpty() && songs.size == items.size
     val playerConnection = LocalPlayerConnection.current
@@ -110,17 +111,19 @@ fun HomeSectionScreen(
                     FilledTonalIconButton(
                         onClick = onBackClick,
                         modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50)),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-                        ),
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+                            ),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button_desc))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -128,12 +131,13 @@ fun HomeSectionScreen(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 140.dp),
             modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-            contentPadding = PaddingValues(
-                top = paddingValues.calculateTopPadding() + if (showSongActions) 16.dp else 0.dp,
-                start = 16.dp,
-                end = 16.dp,
-                bottom = miniPlayerInset + 16.dp,
-            ),
+            contentPadding =
+                PaddingValues(
+                    top = paddingValues.calculateTopPadding() + if (showSongActions) 16.dp else 0.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = miniPlayerInset + 16.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -150,9 +154,10 @@ fun HomeSectionScreen(
                 uiState.isLoading && items.isEmpty() -> {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(48.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(48.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             ContainedLoadingIndicator()
@@ -163,9 +168,10 @@ fun HomeSectionScreen(
                 items.isEmpty() -> {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(48.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(48.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -221,17 +227,27 @@ fun HomeSectionScreen(
                 selectedMenuSong = null
             },
             onShare = {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                }
+                val shareIntent =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                    }
                 val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
                 selectedMenuSong = null
             },
-            onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },
-            onGoToArtist = { song.artists.firstOrNull()?.id?.let { onNavigateToArtist(it) }; selectedMenuSong = null },
+            onGoToAlbum = {
+                song.album?.id?.let { onNavigateToAlbum(it) }
+                selectedMenuSong = null
+            },
+            onGoToArtist = {
+                song.artists
+                    .firstOrNull()
+                    ?.id
+                    ?.let { onNavigateToArtist(it) }
+                selectedMenuSong = null
+            },
         )
     }
 }
@@ -274,13 +290,34 @@ private fun HomeUiState.itemsForSection(
     resources: Resources,
 ): List<YTItem> =
     when (sectionKey) {
-        "keep_listening" -> keepListening
-        "user_playlists" -> userPlaylists.toPlaylistItems(resources)
-        "new_releases" -> newReleases
-        "podcasts" -> podcasts
-        "recap" -> recapPlaylists
-        "trending" -> trending
-        "community" -> communityPlaylist
+        "keep_listening" -> {
+            keepListening
+        }
+
+        "user_playlists" -> {
+            userPlaylists.toPlaylistItems(resources)
+        }
+
+        "new_releases" -> {
+            newReleases
+        }
+
+        "podcasts" -> {
+            podcasts
+        }
+
+        "recap" -> {
+            recapPlaylists
+        }
+
+        "trending" -> {
+            trending
+        }
+
+        "community" -> {
+            communityPlaylist
+        }
+
         else -> {
             when {
                 sectionKey.startsWith("similar:") -> {
@@ -309,13 +346,25 @@ private fun List<UserPlaylist>.toPlaylistItems(resources: Resources): List<Playl
     distinctBy { it.id }.map { item ->
         val subtitle =
             when {
-                item.isAutoPlaylist -> resources.getString(R.string.auto_playlist) + item.songCount?.let {
-                    " \u00B7 " + resources.getQuantityString(R.plurals.n_track, it, it)
-                }.orEmpty()
-                item.author != null -> item.author + item.songCount?.let {
-                    " \u00B7 " + resources.getQuantityString(R.plurals.n_track, it, it)
-                }.orEmpty()
-                else -> item.songCount?.let { resources.getQuantityString(R.plurals.n_track, it, it) }.orEmpty()
+                item.isAutoPlaylist -> {
+                    resources.getString(R.string.auto_playlist) +
+                        item.songCount
+                            ?.let {
+                                " \u00B7 " + resources.getQuantityString(R.plurals.n_track, it, it)
+                            }.orEmpty()
+                }
+
+                item.author != null -> {
+                    item.author +
+                        item.songCount
+                            ?.let {
+                                " \u00B7 " + resources.getQuantityString(R.plurals.n_track, it, it)
+                            }.orEmpty()
+                }
+
+                else -> {
+                    item.songCount?.let { resources.getQuantityString(R.plurals.n_track, it, it) }.orEmpty()
+                }
             }
         val thumbnail =
             item.thumbnailUrl ?: when (item.name) {

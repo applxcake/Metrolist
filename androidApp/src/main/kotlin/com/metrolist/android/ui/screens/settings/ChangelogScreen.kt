@@ -24,7 +24,10 @@ import com.mikepenz.markdown.m3.markdownTypography
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReleaseNotesSheet(release: GitHubRelease, onDismiss: () -> Unit) {
+fun ReleaseNotesSheet(
+    release: GitHubRelease,
+    onDismiss: () -> Unit,
+) {
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -53,20 +56,24 @@ fun ReleaseNotesSheet(release: GitHubRelease, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun GitHubMarkdown(content: String, modifier: Modifier = Modifier) {
+fun GitHubMarkdown(
+    content: String,
+    modifier: Modifier = Modifier,
+) {
     val linkedMentions = remember(content) { linkGitHubMentions(content) }
     Markdown(
         content = linkedMentions,
         modifier = modifier.fillMaxWidth(),
         imageTransformer = Coil3ImageTransformerImpl,
-        typography = markdownTypography(
-            h1 = MaterialTheme.typography.headlineMedium,
-            h2 = MaterialTheme.typography.headlineSmall,
-            h3 = MaterialTheme.typography.titleLarge,
-            h4 = MaterialTheme.typography.titleMedium,
-            h5 = MaterialTheme.typography.titleSmall,
-            h6 = MaterialTheme.typography.bodyLarge,
-        ),
+        typography =
+            markdownTypography(
+                h1 = MaterialTheme.typography.headlineMedium,
+                h2 = MaterialTheme.typography.headlineSmall,
+                h3 = MaterialTheme.typography.titleLarge,
+                h4 = MaterialTheme.typography.titleMedium,
+                h5 = MaterialTheme.typography.titleSmall,
+                h6 = MaterialTheme.typography.bodyLarge,
+            ),
     )
 }
 
@@ -81,12 +88,18 @@ private fun linkGitHubMentions(markdown: String): String {
         } else if (inFence) {
             line
         } else {
-            line.split('`').mapIndexed { index, segment ->
-                if (index % 2 == 1) segment else segment.replace(GitHubMentionRegex) { match ->
-                    val user = match.groupValues[1]
-                    "[@$user](https://github.com/$user)"
-                }
-            }.joinToString("`")
+            line
+                .split('`')
+                .mapIndexed { index, segment ->
+                    if (index % 2 == 1) {
+                        segment
+                    } else {
+                        segment.replace(GitHubMentionRegex) { match ->
+                            val user = match.groupValues[1]
+                            "[@$user](https://github.com/$user)"
+                        }
+                    }
+                }.joinToString("`")
         }
     }
 }

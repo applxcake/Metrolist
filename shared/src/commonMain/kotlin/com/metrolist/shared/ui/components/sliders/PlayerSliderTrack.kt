@@ -37,9 +37,10 @@ fun PlayerSliderTrack(
     val inactiveTickColor = if (enabled) colors.inactiveTickColor else colors.disabledInactiveTickColor
     val activeTickColor = if (enabled) colors.activeTickColor else colors.disabledActiveTickColor
     val valueRange = sliderState.valueRange
-    val hasValidRange = valueRange.start.isFinite() &&
-        valueRange.endInclusive.isFinite() &&
-        valueRange.endInclusive > valueRange.start
+    val hasValidRange =
+        valueRange.start.isFinite() &&
+            valueRange.endInclusive.isFinite() &&
+            valueRange.endInclusive > valueRange.start
     Canvas(
         modifier
             .fillMaxWidth()

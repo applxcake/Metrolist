@@ -112,7 +112,6 @@ fun Bitmap.extractGradientColors(fallback: Color = DefaultThemeColor): List<Colo
     return result
 }
 
-
 val ColorSaver =
     object : Saver<Color, Int> {
         override fun restore(value: Int): Color = Color(value)

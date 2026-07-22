@@ -108,8 +108,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                                 selected = isSelected,
                                 role = Role.RadioButton,
                                 onClick = { Settings.shared.selectedThemeColor = color },
-                            )
-                            .then(
+                            ).then(
                                 if (isSelected) {
                                     Modifier.border(3.dp, colorScheme.primary, CircleShape)
                                 } else {
@@ -158,7 +157,12 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                 placeholder = { Text("#6750A4") },
                 modifier = Modifier.weight(1f),
                 isError = !colorValid,
-                supportingText = if (colorValid) null else { { Text("Use a six-digit color such as #6750A4") } },
+                supportingText =
+                    if (colorValid) {
+                        null
+                    } else {
+                        { Text("Use a six-digit color such as #6750A4") }
+                    },
                 colors =
                     OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = colorScheme.primary,
@@ -202,30 +206,46 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                                 customActions =
                                     buildList {
                                         if (index > 0) {
-                                            add(CustomAccessibilityAction("Move up") {
-                                                LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index - 1, removeAt(index)) })
-                                                true
-                                            })
+                                            add(
+                                                CustomAccessibilityAction("Move up") {
+                                                    LyricsState.updateLyricsProviderOrder(
+                                                        order.toMutableList().apply { add(index - 1, removeAt(index)) },
+                                                    )
+                                                    true
+                                                },
+                                            )
                                         }
                                         if (index < order.lastIndex) {
-                                            add(CustomAccessibilityAction("Move down") {
-                                                LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index + 1, removeAt(index)) })
-                                                true
-                                            })
+                                            add(
+                                                CustomAccessibilityAction("Move down") {
+                                                    LyricsState.updateLyricsProviderOrder(
+                                                        order.toMutableList().apply { add(index + 1, removeAt(index)) },
+                                                    )
+                                                    true
+                                                },
+                                            )
                                         }
                                     }
                             }.onPreviewKeyEvent { event ->
                                 if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
                                 when {
                                     event.key == Key.DirectionUp && index > 0 -> {
-                                        LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index - 1, removeAt(index)) })
+                                        LyricsState.updateLyricsProviderOrder(
+                                            order.toMutableList().apply { add(index - 1, removeAt(index)) },
+                                        )
                                         true
                                     }
+
                                     event.key == Key.DirectionDown && index < order.lastIndex -> {
-                                        LyricsState.updateLyricsProviderOrder(order.toMutableList().apply { add(index + 1, removeAt(index)) })
+                                        LyricsState.updateLyricsProviderOrder(
+                                            order.toMutableList().apply { add(index + 1, removeAt(index)) },
+                                        )
                                         true
                                     }
-                                    else -> false
+
+                                    else -> {
+                                        false
+                                    }
                                 }
                             }.focusable()
                             .padding(16.dp),
@@ -282,6 +302,7 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
         }
     }
 }
+
 @Composable
 fun AppearanceSettingsWrapper(colorScheme: ColorScheme) {
     AppearanceSettingsScreen(colorScheme)

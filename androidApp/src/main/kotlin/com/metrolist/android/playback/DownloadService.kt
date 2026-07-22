@@ -35,7 +35,11 @@ class DownloadService : Service() {
         drainQueue()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         drainQueue()
         return START_STICKY
     }
@@ -49,20 +53,21 @@ class DownloadService : Service() {
 
     private fun drainQueue() {
         if (drainJob?.isActive == true) return
-        drainJob = serviceScope.launch {
-            while (isActive && manager.processNext()) {
-                ServiceCompat.startForeground(
-                    this@DownloadService,
-                    SongDownloadManager.NOTIFICATION_ID,
-                    manager.aggregateNotification(),
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-                )
+        drainJob =
+            serviceScope.launch {
+                while (isActive && manager.processNext()) {
+                    ServiceCompat.startForeground(
+                        this@DownloadService,
+                        SongDownloadManager.NOTIFICATION_ID,
+                        manager.aggregateNotification(),
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+                    )
+                }
+                if (!manager.hasUnfinishedDownloads()) {
+                    ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
             }
-            if (!manager.hasUnfinishedDownloads()) {
-                ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
-        }
     }
 
     companion object {

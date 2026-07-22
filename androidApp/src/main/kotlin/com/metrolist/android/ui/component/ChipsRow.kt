@@ -20,8 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.tv.tvFocusHighlight
 
 @Composable
@@ -79,16 +79,22 @@ fun AnimatedChip(
 ) {
     val backgroundColor by animateColorAsState(
         targetValue =
-            if (selected) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            if (selected) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            },
         animationSpec = tween(durationMillis = 200),
         label = "backgroundColor",
     )
 
     val contentColor by animateColorAsState(
         targetValue =
-            if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-            else MaterialTheme.colorScheme.onSurface,
+            if (selected) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
         animationSpec = tween(durationMillis = 200),
         label = "contentColor",
     )
@@ -96,14 +102,14 @@ fun AnimatedChip(
     Surface(
         shape = RoundedCornerShape(50.dp),
         color = backgroundColor,
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton,
-            )
-            .tvFocusHighlight(RoundedCornerShape(50.dp)),
+        modifier =
+            Modifier
+                .heightIn(min = 48.dp)
+                .selectable(
+                    selected = selected,
+                    onClick = onClick,
+                    role = Role.RadioButton,
+                ).tvFocusHighlight(RoundedCornerShape(50.dp)),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 16.dp),

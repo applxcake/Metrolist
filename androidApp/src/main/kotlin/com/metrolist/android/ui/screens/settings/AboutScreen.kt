@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,7 +40,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -83,37 +83,64 @@ private data class Contributor(
     val githubUrl: String = "https://github.com/$githubHandle",
     val sponsorUrl: String? = null,
     val polygon: RoundedPolygon? = null,
-    val favoriteSongVideoId: String? = null
+    val favoriteSongVideoId: String? = null,
 )
 
 private data class CommunityLink(
     val labelRes: Int,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val url: String
+    val url: String,
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val leadDeveloper = Contributor(
-    name = "Mo Agamy",
-    roleRes = R.string.credits_lead_developer,
-    githubHandle = "mostafaalagamy",
-    polygon = MaterialShapes.Cookie9Sided,
-    favoriteSongVideoId = "Mh2JWGWvy_Y"
-)
+private val leadDeveloper =
+    Contributor(
+        name = "Mo Agamy",
+        roleRes = R.string.credits_lead_developer,
+        githubHandle = "mostafaalagamy",
+        polygon = MaterialShapes.Cookie9Sided,
+        favoriteSongVideoId = "Mh2JWGWvy_Y",
+    )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val collaborators = listOf(
-    Contributor(name = "l6t9", roleRes = R.string.credits_collaborator, githubHandle = "l6t9", sponsorUrl = "https://github.com/sponsors/l6t9", polygon = MaterialShapes.Cookie9Sided),
-    Contributor(name = "Adriel O'Connel", roleRes = R.string.credits_collaborator, githubHandle = "adrielGGmotion", sponsorUrl = "https://github.com/sponsors/adrielGGmotion", polygon = MaterialShapes.Cookie4Sided, favoriteSongVideoId = "m2zUrruKjDQ"),
-    Contributor(name = "Nyx", roleRes = R.string.credits_collaborator, githubHandle = "nyxiereal", sponsorUrl = "https://github.com/sponsors/nyxiereal", polygon = MaterialShapes.Cookie12Sided, favoriteSongVideoId = "zselaN6zPXw"),
-)
+private val collaborators =
+    listOf(
+        Contributor(
+            name = "l6t9",
+            roleRes = R.string.credits_collaborator,
+            githubHandle = "l6t9",
+            sponsorUrl = "https://github.com/sponsors/l6t9",
+            polygon = MaterialShapes.Cookie9Sided,
+        ),
+        Contributor(
+            name = "Adriel O'Connel",
+            roleRes = R.string.credits_collaborator,
+            githubHandle = "adrielGGmotion",
+            sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
+            polygon = MaterialShapes.Cookie4Sided,
+            favoriteSongVideoId = "m2zUrruKjDQ",
+        ),
+        Contributor(
+            name = "Nyx",
+            roleRes = R.string.credits_collaborator,
+            githubHandle = "nyxiereal",
+            sponsorUrl = "https://github.com/sponsors/nyxiereal",
+            polygon = MaterialShapes.Cookie12Sided,
+            favoriteSongVideoId = "zselaN6zPXw",
+        ),
+    )
 
-private val communityLinks = listOf(
-    CommunityLink(R.string.credits_discord, MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
-    CommunityLink(R.string.credits_telegram, MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
-    CommunityLink(R.string.credits_view_repo, MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist"),
-    CommunityLink(R.string.credits_license_name, MetrolistIcons.Outlined.Info, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE")
-)
+private val communityLinks =
+    listOf(
+        CommunityLink(R.string.credits_discord, MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
+        CommunityLink(R.string.credits_telegram, MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
+        CommunityLink(R.string.credits_view_repo, MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist"),
+        CommunityLink(
+            R.string.credits_license_name,
+            MetrolistIcons.Outlined.Info,
+            "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE",
+        ),
+    )
 
 private fun handleEasterEggClick(
     clickCount: Int,
@@ -123,7 +150,7 @@ private fun handleEasterEggClick(
     playerConnection: PlayerConnection?,
     wannaPlayStr: String,
     yeahStr: String,
-    onCountUpdate: (Int) -> Unit
+    onCountUpdate: (Int) -> Unit,
 ) {
     if (favoriteSongVideoId != null) {
         val newCount = clickCount + 1
@@ -131,11 +158,12 @@ private fun handleEasterEggClick(
         if (newCount >= 3) {
             onCountUpdate(0)
             coroutineScope.launch {
-                val result = snackbarHostState.showSnackbar(
-                    message = wannaPlayStr,
-                    actionLabel = yeahStr,
-                    duration = SnackbarDuration.Short
-                )
+                val result =
+                    snackbarHostState.showSnackbar(
+                        message = wannaPlayStr,
+                        actionLabel = yeahStr,
+                        duration = SnackbarDuration.Short,
+                    )
                 if (result == SnackbarResult.ActionPerformed) {
                     // Not implemented in this version to avoid complex dependency matching
                     // playerConnection?.playQueue(...)
@@ -152,7 +180,7 @@ private fun ContributorAvatar(
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
     contentDescription: String? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
 ) {
     val fallback = painterResource(R.drawable.ic_launcher_monochrome)
     Surface(
@@ -176,28 +204,26 @@ private fun ContributorAvatar(
 }
 
 @Composable
-private fun DeveloperSocials(
-    uriHandler: androidx.compose.ui.platform.UriHandler
-) {
+private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilledTonalButton(
             onClick = { runCatching { uriHandler.openUri("https://metrolist.cc") } },
-            modifier = Modifier.weight(1f).height(48.dp)
+            modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIcons.Outlined.Language, contentDescription = null)
         }
         FilledTonalButton(
             onClick = { runCatching { uriHandler.openUri("https://github.com/mostafaalagamy") } },
-            modifier = Modifier.weight(1f).height(48.dp)
+            modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIconsBrand.Github, contentDescription = null)
         }
         FilledTonalButton(
             onClick = { runCatching { uriHandler.openUri("https://www.instagram.com/mostafaalagamy") } },
-            modifier = Modifier.weight(1f).height(48.dp)
+            modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIconsBrand.Instagram, contentDescription = null)
         }
@@ -206,9 +232,7 @@ private fun DeveloperSocials(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AboutScreen(
-    onNavigateBack: () -> Unit,
-) {
+fun AboutScreen(onNavigateBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     val playerConnection = LocalPlayerConnection.current
     val coroutineScope = rememberCoroutineScope()
@@ -233,10 +257,11 @@ fun AboutScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -247,94 +272,102 @@ fun AboutScreen(
         },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 24.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // App Header Section
             ElevatedCard(
                 shape = RoundedCornerShape(32.dp),
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
+                colors =
+                    CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp)
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_launcher_monochrome),
                         contentDescription = stringResource(R.string.metrolist),
-                        colorFilter = ColorFilter.tint(
-                            color = MaterialTheme.colorScheme.primary,
-                            blendMode = BlendMode.SrcIn,
-                        ),
-                        modifier = Modifier.size(64.dp)
+                        colorFilter =
+                            ColorFilter.tint(
+                                color = MaterialTheme.colorScheme.primary,
+                                blendMode = BlendMode.SrcIn,
+                            ),
+                        modifier = Modifier.size(64.dp),
                     )
 
                     Spacer(Modifier.width(20.dp))
 
                     Column {
-                        val metrolistName = stringResource(R.string.metrolist)
-                            .lowercase(Locale.ROOT)
-                            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+                        val metrolistName =
+                            stringResource(R.string.metrolist)
+                                .lowercase(Locale.ROOT)
+                                .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
 
                         Text(
                             text = metrolistName,
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.onSurface,
-                            letterSpacing = (-0.5).sp
+                            letterSpacing = (-0.5).sp,
                         )
 
                         Spacer(Modifier.height(8.dp))
 
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                             ) {
                                 Text(
                                     text = BuildConfig.VERSION_NAME,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
 
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                             ) {
                                 Text(
-                                    text = android.os.Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: stringResource(R.string.unknown),
+                                    text =
+                                        android.os.Build.SUPPORTED_ABIS
+                                            .firstOrNull()
+                                            ?.uppercase() ?: stringResource(R.string.unknown),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
 
                             if (BuildConfig.DEBUG) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
                                 ) {
                                     Text(
                                         text = stringResource(R.string.build_type_debug),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     )
                                 }
                             }
@@ -349,9 +382,10 @@ fun AboutScreen(
             ElevatedCard(
                 shape = RoundedCornerShape(32.dp),
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
+                colors =
+                    CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -359,7 +393,7 @@ fun AboutScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         var leadClickCount by remember(leadDeveloper.name) { mutableIntStateOf(0) }
 
@@ -377,13 +411,13 @@ fun AboutScreen(
                                     playerConnection = playerConnection,
                                     wannaPlayStr = wannaPlayStr,
                                     yeahStr = yeahStr,
-                                    onCountUpdate = { leadClickCount = it }
+                                    onCountUpdate = { leadClickCount = it },
                                 )
-                            }
+                            },
                         )
 
                         Column(
-                            verticalArrangement = Arrangement.Center
+                            verticalArrangement = Arrangement.Center,
                         ) {
                             Text(
                                 text = leadDeveloper.name,
@@ -391,13 +425,13 @@ fun AboutScreen(
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 lineHeight = 38.sp,
-                                letterSpacing = (-0.5).sp
+                                letterSpacing = (-0.5).sp,
                             )
                             Text(
                                 text = stringResource(R.string.credits_lead_developer),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
@@ -412,10 +446,11 @@ fun AboutScreen(
                         onClick = { runCatching { uriHandler.openUri("https://buymeacoffee.com/mostafaalagamy") } },
                         modifier = Modifier.fillMaxWidth(),
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
                     ) {
                         Icon(MetrolistIcons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
@@ -429,64 +464,65 @@ fun AboutScreen(
             // Collaborators section
             Material3SettingsGroup(
                 title = stringResource(R.string.credits_collaborators_section),
-                items = collaborators.map { contributor ->
-                    Material3SettingsItem(
-                        leadingContent = {
-                            var clickCount by remember(contributor.name) { mutableIntStateOf(0) }
-                            ContributorAvatar(
-                                avatarUrl = contributor.avatarUrl,
-                                sizeDp = 48,
-                                shape = contributor.polygon?.toShape() ?: CircleShape,
-                                contentDescription = contributor.name,
-                                onClick = {
-                                    handleEasterEggClick(
-                                        clickCount = clickCount,
-                                        favoriteSongVideoId = contributor.favoriteSongVideoId,
-                                        coroutineScope = coroutineScope,
-                                        snackbarHostState = snackbarHostState,
-                                        playerConnection = playerConnection,
-                                        wannaPlayStr = wannaPlayStr,
-                                        yeahStr = yeahStr,
-                                        onCountUpdate = { clickCount = it }
-                                    )
-                                }
-                            )
-                        },
-                        title = { Text(text = contributor.name, fontWeight = FontWeight.SemiBold) },
-                        description = { Text(stringResource(contributor.roleRes)) },
-                        trailingContent = {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (contributor.sponsorUrl != null) {
-                                    Surface(
-                                        onClick = { runCatching { uriHandler.openUri(contributor.sponsorUrl) } },
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                MetrolistIcons.Filled.Favorite,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                items =
+                    collaborators.map { contributor ->
+                        Material3SettingsItem(
+                            leadingContent = {
+                                var clickCount by remember(contributor.name) { mutableIntStateOf(0) }
+                                ContributorAvatar(
+                                    avatarUrl = contributor.avatarUrl,
+                                    sizeDp = 48,
+                                    shape = contributor.polygon?.toShape() ?: CircleShape,
+                                    contentDescription = contributor.name,
+                                    onClick = {
+                                        handleEasterEggClick(
+                                            clickCount = clickCount,
+                                            favoriteSongVideoId = contributor.favoriteSongVideoId,
+                                            coroutineScope = coroutineScope,
+                                            snackbarHostState = snackbarHostState,
+                                            playerConnection = playerConnection,
+                                            wannaPlayStr = wannaPlayStr,
+                                            yeahStr = yeahStr,
+                                            onCountUpdate = { clickCount = it },
+                                        )
+                                    },
+                                )
+                            },
+                            title = { Text(text = contributor.name, fontWeight = FontWeight.SemiBold) },
+                            description = { Text(stringResource(contributor.roleRes)) },
+                            trailingContent = {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (contributor.sponsorUrl != null) {
+                                        Surface(
+                                            onClick = { runCatching { uriHandler.openUri(contributor.sponsorUrl) } },
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                            modifier = Modifier.size(36.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    MetrolistIcons.Filled.Favorite,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
                                         }
                                     }
+                                    Icon(
+                                        MetrolistIconsBrand.Github,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                Icon(
-                                    MetrolistIconsBrand.Github,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        onClick = { runCatching { uriHandler.openUri(contributor.githubUrl) } }
-                    )
-                }
+                            },
+                            onClick = { runCatching { uriHandler.openUri(contributor.githubUrl) } },
+                        )
+                    },
             )
 
             Spacer(Modifier.height(32.dp))
@@ -494,16 +530,20 @@ fun AboutScreen(
             // Community & Info
             Material3SettingsGroup(
                 title = stringResource(R.string.community_and_info),
-                items = communityLinks.map { link ->
-                    Material3SettingsItem(
-                        icon = link.icon,
-                        title = { Text(stringResource(link.labelRes), fontWeight = FontWeight.SemiBold) },
-                        description = if (link.labelRes == R.string.credits_license_name) {
-                            { Text(stringResource(R.string.credits_license_desc)) }
-                        } else null,
-                        onClick = { runCatching { uriHandler.openUri(link.url) } }
-                    )
-                }
+                items =
+                    communityLinks.map { link ->
+                        Material3SettingsItem(
+                            icon = link.icon,
+                            title = { Text(stringResource(link.labelRes), fontWeight = FontWeight.SemiBold) },
+                            description =
+                                if (link.labelRes == R.string.credits_license_name) {
+                                    { Text(stringResource(R.string.credits_license_desc)) }
+                                } else {
+                                    null
+                                },
+                            onClick = { runCatching { uriHandler.openUri(link.url) } },
+                        )
+                    },
             )
         }
     }

@@ -53,164 +53,185 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
     ) {
         SettingsSubScreenGroup(
             title = stringResource(R.string.ai_runtime),
-            items = listOf(
-                SwitchSettingsItem(
-                    title = stringResource(R.string.ai_translation_enable),
-                    description = stringResource(R.string.ai_translation_enable_description),
-                    checked = enabled,
-                    onCheckedChange = {
-                        enabled = it
-                        Settings.shared.lyricsAiTranslationEnabled = it
-                    },
-                ),
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.ai_translation_trigger),
-                    description = stringResource(
-                        if (activationMode == "Manual") R.string.ai_translation_trigger_manual_description
-                        else R.string.ai_translation_trigger_automatic_description,
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.ai_translation_enable),
+                        description = stringResource(R.string.ai_translation_enable_description),
+                        checked = enabled,
+                        onCheckedChange = {
+                            enabled = it
+                            Settings.shared.lyricsAiTranslationEnabled = it
+                        },
                     ),
-                    options = listOf("Automatic", "Manual"),
-                    selectedOption = activationMode,
-                    optionToString = {
-                        stringResource(if (it == "Manual") R.string.manual else R.string.automatic)
-                    },
-                    onOptionSelected = {
-                        activationMode = it
-                        Settings.shared.lyricsAiActivationMode = it
-                    },
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.ai_translation_trigger),
+                        description =
+                            stringResource(
+                                if (activationMode == "Manual") {
+                                    R.string.ai_translation_trigger_manual_description
+                                } else {
+                                    R.string.ai_translation_trigger_automatic_description
+                                },
+                            ),
+                        options = listOf("Automatic", "Manual"),
+                        selectedOption = activationMode,
+                        optionToString = {
+                            stringResource(if (it == "Manual") R.string.manual else R.string.automatic)
+                        },
+                        onOptionSelected = {
+                            activationMode = it
+                            Settings.shared.lyricsAiActivationMode = it
+                        },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.mode),
+                        options = listOf("Literal", "Transcribed", "Romanized"),
+                        selectedOption = mode,
+                        optionToString = {
+                            stringResource(
+                                when (it) {
+                                    "Transcribed" -> R.string.ai_translation_mode_transcribed
+                                    "Romanized" -> R.string.ai_translation_mode_romanized
+                                    else -> R.string.ai_translation_mode_literal
+                                },
+                            )
+                        },
+                        onOptionSelected = {
+                            mode = it
+                            Settings.shared.lyricsAiTranslationMode = it
+                        },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.ai_target_language),
+                        description = localizedLanguageName(language),
+                        options = languageNames.keys.toList(),
+                        selectedOption = language,
+                        optionToString = { localizedLanguageName(it) },
+                        onOptionSelected = {
+                            language = it
+                            Settings.shared.lyricsAiTargetLanguage = it
+                        },
+                    ),
                 ),
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.mode),
-                    options = listOf("Literal", "Transcribed", "Romanized"),
-                    selectedOption = mode,
-                    optionToString = {
-                        stringResource(
-                            when (it) {
-                                "Transcribed" -> R.string.ai_translation_mode_transcribed
-                                "Romanized" -> R.string.ai_translation_mode_romanized
-                                else -> R.string.ai_translation_mode_literal
-                            },
-                        )
-                    },
-                    onOptionSelected = {
-                        mode = it
-                        Settings.shared.lyricsAiTranslationMode = it
-                    },
-                ),
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.ai_target_language),
-                    description = localizedLanguageName(language),
-                    options = languageNames.keys.toList(),
-                    selectedOption = language,
-                    optionToString = { localizedLanguageName(it) },
-                    onOptionSelected = {
-                        language = it
-                        Settings.shared.lyricsAiTargetLanguage = it
-                    },
-                ),
-            ),
         )
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.ai_provider),
-            items = listOf(
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.ai_provider),
-                    options = defaultBaseUrls.keys.toList(),
-                    selectedOption = provider,
-                    optionToString = { localizedAiProvider(it) },
-                    onOptionSelected = ::setProvider,
-                ),
-                TextInputSettingsItem(
-                    title = stringResource(if (provider == "DeepL") R.string.deepl_api_key else R.string.ai_api_key_label),
-                    description = stringResource(
-                        if ((if (provider == "DeepL") deepLApiKey else apiKey).isBlank()) R.string.required else R.string.configured,
+            items =
+                listOf(
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.ai_provider),
+                        options = defaultBaseUrls.keys.toList(),
+                        selectedOption = provider,
+                        optionToString = { localizedAiProvider(it) },
+                        onOptionSelected = ::setProvider,
                     ),
-                    label = stringResource(R.string.api_key),
-                    currentValue = if (provider == "DeepL") deepLApiKey else apiKey,
-                    onValueChange = {
-                        if (provider == "DeepL") {
-                            deepLApiKey = it
-                            Settings.shared.lyricsDeepLApiKey = it
-                        } else {
-                            apiKey = it
-                            Settings.shared.lyricsAiApiKey = it
-                        }
-                    },
-                ),
-                TextInputSettingsItem(
-                    title = stringResource(R.string.ai_base_url),
-                    description = baseUrl,
-                    label = stringResource(R.string.endpoint_url),
-                    currentValue = baseUrl,
-                    enabled = provider != "DeepL",
-                    placeholder = defaultBaseUrls[provider].orEmpty(),
-                    onValueChange = {
-                        baseUrl = it
-                        Settings.shared.lyricsAiBaseUrl = it
-                    },
-                ),
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.ai_recommended_model),
-                    description = model.ifBlank { stringResource(R.string.ai_provider_default) },
-                    options = modelOptionsFor(provider, model),
-                    selectedOption = model.takeIf { it in modelOptionsFor(provider, model) } ?: "Custom",
-                    optionToString = { if (it == "Custom") stringResource(R.string.sleep_timer_custom) else it },
-                    enabled = provider != "DeepL",
-                    onOptionSelected = {
-                        if (it != "Custom") {
+                    TextInputSettingsItem(
+                        title = stringResource(if (provider == "DeepL") R.string.deepl_api_key else R.string.ai_api_key_label),
+                        description =
+                            stringResource(
+                                if ((
+                                        if (provider ==
+                                            "DeepL"
+                                        ) {
+                                            deepLApiKey
+                                        } else {
+                                            apiKey
+                                        }
+                                    ).isBlank()
+                                ) {
+                                    R.string.required
+                                } else {
+                                    R.string.configured
+                                },
+                            ),
+                        label = stringResource(R.string.api_key),
+                        currentValue = if (provider == "DeepL") deepLApiKey else apiKey,
+                        onValueChange = {
+                            if (provider == "DeepL") {
+                                deepLApiKey = it
+                                Settings.shared.lyricsDeepLApiKey = it
+                            } else {
+                                apiKey = it
+                                Settings.shared.lyricsAiApiKey = it
+                            }
+                        },
+                    ),
+                    TextInputSettingsItem(
+                        title = stringResource(R.string.ai_base_url),
+                        description = baseUrl,
+                        label = stringResource(R.string.endpoint_url),
+                        currentValue = baseUrl,
+                        enabled = provider != "DeepL",
+                        placeholder = defaultBaseUrls[provider].orEmpty(),
+                        onValueChange = {
+                            baseUrl = it
+                            Settings.shared.lyricsAiBaseUrl = it
+                        },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.ai_recommended_model),
+                        description = model.ifBlank { stringResource(R.string.ai_provider_default) },
+                        options = modelOptionsFor(provider, model),
+                        selectedOption = model.takeIf { it in modelOptionsFor(provider, model) } ?: "Custom",
+                        optionToString = { if (it == "Custom") stringResource(R.string.sleep_timer_custom) else it },
+                        enabled = provider != "DeepL",
+                        onOptionSelected = {
+                            if (it != "Custom") {
+                                model = it
+                                Settings.shared.lyricsAiModel = it
+                            }
+                        },
+                    ),
+                    TextInputSettingsItem(
+                        title = stringResource(R.string.ai_model),
+                        description = model.ifBlank { stringResource(R.string.ai_provider_default) },
+                        label = stringResource(R.string.ai_model),
+                        currentValue = model,
+                        enabled = provider != "DeepL",
+                        onValueChange = {
                             model = it
                             Settings.shared.lyricsAiModel = it
-                        }
-                    },
-                ),
-                TextInputSettingsItem(
-                    title = stringResource(R.string.ai_model),
-                    description = model.ifBlank { stringResource(R.string.ai_provider_default) },
-                    label = stringResource(R.string.ai_model),
-                    currentValue = model,
-                    enabled = provider != "DeepL",
-                    onValueChange = {
-                        model = it
-                        Settings.shared.lyricsAiModel = it
-                    },
-                ),
-                TextInputSettingsItem(
-                    title = stringResource(R.string.ai_detector_model),
-                    description = if (activationMode == "Automatic") {
-                        detectorModel.ifBlank { stringResource(R.string.ai_same_provider_default) }
-                    } else {
-                        stringResource(R.string.ai_detector_model_automatic_only)
-                    },
-                    label = stringResource(R.string.ai_detector_model_label),
-                    currentValue = detectorModel,
-                    enabled = provider != "DeepL",
-                    placeholder = defaultDetectorModels[provider],
-                    onValueChange = {
-                        detectorModel = it
-                        Settings.shared.lyricsAiDetectorModel = it
-                    },
-                ),
-                ListChooserSettingsItem(
-                    title = stringResource(R.string.ai_deepl_formality),
-                    options = listOf("default", "prefer_more", "prefer_less"),
-                    selectedOption = deepLFormality,
-                    optionToString = {
-                        stringResource(
-                            when (it) {
-                                "prefer_more" -> R.string.ai_deepl_formality_more
-                                "prefer_less" -> R.string.ai_deepl_formality_less
-                                else -> R.string.ai_deepl_formality_default
+                        },
+                    ),
+                    TextInputSettingsItem(
+                        title = stringResource(R.string.ai_detector_model),
+                        description =
+                            if (activationMode == "Automatic") {
+                                detectorModel.ifBlank { stringResource(R.string.ai_same_provider_default) }
+                            } else {
+                                stringResource(R.string.ai_detector_model_automatic_only)
                             },
-                        )
-                    },
-                    enabled = provider == "DeepL",
-                    onOptionSelected = {
-                        deepLFormality = it
-                        Settings.shared.lyricsDeepLFormality = it
-                    },
+                        label = stringResource(R.string.ai_detector_model_label),
+                        currentValue = detectorModel,
+                        enabled = provider != "DeepL",
+                        placeholder = defaultDetectorModels[provider],
+                        onValueChange = {
+                            detectorModel = it
+                            Settings.shared.lyricsAiDetectorModel = it
+                        },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.ai_deepl_formality),
+                        options = listOf("default", "prefer_more", "prefer_less"),
+                        selectedOption = deepLFormality,
+                        optionToString = {
+                            stringResource(
+                                when (it) {
+                                    "prefer_more" -> R.string.ai_deepl_formality_more
+                                    "prefer_less" -> R.string.ai_deepl_formality_less
+                                    else -> R.string.ai_deepl_formality_default
+                                },
+                            )
+                        },
+                        enabled = provider == "DeepL",
+                        onOptionSelected = {
+                            deepLFormality = it
+                            Settings.shared.lyricsDeepLFormality = it
+                        },
+                    ),
                 ),
-            ),
         )
 
         SettingsSubScreenGroup(
@@ -249,35 +270,36 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
     ) {
         SettingsSubScreenGroup(
             title = stringResource(R.string.lyrics_romanization_display),
-            items = listOf(
-                SwitchSettingsItem(
-                    title = stringResource(R.string.lyrics_romanization_enable),
-                    description = stringResource(R.string.lyrics_romanization_enable_description),
-                    checked = enabled,
-                    onCheckedChange = {
-                        enabled = it
-                        Settings.shared.lyricsRomanizationEnabled = it
-                    },
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.lyrics_romanization_enable),
+                        description = stringResource(R.string.lyrics_romanization_enable_description),
+                        checked = enabled,
+                        onCheckedChange = {
+                            enabled = it
+                            Settings.shared.lyricsRomanizationEnabled = it
+                        },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.lyrics_romanize_as_main),
+                        description = stringResource(R.string.lyrics_romanization_as_main_description),
+                        checked = asMain,
+                        onCheckedChange = {
+                            asMain = it
+                            Settings.shared.lyricsRomanizeAsMain = it
+                        },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.lyrics_romanization_detect_cyrillic_per_line),
+                        description = stringResource(R.string.lyrics_romanization_detect_cyrillic_per_line_description),
+                        checked = cyrillicByLine,
+                        onCheckedChange = {
+                            cyrillicByLine = it
+                            Settings.shared.lyricsRomanizeCyrillicByLine = it
+                        },
+                    ),
                 ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.lyrics_romanize_as_main),
-                    description = stringResource(R.string.lyrics_romanization_as_main_description),
-                    checked = asMain,
-                    onCheckedChange = {
-                        asMain = it
-                        Settings.shared.lyricsRomanizeAsMain = it
-                    },
-                ),
-                SwitchSettingsItem(
-                    title = stringResource(R.string.lyrics_romanization_detect_cyrillic_per_line),
-                    description = stringResource(R.string.lyrics_romanization_detect_cyrillic_per_line_description),
-                    checked = cyrillicByLine,
-                    onCheckedChange = {
-                        cyrillicByLine = it
-                        Settings.shared.lyricsRomanizeCyrillicByLine = it
-                    },
-                ),
-            ),
         )
 
         SettingsSubScreenGroup(
@@ -289,26 +311,34 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                     title = localizedRomanizationLanguage(language),
                     checked = checked,
                     onCheckedChange = { persistLanguages(languages + (language to it)) },
-                ).let { SettingsSubScreenItemRow(it, isFirst = language == languages.keys.first(), isLast = language == languages.keys.last()) }
+                ).let {
+                    SettingsSubScreenItemRow(
+                        it,
+                        isFirst = language == languages.keys.first(),
+                        isLast =
+                            language == languages.keys.last(),
+                    )
+                }
             }
         }
     }
 }
 
-private val defaultBaseUrls = linkedMapOf(
-    "OpenRouter" to "https://openrouter.ai/api/v1/chat/completions",
-    "OpenAI" to "https://api.openai.com/v1/chat/completions",
-    "OpenAI-compatible" to "https://api.openai.com/v1/chat/completions",
-    "Anthropic" to "https://api.anthropic.com/v1/messages",
-    "Anthropic-compatible" to "https://api.anthropic.com/v1/messages",
-    "Gemini" to "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-    "Gemini-compatible" to "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-    "Perplexity" to "https://api.perplexity.ai/chat/completions",
-    "Mistral" to "https://api.mistral.ai/v1/chat/completions",
-    "XAi" to "https://api.x.ai/v1/chat/completions",
-    "DeepL" to "",
-    "Custom" to "",
-)
+private val defaultBaseUrls =
+    linkedMapOf(
+        "OpenRouter" to "https://openrouter.ai/api/v1/chat/completions",
+        "OpenAI" to "https://api.openai.com/v1/chat/completions",
+        "OpenAI-compatible" to "https://api.openai.com/v1/chat/completions",
+        "Anthropic" to "https://api.anthropic.com/v1/messages",
+        "Anthropic-compatible" to "https://api.anthropic.com/v1/messages",
+        "Gemini" to "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        "Gemini-compatible" to "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        "Perplexity" to "https://api.perplexity.ai/chat/completions",
+        "Mistral" to "https://api.mistral.ai/v1/chat/completions",
+        "XAi" to "https://api.x.ai/v1/chat/completions",
+        "DeepL" to "",
+        "Custom" to "",
+    )
 
 @Composable
 private fun localizedAiProvider(provider: String): String =
@@ -320,57 +350,63 @@ private fun localizedAiProvider(provider: String): String =
         else -> provider
     }
 
-private val defaultModels = mapOf(
-    "OpenRouter" to listOf("google/gemini-2.5-flash-lite", "openai/gpt-5-nano", "openai/gpt-4o-mini", "anthropic/claude-3.5-haiku"),
-    "OpenAI" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
-    "OpenAI-compatible" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
-    "Anthropic" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
-    "Anthropic-compatible" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
-    "Gemini" to listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"),
-    "Gemini-compatible" to listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"),
-    "Perplexity" to listOf("sonar", "sonar-pro"),
-    "Mistral" to listOf("mistral-small-latest", "mistral-large-latest"),
-    "XAi" to listOf("grok-4-1-fast"),
-)
+private val defaultModels =
+    mapOf(
+        "OpenRouter" to listOf("google/gemini-2.5-flash-lite", "openai/gpt-5-nano", "openai/gpt-4o-mini", "anthropic/claude-3.5-haiku"),
+        "OpenAI" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
+        "OpenAI-compatible" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
+        "Anthropic" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
+        "Anthropic-compatible" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
+        "Gemini" to listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"),
+        "Gemini-compatible" to listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"),
+        "Perplexity" to listOf("sonar", "sonar-pro"),
+        "Mistral" to listOf("mistral-small-latest", "mistral-large-latest"),
+        "XAi" to listOf("grok-4-1-fast"),
+    )
 
-private val defaultDetectorModels = mapOf(
-    "OpenRouter" to "google/gemini-2.5-flash-lite",
-    "OpenAI" to "gpt-5-nano",
-    "OpenAI-compatible" to "gpt-5-nano",
-    "Anthropic" to "claude-3-5-haiku-latest",
-    "Anthropic-compatible" to "claude-3-5-haiku-latest",
-    "Gemini" to "gemini-2.5-flash-lite",
-    "Gemini-compatible" to "gemini-2.5-flash-lite",
-    "Perplexity" to "sonar",
-    "Mistral" to "mistral-small-latest",
-    "XAi" to "grok-4-1-fast",
-)
+private val defaultDetectorModels =
+    mapOf(
+        "OpenRouter" to "google/gemini-2.5-flash-lite",
+        "OpenAI" to "gpt-5-nano",
+        "OpenAI-compatible" to "gpt-5-nano",
+        "Anthropic" to "claude-3-5-haiku-latest",
+        "Anthropic-compatible" to "claude-3-5-haiku-latest",
+        "Gemini" to "gemini-2.5-flash-lite",
+        "Gemini-compatible" to "gemini-2.5-flash-lite",
+        "Perplexity" to "sonar",
+        "Mistral" to "mistral-small-latest",
+        "XAi" to "grok-4-1-fast",
+    )
 
-private fun modelOptionsFor(provider: String, currentModel: String): List<String> =
+private fun modelOptionsFor(
+    provider: String,
+    currentModel: String,
+): List<String> =
     buildList {
         addAll(defaultModels[provider].orEmpty())
         if (currentModel.isNotBlank() && currentModel !in this) add(currentModel)
         add("Custom")
     }.distinct()
 
-private val languageNames: LinkedHashMap<String, Int> = linkedMapOf(
-    "en" to R.string.language_english,
-    "es" to R.string.language_spanish,
-    "fr" to R.string.language_french,
-    "de" to R.string.language_german,
-    "it" to R.string.language_italian,
-    "pt" to R.string.language_portuguese,
-    "ru" to R.string.language_russian,
-    "ja" to R.string.language_japanese,
-    "ko" to R.string.language_korean,
-    "zh" to R.string.language_chinese,
-    "ar" to R.string.language_arabic,
-    "hi" to R.string.language_hindi,
-    "pa" to R.string.language_punjabi,
-    "tr" to R.string.language_turkish,
-    "vi" to R.string.language_vietnamese,
-    "uk" to R.string.language_ukrainian,
-)
+private val languageNames: LinkedHashMap<String, Int> =
+    linkedMapOf(
+        "en" to R.string.language_english,
+        "es" to R.string.language_spanish,
+        "fr" to R.string.language_french,
+        "de" to R.string.language_german,
+        "it" to R.string.language_italian,
+        "pt" to R.string.language_portuguese,
+        "ru" to R.string.language_russian,
+        "ja" to R.string.language_japanese,
+        "ko" to R.string.language_korean,
+        "zh" to R.string.language_chinese,
+        "ar" to R.string.language_arabic,
+        "hi" to R.string.language_hindi,
+        "pa" to R.string.language_punjabi,
+        "tr" to R.string.language_turkish,
+        "vi" to R.string.language_vietnamese,
+        "uk" to R.string.language_ukrainian,
+    )
 
 @Composable
 private fun localizedLanguageName(code: String): String = languageNames[code]?.let { stringResource(it) } ?: code
@@ -394,26 +430,30 @@ private fun localizedRomanizationLanguage(language: String): String =
         },
     )
 
-private val defaultRomanizationLanguages = linkedMapOf(
-    "Japanese" to true,
-    "Korean" to true,
-    "Chinese" to true,
-    "Hindi" to true,
-    "Punjabi" to true,
-    "Russian" to true,
-    "Ukrainian" to true,
-    "Serbian" to true,
-    "Bulgarian" to true,
-    "Belarusian" to true,
-    "Kyrgyz" to true,
-    "Macedonian" to true,
-)
+private val defaultRomanizationLanguages =
+    linkedMapOf(
+        "Japanese" to true,
+        "Korean" to true,
+        "Chinese" to true,
+        "Hindi" to true,
+        "Punjabi" to true,
+        "Russian" to true,
+        "Ukrainian" to true,
+        "Serbian" to true,
+        "Bulgarian" to true,
+        "Belarusian" to true,
+        "Kyrgyz" to true,
+        "Macedonian" to true,
+    )
 
 private fun parseRomanizationLanguages(value: String): Map<String, Boolean> {
-    val parsed = value.split(',').mapNotNull { part ->
-        val pieces = part.split(':', limit = 2)
-        val language = pieces.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        language to (pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: true)
-    }.toMap()
+    val parsed =
+        value
+            .split(',')
+            .mapNotNull { part ->
+                val pieces = part.split(':', limit = 2)
+                val language = pieces.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                language to (pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: true)
+            }.toMap()
     return defaultRomanizationLanguages.mapValues { (language, defaultValue) -> parsed[language] ?: defaultValue }
 }

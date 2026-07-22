@@ -101,8 +101,12 @@ private enum class IntegrationSection(
 ) {
     DISCORD("Discord", "Rich presence and status", MetrolistIcons.Outlined.Forum, { cs -> DiscordSettingsScreen(cs) }),
     LASTFM("Last.fm", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs -> LastFmSettingsScreen(cs) }),
-    LISTEN_BRAINZ("ListenBrainz", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs -> ListenBrainzSettingsScreen(cs) }),
-    LISTEN_TOGETHER("Listen together", "Rooms, servers, and sync", MetrolistIcons.Outlined.Group, { cs -> ListenTogetherSettingsScreen(cs) }),
+    LISTEN_BRAINZ("ListenBrainz", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs ->
+        ListenBrainzSettingsScreen(cs)
+    }),
+    LISTEN_TOGETHER("Listen together", "Rooms, servers, and sync", MetrolistIcons.Outlined.Group, { cs ->
+        ListenTogetherSettingsScreen(cs)
+    }),
 }
 
 @Composable
@@ -129,174 +133,173 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val compact = maxWidth < 680.dp
                 Row(modifier = Modifier.fillMaxSize()) {
-                if (!compact || !showCompactDetail) {
-                Column(
-                    modifier =
-                        Modifier
-                            .then(if (compact) Modifier.fillMaxWidth() else Modifier.width(240.dp))
-                            .fillMaxHeight()
-                            .background(colorScheme.surfaceContainerLowest)
-                            .padding(16.dp),
-                ) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Integrations",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface,
-                        )
-                    }
-
-                    Spacer(Modifier.height(24.dp))
-
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        IntegrationSection.entries.forEach { section ->
-                            val isSelected = selectedSection == section
-
-                            val animatedIconColor by animateColorAsState(
-                                targetValue = if (isSelected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
-                                animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                label = "iconBgColor",
-                            )
-                            val animatedIconTint by animateColorAsState(
-                                targetValue = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
-                                animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                label = "iconTint",
-                            )
-
+                    if (!compact || !showCompactDetail) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .then(if (compact) Modifier.fillMaxWidth() else Modifier.width(240.dp))
+                                    .fillMaxHeight()
+                                    .background(colorScheme.surfaceContainerLowest)
+                                    .padding(16.dp),
+                        ) {
                             Row(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .selectable(
-                                            selected = isSelected,
-                                            role = Role.Tab,
-                                            onClick = {
-                                                selectedSection = section
-                                                showCompactDetail = true
-                                            },
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        .height(48.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Surface(
-                                    modifier = Modifier.size(40.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = animatedIconColor,
-                                ) {
-                                    Icon(
-                                        section.icon,
-                                        contentDescription = section.title,
-                                        tint = animatedIconTint,
+                                Text(
+                                    "Integrations",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+
+                            Spacer(Modifier.height(24.dp))
+
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                IntegrationSection.entries.forEach { section ->
+                                    val isSelected = selectedSection == section
+
+                                    val animatedIconColor by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
+                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                        label = "iconBgColor",
+                                    )
+                                    val animatedIconTint by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                        label = "iconTint",
+                                    )
+
+                                    Row(
                                         modifier =
                                             Modifier
-                                                .fillMaxSize()
-                                                .padding(8.dp),
-                                    )
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .selectable(
+                                                    selected = isSelected,
+                                                    role = Role.Tab,
+                                                    onClick = {
+                                                        selectedSection = section
+                                                        showCompactDetail = true
+                                                    },
+                                                ).padding(horizontal = 8.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.size(40.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = animatedIconColor,
+                                        ) {
+                                            Icon(
+                                                section.icon,
+                                                contentDescription = section.title,
+                                                tint = animatedIconTint,
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxSize()
+                                                        .padding(8.dp),
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                section.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                section.subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        section.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = colorScheme.onSurface,
+                            }
+                        }
+                    }
+
+                    if (!compact) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .width(1.dp)
+                                    .background(colorScheme.outlineVariant),
+                        )
+                    }
+
+                    if (!compact || showCompactDetail) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                        ) {
+                            AnimatedContent(
+                                modifier = Modifier.padding(top = if (compact) 56.dp else 0.dp),
+                                targetState = selectedSection,
+                                transitionSpec = {
+                                    val isForward = targetState.ordinal > initialState.ordinal
+                                    (
+                                        slideInVertically(
+                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                            initialOffsetY = { if (isForward) it else -it },
+                                        ) +
+                                            fadeIn(
+                                                animationSpec = tween(300),
+                                            )
+                                    ) togetherWith (
+                                        slideOutVertically(
+                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                            targetOffsetY = { if (isForward) -it else it },
+                                        ) +
+                                            fadeOut(
+                                                animationSpec = tween(200),
+                                            )
                                     )
-                                    Text(
-                                        section.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant,
+                                },
+                                label = "integrationsContent",
+                            ) { section ->
+                                section.screen(colorScheme)
+                            }
+
+                            IconButton(
+                                onClick = { UiState.showIntegrationsSettings = false },
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(8.dp)
+                                        .size(36.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            if (compact) {
+                                IconButton(
+                                    onClick = { showCompactDetail = false },
+                                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back to integration categories",
+                                        tint = colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
                         }
                     }
-                }
-                }
-
-                if (!compact) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxHeight()
-                            .width(1.dp)
-                            .background(colorScheme.outlineVariant),
-                )
-                }
-
-                if (!compact || showCompactDetail) {
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                ) {
-                    AnimatedContent(
-                        modifier = Modifier.padding(top = if (compact) 56.dp else 0.dp),
-                        targetState = selectedSection,
-                        transitionSpec = {
-                            val isForward = targetState.ordinal > initialState.ordinal
-                            (
-                                slideInVertically(
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                    initialOffsetY = { if (isForward) it else -it },
-                                ) +
-                                    fadeIn(
-                                        animationSpec = tween(300),
-                                    )
-                            ) togetherWith (
-                                slideOutVertically(
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                    targetOffsetY = { if (isForward) -it else it },
-                                ) +
-                                    fadeOut(
-                                        animationSpec = tween(200),
-                                    )
-                            )
-                        },
-                        label = "integrationsContent",
-                    ) { section ->
-                        section.screen(colorScheme)
-                    }
-
-                    IconButton(
-                        onClick = { UiState.showIntegrationsSettings = false },
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp)
-                                .size(36.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.Close,
-                            contentDescription = "Close",
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    if (compact) {
-                        IconButton(
-                            onClick = { showCompactDetail = false },
-                            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back to integration categories",
-                                tint = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                }
                 }
                 if (compact && !showCompactDetail) {
                     IconButton(
@@ -597,7 +600,10 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                     OutlinedButton(onClick = {
                         scope.launch {
                             ScrobbleSessions.disconnect(ScrobbleProvider.LAST_FM)
-                            withContext(Dispatchers.IO) { com.metrolist.desktop.utils.HistoryRepository.clearQueuedScrobbles() }
+                            withContext(Dispatchers.IO) {
+                                com.metrolist.desktop.utils.HistoryRepository
+                                    .clearQueuedScrobbles()
+                            }
                         }
                     }) {
                         Text("Logout")
@@ -700,7 +706,6 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                 }
             }
         }
-
     }
 
     if (showLoginDialog) {
@@ -750,10 +755,11 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                     }
                     if (isLoggingIn) {
                         LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().semantics {
-                                liveRegion = LiveRegionMode.Polite
-                                contentDescription = "Logging in to Last.fm"
-                            },
+                            modifier =
+                                Modifier.fillMaxWidth().semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = "Logging in to Last.fm"
+                                },
                         )
                     }
                 }
@@ -765,14 +771,16 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                         isLoggingIn = true
                         errorMsg = null
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                LastFM.getMobileSession(GlobalInnerTube.client, username, password)
-                            }
-                            result.onSuccess { resp ->
-                                val session = resp.session ?: return@onSuccess
-                                ScrobbleSessions.connectLastFm(session.name, session.key)
-                                showLoginDialog = false
-                            }.onFailure { e -> errorMsg = e.message ?: "Login failed" }
+                            val result =
+                                withContext(Dispatchers.IO) {
+                                    LastFM.getMobileSession(GlobalInnerTube.client, username, password)
+                                }
+                            result
+                                .onSuccess { resp ->
+                                    val session = resp.session ?: return@onSuccess
+                                    ScrobbleSessions.connectLastFm(session.name, session.key)
+                                    showLoginDialog = false
+                                }.onFailure { e -> errorMsg = e.message ?: "Login failed" }
                             isLoggingIn = false
                         }
                     },
@@ -787,7 +795,6 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
             },
         )
     }
-
 }
 
 @Composable
@@ -888,10 +895,11 @@ fun ListenBrainzSettingsScreen(colorScheme: ColorScheme) {
                     )
                     if (isConnecting) {
                         LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().semantics {
-                                liveRegion = LiveRegionMode.Polite
-                                contentDescription = "Connecting to ListenBrainz"
-                            },
+                            modifier =
+                                Modifier.fillMaxWidth().semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = "Connecting to ListenBrainz"
+                                },
                         )
                     }
                 }
@@ -902,14 +910,16 @@ fun ListenBrainzSettingsScreen(colorScheme: ColorScheme) {
                     onClick = {
                         isConnecting = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                ListenBrainz.validateToken(GlobalInnerTube.client, token.trim())
-                            }
-                            result.onSuccess { user ->
-                                ScrobbleSessions.connectListenBrainz(user.username, token.trim())
-                                listenBrainzEnabled = true
-                                showListenBrainzDialog = false
-                            }.onFailure { failure -> error = failure.message ?: "Connection failed" }
+                            val result =
+                                withContext(Dispatchers.IO) {
+                                    ListenBrainz.validateToken(GlobalInnerTube.client, token.trim())
+                                }
+                            result
+                                .onSuccess { user ->
+                                    ScrobbleSessions.connectListenBrainz(user.username, token.trim())
+                                    listenBrainzEnabled = true
+                                    showListenBrainzDialog = false
+                                }.onFailure { failure -> error = failure.message ?: "Connection failed" }
                             isConnecting = false
                         }
                     },

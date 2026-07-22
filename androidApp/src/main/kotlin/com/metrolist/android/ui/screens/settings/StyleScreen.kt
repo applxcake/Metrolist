@@ -40,17 +40,19 @@ fun StyleScreen(onNavigateBack: () -> Unit) {
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
                 val result = withContext(Dispatchers.IO) { AppFontManager.importFont(context, uri) }
-                result.onSuccess { font ->
-                    Settings.shared.androidCustomFontFile = font.fileName
-                    Settings.shared.androidCustomFontName = font.displayName
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.app_font_applied, font.displayName),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }.onFailure {
-                    Toast.makeText(context, R.string.app_font_invalid, Toast.LENGTH_LONG).show()
-                }
+                result
+                    .onSuccess { font ->
+                        Settings.shared.androidCustomFontFile = font.fileName
+                        Settings.shared.androidCustomFontName = font.displayName
+                        Toast
+                            .makeText(
+                                context,
+                                resources.getString(R.string.app_font_applied, font.displayName),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                    }.onFailure {
+                        Toast.makeText(context, R.string.app_font_invalid, Toast.LENGTH_LONG).show()
+                    }
             }
         }
     SettingsSubScreen(
@@ -77,10 +79,12 @@ fun StyleScreen(onNavigateBack: () -> Unit) {
                                     Settings.shared.themeMode = ThemeMode.PURE_BLACK
                                     Settings.shared.pureBlack = true
                                 }
+
                                 ThemeMode.DARK -> {
                                     Settings.shared.themeMode = ThemeMode.DARK
                                     Settings.shared.pureBlack = false
                                 }
+
                                 else -> {
                                     Settings.shared.themeMode = mode
                                     Settings.shared.pureBlack = false

@@ -19,14 +19,19 @@ object DiscordSuperProperties {
     private var _superProperties: JSONObject? = null
 
     private fun buildSuperProperties(): JSONObject {
-        val vendorId = DiscordTokenStore.getDeviceVendorId()
-            ?: UUID.randomUUID().toString()
-        val clientUuid = DiscordTokenStore.getClientUuid()
-            ?: UUID.randomUUID().toString()
+        val vendorId =
+            DiscordTokenStore.getDeviceVendorId()
+                ?: UUID.randomUUID().toString()
+        val clientUuid =
+            DiscordTokenStore.getClientUuid()
+                ?: UUID.randomUUID().toString()
 
         Timber.tag(TAG).d(
             "superProperties: building (device=%s, os=%s, sdk=%d, vendorId=%s)",
-            Build.DEVICE, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, vendorId.take(8),
+            Build.DEVICE,
+            Build.VERSION.RELEASE,
+            Build.VERSION.SDK_INT,
+            vendorId.take(8),
         )
 
         return JSONObject().apply {
@@ -61,10 +66,11 @@ object DiscordSuperProperties {
     val base64: String
         get() {
             if (_base64 == null) {
-                _base64 = Base64.encodeToString(
-                    superProperties.toString().toByteArray(),
-                    Base64.NO_WRAP,
-                )
+                _base64 =
+                    Base64.encodeToString(
+                        superProperties.toString().toByteArray(),
+                        Base64.NO_WRAP,
+                    )
                 Timber.tag(TAG).d("superProperties: base64 encoded (length=%d)", _base64!!.length)
             }
             return _base64!!

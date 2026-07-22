@@ -8,7 +8,9 @@
 
 package com.metrolist.shared.deviceconnect
 
-expect class DeviceDiscoveryController(context: Any) {
+expect class DeviceDiscoveryController(
+    context: Any,
+) {
     /** Advertise this device's local server on the LAN. */
     fun registerService(
         instanceName: String,

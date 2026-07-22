@@ -1,20 +1,19 @@
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -50,11 +49,12 @@ import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -93,18 +93,21 @@ fun BrowseScreen(
     }
 
     LaunchedEffect(continuation) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-            .collect { lastVisibleIndex ->
-                val token = continuation ?: return@collect
-                val total = gridState.layoutInfo.totalItemsCount
-                if (!isLoadingMore && lastVisibleIndex != null && lastVisibleIndex >= total - 6) {
-                    isLoadingMore = true
-                    val (newSections, next) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(token)
-                    sections = sections + BlockedContent.filterSections(newSections)
-                    continuation = next
-                    isLoadingMore = false
-                }
+        snapshotFlow {
+            gridState.layoutInfo.visibleItemsInfo
+                .lastOrNull()
+                ?.index
+        }.collect { lastVisibleIndex ->
+            val token = continuation ?: return@collect
+            val total = gridState.layoutInfo.totalItemsCount
+            if (!isLoadingMore && lastVisibleIndex != null && lastVisibleIndex >= total - 6) {
+                isLoadingMore = true
+                val (newSections, next) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(token)
+                sections = sections + BlockedContent.filterSections(newSections)
+                continuation = next
+                isLoadingMore = false
             }
+        }
     }
 
     Scaffold(
@@ -123,17 +126,19 @@ fun BrowseScreen(
                     FilledTonalIconButton(
                         onClick = onBackClick,
                         modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50)),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-                        ),
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+                            ),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button_desc))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -142,12 +147,13 @@ fun BrowseScreen(
             columns = GridCells.Adaptive(minSize = 140.dp),
             state = gridState,
             modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-            contentPadding = PaddingValues(
-                top = paddingValues.calculateTopPadding() + 16.dp,
-                start = 16.dp,
-                end = 16.dp,
-                bottom = miniPlayerInset + 16.dp,
-            ),
+            contentPadding =
+                PaddingValues(
+                    top = paddingValues.calculateTopPadding() + 16.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = miniPlayerInset + 16.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -245,17 +251,27 @@ fun BrowseScreen(
                 selectedMenuSong = null
             },
             onShare = {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                }
+                val shareIntent =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                    }
                 val chooser = Intent.createChooser(shareIntent, resources.getString(R.string.share_song))
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivitySafely(chooser)
                 selectedMenuSong = null
             },
-            onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },
-            onGoToArtist = { song.artists.firstOrNull()?.id?.let { onNavigateToArtist(it) }; selectedMenuSong = null },
+            onGoToAlbum = {
+                song.album?.id?.let { onNavigateToAlbum(it) }
+                selectedMenuSong = null
+            },
+            onGoToArtist = {
+                song.artists
+                    .firstOrNull()
+                    ?.id
+                    ?.let { onNavigateToArtist(it) }
+                selectedMenuSong = null
+            },
         )
     }
 }

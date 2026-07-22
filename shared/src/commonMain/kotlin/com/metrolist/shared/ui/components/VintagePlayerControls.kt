@@ -6,12 +6,11 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -25,10 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -84,7 +84,7 @@ fun VintagePlayerControls(
     val cornerRadius by animateDpAsState(
         targetValue = if (isPlaying) 20.dp else 36.dp, // 36dp is half of 72dp size
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "playPauseShape"
+        label = "playPauseShape",
     )
 
     LaunchedEffect(isPressed) {
@@ -92,14 +92,15 @@ fun VintagePlayerControls(
             if (scale.value != 1f) {
                 scale.animateTo(
                     targetValue = 1.2f,
-                    animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing),
                 )
                 scale.animateTo(
                     targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessLow
-                    )
+                    animationSpec =
+                        spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow,
+                        ),
                 )
             }
         } else {
@@ -107,28 +108,32 @@ fun VintagePlayerControls(
         }
     }
 
-    val hapticType = if (!isPlaying) {
-        HapticFeedbackType.ToggleOn
-    } else {
-        HapticFeedbackType.ToggleOff
-    }
+    val hapticType =
+        if (!isPlaying) {
+            HapticFeedbackType.ToggleOn
+        } else {
+            HapticFeedbackType.ToggleOff
+        }
 
-    val repeatIcon = when (repeatMode) {
-        RepeatMode.ONE -> MetrolistIcons.Rounded.RepeatOne
-        else -> MetrolistIcons.Rounded.Repeat
-    }
+    val repeatIcon =
+        when (repeatMode) {
+            RepeatMode.ONE -> MetrolistIcons.Rounded.RepeatOne
+            else -> MetrolistIcons.Rounded.Repeat
+        }
     val repeatEnabled = repeatMode != RepeatMode.OFF
 
     Column(
-        modifier = modifier
-            .fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 600.dp)
-                .padding(horizontal = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -164,14 +169,16 @@ fun VintagePlayerControls(
                     haptic.performHapticFeedback(hapticType)
                     onTogglePlay()
                 },
-                modifier = Modifier
-                    .size(72.dp)
-                    .scale(scale.value),
+                modifier =
+                    Modifier
+                        .size(72.dp)
+                        .scale(scale.value),
                 shape = RoundedCornerShape(cornerRadius),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = containerColor,
-                    contentColor = contentColor,
-                ),
+                colors =
+                    IconButtonDefaults.filledIconButtonColors(
+                        containerColor = containerColor,
+                        contentColor = contentColor,
+                    ),
                 enabled = enabled,
                 interactionSource = interactionSource,
             ) {

@@ -7,98 +7,101 @@ import kotlin.test.Test
 
 class LiveInnerTubeClientBenchmarkTest {
     @Test
-    fun benchmarkEveryDeclaredYouTubeClientPlayerRequest() = kotlinx.coroutines.runBlocking {
-        if (!LiveInnerTubeSuite.liveBenchmarksEnabled()) return@runBlocking
+    fun benchmarkEveryDeclaredYouTubeClientPlayerRequest() =
+        kotlinx.coroutines.runBlocking {
+            if (!LiveInnerTubeSuite.liveBenchmarksEnabled()) return@runBlocking
 
-        withLiveInnerTubeClient { httpClient, innerTube ->
-            val clients = LiveInnerTubeSuite.liveYouTubeClients()
-            val firstStream = LiveInnerTubeSuite.streamCases.first()
-            LiveInnerTubeSuite.log(
-                "Starting InnerTube client benchmark: clients=${clients.size} " +
-                    "contentTypes=${LiveInnerTubeSuite.contentTypes.size} streams=${LiveInnerTubeSuite.streamCases.size} " +
-                    "streamDelay=${LiveInnerTubeSuite.streamDelayMs() / 1000}s groupDelay=${LiveInnerTubeSuite.groupDelayMs() / 1000}s",
-            )
-            LiveInnerTubeSuite.log("Fetching player config from ${firstStream.url}")
-            val playerConfig = LiveInnerTubeSuite.fetchPlayerConfig(httpClient, innerTube, firstStream.videoId)
-            val cipherService = YouTubeCipherService(httpClient)
-            LiveInnerTubeSuite.log(
-                "Player config ready: sts=${playerConfig.signatureTimestamp ?: "none"} " +
-                    "visitorData=${!playerConfig.visitorData.isNullOrBlank()}",
-            )
-            val iterations = LiveInnerTubeSuite.benchmarkIterations()
-            val summaries = mutableListOf<ClientBenchmarkSummary>()
-            var needsStreamDelay = false
+            withLiveInnerTubeClient { httpClient, innerTube ->
+                val clients = LiveInnerTubeSuite.liveYouTubeClients()
+                val firstStream = LiveInnerTubeSuite.streamCases.first()
+                LiveInnerTubeSuite.log(
+                    "Starting InnerTube client benchmark: clients=${clients.size} " +
+                        "contentTypes=${LiveInnerTubeSuite.contentTypes.size} streams=${LiveInnerTubeSuite.streamCases.size} " +
+                        "streamDelay=${LiveInnerTubeSuite.streamDelayMs() / 1000}s groupDelay=${LiveInnerTubeSuite.groupDelayMs() / 1000}s",
+                )
+                LiveInnerTubeSuite.log("Fetching player config from ${firstStream.url}")
+                val playerConfig = LiveInnerTubeSuite.fetchPlayerConfig(httpClient, innerTube, firstStream.videoId)
+                val cipherService = YouTubeCipherService(httpClient)
+                LiveInnerTubeSuite.log(
+                    "Player config ready: sts=${playerConfig.signatureTimestamp ?: "none"} " +
+                        "visitorData=${!playerConfig.visitorData.isNullOrBlank()}",
+                )
+                val iterations = LiveInnerTubeSuite.benchmarkIterations()
+                val summaries = mutableListOf<ClientBenchmarkSummary>()
+                var needsStreamDelay = false
 
-            suspend fun delayBeforeProbe(reason: String) {
-                if (needsStreamDelay) LiveInnerTubeSuite.pauseBetweenStreams(reason)
-                needsStreamDelay = true
-            }
+                suspend fun delayBeforeProbe(reason: String) {
+                    if (needsStreamDelay) LiveInnerTubeSuite.pauseBetweenStreams(reason)
+                    needsStreamDelay = true
+                }
 
-            suspend fun delayBeforeGroup(reason: String) {
-                LiveInnerTubeSuite.pauseBetweenGroups(reason)
-                needsStreamDelay = false
-            }
+                suspend fun delayBeforeGroup(reason: String) {
+                    LiveInnerTubeSuite.pauseBetweenGroups(reason)
+                    needsStreamDelay = false
+                }
 
-            clients.forEachIndexed { clientIndex, case ->
-                if (clientIndex > 0) delayBeforeGroup("client ${clientIndex + 1}/${clients.size} ${case.propertyName}")
-                LiveInnerTubeSuite.log("BENCHMARK CLIENT ${clientIndex + 1}/${clients.size}: ${case.displayName}")
+                clients.forEachIndexed { clientIndex, case ->
+                    if (clientIndex > 0) delayBeforeGroup("client ${clientIndex + 1}/${clients.size} ${case.propertyName}")
+                    LiveInnerTubeSuite.log("BENCHMARK CLIENT ${clientIndex + 1}/${clients.size}: ${case.displayName}")
 
-                LiveInnerTubeSuite.contentTypes.forEachIndexed { typeIndex, contentType ->
-                    if (typeIndex > 0) delayBeforeGroup("content type ${contentType.name} for ${case.propertyName}")
-                    LiveInnerTubeSuite.log(
-                        "BENCHMARK TYPE ${typeIndex + 1}/${LiveInnerTubeSuite.contentTypes.size}: ${contentType.name} " +
-                            "client=${case.propertyName} hints=${contentType.hints}",
-                    )
+                    LiveInnerTubeSuite.contentTypes.forEachIndexed { typeIndex, contentType ->
+                        if (typeIndex > 0) delayBeforeGroup("content type ${contentType.name} for ${case.propertyName}")
+                        LiveInnerTubeSuite.log(
+                            "BENCHMARK TYPE ${typeIndex + 1}/${LiveInnerTubeSuite.contentTypes.size}: ${contentType.name} " +
+                                "client=${case.propertyName} hints=${contentType.hints}",
+                        )
 
-                    contentType.streams.forEach { stream ->
-                        val results = mutableListOf<LiveInnerTubeSuite.PlayerProbeResult>()
-                        var skippedIterations = 0
+                        contentType.streams.forEach { stream ->
+                            val results = mutableListOf<LiveInnerTubeSuite.PlayerProbeResult>()
+                            var skippedIterations = 0
 
-                        suspend fun runIteration(iteration: Int): LiveInnerTubeSuite.PlayerProbeResult {
-                            delayBeforeProbe(
-                                "${case.propertyName} ${stream.displayName} ${stream.videoId} iteration=$iteration/$iterations",
-                            )
-                            return runCatching {
-                                LiveInnerTubeSuite.probePlayer(
-                                    innerTube = innerTube,
-                                    case = case,
-                                    playerConfig = playerConfig,
-                                    stream = stream,
-                                    cipherService = cipherService,
-                                    iteration = iteration,
+                            suspend fun runIteration(iteration: Int): LiveInnerTubeSuite.PlayerProbeResult {
+                                delayBeforeProbe(
+                                    "${case.propertyName} ${stream.displayName} ${stream.videoId} iteration=$iteration/$iterations",
                                 )
-                            }.getOrElse { error ->
-                                LiveInnerTubeSuite.failedProbeResult(case, stream, error, iteration)
+                                return runCatching {
+                                    LiveInnerTubeSuite.probePlayer(
+                                        innerTube = innerTube,
+                                        case = case,
+                                        playerConfig = playerConfig,
+                                        stream = stream,
+                                        cipherService = cipherService,
+                                        iteration = iteration,
+                                    )
+                                }.getOrElse { error ->
+                                    LiveInnerTubeSuite.failedProbeResult(case, stream, error, iteration)
+                                }
                             }
-                        }
 
-                        val firstResult = runIteration(1)
-                        results += firstResult
-                        if (firstResult.validationFailure() == null) {
-                            for (iteration in 2..iterations) {
-                                results += runIteration(iteration)
+                            val firstResult = runIteration(1)
+                            results += firstResult
+                            if (firstResult.validationFailure() == null) {
+                                for (iteration in 2..iterations) {
+                                    results += runIteration(iteration)
+                                }
+                            } else {
+                                skippedIterations = iterations - 1
+                                LiveInnerTubeSuite.log(
+                                    "BENCHMARK SKIP repeats client=${case.propertyName} stream=${stream.displayName} " +
+                                        "videoId=${stream.videoId} skipped=$skippedIterations reason=${firstResult.validationFailure()}",
+                                )
                             }
-                        } else {
-                            skippedIterations = iterations - 1
-                            LiveInnerTubeSuite.log(
-                                "BENCHMARK SKIP repeats client=${case.propertyName} stream=${stream.displayName} " +
-                                    "videoId=${stream.videoId} skipped=$skippedIterations reason=${firstResult.validationFailure()}",
-                            )
+                            summaries += ClientBenchmarkSummary.from(case, stream, iterations, skippedIterations, results)
                         }
-                        summaries += ClientBenchmarkSummary.from(case, stream, iterations, skippedIterations, results)
                     }
                 }
-            }
 
-            val report = buildReport(iterations, summaries)
-            println(report)
-            writeReport(report)
-            LiveInnerTubeSuite.log(
-                "InnerTube client benchmark complete: rows=${summaries.size} " +
-                    "failures=${summaries.sumOf { it.failureCount }} report=${LiveInnerTubeSuite.benchmarkReportDir().resolve("client-player-benchmark.md")}",
-            )
+                val report = buildReport(iterations, summaries)
+                println(report)
+                writeReport(report)
+                LiveInnerTubeSuite.log(
+                    "InnerTube client benchmark complete: rows=${summaries.size} " +
+                        "failures=${summaries.sumOf { it.failureCount }} report=${LiveInnerTubeSuite.benchmarkReportDir().resolve(
+                            "client-player-benchmark.md",
+                        )}",
+                )
+            }
         }
-    }
 
     private data class ClientBenchmarkSummary(
         val typeName: String,
@@ -141,7 +144,13 @@ class LiveInnerTubeClientBenchmarkTest {
                     p95Ms = percentile(timings, 0.95),
                     minMs = timings.minOrNull(),
                     maxMs = timings.maxOrNull(),
-                    statuses = results.map { it.playabilityStatus ?: it.decodeError ?: it.requestError ?: "unknown" }.distinct().joinToString(", "),
+                    statuses =
+                        results
+                            .map { it.playabilityStatus ?: it.decodeError ?: it.requestError ?: "unknown" }
+                            .distinct()
+                            .joinToString(
+                                ", ",
+                            ),
                     audioFormats = results.lastOrNull()?.audioFormatCount ?: 0,
                     directAudioUrls = results.lastOrNull()?.directAudioUrlCount ?: 0,
                     cipherAudioFormats = results.lastOrNull()?.cipherAudioCount ?: 0,
@@ -153,56 +162,64 @@ class LiveInnerTubeClientBenchmarkTest {
     private fun buildReport(
         iterations: Int,
         summaries: List<ClientBenchmarkSummary>,
-    ): String = buildString {
-        appendLine("# Live InnerTube Client Benchmark")
-        appendLine()
-        appendLine("Streams: `${LiveInnerTubeSuite.streamCases.joinToString { "${it.displayName}:${it.videoId}" }}`")
-        appendLine("Iterations per client: `$iterations`")
-        appendLine("Stream delay: `${LiveInnerTubeSuite.streamDelayMs() / 1000}s`; client/type delay: `${LiveInnerTubeSuite.groupDelayMs() / 1000}s`")
-        appendLine("Client incompatibilities are reported here but do not fail the benchmark task. Failed first probes skip the remaining iterations for that client/stream.")
-        appendLine()
+    ): String =
+        buildString {
+            appendLine("# Live InnerTube Client Benchmark")
+            appendLine()
+            appendLine("Streams: `${LiveInnerTubeSuite.streamCases.joinToString { "${it.displayName}:${it.videoId}" }}`")
+            appendLine("Iterations per client: `$iterations`")
+            appendLine(
+                "Stream delay: `${LiveInnerTubeSuite.streamDelayMs() / 1000}s`; client/type delay: `${LiveInnerTubeSuite.groupDelayMs() / 1000}s`",
+            )
+            appendLine(
+                "Client incompatibilities are reported here but do not fail the benchmark task. Failed first probes skip the remaining iterations for that client/stream.",
+            )
+            appendLine()
 
-        appendLine("## Usable Clients By Stream")
-        appendLine()
-        LiveInnerTubeSuite.streamCases.forEach { stream ->
-            val usableClients = summaries
-                .filter { it.typeName == stream.typeName && it.streamOrdinal == stream.ordinal && it.successCount > 0 }
-                .joinToString { it.propertyName }
-                .ifBlank { "none" }
-            appendLine("- ${stream.displayName} `${stream.videoId}`: $usableClients")
-        }
-        appendLine()
+            appendLine("## Usable Clients By Stream")
+            appendLine()
+            LiveInnerTubeSuite.streamCases.forEach { stream ->
+                val usableClients =
+                    summaries
+                        .filter { it.typeName == stream.typeName && it.streamOrdinal == stream.ordinal && it.successCount > 0 }
+                        .joinToString { it.propertyName }
+                        .ifBlank { "none" }
+                appendLine("- ${stream.displayName} `${stream.videoId}`: $usableClients")
+            }
+            appendLine()
 
-        appendLine("## Client Outcome Summary")
-        appendLine()
-        appendLine("| Client | Usable Streams | Success Attempts | Failed Attempts | Skipped |")
-        appendLine("|---|---:|---:|---:|---:|")
-        summaries
-            .groupBy { it.propertyName }
-            .toSortedMap()
-            .forEach { (client, clientSummaries) ->
+            appendLine("## Client Outcome Summary")
+            appendLine()
+            appendLine("| Client | Usable Streams | Success Attempts | Failed Attempts | Skipped |")
+            appendLine("|---|---:|---:|---:|---:|")
+            summaries
+                .groupBy { it.propertyName }
+                .toSortedMap()
+                .forEach { (client, clientSummaries) ->
+                    appendLine(
+                        "| $client | ${clientSummaries.count { it.successCount > 0 }}/${LiveInnerTubeSuite.streamCases.size} | " +
+                            "${clientSummaries.sumOf { it.successCount }} | ${clientSummaries.sumOf { it.failureCount }} | " +
+                            "${clientSummaries.sumOf { it.skippedCount }} |",
+                    )
+                }
+            appendLine()
+
+            appendLine("## Detailed Results")
+            appendLine()
+            appendLine(
+                "| Type | Stream | Video | Client | Attempts | Success | Failures | Skipped | p50 | p95 | Min | Max | Statuses | Audio | Direct | Cipher |",
+            )
+            appendLine("|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|")
+            summaries.forEach { summary ->
                 appendLine(
-                    "| $client | ${clientSummaries.count { it.successCount > 0 }}/${LiveInnerTubeSuite.streamCases.size} | " +
-                        "${clientSummaries.sumOf { it.successCount }} | ${clientSummaries.sumOf { it.failureCount }} | " +
-                        "${clientSummaries.sumOf { it.skippedCount }} |",
+                    "| ${summary.typeName} | ${summary.streamOrdinal} | ${summary.videoId} | ${summary.propertyName} | " +
+                        "${summary.attemptedCount}/$iterations | ${summary.successCount}/${summary.attemptedCount} | " +
+                        "${summary.failureCount} | ${summary.skippedCount} | ${summary.p50Ms.formatMs()} | " +
+                        "${summary.p95Ms.formatMs()} | ${summary.minMs.formatMs()} | ${summary.maxMs.formatMs()} | " +
+                        "${summary.statuses} | ${summary.audioFormats} | ${summary.directAudioUrls} | ${summary.cipherAudioFormats} |",
                 )
             }
-        appendLine()
-
-        appendLine("## Detailed Results")
-        appendLine()
-        appendLine("| Type | Stream | Video | Client | Attempts | Success | Failures | Skipped | p50 | p95 | Min | Max | Statuses | Audio | Direct | Cipher |")
-        appendLine("|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|")
-        summaries.forEach { summary ->
-            appendLine(
-                "| ${summary.typeName} | ${summary.streamOrdinal} | ${summary.videoId} | ${summary.propertyName} | " +
-                    "${summary.attemptedCount}/$iterations | ${summary.successCount}/${summary.attemptedCount} | " +
-                    "${summary.failureCount} | ${summary.skippedCount} | ${summary.p50Ms.formatMs()} | " +
-                    "${summary.p95Ms.formatMs()} | ${summary.minMs.formatMs()} | ${summary.maxMs.formatMs()} | " +
-                    "${summary.statuses} | ${summary.audioFormats} | ${summary.directAudioUrls} | ${summary.cipherAudioFormats} |",
-            )
         }
-    }
 
     private fun writeReport(report: String) {
         val reportDir: File = LiveInnerTubeSuite.benchmarkReportDir()

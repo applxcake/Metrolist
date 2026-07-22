@@ -110,9 +110,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var showAddSongDialog by remember(playlistInfo?.id) { mutableStateOf(false) }
     var selectionMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var selectedKeys by remember(playlistInfo?.id) { mutableStateOf(emptySet<String>()) }
-    val displayedSongs = remember(songs, sortMode, sortDirection, reorderMode) {
-        if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
-    }
+    val displayedSongs =
+        remember(songs, sortMode, sortDirection, reorderMode) {
+            if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
+        }
+
     fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
     val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedKeys }
 
@@ -201,13 +203,26 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                             selectedKeys = emptySet()
                         }) { Text("Done") }
                         TextButton(onClick = {
-                            selectedKeys = if (selectedKeys.size == displayedSongs.size) emptySet()
-                            else displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
+                            selectedKeys =
+                                if (selectedKeys.size == displayedSongs.size) {
+                                    emptySet()
+                                } else {
+                                    displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
+                                }
                         }) { Text(if (selectedKeys.size == displayedSongs.size) "Clear" else "All") }
-                        TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { PlayerState.playTrack(selectedSongs.first(), selectedSongs) }) { Text("Play") }
+                        TextButton(
+                            enabled = selectedSongs.isNotEmpty(),
+                            onClick = { PlayerState.playTrack(selectedSongs.first(), selectedSongs) },
+                        ) { Text("Play") }
                         TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { PlayerState.playNext(selectedSongs) }) { Text("Next") }
-                        TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { PlayerState.addToQueue(selectedSongs) }) { Text("Queue") }
-                        TextButton(enabled = selectedSongs.isNotEmpty(), onClick = { selectedSongs.forEach(DownloadManager::download) }) { Text("Download") }
+                        TextButton(
+                            enabled = selectedSongs.isNotEmpty(),
+                            onClick = { PlayerState.addToQueue(selectedSongs) },
+                        ) { Text("Queue") }
+                        TextButton(
+                            enabled = selectedSongs.isNotEmpty(),
+                            onClick = { selectedSongs.forEach(DownloadManager::download) },
+                        ) { Text("Download") }
                         if (playlistInfo.isUserCreatedPlaylist()) {
                             TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                 PlaylistAlbumState.removeSongs(selectedSongs)
@@ -237,7 +252,12 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 }
             }
         }
-        if (showAddSongDialog) AddSongDialog(existingSongIds = songs.mapTo(mutableSetOf()) { it.id }, onDismiss = { showAddSongDialog = false })
+        if (showAddSongDialog) {
+            AddSongDialog(existingSongIds = songs.mapTo(mutableSetOf()) { it.id }, onDismiss = {
+                showAddSongDialog =
+                    false
+            })
+        }
     }
 }
 
@@ -333,7 +353,7 @@ private fun PlaylistWideLayout(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
 
                         Spacer(Modifier.height(24.dp))
@@ -590,7 +610,7 @@ private fun PlaylistNarrowLayout(
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
                         Spacer(Modifier.height(16.dp))
 
@@ -783,7 +803,9 @@ private fun PlaylistManagementDialogs(
                         PlaylistAlbumState.deleteSelectedPlaylist {}
                         onDismissDelete()
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors =
+                        androidx.compose.material3.ButtonDefaults
+                            .buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = onDismissDelete) { Text("Cancel") } },
@@ -820,17 +842,36 @@ private fun PlaylistTrackRow(
                     .padding(bottom = 4.dp)
                     .clip(shape)
                     .background(
-                        if (isSelected) colorScheme.primaryContainer
-                        else if (isCurrentTrack) colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                        else colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                    )
-                    .semantics {
+                        if (isSelected) {
+                            colorScheme.primaryContainer
+                        } else if (isCurrentTrack) {
+                            colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        } else {
+                            colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
+                        },
+                    ).semantics {
                         if (selectionMode) selected = isSelected
                         if (reorderMode) {
                             customActions =
                                 buildList {
-                                    if (index > 0) add(CustomAccessibilityAction("Move up") { PlaylistAlbumState.moveSong(song, -1); true })
-                                    if (index < songs.lastIndex) add(CustomAccessibilityAction("Move down") { PlaylistAlbumState.moveSong(song, 1); true })
+                                    if (index > 0) {
+                                        add(
+                                            CustomAccessibilityAction("Move up") {
+                                                PlaylistAlbumState.moveSong(song, -1)
+                                                true
+                                            },
+                                        )
+                                    }
+                                    if (index <
+                                        songs.lastIndex
+                                    ) {
+                                        add(
+                                            CustomAccessibilityAction("Move down") {
+                                                PlaylistAlbumState.moveSong(song, 1)
+                                                true
+                                            },
+                                        )
+                                    }
                                 }
                         }
                     }.then(
@@ -838,14 +879,25 @@ private fun PlaylistTrackRow(
                             Modifier.onPreviewKeyEvent { event ->
                                 if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
                                 when {
-                                    event.key == Key.DirectionUp && index > 0 -> { PlaylistAlbumState.moveSong(song, -1); true }
-                                    event.key == Key.DirectionDown && index < songs.lastIndex -> { PlaylistAlbumState.moveSong(song, 1); true }
-                                    else -> false
+                                    event.key == Key.DirectionUp && index > 0 -> {
+                                        PlaylistAlbumState.moveSong(song, -1)
+                                        true
+                                    }
+
+                                    event.key == Key.DirectionDown && index < songs.lastIndex -> {
+                                        PlaylistAlbumState.moveSong(song, 1)
+                                        true
+                                    }
+
+                                    else -> {
+                                        false
+                                    }
                                 }
                             }
-                        } else Modifier,
-                    )
-                    .clickable { if (selectionMode) onToggleSelection() else PlayerState.playTrack(song, songs) }
+                        } else {
+                            Modifier
+                        },
+                    ).clickable { if (selectionMode) onToggleSelection() else PlayerState.playTrack(song, songs) }
                     .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -860,8 +912,10 @@ private fun PlaylistTrackRow(
                 )
                 if (isCurrentTrack) {
                     Box(
-                        modifier = Modifier.fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         NowPlayingBars(PlayerState.isPlaying, Color.White)
@@ -880,7 +934,7 @@ private fun PlaylistTrackRow(
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee()
+                    modifier = Modifier.basicMarquee(),
                 )
                 Spacer(Modifier.height(2.dp))
                 SongMetadataRow(song, colorScheme)
@@ -913,14 +967,31 @@ private fun PlaylistTrackRow(
             offset = contextMenu.offset,
             onDismiss = contextMenu::dismiss,
             onRemoveFromPlaylist = if (editable && song.playlistSetVideoId != null) ({ PlaylistAlbumState.removeSong(song) }) else null,
-            onMoveUp = if (editable && reorderMode && song.playlistSetVideoId != null && index > 0) ({ PlaylistAlbumState.moveSong(song, -1) }) else null,
-            onMoveDown = if (editable && reorderMode && song.playlistSetVideoId != null && index < songs.lastIndex) ({ PlaylistAlbumState.moveSong(song, 1) }) else null,
+            onMoveUp =
+                if (editable && reorderMode && song.playlistSetVideoId != null &&
+                    index > 0
+                ) {
+                    ({ PlaylistAlbumState.moveSong(song, -1) })
+                } else {
+                    null
+                },
+            onMoveDown =
+                if (editable && reorderMode && song.playlistSetVideoId != null &&
+                    index < songs.lastIndex
+                ) {
+                    ({ PlaylistAlbumState.moveSong(song, 1) })
+                } else {
+                    null
+                },
         )
     }
 }
 
 @Composable
-private fun AddSongDialog(existingSongIds: Set<String>, onDismiss: () -> Unit) {
+private fun AddSongDialog(
+    existingSongIds: Set<String>,
+    onDismiss: () -> Unit,
+) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
@@ -948,8 +1019,10 @@ private fun AddSongDialog(existingSongIds: Set<String>, onDismiss: () -> Unit) {
                                 isSearching = true
                                 error = null
                                 runCatching {
-                                    GlobalYouTubeRepository.instance.searchFiltered(query.trim(), SearchFilter.SONG)
-                                        .items.filterIsInstance<SongItem>()
+                                    GlobalYouTubeRepository.instance
+                                        .searchFiltered(query.trim(), SearchFilter.SONG)
+                                        .items
+                                        .filterIsInstance<SongItem>()
                                 }.onSuccess { results = it }
                                     .onFailure { error = it.message ?: "Search failed" }
                                 isSearching = false
@@ -961,14 +1034,20 @@ private fun AddSongDialog(existingSongIds: Set<String>, onDismiss: () -> Unit) {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     itemsIndexed(results, key = { index, song -> "add_${song.id}_$index" }) { _, song ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-                                if (song.id in existingSongIds) duplicateSong = song else {
-                                    PlaylistAlbumState.addSong(song) { result ->
-                                        result.onSuccess { onDismiss() }
-                                        result.onFailure { error = it.message ?: "Add song failed" }
-                                    }
-                                }
-                            }.padding(8.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        if (song.id in existingSongIds) {
+                                            duplicateSong = song
+                                        } else {
+                                            PlaylistAlbumState.addSong(song) { result ->
+                                                result.onSuccess { onDismiss() }
+                                                result.onFailure { error = it.message ?: "Add song failed" }
+                                            }
+                                        }
+                                    }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AsyncImage(song.thumbnail.orEmpty(), Modifier.size(44.dp), shape = RoundedCornerShape(8.dp))
@@ -1006,12 +1085,16 @@ private fun AddSongDialog(existingSongIds: Set<String>, onDismiss: () -> Unit) {
     }
 }
 
-private fun connectedDesktopSongShape(index: Int, lastIndex: Int): RoundedCornerShape = when {
-    lastIndex == 0 -> RoundedCornerShape(16.dp)
-    index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-    index == lastIndex -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
-    else -> RoundedCornerShape(4.dp)
-}
+private fun connectedDesktopSongShape(
+    index: Int,
+    lastIndex: Int,
+): RoundedCornerShape =
+    when {
+        lastIndex == 0 -> RoundedCornerShape(16.dp)
+        index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+        index == lastIndex -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
+        else -> RoundedCornerShape(4.dp)
+    }
 
 private fun PlaylistItem?.isUserCreatedPlaylist(): Boolean =
     this?.isEditable == true &&

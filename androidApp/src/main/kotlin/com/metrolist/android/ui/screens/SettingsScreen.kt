@@ -1,6 +1,8 @@
 package com.metrolist.android.ui.screens
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,11 +10,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,36 +30,36 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import coil3.imageLoader
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
-import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.AudioCacheManager
-import com.metrolist.android.update.AppUpdateManager
-import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
-import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.android.ui.utils.formatFileSize
+import com.metrolist.android.update.AppUpdateManager
+import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.utils.isAndroidAutomotive
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import java.io.File
 import org.koin.compose.koinInject
+import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,9 +103,10 @@ fun SettingsScreen(
             val exoplayerDir = context.filesDir.resolve("exoplayer")
             val coilDir = context.cacheDir.resolve("coil")
             val imageDiskCache = context.imageLoader.diskCache
-            val songCacheSize = withContext(Dispatchers.IO) {
-                audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
-            }
+            val songCacheSize =
+                withContext(Dispatchers.IO) {
+                    audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
+                }
             val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             val imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
             totalCacheSize = songCacheSize + imageCacheSize + downloadSize
@@ -125,9 +126,10 @@ fun SettingsScreen(
     val searchResults = remember(searchEntries, searchQuery) { searchEntries.searchSettings(searchQuery) }
 
     fun openSupportedLinks() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.fromParts("package", context.packageName, null)
-        }
+        val intent =
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
         if (intent.resolveActivity(context.packageManager) != null) {
             context.startActivity(intent)
         }
@@ -206,178 +208,188 @@ fun SettingsScreen(
             }
 
             if (searchQuery.isBlank()) {
-            item {
-                Material3SettingsGroup(
-                    title = stringResource(R.string.settings_interface),
-                    items =
-                        buildList {
-                            add(
-                                Material3SettingsItem(
-                                    MetrolistIcons.Outlined.Palette,
-                                    title = { Text(stringResource(R.string.settings_appearance_title)) },
-                                    description = { Text(stringResource(R.string.settings_appearance_description)) },
-                                    iconContainerColor = tone("orange").second,
-                                    iconTint = tone("orange").first,
-                                    onClick = onNavigateToAppearance,
-                                ),
-                            )
-                            if (hasAndroidAuto) {
+                item {
+                    Material3SettingsGroup(
+                        title = stringResource(R.string.settings_interface),
+                        items =
+                            buildList {
                                 add(
                                     Material3SettingsItem(
-                                        leadingContent = {
-                                            val showIconBg = LocalShowIconContainer.current
-                                            val indicatorColor = if (showIconBg) tone("orange").second else Color.Transparent
-                                            val iconColor = if (showIconBg) tone("orange").first else MaterialTheme.colorScheme.onSurfaceVariant
-                                            Box(
-                                                modifier = Modifier.size(32.dp).clip(CircleShape)
-                                                    .background(indicatorColor),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.ic_android_auto),
-                                                    contentDescription = null,
-                                                    tint = iconColor,
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                            }
-                                        },
-                                        title = { Text(stringResource(R.string.settings_android_auto_title)) },
-                                        description = { Text(stringResource(R.string.settings_android_auto_description)) },
-                                        onClick = onNavigateToAndroidAuto,
+                                        MetrolistIcons.Outlined.Palette,
+                                        title = { Text(stringResource(R.string.settings_appearance_title)) },
+                                        description = { Text(stringResource(R.string.settings_appearance_description)) },
+                                        iconContainerColor = tone("orange").second,
+                                        iconTint = tone("orange").first,
+                                        onClick = onNavigateToAppearance,
                                     ),
                                 )
-                            }
-                        },
-                )
-            }
-
-            item {
-                Material3SettingsGroup(
-                    title = stringResource(R.string.settings_playback),
-                    items =
-                        listOf(
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.PlayArrow,
-                                title = { Text(stringResource(R.string.settings_player_audio_title)) },
-                                description = { Text(stringResource(R.string.settings_player_audio_description)) },
-                                iconContainerColor = tone("rose").second,
-                                iconTint = tone("rose").first,
-                                onClick = onNavigateToPlayerAudio,
-                            ),
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.Language,
-                                title = { Text(stringResource(R.string.settings_content_title)) },
-                                description = { Text(stringResource(R.string.settings_content_description)) },
-                                iconContainerColor = tone("rose").second,
-                                iconTint = tone("rose").first,
-                                onClick = onNavigateToContentFilters,
-                            ),
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.Lyrics,
-                                title = { Text(stringResource(R.string.settings_lyrics_title)) },
-                                description = { Text(stringResource(R.string.settings_lyrics_description)) },
-                                iconContainerColor = tone("rose").second,
-                                iconTint = tone("rose").first,
-                                onClick = onNavigateToLyrics,
-                            ),
-                        ),
-                )
-            }
-
-            item {
-                Material3SettingsGroup(
-                    title = stringResource(R.string.settings_privacy_security),
-                    items =
-                        listOf(
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.Security,
-                                title = { Text(stringResource(R.string.settings_privacy_title)) },
-                                description = { Text(stringResource(R.string.settings_privacy_description)) },
-                                iconContainerColor = tone("cyan").second,
-                                iconTint = tone("cyan").first,
-                                onClick = onNavigateToPrivacy,
-                            ),
-                        ),
-                )
-            }
-
-            item {
-                Material3SettingsGroup(
-                    title = stringResource(R.string.settings_storage_data),
-                    items =
-                        listOf(
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.Storage,
-                                title = { Text(stringResource(R.string.settings_storage_title)) },
-                                description = {
-                                    Text(
-                                        if (isCalculatingCacheSize) {
-                                            stringResource(R.string.calculating)
-                                        } else {
-                                            stringResource(R.string.settings_storage_used, formatFileSize(totalCacheSize))
-                                        },
+                                if (hasAndroidAuto) {
+                                    add(
+                                        Material3SettingsItem(
+                                            leadingContent = {
+                                                val showIconBg = LocalShowIconContainer.current
+                                                val indicatorColor = if (showIconBg) tone("orange").second else Color.Transparent
+                                                val iconColor =
+                                                    if (showIconBg) {
+                                                        tone(
+                                                            "orange",
+                                                        ).first
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    }
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .size(32.dp)
+                                                            .clip(CircleShape)
+                                                            .background(indicatorColor),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.ic_android_auto),
+                                                        contentDescription = null,
+                                                        tint = iconColor,
+                                                        modifier = Modifier.size(24.dp),
+                                                    )
+                                                }
+                                            },
+                                            title = { Text(stringResource(R.string.settings_android_auto_title)) },
+                                            description = { Text(stringResource(R.string.settings_android_auto_description)) },
+                                            onClick = onNavigateToAndroidAuto,
+                                        ),
                                     )
-                                },
-                                iconContainerColor = tone("gold").second,
-                                iconTint = tone("gold").first,
-                                onClick = onNavigateToStorage,
-                            ),
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.SettingsBackupRestore,
-                                title = { Text(stringResource(R.string.settings_backup_restore_title)) },
-                                description = { Text(stringResource(R.string.settings_backup_restore_description)) },
-                                iconContainerColor = tone("gold").second,
-                                iconTint = tone("gold").first,
-                                onClick = onNavigateToBackupRestore,
-                            ),
-                        ),
-                )
-            }
+                                }
+                            },
+                    )
+                }
 
-            item {
-                Material3SettingsGroup(
-                    title = stringResource(R.string.settings_application_about),
-                    items =
-                        listOf(
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.AddLink,
-                                title = { Text(stringResource(R.string.settings_open_supported_links_title)) },
-                                description = { Text(stringResource(R.string.settings_open_supported_links_description)) },
-                                iconContainerColor = tone("blue").second,
-                                iconTint = tone("blue").first,
-                                onClick = ::openSupportedLinks,
+                item {
+                    Material3SettingsGroup(
+                        title = stringResource(R.string.settings_playback),
+                        items =
+                            listOf(
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.PlayArrow,
+                                    title = { Text(stringResource(R.string.settings_player_audio_title)) },
+                                    description = { Text(stringResource(R.string.settings_player_audio_description)) },
+                                    iconContainerColor = tone("rose").second,
+                                    iconTint = tone("rose").first,
+                                    onClick = onNavigateToPlayerAudio,
+                                ),
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.Language,
+                                    title = { Text(stringResource(R.string.settings_content_title)) },
+                                    description = { Text(stringResource(R.string.settings_content_description)) },
+                                    iconContainerColor = tone("rose").second,
+                                    iconTint = tone("rose").first,
+                                    onClick = onNavigateToContentFilters,
+                                ),
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.Lyrics,
+                                    title = { Text(stringResource(R.string.settings_lyrics_title)) },
+                                    description = { Text(stringResource(R.string.settings_lyrics_description)) },
+                                    iconContainerColor = tone("rose").second,
+                                    iconTint = tone("rose").first,
+                                    onClick = onNavigateToLyrics,
+                                ),
                             ),
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.Update,
-                                title = { Text(stringResource(R.string.settings_updates_title)) },
-                                description = {
-                                    Text(
-                                        if (
-                                            appUpdateState is AppUpdateState.Available ||
-                                            appUpdateState is AppUpdateState.Downloading ||
-                                            appUpdateState is AppUpdateState.Downloaded ||
-                                            (appUpdateState as? AppUpdateState.Error)?.release != null
-                                        ) {
-                                            stringResource(R.string.settings_updates_available_description)
-                                        } else {
-                                            stringResource(R.string.settings_updates_description)
-                                        },
-                                    )
-                                },
-                                iconContainerColor = tone("neutral").second,
-                                iconTint = tone("neutral").first,
-                                onClick = onNavigateToUpdates,
+                    )
+                }
+
+                item {
+                    Material3SettingsGroup(
+                        title = stringResource(R.string.settings_privacy_security),
+                        items =
+                            listOf(
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.Security,
+                                    title = { Text(stringResource(R.string.settings_privacy_title)) },
+                                    description = { Text(stringResource(R.string.settings_privacy_description)) },
+                                    iconContainerColor = tone("cyan").second,
+                                    iconTint = tone("cyan").first,
+                                    onClick = onNavigateToPrivacy,
+                                ),
                             ),
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.Info,
-                                title = { Text(stringResource(R.string.settings_about_title)) },
-                                iconContainerColor = tone("neutral").second,
-                                iconTint = tone("neutral").first,
-                                onClick = onNavigateToAbout,
+                    )
+                }
+
+                item {
+                    Material3SettingsGroup(
+                        title = stringResource(R.string.settings_storage_data),
+                        items =
+                            listOf(
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.Storage,
+                                    title = { Text(stringResource(R.string.settings_storage_title)) },
+                                    description = {
+                                        Text(
+                                            if (isCalculatingCacheSize) {
+                                                stringResource(R.string.calculating)
+                                            } else {
+                                                stringResource(R.string.settings_storage_used, formatFileSize(totalCacheSize))
+                                            },
+                                        )
+                                    },
+                                    iconContainerColor = tone("gold").second,
+                                    iconTint = tone("gold").first,
+                                    onClick = onNavigateToStorage,
+                                ),
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.SettingsBackupRestore,
+                                    title = { Text(stringResource(R.string.settings_backup_restore_title)) },
+                                    description = { Text(stringResource(R.string.settings_backup_restore_description)) },
+                                    iconContainerColor = tone("gold").second,
+                                    iconTint = tone("gold").first,
+                                    onClick = onNavigateToBackupRestore,
+                                ),
                             ),
-                        ),
-                )
-            }
+                    )
+                }
+
+                item {
+                    Material3SettingsGroup(
+                        title = stringResource(R.string.settings_application_about),
+                        items =
+                            listOf(
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.AddLink,
+                                    title = { Text(stringResource(R.string.settings_open_supported_links_title)) },
+                                    description = { Text(stringResource(R.string.settings_open_supported_links_description)) },
+                                    iconContainerColor = tone("blue").second,
+                                    iconTint = tone("blue").first,
+                                    onClick = ::openSupportedLinks,
+                                ),
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.Update,
+                                    title = { Text(stringResource(R.string.settings_updates_title)) },
+                                    description = {
+                                        Text(
+                                            if (
+                                                appUpdateState is AppUpdateState.Available ||
+                                                appUpdateState is AppUpdateState.Downloading ||
+                                                appUpdateState is AppUpdateState.Downloaded ||
+                                                (appUpdateState as? AppUpdateState.Error)?.release != null
+                                            ) {
+                                                stringResource(R.string.settings_updates_available_description)
+                                            } else {
+                                                stringResource(R.string.settings_updates_description)
+                                            },
+                                        )
+                                    },
+                                    iconContainerColor = tone("neutral").second,
+                                    iconTint = tone("neutral").first,
+                                    onClick = onNavigateToUpdates,
+                                ),
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.Info,
+                                    title = { Text(stringResource(R.string.settings_about_title)) },
+                                    iconContainerColor = tone("neutral").second,
+                                    iconTint = tone("neutral").first,
+                                    onClick = onNavigateToAbout,
+                                ),
+                            ),
+                    )
+                }
             } else {
                 item {
                     SettingsSearchResults(

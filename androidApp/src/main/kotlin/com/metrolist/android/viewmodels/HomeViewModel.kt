@@ -7,17 +7,27 @@ import com.metrolist.shared.db.MusicDatabase
 class HomeViewModel(
     database: MusicDatabase,
 ) : ViewModel() {
-    val sharedViewModel = com.metrolist.shared.viewmodels.HomeViewModel(database, viewModelScope)
+    val sharedViewModel =
+        com.metrolist.shared.viewmodels
+            .HomeViewModel(database, viewModelScope)
     val uiState = sharedViewModel.uiState
 
     fun loadMoreSections() = sharedViewModel.loadMoreSections()
+
     fun refresh(onComplete: () -> Unit) = sharedViewModel.refresh(onComplete)
+
     fun toggleChip(chip: com.metrolist.shared.model.Chip?) = sharedViewModel.toggleChip(chip)
+
     fun setFilter(filter: String?) = sharedViewModel.setFilter(filter)
+
     fun pinSpeedDialItem(item: com.metrolist.shared.model.YTItem) = sharedViewModel.pinSpeedDialItem(item)
+
     fun unpinSpeedDialItem(id: String) = sharedViewModel.unpinSpeedDialItem(id)
+
     fun moveSpeedDialItemEarlier(id: String) = sharedViewModel.moveSpeedDialItemEarlier(id)
+
     fun moveSpeedDialItemLater(id: String) = sharedViewModel.moveSpeedDialItemLater(id)
+
     fun setSpeedDialSurprisePinned(pinned: Boolean) = sharedViewModel.setSpeedDialSurprisePinned(pinned)
 
     // Type aliases for easier access if needed

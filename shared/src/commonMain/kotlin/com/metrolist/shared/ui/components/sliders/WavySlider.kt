@@ -35,16 +35,18 @@ fun WavySlider(
     wavelength: Dp = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
     waveSpeed: Dp = wavelength,
 ) {
-    val hasValidRange = valueRange.start.isFinite() &&
-        valueRange.endInclusive.isFinite() &&
-        valueRange.endInclusive > valueRange.start
+    val hasValidRange =
+        valueRange.start.isFinite() &&
+            valueRange.endInclusive.isFinite() &&
+            valueRange.endInclusive > valueRange.start
     val effectiveEnabled = enabled && hasValidRange
     val safeRange = if (hasValidRange) valueRange else 0f..1f
-    val safeValue = if (hasValidRange && value.isFinite()) {
-        value.coerceIn(valueRange.start, valueRange.endInclusive)
-    } else {
-        safeRange.start
-    }
+    val safeValue =
+        if (hasValidRange && value.isFinite()) {
+            value.coerceIn(valueRange.start, valueRange.endInclusive)
+        } else {
+            safeRange.start
+        }
     val density = LocalDensity.current
     val strokeWidthPx = with(density) { strokeWidth.toPx() }
     val stroke =

@@ -10,18 +10,19 @@ import kotlin.test.assertFailsWith
 
 class AnimatedArtworkServiceTest {
     @Test
-    fun propagatesRequestCancellation(): Unit = runBlocking {
-        val wasEnabled = Settings.shared.enableAnimatedCovers
-        Settings.shared.enableAnimatedCovers = true
-        val client = HttpClient(MockEngine { throw CancellationException("cancelled") })
+    fun propagatesRequestCancellation(): Unit =
+        runBlocking {
+            val wasEnabled = Settings.shared.enableAnimatedCovers
+            Settings.shared.enableAnimatedCovers = true
+            val client = HttpClient(MockEngine { throw CancellationException("cancelled") })
 
-        try {
-            assertFailsWith<CancellationException> {
-                AnimatedArtworkService(client).fetchAnimatedCover("Title", "Artist")
+            try {
+                assertFailsWith<CancellationException> {
+                    AnimatedArtworkService(client).fetchAnimatedCover("Title", "Artist")
+                }
+            } finally {
+                client.close()
+                Settings.shared.enableAnimatedCovers = wasEnabled
             }
-        } finally {
-            client.close()
-            Settings.shared.enableAnimatedCovers = wasEnabled
         }
-    }
 }

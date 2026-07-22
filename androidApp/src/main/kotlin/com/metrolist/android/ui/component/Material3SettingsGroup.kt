@@ -10,16 +10,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
@@ -52,12 +52,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
@@ -164,9 +164,10 @@ private fun Material3SettingsItemRow(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val hapticManager = rememberHapticManager()
     val highlightTarget = SettingsSearchHighlightState.target
-    val isSearchHighlighted = item.searchTitle?.let { title ->
-        SettingsSearchHighlightState.matches(title, item.searchDescription)
-    } == true
+    val isSearchHighlighted =
+        item.searchTitle?.let { title ->
+            SettingsSearchHighlightState.matches(title, item.searchDescription)
+        } == true
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     LaunchedEffect(highlightTarget, isSearchHighlighted) {
@@ -207,8 +208,7 @@ private fun Material3SettingsItemRow(
                     width = if (isFocused) 2.dp else 0.dp,
                     color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = shape,
-                )
-                .then(
+                ).then(
                     if (item.checked != null) {
                         Modifier.toggleable(
                             value = item.checked,
@@ -233,13 +233,11 @@ private fun Material3SettingsItemRow(
                             },
                         )
                     },
-                )
-                .semantics {
+                ).semantics {
                     if (item.showBadge) {
                         stateDescription = badgeDescription
                     }
-                }
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                }.padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.leadingContent != null) {

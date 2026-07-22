@@ -16,7 +16,11 @@ object WaylandScale {
     private var applied = false
 
     interface LibC : Library {
-        fun setenv(name: String, value: String, overwrite: Int): Int
+        fun setenv(
+            name: String,
+            value: String,
+            overwrite: Int,
+        ): Int
     }
 
     fun detectAndApply() {
@@ -27,7 +31,7 @@ object WaylandScale {
         // Force Java's underlying windowing toolkits to evaluate layout scales at 1:1
         // which prevents the cursor from being scaled twice (once by Java, once by the compositor)
         System.setProperty("sun.java2d.uiScale", "1")
-        
+
         // Ensure GDK doesn't multiply the cursor size
         if (System.getenv("XCURSOR_SIZE") == null) {
             System.setProperty("GDK_SCALE", "1")
@@ -60,10 +64,12 @@ object WaylandScale {
         // Wayland without DISPLAY: find XWayland socket and set DISPLAY
         val x11Dir = File("/tmp/.X11-unix")
         if (x11Dir.isDirectory) {
-            val sockets = x11Dir.listFiles()
-                ?.filter { it.name.startsWith("X") }
-                ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
-                ?.sorted()
+            val sockets =
+                x11Dir
+                    .listFiles()
+                    ?.filter { it.name.startsWith("X") }
+                    ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
+                    ?.sorted()
             if (!sockets.isNullOrEmpty()) {
                 val display = ":${sockets.first()}"
                 try {
@@ -84,11 +90,14 @@ object WaylandScale {
 
     private fun applyCursorTheme() {
         if (!OsUtil.isLinux) return
-        
+
         try {
             // 1. Detect system theme
-            var theme = runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
-                ?.trim()?.removePrefix("'")?.removeSuffix("'")
+            var theme =
+                runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
+                    ?.trim()
+                    ?.removePrefix("'")
+                    ?.removeSuffix("'")
             log("GNOME XCURSOR_THEME: $theme")
 
             if (theme.isNullOrBlank()) {
@@ -96,7 +105,12 @@ object WaylandScale {
                 if (kcminputrc.exists()) {
                     val content = kcminputrc.readText()
                     val regex = Regex("""cursorTheme\s*=\s*(.*)""")
-                    theme = regex.find(content)?.groupValues?.get(1)?.trim()
+                    theme =
+                        regex
+                            .find(content)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.trim()
                     log("KDE XCURSOR_THEME: $theme")
                 }
             }
@@ -106,7 +120,12 @@ object WaylandScale {
                 if (hyprlandConfig.exists()) {
                     val content = hyprlandConfig.readText()
                     val cursorThemeRegex = Regex("""^\s*env\s*=\s*XCURSOR_THEME,\s*(.*)""", RegexOption.MULTILINE)
-                    theme = cursorThemeRegex.find(content)?.groupValues?.get(1)?.trim()
+                    theme =
+                        cursorThemeRegex
+                            .find(content)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.trim()
                     log("Hyprland XCURSOR_THEME: $theme")
                 }
             }
@@ -119,7 +138,13 @@ object WaylandScale {
                 if (kcminputrc.exists()) {
                     val content = kcminputrc.readText()
                     val regex = Regex("""cursorSize\s*=\s*(.*)""")
-                    size = regex.find(content)?.groupValues?.get(1)?.trim()?.toIntOrNull()
+                    size =
+                        regex
+                            .find(content)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.trim()
+                            ?.toIntOrNull()
                     log("KDE XCURSOR_SIZE: $size")
                 }
             }
@@ -129,27 +154,32 @@ object WaylandScale {
                 if (hyprlandConfig.exists()) {
                     val content = hyprlandConfig.readText()
                     val cursorSizeRegex = Regex("""^\s*env\s*=\s*XCURSOR_SIZE,\s*(\d+)""", RegexOption.MULTILINE)
-                    size = cursorSizeRegex.find(content)?.groupValues?.get(1)?.trim()?.toIntOrNull()
+                    size =
+                        cursorSizeRegex
+                            .find(content)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.trim()
+                            ?.toIntOrNull()
                     log("Hyprland XCURSOR_SIZE: $size")
                 }
             }
 
             // 3. Apply via LibC setenv (so libXcursor picks it up)
             val libc = Native.load("c", LibC::class.java) as LibC
-            
+
             if (!theme.isNullOrBlank() && System.getenv("XCURSOR_THEME") == null) {
                 log("Setting XCURSOR_THEME to $theme")
                 libc.setenv("XCURSOR_THEME", theme, 1)
                 libc.setenv("GDK_CURSOR_THEME", theme, 1)
                 System.setProperty("XCURSOR_THEME", theme)
             }
-            
+
             if (size != null && size > 0 && System.getenv("XCURSOR_SIZE") == null) {
                 log("Setting XCURSOR_SIZE to $size")
                 libc.setenv("XCURSOR_SIZE", size.toString(), 1)
                 System.setProperty("XCURSOR_SIZE", size.toString())
             }
-
         } catch (e: Throwable) {
             log("Failed to apply cursor theme: ${e.message}")
         }
@@ -217,13 +247,13 @@ object WaylandScale {
             return it
         }
 
-    // Try KDE Plasma config last (only if KWin is actually running)
-    if (isKWinRunning()) {
-        readKWinConfigScale()?.let {
-            log("KWinConfigScale detected: $it")
-            return it
+        // Try KDE Plasma config last (only if KWin is actually running)
+        if (isKWinRunning()) {
+            readKWinConfigScale()?.let {
+                log("KWinConfigScale detected: $it")
+                return it
+            }
         }
-    }
 
         log("No scale detected, defaulting to 1.0f")
         return 1.0f
@@ -235,7 +265,11 @@ object WaylandScale {
         return output?.let {
             // Look for lines with scale information
             val scaleRegex = Regex("""scale\s+(\d+\.?\d*)x(\d+\.?\d*)""")
-            scaleRegex.find(it)?.groupValues?.get(1)?.toFloatOrNull()
+            scaleRegex
+                .find(it)
+                ?.groupValues
+                ?.get(1)
+                ?.toFloatOrNull()
         }
     }
 
@@ -243,14 +277,14 @@ object WaylandScale {
         // Try to get DPI from xdpyinfo and calculate scale
         val output = runCommand("xdpyinfo")
         return output?.let {
-             val dpiRegex = Regex("""resolution\s*:\\s*(\d+)x(\d+)""")
-             dpiRegex.find(it)?.let { match ->
-                 val xDpi = match.groupValues[1].toIntOrNull() ?: 96
-                 val yDpi = match.groupValues[2].toIntOrNull() ?: 96
-                 // Standard DPI is 96, so scale is DPI/96
-                 val scale = ((xDpi.coerceAtLeast(96) / 96.0).coerceAtLeast(1.0))
-                 scale.toFloat()
-             }
+            val dpiRegex = Regex("""resolution\s*:\\s*(\d+)x(\d+)""")
+            dpiRegex.find(it)?.let { match ->
+                val xDpi = match.groupValues[1].toIntOrNull() ?: 96
+                val yDpi = match.groupValues[2].toIntOrNull() ?: 96
+                // Standard DPI is 96, so scale is DPI/96
+                val scale = ((xDpi.coerceAtLeast(96) / 96.0).coerceAtLeast(1.0))
+                scale.toFloat()
+            }
         }
     }
 
@@ -261,20 +295,27 @@ object WaylandScale {
             try {
                 val content = kdeConfig.readText()
                 val scaleRegex = Regex("""ScaleFactor\s*=\s*(\d+\.?\d*)""")
-                scaleRegex.find(content)?.groupValues?.get(1)?.toFloatOrNull()
+                scaleRegex
+                    .find(content)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toFloatOrNull()
             } catch (e: Exception) {
                 null
             }
-        } else null
+        } else {
+            null
+        }
     }
 
     private fun detectScaleFromGsettings(): Float? {
         // Try GNOME scale via gsettings
         val output = runCommand("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor")
-        return output?.trim()
-                ?.removePrefix("'")
-                ?.removeSuffix("'")
-                ?.toFloatOrNull()
+        return output
+            ?.trim()
+            ?.removePrefix("'")
+            ?.removeSuffix("'")
+            ?.toFloatOrNull()
     }
 
     private fun readKWinConfigScale(): Float? =
@@ -358,7 +399,11 @@ object WaylandScale {
         return output?.let {
             // JSON output: find the focused monitor's scale
             val focusedRegex = Regex(""""focused"\s*:\s*true\s*,\s*"scale"\s*:\s*([\d.]+)""")
-            focusedRegex.find(it)?.groupValues?.get(1)?.toFloatOrNull()
+            focusedRegex
+                .find(it)
+                ?.groupValues
+                ?.get(1)
+                ?.toFloatOrNull()
                 ?: Regex(""""scale"\s*:\s*([\d.]+)""")
                     .findAll(it)
                     .mapNotNull { it.groupValues[1].toFloatOrNull() }
@@ -382,7 +427,8 @@ object WaylandScale {
         return output?.let {
             val scaleRegex = """'scale',\s*<(\d+)>""".toRegex()
             scaleRegex
-                .findAll(it).mapNotNull { match -> match.groupValues[1].toFloatOrNull() }
+                .findAll(it)
+                .mapNotNull { match -> match.groupValues[1].toFloatOrNull() }
                 .maxOrNull()
         }
     }
@@ -412,10 +458,10 @@ object WaylandScale {
     private fun applyScale(scale: Float) {
         val scaleStr = scale.toString()
         System.setProperty("skiko.uiScale", scaleStr)
-        
+
         // We no longer set sun.java2d.uiScale here because it causes big cursors on Wayland.
         // Skiko handles the Compose UI scaling independently.
-        
+
         log("Applied Wayland scale: $scale (Compose-only)")
     }
 

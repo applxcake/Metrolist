@@ -5,11 +5,16 @@ private const val MaxArtworkSizePx = 1200
 
 private val GoogleArtworkSizeSuffix = Regex("=(?:s\\d+|w\\d+(?:-[^-?#=]+)*-h\\d+)([^?#]*)")
 
-fun sizedArtworkUrl(url: String, requestedSizePx: Int?): String {
-    val host = url.substringAfter("://", missingDelimiterValue = "")
-        .substringBefore('/')
-        .substringBefore(':')
-        .lowercase()
+fun sizedArtworkUrl(
+    url: String,
+    requestedSizePx: Int?,
+): String {
+    val host =
+        url
+            .substringAfter("://", missingDelimiterValue = "")
+            .substringBefore('/')
+            .substringBefore(':')
+            .lowercase()
     val isGoogleArtworkHost = host.endsWith(".googleusercontent.com") || host.endsWith(".ggpht.com")
     val isYouTubeArtworkHost = host == "i.ytimg.com" || host.endsWith(".ytimg.com")
     if (!isGoogleArtworkHost && !isYouTubeArtworkHost) return url

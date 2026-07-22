@@ -5,11 +5,11 @@
 
 package com.metrolist.desktop.state
 
-import com.metrolist.shared.state.GlobalInnerTube
-import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.desktop.utils.DiscordRPCManager
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
+import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,7 +18,6 @@ import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.net.URI
-
 
 object AppState {
     val client get() = GlobalInnerTube.client
@@ -51,12 +50,15 @@ object AppState {
             } catch (_: Exception) {
             }
         }
-        */
+         */
 
         PlayerState.refreshHistory()
     }
 
-    private fun isNewerVersion(latest: String, current: String): Boolean {
+    private fun isNewerVersion(
+        latest: String,
+        current: String,
+    ): Boolean {
         val l = latest.split(".").mapNotNull { it.toIntOrNull() }
         val c = current.split(".").mapNotNull { it.toIntOrNull() }
         for (i in 0 until maxOf(l.size, c.size)) {
@@ -72,13 +74,15 @@ object AppState {
         try {
             val sel = StringSelection(text)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
     }
 
     fun openUpdatePage() {
         try {
             Desktop.getDesktop().browse(URI("https://github.com/MetrolistGroup/Metrolist/releases/latest"))
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
     }
 
     suspend fun release() {

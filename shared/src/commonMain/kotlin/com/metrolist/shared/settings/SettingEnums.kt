@@ -50,7 +50,6 @@ enum class ThemePaletteStyle {
     NEUTRAL,
 }
 
-
 enum class LibraryViewType {
     LIST,
     GRID,

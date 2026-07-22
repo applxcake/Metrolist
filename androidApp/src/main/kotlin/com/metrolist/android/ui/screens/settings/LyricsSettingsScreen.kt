@@ -114,8 +114,7 @@ fun LyricsSettingsScreen(
                                 .clickable {
                                     Settings.shared.respectAgentPositioning =
                                         !Settings.shared.respectAgentPositioning
-                                }
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                                }.padding(horizontal = 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -252,13 +251,14 @@ private fun LyricsSettingsPreview() {
     val firstLine = stringResource(R.string.lyrics_preview_line_one)
     val secondLine = stringResource(R.string.lyrics_preview_line_two)
     val thirdLine = stringResource(R.string.lyrics_preview_line_three)
-    val lyrics = remember(firstLine, secondLine, thirdLine) {
-        listOf(
-            previewLyricsEntry(firstLine, 41_000L, 43_200L),
-            previewLyricsEntry(secondLine, 44_000L, 46_250L),
-            previewLyricsEntry(thirdLine, 47_000L, 50_350L),
-        )
-    }
+    val lyrics =
+        remember(firstLine, secondLine, thirdLine) {
+            listOf(
+                previewLyricsEntry(firstLine, 41_000L, 43_200L),
+                previewLyricsEntry(secondLine, 44_000L, 46_250L),
+                previewLyricsEntry(thirdLine, 47_000L, 50_350L),
+            )
+        }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -269,26 +269,27 @@ private fun LyricsSettingsPreview() {
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .height(360.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(360.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier
-                .size(width = 258.dp, height = 330.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                            Color(0xFF8F563A),
-                            MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier =
+                Modifier
+                    .size(width = 258.dp, height = 330.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                Color(0xFF8F563A),
+                                MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ),
                         ),
-                    ),
-                )
-                .padding(horizontal = 10.dp, vertical = 12.dp),
+                    ).padding(horizontal = 10.dp, vertical = 12.dp),
         ) {
             LyricsView(
                 noLyricsText = stringResource(R.string.lyrics_not_found),
@@ -309,20 +310,25 @@ private fun LyricsSettingsPreview() {
     }
 }
 
-private fun previewLyricsEntry(text: String, startTimeMs: Long, endTimeMs: Long): LyricsEntry {
+private fun previewLyricsEntry(
+    text: String,
+    startTimeMs: Long,
+    endTimeMs: Long,
+): LyricsEntry {
     val tokens = text.split(Regex("\\s+")).filter(String::isNotBlank)
     val wordDurationMs = (endTimeMs - startTimeMs).toDouble() / tokens.size.coerceAtLeast(1)
     return LyricsEntry(
         time = startTimeMs,
         text = text,
-        words = tokens.mapIndexed { index, token ->
-            WordTimestamp(
-                text = token,
-                startTime = (startTimeMs + wordDurationMs * index) / 1000.0,
-                endTime = (startTimeMs + wordDurationMs * (index + 1)) / 1000.0,
-                hasTrailingSpace = index < tokens.lastIndex,
-            )
-        },
+        words =
+            tokens.mapIndexed { index, token ->
+                WordTimestamp(
+                    text = token,
+                    startTime = (startTimeMs + wordDurationMs * index) / 1000.0,
+                    endTime = (startTimeMs + wordDurationMs * (index + 1)) / 1000.0,
+                    hasTrailingSpace = index < tokens.lastIndex,
+                )
+            },
         endTime = endTimeMs,
     )
 }

@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -59,18 +58,20 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.android.R
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.R
+import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.tv.tvHorizontalScrollFocus
 import com.metrolist.android.ui.tv.tvVerticalScrollFocus
-import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.CrashLogUploader
 import com.metrolist.android.utils.CrashPaste
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -79,7 +80,6 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.core.net.toUri
 
 class CrashActivity : ComponentActivity() {
     private val crashLog by lazy {
@@ -97,7 +97,8 @@ class CrashActivity : ComponentActivity() {
             val darkTheme = isSystemInDarkTheme()
             MetrolistTheme(darkTheme = darkTheme) {
                 CompositionLocalProvider(
-                    LocalIsTv provides (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION),
+                    LocalIsTv provides
+                        (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION),
                 ) {
                     CrashScreen(
                         crashLog = crashLog,

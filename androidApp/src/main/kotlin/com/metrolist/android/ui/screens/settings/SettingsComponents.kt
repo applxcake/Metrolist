@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.screens.settings
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,10 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,6 +57,7 @@ import androidx.compose.ui.window.Dialog
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 /**
  * Text input dialog item that opens a dialog with a text field.
@@ -475,9 +475,11 @@ private fun IntegerChooserDialog(
                 onValueChange = { sliderValue = it },
                 valueRange = valueRange,
                 steps = steps,
-                modifier = Modifier.fillMaxWidth()
-                    .focusRequester(sliderFocusRequester)
-                    .tvFocusHighlight(RoundedCornerShape(12.dp)),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .focusRequester(sliderFocusRequester)
+                        .tvFocusHighlight(RoundedCornerShape(12.dp)),
                 colors =
                     SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
@@ -617,7 +619,14 @@ fun <T> ListChooserDialog(
                             Text(
                                 text = optionToString(option),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = if (option == selectedOption) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                                color =
+                                    if (option ==
+                                        selectedOption
+                                    ) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                             )
                         }
                     }

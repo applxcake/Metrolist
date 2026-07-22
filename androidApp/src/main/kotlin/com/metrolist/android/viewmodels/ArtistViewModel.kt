@@ -6,9 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.viewmodels.ArtistViewModel as SharedArtistViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.metrolist.shared.viewmodels.ArtistViewModel as SharedArtistViewModel
 
 class ArtistViewModel(
     val artistId: String? = null,

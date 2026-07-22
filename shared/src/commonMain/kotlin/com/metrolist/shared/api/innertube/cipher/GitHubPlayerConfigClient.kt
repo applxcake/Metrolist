@@ -41,7 +41,11 @@ internal class GitHubPlayerConfigClient(
             "https://github.com/MetrolistGroup/faraday/releases/download/{playerTag}/{playerHash}.json"
     }
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = false
+        }
     private val cacheMutex = Mutex()
     private val cachedConfigs = LinkedHashMap<String, CachedConfig>()
 
@@ -105,10 +109,11 @@ internal class GitHubPlayerConfigClient(
                 ejs.solve(
                     playerUrl = playerUrl,
                     fullPlayerJs = "",
-                    requestOrder = buildList {
-                        if (uniqueSigValues.isNotEmpty()) add("sig" to uniqueSigValues)
-                        if (uniqueValues.isNotEmpty()) add("n" to uniqueValues)
-                    },
+                    requestOrder =
+                        buildList {
+                            if (uniqueSigValues.isNotEmpty()) add("sig" to uniqueSigValues)
+                            if (uniqueValues.isNotEmpty()) add("n" to uniqueValues)
+                        },
                 )
             SolveResult(
                 sigByChallenge = result.sigByChallenge.filterValues { it.isNotBlank() },
@@ -151,7 +156,8 @@ internal class GitHubPlayerConfigClient(
     ): PlayerConfig? {
         val now = Clock.System.now().toEpochMilliseconds()
         cacheMutex.withLock {
-            cachedConfigs.remove(configUrl)
+            cachedConfigs
+                .remove(configUrl)
                 ?.takeIf { now - it.fetchedAtMs < CONFIG_TTL_MS }
                 ?.takeIf { it.config.hasConfigFor(playerHash) }
                 ?.let {
@@ -212,8 +218,7 @@ internal class GitHubPlayerConfigClient(
             null
         }
 
-    private fun PlayerConfig.hasConfigFor(playerHash: String): Boolean =
-        nTransformFor(playerHash) != null
+    private fun PlayerConfig.hasConfigFor(playerHash: String): Boolean = nTransformFor(playerHash) != null
 
     private fun PlayerConfig.nTransformFor(playerHash: String): NTransformConfig? =
         takeIf { it.playerHash == playerHash }
@@ -223,15 +228,22 @@ internal class GitHubPlayerConfigClient(
     @OptIn(ExperimentalEncodingApi::class)
     private fun NTransformConfig.decodedPreprocessedPlayerOrNull(): String? =
         when (preprocessedPlayerEncoding) {
-            null, "plain" -> preprocessedPlayer.takeIf { it.isNotBlank() }
-            "base64" ->
+            null, "plain" -> {
+                preprocessedPlayer.takeIf { it.isNotBlank() }
+            }
+
+            "base64" -> {
                 try {
                     Base64.decode(preprocessedPlayer).decodeToString().takeIf { it.isNotBlank() }
                 } catch (e: Exception) {
                     YtLogger.d(TAG, "GitHub preprocessed-player base64 decode failed: ${e.message}")
                     null
                 }
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
 
     private fun String.urlForPlayerHash(playerHash: String): String? =
@@ -240,8 +252,7 @@ internal class GitHubPlayerConfigClient(
             ?.replace("{playerHash}", playerHash)
             ?.replace("{playerTag}", "player-$playerHash")
 
-    private fun String.extractPlayerHash(): String? =
-        Regex("/s/player/([^/]+)/").find(this)?.groupValues?.getOrNull(1)
+    private fun String.extractPlayerHash(): String? = Regex("/s/player/([^/]+)/").find(this)?.groupValues?.getOrNull(1)
 
     private fun String.isZemerTableUrl(): Boolean = substringBefore('?').endsWith("/player_configs.json")
 }

@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -194,7 +194,11 @@ fun StatisticsScreen(
 }
 
 @Composable
-private fun OverviewPane(text: StatisticsScreenText, state: StatisticsUiState, modifier: Modifier = Modifier) {
+private fun OverviewPane(
+    text: StatisticsScreenText,
+    state: StatisticsUiState,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(16.dp),
@@ -259,7 +263,11 @@ private fun DetailedPane(
 }
 
 @Composable
-private fun PeriodChips(text: StatisticsScreenText, selected: StatisticsPeriod, onSelected: (StatisticsPeriod) -> Unit) {
+private fun PeriodChips(
+    text: StatisticsScreenText,
+    selected: StatisticsPeriod,
+    onSelected: (StatisticsPeriod) -> Unit,
+) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -271,17 +279,21 @@ private fun PeriodChips(text: StatisticsScreenText, selected: StatisticsPeriod, 
                 label = { Text(text.periodLabels.getValue(period)) },
                 shape = RoundedCornerShape(50),
                 border = null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                ),
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
             )
         }
     }
 }
 
 @Composable
-private fun StatisticsCard(title: String, content: @Composable () -> Unit) {
+private fun StatisticsCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -299,7 +311,10 @@ private fun StatisticsCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SummaryGrid(text: StatisticsScreenText, state: StatisticsUiState) {
+private fun SummaryGrid(
+    text: StatisticsScreenText,
+    state: StatisticsUiState,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SummaryCard(text.tracks, state.totalTracks.toString(), Modifier.weight(1f))
@@ -313,7 +328,11 @@ private fun SummaryGrid(text: StatisticsScreenText, state: StatisticsUiState) {
 }
 
 @Composable
-private fun SummaryCard(label: String, value: String, modifier: Modifier) {
+private fun SummaryCard(
+    label: String,
+    value: String,
+    modifier: Modifier,
+) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
@@ -328,7 +347,10 @@ private fun SummaryCard(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun ActivityHeatmap(text: StatisticsScreenText, dailyStats: Map<String, Int>) {
+private fun ActivityHeatmap(
+    text: StatisticsScreenText,
+    dailyStats: Map<String, Int>,
+) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val start = remember(today) { today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY) }
     val maxCount = dailyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
@@ -375,12 +397,16 @@ private fun ActivityHeatmap(text: StatisticsScreenText, dailyStats: Map<String, 
 }
 
 @Composable
-private fun HourlyActivityChart(text: StatisticsScreenText, hourlyStats: Map<Int, Int>) {
+private fun HourlyActivityChart(
+    text: StatisticsScreenText,
+    hourlyStats: Map<Int, Int>,
+) {
     val maxCount = hourlyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
     Column(
-        modifier = Modifier.clearAndSetSemantics {
-            contentDescription = "${text.listeningHabits}: ${text.formatTrackCount(hourlyStats.values.sum())}"
-        },
+        modifier =
+            Modifier.clearAndSetSemantics {
+                contentDescription = "${text.listeningHabits}: ${text.formatTrackCount(hourlyStats.values.sum())}"
+            },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
@@ -391,12 +417,16 @@ private fun HourlyActivityChart(text: StatisticsScreenText, hourlyStats: Map<Int
             repeat(24) { hour ->
                 val count = hourlyStats[hour] ?: 0
                 Box(
-                    Modifier.weight(1f)
+                    Modifier
+                        .weight(1f)
                         .fillMaxHeight((count.toFloat() / maxCount).coerceIn(0.04f, 1f))
                         .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                         .background(
-                            if (count > 0) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            if (count > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            },
                         ),
                 )
             }

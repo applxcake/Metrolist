@@ -4,4 +4,3 @@
  */
 
 package com.metrolist.desktop.ui.screens
-

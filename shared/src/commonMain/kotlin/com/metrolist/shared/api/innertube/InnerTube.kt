@@ -7,7 +7,6 @@ import com.metrolist.shared.api.innertube.models.body.Action
 import com.metrolist.shared.api.innertube.models.body.BrowseBody
 import com.metrolist.shared.api.innertube.models.body.CreatePlaylistBody
 import com.metrolist.shared.api.innertube.models.body.EditPlaylistBody
-import com.metrolist.shared.api.innertube.models.body.PlaylistDeleteBody
 import com.metrolist.shared.api.innertube.models.body.FeedbackBody
 import com.metrolist.shared.api.innertube.models.body.GetQueueBody
 import com.metrolist.shared.api.innertube.models.body.GetSearchSuggestionsBody
@@ -15,6 +14,7 @@ import com.metrolist.shared.api.innertube.models.body.GetTranscriptBody
 import com.metrolist.shared.api.innertube.models.body.LikeBody
 import com.metrolist.shared.api.innertube.models.body.NextBody
 import com.metrolist.shared.api.innertube.models.body.PlayerBody
+import com.metrolist.shared.api.innertube.models.body.PlaylistDeleteBody
 import com.metrolist.shared.api.innertube.models.body.SearchBody
 import com.metrolist.shared.api.innertube.models.body.SubscribeBody
 import com.metrolist.shared.api.innertube.utils.parseCookieString
@@ -394,16 +394,15 @@ class InnerTube(
     suspend fun feedback(
         client: YouTubeClient,
         tokens: List<String>,
-    ) =
-        httpClient.post("feedback") {
-            ytClient(client, setLogin = true)
-            setBody(
-                FeedbackBody(
-                    context = client.toContext(locale, visitorData, dataSyncId),
-                    feedbackTokens = tokens,
-                ),
-            )
-        }
+    ) = httpClient.post("feedback") {
+        ytClient(client, setLogin = true)
+        setBody(
+            FeedbackBody(
+                context = client.toContext(locale, visitorData, dataSyncId),
+                feedbackTokens = tokens,
+            ),
+        )
+    }
 
     suspend fun getQueue(
         client: YouTubeClient,
@@ -478,188 +477,173 @@ class InnerTube(
     suspend fun likeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) =
-        httpClient.post("like/like") {
-            ytClient(client, setLogin = true)
-            setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
-        }
+    ) = httpClient.post("like/like") {
+        ytClient(client, setLogin = true)
+        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
+    }
 
     suspend fun unlikeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) =
-        httpClient.post("like/removelike") {
-            ytClient(client, setLogin = true)
-            setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
-        }
+    ) = httpClient.post("like/removelike") {
+        ytClient(client, setLogin = true)
+        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
+    }
 
     suspend fun dislikeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) =
-        httpClient.post("like/dislike") {
-            ytClient(client, setLogin = true)
-            setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
-        }
+    ) = httpClient.post("like/dislike") {
+        ytClient(client, setLogin = true)
+        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
+    }
 
     suspend fun subscribeChannel(
         client: YouTubeClient,
         channelId: String,
         params: String? = null,
-    ) =
-        httpClient.post("subscription/subscribe") {
-            ytClient(client, setLogin = true)
-            setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
-        }
+    ) = httpClient.post("subscription/subscribe") {
+        ytClient(client, setLogin = true)
+        setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
+    }
 
     suspend fun unsubscribeChannel(
         client: YouTubeClient,
         channelId: String,
         params: String? = null,
-    ) =
-        httpClient.post("subscription/unsubscribe") {
-            ytClient(client, setLogin = true)
-            setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
-        }
+    ) = httpClient.post("subscription/unsubscribe") {
+        ytClient(client, setLogin = true)
+        setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
+    }
 
     suspend fun likePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) =
-        httpClient.post("like/like") {
-            ytClient(client, setLogin = true)
-            setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
-        }
+    ) = httpClient.post("like/like") {
+        ytClient(client, setLogin = true)
+        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
+    }
 
     suspend fun unlikePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) =
-        httpClient.post("like/removelike") {
-            ytClient(client, setLogin = true)
-            setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
-        }
+    ) = httpClient.post("like/removelike") {
+        ytClient(client, setLogin = true)
+        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
+    }
 
     suspend fun addToPlaylist(
         client: YouTubeClient,
         playlistId: String,
         videoId: String,
-    ) =
-        httpClient.post("browse/edit_playlist") {
-            ytClient(client, setLogin = true)
-            setBody(
-                EditPlaylistBody(
-                    client.toContext(locale, visitorData, dataSyncId),
-                    playlistId.removePrefix("VL"),
-                    listOf(Action.AddVideoAction(addedVideoId = videoId)),
-                ),
-            )
-        }
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(client, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                client.toContext(locale, visitorData, dataSyncId),
+                playlistId.removePrefix("VL"),
+                listOf(Action.AddVideoAction(addedVideoId = videoId)),
+            ),
+        )
+    }
 
     suspend fun movePlaylistSong(
         client: YouTubeClient,
         playlistId: String,
         setVideoId: String,
         successorSetVideoId: String?,
-    ) =
-        httpClient.post("browse/edit_playlist") {
-            ytClient(client, setLogin = true)
-            setBody(
-                EditPlaylistBody(
-                    client.toContext(locale, visitorData, dataSyncId),
-                    playlistId.removePrefix("VL"),
-                    listOf(Action.MoveVideoAction(setVideoId = setVideoId, movedSetVideoIdSuccessor = successorSetVideoId)),
-                ),
-            )
-        }
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(client, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                client.toContext(locale, visitorData, dataSyncId),
+                playlistId.removePrefix("VL"),
+                listOf(Action.MoveVideoAction(setVideoId = setVideoId, movedSetVideoIdSuccessor = successorSetVideoId)),
+            ),
+        )
+    }
 
     suspend fun removePlaylistSong(
         client: YouTubeClient,
         playlistId: String,
         setVideoId: String,
         videoId: String,
-    ) =
-        httpClient.post("browse/edit_playlist") {
-            ytClient(client, setLogin = true)
-            setBody(
-                EditPlaylistBody(
-                    client.toContext(locale, visitorData, dataSyncId),
-                    playlistId.removePrefix("VL"),
-                    listOf(Action.RemoveVideoAction(setVideoId = setVideoId, removedVideoId = videoId)),
-                ),
-            )
-        }
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(client, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                client.toContext(locale, visitorData, dataSyncId),
+                playlistId.removePrefix("VL"),
+                listOf(Action.RemoveVideoAction(setVideoId = setVideoId, removedVideoId = videoId)),
+            ),
+        )
+    }
 
     suspend fun removePlaylistSongs(
         client: YouTubeClient,
         playlistId: String,
         songs: List<Pair<String, String>>,
-    ) =
-        httpClient.post("browse/edit_playlist") {
-            ytClient(client, setLogin = true)
-            setBody(
-                EditPlaylistBody(
-                    client.toContext(locale, visitorData, dataSyncId),
-                    playlistId.removePrefix("VL"),
-                    songs.map { (setVideoId, videoId) -> Action.RemoveVideoAction(setVideoId, videoId) },
-                ),
-            )
-        }
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(client, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                client.toContext(locale, visitorData, dataSyncId),
+                playlistId.removePrefix("VL"),
+                songs.map { (setVideoId, videoId) -> Action.RemoveVideoAction(setVideoId, videoId) },
+            ),
+        )
+    }
 
     suspend fun createPlaylist(
         client: YouTubeClient,
         title: String,
-    ) =
-        httpClient.post("playlist/create") {
-            ytClient(client, setLogin = true)
-            setBody(CreatePlaylistBody(client.toContext(locale, visitorData, dataSyncId), title, "PRIVATE"))
-        }
+    ) = httpClient.post("playlist/create") {
+        ytClient(client, setLogin = true)
+        setBody(CreatePlaylistBody(client.toContext(locale, visitorData, dataSyncId), title, "PRIVATE"))
+    }
 
     suspend fun renamePlaylist(
         client: YouTubeClient,
         playlistId: String,
         title: String,
-    ) =
-        httpClient.post("browse/edit_playlist") {
-            ytClient(client, setLogin = true)
-            setBody(
-                EditPlaylistBody(
-                    client.toContext(locale, visitorData, dataSyncId),
-                    playlistId.removePrefix("VL"),
-                    listOf(Action.RenamePlaylistAction(title)),
-                ),
-            )
-        }
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(client, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                client.toContext(locale, visitorData, dataSyncId),
+                playlistId.removePrefix("VL"),
+                listOf(Action.RenamePlaylistAction(title)),
+            ),
+        )
+    }
 
     suspend fun setPlaylistDescription(
         client: YouTubeClient,
         playlistId: String,
         description: String,
-    ) =
-        httpClient.post("browse/edit_playlist") {
-            ytClient(client, setLogin = true)
-            setBody(
-                EditPlaylistBody(
-                    client.toContext(locale, visitorData, dataSyncId),
-                    playlistId.removePrefix("VL"),
-                    listOf(Action.SetPlaylistDescriptionAction(description)),
-                ),
-            )
-        }
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(client, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                client.toContext(locale, visitorData, dataSyncId),
+                playlistId.removePrefix("VL"),
+                listOf(Action.SetPlaylistDescriptionAction(description)),
+            ),
+        )
+    }
 
     suspend fun deletePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) =
-        httpClient.post("playlist/delete") {
-            ytClient(client, setLogin = true)
-            setBody(
-                PlaylistDeleteBody(
-                    context = client.toContext(locale, visitorData, dataSyncId),
-                    playlistId = playlistId.removePrefix("VL"),
-                ),
-            )
-        }
+    ) = httpClient.post("playlist/delete") {
+        ytClient(client, setLogin = true)
+        setBody(
+            PlaylistDeleteBody(
+                context = client.toContext(locale, visitorData, dataSyncId),
+                playlistId = playlistId.removePrefix("VL"),
+            ),
+        )
+    }
 
     suspend fun fetchFreshVisitorData(): String? =
         try {

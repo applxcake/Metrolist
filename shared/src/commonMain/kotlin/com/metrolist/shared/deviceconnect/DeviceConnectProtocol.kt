@@ -33,18 +33,19 @@ object DcMessageTypes {
     const val BYE = "bye"
 
     /** Message types whose payload is AES-GCM encrypted (everything except HELLO). */
-    val ENCRYPTED_TYPES = setOf(
-        AUTH_PROOF,
-        AUTH_RESULT,
-        DEVICE_INFO,
-        PING,
-        PONG,
-        COMMAND,
-        TRANSFER_REQUEST,
-        TRANSFER_ACCEPT,
-        STATE_SYNC,
-        BYE,
-    )
+    val ENCRYPTED_TYPES =
+        setOf(
+            AUTH_PROOF,
+            AUTH_RESULT,
+            DEVICE_INFO,
+            PING,
+            PONG,
+            COMMAND,
+            TRANSFER_REQUEST,
+            TRANSFER_ACCEPT,
+            STATE_SYNC,
+            BYE,
+        )
 }
 
 /** Wire envelope. [encrypted]=false only for HELLO. [seq] is a monotonic per-sender

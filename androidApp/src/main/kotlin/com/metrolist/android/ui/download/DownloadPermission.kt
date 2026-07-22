@@ -6,9 +6,9 @@
 package com.metrolist.android.ui.download
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
-import com.metrolist.android.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -19,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.core.content.ContextCompat
-import android.content.pm.PackageManager
+import com.metrolist.android.R
 
 @Composable
 fun rememberDownloadPermissionGate(): (() -> Unit) -> Unit {

@@ -11,8 +11,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 internal fun supportsNativeBlur(
     reduceVisualEffects: Boolean = false,
     allowReducedQuality: Boolean = false,
-): Boolean =
-    (!reduceVisualEffects || allowReducedQuality) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+): Boolean = (!reduceVisualEffects || allowReducedQuality) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 internal fun Modifier.nativeBlurCompat(
     radiusPx: Float,
@@ -21,9 +20,10 @@ internal fun Modifier.nativeBlurCompat(
 ): Modifier =
     if (enabled && supportsNativeBlur() && radiusPx > 0f) {
         graphicsLayer {
-            renderEffect = RenderEffect
-                .createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
-                .asComposeRenderEffect()
+            renderEffect =
+                RenderEffect
+                    .createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
+                    .asComposeRenderEffect()
             if (offscreen) {
                 compositingStrategy = CompositingStrategy.Offscreen
             }
@@ -32,5 +32,4 @@ internal fun Modifier.nativeBlurCompat(
         this
     }
 
-internal fun Modifier.offscreenCompat(): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+internal fun Modifier.offscreenCompat(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }

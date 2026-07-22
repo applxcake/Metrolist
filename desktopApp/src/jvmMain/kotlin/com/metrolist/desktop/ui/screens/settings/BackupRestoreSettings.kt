@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,9 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.dialogs.openFileSaver
 import kotlinx.coroutines.Dispatchers
@@ -136,14 +136,19 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         AlertDialog(
             onDismissRequest = { restoreFile = null },
             title = { Text("Restore backup?") },
-            text = { Text("This replaces your current settings, credentials, accounts, and library data. Metrolist will restart automatically.") },
+            text = {
+                Text(
+                    "This replaces your current settings, credentials, accounts, and library data. Metrolist will restart automatically.",
+                )
+            },
             confirmButton = {
                 Button(onClick = {
                     restoreFile = null
                     isRestoring = true
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(file) }
-                        result.onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
+                        result
+                            .onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
                             .onFailure {
                                 isRestoring = false
                                 status = "Restore failed: ${it.message}"

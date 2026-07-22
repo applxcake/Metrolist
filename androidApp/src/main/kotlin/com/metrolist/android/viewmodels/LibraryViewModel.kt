@@ -14,10 +14,13 @@ import kotlin.time.Clock
 class LibraryViewModel(
     private val database: MusicDatabase,
 ) : ViewModel() {
-    private val sharedViewModel = com.metrolist.shared.viewmodels.LibraryViewModel(viewModelScope, database)
+    private val sharedViewModel =
+        com.metrolist.shared.viewmodels
+            .LibraryViewModel(viewModelScope, database)
     val uiState = sharedViewModel.uiState
 
     fun refresh(force: Boolean = true) = sharedViewModel.refresh(force)
+
     fun refreshAfterHomeLoaded() = sharedViewModel.refreshAfterHomeLoaded()
 
     val canManagePlaylists: Boolean

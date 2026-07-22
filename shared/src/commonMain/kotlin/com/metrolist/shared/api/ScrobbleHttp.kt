@@ -21,16 +21,17 @@ internal fun parseRetryAfter(value: String?): Long? {
     val month = MONTHS.indexOf(parts[2]).takeIf { it >= 0 }?.plus(1) ?: return null
     val time = parts[4].split(':').map { it.toIntOrNull() ?: return null }
     if (time.size != 3) return null
-    val target = runCatching {
-        LocalDateTime(
-            year = parts[3].toInt(),
-            month = Month.entries[month - 1],
-            dayOfMonth = parts[1].toInt(),
-            hour = time[0],
-            minute = time[1],
-            second = time[2],
-        ).toInstant(TimeZone.UTC).toEpochMilliseconds()
-    }.getOrNull() ?: return null
+    val target =
+        runCatching {
+            LocalDateTime(
+                year = parts[3].toInt(),
+                month = Month.entries[month - 1],
+                dayOfMonth = parts[1].toInt(),
+                hour = time[0],
+                minute = time[1],
+                second = time[2],
+            ).toInstant(TimeZone.UTC).toEpochMilliseconds()
+        }.getOrNull() ?: return null
     return (target - Clock.System.now().toEpochMilliseconds()).coerceAtLeast(0L)
 }
 

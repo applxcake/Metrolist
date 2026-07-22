@@ -1,7 +1,7 @@
 package com.metrolist.shared.viewmodels
 
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,11 +31,12 @@ class SearchPresentationTest {
 
     @Test
     fun requestKeyIncludesQueryFilterAndSubmission() {
-        val state = SearchViewModel.SearchUiState(
-            query = "query",
-            selectedFilter = SearchFilter.SONG,
-            isQuerySubmitted = true,
-        )
+        val state =
+            SearchViewModel.SearchUiState(
+                query = "query",
+                selectedFilter = SearchFilter.SONG,
+                isQuerySubmitted = true,
+            )
 
         assertTrue(isCurrentSearchRequest(state, "query", SearchFilter.SONG, true))
         assertFalse(isCurrentSearchRequest(state, "old", SearchFilter.SONG, true))
@@ -45,11 +46,12 @@ class SearchPresentationTest {
 
     @Test
     fun queryChangeReturnsSearchingResultsToIdleOrSuggestions() {
-        val searching = SearchViewModel.SearchUiState(
-            query = "old query",
-            isQuerySubmitted = true,
-            isSearching = true,
-        )
+        val searching =
+            SearchViewModel.SearchUiState(
+                query = "old query",
+                isQuerySubmitted = true,
+                isSearching = true,
+            )
 
         val idle = queryChangeState(searching, "a")
         assertEquals("a", idle.query)
@@ -63,14 +65,16 @@ class SearchPresentationTest {
 
     @Test
     fun continuationPagesAppendWithoutDuplicates() {
-        val current = SearchResultPage(
-            items = listOf(BrowseItem("one", "One")),
-            continuation = "requested",
-        )
-        val next = SearchResultPage(
-            items = listOf(BrowseItem("one", "One again"), BrowseItem("two", "Two")),
-            continuation = "next",
-        )
+        val current =
+            SearchResultPage(
+                items = listOf(BrowseItem("one", "One")),
+                continuation = "requested",
+            )
+        val next =
+            SearchResultPage(
+                items = listOf(BrowseItem("one", "One again"), BrowseItem("two", "Two")),
+                continuation = "next",
+            )
 
         val merged = appendSearchResultPage(current, next, "requested")
 
@@ -80,21 +84,23 @@ class SearchPresentationTest {
 
     @Test
     fun repeatedContinuationTokenStopsPagination() {
-        val merged = appendSearchResultPage(
-            current = SearchResultPage(emptyList(), "same-token"),
-            next = SearchResultPage(emptyList(), "same-token"),
-            requestedContinuation = "same-token",
-        )
+        val merged =
+            appendSearchResultPage(
+                current = SearchResultPage(emptyList(), "same-token"),
+                next = SearchResultPage(emptyList(), "same-token"),
+                requestedContinuation = "same-token",
+            )
 
         assertEquals(null, merged.continuation)
     }
 
     @Test
     fun paginationRequiresIdleFilteredStateWithContinuation() {
-        val ready = SearchViewModel.SearchUiState(
-            selectedFilter = SearchFilter.SONG,
-            filteredResults = SearchResultPage(emptyList(), "next"),
-        )
+        val ready =
+            SearchViewModel.SearchUiState(
+                selectedFilter = SearchFilter.SONG,
+                filteredResults = SearchResultPage(emptyList(), "next"),
+            )
 
         assertTrue(canLoadMoreFilteredResults(ready, null))
         assertFalse(canLoadMoreFilteredResults(ready.copy(isSearching = true), null))

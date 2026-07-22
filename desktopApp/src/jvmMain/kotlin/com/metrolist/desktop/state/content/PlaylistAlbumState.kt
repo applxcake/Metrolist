@@ -8,9 +8,9 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumPage
-import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -28,6 +28,7 @@ object PlaylistAlbumState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
     private var playlistLoadJob: Job? = null
     private var albumLoadJob: Job? = null
+
     // Playlist state
     var selectedPlaylistId by mutableStateOf<String?>(null)
     var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
@@ -71,39 +72,41 @@ object PlaylistAlbumState {
         pendingPlaylistThumbnail = thumbnailHint
         isPlaylistLoading = true
         playlistLoadJob?.cancel()
-        playlistLoadJob = AppState.scope.launch {
-            try {
-                val unfilteredResult = withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.getPlaylist(id)
-                }
-                val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
-                if (playlist != null) {
-                    try {
+        playlistLoadJob =
+            AppState.scope.launch {
+                try {
+                    val unfilteredResult =
                         withContext(Dispatchers.IO) {
-                            database.dao().findPlaylistEntity(id)?.let { entity ->
-                                database.dao().update(
-                                    entity.copy(
-                                        name = playlist.title,
-                                        description = playlist.description,
-                                        thumbnailUrl = playlist.thumbnail ?: entity.thumbnailUrl,
-                                        isEditable = playlist.isEditable,
-                                    ),
-                                )
-                            }
+                            GlobalYouTubeRepository.instance.getPlaylist(id)
                         }
-                    } catch (_: Exception) {
+                    val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
+                    if (playlist != null) {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                database.dao().findPlaylistEntity(id)?.let { entity ->
+                                    database.dao().update(
+                                        entity.copy(
+                                            name = playlist.title,
+                                            description = playlist.description,
+                                            thumbnailUrl = playlist.thumbnail ?: entity.thumbnailUrl,
+                                            isEditable = playlist.isEditable,
+                                        ),
+                                    )
+                                }
+                            }
+                        } catch (_: Exception) {
+                        }
                     }
+                    if (selectedPlaylistId == id) {
+                        playlistTrackCount = unfilteredResult.playlistSongs().size
+                        unfilteredPlaylistData = unfilteredResult
+                        playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    if (selectedPlaylistId == id) isPlaylistLoading = false
                 }
-                if (selectedPlaylistId == id) {
-                    playlistTrackCount = unfilteredResult.playlistSongs().size
-                    unfilteredPlaylistData = unfilteredResult
-                    playlistData = unfilteredPlaylistData.withoutBlockedContent()
-                }
-            } catch (_: Exception) {
-            } finally {
-                if (selectedPlaylistId == id) isPlaylistLoading = false
             }
-        }
     }
 
     fun fetchAlbumData(
@@ -119,32 +122,36 @@ object PlaylistAlbumState {
         selectedPlaylistId = null
         isAlbumLoading = true
         albumLoadJob?.cancel()
-        albumLoadJob = AppState.scope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.getAlbum(id)
+        albumLoadJob =
+            AppState.scope.launch {
+                try {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.getAlbum(id)
+                        }
+                    if (selectedAlbumId == id) {
+                        unfilteredAlbumPageData = result
+                        albumPageData = result?.let(BlockedContent::filterAlbumPage)
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    if (selectedAlbumId == id) isAlbumLoading = false
                 }
-                if (selectedAlbumId == id) {
-                    unfilteredAlbumPageData = result
-                    albumPageData = result?.let(BlockedContent::filterAlbumPage)
-                }
-            } catch (_: Exception) {
-            } finally {
-                if (selectedAlbumId == id) isAlbumLoading = false
             }
-        }
     }
 
     fun renameSelectedPlaylist(
         name: String,
         onResult: (Result<Unit>) -> Unit,
     ) {
-        val id = selectedPlaylistId
-            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        val id =
+            selectedPlaylistId
+                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.renamePlaylist(id, name)
-            }
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.renamePlaylist(id, name)
+                }
             if (result.isSuccess) {
                 val thumbnail = pendingPlaylistThumbnail
                 fetchPlaylistData(id, thumbnail)
@@ -159,51 +166,55 @@ object PlaylistAlbumState {
         description: String,
         onResult: (Result<Unit>) -> Unit,
     ) {
-        val id = selectedPlaylistId
-            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
-        val playlist = playlistData["header"]?.firstOrNull() as? PlaylistItem
-            ?: return onResult(Result.failure(IllegalStateException("Playlist metadata is unavailable")))
+        val id =
+            selectedPlaylistId
+                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        val playlist =
+            playlistData["header"]?.firstOrNull() as? PlaylistItem
+                ?: return onResult(Result.failure(IllegalStateException("Playlist metadata is unavailable")))
         AppState.scope.launch {
-            val (result, refreshNeeded) = withContext(Dispatchers.IO) {
-                val normalizedName = name.trim()
-                val normalizedDescription = description.trim()
-                if (normalizedName.isEmpty()) {
-                    return@withContext Result.failure<Unit>(IllegalArgumentException("Playlist name cannot be empty")) to false
-                }
+            val (result, refreshNeeded) =
+                withContext(Dispatchers.IO) {
+                    val normalizedName = name.trim()
+                    val normalizedDescription = description.trim()
+                    if (normalizedName.isEmpty()) {
+                        return@withContext Result.failure<Unit>(IllegalArgumentException("Playlist name cannot be empty")) to false
+                    }
 
-                var titleUpdated = false
-                if (normalizedName != playlist.title) {
-                    val renameResult = GlobalYouTubeRepository.instance.renamePlaylist(id, normalizedName)
-                    if (renameResult.isFailure) return@withContext renameResult to false
-                    titleUpdated = true
-                    try {
-                        database.dao().findPlaylistEntity(id)?.let { entity ->
-                            database.dao().update(entity.copy(name = normalizedName))
+                    var titleUpdated = false
+                    if (normalizedName != playlist.title) {
+                        val renameResult = GlobalYouTubeRepository.instance.renamePlaylist(id, normalizedName)
+                        if (renameResult.isFailure) return@withContext renameResult to false
+                        titleUpdated = true
+                        try {
+                            database.dao().findPlaylistEntity(id)?.let { entity ->
+                                database.dao().update(entity.copy(name = normalizedName))
+                            }
+                        } catch (_: Exception) {
                         }
-                    } catch (_: Exception) {
                     }
-                }
 
-                if (normalizedDescription != playlist.description.orEmpty()) {
-                    val descriptionResult = GlobalYouTubeRepository.instance.setPlaylistDescription(id, normalizedDescription)
-                    if (descriptionResult.isFailure) {
-                        val cause = descriptionResult.exceptionOrNull()
-                        val message = if (titleUpdated) {
-                            "Playlist title was updated, but the description update failed: ${cause?.message ?: "Unknown error"}"
-                        } else {
-                            cause?.message ?: "Playlist description update failed"
+                    if (normalizedDescription != playlist.description.orEmpty()) {
+                        val descriptionResult = GlobalYouTubeRepository.instance.setPlaylistDescription(id, normalizedDescription)
+                        if (descriptionResult.isFailure) {
+                            val cause = descriptionResult.exceptionOrNull()
+                            val message =
+                                if (titleUpdated) {
+                                    "Playlist title was updated, but the description update failed: ${cause?.message ?: "Unknown error"}"
+                                } else {
+                                    cause?.message ?: "Playlist description update failed"
+                                }
+                            return@withContext Result.failure<Unit>(IllegalStateException(message, cause)) to titleUpdated
                         }
-                        return@withContext Result.failure<Unit>(IllegalStateException(message, cause)) to titleUpdated
-                    }
-                    try {
-                        database.dao().findPlaylistEntity(id)?.let { entity ->
-                            database.dao().update(entity.copy(description = normalizedDescription.ifEmpty { null }))
+                        try {
+                            database.dao().findPlaylistEntity(id)?.let { entity ->
+                                database.dao().update(entity.copy(description = normalizedDescription.ifEmpty { null }))
+                            }
+                        } catch (_: Exception) {
                         }
-                    } catch (_: Exception) {
                     }
+                    Result.success(Unit) to (titleUpdated || normalizedDescription != playlist.description.orEmpty())
                 }
-                Result.success(Unit) to (titleUpdated || normalizedDescription != playlist.description.orEmpty())
-            }
             if (refreshNeeded) {
                 val thumbnail = pendingPlaylistThumbnail
                 fetchPlaylistData(id, thumbnail, addToHistory = false)
@@ -214,12 +225,14 @@ object PlaylistAlbumState {
     }
 
     fun deleteSelectedPlaylist(onResult: (Result<Unit>) -> Unit) {
-        val id = selectedPlaylistId
-            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        val id =
+            selectedPlaylistId
+                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.deletePlaylist(id)
-            }
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.deletePlaylist(id)
+                }
             if (result.isSuccess) {
                 selectedPlaylistId = null
                 unfilteredPlaylistData = emptyMap()
@@ -237,15 +250,17 @@ object PlaylistAlbumState {
         val removals = songs.mapNotNull { song -> song.playlistSetVideoId?.let { it to song.id } }
         if (removals.size != songs.size) return
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.removePlaylistSongs(playlistId, removals)
-            }
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.removePlaylistSongs(playlistId, removals)
+                }
             if (result.isSuccess) {
                 playlistTrackCount = (playlistTrackCount - removals.size).coerceAtLeast(0)
                 val removedSetVideoIds = removals.mapTo(mutableSetOf()) { it.first }
-                unfilteredPlaylistData = unfilteredPlaylistData.mapValues { (_, items) ->
-                    items.filterNot { it is SongItem && it.playlistSetVideoId in removedSetVideoIds }
-                }
+                unfilteredPlaylistData =
+                    unfilteredPlaylistData.mapValues { (_, items) ->
+                        items.filterNot { it is SongItem && it.playlistSetVideoId in removedSetVideoIds }
+                    }
                 playlistData = unfilteredPlaylistData.withoutBlockedContent()
             }
         }
@@ -257,9 +272,10 @@ object PlaylistAlbumState {
     ) {
         val playlistId = selectedPlaylistId ?: return
         val songs = playlistData.playlistSongs()
-        val from = songs.indexOfFirst {
-            if (song.playlistSetVideoId != null) it.playlistSetVideoId == song.playlistSetVideoId else it.id == song.id
-        }
+        val from =
+            songs.indexOfFirst {
+                if (song.playlistSetVideoId != null) it.playlistSetVideoId == song.playlistSetVideoId else it.id == song.id
+            }
         val to = (from + offset).coerceIn(0, songs.lastIndex)
         if (from < 0 || from == to) return
         val setVideoId = song.playlistSetVideoId ?: return
@@ -275,9 +291,10 @@ object PlaylistAlbumState {
         reorderedRaw.add(insertionIndex.coerceIn(0, reorderedRaw.size), moving)
         val successor = reorderedRaw.getOrNull(reorderedRaw.indexOf(moving) + 1)?.playlistSetVideoId
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.movePlaylistSong(playlistId, setVideoId, successor)
-            }
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.movePlaylistSong(playlistId, setVideoId, successor)
+                }
             if (result.isSuccess && selectedPlaylistId == playlistId) {
                 fetchPlaylistData(playlistId, pendingPlaylistThumbnail, addToHistory = false)
             }
@@ -288,12 +305,14 @@ object PlaylistAlbumState {
         song: SongItem,
         onResult: (Result<Unit>) -> Unit,
     ) {
-        val playlistId = selectedPlaylistId
-            ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        val playlistId =
+            selectedPlaylistId
+                ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
         AppState.scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
-            }
+            val result =
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+                }
             if (result.isSuccess) {
                 fetchPlaylistData(playlistId, pendingPlaylistThumbnail, addToHistory = false)
             }

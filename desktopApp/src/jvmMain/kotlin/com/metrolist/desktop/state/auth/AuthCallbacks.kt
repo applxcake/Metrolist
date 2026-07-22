@@ -11,8 +11,12 @@ package com.metrolist.desktop.state
  */
 interface AuthCallbacks {
     fun onSignInRequested(show: Boolean)
+
     fun onAuthStateChanged(isAuthenticated: Boolean)
+
     fun onHomeDataRefreshNeeded()
+
     fun onLibraryDataRefreshNeeded()
+
     fun onSignOut()
 }

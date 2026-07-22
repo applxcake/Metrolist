@@ -22,9 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.ui.components.EnumDialog
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadePreview
-import com.metrolist.desktop.ui.components.EnumDialog
 
 @Composable
 fun PlayerSettingsScreen(colorScheme: ColorScheme) {

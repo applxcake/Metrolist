@@ -4,11 +4,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlaylistSongSortingTest {
-    private val songs = listOf(
-        song("2", "Same", "Beta", "Second", 200, 2022),
-        song("1", "Same", "Alpha", "First", 100, 2020),
-        song("3", "Other", "Gamma", null, null, null),
-    )
+    private val songs =
+        listOf(
+            song("2", "Same", "Beta", "Second", 200, 2022),
+            song("1", "Same", "Alpha", "First", 100, 2020),
+            song("3", "Other", "Gamma", null, null, null),
+        )
 
     @Test
     fun supportsEveryPlaylistSortWithoutMutatingInput() {
@@ -37,6 +38,12 @@ class PlaylistSongSortingTest {
         assertEquals("Date added", PlaylistSongSort.DATE_ADDED.label)
     }
 
-    private fun song(id: String, title: String, artist: String, album: String?, duration: Long?, year: Int?) =
-        SongItem(id, title, null, listOf(ArtistTiny(null, artist)), album?.let { AlbumTiny(null, it) }, duration, year = year)
+    private fun song(
+        id: String,
+        title: String,
+        artist: String,
+        album: String?,
+        duration: Long?,
+        year: Int?,
+    ) = SongItem(id, title, null, listOf(ArtistTiny(null, artist)), album?.let { AlbumTiny(null, it) }, duration, year = year)
 }

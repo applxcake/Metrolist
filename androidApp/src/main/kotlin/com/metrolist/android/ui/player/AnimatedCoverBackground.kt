@@ -39,45 +39,50 @@ fun AnimatedCoverBackground(
         label = "animatedCoverAlpha",
     )
 
-    val player = remember(coverUrl) {
-        coverUrl?.let {
-            val cacheDataSourceFactory = AnimatedCoverCache.createDataSourceFactory(context)
-            val mediaSourceFactory = if (cacheDataSourceFactory != null) {
-                ProgressiveMediaSource.Factory(cacheDataSourceFactory)
-            } else {
-                DefaultMediaSourceFactory(
-                    DefaultHttpDataSource.Factory()
-                        .setConnectTimeoutMs(30_000)
-                        .setReadTimeoutMs(60_000),
-                )
-            }
+    val player =
+        remember(coverUrl) {
+            coverUrl?.let {
+                val cacheDataSourceFactory = AnimatedCoverCache.createDataSourceFactory(context)
+                val mediaSourceFactory =
+                    if (cacheDataSourceFactory != null) {
+                        ProgressiveMediaSource.Factory(cacheDataSourceFactory)
+                    } else {
+                        DefaultMediaSourceFactory(
+                            DefaultHttpDataSource
+                                .Factory()
+                                .setConnectTimeoutMs(30_000)
+                                .setReadTimeoutMs(60_000),
+                        )
+                    }
 
-            ExoPlayer.Builder(context)
-                .setLooper(android.os.Looper.getMainLooper())
-                .setMediaSourceFactory(mediaSourceFactory)
-                .build()
-                .apply {
-                    repeatMode = Player.REPEAT_MODE_ONE
-                    setMediaItem(MediaItem.fromUri(it))
-                    prepare()
-                    playWhenReady = true
-                }
+                ExoPlayer
+                    .Builder(context)
+                    .setLooper(android.os.Looper.getMainLooper())
+                    .setMediaSourceFactory(mediaSourceFactory)
+                    .build()
+                    .apply {
+                        repeatMode = Player.REPEAT_MODE_ONE
+                        setMediaItem(MediaItem.fromUri(it))
+                        prepare()
+                        playWhenReady = true
+                    }
+            }
         }
-    }
 
     DisposableEffect(coverUrl) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) {
-                    isReady = true
-                    onReady?.invoke(true)
+        val listener =
+            object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY) {
+                        isReady = true
+                        onReady?.invoke(true)
+                    }
+                }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    onReady?.invoke(false)
                 }
             }
-
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                onReady?.invoke(false)
-            }
-        }
         player?.addListener(listener)
 
         onDispose {
@@ -92,8 +97,10 @@ fun AnimatedCoverBackground(
     if (isReady) {
         AndroidView(
             factory = { ctx ->
-                val layout = LayoutInflater.from(ctx)
-                    .inflate(R.layout.animated_cover_player_view, FrameLayout(ctx), false) as PlayerView
+                val layout =
+                    LayoutInflater
+                        .from(ctx)
+                        .inflate(R.layout.animated_cover_player_view, FrameLayout(ctx), false) as PlayerView
                 layout.apply {
                     this.player = player
                     useController = false

@@ -8,10 +8,10 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.utils.AlbumStat
@@ -66,19 +66,26 @@ fun StatsScreen(colorScheme: ColorScheme) {
 
     LaunchedEffect(topArtists) {
         coroutineScope {
-            topArtists.take(12).filterNot { artistThumbnails.containsKey(it.name) }.map { artist ->
-                async {
-                    val thumbnail =
-                        runCatching {
-                            val results = GlobalYouTubeRepository.instance
-                                .search(artist.name)
-                                .filterIsInstance<ArtistItem>()
-                            (results.firstOrNull { it.title.equals(artist.name, ignoreCase = true) }
-                                ?: results.firstOrNull())?.thumbnail
-                        }.getOrNull()
-                    artist.name to thumbnail
-                }
-            }.awaitAll().forEach { (name, thumbnail) -> artistThumbnails[name] = thumbnail }
+            topArtists
+                .take(12)
+                .filterNot { artistThumbnails.containsKey(it.name) }
+                .map { artist ->
+                    async {
+                        val thumbnail =
+                            runCatching {
+                                val results =
+                                    GlobalYouTubeRepository.instance
+                                        .search(artist.name)
+                                        .filterIsInstance<ArtistItem>()
+                                (
+                                    results.firstOrNull { it.title.equals(artist.name, ignoreCase = true) }
+                                        ?: results.firstOrNull()
+                                )?.thumbnail
+                            }.getOrNull()
+                        artist.name to thumbnail
+                    }
+                }.awaitAll()
+                .forEach { (name, thumbnail) -> artistThumbnails[name] = thumbnail }
         }
     }
 
@@ -126,7 +133,10 @@ fun StatsScreen(colorScheme: ColorScheme) {
         onPeriodSelected = { period = it },
         onRefresh = { refreshKey++ },
         onItemClick = { item ->
-            item.id.removePrefix("track:").takeIf { item.id.startsWith("track:") }?.let(PlayerState::playFromId)
+            item.id
+                .removePrefix("track:")
+                .takeIf { item.id.startsWith("track:") }
+                ?.let(PlayerState::playFromId)
         },
     )
 }

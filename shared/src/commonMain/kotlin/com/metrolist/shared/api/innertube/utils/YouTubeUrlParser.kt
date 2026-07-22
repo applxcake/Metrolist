@@ -86,13 +86,12 @@ object YouTubeUrlParser {
 
     fun extractVideoId(url: String): String? = (parse(url) as? ParsedUrl.Video)?.id
 
-    fun extractPlaylistId(url: String): String? {
-        return when (val parsed = parse(url)) {
+    fun extractPlaylistId(url: String): String? =
+        when (val parsed = parse(url)) {
             is ParsedUrl.Playlist -> parsed.id
             is ParsedUrl.Album -> parsed.id
             else -> null
         }
-    }
 
     fun createWatchEndpoint(url: String): WatchEndpoint? =
         extractVideoId(url)?.let { videoId ->

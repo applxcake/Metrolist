@@ -5,15 +5,6 @@
 
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.LyricsState
-import com.metrolist.desktop.constants.BottomPlayerHeight
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.desktop.utils.SkiaCacheCleaner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
@@ -28,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +37,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.constants.BottomPlayerHeight
+import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.utils.SkiaCacheCleaner
+import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun ExpandedPlayerView(
@@ -64,9 +64,10 @@ fun ExpandedPlayerView(
         val maxHeight = maxHeight - BottomPlayerHeight
 
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(maxHeight),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(maxHeight),
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 2.dp,
@@ -74,34 +75,38 @@ fun ExpandedPlayerView(
             Column(modifier = Modifier.fillMaxSize()) {
                 // Handle bar for dragging
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
-                        modifier = Modifier
-                            .width(32.dp)
-                            .height(4.dp)
-                            .background(
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                RoundedCornerShape(2.dp)
-                            )
+                        modifier =
+                            Modifier
+                                .width(32.dp)
+                                .height(4.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    RoundedCornerShape(2.dp),
+                                ),
                     )
                 }
 
                 // Header with album art and song info
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Album art
                     Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                        modifier =
+                            Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(8.dp)),
                     ) {
                         AsyncImage(
                             url = currentTrack?.thumbnail ?: "",
@@ -119,7 +124,7 @@ fun ExpandedPlayerView(
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
                         Text(
                             currentTrack?.artists?.joinToString { it.name } ?: "",
@@ -127,7 +132,7 @@ fun ExpandedPlayerView(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(),
                         )
                     }
 
@@ -146,7 +151,7 @@ fun ExpandedPlayerView(
                         Tab(
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
-                            text = { Text(title) }
+                            text = { Text(title) },
                         )
                     }
                 }
@@ -174,9 +179,10 @@ private fun LyricsTabContent() {
     val textSize = Settings.shared.lyricsTextSize * 1.2f
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 16.dp)
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         LyricsView(
             noLyricsText = "No lyrics for this track",

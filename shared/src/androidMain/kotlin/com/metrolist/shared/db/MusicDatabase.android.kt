@@ -93,7 +93,8 @@ val MIGRATION_38_39 =
                 // 1. Handle speed_dial table: standalone uses `speed_dial_item` without `index`.
                 //    KMP already renamed it to `speed_dial` and added `index` in 36→37.
                 val hasOldTable =
-                    db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='speed_dial_item'")
+                    db
+                        .query("SELECT name FROM sqlite_master WHERE type='table' AND name='speed_dial_item'")
                         .use { it.moveToFirst() }
                 if (hasOldTable) {
                     // Rename standalone table to KMP name and add missing `index` column
@@ -133,8 +134,9 @@ val MIGRATION_38_39 =
                     table: String,
                     column: String,
                     expected: String,
-                ): Boolean {
-                    return db.query("PRAGMA table_info($table)")
+                ): Boolean =
+                    db
+                        .query("PRAGMA table_info($table)")
                         .use { c ->
                             val nameIdx = c.getColumnIndexOrThrow("name")
                             val dfltIdx = c.getColumnIndexOrThrow("dflt_value")
@@ -147,7 +149,6 @@ val MIGRATION_38_39 =
                             }
                             match
                         }
-                }
 
                 // 2. Fix `song` table: standalone used `DEFAULT 0` for some booleans.
                 //    KMP's 36→37 migration already recreated them with `DEFAULT false`.
@@ -245,7 +246,9 @@ val MIGRATION_38_39 =
                         )
                         """.trimIndent(),
                     )
-                    db.execSQL("INSERT INTO artist_new SELECT id, name, thumbnailUrl, channelId, lastUpdateTime, bookmarkedAt, isLocal, isPodcastChannel FROM artist")
+                    db.execSQL(
+                        "INSERT INTO artist_new SELECT id, name, thumbnailUrl, channelId, lastUpdateTime, bookmarkedAt, isLocal, isPodcastChannel FROM artist",
+                    )
                     db.execSQL("DROP TABLE artist")
                     db.execSQL("ALTER TABLE artist_new RENAME TO artist")
                 }
@@ -397,5 +400,15 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
         .databaseBuilder<MusicDatabase>(
             context = appContext,
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45)
+        ).addMigrations(
+            MIGRATION_36_37,
+            MIGRATION_37_38,
+            MIGRATION_38_39,
+            MIGRATION_39_40,
+            MIGRATION_40_41,
+            MIGRATION_41_42,
+            MIGRATION_42_43,
+            MIGRATION_43_44,
+            MIGRATION_44_45,
+        )
 }

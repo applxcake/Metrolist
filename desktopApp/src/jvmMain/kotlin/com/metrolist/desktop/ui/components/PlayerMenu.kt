@@ -5,11 +5,6 @@
 
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.state.PlayerState
-
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,8 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,10 +43,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlin.math.roundToInt
 
@@ -97,7 +96,14 @@ fun LyricsActionsMenuCard(
     // --- Search Lyrics Dialog ---
     var showSearchDialog by remember { mutableStateOf(false) }
     var searchTitle by remember { mutableStateOf(PlayerState.currentTrack?.title.orEmpty()) }
-    var searchArtist by remember { mutableStateOf(PlayerState.currentTrack?.artists?.joinToString { it.name }.orEmpty()) }
+    var searchArtist by remember {
+        mutableStateOf(
+            PlayerState.currentTrack
+                ?.artists
+                ?.joinToString { it.name }
+                .orEmpty(),
+        )
+    }
     if (showSearchDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showSearchDialog = false },
@@ -126,9 +132,15 @@ fun LyricsActionsMenuCard(
                     showSearchDialog = false
                     try {
                         java.awt.Desktop.getDesktop().browse(
-                            java.net.URI("https://www.google.com/search?q=${java.net.URLEncoder.encode("$searchArtist $searchTitle lyrics", "UTF-8")}"),
+                            java.net.URI(
+                                "https://www.google.com/search?q=${java.net.URLEncoder.encode(
+                                    "$searchArtist $searchTitle lyrics",
+                                    "UTF-8",
+                                )}",
+                            ),
                         )
-                    } catch (_: Exception) { }
+                    } catch (_: Exception) {
+                    }
                 }) { Text("Search online") }
             },
             dismissButton = {
@@ -177,28 +189,38 @@ fun LyricsActionsMenuCard(
             title = { Text("Choose lyrics") },
             text = {
                 when {
-                    LyricsState.isProviderResultsLoading -> Text("Loading provider results...")
-                    LyricsState.providerResults.isEmpty() -> Text(LyricsState.providerResultsError ?: "No provider results found")
-                    else -> Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                    ) {
-                        LyricsState.providerResults.forEach { result ->
-                            Surface(
-                                onClick = {
-                                    PlayerState.currentTrack?.let { LyricsState.selectProviderResult(it, result) }
-                                    showProviderDialog = false
-                                    onDismiss()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = colorScheme.surfaceContainer,
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(result.providerName)
-                                    Text(
-                                        result.timingKind.name.lowercase().replace('_', ' '),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colorScheme.onSurfaceVariant,
-                                    )
+                    LyricsState.isProviderResultsLoading -> {
+                        Text("Loading provider results...")
+                    }
+
+                    LyricsState.providerResults.isEmpty() -> {
+                        Text(LyricsState.providerResultsError ?: "No provider results found")
+                    }
+
+                    else -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        ) {
+                            LyricsState.providerResults.forEach { result ->
+                                Surface(
+                                    onClick = {
+                                        PlayerState.currentTrack?.let { LyricsState.selectProviderResult(it, result) }
+                                        showProviderDialog = false
+                                        onDismiss()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = colorScheme.surfaceContainer,
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(result.providerName)
+                                        Text(
+                                            result.timingKind.name
+                                                .lowercase()
+                                                .replace('_', ' '),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -226,9 +248,10 @@ fun LyricsActionsMenuCard(
             tonalElevation = 0.dp,
         ) {
             Column(
-                modifier = Modifier
-                    .padding(vertical = 8.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .padding(vertical = 8.dp)
+                        .verticalScroll(rememberScrollState()),
             ) {
                 // Action grid: Edit, Refetch, Search, Copy
                 Row(
@@ -260,7 +283,11 @@ fun LyricsActionsMenuCard(
                         modifier = Modifier.weight(1f),
                     ) {
                         searchTitle = PlayerState.currentTrack?.title.orEmpty()
-                        searchArtist = PlayerState.currentTrack?.artists?.joinToString { it.name }.orEmpty()
+                        searchArtist =
+                            PlayerState.currentTrack
+                                ?.artists
+                                ?.joinToString { it.name }
+                                .orEmpty()
                         showSearchDialog = true
                     }
                     LyricsActionChip(
@@ -335,7 +362,14 @@ fun LyricsActionsMenuCard(
                 LyricsToggleRow(
                     icon = MetrolistIcons.Outlined.Translate,
                     title = "AI translation",
-                    subtitle = if (com.metrolist.shared.settings.Settings.shared.lyricsAiActivationMode == "Manual") "Manual: translate this track" else "Automatic mode",
+                    subtitle =
+                        if (com.metrolist.shared.settings.Settings.shared.lyricsAiActivationMode ==
+                            "Manual"
+                        ) {
+                            "Manual: translate this track"
+                        } else {
+                            "Automatic mode"
+                        },
                     checked = aiTranslationChecked,
                     enabled = com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled,
                     colorScheme = colorScheme,
@@ -399,11 +433,12 @@ private fun LyricsToggleRow(
 ) {
     val contentAlpha = if (enabled) 1f else 0.5f
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = enabled) { onCheckedChange(!checked) }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -420,7 +455,7 @@ private fun LyricsToggleRow(
                 color = colorScheme.onSurface.copy(alpha = contentAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee()
+                modifier = Modifier.basicMarquee(),
             )
             Text(
                 text = subtitle,
@@ -428,7 +463,7 @@ private fun LyricsToggleRow(
                 color = colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee()
+                modifier = Modifier.basicMarquee(),
             )
         }
         com.metrolist.shared.ui.components.ExpressiveSwitch(
@@ -517,7 +552,14 @@ fun PlayerMenuPanel(
                         PlayerMenuAction(
                             MetrolistIcons.Filled.Remove,
                             if (PlayerState.isDisliked(track.id)) "Remove dislike" else "Dislike song",
-                            if (PlayerState.isDisliked(track.id)) "Allow this song to be liked again" else "Dislike this song on YouTube Music",
+                            if (PlayerState.isDisliked(
+                                    track.id,
+                                )
+                            ) {
+                                "Allow this song to be liked again"
+                            } else {
+                                "Dislike this song on YouTube Music"
+                            },
                         ) {
                             PlayerState.toggleDislike(track)
                             onDismiss()
@@ -580,7 +622,7 @@ fun PlayerMenuPanel(
                     onToggleQueue?.let { toggle ->
                         PlayerMenuAction(
                             if (isQueueActive) MetrolistIcons.AutoMirrored.Filled.QueueMusic else MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            if (isQueueActive) "Hide queue" else "Show queue"
+                            if (isQueueActive) "Hide queue" else "Show queue",
                         ) {
                             toggle()
                             onDismiss()
@@ -589,7 +631,7 @@ fun PlayerMenuPanel(
                     onToggleLyrics?.let { toggle ->
                         PlayerMenuAction(
                             com.metrolist.shared.ui.icons.LyricsIcon,
-                            if (isLyricsActive) "Hide lyrics" else "Show lyrics"
+                            if (isLyricsActive) "Hide lyrics" else "Show lyrics",
                         ) {
                             toggle()
                             onDismiss()
@@ -598,7 +640,7 @@ fun PlayerMenuPanel(
                     onToggleFullscreen?.let { toggle ->
                         PlayerMenuAction(
                             if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                            if (isFullscreen) "Exit fullscreen" else "Fullscreen"
+                            if (isFullscreen) "Exit fullscreen" else "Fullscreen",
                         ) {
                             toggle()
                             onDismiss()

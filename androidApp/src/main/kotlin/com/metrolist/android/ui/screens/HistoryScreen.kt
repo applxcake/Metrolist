@@ -1,6 +1,5 @@
 package com.metrolist.android.ui.screens
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -28,17 +27,16 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.IconButton
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,25 +46,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
-import kotlinx.coroutines.launch
-import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.android.viewmodels.HistorySortMode
+import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.android.viewmodels.presentHistory
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -98,21 +98,23 @@ fun HistoryScreen(
         }
     }
 
-    val displayedEntries = remember(uiState.entries, uiState.query, uiState.sortMode) {
-        presentHistory(uiState.entries, uiState.query, uiState.sortMode)
-    }
+    val displayedEntries =
+        remember(uiState.entries, uiState.query, uiState.sortMode) {
+            presentHistory(uiState.entries, uiState.query, uiState.sortMode)
+        }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
     val todayLabel = stringResource(R.string.today)
     val yesterdayLabel = stringResource(R.string.yesterday)
     val thisWeekLabel = stringResource(R.string.this_week)
     val lastWeekLabel = stringResource(R.string.last_week)
-    val grouped = remember(displayedEntries, uiState.sortMode, todayLabel, yesterdayLabel, thisWeekLabel, lastWeekLabel) {
-        if (uiState.sortMode == HistorySortMode.NEWEST || uiState.sortMode == HistorySortMode.OLDEST) {
-            groupHistoryByDate(displayedEntries, todayLabel, yesterdayLabel, thisWeekLabel, lastWeekLabel)
-        } else {
-            linkedMapOf("" to displayedEntries)
+    val grouped =
+        remember(displayedEntries, uiState.sortMode, todayLabel, yesterdayLabel, thisWeekLabel, lastWeekLabel) {
+            if (uiState.sortMode == HistorySortMode.NEWEST || uiState.sortMode == HistorySortMode.OLDEST) {
+                groupHistoryByDate(displayedEntries, todayLabel, yesterdayLabel, thisWeekLabel, lastWeekLabel)
+            } else {
+                linkedMapOf("" to displayedEntries)
+            }
         }
-    }
 
     Scaffold(
         topBar = {
@@ -151,7 +153,11 @@ fun HistoryScreen(
             when {
                 uiState.isLoading && !isRefreshing -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.history_loading), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.history_loading),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
@@ -231,7 +237,10 @@ fun HistoryScreen(
                                     }
                                     if (uiState.selectedIds.isNotEmpty()) {
                                         TextButton(onClick = { showBulkDelete = true }) {
-                                            Text(stringResource(R.string.delete_selected_count, uiState.selectedIds.size), color = MaterialTheme.colorScheme.error)
+                                            Text(
+                                                stringResource(R.string.delete_selected_count, uiState.selectedIds.size),
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
                                         }
                                     }
                                 }
@@ -267,10 +276,13 @@ fun HistoryScreen(
                                             SongItem(
                                                 id = entry.songId,
                                                 title = entry.title,
-                                                artists = listOf(ArtistTiny(
-                                                    id = null,
-                                                    name = entry.artists.split(", ").firstOrNull() ?: entry.artists,
-                                                )),
+                                                artists =
+                                                    listOf(
+                                                        ArtistTiny(
+                                                            id = null,
+                                                            name = entry.artists.split(", ").firstOrNull() ?: entry.artists,
+                                                        ),
+                                                    ),
                                                 album = null,
                                                 thumbnail = entry.thumbnailUrl,
                                             ),
@@ -318,9 +330,11 @@ fun HistoryScreen(
             if (showBulkDelete) {
                 BulkDeleteHistoryDialog(
                     count = uiState.selectedIds.size,
-                    canDeleteRemote = uiState.canDeleteRemote && uiState.entries.any {
-                        it.id in uiState.selectedIds && !it.remoteFeedbackToken.isNullOrBlank()
-                    },
+                    canDeleteRemote =
+                        uiState.canDeleteRemote &&
+                            uiState.entries.any {
+                                it.id in uiState.selectedIds && !it.remoteFeedbackToken.isNullOrBlank()
+                            },
                     onDismiss = { showBulkDelete = false },
                     onDeleteLocal = {
                         showBulkDelete = false
@@ -361,14 +375,16 @@ private fun HistoryEntryRow(
     onToggleSelection: () -> Unit,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clickable(onClick = onPlay),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .clickable(onClick = onPlay),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -404,10 +420,20 @@ private fun HistoryEntryRow(
             Spacer(Modifier.width(8.dp))
             Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
             IconButton(onClick = onEdit) {
-                Icon(MetrolistIcons.Outlined.Edit, stringResource(R.string.edit), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(
+                    MetrolistIcons.Outlined.Edit,
+                    stringResource(R.string.edit),
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             IconButton(onClick = onDelete) {
-                Icon(MetrolistIcons.Outlined.Delete, stringResource(R.string.delete), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
+                Icon(
+                    MetrolistIcons.Outlined.Delete,
+                    stringResource(R.string.delete),
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                )
             }
         }
     }
@@ -505,11 +531,12 @@ private fun EditHistoryDialog(
                     onValueChange = { title = it },
                     label = { Text(stringResource(R.string.title)) },
                     isError = showValidationErrors && title.isBlank(),
-                    supportingText = if (showValidationErrors && title.isBlank()) {
-                        { Text(required) }
-                    } else {
-                        null
-                    },
+                    supportingText =
+                        if (showValidationErrors && title.isBlank()) {
+                            { Text(required) }
+                        } else {
+                            null
+                        },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -546,13 +573,14 @@ private fun EditHistoryDialog(
 }
 
 private val HistorySortMode.labelRes: Int
-    get() = when (this) {
-        HistorySortMode.NEWEST -> R.string.collection_sort_newest
-        HistorySortMode.OLDEST -> R.string.collection_sort_oldest
-        HistorySortMode.TITLE -> R.string.collection_sort_title
-        HistorySortMode.ARTIST -> R.string.sort_by_artist
-        HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
-    }
+    get() =
+        when (this) {
+            HistorySortMode.NEWEST -> R.string.collection_sort_newest
+            HistorySortMode.OLDEST -> R.string.collection_sort_oldest
+            HistorySortMode.TITLE -> R.string.collection_sort_title
+            HistorySortMode.ARTIST -> R.string.sort_by_artist
+            HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
+        }
 
 private fun groupHistoryByDate(
     entries: List<HistoryEntry>,
@@ -567,13 +595,14 @@ private fun groupHistoryByDate(
     val result = LinkedHashMap<String, List<HistoryEntry>>()
     for (entry in entries) {
         val date = Instant.ofEpochMilli(entry.playedAt).atZone(tz).toLocalDate()
-        val bucket = when {
-            date == now -> todayLabel
-            date == now.minusDays(1) -> yesterdayLabel
-            date.isAfter(now.minusDays(7)) -> thisWeekLabel
-            date.isAfter(now.minusDays(14)) -> lastWeekLabel
-            else -> date.format(monthFmt)
-        }
+        val bucket =
+            when {
+                date == now -> todayLabel
+                date == now.minusDays(1) -> yesterdayLabel
+                date.isAfter(now.minusDays(7)) -> thisWeekLabel
+                date.isAfter(now.minusDays(14)) -> lastWeekLabel
+                else -> date.format(monthFmt)
+            }
         @Suppress("UNCHECKED_CAST")
         (result.getOrPut(bucket) { mutableListOf() } as MutableList<HistoryEntry>).add(entry)
     }
@@ -584,15 +613,20 @@ private fun groupHistoryByDate(
 private fun historyRelativeTime(ms: Long): String {
     val diff = (System.currentTimeMillis() - ms).coerceAtLeast(0L)
     return when {
-        diff < 60_000L -> stringResource(R.string.history_just_now)
+        diff < 60_000L -> {
+            stringResource(R.string.history_just_now)
+        }
+
         diff < 3_600_000L -> {
             val minutes = (diff / 60_000).toInt()
             pluralStringResource(R.plurals.history_minutes_ago, minutes, minutes)
         }
+
         diff < 86_400_000L -> {
             val hours = (diff / 3_600_000).toInt()
             pluralStringResource(R.plurals.history_hours_ago, hours, hours)
         }
+
         else -> {
             val days = (diff / 86_400_000).toInt()
             pluralStringResource(R.plurals.history_days_ago, days, days)

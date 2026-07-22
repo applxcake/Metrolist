@@ -6,17 +6,17 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.api.YouTubeHistoryEntry
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.model.SongItem
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.nio.file.Files
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.StandardCopyOption
 
 data class HistoryEntry(
     val id: Long,
@@ -80,7 +80,14 @@ object HistoryRepository {
                 }
             }
             DriverManager.getConnection("jdbc:sqlite:${tempFile.absolutePath}").use { migrated ->
-                check(migrated.createStatement().use { it.executeQuery("PRAGMA integrity_check").use { result -> result.next() && result.getString(1) == "ok" } }) {
+                check(
+                    migrated.createStatement().use {
+                        it.executeQuery("PRAGMA integrity_check").use { result ->
+                            result.next() &&
+                                result.getString(1) == "ok"
+                        }
+                    },
+                ) {
                     "Legacy history database failed integrity check"
                 }
             }
@@ -90,7 +97,9 @@ object HistoryRepository {
                 Files.move(tempFile.toPath(), newFile.toPath())
             }
             listOf(oldFile, File(oldFile.path + "-wal"), File(oldFile.path + "-shm")).forEach { legacyFile ->
-                check(!legacyFile.exists() || legacyFile.delete()) { "Migrated history database but could not delete ${legacyFile.absolutePath}" }
+                check(
+                    !legacyFile.exists() || legacyFile.delete(),
+                ) { "Migrated history database but could not delete ${legacyFile.absolutePath}" }
             }
         }
 
@@ -100,54 +109,60 @@ object HistoryRepository {
         newFile
     }
 
-    private val connectionDelegate = lazy {
-        Class.forName("org.sqlite.JDBC")
-        DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").also { conn ->
-            conn.createStatement().use { stmt ->
-                stmt.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS play_history (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        song_id TEXT NOT NULL,
-                        title TEXT NOT NULL,
-                        artists TEXT NOT NULL,
-                        album TEXT,
-                        duration INTEGER,
-                        thumbnail_url TEXT,
-                        played_at INTEGER NOT NULL,
-                        source TEXT NOT NULL DEFAULT 'LOCAL',
-                        remote_feedback_token TEXT,
-                        remote_synced INTEGER NOT NULL DEFAULT 0
+    private val connectionDelegate =
+        lazy {
+            Class.forName("org.sqlite.JDBC")
+            DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").also { conn ->
+                conn.createStatement().use { stmt ->
+                    stmt.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS play_history (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            song_id TEXT NOT NULL,
+                            title TEXT NOT NULL,
+                            artists TEXT NOT NULL,
+                            album TEXT,
+                            duration INTEGER,
+                            thumbnail_url TEXT,
+                            played_at INTEGER NOT NULL,
+                            source TEXT NOT NULL DEFAULT 'LOCAL',
+                            remote_feedback_token TEXT,
+                            remote_synced INTEGER NOT NULL DEFAULT 0
+                        )
+                        """.trimIndent(),
                     )
-                    """.trimIndent(),
-                )
-                stmt.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS scrobble_queue (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        track TEXT NOT NULL,
-                        artist TEXT NOT NULL,
-                        album TEXT,
-                        album_artist TEXT,
-                        duration INTEGER,
-                        timestamp INTEGER NOT NULL
+                    stmt.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS scrobble_queue (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            track TEXT NOT NULL,
+                            artist TEXT NOT NULL,
+                            album TEXT,
+                            album_artist TEXT,
+                            duration INTEGER,
+                            timestamp INTEGER NOT NULL
+                        )
+                        """.trimIndent(),
                     )
-                    """.trimIndent(),
-                )
-                val columns = stmt.executeQuery("PRAGMA table_info(play_history)").use { result ->
-                    buildSet { while (result.next()) add(result.getString("name")) }
+                    val columns =
+                        stmt.executeQuery("PRAGMA table_info(play_history)").use { result ->
+                            buildSet { while (result.next()) add(result.getString("name")) }
+                        }
+                    if ("album" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN album TEXT")
+                    if ("duration" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN duration INTEGER")
+                    if ("source" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'")
+                    if ("remote_feedback_token" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN remote_feedback_token TEXT")
+                    if ("remote_synced" !in
+                        columns
+                    ) {
+                        stmt.execute("ALTER TABLE play_history ADD COLUMN remote_synced INTEGER NOT NULL DEFAULT 0")
+                    }
+                    stmt.execute("CREATE INDEX IF NOT EXISTS idx_played_at ON play_history(played_at)")
+                    stmt.execute("CREATE INDEX IF NOT EXISTS idx_song_id   ON play_history(song_id)")
+                    stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_remote_feedback_token ON play_history(remote_feedback_token)")
                 }
-                if ("album" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN album TEXT")
-                if ("duration" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN duration INTEGER")
-                if ("source" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'")
-                if ("remote_feedback_token" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN remote_feedback_token TEXT")
-                if ("remote_synced" !in columns) stmt.execute("ALTER TABLE play_history ADD COLUMN remote_synced INTEGER NOT NULL DEFAULT 0")
-                stmt.execute("CREATE INDEX IF NOT EXISTS idx_played_at ON play_history(played_at)")
-                stmt.execute("CREATE INDEX IF NOT EXISTS idx_song_id   ON play_history(song_id)")
-                stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_remote_feedback_token ON play_history(remote_feedback_token)")
             }
         }
-    }
     private val connection: Connection by connectionDelegate
 
     private fun visibleHistoryFilter(): SqlFilter {
@@ -465,19 +480,20 @@ object HistoryRepository {
         val idList = ids.toList()
         val placeholders = List(idList.size) { "?" }.joinToString(",")
         if (deleteRemote) {
-            val tokens = synchronized(this) {
-                try {
-                    connection.prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id IN ($placeholders)").use { stmt ->
-                        idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
-                        val result = stmt.executeQuery()
-                        buildList {
-                            while (result.next()) result.getString(1)?.takeIf(String::isNotBlank)?.let(::add)
-                        }.distinct()
+            val tokens =
+                synchronized(this) {
+                    try {
+                        connection.prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id IN ($placeholders)").use { stmt ->
+                            idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
+                            val result = stmt.executeQuery()
+                            buildList {
+                                while (result.next()) result.getString(1)?.takeIf(String::isNotBlank)?.let(::add)
+                            }.distinct()
+                        }
+                    } catch (e: SQLException) {
+                        throw IllegalStateException("Failed to read remote history tokens", e)
                     }
-                } catch (e: SQLException) {
-                    throw IllegalStateException("Failed to read remote history tokens", e)
                 }
-            }
             GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
         }
         synchronized(this) {
@@ -492,7 +508,10 @@ object HistoryRepository {
         }
     }
 
-    private fun importYouTubeHistoryEntry(entry: YouTubeHistoryEntry, index: Int) {
+    private fun importYouTubeHistoryEntry(
+        entry: YouTubeHistoryEntry,
+        index: Int,
+    ) {
         val song = entry.song
         if (song.id.isBlank()) return
         val playedAt = estimatePlayedAtMs(entry.playedText, index)
@@ -576,28 +595,35 @@ object HistoryRepository {
             throw IllegalStateException("Failed to read remote feedback token", e)
         }
 
-    private fun estimatePlayedAtMs(playedText: String, index: Int): Long {
+    private fun estimatePlayedAtMs(
+        playedText: String,
+        index: Int,
+    ): Long {
         val now = System.currentTimeMillis()
         val lower = playedText.lowercase()
         val count = Regex("""\d+""").find(lower)?.value?.toLongOrNull() ?: 1L
-        val base = when {
-            "minute" in lower -> now - count * 60_000L
-            "hour" in lower -> now - count * 3_600_000L
-            "day" in lower && "today" !in lower -> now - count * DAY_MS
-            "week" in lower && "this week" !in lower && "last week" !in lower -> now - count * 7 * DAY_MS
-            "month" in lower && "this month" !in lower && "last month" !in lower -> now - count * 30 * DAY_MS
-            "year" in lower -> now - count * 365 * DAY_MS
-            "yesterday" in lower -> now - DAY_MS
-            "last week" in lower -> now - 10 * DAY_MS
-            "this week" in lower -> now - 3 * DAY_MS
-            "last month" in lower -> now - 45 * DAY_MS
-            "this month" in lower -> now - 15 * DAY_MS
-            else -> now
-        }
+        val base =
+            when {
+                "minute" in lower -> now - count * 60_000L
+                "hour" in lower -> now - count * 3_600_000L
+                "day" in lower && "today" !in lower -> now - count * DAY_MS
+                "week" in lower && "this week" !in lower && "last week" !in lower -> now - count * 7 * DAY_MS
+                "month" in lower && "this month" !in lower && "last month" !in lower -> now - count * 30 * DAY_MS
+                "year" in lower -> now - count * 365 * DAY_MS
+                "yesterday" in lower -> now - DAY_MS
+                "last week" in lower -> now - 10 * DAY_MS
+                "this week" in lower -> now - 3 * DAY_MS
+                "last month" in lower -> now - 45 * DAY_MS
+                "this month" in lower -> now - 15 * DAY_MS
+                else -> now
+            }
         return base - index * 1000L
     }
 
-    @Synchronized fun getScrobblesPerDay(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<String, Int> =
+    @Synchronized fun getScrobblesPerDay(
+        sinceMs: Long,
+        untilMs: Long = Long.MAX_VALUE,
+    ): Map<String, Int> =
         try {
             val filter = visibleHistoryFilter()
             connection
@@ -624,7 +650,10 @@ object HistoryRepository {
             throw IllegalStateException("Failed to read daily scrobbles", e)
         }
 
-    @Synchronized fun getScrobblesPerHour(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<Int, Int> =
+    @Synchronized fun getScrobblesPerHour(
+        sinceMs: Long,
+        untilMs: Long = Long.MAX_VALUE,
+    ): Map<Int, Int> =
         try {
             val filter = visibleHistoryFilter()
             connection

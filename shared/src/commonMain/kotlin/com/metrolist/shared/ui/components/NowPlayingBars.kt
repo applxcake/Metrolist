@@ -42,30 +42,31 @@ fun NowPlayingBars(
         )
         return
     }
-    val heights = if (animated) {
-        val infiniteTransition = rememberInfiniteTransition(label = "bars")
-        val bar1 by infiniteTransition.animateFloat(
-            0.3f,
-            1f,
-            infiniteRepeatable(tween(400), androidx.compose.animation.core.RepeatMode.Reverse),
-            label = "b1",
-        )
-        val bar2 by infiniteTransition.animateFloat(
-            1f,
-            0.3f,
-            infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
-            label = "b2",
-        )
-        val bar3 by infiniteTransition.animateFloat(
-            0.5f,
-            1f,
-            infiniteRepeatable(tween(350, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
-            label = "b3",
-        )
-        listOf(bar1, bar2, bar3)
-    } else {
-        listOf(0.45f, 1f, 0.7f)
-    }
+    val heights =
+        if (animated) {
+            val infiniteTransition = rememberInfiniteTransition(label = "bars")
+            val bar1 by infiniteTransition.animateFloat(
+                0.3f,
+                1f,
+                infiniteRepeatable(tween(400), androidx.compose.animation.core.RepeatMode.Reverse),
+                label = "b1",
+            )
+            val bar2 by infiniteTransition.animateFloat(
+                1f,
+                0.3f,
+                infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+                label = "b2",
+            )
+            val bar3 by infiniteTransition.animateFloat(
+                0.5f,
+                1f,
+                infiniteRepeatable(tween(350, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+                label = "b3",
+            )
+            listOf(bar1, bar2, bar3)
+        } else {
+            listOf(0.45f, 1f, 0.7f)
+        }
 
     Row(
         modifier

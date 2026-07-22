@@ -75,15 +75,19 @@ interface SpeedDialDao {
         deleteAll()
     }
 
-    private suspend fun move(id: String, offset: Int) {
+    private suspend fun move(
+        id: String,
+        offset: Int,
+    ) {
         val current = getAllOnce()
         val fromIndex = current.indexOfFirst { it.id == id }
         if (fromIndex == -1) return
         val toIndex = (fromIndex + offset).coerceIn(current.indices)
         if (fromIndex == toIndex) return
-        val updated = current.toMutableList().apply {
-            add(toIndex, removeAt(fromIndex))
-        }
+        val updated =
+            current.toMutableList().apply {
+                add(toIndex, removeAt(fromIndex))
+            }
         writeOrder(updated)
     }
 

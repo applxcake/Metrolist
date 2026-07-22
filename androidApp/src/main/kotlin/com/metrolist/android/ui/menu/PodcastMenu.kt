@@ -67,16 +67,30 @@ fun PodcastMenu(
                 actions =
                     listOfNotNull(
                         onPlayNext?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.play_next), stringResource(R.string.play_next_desc), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.play_next,
+                                ),
+                                stringResource(R.string.play_next_desc),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                         onAddToQueue?.let {
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.add_to_queue), stringResource(R.string.add_to_queue_desc), onClick = {
-                                it()
-                                onDismiss()
-                            })
+                            PlayerMenuAction(
+                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(
+                                    R.string.add_to_queue,
+                                ),
+                                stringResource(R.string.add_to_queue_desc),
+                                onClick = {
+                                    it()
+                                    onDismiss()
+                                },
+                            )
                         },
                     ),
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -105,7 +119,9 @@ fun PodcastMenu(
                     PlayerMenuAction(
                         if (downloadAction.isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
                         stringResource(if (downloadAction.isDownloaded) R.string.remove_download else R.string.action_download),
-                        stringResource(if (downloadAction.isDownloaded) R.string.delete_downloaded_episodes else R.string.save_podcast_episodes),
+                        stringResource(
+                            if (downloadAction.isDownloaded) R.string.delete_downloaded_episodes else R.string.save_podcast_episodes,
+                        ),
                     ) {
                         downloadAction.invoke()
                         onDismiss()

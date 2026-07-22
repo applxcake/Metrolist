@@ -13,7 +13,9 @@ data class ScrobbleAccount(
 
 object ScrobbleSessions {
     private val mutex = Mutex()
+
     @Volatile private var lastFmAccount: ScrobbleAccount? = loadLastFmAccount()
+
     @Volatile private var listenBrainzAccount: ScrobbleAccount? = loadListenBrainzAccount()
 
     fun current(provider: ScrobbleProvider): ScrobbleAccount? =
@@ -27,11 +29,17 @@ object ScrobbleSessions {
         listenBrainzAccount = loadListenBrainzAccount()
     }
 
-    suspend fun enqueueIfCurrent(account: ScrobbleAccount, scrobble: PendingScrobble) = mutex.withLock {
+    suspend fun enqueueIfCurrent(
+        account: ScrobbleAccount,
+        scrobble: PendingScrobble,
+    ) = mutex.withLock {
         if (current(account.provider) == account) PendingScrobbleStore.upsert(scrobble)
     }
 
-    suspend fun connectLastFm(account: String, credential: String) = mutex.withLock {
+    suspend fun connectLastFm(
+        account: String,
+        credential: String,
+    ) = mutex.withLock {
         require(account.isNotBlank() && credential.isNotBlank())
         PendingScrobbleStore.clear(ScrobbleProvider.LAST_FM)
         Settings.shared.lastFmUsername = account
@@ -40,7 +48,10 @@ object ScrobbleSessions {
         lastFmAccount = ScrobbleAccount(ScrobbleProvider.LAST_FM, account, credential)
     }
 
-    suspend fun connectListenBrainz(account: String, credential: String) = mutex.withLock {
+    suspend fun connectListenBrainz(
+        account: String,
+        credential: String,
+    ) = mutex.withLock {
         require(account.isNotBlank() && credential.isNotBlank())
         PendingScrobbleStore.clear(ScrobbleProvider.LISTEN_BRAINZ)
         Settings.shared.listenBrainzUsername = account
@@ -49,30 +60,37 @@ object ScrobbleSessions {
         listenBrainzAccount = ScrobbleAccount(ScrobbleProvider.LISTEN_BRAINZ, account, credential)
     }
 
-    suspend fun disconnect(provider: ScrobbleProvider, expectedCredential: String? = null): Boolean = mutex.withLock {
-        val current = current(provider)
-        if (expectedCredential != null && current?.credential != expectedCredential) return@withLock false
-        when (provider) {
-            ScrobbleProvider.LAST_FM -> {
-                lastFmAccount = null
-                LastFM.sessionKey = null
-                Settings.shared.lastFmSession = ""
-                Settings.shared.lastFmUsername = ""
+    suspend fun disconnect(
+        provider: ScrobbleProvider,
+        expectedCredential: String? = null,
+    ): Boolean =
+        mutex.withLock {
+            val current = current(provider)
+            if (expectedCredential != null && current?.credential != expectedCredential) return@withLock false
+            when (provider) {
+                ScrobbleProvider.LAST_FM -> {
+                    lastFmAccount = null
+                    LastFM.sessionKey = null
+                    Settings.shared.lastFmSession = ""
+                    Settings.shared.lastFmUsername = ""
+                }
+
+                ScrobbleProvider.LISTEN_BRAINZ -> {
+                    listenBrainzAccount = null
+                    Settings.shared.listenBrainzToken = ""
+                    Settings.shared.listenBrainzUsername = ""
+                }
             }
-            ScrobbleProvider.LISTEN_BRAINZ -> {
-                listenBrainzAccount = null
-                Settings.shared.listenBrainzToken = ""
-                Settings.shared.listenBrainzUsername = ""
-            }
+            PendingScrobbleStore.clear(provider)
+            true
         }
-        PendingScrobbleStore.clear(provider)
-        true
-    }
 
     private fun loadLastFmAccount(): ScrobbleAccount? {
         val credential = LastFM.sessionKey.orEmpty()
         val account = Settings.shared.lastFmUsername
-        return if (credential.isBlank() || account.isBlank()) null else {
+        return if (credential.isBlank() || account.isBlank()) {
+            null
+        } else {
             ScrobbleAccount(ScrobbleProvider.LAST_FM, account, credential)
         }
     }
@@ -80,7 +98,9 @@ object ScrobbleSessions {
     private fun loadListenBrainzAccount(): ScrobbleAccount? {
         val credential = Settings.shared.listenBrainzToken
         val account = Settings.shared.listenBrainzUsername
-        return if (credential.isBlank() || account.isBlank()) null else {
+        return if (credential.isBlank() || account.isBlank()) {
+            null
+        } else {
             ScrobbleAccount(ScrobbleProvider.LISTEN_BRAINZ, account, credential)
         }
     }

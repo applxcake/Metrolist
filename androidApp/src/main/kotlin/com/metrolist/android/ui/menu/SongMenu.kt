@@ -23,8 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
@@ -105,7 +105,12 @@ fun SongMenu(
                             withContext(Dispatchers.IO) {
                                 addSongToPlaylist(database, playlist, song, allowDuplicate = true)
                             }
-                            Toast.makeText(context, resources.getString(R.string.added_to_named_playlist, playlist.title), Toast.LENGTH_SHORT).show()
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
                             onDismiss()
                         }
                     },
@@ -164,7 +169,9 @@ fun SongMenu(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
                 onCreatePlaylist =
-                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance.canManagePlaylists()) {
+                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                            .canManagePlaylists()
+                    ) {
                         { name -> createEditablePlaylist(database, name) }
                     } else {
                         null
@@ -180,14 +187,23 @@ fun SongMenu(
                                 Toast
                                     .makeText(
                                         context,
-                                        resources.getString(R.string.could_not_add_to_playlist, playlist.title, error.message ?: resources.getString(R.string.error_unknown)),
+                                        resources.getString(
+                                            R.string.could_not_add_to_playlist,
+                                            playlist.title,
+                                            error.message ?: resources.getString(R.string.error_unknown),
+                                        ),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 return@launch
                             }
                         when (result) {
                             AddSongToPlaylistResult.Added -> {
-                                Toast.makeText(context, resources.getString(R.string.added_to_named_playlist, playlist.title), Toast.LENGTH_SHORT).show()
+                                Toast
+                                    .makeText(
+                                        context,
+                                        resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                 onDismiss()
                             }
 
@@ -352,13 +368,21 @@ fun SongMenu(
                         }
                     },
                     onRefetch?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Refresh, stringResource(R.string.refetch), stringResource(R.string.refetch_desc)) {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Refresh,
+                            stringResource(R.string.refetch),
+                            stringResource(R.string.refetch_desc),
+                        ) {
                             it()
                             onDismiss()
                         }
                     },
                     onEdit?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Edit, stringResource(R.string.edit), stringResource(R.string.edit_song_description)) {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Edit,
+                            stringResource(R.string.edit),
+                            stringResource(R.string.edit_song_description),
+                        ) {
                             showEditDialog =
                                 true
                         }

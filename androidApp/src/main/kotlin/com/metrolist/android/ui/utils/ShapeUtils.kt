@@ -58,7 +58,10 @@ private val artistArtworkPolygons =
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun artistArtworkShape(index: Int, seed: String): Shape {
+fun artistArtworkShape(
+    index: Int,
+    seed: String,
+): Shape {
     val hash = (seed.hashCode() * 31 + index * 1_103_515_245) and Int.MAX_VALUE
     val startAngle = ((hash / artistArtworkPolygons.size) % 8) * 45
     return artistArtworkPolygons[hash % artistArtworkPolygons.size].toShape(startAngle = startAngle)

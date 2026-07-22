@@ -45,14 +45,17 @@ data class LyricsEntry(
 
 /** The vocal role of an agent in a lyrics document. */
 enum class AgentType {
-    PERSON, GROUP, OTHER;
+    PERSON,
+    GROUP,
+    OTHER,
+    ;
 
     companion object {
         fun fromString(value: String): AgentType =
             when (value.trim().lowercase()) {
                 "group" -> GROUP
                 "other" -> OTHER
-                else    -> PERSON
+                else -> PERSON
             }
     }
 }

@@ -124,8 +124,7 @@ private fun IntegrationCardItemRow(item: IntegrationCardItem) {
                 .fillMaxWidth()
                 .semantics {
                     if (item.showBadge) stateDescription = badgeDescription
-                }
-                .tvFocusHighlight(RoundedCornerShape(16.dp))
+                }.tvFocusHighlight(RoundedCornerShape(16.dp))
                 .clickable(
                     enabled = item.onClick != null,
                     onClick = { item.onClick?.invoke() },

@@ -18,67 +18,69 @@ import kotlin.test.assertIs
 
 class ArtistPageYearTest {
     @Test
-    fun artistAlbumsIncludeReleaseYear() = runBlocking {
-        val client =
-            HttpClient(
-                MockEngine {
-                    respond(
-                        content = ARTIST_PAGE_RESPONSE,
-                        status = HttpStatusCode.OK,
-                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                    )
-                },
-            ) {
-                install(ContentNegotiation) {
-                    json(Json { ignoreUnknownKeys = true })
+    fun artistAlbumsIncludeReleaseYear() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = ARTIST_PAGE_RESPONSE,
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
                 }
-            }
 
-        val result = YouTubeRepository(InnerTube(client)).getArtist("UCtest")
+            val result = YouTubeRepository(InnerTube(client)).getArtist("UCtest")
 
-        val albums = result.sections["Albums"].orEmpty()
-        assertEquals(2, albums.size, "expected two album items in the Albums section")
+            val albums = result.sections["Albums"].orEmpty()
+            assertEquals(2, albums.size, "expected two album items in the Albums section")
 
-        val album = albums[0]
-        assertIs<AlbumItem>(album)
-        assertEquals("Random Access Memories", album.title)
-        assertEquals("2013", album.year)
+            val album = albums[0]
+            assertIs<AlbumItem>(album)
+            assertEquals("Random Access Memories", album.title)
+            assertEquals("2013", album.year)
 
-        val single = albums[1]
-        assertIs<AlbumItem>(single)
-        assertEquals("GLBTM (Studio Outtakes)", single.title)
-        assertEquals("2023", single.year)
+            val single = albums[1]
+            assertIs<AlbumItem>(single)
+            assertEquals("GLBTM (Studio Outtakes)", single.title)
+            assertEquals("2023", single.year)
 
-        client.close()
-    }
+            client.close()
+        }
 
     @Test
-    fun artistAlbumsWithoutYearStayNull() = runBlocking {
-        val client =
-            HttpClient(
-                MockEngine {
-                    respond(
-                        content = ARTIST_PAGE_NO_YEAR_RESPONSE,
-                        status = HttpStatusCode.OK,
-                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                    )
-                },
-            ) {
-                install(ContentNegotiation) {
-                    json(Json { ignoreUnknownKeys = true })
+    fun artistAlbumsWithoutYearStayNull() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = ARTIST_PAGE_NO_YEAR_RESPONSE,
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
                 }
-            }
 
-        val result = YouTubeRepository(InnerTube(client)).getArtist("UCtest")
+            val result = YouTubeRepository(InnerTube(client)).getArtist("UCtest")
 
-        val albums = result.sections["Albums"].orEmpty()
-        assertEquals(1, albums.size)
-        val album = albums[0]
-        assertIs<AlbumItem>(album)
-        assertEquals(null, album.year)
+            val albums = result.sections["Albums"].orEmpty()
+            assertEquals(1, albums.size)
+            val album = albums[0]
+            assertIs<AlbumItem>(album)
+            assertEquals(null, album.year)
 
-        client.close()
-    }
+            client.close()
+        }
 
     private companion object {
         const val ARTIST_PAGE_RESPONSE = """

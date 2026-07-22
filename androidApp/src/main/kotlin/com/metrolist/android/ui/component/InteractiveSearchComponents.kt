@@ -7,7 +7,6 @@
 
 package com.metrolist.android.ui.component
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,14 +40,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.android.R
+import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.shared.settings.Settings
-import com.metrolist.android.R
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 /**
  * Interactive search result item for songs with play/pause functionality
@@ -78,76 +78,76 @@ fun InteractiveSongItem(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-         // Thumbnail
-         Box(
-             modifier =
-                 Modifier
-                     .size(48.dp)
-                     .clip(RoundedCornerShape(4.dp)),
-         ) {
-             song.thumbnail?.let {
-                 AsyncImage(
-                     url = it,
-                     contentDescription = song.title,
-                     contentScale = ContentScale.Crop,
-                     modifier = Modifier.fillMaxSize(),
-                 )
-             }
-
-            // Play/pause overlay indicator
-            if (isCurrentSong) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.4f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) MetrolistIcons.Default.Pause else MetrolistIcons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp),
+            // Thumbnail
+            Box(
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+            ) {
+                song.thumbnail?.let {
+                    AsyncImage(
+                        url = it,
+                        contentDescription = song.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
+
+                // Play/pause overlay indicator
+                if (isCurrentSong) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.4f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) MetrolistIcons.Default.Pause else MetrolistIcons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
             }
-        }
 
-        Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-        // Song info
-        Column(
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
-                color =
-                    if (isCurrentSong) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // Song info
+            Column(
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = song.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
+                    color =
+                        if (isCurrentSong) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
 
-            SongMetadataRow(song, textStyle = MaterialTheme.typography.labelSmall)
-        }
+                SongMetadataRow(song, textStyle = MaterialTheme.typography.labelSmall)
+            }
 
-        // Menu button
-        IconButton(
-            onClick = { onMenuClick(song) },
-            modifier = Modifier.size(40.dp),
-        ) {
-            Icon(
-                imageVector = MetrolistIcons.Default.MoreVert,
-                contentDescription = stringResource(R.string.more_options),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+            // Menu button
+            IconButton(
+                onClick = { onMenuClick(song) },
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.more_options),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -170,22 +170,22 @@ fun InteractiveAlbumItem(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-         // Album thumbnail
-         Box(
-             modifier =
-                 Modifier
-                     .size(48.dp)
-                     .clip(RoundedCornerShape(4.dp)),
-         ) {
-             album.thumbnail?.let {
-                 AsyncImage(
-                     url = it,
-                     contentDescription = album.title,
-                     contentScale = ContentScale.Crop,
-                     modifier = Modifier.fillMaxSize(),
-                 )
-             }
-         }
+        // Album thumbnail
+        Box(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+        ) {
+            album.thumbnail?.let {
+                AsyncImage(
+                    url = it,
+                    contentDescription = album.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -249,22 +249,22 @@ fun InteractiveArtistItem(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-         // Artist thumbnail (circular)
-         Box(
-             modifier =
-                 Modifier
-                     .size(48.dp)
-                     .clip(RoundedCornerShape(24.dp)),
-         ) {
-             artist.thumbnail?.let {
-                 AsyncImage(
-                     url = it,
-                     contentDescription = artist.title,
-                     contentScale = ContentScale.Crop,
-                     modifier = Modifier.fillMaxSize(),
-                 )
-             }
-         }
+        // Artist thumbnail (circular)
+        Box(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(24.dp)),
+        ) {
+            artist.thumbnail?.let {
+                AsyncImage(
+                    url = it,
+                    contentDescription = artist.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.width(12.dp))
 

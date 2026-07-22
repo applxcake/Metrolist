@@ -62,7 +62,10 @@ class MusicQueue {
         }
     }
 
-    fun addToQueue(song: SongItem, preventDuplicates: Boolean = false) = addToQueue(listOf(song), preventDuplicates)
+    fun addToQueue(
+        song: SongItem,
+        preventDuplicates: Boolean = false,
+    ) = addToQueue(listOf(song), preventDuplicates)
 
     fun playNext(
         songs: List<SongItem>,
@@ -79,7 +82,10 @@ class MusicQueue {
         }
     }
 
-    fun playNext(song: SongItem, preventDuplicates: Boolean = false) = playNext(listOf(song), preventDuplicates)
+    fun playNext(
+        song: SongItem,
+        preventDuplicates: Boolean = false,
+    ) = playNext(listOf(song), preventDuplicates)
 
     fun removeAt(indices: Set<Int>): QueueRemoval? {
         val validIndices = indices.filter { it in _items.value.indices }.sorted()
@@ -91,20 +97,22 @@ class MusicQueue {
         val removed = validIndices.map { IndexedQueueItem(it, previousItems[it]) }
         val removedSet = validIndices.toSet()
         val updatedOriginalItems = previousOriginalItems.toMutableList()
-        val removedOriginalItems = removed.mapNotNull { entry ->
-            val matchingIndex =
-                updatedOriginalItems.indexOfFirst { it === entry.song }.takeIf { it >= 0 }
-                    ?: updatedOriginalItems.indexOf(entry.song)
-            matchingIndex.takeIf { it >= 0 }?.let { index ->
-                IndexedQueueItem(index, updatedOriginalItems.removeAt(index))
+        val removedOriginalItems =
+            removed.mapNotNull { entry ->
+                val matchingIndex =
+                    updatedOriginalItems.indexOfFirst { it === entry.song }.takeIf { it >= 0 }
+                        ?: updatedOriginalItems.indexOf(entry.song)
+                matchingIndex.takeIf { it >= 0 }?.let { index ->
+                    IndexedQueueItem(index, updatedOriginalItems.removeAt(index))
+                }
             }
-        }
         _items.value = previousItems.filterIndexed { index, _ -> index !in removedSet }
-        _currentIndex.value = when {
-            previousCurrentIndex < 0 -> -1
-            previousCurrentIndex in removedSet -> previousCurrentIndex.coerceAtMost(_items.value.lastIndex)
-            else -> previousCurrentIndex - validIndices.count { it < previousCurrentIndex }
-        }
+        _currentIndex.value =
+            when {
+                previousCurrentIndex < 0 -> -1
+                previousCurrentIndex in removedSet -> previousCurrentIndex.coerceAtMost(_items.value.lastIndex)
+                else -> previousCurrentIndex - validIndices.count { it < previousCurrentIndex }
+            }
         originalItems = if (isShuffled) updatedOriginalItems else _items.value
         return QueueRemoval(removed, removedOriginalItems, previousCurrentIndex, _currentIndex.value)
     }
@@ -140,9 +148,10 @@ class MusicQueue {
 
         val currentIndex = _currentIndex.value
         val current = currentItem()
-        val updated = _items.value.filterIndexed { index, song ->
-            song.id !in songIds || (keepCurrent && index == currentIndex)
-        }
+        val updated =
+            _items.value.filterIndexed { index, song ->
+                song.id !in songIds || (keepCurrent && index == currentIndex)
+            }
         if (updated.size == _items.value.size) return
 
         _items.value = updated
