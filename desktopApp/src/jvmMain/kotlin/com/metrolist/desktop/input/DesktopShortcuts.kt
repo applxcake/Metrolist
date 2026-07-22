@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.utils.OsUtil
 import java.awt.Dialog
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent as AwtKeyEvent
@@ -62,6 +63,9 @@ private fun handleAwtKeyEvent(event: AwtKeyEvent, onRefresh: () -> Unit): Boolea
     )
 }
 
+private fun isPrimaryModifier(ctrl: Boolean, meta: Boolean): Boolean =
+    if (OsUtil.isMac) meta && !ctrl else ctrl || meta
+
 private fun handleShortcut(
     ctrl: Boolean,
     meta: Boolean,
@@ -70,17 +74,24 @@ private fun handleShortcut(
     suppressUnmodified: Boolean,
     onRefresh: () -> Unit,
 ): Boolean {
-    if ((ctrl || meta) && shift && keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L)) {
+    val primary = isPrimaryModifier(ctrl, meta)
+
+    if (primary && shift && keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L)) {
         UiState.showLogViewer = true
         return true
     }
 
-    if ((ctrl || meta) && keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K)) {
+    if (primary && keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K)) {
         UiState.showFloatingSearch = !UiState.showFloatingSearch
         return true
     }
 
-    if ((ctrl || meta) && keyCodeMatches(keyCode, Key.Comma, AwtKeyEvent.VK_COMMA)) {
+    if (primary && keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F)) {
+        UiState.showFloatingSearch = !UiState.showFloatingSearch
+        return true
+    }
+
+    if (primary && keyCodeMatches(keyCode, Key.Comma, AwtKeyEvent.VK_COMMA)) {
         UiState.showSettings = true
         return true
     }
@@ -93,6 +104,11 @@ private fun handleShortcut(
     if (suppressUnmodified) return false
 
     return when {
+        keyCodeMatches(keyCode, Key.Slash, AwtKeyEvent.VK_SLASH) -> {
+            UiState.showFloatingSearch = true
+            true
+        }
+
         keyCodeMatches(keyCode, Key.Spacebar, AwtKeyEvent.VK_SPACE) -> {
             PlayerState.togglePlay()
             true
