@@ -328,8 +328,9 @@ class SongDownloadManager(
                 ),
             )
             .setContentText(
-                context.getString(
-                    R.string.download_notification_progress,
+                context.resources.getQuantityString(
+                    R.plurals.download_notification_progress,
+                    requests.size,
                     completedCount,
                     requests.size,
                     failedCount,

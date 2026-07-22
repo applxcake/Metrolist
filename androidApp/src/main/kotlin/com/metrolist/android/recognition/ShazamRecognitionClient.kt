@@ -24,6 +24,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 object ShazamRecognitionClient {
     private const val CACHE_TTL_MS = 5 * 60 * 1000L
@@ -56,7 +57,7 @@ object ShazamRecognitionClient {
 
         mutex.withLock {
             val elapsed = System.currentTimeMillis() - lastRequestAt
-            if (elapsed < MIN_REQUEST_INTERVAL_MS) delay(MIN_REQUEST_INTERVAL_MS - elapsed)
+            if (elapsed < MIN_REQUEST_INTERVAL_MS) delay((MIN_REQUEST_INTERVAL_MS - elapsed).milliseconds)
             lastRequestAt = System.currentTimeMillis()
         }
 
@@ -69,7 +70,7 @@ object ShazamRecognitionClient {
                 if (attempt == 2 || e is NoRecognitionMatchException) {
                     return@withContext Result.failure(e)
                 }
-                delay(1000L * (attempt + 1))
+                delay((1000L * (attempt + 1)).milliseconds)
             }
         }
         Result.failure(IllegalStateException(context.getString(R.string.recognition_notification_failed)))
@@ -119,7 +120,7 @@ object ShazamRecognitionClient {
     private fun parseResult(responseText: String): RecognitionResult? {
         val root = json.parseToJsonElement(responseText).jsonObject
         val track = root["track"]?.jsonObject ?: return null
-        val sections = track["sections"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject }
+        val sections = track["sections"]?.jsonArray.orEmpty().map { it.jsonObject }
         val metadata = sections.firstOrNull { it["type"]?.jsonPrimitive?.contentOrNull == "SONG" }
             ?.get("metadata")?.jsonArray.orEmpty().mapNotNull { item ->
                 val obj = item.jsonObject

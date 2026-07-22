@@ -21,8 +21,8 @@ class ServerClock(
         serverSendTime: Long,
     ): Boolean {
         val receivedAt = elapsedRealtime()
-        if (clientTime < 0L || clientTime > receivedAt || receivedAt - clientTime > MAX_SAMPLE_AGE_MS) return false
-        if (serverReceiveTime <= 0L || serverSendTime < serverReceiveTime) return false
+        if (clientTime !in 0L..receivedAt || receivedAt - clientTime > MAX_SAMPLE_AGE_MS) return false
+        if (serverReceiveTime !in 1..serverSendTime) return false
 
         val roundTrip = max(0L, (receivedAt - clientTime) - (serverSendTime - serverReceiveTime))
         if (roundTrip > MAX_ROUND_TRIP_MS) return false

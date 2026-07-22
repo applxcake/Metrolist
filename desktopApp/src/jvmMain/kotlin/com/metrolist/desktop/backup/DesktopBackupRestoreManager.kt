@@ -187,7 +187,8 @@ object DesktopBackupRestoreManager {
             ProcessBuilder(listOf("cmd", "/c", "ping -n 2 127.0.0.1 >nul & start \"\"", command) + arguments)
         } else {
             ProcessBuilder(
-                listOf("sh", "-c", "while kill -0 \"${'$'}1\" 2>/dev/null; do sleep 0.1; done; shift; exec \"${'$'}@\"", "metrolist-restart", ProcessHandle.current().pid().toString()) + appCommand,
+                listOf("sh", "-c",
+                    $$"while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; shift; exec \"$@\"", "metrolist-restart", ProcessHandle.current().pid().toString()) + appCommand,
             )
         }
         process.inheritIO().start()

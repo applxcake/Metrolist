@@ -20,7 +20,6 @@ import io.ktor.client.request.url
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,17 +27,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.encodeToString
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 
 class DeviceConnectManager {
     enum class PeerState {
@@ -222,7 +222,7 @@ class DeviceConnectManager {
     // Server / discovery
     // -------------------------------------------------------------------------
 
-    private suspend fun startServer(port: Int): Int {
+    private fun startServer(port: Int): Int {
         // Stop any prior server first so re-enabling never leaks an EmbeddedServer.
         server?.stop()
         server = null
@@ -366,7 +366,7 @@ class DeviceConnectManager {
     private fun startHeartbeat() {
         scope.launch {
             while (isActive && _state.value.serverRunning) {
-                delay(PING_INTERVAL)
+                delay(PING_INTERVAL.milliseconds)
                 val now = System.currentTimeMillis()
                 connections.values.forEach { it.ping(now) }
             }
@@ -417,7 +417,7 @@ class DeviceConnectManager {
             // Handshake timeout: if not connected in time, give up.
             handshakeTimeoutJob =
                 scope.launch {
-                    delay(HANDSHAKE_TIMEOUT)
+                    delay(HANDSHAKE_TIMEOUT.milliseconds)
                     if (device.state != PeerState.CONNECTED) {
                         log("[$connectionId] handshake timed out.")
                         close()
@@ -672,14 +672,14 @@ class DeviceConnectManager {
         }
     }
 
-    private suspend fun rebuildPeers() {
+    private fun rebuildPeers() {
         _state.value = _state.value.copy(peers = peerById.values.toList())
     }
 
     private fun log(msg: String) {
         scope.launch {
             stateMutex.withLock {
-                val next = listOf("• ${msg}") + _state.value.log
+                val next = listOf("• $msg") + _state.value.log
                 _state.value = _state.value.copy(log = next.take(60))
             }
         }

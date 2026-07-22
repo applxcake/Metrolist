@@ -29,6 +29,7 @@ import java.net.CookieManager
 import java.net.ServerSocket
 import java.net.URI
 import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.milliseconds
 
 private var cookieManager: CookieManager = CookieManager()
 
@@ -43,7 +44,7 @@ fun initCookieManager() {
 private suspend fun extractAuthFromCookies(): Triple<String, String, String>? =
     withContext(Dispatchers.IO) {
         try {
-            delay(1000)
+            delay(1000.milliseconds)
 
             val uri = URI.create("https://music.youtube.com/")
             val cookiesMap = cookieManager.get(uri, emptyMap())
@@ -127,7 +128,7 @@ fun EmbeddedSignInView(
             }
         }
 
-        delay(2000)
+        delay(2000.milliseconds)
         var attempts = 0
         while (attempts < 30 && !signInComplete) {
             val authData = extractAuthFromCookies()
@@ -136,7 +137,7 @@ fun EmbeddedSignInView(
                 signInComplete = true
                 break
             }
-            delay(1000)
+            delay(1000.milliseconds)
             attempts++
             statusMessage = "Waiting for sign-in... ($attempts/30)"
         }

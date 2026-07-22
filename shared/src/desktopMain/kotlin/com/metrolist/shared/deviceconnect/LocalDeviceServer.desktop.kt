@@ -10,6 +10,7 @@
 package com.metrolist.shared.deviceconnect
 
 actual class LocalDeviceServer {
+    @Suppress("SameReturnValue")
     actual fun start(
         port: Int,
         onChannel: suspend (DeviceChannel) -> Unit,

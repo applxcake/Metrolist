@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
@@ -55,7 +56,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         if (showBackupWarning) {
             warningSeconds = 5
             while (warningSeconds > 0) {
-                delay(1_000)
+                delay(1_000.milliseconds)
                 warningSeconds--
             }
         }

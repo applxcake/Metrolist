@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.milliseconds
 
 class SpeedDialDaoTest {
     @Test
@@ -37,7 +38,7 @@ class SpeedDialDaoTest {
     fun flowEmitsAfterPin() = withDatabase { database ->
         val dao = database.speedDialDao()
         val emission = async {
-            withTimeout(5_000) { dao.getAll().first { rows -> rows.map { it.id } == listOf("a") } }
+            withTimeout(5_000.milliseconds) { dao.getAll().first { rows -> rows.map { it.id } == listOf("a") } }
         }
 
         dao.pin(item("a", "A"))

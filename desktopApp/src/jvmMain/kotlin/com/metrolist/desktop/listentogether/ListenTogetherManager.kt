@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 import com.metrolist.shared.utils.XdgUtils
 import java.io.File
 import java.util.Properties
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Data class representing a join request
@@ -289,7 +290,7 @@ class ListenTogetherManager(
 
         scope.launch {
             if (autoJoinPairedRoom.value && pairedRoomCode.value.isNotBlank() && username.value.isNotBlank() && !isInRoom.value) {
-                delay(500)
+                delay(500.milliseconds)
                 joinRoom(pairedRoomCode.value)
             } else if (hasPersistedSession) {
                 client.tryResumeSession()
@@ -849,7 +850,7 @@ class ListenTogetherManager(
         bufferTimeoutJob?.cancel()
         bufferTimeoutJob =
             scope.launch {
-                delay(BUFFER_TIMEOUT_MS)
+                delay(BUFFER_TIMEOUT_MS.milliseconds)
                 if (bufferingTrackId == trackId) {
                     println("[$TAG] Buffering timed out for track: $trackId; requesting recovery sync")
                     recoverFromBufferFailure(trackId)
@@ -907,7 +908,7 @@ class ListenTogetherManager(
                         val target = client.adjustedPosition(anchorPosition, effectiveAtServerTime, true, PlayerState.player.duration.value)
                         val drift = target - PlayerState.player.currentPosition.value
                         if (kotlin.math.abs(drift) < MIN_DRIFT_MS) break
-                        delay(250L)
+                        delay(250L.milliseconds)
                     }
                     val finalTarget = client.adjustedPosition(anchorPosition, effectiveAtServerTime, true, PlayerState.player.duration.value)
                     if (kotlin.math.abs(finalTarget - PlayerState.player.currentPosition.value) >= MIN_DRIFT_MS) {
@@ -994,7 +995,7 @@ class ListenTogetherManager(
         heartbeatJob =
             scope.launch {
                 while (heartbeatJob?.isActive == true && isInRoom.value && isHost.value) {
-                    delay(8_000L)
+                    delay(8_000L.milliseconds)
                     if (PlayerState.isPlaying) {
                         val pos = PlayerState.player.currentPosition.value
                         val trackId = PlayerState.currentTrack?.id
@@ -1208,7 +1209,7 @@ class ListenTogetherManager(
         val normalizedUrl = url.trim()
         if (!isValidServerUrl(normalizedUrl)) return
         if (customServerUrls.value.none { it == normalizedUrl } && ListenTogetherServers.findByUrl(normalizedUrl) == null) {
-            customServerUrls.value = customServerUrls.value + normalizedUrl
+            customServerUrls.value += normalizedUrl
             saveCustomServers()
         }
         setServerUrl(normalizedUrl)

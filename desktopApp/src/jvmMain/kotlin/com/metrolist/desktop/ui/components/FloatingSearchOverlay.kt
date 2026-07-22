@@ -46,6 +46,7 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun FloatingSearchOverlay(
@@ -103,10 +104,10 @@ fun FloatingSearchOverlay(
     // Handle dismissal and focus with animation
     LaunchedEffect(isVisible) {
         if (isVisible) {
-            delay(100) // Small delay to ensure TextField is ready for focus
+            delay(100.milliseconds) // Small delay to ensure TextField is ready for focus
             focusRequester.requestFocus()
         } else {
-            delay(150) // Wait for exit animation duration
+            delay(150.milliseconds) // Wait for exit animation duration
             onDismiss()
         }
     }
@@ -188,8 +189,7 @@ fun FloatingSearchOverlay(
                                         }
                                     } else if (selectedIndex >= querySuggestions.size && selectedIndex < totalItems) {
                                         val itemIndex = selectedIndex - querySuggestions.size
-                                        val item = recommendedItems[itemIndex]
-                                        when (item) {
+                                        when (val item = recommendedItems[itemIndex]) {
                                             is SongItem -> PlayerState.playTrack(item, listOf(item))
                                             is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
                                             is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)

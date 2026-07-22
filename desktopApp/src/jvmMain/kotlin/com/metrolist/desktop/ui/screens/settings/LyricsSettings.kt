@@ -306,7 +306,7 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun ColumnScope.AnimationStyleSelector(colorScheme: ColorScheme) {
+private fun AnimationStyleSelector(colorScheme: ColorScheme) {
     var expanded by remember { mutableStateOf(false) }
     val options = listOf("Apple", "Expressive", "Simple", "None")
     val currentStyle = com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
@@ -362,7 +362,7 @@ private fun ColumnScope.AnimationStyleSelector(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun ColumnScope.TextSizeSelector(colorScheme: ColorScheme) {
+private fun TextSizeSelector(colorScheme: ColorScheme) {
     var showDialog by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(Settings.shared.lyricsTextSize) }
 
@@ -430,7 +430,7 @@ private fun ColumnScope.TextSizeSelector(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun ColumnScope.LineSpacingSelector(colorScheme: ColorScheme) {
+private fun LineSpacingSelector(colorScheme: ColorScheme) {
     var showDialog by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(Settings.shared.lyricsLineSpacing * 10f) }
 

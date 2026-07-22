@@ -21,6 +21,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsTranslationClient(
     private val httpClient: HttpClient,
@@ -300,7 +301,7 @@ class LyricsTranslationClient(
                     lastError = IllegalStateException("AI request failed (${response.status.value}): ${responseText.take(200)}")
                     if (bodyIndex == 0 && response.status.value in 400..499) return@forEachIndexed
                     if (response.status.value >= 500 && attempt < 2) {
-                        delay(1000L * (attempt + 1))
+                        delay((1000L * (attempt + 1)).milliseconds)
                         return@repeat
                     }
                     return Result.failure(lastError ?: IllegalStateException("AI request failed"))
@@ -416,7 +417,7 @@ class LyricsTranslationClient(
             add(cleaned)
             val start = cleaned.indexOf('{')
             val end = cleaned.lastIndexOf('}')
-            if (start >= 0 && end > start) add(cleaned.substring(start, end + 1))
+            if (start in 0..<end) add(cleaned.substring(start, end + 1))
         }
         for (candidate in candidates) {
             val parsed = runCatching { Json.parseToJsonElement(candidate).jsonObject }.getOrNull()
@@ -444,7 +445,7 @@ class LyricsTranslationClient(
             add(cleaned)
             val start = cleaned.indexOf('[')
             val end = cleaned.lastIndexOf(']')
-            if (start >= 0 && end > start) add(cleaned.substring(start, end + 1))
+            if (start in 0..<end) add(cleaned.substring(start, end + 1))
         }
         for (candidate in candidates) {
             val parsed = runCatching {

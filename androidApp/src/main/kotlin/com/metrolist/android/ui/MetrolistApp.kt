@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -185,6 +186,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -391,10 +393,12 @@ fun MetrolistApp(
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
         val configuration = LocalConfiguration.current
+        val windowSize = LocalWindowInfo.current.containerSize
+        val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
         val isAndroidTv = remember(configuration.uiMode) { context.isAndroidTv() }
         val useNavigationRail =
             shouldShowNavigationBar &&
-                (isAndroidTv || configuration.screenWidthDp >= 600)
+                (isAndroidTv || windowWidth >= 600.dp)
         val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
@@ -470,8 +474,7 @@ fun MetrolistApp(
             animationSpec = tween(durationMillis = 350),
             label = "sideMenuProgress",
         )
-        val screenWidth = with(LocalConfiguration.current) { screenWidthDp.dp }
-        val sideMenuWidth = minOf(340.dp, screenWidth * 0.84f)
+        val sideMenuWidth = minOf(340.dp, windowWidth * 0.84f)
         val menuWidthPx = with(LocalDensity.current) { sideMenuWidth.toPx() }
 
         BackHandler(enabled = sideMenuOpen) { sideMenuOpen = false }
@@ -940,7 +943,7 @@ fun MetrolistApp(
                             playerBottomSheetState.collapseSoft()
                             if (isAndroidTv) {
                                 coroutineScope.launch {
-                                    delay(250)
+                                    delay(250.milliseconds)
                                     runCatching { miniPlayerFocusRequester.requestFocus() }
                                 }
                             }

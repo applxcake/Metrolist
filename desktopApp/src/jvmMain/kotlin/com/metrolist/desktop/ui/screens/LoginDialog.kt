@@ -28,6 +28,7 @@ import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlin.time.Duration.Companion.milliseconds
 
 // TODO: dont actually store the cookies after logging in
 
@@ -75,7 +76,7 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
 
                 val maxAttempts = if (OsUtil.isWindows) 6 else 2
                 for (attempt in 1..maxAttempts) {
-                    kotlinx.coroutines.delay(500)
+                    kotlinx.coroutines.delay(500.milliseconds)
 
                     try {
                         musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
@@ -157,7 +158,7 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
                         cookieString.contains(Regex("\\bSID="))
 
                 if (hasAuth && stillValid) {
-                    kotlinx.coroutines.delay(100)
+                    kotlinx.coroutines.delay(100.milliseconds)
 
                     hasCompletedLogin = true
 
@@ -190,7 +191,7 @@ private suspend fun evaluateJs(
     script: String,
 ): String =
     try {
-        withTimeoutOrNull(2000L) {
+        withTimeoutOrNull(2000L.milliseconds) {
             suspendCancellableCoroutine { continuation ->
                 navigator.evaluateJavaScript(script) { result ->
                     if (continuation.isActive) {

@@ -142,6 +142,8 @@ fun MiniPlayer(
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
+    val subscribedMessage = stringResource(R.string.subscribed)
+    val subscribeFailedMessage = stringResource(R.string.subscribe_failed)
     var subscribedChannelId by remember { mutableStateOf<String?>(null) }
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val density = LocalDensity.current
@@ -218,7 +220,7 @@ fun MiniPlayer(
                     if (subscribed) subscribedChannelId = channelId
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(if (subscribed) R.string.subscribed else R.string.subscribe_failed),
+                        if (subscribed) subscribedMessage else subscribeFailedMessage,
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 }

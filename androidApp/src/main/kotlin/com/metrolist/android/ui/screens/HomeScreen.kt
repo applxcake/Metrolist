@@ -331,7 +331,7 @@ fun HomeScreen(
     selectedMenuItem?.let { item ->
         when (item) {
             is SongItem, is EpisodeItem -> {
-                val song = if (item is SongItem) item else (item as EpisodeItem).toSongItem()
+                val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
                 SongMenu(
                     song = song,
                     isLiked = SongLikeState.isLiked(song.id),

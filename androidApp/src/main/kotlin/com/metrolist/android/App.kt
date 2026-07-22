@@ -39,6 +39,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.android.get
 import org.koin.core.context.startKoin
 import timber.log.Timber
+import androidx.core.content.edit
 
 class App : Application(), SingletonImageLoader.Factory {
     companion object {
@@ -142,7 +143,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
         val databaseExists = getDatabasePath(CHUCKER_DATABASE_NAME).exists()
         if (!databaseExists || deleteDatabase(CHUCKER_DATABASE_NAME)) {
-            preferences.edit().putInt(CHUCKER_STORAGE_VERSION_KEY, CHUCKER_STORAGE_VERSION).apply()
+            preferences.edit { putInt(CHUCKER_STORAGE_VERSION_KEY, CHUCKER_STORAGE_VERSION) }
         }
     }
 

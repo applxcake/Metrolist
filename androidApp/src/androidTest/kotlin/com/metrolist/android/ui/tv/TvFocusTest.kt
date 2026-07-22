@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -144,6 +145,8 @@ class TvFocusTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalIsTv provides true) {
                 MaterialTheme {
+                    val offsetXAnimatable = remember { Animatable(0f) }
+                    val offsetYAnimatable = remember { Animatable(0f) }
                     MiniPlayerCard(
                         currentSong = SongItem(
                             id = "song",
@@ -156,8 +159,8 @@ class TvFocusTest {
                         isPlaying = false,
                         progress = 0f,
                         arcAlpha = 1f,
-                        offsetXAnimatable = Animatable(0f),
-                        offsetYAnimatable = Animatable(0f),
+                        offsetXAnimatable = offsetXAnimatable,
+                        offsetYAnimatable = offsetYAnimatable,
                         dismissDistancePx = 1f,
                         reduceVisualEffects = true,
                         onExpand = { expandCount++ },
@@ -212,6 +215,8 @@ class TvFocusTest {
                     )
                     val railFocusRequester = androidx.compose.runtime.remember { FocusRequester() }
                     val miniPlayerFocusRequester = androidx.compose.runtime.remember { FocusRequester() }
+                    val offsetXAnimatable = remember { Animatable(0f) }
+                    val offsetYAnimatable = remember { Animatable(0f) }
 
                     Box(Modifier.fillMaxSize()) {
                         SideNavigationRail(
@@ -245,8 +250,8 @@ class TvFocusTest {
                                 isPlaying = true,
                                 progress = 0.5f,
                                 arcAlpha = 1f,
-                                offsetXAnimatable = Animatable(0f),
-                                offsetYAnimatable = Animatable(0f),
+                                offsetXAnimatable = offsetXAnimatable,
+                                offsetYAnimatable = offsetYAnimatable,
                                 dismissDistancePx = 1f,
                                 reduceVisualEffects = true,
                                 onExpand = { expandCount++ },

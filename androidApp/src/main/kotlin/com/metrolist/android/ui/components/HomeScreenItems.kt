@@ -103,6 +103,7 @@ import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 private fun Modifier.focusedItemBorder(shape: Shape): Modifier {
@@ -661,13 +662,13 @@ fun Dice(
                         scope.launch {
                             isRolling = true
                             dotsVisible = false
-                            delay(260)
+                            delay(260.milliseconds)
                             showRollLoading = true
-                            delay(650)
+                            delay(650.milliseconds)
                             diceFace = nextFace
                             showRollLoading = false
                             dotsVisible = true
-                            delay(220)
+                            delay(220.milliseconds)
                             isRolling = false
                             handleItemClick(
                                 randomItem,
@@ -1007,8 +1008,8 @@ fun YtGridItem(
     item: YTItem,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    imageSize: androidx.compose.ui.unit.Dp = 140.dp,
-    imageShape: androidx.compose.ui.graphics.Shape? = null,
+    imageSize: Dp = 140.dp,
+    imageShape: Shape? = null,
     subtitleOverride: String? = null,
     fillWidth: Boolean = false,
     useInternalClip: Boolean = true,

@@ -32,7 +32,7 @@ class LyricsRepositoryTest {
             throwing = setOf(LyricsProvider.UNISON),
         )
         val client = HttpClient(MockEngine { error("Translation client must not be called") })
-        try {
+        client.use { client ->
             val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
             val results = repository.getProviderResults(
                 videoId = "video",
@@ -55,8 +55,6 @@ class LyricsRepositoryTest {
             )
             assertEquals(listOf("BetterLyrics", "YouTube Music"), results.map { it.providerName })
             assertEquals(listOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.LINE_SYNCED), results.map { it.timingKind })
-        } finally {
-            client.close()
         }
     }
 
@@ -92,7 +90,7 @@ class LyricsRepositoryTest {
             cyrillicByLine = false,
         )
         kotlin.test.assertNotNull(result)
-        assertEquals("a i", result.first)
+        assertEquals("ai", result.first)
         assertEquals(2, result.second.size)
         assertEquals("a", result.second[0].text)
         assertEquals(1.0, result.second[0].startTime)

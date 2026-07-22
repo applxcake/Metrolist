@@ -322,7 +322,7 @@ object WaylandScale {
         return output?.let {
             Regex("""Scale:\s*(\d+)""")
                 .findAll(it)
-                .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
+                .mapNotNull { it.groupValues[1].toFloatOrNull() }
                 .minOrNull()
         }
     }
@@ -334,7 +334,7 @@ object WaylandScale {
         return output?.let {
             Regex("""scale:\s*(\d+\.?\d*)""")
                 .findAll(it)
-                .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
+                .mapNotNull { it.groupValues[1].toFloatOrNull() }
                 .minOrNull()
         }
     }
@@ -346,7 +346,7 @@ object WaylandScale {
         return output?.let {
             Regex(""""scale"\s*:\s*(\d+\.?\d*)""")
                 .findAll(it)
-                .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
+                .mapNotNull { it.groupValues[1].toFloatOrNull() }
                 .minOrNull()
         }
     }
@@ -361,7 +361,7 @@ object WaylandScale {
             focusedRegex.find(it)?.groupValues?.get(1)?.toFloatOrNull()
                 ?: Regex(""""scale"\s*:\s*([\d.]+)""")
                     .findAll(it)
-                    .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
+                    .mapNotNull { it.groupValues[1].toFloatOrNull() }
                     .minOrNull()
         }
     }

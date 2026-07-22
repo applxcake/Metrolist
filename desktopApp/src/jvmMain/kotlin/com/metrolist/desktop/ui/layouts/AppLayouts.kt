@@ -84,7 +84,7 @@ data class LayoutState(
 
 private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
-private var selectedNavIndex by mutableIntStateOf(LayoutUtils.getDefaultNavIndex())
+private var selectedNavIndex by mutableIntStateOf(getDefaultNavIndex())
 private var selectedNavId by
     mutableStateOf(
         LibraryState.sidebarNavItems
@@ -1200,7 +1200,7 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
 /**
  * Utility extension for LayoutUtils
  */
-fun LayoutUtils.getDefaultNavIndex(): Int =
+fun getDefaultNavIndex(): Int =
     LibraryState.sidebarNavItems
         .filter { it.visible }
         .indexOfFirst { it.id == Settings.shared.defaultOpenTab }

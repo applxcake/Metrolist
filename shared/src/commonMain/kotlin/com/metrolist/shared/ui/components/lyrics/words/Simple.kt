@@ -317,13 +317,11 @@ internal fun SimpleWordAnimation(
                 }
         ) {
             val litAlpha = 1f
-            val unlitAlpha = focusedAlpha
             val litColor = expressiveAccent.copy(alpha = litAlpha)
-            val unlitColor = expressiveAccent.copy(alpha = unlitAlpha)
-            val pastColor = litColor
+            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 
-            val pastBrush = SolidColor(pastColor)
+            val pastBrush = SolidColor(litColor)
             val unlitBrush = SolidColor(unlitColor)
             val n = clusters.size
 

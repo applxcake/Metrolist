@@ -200,7 +200,7 @@ class YouTubeCipherService(
                     nByChallenge = zemerSolved.nByChallenge + legacyRemoteSolved.nByChallenge,
                 )
 
-            var solvedNFromSignaturePass = remoteSolved.nByChallenge
+            val solvedNFromSignaturePass = remoteSolved.nByChallenge.toMutableMap()
             val preferLocalPreprocessed = remoteSolved.sigByChallenge.isEmpty() && remoteSolved.nByChallenge.isEmpty()
             if (sigTasks.isNotEmpty()) {
                 val solvedSig = remoteSolved.sigByChallenge.toMutableMap()
@@ -287,7 +287,6 @@ class YouTubeCipherService(
                             nValues = missingRemoteChallenges.filterNot { it in zemerSolvedN },
                         ).nByChallenge
                     val remoteSolvedN = zemerSolvedN + legacySolvedN
-                    remoteNRequested += missingRemoteChallenges
                     solvedN += remoteSolvedN
                     if (remoteSolvedN.isNotEmpty()) {
                         YtLogger.d(

@@ -41,6 +41,8 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.time.Duration.Companion.milliseconds
+import androidx.core.database.sqlite.transaction
 
 class BackupRestoreManager(
     private val context: Context,
@@ -183,7 +185,7 @@ class BackupRestoreManager(
                 withContext(Dispatchers.Main) {
                     context.stopService(Intent(context, MusicService::class.java))
                 }
-                delay(500)
+                delay(500.milliseconds)
                 if (foundDb) {
                     applicationScope.coroutineContext[Job]?.cancelAndJoin()
                     database.close()
@@ -264,65 +266,68 @@ class BackupRestoreManager(
         val converted = File(context.cacheDir, "converted-$BACKUP_DATABASE_ENTRY")
         createDatabaseSnapshot(current, converted)
         val db = SQLiteDatabase.openDatabase(converted.path, null, SQLiteDatabase.OPEN_READWRITE)
-        try {
+        db.use { db ->
             db.execSQL("PRAGMA foreign_keys = OFF")
             db.execSQL("ATTACH DATABASE '${legacy.absolutePath.sqliteLiteral()}' AS legacy")
-            db.beginTransaction()
-            try {
-                val tables = db.rawQuery(
-                    "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata')",
-                    null,
-                ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
-                tables.forEach { table ->
-                    db.execSQL("DELETE FROM main.${table.sqlIdentifier()}")
-                    if (legacyVersion == 1 && table in VERSION_ONE_EXPLICIT_TABLES) return@forEach
-                    val sourceTable = when {
-                        legacyTableExists(db, table) -> table
-                        table == "speed_dial" && legacyTableExists(db, "speed_dial_item") -> "speed_dial_item"
-                        else -> null
-                    } ?: return@forEach
-                    val currentColumns = tableColumns(db, "main", table)
-                    val legacyColumns = tableColumns(db, "legacy", sourceTable)
-                    val sharedColumns = currentColumns.intersect(legacyColumns).toMutableSet()
-                    val needsSpeedDialIndex = table == "speed_dial" && "index" !in legacyColumns
-                    val needsCachedAudioKind = table == "cached_audio" && "kind" !in legacyColumns
-                    if (needsSpeedDialIndex) sharedColumns.remove("index")
-                    val suppliedColumns = buildSet {
-                        if (needsSpeedDialIndex) add("index")
-                        if (needsCachedAudioKind) add("kind")
+            db.transaction {
+                try {
+                    val tables = rawQuery(
+                        "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata')",
+                        null,
+                    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+                    tables.forEach { table ->
+                        execSQL("DELETE FROM main.${table.sqlIdentifier()}")
+                        if (legacyVersion == 1 && table in VERSION_ONE_EXPLICIT_TABLES) return@forEach
+                        val sourceTable = when {
+                            legacyTableExists(this, table) -> table
+                            table == "speed_dial" && legacyTableExists(
+                                this,
+                                "speed_dial_item"
+                            ) -> "speed_dial_item"
+
+                            else -> null
+                        } ?: return@forEach
+                        val currentColumns = tableColumns(this, "main", table)
+                        val legacyColumns = tableColumns(this, "legacy", sourceTable)
+                        val sharedColumns = currentColumns.intersect(legacyColumns).toMutableSet()
+                        val needsSpeedDialIndex = table == "speed_dial" && "index" !in legacyColumns
+                        val needsCachedAudioKind =
+                            table == "cached_audio" && "kind" !in legacyColumns
+                        if (needsSpeedDialIndex) sharedColumns.remove("index")
+                        val suppliedColumns = buildSet {
+                            if (needsSpeedDialIndex) add("index")
+                            if (needsCachedAudioKind) add("kind")
+                        }
+                        val missingRequired =
+                            requiredColumns(this, table) - legacyColumns - suppliedColumns
+                        check(missingRequired.isEmpty()) {
+                            "Legacy $table data is missing required columns: ${missingRequired.joinToString()}"
+                        }
+                        if (sharedColumns.isNotEmpty() || suppliedColumns.isNotEmpty()) {
+                            val columns = sharedColumns.joinToString(",") { it.sqlIdentifier() }
+                            val targetColumns = buildList {
+                                if (columns.isNotEmpty()) add(columns)
+                                if (needsSpeedDialIndex) add("\"index\"")
+                                if (needsCachedAudioKind) add("\"kind\"")
+                            }.joinToString(",")
+                            val sourceColumns = buildList {
+                                if (columns.isNotEmpty()) add(columns)
+                                if (needsSpeedDialIndex) add("(ROW_NUMBER() OVER (ORDER BY createDate,id)-1)")
+                                if (needsCachedAudioKind) add("'CACHE'")
+                            }.joinToString(",")
+                            execSQL(
+                                "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) SELECT $sourceColumns FROM legacy.${sourceTable.sqlIdentifier()}",
+                            )
+                        }
                     }
-                    val missingRequired = requiredColumns(db, table) - legacyColumns - suppliedColumns
-                    check(missingRequired.isEmpty()) {
-                        "Legacy $table data is missing required columns: ${missingRequired.joinToString()}"
+                    if (legacyVersion == 1) importVersionOne(this)
+                    check(rawQuery("PRAGMA foreign_key_check", null).use { !it.moveToFirst() }) {
+                        "Legacy database contains invalid relationships"
                     }
-                    if (sharedColumns.isNotEmpty() || suppliedColumns.isNotEmpty()) {
-                        val columns = sharedColumns.joinToString(",") { it.sqlIdentifier() }
-                        val targetColumns = buildList {
-                            if (columns.isNotEmpty()) add(columns)
-                            if (needsSpeedDialIndex) add("\"index\"")
-                            if (needsCachedAudioKind) add("\"kind\"")
-                        }.joinToString(",")
-                        val sourceColumns = buildList {
-                            if (columns.isNotEmpty()) add(columns)
-                            if (needsSpeedDialIndex) add("(ROW_NUMBER() OVER (ORDER BY createDate,id)-1)")
-                            if (needsCachedAudioKind) add("'CACHE'")
-                        }.joinToString(",")
-                        db.execSQL(
-                            "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) SELECT $sourceColumns FROM legacy.${sourceTable.sqlIdentifier()}",
-                        )
-                    }
+                } finally {
                 }
-                if (legacyVersion == 1) importVersionOne(db)
-                check(db.rawQuery("PRAGMA foreign_key_check", null).use { !it.moveToFirst() }) {
-                    "Legacy database contains invalid relationships"
-                }
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
             }
             db.execSQL("DETACH DATABASE legacy")
-        } finally {
-            db.close()
         }
         check(readDatabaseVersion(converted) == DATABASE_VERSION) { "Legacy database conversion failed" }
         converted.copyTo(legacy, overwrite = true)

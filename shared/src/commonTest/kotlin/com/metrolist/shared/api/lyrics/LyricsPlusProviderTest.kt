@@ -17,10 +17,8 @@ class LyricsPlusProviderTest {
             respond("", HttpStatusCode.NotFound)
         })
 
-        try {
+        client.use { client ->
             LyricsPlusProvider(client).getLyrics("Title", "Artist", 180_000)
-        } finally {
-            client.close()
         }
 
         assertEquals(

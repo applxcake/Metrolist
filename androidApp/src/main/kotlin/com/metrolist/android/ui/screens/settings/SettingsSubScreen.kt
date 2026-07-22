@@ -60,6 +60,7 @@ import com.metrolist.android.ui.screens.SettingsSearchHighlightState
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Settings sub-screen container that follows Material 3 Expressive design.
@@ -245,9 +246,9 @@ internal fun SettingsSubScreenItemRow(
 
     LaunchedEffect(highlightTarget, isSearchHighlighted) {
         if (isSearchHighlighted && highlightTarget != null) {
-            delay(120)
+            delay(120.milliseconds)
             bringIntoViewRequester.bringIntoView()
-            delay(2_200)
+            delay(2_200.milliseconds)
             SettingsSearchHighlightState.clearIf(highlightTarget)
         }
     }

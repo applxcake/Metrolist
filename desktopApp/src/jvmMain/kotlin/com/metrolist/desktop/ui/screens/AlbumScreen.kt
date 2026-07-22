@@ -5,9 +5,6 @@
 
 package com.metrolist.desktop.ui.screens
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PlaylistAlbumState
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +37,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,17 +46,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.HomeState
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.desktop.ui.components.cursorContextMenu
 import com.metrolist.desktop.ui.components.rememberCursorContextMenuState
-import com.metrolist.desktop.ui.components.SongMetadataRow
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun AlbumScreen(

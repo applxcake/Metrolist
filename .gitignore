@@ -48,6 +48,7 @@ stuff/*
 dist/
 tools/
 /desktopApp/src/jvmMain/proto/listentogether.proto
+/linter/
 
 # ai
 .cortexkit

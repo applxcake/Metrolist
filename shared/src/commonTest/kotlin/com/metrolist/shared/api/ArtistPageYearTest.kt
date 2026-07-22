@@ -2,7 +2,6 @@ package com.metrolist.shared.api
 
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.YTItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -16,7 +15,6 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 class ArtistPageYearTest {
     @Test

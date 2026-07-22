@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
             val highRefreshRate = Settings.shared.enableHighRefreshRate
             SideEffect {
                 val preferredRefreshRate =
-                    if (highRefreshRate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    if (highRefreshRate) {
                         window.decorView.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
                     } else {
                         0f

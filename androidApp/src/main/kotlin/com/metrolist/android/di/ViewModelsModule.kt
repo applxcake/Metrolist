@@ -1,5 +1,6 @@
 package com.metrolist.android.di
 
+import android.app.Application
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.AccountViewModel
@@ -47,7 +48,7 @@ val viewModelsModule =
 
         viewModel {
             PlaybackViewModel(
-                androidContext(),
+                androidContext().applicationContext as Application,
                 get(),
                 get(),
             )
@@ -78,7 +79,7 @@ val viewModelsModule =
             PlayerViewModel(
                 get(),
                 get(),
-                androidContext(),
+                androidContext().applicationContext as Application,
                 get(),
                 get(),
                 get(),

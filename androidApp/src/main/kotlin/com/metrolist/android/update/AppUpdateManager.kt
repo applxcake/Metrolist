@@ -15,8 +15,6 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
-import java.io.File
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,9 +25,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.encodeToString
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
+import java.security.MessageDigest
 
 @Serializable
 data class GitHubRelease(
@@ -106,7 +105,7 @@ object AppUpdateManager {
         }
         val now = System.currentTimeMillis()
         val lastAttempt = Settings.shared.lastUpdateCheckAttemptTimestamp
-        val checkIsDue = lastAttempt <= 0L || now < lastAttempt || now - lastAttempt >= CHECK_INTERVAL_MILLIS
+        val checkIsDue = lastAttempt !in 1..now || now - lastAttempt >= CHECK_INTERVAL_MILLIS
         if (networkEnabled && checkIsDue) {
             return check(context, notify = Settings.shared.updateNotifications)
         }
@@ -217,8 +216,8 @@ object AppUpdateManager {
     fun install(context: Context, file: File): Boolean = runCatching {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         check(intent.resolveActivity(context.packageManager) != null) { "No package installer available" }
         context.startActivity(intent)

@@ -40,6 +40,7 @@ class SpringPlacementModifierNode(
 
     private var isFirstFrame = true
 
+    @Suppress("SameReturnValue")
     override fun isMeasurementApproachInProgress(lookaheadSize: IntSize): Boolean = false
 
     override fun Placeable.PlacementScope.isPlacementApproachInProgress(

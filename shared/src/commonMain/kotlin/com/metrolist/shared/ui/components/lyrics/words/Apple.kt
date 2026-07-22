@@ -1,7 +1,5 @@
 package com.metrolist.shared.ui.components.lyrics.words
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -254,7 +252,7 @@ internal fun AppleWordAnimation(
                 val isCjk = isCJK(firstSylText)
                 val isJoining = isJoiningScript(firstSylText)
 
-                var eligible = wordLen <= 7
+                val eligible = wordLen <= 7
                 var minMs = 200f
                 val wordMinMs = 1000f
                 var msRange = 300f
@@ -594,9 +592,8 @@ internal fun AppleWordAnimation(
                 }
         ) {
             val litAlpha = 1f
-            val unlitAlpha = focusedAlpha
             val litColor = expressiveAccent.copy(alpha = litAlpha)
-            val unlitColor = expressiveAccent.copy(alpha = unlitAlpha)
+            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
             val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 

@@ -18,6 +18,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class PlayerClientDirector(
     val innerTube: InnerTube,
@@ -229,7 +230,7 @@ class PlayerClientDirector(
             return ClientAttemptResult(null, fallbackFailure)
         }
         val token =
-            withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS) {
+            withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS.milliseconds) {
                 tokenProvider.getPoToken(videoId, visitorData, innerTube.cookie)
             }
         val tokenElapsed = Clock.System.now().toEpochMilliseconds() - tokenStart

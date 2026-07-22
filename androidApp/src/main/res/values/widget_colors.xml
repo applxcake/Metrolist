@@ -15,10 +15,5 @@
 
     <!-- Music Recognizer Widget colors (Light) -->
     <!-- Active mic button background – darker accent for light theme -->
-    <color name="widget_mic_active_bg">#6750A4</color>
     <!-- Pulse ring colors (opacity variants for outward ripple animation) -->
-    <color name="widget_mic_pulse_ring">#9921005D</color>
-    <color name="widget_mic_pulse_ring_mid">#6621005D</color>
-    <color name="widget_mic_pulse_ring_low">#3321005D</color>
-    <color name="widget_mic_pulse_ring_fade">#1A21005D</color>
 </resources>

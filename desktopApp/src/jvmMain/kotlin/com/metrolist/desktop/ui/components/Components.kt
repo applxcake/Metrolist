@@ -58,6 +58,7 @@ import kotlinx.coroutines.withContext
 import java.net.URI
 import java.util.LinkedHashMap
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.skia.Image as SkiaImage
 import com.metrolist.desktop.state.UiState
 
@@ -90,7 +91,7 @@ fun MetrolistVolumeSlider(
 
     LaunchedEffect(isInteracting) {
         if (isInteracting) {
-            kotlinx.coroutines.delay(2000) 
+            kotlinx.coroutines.delay(2000.milliseconds)
             isInteracting = false
         }
     }

@@ -13,15 +13,13 @@ class LivePodcastParserTest {
         if (System.getProperty("runLivePodcastParserTest") != "true") return@runBlocking
 
         val client = createHttpClient()
-        try {
+        client.use { client ->
             val repository = YouTubeRepository(LiveInnerTubeSuite.createConfiguredInnerTube(client))
-        val page = assertNotNull(repository.getPodcast(RSLASH_PODCAST_ID))
-        assertNotNull(page.podcast.thumbnail, "Podcast header artwork should be parsed")
+            val page = assertNotNull(repository.getPodcast(RSLASH_PODCAST_ID))
+            assertNotNull(page.podcast.thumbnail, "Podcast header artwork should be parsed")
             assertTrue(page.podcast.title.contains("rSlash", ignoreCase = true))
             assertTrue(page.episodes.size >= 50, "Expected the multi-row episode shelf, got ${page.episodes.size} episodes")
             assertTrue(page.episodes.all { it.id.isNotBlank() && it.title.isNotBlank() })
-        } finally {
-            client.close()
         }
     }
 

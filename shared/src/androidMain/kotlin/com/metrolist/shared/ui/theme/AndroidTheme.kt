@@ -33,6 +33,7 @@ actual fun rememberDynamicColorScheme(seedColor: Color, isDark: Boolean): ColorS
     )
 }
 
+@Suppress("SameReturnValue")
 actual class ThemeColorExtractor {
     actual fun extractSeedColor(image: Any): Color {
         return DefaultThemeColor

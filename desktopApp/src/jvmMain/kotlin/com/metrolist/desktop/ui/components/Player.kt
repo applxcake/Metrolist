@@ -122,8 +122,8 @@ import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 
 @Composable
@@ -353,7 +353,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
 
     LaunchedEffect(pendingRemoval) {
         val removal = pendingRemoval ?: return@LaunchedEffect
-        delay(5_000)
+        delay(5_000.milliseconds)
         if (pendingRemoval == removal) pendingRemoval = null
     }
 
@@ -958,10 +958,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             val isExpanded = width >= 840.dp && width < 1200.dp
             val isLargeOrExtraLarge = width >= 1200.dp
 
-            val showMiniplayerBtn = isLargeOrExtraLarge
             val showAllActions = isExpanded || isLargeOrExtraLarge
-            val showCompactActions = isMedium
-            val showVeryCompactActions = isCompact
             val showLikeShare = width >= 840.dp
             val showTimeLabels = isExpanded || isLargeOrExtraLarge
             val controlsButtonHeight = if (isCompact) 40.dp else 52.dp
@@ -1244,7 +1241,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 compact = true,
                                 volume = PlayerState.volume,
                                 onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                                onMiniplayerClick = if (showMiniplayerBtn) { { PlayerState.showMiniplayer = !PlayerState.showMiniplayer } } else null,
+                                onMiniplayerClick = if (isLargeOrExtraLarge) { { PlayerState.showMiniplayer = !PlayerState.showMiniplayer } } else null,
                                 showMiniplayer = PlayerState.showMiniplayer,
                                 onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
                                 isFullscreen = PlayerState.isExpanded,
@@ -1255,7 +1252,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 },
                                 repeatMode = PlayerState.repeatMode,
                             )
-                        } else if (showCompactActions) {
+                        } else if (isMedium) {
                             PlayerConnectedButtonGroup(
                                 onQueueClick = {
                                     UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
@@ -1272,7 +1269,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
                                 isFullscreen = PlayerState.isExpanded,
                             )
-                        } else if (showVeryCompactActions) {
+                        } else if (isCompact) {
                             PlayerConnectedButtonGroup(
                                 onQueueClick = {
                                     UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer

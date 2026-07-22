@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import androidx.core.graphics.createBitmap
 
 class PlaylistWidgetManager(
     private val context: Context,
@@ -149,7 +151,7 @@ class PlaylistWidgetManager(
             QuickPickSnapshot(speedDial, playlists, likedSongs, downloadedSongs, topSongs)
         }
             .distinctUntilChanged()
-            .debounce(500L)
+            .debounce(500L.milliseconds)
             .onEach { refreshWidgetsFromLastState() }
             .launchIn(applicationScope)
     }
@@ -350,7 +352,7 @@ class PlaylistWidgetManager(
         val xOffset = (bitmap.width - size) / 2
         val yOffset = (bitmap.height - size) / 2
         val squareBitmap = Bitmap.createBitmap(bitmap, xOffset, yOffset, size, size)
-        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val output = createBitmap(size, size)
         val canvas = Canvas(output)
         val paint = Paint().apply {
             isAntiAlias = true
@@ -367,7 +369,7 @@ class PlaylistWidgetManager(
         fallbackArtworkCache[cacheKey]?.let { return it }
 
         val size = 300
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
         val background = Paint().apply {
             isAntiAlias = true
@@ -394,7 +396,7 @@ class PlaylistWidgetManager(
         val cacheKey = cornerRadius.toInt()
         roundedAppIconCache[cacheKey]?.let { return it }
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
-        val bitmap = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(300, 300)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, 300, 300)
         drawable.draw(canvas)

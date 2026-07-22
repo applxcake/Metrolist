@@ -332,8 +332,7 @@ class PlayerConnection(
 
     fun setRepeatMode(mode: Int) {
         if (isGuestPlaybackLocked()) return
-        val player = service?.player
-        if (player == null) return
+        val player = service?.player ?: return
         if (repeatMode.value != mode) {
             repeatMode.value = mode
             updateCanSkip()

@@ -52,6 +52,7 @@ import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -173,7 +174,7 @@ fun LoginScreen(
 
                                                 authManager.fetchAndSaveAccountInfo()
 
-                                                delay(300)
+                                                delay(300.milliseconds)
 
                                                 webViewRef?.apply {
                                                     stopLoading()

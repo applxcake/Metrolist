@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
@@ -27,20 +26,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.YTListItem
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
@@ -195,7 +194,7 @@ private fun searchFilters(): List<Pair<SearchFilter?, String>> =
             SearchFilter.PROFILE to "Profiles",
     )
 
-private fun summaryFilter(title: String, items: List<com.metrolist.shared.model.YTItem>): SearchFilter? {
+private fun summaryFilter(title: String, items: List<YTItem>): SearchFilter? {
     val itemTypes = items.map { it::class }.distinct()
     if (itemTypes.size == 1) {
         return when (items.firstOrNull()) {

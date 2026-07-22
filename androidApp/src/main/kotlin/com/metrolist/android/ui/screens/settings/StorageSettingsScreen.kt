@@ -68,6 +68,7 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.io.File
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(
     ExperimentalCoilApi::class,
@@ -221,7 +222,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
             animatedCoverCacheSize = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
             isCalculatingSizes = false
-            delay(500)
+            delay(500.milliseconds)
         }
     }
 

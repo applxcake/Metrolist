@@ -12,5 +12,6 @@ actual class RemotePlaybackController actual constructor() {
 
     actual fun onTransferRequest(fromDeviceId: String) {}
 
+    @Suppress("SameReturnValue")
     actual fun getCurrentState(): StateSyncPayload? = null
 }

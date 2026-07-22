@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class AccountViewModel(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
@@ -30,7 +31,7 @@ class AccountViewModel(
         scope.launch {
             try {
                 _uiState.update { it.copy(isExporting = true) }
-                delay(2000)
+                delay(2000.milliseconds)
             } catch (e: Exception) {
                 // handle error
             } finally {

@@ -60,6 +60,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import org.koin.compose.koinInject
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,7 +110,7 @@ fun SettingsScreen(
             val imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
             totalCacheSize = songCacheSize + imageCacheSize + downloadSize
             isCalculatingCacheSize = false
-            delay(1000)
+            delay(1000.milliseconds)
         }
     }
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun SquigglySlider(
@@ -118,7 +119,7 @@ fun SquigglySlider(
         val animDuration = if (shouldFlatten) 150 else 200 // Faster appear/disappear
         val startDelay = if (shouldFlatten) 0L else 30L
 
-        delay(startDelay)
+        delay(startDelay.milliseconds)
 
         val animator = Animatable(heightFraction)
         animator.animateTo(

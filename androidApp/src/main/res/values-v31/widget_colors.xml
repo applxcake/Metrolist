@@ -15,10 +15,5 @@
 
     <!-- Music Recognizer Widget colors (Light) - Dynamic variants -->
     <!-- Active mic button background – use dynamic primary -->
-    <color name="widget_mic_active_bg">@android:color/system_accent1_600</color>
     <!-- Pulse ring colors using dynamic primary with opacity -->
-    <color name="widget_mic_pulse_ring">@android:color/system_accent1_900</color>
-    <color name="widget_mic_pulse_ring_mid">@android:color/system_accent1_800</color>
-    <color name="widget_mic_pulse_ring_low">@android:color/system_accent1_700</color>
-    <color name="widget_mic_pulse_ring_fade">@android:color/system_accent1_600</color>
 </resources>

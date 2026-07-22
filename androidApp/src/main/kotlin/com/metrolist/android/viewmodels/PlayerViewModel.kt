@@ -5,11 +5,11 @@
 
 package com.metrolist.android.viewmodels
 
-import android.content.Context
+import android.app.Application
 import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.palette.graphics.Palette
 import coil3.ImageLoader
@@ -47,11 +47,13 @@ import kotlinx.coroutines.withContext
 class PlayerViewModel(
     private val playerConnection: PlayerConnection,
     private val imageLoader: ImageLoader,
-    private val context: Context,
+    application: Application,
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
     private val appleMusicArtworkService: AppleMusicArtworkService,
     private val animatedArtworkService: AnimatedArtworkService,
-) : ViewModel() {
+) : AndroidViewModel(application) {
+    private val context: Application
+        get() = getApplication()
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
     val currentPosition: StateFlow<Long> = playerConnection.currentPosition

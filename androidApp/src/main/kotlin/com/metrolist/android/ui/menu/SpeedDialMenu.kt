@@ -17,7 +17,7 @@ internal class SpeedDialToggle(
 )
 
 @Composable
-internal fun rememberSpeedDialToggle(item: YTItem): SpeedDialToggle? {
+internal fun rememberSpeedDialToggle(item: YTItem): SpeedDialToggle {
     val database: MusicDatabase = koinInject()
     val dao = remember(database) { database.speedDialDao() }
     val pinnedItems by remember(dao) { dao.getAll() }.collectAsState(emptyList())

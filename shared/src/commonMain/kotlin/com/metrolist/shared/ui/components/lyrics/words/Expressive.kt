@@ -586,9 +586,8 @@ internal fun ExpressiveWordAnimation(
                 }
         ) {
             val litAlpha = 1f
-            val unlitAlpha = focusedAlpha
             val litColor = expressiveAccent.copy(alpha = litAlpha)
-            val unlitColor = expressiveAccent.copy(alpha = unlitAlpha)
+            val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
             val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 

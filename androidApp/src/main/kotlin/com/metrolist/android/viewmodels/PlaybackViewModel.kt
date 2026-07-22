@@ -1,9 +1,9 @@
 package com.metrolist.android.viewmodels
 
-import android.content.Context
+import android.app.Application
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -32,10 +32,10 @@ import timber.log.Timber
 
 @UnstableApi
 class PlaybackViewModel(
-    private val context: Context,
+    application: Application,
     private val imageLoader: ImageLoader,
     val playerConnection: PlayerConnection,
-) : ViewModel() {
+) : AndroidViewModel(application) {
     companion object {
         private const val TAG = "PlaybackViewModel"
     }
@@ -75,7 +75,7 @@ class PlaybackViewModel(
                 .distinctUntilChanged()
                 .collectLatest { url ->
                     if (url != null) {
-                        extractColor(url, context)
+                        extractColor(url)
                     } else {
                         _seedColor.value = DefaultThemeColor
                     }
@@ -83,17 +83,14 @@ class PlaybackViewModel(
         }
     }
 
-    private fun extractColor(
-        url: String,
-        context: Context,
-    ) {
+    private fun extractColor(url: String) {
         colorExtractionJob?.cancel()
         colorExtractionJob =
             viewModelScope.launch {
                 try {
                     val request =
                         ImageRequest
-                            .Builder(context)
+                            .Builder(getApplication())
                             .data(url)
                             .size(128, 128)
                             .allowHardware(false)

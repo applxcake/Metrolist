@@ -240,7 +240,7 @@ private fun EpisodeRow(
                 if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 episode.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
-            androidx.compose.foundation.layout.Box {
+            Box {
                 IconButton(onClick = { showMenu = true }, modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50))) {
                     Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(R.string.episode_actions))
                 }

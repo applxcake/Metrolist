@@ -61,11 +61,7 @@ actual fun createHttpClient(): HttpClient =
                         50L * 1024L * 1024L,
                     ),
                 )
-                eventListenerFactory(
-                    object : EventListener.Factory {
-                        override fun create(call: okhttp3.Call): EventListener = NetworkDiagnosticsListener()
-                    },
-                )
+                eventListenerFactory { NetworkDiagnosticsListener() }
             }
         }
         expectSuccess = false

@@ -175,7 +175,7 @@ fun StatsScreen(
             ),
         state =
             com.metrolist.shared.ui.screens.StatisticsUiState(
-                period = com.metrolist.shared.ui.screens.StatisticsPeriod.valueOf(uiState.period.name),
+                period = StatisticsPeriod.valueOf(uiState.period.name),
                 totalTracks = uiState.totalScrobbles,
                 totalTimeMs = uiState.totalTimeMs,
                 artistCount = uiState.artistCount,
@@ -860,9 +860,9 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
                     .tvFocusHighlight(RoundedCornerShape(8.dp))
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (event.key) {
-                            Key.DirectionLeft -> selectedHour = (selectedHour - 1).coerceAtLeast(0)
-                            Key.DirectionRight -> selectedHour = (selectedHour + 1).coerceAtMost(23)
+                        selectedHour = when (event.key) {
+                            Key.DirectionLeft -> (selectedHour - 1).coerceAtLeast(0)
+                            Key.DirectionRight -> (selectedHour + 1).coerceAtMost(23)
                             else -> return@onPreviewKeyEvent false
                         }
                         true

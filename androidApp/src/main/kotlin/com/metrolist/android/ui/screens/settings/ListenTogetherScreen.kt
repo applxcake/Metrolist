@@ -243,7 +243,7 @@ fun ListenTogetherSettingsScreen(
                 SettingsSubScreenItem(
                     title = stringResource(R.string.listen_together_blocked_users),
                     description = blockedUsers.size.takeIf { it > 0 }?.let {
-                        stringResource(R.string.listen_together_blocked_users_count, it)
+                        pluralStringResource(R.plurals.listen_together_blocked_users_count, it, it)
                     },
                     onClick = onNavigateToBlockedUsers,
                 ),

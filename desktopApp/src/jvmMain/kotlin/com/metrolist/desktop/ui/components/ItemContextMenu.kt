@@ -425,7 +425,6 @@ fun SongContextMenu(
     val isLiked = PlayerState.isLiked(song.id)
     val isDisliked = PlayerState.isDisliked(song.id)
     val isGuest = PlayerState.isListenTogetherGuest()
-    val removeAction = onRemoveFromPlaylist
 
     MediaContextMenu(
         expanded = expanded,
@@ -486,7 +485,7 @@ fun SongContextMenu(
                             onDismiss()
                         }
                     },
-                    removeAction?.let { action ->
+                    onRemoveFromPlaylist?.let { action ->
                         PlayerMenuAction(MetrolistIcons.Outlined.Delete, removeLabel) {
                             action()
                             onDismiss()

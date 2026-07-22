@@ -1,8 +1,6 @@
 package com.metrolist.shared.settings
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 const val MAX_AUTOMOTIVE_PINNED_PLAYLISTS = 6

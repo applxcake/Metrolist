@@ -29,6 +29,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
 
 object ArtistState {
     private var artistLoadJob: Job? = null
@@ -203,15 +204,9 @@ object ArtistState {
                 withContext(Dispatchers.Main) {
                     if (artistId != null && selectedArtistId != artistId) return@withContext
                     artistPhotos = photos
-                    // Restore saved manual selection or auto-select first Last.fm photo when banner source is LASTFM
+                    // Auto-select the first Last.fm photo when the banner source is LASTFM.
                     if (artistBannerSource == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
-                        val savedPhotoUrl = selectedArtistId?.let { getSavedLastFmPhotoUrl(it) }
-                        selectedLastFmPhotoUrl =
-                            if (savedPhotoUrl != null && photos.any { it.url == savedPhotoUrl && it.source == "Last.fm" }) {
-                                savedPhotoUrl // Restore manual selection if still available
-                            } else {
-                                photos.firstOrNull { it.source == "Last.fm" }?.url // Auto-select first as fallback
-                            }
+                        selectedLastFmPhotoUrl = photos.firstOrNull { it.source == "Last.fm" }?.url
                     }
                     // Populate icon cache for the current artist based on icon source preference
                     if (artistId != null && artistIconSource != ArtistSource.YOUTUBE) {
@@ -288,21 +283,15 @@ object ArtistState {
                 checkmarkHideJob?.cancel()
                 checkmarkHideJob =
                     AppState.scope.launch {
-                        delay(2000) // Show checkmark for 2 seconds
+                        delay(2000.milliseconds) // Show checkmark for 2 seconds
                         recentlySelectedPhotoUrl = null
                     }
             }
         }
 
-        // When switching to LASTFM and photos are already loaded, restore saved selection or auto-select the first one
+        // When switching to LASTFM and photos are already loaded, auto-select the first one.
         if (source == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
-            val savedPhotoUrl = selectedArtistId?.let { getSavedLastFmPhotoUrl(it) }
-            selectedLastFmPhotoUrl =
-                if (savedPhotoUrl != null && artistPhotos.any { it.url == savedPhotoUrl && it.source == "Last.fm" }) {
-                    savedPhotoUrl // Restore manual selection if still available
-                } else {
-                    artistPhotos.firstOrNull { it.source == "Last.fm" }?.url // Auto-select first as fallback
-                }
+            selectedLastFmPhotoUrl = artistPhotos.firstOrNull { it.source == "Last.fm" }?.url
         }
     }
 
@@ -312,22 +301,8 @@ object ArtistState {
         // Settings.shared.settings.putString("ARTIST_ICON_SOURCE", source.name)
     }
 
-    // Persistent manual photo selection: saves and restores last selected photo per artist
-    private fun getSavedLastFmPhotoUrl(artistId: String): String = ""
-
-    private fun saveLastFmPhotoUrl(
-        artistId: String,
-        url: String,
-    ) {
-        // Settings.shared.settings.putString("LASTFM_MANUAL_PHOTO_$artistId", url)
-    }
-
     fun selectLastFmPhoto(url: String) {
         selectedLastFmPhotoUrl = url
-        // Save manual selection persistently
-        selectedArtistId?.let { artistId ->
-            saveLastFmPhotoUrl(artistId, url)
-        }
         if (artistBannerSource == ArtistSource.LASTFM) {
             selectedArtistId?.let { artistId ->
                 artistBannerCache[artistId] = url
@@ -339,7 +314,7 @@ object ArtistState {
             checkmarkHideJob?.cancel()
             checkmarkHideJob =
                 AppState.scope.launch {
-                    delay(2000) // Show checkmark for 2 seconds
+                    delay(2000.milliseconds) // Show checkmark for 2 seconds
                     recentlySelectedPhotoUrl = null
                 }
         }
@@ -394,7 +369,7 @@ object ArtistState {
         autoCycleJob =
             AppState.scope.launch {
                 while (true) {
-                    delay((lastFmPhotoCycleInterval * 1000).toLong())
+                    delay((lastFmPhotoCycleInterval * 1000).toLong().milliseconds)
                     val photos = artistPhotos.filter { it.source == "Last.fm" }
                     if (photos.size > 1) {
                         val currentIdx = photos.indexOfFirst { it.url == selectedLastFmPhotoUrl }

@@ -278,7 +278,7 @@ private class LinuxSecretServiceStore(
         loadFromSecretService()
         if (legacyFile.exists() && legacyFile.length() > 0L) {
             val legacy = loadProperties(legacyFile)
-            legacy.forEach { key, value -> if (!properties.containsKey(key)) properties[key] = value }
+            legacy.forEach { (key, value) -> if (!properties.containsKey(key)) properties[key] = value }
             flush()
             check(legacyFile.delete()) { "Migrated secrets but could not delete legacy plaintext file ${legacyFile.absolutePath}" }
         }
@@ -364,7 +364,7 @@ private class MacOsKeychainSecretStore(legacyFile: File) : SecretStore {
         }
         if (legacyFile.exists() && legacyFile.length() > 0L) {
             val legacy = loadProperties(legacyFile)
-            legacy.forEach { key, value -> if (!properties.containsKey(key)) properties[key] = value }
+            legacy.forEach { (key, value) -> if (!properties.containsKey(key)) properties[key] = value }
             flush()
             check(legacyFile.delete()) { "Migrated secrets but could not delete legacy plaintext file ${legacyFile.absolutePath}" }
         }

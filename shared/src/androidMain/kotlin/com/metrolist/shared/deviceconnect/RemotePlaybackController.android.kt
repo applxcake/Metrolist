@@ -16,5 +16,6 @@ actual class RemotePlaybackController actual constructor() {
         // Phase 2: prompt to become the active device.
     }
 
+    @Suppress("SameReturnValue")
     actual fun getCurrentState(): StateSyncPayload? = null
 }

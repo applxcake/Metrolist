@@ -1,6 +1,5 @@
 package com.metrolist.shared.ui
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -36,26 +35,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.ui.components.ExpressiveSwitch
-import com.metrolist.shared.ui.components.LoadingScreen
-import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 val COOKIE_REGEX =
     Regex("""\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
@@ -326,7 +324,7 @@ fun TokenLoginScreen(
                                 authUser = sanitizeAuthUser(authUser),
                             )
 
-                            withTimeoutOrNull(10_000L) {
+                            withTimeoutOrNull(10_000L.milliseconds) {
                                 authManager.fetchAndSaveAccountInfo()
                             }
                             isSaving = false

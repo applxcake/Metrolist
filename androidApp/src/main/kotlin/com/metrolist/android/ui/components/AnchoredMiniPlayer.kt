@@ -100,8 +100,7 @@ fun AnchoredMiniPlayer(
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
 ) {
-    val playerConnection = LocalPlayerConnection.current
-    if (playerConnection == null) return
+    val playerConnection = LocalPlayerConnection.current ?: return
 
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
@@ -117,6 +116,8 @@ fun AnchoredMiniPlayer(
     val buttonBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
     val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
     val context = LocalContext.current
+    val subscribedMessage = stringResource(R.string.subscribed)
+    val subscribeFailedMessage = stringResource(R.string.subscribe_failed)
     var subscribedChannelId by remember { mutableStateOf<String?>(null) }
 
     val layoutDirection = LocalLayoutDirection.current
@@ -153,7 +154,7 @@ fun AnchoredMiniPlayer(
                 .pointerInput(Unit) {
                     var accumulatedX = 0f
                     var accumulatedY = 0f
-                    var directionLocked: Int = 0 // 0 = unknown, 1 = vertical, 2 = horizontal
+                    var directionLocked = 0 // 0 = unknown, 1 = vertical, 2 = horizontal
                     val touchSlopPx = 8f
                     val velocityTracker = VelocityTracker()
 
@@ -400,7 +401,7 @@ fun AnchoredMiniPlayer(
                                         if (subscribed) subscribedChannelId = channelId
                                         Toast.makeText(
                                             context,
-                                            context.getString(if (subscribed) R.string.subscribed else R.string.subscribe_failed),
+                                            if (subscribed) subscribedMessage else subscribeFailedMessage,
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     }

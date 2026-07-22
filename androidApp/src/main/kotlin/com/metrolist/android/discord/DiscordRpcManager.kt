@@ -18,6 +18,7 @@ import timber.log.Timber
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 data class DiscordUser(
     val id: String,
@@ -296,6 +297,7 @@ object DiscordRpcManager {
         }
     }
 
+    @Suppress("KotlinConstantConditions")
     fun setActivity(
         activity: DiscordActivity,
         songId: String? = null,
@@ -456,7 +458,7 @@ object DiscordRpcManager {
                 if (largeResolved != null || smallResolved != null) break
                 if (attempt < maxRetries) {
                     Timber.tag(TAG).d("setActivity: image resolution attempt %d failed, retrying", attempt)
-                    kotlinx.coroutines.delay(1000L * attempt)
+                    kotlinx.coroutines.delay((1000L * attempt).milliseconds)
                 }
             }
 
@@ -491,7 +493,7 @@ object DiscordRpcManager {
 
             val timeSinceLastSend = System.currentTimeMillis() - lastActivitySentAtMs
             if (timeSinceLastSend < 5_000L) {
-                kotlinx.coroutines.delay(5_000L - timeSinceLastSend)
+                kotlinx.coroutines.delay((5_000L - timeSinceLastSend).milliseconds)
             }
 
             try {

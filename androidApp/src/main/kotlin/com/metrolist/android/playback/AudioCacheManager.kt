@@ -9,7 +9,6 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.os.Environment
 import androidx.core.net.toUri
-import com.metrolist.android.R
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -27,15 +26,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class AudioCacheManager(
     private val context: Context,
@@ -522,7 +522,7 @@ class AudioDownloadControl {
 
     suspend fun awaitIfPaused() {
         while (isPaused && !isCancelled) {
-            delay(250)
+            delay(250.milliseconds)
         }
     }
 }

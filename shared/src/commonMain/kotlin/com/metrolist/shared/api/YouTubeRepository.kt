@@ -57,6 +57,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.booleanOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 private val YEAR_REGEX = Regex("\\d{4}")
 
@@ -69,7 +70,7 @@ suspend fun fetchArtistIconFromITunes(
         val url = "https://itunes.apple.com/search?term=${artistName.replace(" ", "+")}&entity=musicArtist&limit=1"
         val response = httpClient.get(url)
         val json =
-            kotlinx.serialization.json.Json
+            Json
                 .parseToJsonElement(response.body<String>())
         val results = json.jsonObject["results"]?.jsonArray
         val iconUrl =
@@ -198,7 +199,7 @@ class YouTubeRepository(
         playlistEditMutex.withLock {
             val elapsed = kotlin.time.Clock.System.now().toEpochMilliseconds() - lastPlaylistEditAtMs
             if (elapsed in 0L until PLAYLIST_EDIT_THROTTLE_MS) {
-                delay(PLAYLIST_EDIT_THROTTLE_MS - elapsed)
+                delay((PLAYLIST_EDIT_THROTTLE_MS - elapsed).milliseconds)
             }
             try {
                 block()
@@ -662,7 +663,7 @@ class YouTubeRepository(
                 YtLogger
                     .d(TAG, "getAccountInfo raw response (first 500 chars): ${rawBody.take(500)}")
                 val json =
-                    kotlinx.serialization.json.Json
+                    Json
                         .parseToJsonElement(rawBody)
                         .jsonObject
                 val header =
@@ -2675,10 +2676,8 @@ class YouTubeRepository(
             val items = mutableListOf<YTItem>()
 
             val continuationShelf = response.searchContinuationShelf()
-            if (continuationShelf != null) {
-                continuationShelf.items.forEach { item ->
-                    parseItem(item)?.let(items::add)
-                }
+            continuationShelf?.items?.forEach { item ->
+                parseItem(item)?.let(items::add)
             }
 
             val contents =

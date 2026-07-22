@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class LiveLyricsProviderParserTest {
     private data class Track(
@@ -130,7 +131,7 @@ class LiveLyricsProviderParserTest {
     ): List<LyricsEntry>? {
         for (track in providerCase.tracks) {
             val lyricsResult = runCatching {
-                withTimeout(PROVIDER_TIMEOUT_MS) {
+                withTimeout(PROVIDER_TIMEOUT_MS.milliseconds) {
                     providerCase.fetch(track)
                 }
             }

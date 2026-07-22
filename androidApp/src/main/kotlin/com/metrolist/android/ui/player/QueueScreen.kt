@@ -95,6 +95,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed class QueueEvent {
     data class PlayTrack(
@@ -214,7 +215,7 @@ fun QueueScreen(
 
     LaunchedEffect(isAtEnd) {
         if (isAtEnd) {
-            delay(150)
+            delay(150.milliseconds)
             showSuggestions = true
         } else {
             showSuggestions = false
@@ -600,7 +601,12 @@ private fun PlaylistHeader(
                             stringResource(R.string.queue_loading)
                         } else {
                             playlist?.let {
-                                stringResource(R.string.queue_track_count_duration, it.trackCount, it.totalDuration)
+                                pluralStringResource(
+                                    R.plurals.queue_track_count_duration,
+                                    it.trackCount,
+                                    it.trackCount,
+                                    it.totalDuration,
+                                )
                             } ?: ""
                         },
                     style = MaterialTheme.typography.bodySmall,
@@ -795,7 +801,7 @@ private fun TrackItem(
             if (isSelected && isUnlocked) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.Favorite,
-                    contentDescription = stringResource(R.string.selected),
+                    contentDescription = stringResource(R.string.queue_selected),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp),
                 )

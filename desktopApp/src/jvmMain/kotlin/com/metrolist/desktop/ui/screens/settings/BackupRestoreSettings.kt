@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
@@ -53,7 +54,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         if (showBackupWarning) {
             warningSeconds = 5
             while (warningSeconds > 0) {
-                delay(1_000)
+                delay(1_000.milliseconds)
                 warningSeconds--
             }
         }

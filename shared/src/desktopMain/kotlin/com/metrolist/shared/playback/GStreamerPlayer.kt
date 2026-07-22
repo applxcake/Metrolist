@@ -23,7 +23,7 @@ import java.io.File
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.sound.sampled.AudioSystem
-import javax.sound.sampled.Mixer
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "GStreamerPlayer"
 
@@ -205,7 +205,7 @@ class GStreamerPlayer {
                         }
                     }
                 }
-                delay(16) // ~60fps for smooth slider polling
+                delay(16.milliseconds) // ~60fps for smooth slider polling
             }
         }
     }
@@ -388,7 +388,7 @@ class GStreamerPlayer {
         lastDefaultOutputDevice = getDefaultOutputDeviceName()
         scope.launch {
             while (isActive) {
-                delay(1000)
+                delay(1000.milliseconds)
                 val currentDevices = getDefaultOutputDeviceName()
                 if (currentDevices != null && currentDevices != lastDefaultOutputDevice) {
                     YtLogger.d(TAG, "Audio output topology changed: $lastDefaultOutputDevice -> $currentDevices")
@@ -410,7 +410,7 @@ class GStreamerPlayer {
 
             // On macOS CoreAudio, GStreamer osxaudiosink requires a pipeline state reset to READY
             // to re-query and bind to the newly selected default output device in System Settings.
-            bin.setState(State.READY)
+            bin.state = State.READY
             val newSink = findBestAudioSink()
             if (newSink != null) {
                 bin.setAudioSink(newSink)
@@ -418,14 +418,14 @@ class GStreamerPlayer {
             }
 
             if (wasPlaying) {
-                bin.setState(State.PLAYING)
+                bin.state = State.PLAYING
             } else {
-                bin.setState(State.PAUSED)
+                bin.state = State.PAUSED
             }
 
             if (posNs > 0) {
                 scope.launch {
-                    delay(100)
+                    delay(100.milliseconds)
                     for (attempt in 1..8) {
                         val seekOk = runCatching {
                             bin.seekSimple(Format.TIME, EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE), posNs)
@@ -435,7 +435,7 @@ class GStreamerPlayer {
                             YtLogger.d(TAG, "Restored position after audio device hot-swap to ${posNs / 1_000_000L} ms")
                             break
                         }
-                        delay(100)
+                        delay(100.milliseconds)
                     }
                     isHotSwapping = false
                 }
@@ -480,7 +480,7 @@ class GStreamerPlayer {
     fun stop() {
         playBin?.let { bin ->
             try {
-                bin.setState(State.NULL)
+                bin.state = State.NULL
             } catch (_: Exception) {}
             bin.dispose()
         }

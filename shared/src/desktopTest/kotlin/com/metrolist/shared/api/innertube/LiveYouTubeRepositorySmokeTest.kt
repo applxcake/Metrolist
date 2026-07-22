@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class LiveYouTubeRepositorySmokeTest {
     @Test
@@ -29,7 +30,7 @@ class LiveYouTubeRepositorySmokeTest {
             ) {
                 LiveInnerTubeSuite.log("REPOSITORY START $name")
                 val start = Clock.System.now().toEpochMilliseconds()
-                val result = runCatching { withTimeout(45_000L) { block() } }
+                val result = runCatching { withTimeout(45_000L.milliseconds) { block() } }
                 val elapsed = Clock.System.now().toEpochMilliseconds() - start
                 timings += "$name=${elapsed}ms"
                 when {

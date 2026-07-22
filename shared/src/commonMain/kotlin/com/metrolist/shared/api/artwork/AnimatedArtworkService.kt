@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -21,9 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -32,6 +31,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Fetches animated Apple Music artwork (motion covers).
@@ -178,7 +178,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         cacheMutex.withLock { cache[key] = value }
         saveJob?.cancel()
         saveJob = scope.launch {
-            delay(2000)
+            delay(2000.milliseconds)
             saveCacheToDisk()
         }
     }
@@ -296,7 +296,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         seen: MutableSet<Long>,
     ): List<AniTunesSearchResult> {
         try {
-            val response = withTimeout(8_000) {
+            val response = withTimeout(8_000.milliseconds) {
                 httpClient.get("https://itunes.apple.com/search") {
                     parameter("term", query)
                     parameter("entity", "song")
@@ -329,7 +329,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         seen: MutableSet<Long>,
     ): List<AniTunesSearchResult> {
         try {
-            val response = withTimeout(10_000) {
+            val response = withTimeout(10_000.milliseconds) {
                 httpClient.get("https://itunes.apple.com/lookup") {
                     parameter("id", artistId)
                     parameter("entity", "song")
@@ -359,7 +359,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
     private suspend fun resolveArtistId(artistName: String): Long? {
         try {
-            val response = withTimeout(8_000) {
+            val response = withTimeout(8_000.milliseconds) {
                 httpClient.get("https://itunes.apple.com/search") {
                     parameter("term", artistName)
                     parameter("entity", "musicArtist")
@@ -478,7 +478,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
 
         try {
             YtLogger.d(TAG, "Fetching Apple Music browse page for dev token...")
-            val browseHtml = withTimeout(15_000) {
+            val browseHtml = withTimeout(15_000.milliseconds) {
                 httpClient.get("https://music.apple.com/us/browse") {
                     header("User-Agent", UA)
                     header("Accept", "text/html")
@@ -495,7 +495,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
             YtLogger.d(TAG, "Found bundle: $bundlePath")
 
             val jsUrl = "https://music.apple.com$bundlePath"
-            val js = withTimeout(15_000) {
+            val js = withTimeout(15_000.milliseconds) {
                 httpClient.get(jsUrl) {
                     header("User-Agent", UA)
                 }.bodyAsText()
@@ -548,7 +548,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
     private suspend fun fetchMotionVideo(collectionId: Long, token: String): String? {
         val url = "https://amp-api.music.apple.com/v1/catalog/us/albums/$collectionId?extend=editorialVideo"
         try {
-            val response = withTimeout(10_000) {
+            val response = withTimeout(10_000.milliseconds) {
                 httpClient.get(url) {
                     header("Authorization", "Bearer $token")
                     header("Origin", "https://music.apple.com")
@@ -602,7 +602,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
         if (!masterUrl.contains(".m3u8")) return null
 
         try {
-            val playlist = withTimeout(10_000) {
+            val playlist = withTimeout(10_000.milliseconds) {
                 httpClient.get(masterUrl).bodyAsText()
             }
             val lines = playlist.lines()
@@ -623,7 +623,7 @@ class AnimatedArtworkService(private val httpClient: HttpClient) {
                         val height = resMatch.groupValues[2].toInt()
                         val pixels = width * height.toLong()
 
-                        if (pixels <= maxRes && pixels > bestPixels) {
+                        if (pixels in (bestPixels + 1)..maxRes) {
                             val mp4 = if (trimmed.contains("_-.m3u8")) {
                                 trimmed.replace("_-.m3u8", "_-.mp4")
                             } else {

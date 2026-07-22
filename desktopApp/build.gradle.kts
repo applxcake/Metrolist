@@ -561,13 +561,13 @@ Terminal=false
 
         val appRunFile = file("${appDir.absolutePath}/AppRun")
         appRunFile.writeText(
-            """#!/bin/sh
-export GST_PLUGIN_PATH="${'$'}APPDIR/resources/gstreamer/plugins"
-export GIO_EXTRA_MODULES="${'$'}APPDIR/resources/gstreamer/gio-modules"
-export LD_LIBRARY_PATH="${'$'}APPDIR/resources/gstreamer/lib${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
+            $$"""#!/bin/sh
+export GST_PLUGIN_PATH="$APPDIR/resources/gstreamer/plugins"
+export GIO_EXTRA_MODULES="$APPDIR/resources/gstreamer/gio-modules"
+export LD_LIBRARY_PATH="$APPDIR/resources/gstreamer/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export GST_REGISTRY_FORK=no
 export MALLOC_ARENA_MAX=4
-exec "${'$'}APPDIR/bin/Metrolist" "$@"
+exec "$APPDIR/bin/Metrolist" "$@"
 """.trimIndent(),
         )
         appRunFile.setExecutable(true, false)
@@ -644,54 +644,54 @@ tasks.register("patchLinuxLauncher") {
 
         // Write the wrapper script
         launcher.writeText(
-            """#!/bin/sh
+            $$"""#!/bin/sh
 # ── Cursor / rendering env vars ──────────────────────────────────────────────
 # Skiko caches these at JNI_OnLoad, so they MUST be set before the JVM starts.
 
 # OpenGL rendering (fixes lag in focused/expanded player)
-export SKIKO_RENDER_API="${'$'}{SKIKO_RENDER_API:-OPENGL}"
+export SKIKO_RENDER_API="${SKIKO_RENDER_API:-OPENGL}"
 
 # Wayland support in Skiko
-export SKIKO_WAYLAND="${'$'}{SKIKO_WAYLAND:-1}"
+export SKIKO_WAYLAND="${SKIKO_WAYLAND:-1}"
 
 # Use Wayland backend for GTK/GDK components
-export GDK_BACKEND="${'$'}{GDK_BACKEND:-wayland}"
+export GDK_BACKEND="${GDK_BACKEND:-wayland}"
 
 # Prevent AWT from reparenting (needed for some tiling WMs)
-export _JAVA_AWT_WM_NONREPARENTING="${'$'}{_JAVA_AWT_WM_NONREPARENTING:-1}"
+export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 
 # Limit glibc malloc arenas to reduce memory fragmentation
-export MALLOC_ARENA_MAX="${'$'}{MALLOC_ARENA_MAX:-4}"
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"
 
 # ── Cursor theme / size detection ────────────────────────────────────────────
-if [ -z "${'$'}XCURSOR_THEME" ]; then
+if [ -z "$XCURSOR_THEME" ]; then
     # Try Hyprland
-    CURSOR_THEME="${'$'}(hyprctl getoption cursor:theme 2>/dev/null | sed -n 's/.*string: *//p')"
-    if [ -z "${'$'}CURSOR_THEME" ]; then
+    CURSOR_THEME="$(hyprctl getoption cursor:theme 2>/dev/null | sed -n 's/.*string: *//p')"
+    if [ -z "$CURSOR_THEME" ]; then
         # Try GNOME / gsettings
-        CURSOR_THEME="${'$'}(gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null | tr -d "'")"
+        CURSOR_THEME="$(gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null | tr -d "'")"
     fi
-    if [ -n "${'$'}CURSOR_THEME" ]; then
-        export XCURSOR_THEME="${'$'}CURSOR_THEME"
-        export GDK_CURSOR_THEME="${'$'}CURSOR_THEME"
+    if [ -n "$CURSOR_THEME" ]; then
+        export XCURSOR_THEME="$CURSOR_THEME"
+        export GDK_CURSOR_THEME="$CURSOR_THEME"
     fi
 fi
 
-if [ -z "${'$'}XCURSOR_SIZE" ]; then
+if [ -z "$XCURSOR_SIZE" ]; then
     # Try Hyprland
-    CURSOR_SIZE="${'$'}(hyprctl getoption cursor:size 2>/dev/null | sed -n 's/.*int: *//p')"
-    if [ -z "${'$'}CURSOR_SIZE" ]; then
+    CURSOR_SIZE="$(hyprctl getoption cursor:size 2>/dev/null | sed -n 's/.*int: *//p')"
+    if [ -z "$CURSOR_SIZE" ]; then
         # Try GNOME / gsettings
-        CURSOR_SIZE="${'$'}(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null)"
+        CURSOR_SIZE="$(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null)"
     fi
-    if [ -n "${'$'}CURSOR_SIZE" ] && [ "${'$'}CURSOR_SIZE" -eq "${'$'}CURSOR_SIZE" ] 2>/dev/null; then
-        export XCURSOR_SIZE="${'$'}CURSOR_SIZE"
+    if [ -n "$CURSOR_SIZE" ] && [ "$CURSOR_SIZE" -eq "$CURSOR_SIZE" ] 2>/dev/null; then
+        export XCURSOR_SIZE="$CURSOR_SIZE"
     fi
 fi
 
 # ── Launch ───────────────────────────────────────────────────────────────────
-DIR="${'$'}(cd "${'$'}(dirname "${'$'}(readlink -f "${'$'}0")")" && pwd)"
-exec "${'$'}DIR/Metrolist.bin" "${'$'}@"
+DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+exec "$DIR/Metrolist.bin" "$@"
 """.trimIndent(),
         )
         launcher.setExecutable(true, false)

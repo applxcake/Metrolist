@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import java.lang.management.ManagementFactory
 import java.lang.management.MemoryMXBean
 import java.lang.management.MemoryPoolMXBean
+import kotlin.time.Duration.Companion.milliseconds
 
 object MemoryMonitor {
     private val memoryBean: MemoryMXBean = ManagementFactory.getMemoryMXBean()
@@ -75,7 +76,7 @@ object MemoryMonitor {
         monitoringJob = scope?.launch(Dispatchers.IO) {
             while (isMonitoring) {
                 updateMemoryInfo()
-                delay(intervalMs)
+                delay(intervalMs.milliseconds)
             }
         }
 

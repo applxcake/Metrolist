@@ -32,7 +32,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     private var pendingProfile: ParametricEQ? = null
 
     companion object {
-        private const val TAG = "CustomEqualizerAudioProcessor"
+        private const val TAG = "CustomEQAudioProcessor"
         private val EMPTY_BUFFER: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
     }
 

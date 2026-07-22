@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -96,14 +97,14 @@ actual fun PlayerConnectedButtonGroup(
         if (isHovered || isSliderHovered) {
             showSlider = true
         } else {
-            delay(150)
+            delay(150.milliseconds)
             showSlider = false
         }
     }
 
     LaunchedEffect(isInteracting) {
         if (isInteracting) {
-            delay(2000)
+            delay(2000.milliseconds)
             isInteracting = false
         }
     }

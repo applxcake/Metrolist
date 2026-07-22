@@ -1,5 +1,6 @@
 package com.metrolist.android.listentogether
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration.Companion.milliseconds
 
 object AndroidListenTogetherManager {
 
@@ -162,6 +164,7 @@ object AndroidListenTogetherManager {
     private val _servers = MutableStateFlow<List<ListenTogetherServer>>(emptyList())
     val servers: StateFlow<List<ListenTogetherServer>> = _servers.asStateFlow()
 
+    @SuppressLint("StaticFieldLeak")
     private var playerConnection: PlayerConnection? = null
     private lateinit var applicationContext: Context
     private var webSocketSession: DefaultClientWebSocketSession? = null
@@ -188,6 +191,7 @@ object AndroidListenTogetherManager {
     private var loadingQueueIds: List<String>? = null
     private var bufferingTrackId: String? = null
     private var driftBaseSpeed = 1f
+    @SuppressLint("StaticFieldLeak")
     private var driftCorrectedPlayer: PlayerConnection? = null
     private var driftCorrectionGeneration = 0
 
@@ -240,8 +244,8 @@ object AndroidListenTogetherManager {
         }
         if (replacedPlayer != null && _role.value == RoomRole.GUEST && _isInRoom.value) {
             scope.launch {
-                val connected = withTimeoutOrNull(5_000L) {
-                    while (!playerConnection.isConnected.value) delay(50L)
+                val connected = withTimeoutOrNull(5_000L.milliseconds) {
+                    while (!playerConnection.isConnected.value) delay(50L.milliseconds)
                     true
                 } == true
                 if (connected && this@AndroidListenTogetherManager.playerConnection === playerConnection) requestSync()
@@ -258,14 +262,14 @@ object AndroidListenTogetherManager {
             val observingExistingHost = _role.value == RoomRole.HOST && _isInRoom.value
             if (observingExistingHost) {
                 while (!playerConnection.isConnected.value && this@AndroidListenTogetherManager.playerConnection === playerConnection) {
-                    delay(50L)
+                    delay(50L.milliseconds)
                 }
             }
             var lastTrackId: String? = playerConnection.currentSong.value?.id.takeIf { observingExistingHost }
             var lastPlaying: Boolean? = playerConnection.isPlaying.value.takeIf { observingExistingHost }
             var lastPositionBucket: Long? = playerConnection.currentPositionMs().div(3000L).takeIf { observingExistingHost }
             while (true) {
-                delay(SYNC_DEBOUNCE_MS)
+                delay(SYNC_DEBOUNCE_MS.milliseconds)
                 if (_role.value != RoomRole.HOST || !_isInRoom.value || isApplyingRemoteState) continue
                 val song = playerConnection.currentSong.value
                 if (kotlin.math.abs(playerConnection.playbackSpeed() - 1f) > 0.001f) {
@@ -416,7 +420,7 @@ object AndroidListenTogetherManager {
     fun blockUser(username: String) {
         val name = username.trim()
         if (name.isBlank()) return
-        _blockedUsernames.value = _blockedUsernames.value + name
+        _blockedUsernames.value += name
         Settings.shared.listenTogetherBlockedUsers = persistStringSet(_blockedUsernames.value)
         _pendingJoinRequests.value = _pendingJoinRequests.value.filterNot { it.username.equals(name, ignoreCase = true) }
     }
@@ -646,11 +650,11 @@ object AndroidListenTogetherManager {
                 val clientTime = SystemClock.elapsedRealtime()
                 sendMessage(MessageTypes.PING, PingPayload(clientTime, ++pingSequence))
                 delay(
-                    if (serverClock.sampleCount() < INITIAL_CLOCK_SAMPLE_COUNT) {
+                    (if (serverClock.sampleCount() < INITIAL_CLOCK_SAMPLE_COUNT) {
                         INITIAL_PING_INTERVAL_MS
                     } else {
                         STEADY_PING_INTERVAL_MS
-                    },
+                    }).milliseconds,
                 )
             }
         }
@@ -665,7 +669,7 @@ object AndroidListenTogetherManager {
         _connectionState.value = ConnectionState.DISCONNECTED
         if (allowReconnect && (sessionToken != null || _isInRoom.value) && reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
             reconnectAttempts++
-            delay((1000L * reconnectAttempts).coerceAtMost(10_000L))
+            delay((1000L * reconnectAttempts).coerceAtMost(10_000L).milliseconds)
             connect()
         }
     }
@@ -803,7 +807,7 @@ object AndroidListenTogetherManager {
                 )
             }
             MessageTypes.BUFFER_COMPLETE -> {
-                decodePayload(type, payloadBytes) as? BufferCompletePayload ?: return
+                if (decodePayload(type, payloadBytes) !is BufferCompletePayload) return
             }
             MessageTypes.RECONNECTED -> {
                 val payload = decodePayload(type, payloadBytes) as? ReconnectedPayload ?: return
@@ -1207,13 +1211,13 @@ object AndroidListenTogetherManager {
         player: PlayerConnection,
         trackId: String,
     ): Boolean {
-        delay(50L)
-        return withTimeoutOrNull(5_000L) {
+        delay(50L.milliseconds)
+        return withTimeoutOrNull(5_000L.milliseconds) {
             while (
                 player.currentSong.value?.id != trackId ||
                 player.playbackState.value != PlayerConnection.PlaybackState.READY
             ) {
-                delay(50L)
+                delay(50L.milliseconds)
             }
             true
         } ?: false
@@ -1223,7 +1227,7 @@ object AndroidListenTogetherManager {
         readinessRecoveryJob?.cancel()
         readinessRecoveryJob =
             scope.launch {
-                delay(1_000L)
+                delay(1_000L.milliseconds)
                 if (_role.value == RoomRole.GUEST && _isInRoom.value) requestSync()
             }
     }
@@ -1233,12 +1237,12 @@ object AndroidListenTogetherManager {
         readinessRecoveryJob =
             scope.launch {
                 val player = playerConnection ?: return@launch
-                val ready = withTimeoutOrNull(25_000L) {
+                val ready = withTimeoutOrNull(25_000L.milliseconds) {
                     while (
                         player.currentSong.value?.id != trackId ||
                         player.playbackState.value != PlayerConnection.PlaybackState.READY
                     ) {
-                        delay(100L)
+                        delay(100L.milliseconds)
                     }
                     true
                 } == true
@@ -1317,7 +1321,7 @@ object AndroidListenTogetherManager {
                         val target = serverClock.positionAt(anchorPosition, effectiveAtServerTime, true, player.duration.value)
                         val drift = target - player.currentPositionMs()
                         if (kotlin.math.abs(drift) < MIN_DRIFT_MS || (drift > 0L) != (initialDrift > 0L)) break
-                        delay(100L)
+                        delay(100L.milliseconds)
                     }
                 } finally {
                     if (driftCorrectedPlayer === player && driftCorrectionGeneration == generation) {

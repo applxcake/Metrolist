@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.widget.Toast
@@ -21,13 +23,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.session.DefaultMediaNotificationProvider
-import androidx.media3.session.MediaController
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
-import androidx.media3.session.MediaLibraryService.LibraryParams
-import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.collect.ImmutableList
@@ -62,8 +63,8 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -77,11 +78,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
@@ -92,8 +93,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
@@ -102,8 +101,10 @@ import java.io.IOException
 import java.net.MalformedURLException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 data class SleepTimerState(
     val isActive: Boolean = false,
@@ -273,15 +274,16 @@ class MusicService :
         super.onCreate()
         isRunning = true
 
-        // Create notification channel for playback
-        val nm = getSystemService(android.app.NotificationManager::class.java)
-        nm.createNotificationChannel(
-            android.app.NotificationChannel(
-                "playback",
-                getString(R.string.playback_notification_channel_name),
-                android.app.NotificationManager.IMPORTANCE_LOW,
-            ),
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationManager = getSystemService(android.app.NotificationManager::class.java)
+            notificationManager.createNotificationChannel(
+                android.app.NotificationChannel(
+                    "playback",
+                    getString(R.string.playback_notification_channel_name),
+                    android.app.NotificationManager.IMPORTANCE_LOW,
+                ),
+            )
+        }
 
         // Set up MediaSession notification provider with app icon
         val defaultNotifProvider = DefaultMediaNotificationProvider(this@MusicService)
@@ -569,7 +571,7 @@ class MusicService :
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             serviceScope.future {
                 if (page < 0 || pageSize <= 0) {
-                    return@future LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE, params)
+                    return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params)
                 }
                 try {
                     LibraryResult.ofItemList(
@@ -583,7 +585,7 @@ class MusicService :
                     )
                 } catch (error: Exception) {
                     Timber.tag(TAG).e(error, "Auto browse failed parentId=%s", parentId)
-                    LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO, params)
+                    LibraryResult.ofError(SessionError.ERROR_IO, params)
                 }
             }
 
@@ -595,10 +597,10 @@ class MusicService :
             serviceScope.future {
                 try {
                     automotiveLibrary.item(mediaId)?.let { LibraryResult.ofItem(it, null) }
-                        ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                        ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
                 } catch (error: Exception) {
                     Timber.tag(TAG).e(error, "Auto item lookup failed mediaId=%s", mediaId)
-                    LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO)
+                    LibraryResult.ofError(SessionError.ERROR_IO)
                 }
             }
 
@@ -610,7 +612,7 @@ class MusicService :
         ): ListenableFuture<LibraryResult<Void>> =
             serviceScope.future {
                 if (query.isBlank()) {
-                    LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE, params)
+                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params)
                 } else {
                     try {
                         val count = automotiveLibrary.searchSongs(query).size
@@ -618,7 +620,7 @@ class MusicService :
                         LibraryResult.ofVoid(params)
                     } catch (error: Exception) {
                         Timber.tag(TAG).e(error, "Auto search failed query=%s", query)
-                        LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO, params)
+                        LibraryResult.ofError(SessionError.ERROR_IO, params)
                     }
                 }
             }
@@ -633,13 +635,13 @@ class MusicService :
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             serviceScope.future {
                 if (query.isBlank() || page < 0 || pageSize <= 0) {
-                    LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE, params)
+                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params)
                 } else {
                     try {
                         LibraryResult.ofItemList(automotiveLibrary.search(query, page, pageSize), params)
                     } catch (error: Exception) {
                         Timber.tag(TAG).e(error, "Auto search results failed query=%s", query)
-                        LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO, params)
+                        LibraryResult.ofError(SessionError.ERROR_IO, params)
                     }
                 }
             }
@@ -687,7 +689,7 @@ class MusicService :
                     if (pinnedQueue.hasMore) {
                         queuePopulationJob =
                             serviceScope.launch {
-                                delay(100)
+                                delay(100.milliseconds)
                                 var hasMore = true
                                 var retryDelayMs = 1_000L
                                 while (hasMore && prepared.sessionId == queueSessionId) {
@@ -695,7 +697,7 @@ class MusicService :
                                         runCatching { automotiveLibrary.loadNextPinnedPlaylistBatch(pinnedQueue) }
                                             .getOrElse { error ->
                                                 Timber.tag(TAG).w(error, "Failed to load pinned playlist continuation")
-                                                delay(retryDelayMs)
+                                                delay(retryDelayMs.milliseconds)
                                                 retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
                                                 continue
                                             }
@@ -970,7 +972,7 @@ class MusicService :
                 }
             }
         serviceScope.launch {
-            delay(100)
+            delay(100.milliseconds)
             if (sessionId == queueSessionId) {
                 triggerQueuePrefetch(reason = "media-session-set-items")
             }
@@ -1133,7 +1135,7 @@ class MusicService :
         val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
         val albumName = song.album?.name
         val songTitle = if (speed != 1.0f) {
-            "${song.title} [${String.format("%.2fx", speed)}]"
+            "${song.title} [${String.format(Locale.ROOT, "%.2fx", speed)}]"
         } else {
             song.title
         }
@@ -1362,7 +1364,7 @@ class MusicService :
             discordScope.launch {
                 var lastEnabled = Settings.shared.enableDiscordIntegration
                 while (isActive) {
-                    delay(1000)
+                    delay(1000.milliseconds)
                     val enabled = Settings.shared.enableDiscordIntegration
                     if (enabled != lastEnabled) {
                         lastEnabled = enabled
@@ -1434,7 +1436,7 @@ class MusicService :
         discordPeriodicPollJob =
             discordScope.launch {
                 while (isActive) {
-                    delay(DISCORD_SYNC_POLL_INTERVAL_MS)
+                    delay(DISCORD_SYNC_POLL_INTERVAL_MS.milliseconds)
                     syncDiscordState()
                 }
             }
@@ -1518,7 +1520,7 @@ class MusicService :
                     finishSleepTimer()
                     break
                 }
-                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.coerceAtMost(remainingMs))
+                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.coerceAtMost(remainingMs).milliseconds)
             }
         }
     }
@@ -1528,7 +1530,7 @@ class MusicService :
         player.cancelCrossfadeTransition()
         val exoPlayer = player.exoPlayerInstance ?: return
         val remainingMs = currentTrackRemainingMs()
-        exoPlayer.setPauseAtEndOfMediaItems(true)
+        exoPlayer.pauseAtEndOfMediaItems = true
         _sleepTimerState.value = SleepTimerState(
             isActive = true,
             remainingMs = remainingMs,
@@ -1541,7 +1543,7 @@ class MusicService :
                 val remainingMs = currentTrackRemainingMs()
                 _sleepTimerState.value = _sleepTimerState.value.copy(remainingMs = remainingMs)
                 updateSleepTimerFade(remainingMs)
-                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS)
+                delay(SLEEP_TIMER_UPDATE_INTERVAL_MS.milliseconds)
             }
         }
     }
@@ -1549,7 +1551,7 @@ class MusicService :
     fun cancelSleepTimer() {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
-        player.exoPlayerInstance?.setPauseAtEndOfMediaItems(false)
+        player.exoPlayerInstance?.pauseAtEndOfMediaItems = false
         restoreSleepTimerVolume()
         _sleepTimerState.value = SleepTimerState()
     }
@@ -1561,7 +1563,7 @@ class MusicService :
     private fun finishSleepTimer() {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
-        player.exoPlayerInstance?.setPauseAtEndOfMediaItems(false)
+        player.exoPlayerInstance?.pauseAtEndOfMediaItems = false
         restoreSleepTimerVolume()
         _sleepTimerState.value = SleepTimerState()
     }
@@ -1657,7 +1659,7 @@ class MusicService :
         }
         serviceScope.launch {
             while (isActive) {
-                delay(15_000)
+                delay(15_000.milliseconds)
                 if (player.currentSong.value != null && player.isPlaying.value) {
                     updateWidgetsSnapshot()
                 }
@@ -1693,7 +1695,7 @@ class MusicService :
         playbackPersistenceJob =
             serviceScope.launch {
                 while (isActive) {
-                    delay(1_000)
+                    delay(1_000.milliseconds)
                     savePersistedPlaybackSnapshot()
                 }
             }
@@ -2214,7 +2216,7 @@ class MusicService :
         return null
     }
 
-    private suspend fun appendRemainingQueueItems(
+    private fun appendRemainingQueueItems(
         songs: List<SongItem>,
         seedOriginalIndex: Int,
         queueStartTimeMs: Long,
@@ -2294,7 +2296,7 @@ class MusicService :
 
         serviceScope.launch {
             while (isActive) {
-                delay(5_000L)
+                delay(5_000L.milliseconds)
                 if (player.isPlaying.value) persistCurrentEpisodePosition()
             }
         }
@@ -2336,11 +2338,7 @@ class MusicService :
                 val currentSongId = player.currentSong.value?.id
                 val artworkSongId = player.effectiveArtworkSongId
                 if (url != null && (currentSongId == null || artworkSongId != currentSongId)) return@collect
-                val artworkUri = if (url != null) {
-                    url
-                } else {
-                    player.currentSong.value?.thumbnail
-                }
+                val artworkUri = url ?: player.currentSong.value?.thumbnail
                 val currentItem = exoPlayer.getMediaItemAt(currentIndex)
                 val updatedMetadata = currentItem.mediaMetadata.buildUpon()
                     .setArtworkUri(artworkUri?.toUri())
@@ -2432,6 +2430,7 @@ class MusicService :
 
     private fun SongItem.isPodcastEpisode(): Boolean = musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
 
+    @SuppressLint("InlinedApi")
     private fun AudioDeviceInfo.isBluetoothPlaybackDevice(): Boolean =
         isSink &&
             type in setOf(
@@ -2469,7 +2468,7 @@ class MusicService :
         val delayMs = Settings.shared.historyDuration.times(1000f).toLong().coerceAtLeast(0L)
         youtubeHistoryRegistrationJob =
             serviceScope.launch {
-                delay(delayMs)
+                delay(delayMs.milliseconds)
                 if (youtubeHistorySessionId != sessionId) return@launch
                 if (player.currentSong.value?.id != mediaId || !player.isPlaying.value) return@launch
 
@@ -2516,7 +2515,7 @@ class MusicService :
             serviceScope.launch(Dispatchers.IO) {
                 while (isActive) {
                     flushQueuedYouTubeHistoryRegistrations()
-                    delay(YOUTUBE_HISTORY_QUEUE_RETRY_INTERVAL_MS)
+                    delay(YOUTUBE_HISTORY_QUEUE_RETRY_INTERVAL_MS.milliseconds)
                 }
             }
     }
@@ -2746,7 +2745,7 @@ class MusicService :
                     exoPlayer.mediaItemCount,
                     recommendationBootstrapJob?.isActive == true,
                 )
-                withTimeoutOrNull(15_000L) {
+                withTimeoutOrNull(15_000L.milliseconds) {
                     recommendationBootstrapJob?.join()
                 }
                 if (sessionId != queueSessionId || exoPlayer.playbackState != Player.STATE_ENDED) return@launch

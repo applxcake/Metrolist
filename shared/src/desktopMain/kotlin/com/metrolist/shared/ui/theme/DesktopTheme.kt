@@ -158,10 +158,8 @@ actual class ThemeColorExtractor {
             else -> throw IllegalArgumentException("Unsupported image type: ${image::class.simpleName}")
         }
         val skiaImage = ownedImage ?: (image as Image)
-        try {
+        ownedImage.use { ownedImage ->
             return block(skiaImage)
-        } finally {
-            ownedImage?.close()
         }
     }
 

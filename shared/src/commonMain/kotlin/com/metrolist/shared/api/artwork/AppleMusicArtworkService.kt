@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Fetches high-quality album artwork from Apple's iTunes Search API.
@@ -163,7 +164,7 @@ class AppleMusicArtworkService(private val httpClient: HttpClient) {
         }
         saveJob?.cancel()
         saveJob = scope.launch {
-            delay(2000)
+            delay(2000.milliseconds)
             saveCacheToDisk()
         }
         return result

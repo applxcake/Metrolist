@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class InnerTube(
     val httpClient: HttpClient,
@@ -187,7 +188,7 @@ class InnerTube(
                     TAG,
                     "$operation failed on attempt $attempt/$maxAttempts, retrying in ${currentDelay}ms: ${e.message}",
                 )
-                delay(currentDelay)
+                delay(currentDelay.milliseconds)
                 currentDelay = (currentDelay * factor).toLong()
             }
         }

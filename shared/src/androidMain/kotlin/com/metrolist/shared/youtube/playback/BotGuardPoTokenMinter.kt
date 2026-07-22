@@ -1,10 +1,12 @@
 package com.metrolist.shared.youtube.playback
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.MainThread
@@ -31,12 +33,14 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlin.time.Duration.Companion.milliseconds
 
+@SuppressLint("SetJavaScriptEnabled")
 internal class BotGuardPoTokenMinter private constructor(
     context: Context,
     private val initialization: CancellableContinuation<BotGuardPoTokenMinter>,
 ) {
-    private val webView = WebView(context)
+    private val webView = WebView(context.applicationContext)
     private val scope = MainScope()
     private val initializationCompleted = AtomicBoolean(false)
     private val requestCounter = AtomicLong()
@@ -52,9 +56,16 @@ internal class BotGuardPoTokenMinter private constructor(
         private set
 
     init {
-        webView.settings.javaScriptEnabled = true
-        webView.settings.userAgentString = USER_AGENT
-        webView.settings.blockNetworkLoads = true
+        webView.settings.apply {
+            javaScriptEnabled = true
+            userAgentString = USER_AGENT
+            blockNetworkLoads = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+        }
         webView.addJavascriptInterface(this, JS_INTERFACE)
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient =
@@ -150,7 +161,7 @@ internal class BotGuardPoTokenMinter private constructor(
         if (closed || isDead || isExpired) throw PoTokenException("BotGuard minter is unavailable")
         val requestKey = "${requestCounter.incrementAndGet()}"
         return try {
-            withTimeout(GENERATE_TIMEOUT_MS) {
+            withTimeout(GENERATE_TIMEOUT_MS.milliseconds) {
                 withContext(Dispatchers.Main) {
                     suspendCancellableCoroutine { continuation ->
                         pendingTokens[requestKey] = continuation
@@ -294,7 +305,7 @@ internal class BotGuardPoTokenMinter private constructor(
         suspend fun create(context: Context): BotGuardPoTokenMinter {
             var created: BotGuardPoTokenMinter? = null
             try {
-                return withTimeout(INITIALIZATION_TIMEOUT_MS) {
+                return withTimeout(INITIALIZATION_TIMEOUT_MS.milliseconds) {
                     withContext(Dispatchers.Main) {
                         suspendCancellableCoroutine { continuation ->
                             BotGuardPoTokenMinter(context.applicationContext, continuation).also { minter ->

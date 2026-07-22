@@ -5,4 +5,5 @@
 
 package com.metrolist.shared.deviceconnect
 
+@Suppress("SameReturnValue")
 actual fun getDeviceModelString(): String = "Desktop"

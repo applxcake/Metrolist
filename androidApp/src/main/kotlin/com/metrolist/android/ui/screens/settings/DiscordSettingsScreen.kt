@@ -106,6 +106,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -157,7 +158,7 @@ fun DiscordSettingsScreen(
             if (playbackState == PlaybackState.READY) {
                 position = playerConnection?.currentPosition?.value ?: 0L
             }
-            kotlinx.coroutines.delay(100L)
+            kotlinx.coroutines.delay(100L.milliseconds)
         }
     }
 

@@ -1,6 +1,5 @@
 package com.metrolist.android.ui.screens
 
-import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
@@ -31,7 +30,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +61,9 @@ fun DetailArtGallery(
     val isTv = LocalIsTv.current
     val focusRequester = androidx.compose.runtime.remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    val configuration = LocalConfiguration.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val windowHeight = with(LocalDensity.current) { windowSize.height.toDp() }
+    val isLandscape = windowSize.width > windowSize.height
     RequestTvFocus(focusRequester, items.isNotEmpty())
 
     LaunchedEffect(selectedId, items) {
@@ -84,8 +86,8 @@ fun DetailArtGallery(
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val pageWidth = (maxWidth - 72.dp).coerceAtLeast(220.dp)
         val pageSize =
-            if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                minOf(pageWidth, configuration.screenHeightDp.dp * 0.72f)
+            if (isLandscape) {
+                minOf(pageWidth, windowHeight * 0.72f)
             } else {
                 pageWidth
             }

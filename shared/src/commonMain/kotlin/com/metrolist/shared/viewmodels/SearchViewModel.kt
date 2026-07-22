@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.milliseconds
 
 class SearchViewModel(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
@@ -72,7 +73,7 @@ class SearchViewModel(
         _uiState.update { queryChangeState(it, newQuery) }
         if (newQuery.length >= 2) {
             suggestionsJob = scope.launch {
-                kotlinx.coroutines.delay(300L)
+                kotlinx.coroutines.delay(300L.milliseconds)
                 val result = GlobalYouTubeRepository.instance.getSearchSuggestions(newQuery)
                 if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
                     _uiState.update { state ->

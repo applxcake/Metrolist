@@ -229,7 +229,7 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
 private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
     val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
     val cachedEntries = remember(cachedSongIds) { getSafeCachedSongs() }
-    val songs = cachedEntries.mapNotNull { it.toSafeSongItem() }
+    val songs = cachedEntries.map { it.toSafeSongItem() }
     val metadata = cachedEntries.associate { entry ->
         entry.songId to LocalCollectionMetadata(entry.cachedAt, entry.fileSize)
     }
@@ -885,7 +885,7 @@ private fun chooseUploadAudioFile(): File? {
 private fun CachedSongEntry.toSafeSongItem(): SongItem {
     val safeThumbnail = try {
         thumbnailPath?.let { path ->
-            val file = java.io.File(path)
+            val file = File(path)
             if (file.exists() && file.length() > 0) file.toURI().toString() else null
         }
     } catch (e: Exception) { null }

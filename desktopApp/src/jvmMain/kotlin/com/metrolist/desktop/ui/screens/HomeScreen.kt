@@ -433,7 +433,7 @@ private fun SpeedDialSurprise(
             .clickable { items.randomOrNull()?.let(onSelected) },
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.material3.Icon(
+        Icon(
             imageVector = MetrolistIcons.Default.Shuffle,
             contentDescription = "Play something from Speed Dial",
             tint = MaterialTheme.colorScheme.onSecondaryContainer,

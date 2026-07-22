@@ -37,6 +37,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class ConnectionState {
     DISCONNECTED,
@@ -249,7 +250,27 @@ class ListenTogetherClient {
         val session: DefaultClientWebSocketSession,
         val type: String,
         val data: ByteArray,
-    )
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+
+            other as OutgoingMessage
+
+            if (session != other.session) return false
+            if (type != other.type) return false
+            if (!data.contentEquals(other.data)) return false
+
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = session.hashCode()
+            result = 31 * result + type.hashCode()
+            result = 31 * result + data.contentHashCode()
+            return result
+        }
+    }
 
     private val outgoingMessages = Channel<OutgoingMessage>(Channel.UNLIMITED)
 
@@ -499,7 +520,7 @@ class ListenTogetherClient {
             scope.launch {
                 while (true) {
                     sendPing()
-                    delay(PING_INTERVAL_MS)
+                    delay(PING_INTERVAL_MS.milliseconds)
                 }
             }
     }
@@ -542,7 +563,7 @@ class ListenTogetherClient {
 
             scope.launch {
                 _events.emit(ListenTogetherEvent.Reconnecting(reconnectAttempts, MAX_RECONNECT_ATTEMPTS))
-                delay(delayMs)
+                delay(delayMs.milliseconds)
 
                 if (_connectionState.value == ConnectionState.RECONNECTING ||
                     _connectionState.value == ConnectionState.DISCONNECTED

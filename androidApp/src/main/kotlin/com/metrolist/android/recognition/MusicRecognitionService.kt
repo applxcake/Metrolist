@@ -1,8 +1,5 @@
 package com.metrolist.android.recognition
 
-import com.metrolist.shared.recognition.ShazamSignatureGenerator
-import com.metrolist.shared.recognition.RecognitionStatus
-import com.metrolist.shared.recognition.RecognitionResult
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -14,6 +11,9 @@ import androidx.core.content.ContextCompat
 import com.metrolist.android.R
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.recognition.RecognitionResult
+import com.metrolist.shared.recognition.RecognitionStatus
+import com.metrolist.shared.recognition.ShazamSignatureGenerator
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.coroutines.coroutineContext
 
 object MusicRecognitionService {
     private const val INPUT_SAMPLE_RATE = 44_100

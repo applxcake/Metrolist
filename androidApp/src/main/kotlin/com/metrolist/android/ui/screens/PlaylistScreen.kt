@@ -144,7 +144,7 @@ fun PlaylistScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
-    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val downloadManager: SongDownloadManager = koinInject()
     val imageLoader: ImageLoader = koinInject()
@@ -349,7 +349,7 @@ fun PlaylistScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        contentPadding = PaddingValues(
                             top = 0.dp,
                             bottom = 16.dp
                         )
@@ -483,7 +483,6 @@ fun PlaylistScreen(
                                 index == displayedSongs.size - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
                                 else -> RoundedCornerShape(5.dp)
                             }
-                            val canRemoveFromPlaylist = isEditablePlaylist
 
                             Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
                                 val content: @Composable (Modifier) -> Unit = { dragHandleModifier ->
@@ -521,7 +520,7 @@ fun PlaylistScreen(
                                         onSwipeRemove = {
                                             viewModel.removeSong(song)
                                         },
-                                        canSwipeRemove = canRemoveFromPlaylist && !reorderMode,
+                                        canSwipeRemove = isEditablePlaylist && !reorderMode,
                                         onArtistClick = onArtistClick,
                                         onMoveUp = if (index > 0) {
                                             {

@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.min
+import kotlin.time.Duration.Companion.milliseconds
 
 class ScrobbleManager internal constructor(
     private val scope: CoroutineScope,
@@ -42,7 +43,7 @@ class ScrobbleManager internal constructor(
     init {
         if (startRetryLoop) {
             scope.launch(Dispatchers.IO) {
-                delay(5_000)
+                delay(5_000.milliseconds)
                 while (isActive) {
                     try {
                         retryPendingScrobbles()
@@ -50,7 +51,7 @@ class ScrobbleManager internal constructor(
                         throw error
                     } catch (_: Exception) {
                     }
-                    delay(RETRY_SWEEP_MS)
+                    delay(RETRY_SWEEP_MS.milliseconds)
                 }
             }
         }
@@ -109,7 +110,7 @@ class ScrobbleManager internal constructor(
         scrobbleJob?.cancel()
         scrobbleJob = scope.launch {
             while (true) {
-                delay(1000)
+                delay(1000.milliseconds)
                 updatePlayedTime()
                 checkScrobble()
                 if (isScrobbled) break
@@ -290,7 +291,7 @@ class ScrobbleManager internal constructor(
             when {
                 failure == null -> {
                     PendingScrobbleStore.remove(pending.id)
-                    delay(1_000)
+                    delay(1_000.milliseconds)
                 }
                 apiFailure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION ->
                     ScrobbleSessions.disconnect(account.provider, account.credential)

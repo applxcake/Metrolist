@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DeviceConnectCryptoTest {
@@ -67,7 +68,10 @@ class DeviceConnectCryptoTest {
     @Test
     fun fingerprintsMatchForSameSecret() {
         assertEquals(AccountIdentity.accountFingerprint("same"), AccountIdentity.accountFingerprint("same"))
-        assertFalse(AccountIdentity.accountFingerprint("a") == AccountIdentity.accountFingerprint("b"))
+        assertNotEquals(
+            AccountIdentity.accountFingerprint("a"),
+            AccountIdentity.accountFingerprint("b")
+        )
     }
 
     @Test

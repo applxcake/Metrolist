@@ -58,7 +58,7 @@ class YouTubeSubtitleLyricsProvider(
 
         val baseUrl = track?.jsonObject?.get("baseUrl")?.jsonPrimitive?.contentOrNull ?: return@runCatching null
         val captionUrl = if (Regex("[?&]fmt=").containsMatchIn(baseUrl)) {
-            baseUrl.replace(Regex("([?&])fmt=[^&]*"), "\$1fmt=json3")
+            baseUrl.replace(Regex("([?&])fmt=[^&]*"), $$"$1fmt=json3")
         } else {
             "$baseUrl&fmt=json3"
         }

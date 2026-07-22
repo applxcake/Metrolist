@@ -314,7 +314,7 @@ private fun ListenTogetherWelcomeScreen(
                     OutlinedTextField(
                         value = roomCode,
                         onValueChange = {
-                            val filtered = it.filter { it -> it.isLetterOrDigit() }.take(8)
+                            val filtered = it.filter { it.isLetterOrDigit() }.take(8)
                             roomCode = filtered.uppercase()
                         },
                         label = { Text("Room Code") },

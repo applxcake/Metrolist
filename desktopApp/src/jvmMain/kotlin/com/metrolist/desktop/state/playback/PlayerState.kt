@@ -5,32 +5,32 @@
 
 package com.metrolist.desktop.state
 
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.BlockedContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.model.RepeatMode
+import com.metrolist.desktop.playback.PlaybackErrorContext
+import com.metrolist.desktop.playback.PlaybackErrorReporter
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
-import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.desktop.utils.SongCacheManager
-import com.metrolist.desktop.playback.PlaybackErrorContext
-import com.metrolist.desktop.playback.PlaybackErrorReporter
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.QueueRemoval
-import com.metrolist.shared.model.ArtistSource
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
-import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import kotlinx.coroutines.CancellationException
@@ -43,13 +43,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.koin.core.context.GlobalContext
 import kotlinx.serialization.json.Json
+import org.koin.core.context.GlobalContext
+import kotlin.time.Duration.Companion.milliseconds
 
 object PlayerState {
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
@@ -265,7 +265,7 @@ object PlayerState {
                 // Only sync if we're the host
                 if (ListenTogetherState.listenTogetherManager.isHost.value && ListenTogetherState.listenTogetherManager.isInRoom.value) {
                     // Debounce: wait 500ms for rapid queue changes to settle
-                    delay(500)
+                    delay(500.milliseconds)
                     ListenTogetherState.listenTogetherManager.sendQueueSync(queueItems)
                 }
             }
@@ -448,7 +448,7 @@ object PlayerState {
         // Periodic Discord RPC update for when nothing is playing (keep Paused state alive)
         scope.launch {
             while (true) {
-                delay(30000)
+                delay(30000.milliseconds)
                 if (!isPlaying || currentTrack == null) DiscordRpcState.updateDiscordRpc()
             }
         }
@@ -620,7 +620,7 @@ object PlayerState {
                     val t = i.toFloat() / steps
                     val eased = 1f - t * t
                     player.setVolume((startVolume * eased).toInt().coerceAtLeast(0))
-                    delay(stepDelayMs)
+                    delay(stepDelayMs.milliseconds)
                 }
                 player.setVolume(0)
             }
@@ -638,7 +638,7 @@ object PlayerState {
                     val t = i.toFloat() / steps
                     val eased = t * t
                     player.setVolume((targetVolume * eased).toInt())
-                    delay(stepDelayMs)
+                    delay(stepDelayMs.milliseconds)
                 }
                 player.setVolume(targetVolume)
             }
@@ -896,7 +896,7 @@ object PlayerState {
             // Wait for the player to actually report the track as current
             var waited = 0L
             while (isCurrentPlaybackTransition(generation) && currentTrack?.id != playableTrack.id && waited < 5000L) {
-                delay(50)
+                delay(50.milliseconds)
                 waited += 50
             }
             isCurrentPlaybackTransition(generation) && currentTrack?.id == playableTrack.id
@@ -1131,7 +1131,7 @@ object PlayerState {
         sleepTimerJob =
             scope.launch {
                 while (sleepTimerTimeLeftMs > 0) {
-                    delay(500L)
+                    delay(500L.milliseconds)
                     sleepTimerTimeLeftMs = (sleepTimerTimeLeftMs - 500L).coerceAtLeast(0L)
                     // Fade out in last 60 seconds
                     if (fadeOut && sleepTimerTimeLeftMs in 1L..60_000L) {

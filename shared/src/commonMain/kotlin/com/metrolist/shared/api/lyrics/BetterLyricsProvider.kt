@@ -70,7 +70,9 @@ internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source:
         try { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) } catch (_: Exception) {}
         try { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) } catch (_: Exception) {}
         try { factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) } catch (_: Exception) {}
-        try { factory.setXIncludeAware(false) } catch (_: Exception) {}
+        try {
+            factory.isXIncludeAware = false
+        } catch (_: Exception) {}
         try { factory.isExpandEntityReferences = false } catch (_: Exception) {}
 
         val root = factory.newDocumentBuilder().parse(ttml.byteInputStream()).documentElement

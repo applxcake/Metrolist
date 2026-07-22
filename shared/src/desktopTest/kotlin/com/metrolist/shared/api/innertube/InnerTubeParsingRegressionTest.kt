@@ -3,7 +3,6 @@ package com.metrolist.shared.api.innertube
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.ui.parseToken
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals

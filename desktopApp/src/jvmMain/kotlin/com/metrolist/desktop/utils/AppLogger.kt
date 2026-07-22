@@ -21,6 +21,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 
 object AppLogger {
     private const val MAX_LOG_SIZE = 10 * 1024 * 1024 // 10MB
@@ -68,7 +69,7 @@ object AppLogger {
         // Start periodic flush
         flushJob = scope?.launch(Dispatchers.IO) {
             while (true) {
-                delay(5000) // Flush every 5 seconds
+                delay(5000.milliseconds) // Flush every 5 seconds
                 flush()
             }
         }

@@ -586,7 +586,7 @@ fun main() {
                     },
                 )
             }
-        val preMaximizeBounds = remember { mutableStateOf<java.awt.Rectangle?>(null) }
+        val preMaximizeBounds = remember { mutableStateOf<Rectangle?>(null) }
 
         val windowState =
             rememberWindowState(
@@ -679,7 +679,8 @@ fun main() {
                             val config = window.graphicsConfiguration
                             if (config != null) {
                                 if (preMaximizeBounds.value == null || !UiState.isMaximized) {
-                                    preMaximizeBounds.value = java.awt.Rectangle(window.x, window.y, window.width, window.height)
+                                    preMaximizeBounds.value =
+                                        Rectangle(window.x, window.y, window.width, window.height)
                                 }
                                 val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
                                 val bounds = config.bounds
@@ -895,11 +896,11 @@ fun main() {
                 // window doesn't cover the taskbar when maximized.
                 if (windowState.placement == WindowPlacement.Maximized && window.isUndecorated && !OsUtil.isMac) {
                     try {
-                        val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                        val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
                         val config = ge.defaultScreenDevice.defaultConfiguration
                         val screenBounds = config.bounds
                         val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
-                        window.maximizedBounds = java.awt.Rectangle(
+                        window.maximizedBounds = Rectangle(
                             screenBounds.x + insets.left,
                             screenBounds.y + insets.top,
                             screenBounds.width - insets.left - insets.right,
@@ -938,7 +939,8 @@ fun main() {
 
                             if (!UiState.isMaximized) {
                                 // Save current floating window bounds before maximizing
-                                preMaximizeBounds.value = java.awt.Rectangle(window.x, window.y, window.width, window.height)
+                                preMaximizeBounds.value =
+                                    Rectangle(window.x, window.y, window.width, window.height)
                                 UiState.isMaximized = true
                                 windowState.placement = WindowPlacement.Floating
                                 window.setBounds(targetX, targetY, targetW, targetH)

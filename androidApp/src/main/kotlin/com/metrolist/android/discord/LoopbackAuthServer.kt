@@ -13,6 +13,7 @@ import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import androidx.core.text.htmlEncode
 
 data class AuthCodeResult(val code: String, val state: String)
 
@@ -131,7 +132,7 @@ class LoopbackAuthServer(
             }
             return resources.getString(
                 R.string.discord_oauth_denied_page,
-                TextUtils.htmlEncode(errorParam),
+                errorParam.htmlEncode(),
             )
         }
 

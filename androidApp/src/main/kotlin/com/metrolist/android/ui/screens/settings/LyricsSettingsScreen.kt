@@ -46,6 +46,7 @@ import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun LyricsSettingsScreen(
@@ -261,7 +262,7 @@ private fun LyricsSettingsPreview() {
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(120L)
+            delay(120L.milliseconds)
             positionMs += 120L
             if (positionMs > durationMs) positionMs = 41_000L
         }

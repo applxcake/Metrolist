@@ -27,6 +27,7 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.core.graphics.createBitmap
 
 class MetrolistWidgetManager(
     private val context: Context,
@@ -177,7 +178,7 @@ class MetrolistWidgetManager(
         val xOffset = (bitmap.width - size) / 2
         val yOffset = (bitmap.height - size) / 2
         val squareBitmap = Bitmap.createBitmap(bitmap, xOffset, yOffset, size, size)
-        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val output = createBitmap(size, size)
         val canvas = Canvas(output)
         val paint = Paint().apply {
             isAntiAlias = true
@@ -194,7 +195,7 @@ class MetrolistWidgetManager(
         val xOffset = (bitmap.width - size) / 2
         val yOffset = (bitmap.height - size) / 2
         val squareBitmap = Bitmap.createBitmap(bitmap, xOffset, yOffset, size, size)
-        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val output = createBitmap(size, size)
         val canvas = Canvas(output)
         val paint = Paint().apply {
             isAntiAlias = true
@@ -209,7 +210,7 @@ class MetrolistWidgetManager(
 
     private fun getRoundedDefaultIcon(cornerRadius: Float): Bitmap {
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
-        val bitmap = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(300, 300)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, 300, 300)
         drawable.draw(canvas)
@@ -218,7 +219,7 @@ class MetrolistWidgetManager(
 
     private fun getCircularDefaultIcon(): Bitmap {
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
-        val bitmap = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(300, 300)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, 300, 300)
         drawable.draw(canvas)

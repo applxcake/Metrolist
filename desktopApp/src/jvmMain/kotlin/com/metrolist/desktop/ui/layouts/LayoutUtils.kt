@@ -5,27 +5,25 @@
 
 package com.metrolist.desktop.ui.layouts
 
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.BrowseState
-import com.metrolist.desktop.state.HomeState
-import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PodcastState
-
-import com.metrolist.shared.settings.NavItem
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import com.metrolist.shared.state.NavigationState
-import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.BrowseState
+import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
+import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.state.NavigationState
 
 object LayoutUtils {
     var currentPageKey: String = LayoutConstants.PageKeys.HOME

@@ -19,7 +19,6 @@ import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -30,6 +29,7 @@ import java.util.Base64
 import java.util.Properties
 import kotlin.test.fail
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 internal object LiveInnerTubeSuite {
     const val NORMAL_VIDEO_ID = "6LEs1yKXnb8"
@@ -301,7 +301,7 @@ internal object LiveInnerTubeSuite {
         cipherService: YouTubeCipherService,
         iteration: Int? = null,
         timeoutMs: Long = 45_000L,
-    ): PlayerProbeResult = withTimeout(timeoutMs) {
+    ): PlayerProbeResult = withTimeout(timeoutMs.milliseconds) {
         log(
             "START client=${case.displayName} type=${stream.typeName} stream=${stream.ordinal}/2 " +
                 "videoId=${stream.videoId} hints=${stream.hints} iteration=${iteration ?: 1}",
@@ -504,7 +504,7 @@ internal object LiveInnerTubeSuite {
         reason: String,
     ) {
         log("PAUSE ${delayMs / 1000}s between $kind probes before $reason")
-        delay(delayMs)
+        delay(delayMs.milliseconds)
     }
 
     private fun logProbeResult(result: PlayerProbeResult) {

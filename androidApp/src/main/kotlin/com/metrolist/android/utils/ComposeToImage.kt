@@ -43,6 +43,9 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import androidx.core.graphics.scale
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 
 // Temporary enum until LyricsBackgroundStyle is migrated
 enum class LyricsBackgroundStyle {
@@ -121,7 +124,8 @@ object ComposeToImage {
                     if (coverArtBitmap != null) {
                         try {
                             // Create a scaled down version for blurring (performance)
-                            val scaledBitmap = Bitmap.createScaledBitmap(coverArtBitmap, imageWidth / 10, imageHeight / 10, true)
+                            val scaledBitmap =
+                                coverArtBitmap.scale(imageWidth / 10, imageHeight / 10)
                             val blurredBitmap = fastBlur(scaledBitmap, 1f, 20) // Radius 20 on small image is large blur
 
                             if (blurredBitmap != null) {
@@ -212,10 +216,9 @@ object ComposeToImage {
                         isAntiAlias = true
                     }
 
-                canvas.save()
-                canvas.clipPath(path)
-                canvas.drawBitmap(it, null, rect, null)
-                canvas.restore()
+                canvas.withClip(path) {
+                    drawBitmap(it, null, rect, null)
+                }
                 canvas.drawRoundRect(rect, coverCornerRadius, coverCornerRadius, coverBorderPaint)
             }
 
@@ -285,10 +288,9 @@ object ComposeToImage {
             val rawLogo = ContextCompat.getDrawable(context, R.drawable.small_icon)
             if (rawLogo != null) {
                 val logoBitmap =
-                    Bitmap.createBitmap(
+                    createBitmap(
                         rawLogo.intrinsicWidth.takeIf { it > 0 } ?: logoIconSize.toInt(),
                         rawLogo.intrinsicHeight.takeIf { it > 0 } ?: logoIconSize.toInt(),
-                        Bitmap.Config.ARGB_8888,
                     )
                 val logoCanvas = Canvas(logoBitmap)
                 rawLogo.setBounds(0, 0, logoCanvas.width, logoCanvas.height)
@@ -385,10 +387,9 @@ object ComposeToImage {
                     lyricsTop
                 }
 
-            canvas.save()
-            canvas.translate(padding, lyricsY)
-            lyricsLayout.draw(canvas)
-            canvas.restore()
+            canvas.withTranslation(padding, lyricsY) {
+                lyricsLayout.draw(this)
+            }
 
             return@withContext bitmap
         }
@@ -411,7 +412,7 @@ object ComposeToImage {
 
         if (width <= 0 || height <= 0) return null
 
-        val bitmap = Bitmap.createScaledBitmap(sentBitmap, width, height, false)
+        val bitmap = sentBitmap.scale(width, height, false)
         val w = bitmap.width
         val h = bitmap.height
         val pix = IntArray(w * h)
@@ -441,7 +442,7 @@ object ComposeToImage {
             dv[i] = i / divsum
             i++
         }
-        var yw: Int = 0
+        var yw = 0
         yi = 0
         val stack = Array(div) { IntArray(3) }
         var stackpointer: Int

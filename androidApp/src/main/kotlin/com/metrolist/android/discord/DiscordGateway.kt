@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface GatewayEvent {
     data class Hello(val heartbeatIntervalMs: Long) : GatewayEvent
@@ -378,7 +379,7 @@ class DiscordGateway(
                     reconnectDelayMs(reconnectAttempts)
                 }
                 Timber.tag(TAG).i("handleClose: reconnecting in %dms (attempt %d, code=%d)", delay, reconnectAttempts, code)
-                delay(delay)
+                delay(delay.milliseconds)
                 performReconnect(action)
             }
         }
@@ -426,7 +427,7 @@ class DiscordGateway(
             var lastSentAt = System.currentTimeMillis()
             var missStartMs: Long? = null
             while (isActive && isOpen) {
-                delay(jittered)
+                delay(jittered.milliseconds)
                 if (!isActive || !isOpen) break
                 val lastAck = lastAckAtMs.get()
                 if (lastAck < lastSentAt) {

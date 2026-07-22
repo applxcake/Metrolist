@@ -47,6 +47,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
 import java.util.concurrent.ConcurrentHashMap
 
 internal fun calculateCrossfadeVolume(
@@ -385,7 +386,7 @@ class ExoMusicPlayer {
                     _currentPosition.value = player.currentPosition.coerceAtLeast(0L)
                     updateCrossfade(player)
                 }
-                delay(100)
+                delay(100.milliseconds)
             }
         }
     }
@@ -784,7 +785,7 @@ class ExoMusicPlayer {
     }
 
     private fun applyAudioPreferences(player: ExoPlayer) {
-        player.setSkipSilenceEnabled(Settings.shared.skipSilence)
+        player.skipSilenceEnabled = Settings.shared.skipSilence
         val offloadMode =
             if (Settings.shared.audioOffload && !Settings.shared.crossfadeEnabled) {
                 TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
@@ -874,10 +875,10 @@ class ExoMusicPlayer {
                     outgoing.setMediaItem(outgoingItem, player.currentPosition.coerceAtLeast(0L))
                     outgoing.prepare()
                     val ready =
-                        withTimeoutOrNull(2_500L) {
+                        withTimeoutOrNull(2_500L.milliseconds) {
                             while (outgoing.playbackState != Player.STATE_READY) {
                                 if (outgoing.playerError != null || outgoing.playbackState == Player.STATE_ENDED) return@withTimeoutOrNull false
-                                delay(25L)
+                                delay(25L.milliseconds)
                             }
                             true
                         } == true
@@ -907,7 +908,7 @@ class ExoMusicPlayer {
                         crossfadeMediaDurationMs(durationMs, player.playbackParameters.speed)
                     ) {
                         if (player.currentMediaItem?.mediaId != outgoingMediaId || !player.isPlaying) return@launch
-                        delay(25L)
+                        delay(25L.milliseconds)
                     }
 
                     if (!synchronizeOutgoingPlayer(player, outgoing) ||
@@ -928,7 +929,7 @@ class ExoMusicPlayer {
 
                     var readySinceMs: Long? = null
                     val incomingStarted =
-                        withTimeoutOrNull(durationMs.coerceAtLeast(1_000L)) {
+                        withTimeoutOrNull(durationMs.coerceAtLeast(1_000L).milliseconds) {
                             while (player.currentMediaItemIndex == nextIndex) {
                                 if (player.playerError != null || player.playbackState == Player.STATE_ENDED) return@withTimeoutOrNull false
                                 if (
@@ -945,7 +946,7 @@ class ExoMusicPlayer {
                                 } else {
                                     readySinceMs = null
                                 }
-                                delay(10L)
+                                delay(10L.milliseconds)
                             }
                             false
                         } == true
@@ -1003,7 +1004,7 @@ class ExoMusicPlayer {
                             )
                         }
                         if (progress >= 1f) break
-                        delay(16L)
+                        delay(16L.milliseconds)
                     }
                     Timber.tag(TAG).d(
                         "crossfade completed outgoingVolume=%.3f incomingVolume=%.3f",
@@ -1042,10 +1043,10 @@ class ExoMusicPlayer {
         player: ExoPlayer,
         timeoutMs: Long,
     ): Boolean =
-        withTimeoutOrNull(timeoutMs) {
+        withTimeoutOrNull(timeoutMs.milliseconds) {
             while (player.playbackState != Player.STATE_READY || !player.isPlaying) {
                 if (player.playerError != null || player.playbackState == Player.STATE_ENDED) return@withTimeoutOrNull false
-                delay(10L)
+                delay(10L.milliseconds)
             }
             true
         } == true
@@ -1113,7 +1114,7 @@ class ExoMusicPlayer {
         val recoveryKey = "$recoveryGeneration:${resource.videoId}:${resource.profileId}"
         if (recoveryKey in attemptedStallRecoveries || initialBufferRecoveryJob?.isActive == true) return
         initialBufferRecoveryJob = scope.launch {
-            delay(15_000L)
+            delay(15_000L.milliseconds)
             val activePlayer = exoPlayer ?: return@launch
             val activeResource = currentResource ?: return@launch
             if (activePlayer.playbackState != Player.STATE_BUFFERING ||

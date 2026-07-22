@@ -158,7 +158,7 @@ object ShazamSignatureGenerator {
             bytes[5] = ((crc ushr 8) and 0xff).toByte()
             bytes[6] = ((crc ushr 16) and 0xff).toByte()
             bytes[7] = ((crc ushr 24) and 0xff).toByte()
-            return "data:audio/vnd.shazam.sig;base64,${Base64.Default.encode(bytes)}"
+            return "data:audio/vnd.shazam.sig;base64,${Base64.encode(bytes)}"
         }
     }
 

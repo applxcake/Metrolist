@@ -66,6 +66,7 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import kotlinx.coroutines.delay
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Android 16 style flat settings group component
@@ -170,9 +171,9 @@ private fun Material3SettingsItemRow(
 
     LaunchedEffect(highlightTarget, isSearchHighlighted) {
         if (isSearchHighlighted && highlightTarget != null) {
-            delay(120)
+            delay(120.milliseconds)
             bringIntoViewRequester.bringIntoView()
-            delay(2_200)
+            delay(2_200.milliseconds)
             SettingsSearchHighlightState.clearIf(highlightTarget)
         }
     }

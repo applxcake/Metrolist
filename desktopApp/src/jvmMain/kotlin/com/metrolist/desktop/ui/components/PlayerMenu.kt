@@ -72,24 +72,24 @@ fun LyricsActionsMenuCard(
     if (showEditDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { androidx.compose.material3.Text(PlayerState.currentTrack?.title ?: "Edit lyrics") },
+            title = { Text(PlayerState.currentTrack?.title ?: "Edit lyrics") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
                     value = editText,
                     onValueChange = { editText = it },
                     modifier = Modifier.fillMaxWidth().height(360.dp),
                     singleLine = false,
-                    label = { androidx.compose.material3.Text("Edit lyrics") },
+                    label = { Text("Edit lyrics") },
                 )
             },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     PlayerState.currentTrack?.let { LyricsState.saveCustomLyrics(it, editText) }
                     showEditDialog = false
-                }) { androidx.compose.material3.Text("Save") }
+                }) { Text("Save") }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showEditDialog = false }) { androidx.compose.material3.Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showEditDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -101,14 +101,14 @@ fun LyricsActionsMenuCard(
     if (showSearchDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showSearchDialog = false },
-            title = { androidx.compose.material3.Text("Search lyrics") },
+            title = { Text("Search lyrics") },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
                         value = searchTitle,
                         onValueChange = { searchTitle = it },
                         singleLine = true,
-                        label = { androidx.compose.material3.Text("Song title") },
+                        label = { Text("Song title") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -116,7 +116,7 @@ fun LyricsActionsMenuCard(
                         value = searchArtist,
                         onValueChange = { searchArtist = it },
                         singleLine = true,
-                        label = { androidx.compose.material3.Text("Song artists") },
+                        label = { Text("Song artists") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -129,10 +129,10 @@ fun LyricsActionsMenuCard(
                             java.net.URI("https://www.google.com/search?q=${java.net.URLEncoder.encode("$searchArtist $searchTitle lyrics", "UTF-8")}"),
                         )
                     } catch (_: Exception) { }
-                }) { androidx.compose.material3.Text("Search online") }
+                }) { Text("Search online") }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showSearchDialog = false }) { androidx.compose.material3.Text("Cancel") }
+                androidx.compose.material3.TextButton(onClick = { showSearchDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -147,7 +147,7 @@ fun LyricsActionsMenuCard(
             title = { Text("Lyrics offset") },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${pendingOffsetMs} ms", style = MaterialTheme.typography.headlineSmall)
+                    Text("$pendingOffsetMs ms", style = MaterialTheme.typography.headlineSmall)
                     Slider(
                         value = pendingOffsetMs.toFloat(),
                         onValueChange = { pendingOffsetMs = (it / 50f).roundToInt() * 50 },

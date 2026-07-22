@@ -66,6 +66,7 @@ import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 internal const val STAGGER_BASE_DURATION_MS = 400
@@ -139,7 +140,7 @@ fun LyricsView(
 
                 val real = currentPositionState.value.toDouble()
                 val error = real - estimate
-                val absError = kotlin.math.abs(error)
+                val absError = abs(error)
                 estimate += when {
                     absError > 300.0 -> error
                     absError > 60.0 -> error * 0.25
@@ -415,7 +416,7 @@ fun LyricsView(
                             val itemAlpha = remember(itemKey) { Animatable(if (isManualScrolling) 1f else 0f) }
                             LaunchedEffect(itemKey) {
                                 if (itemAlpha.value < 1f) {
-                                    delay(100L)
+                                    delay(100L.milliseconds)
                                     itemAlpha.animateTo(1f, tween(200))
                                 }
                             }

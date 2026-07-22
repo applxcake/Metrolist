@@ -79,6 +79,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.core.net.toUri
 
 class CrashActivity : ComponentActivity() {
     private val crashLog by lazy {
@@ -162,7 +163,7 @@ class CrashActivity : ComponentActivity() {
 
     private fun openPaste(url: String) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         } catch (e: Exception) {
             Timber.w(e, "Could not open crash paste")
         }

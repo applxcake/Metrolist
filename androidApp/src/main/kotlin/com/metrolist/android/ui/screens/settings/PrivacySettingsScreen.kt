@@ -99,13 +99,13 @@ fun PrivacySettingsScreen(
                     NavigationSettingsItem(
                         title = stringResource(R.string.blocked_songs),
                         description = stringResource(R.string.blocked_songs_desc),
-                        currentValue = stringResource(R.string.blocked_songs_count, blockedSongCount),
+                        currentValue = pluralStringResource(R.plurals.blocked_songs_count, blockedSongCount, blockedSongCount),
                         onClick = onNavigateToBlockedSongs,
                     ),
                     NavigationSettingsItem(
                         title = stringResource(R.string.blocked_artists),
                         description = stringResource(R.string.blocked_artists_desc),
-                        currentValue = stringResource(R.string.blocked_artists_count, blockedArtistCount),
+                        currentValue = pluralStringResource(R.plurals.blocked_artists_count, blockedArtistCount, blockedArtistCount),
                         onClick = onNavigateToBlockedArtists,
                     ),
                 ),

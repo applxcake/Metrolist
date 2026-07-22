@@ -119,7 +119,7 @@ actual class DeviceDiscoveryController actual constructor(
         key: String,
     ): String {
         val bytes = service.attributes[key] ?: return ""
-        return (bytes as? ByteArray)?.toString(Charsets.UTF_8) ?: bytes.toString()
+        return (bytes as? ByteArray)?.toString(Charsets.UTF_8) ?: bytes.contentToString()
     }
 
     actual fun stopDiscovery() {
