@@ -1,0 +1,100 @@
+package com.metrolist.shared.ui.components.lyrics.words
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
+
+enum class LyricsAnimationStyle(val id: String, val label: String) {
+    APPLE("Apple", "Apple"),
+    EXPRESSIVE("Expressive", "Expressive"),
+    SIMPLE("Simple", "Simple"),
+    NONE("None", "None");
+
+    companion object {
+        fun fromString(value: String?): LyricsAnimationStyle {
+            if (value == null) return APPLE
+            return when (value.uppercase()) {
+                "APPLE" -> APPLE
+                "EXPRESSIVE", "GLOW", "SLIDE" -> EXPRESSIVE
+                "SIMPLE", "FADE", "KARAOKE" -> SIMPLE
+                "NONE" -> NONE
+                else -> APPLE
+            }
+        }
+    }
+}
+
+@Composable
+fun WordLevelLyrics(
+    mainText: String,
+    words: List<WordTimestamp>,
+    isActiveLine: Boolean,
+    currentPosition: Long,
+    adjustedEndTimeMs: Long?,
+    lyricStyle: TextStyle,
+    lineColor: Color,
+    expressiveAccent: Color,
+    isBackground: Boolean,
+    focusedAlpha: Float,
+    alignment: TextAlign,
+    textMeasurer: TextMeasurer,
+    animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle),
+) {
+    when (animationStyle) {
+        LyricsAnimationStyle.APPLE -> {
+            AppleWordAnimation(
+                mainText = mainText,
+                words = words,
+                isActiveLine = isActiveLine,
+                currentPosition = currentPosition,
+                adjustedEndTimeMs = adjustedEndTimeMs,
+                lyricStyle = lyricStyle,
+                lineColor = lineColor,
+                expressiveAccent = expressiveAccent,
+                isBackground = isBackground,
+                focusedAlpha = focusedAlpha,
+                alignment = alignment,
+                textMeasurer = textMeasurer,
+            )
+        }
+        LyricsAnimationStyle.EXPRESSIVE -> {
+            ExpressiveWordAnimation(
+                mainText = mainText,
+                words = words,
+                isActiveLine = isActiveLine,
+                currentPosition = currentPosition,
+                adjustedEndTimeMs = adjustedEndTimeMs,
+                lyricStyle = lyricStyle,
+                lineColor = lineColor,
+                expressiveAccent = expressiveAccent,
+                isBackground = isBackground,
+                focusedAlpha = focusedAlpha,
+                alignment = alignment,
+                textMeasurer = textMeasurer,
+            )
+        }
+        LyricsAnimationStyle.SIMPLE -> {
+            SimpleWordAnimation(
+                mainText = mainText,
+                words = words,
+                isActiveLine = isActiveLine,
+                currentPosition = currentPosition,
+                adjustedEndTimeMs = adjustedEndTimeMs,
+                lyricStyle = lyricStyle,
+                lineColor = lineColor,
+                expressiveAccent = expressiveAccent,
+                isBackground = isBackground,
+                focusedAlpha = focusedAlpha,
+                alignment = alignment,
+                textMeasurer = textMeasurer,
+            )
+        }
+        LyricsAnimationStyle.NONE -> {
+            // Handled directly in Lines.kt, but if invoked falls back safely
+        }
+    }
+}

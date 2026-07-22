@@ -308,20 +308,19 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
 @Composable
 private fun ColumnScope.AnimationStyleSelector(colorScheme: ColorScheme) {
     var expanded by remember { mutableStateOf(false) }
-    val options = listOf("APPLE", "FADE", "GLOW", "SLIDE", "KARAOKE", "NONE")
+    val options = listOf("Apple", "Expressive", "Simple", "None")
+    val currentStyle = com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
     val labels =
         mapOf(
-            "APPLE" to "Apple Music",
-            "FADE" to "Fade",
-            "GLOW" to "Glow",
-            "SLIDE" to "Slide",
-            "KARAOKE" to "Karaoke",
-            "NONE" to "None",
+            "Apple" to "Apple Music",
+            "Expressive" to "Expressive",
+            "Simple" to "Simple",
+            "None" to "None",
         )
 
     SettingsExpandableActionRow(
         title = "Word-by-word animation style",
-        subtitle = labels[Settings.shared.lyricsAnimationStyle] ?: Settings.shared.lyricsAnimationStyle,
+        subtitle = labels[currentStyle.id] ?: currentStyle.id,
         colorScheme = colorScheme,
         expanded = expanded,
         onToggle = { expanded = !expanded },
@@ -344,7 +343,7 @@ private fun ColumnScope.AnimationStyleSelector(colorScheme: ColorScheme) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
-                        selected = Settings.shared.lyricsAnimationStyle == value,
+                        selected = currentStyle.id == value,
                         onClick = {
                             Settings.shared.lyricsAnimationStyle = value
                             expanded = false

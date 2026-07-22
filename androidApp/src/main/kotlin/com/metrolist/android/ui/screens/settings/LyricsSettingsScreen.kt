@@ -43,6 +43,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -182,16 +183,14 @@ fun LyricsSettingsScreen(
                 listOf(
                     ListChooserSettingsItem(
                         title = stringResource(R.string.lyrics_animation_style),
-                        options = listOf("APPLE", "FADE", "GLOW", "SLIDE", "KARAOKE", "NONE"),
-                        selectedOption = Settings.shared.lyricsAnimationStyle,
+                        options = listOf("Apple", "Expressive", "Simple", "None"),
+                        selectedOption = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle).id,
                         optionToString = {
                             when (it) {
-                                "APPLE" -> stringResource(R.string.apple_music_style)
-                                "FADE" -> stringResource(R.string.fade)
-                                "GLOW" -> stringResource(R.string.glow)
-                                "SLIDE" -> stringResource(R.string.slide)
-                                "KARAOKE" -> stringResource(R.string.karaoke)
-                                "NONE" -> stringResource(R.string.none)
+                                "Apple" -> stringResource(R.string.apple_music_style)
+                                "Expressive" -> stringResource(R.string.expressive_style)
+                                "Simple" -> stringResource(R.string.simple_style)
+                                "None" -> stringResource(R.string.none)
                                 else -> it
                             }
                         },

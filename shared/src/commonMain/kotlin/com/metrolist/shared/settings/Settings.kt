@@ -132,7 +132,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
 
     // --- Lyrics ---
     var showLyrics by preference(true)
-    var lyricsAnimationStyle by preference("APPLE")
+    var lyricsAnimationStyle by preference("Apple")
     var lyricsGlowEffect by preference(false)
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
