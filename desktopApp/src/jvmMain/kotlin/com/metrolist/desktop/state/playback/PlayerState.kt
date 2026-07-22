@@ -1207,27 +1207,26 @@ object PlayerState {
     }
 
     fun toggleLike(song: SongItem) {
-        scope.launch {
-            val isCurrentlyLiked = isLiked(song.id)
+        val isCurrentlyLiked = isLiked(song.id)
 
-            if (AuthState.isSignedIn) {
+        val newLikedSongs = likedSongs.toMutableList()
+        if (isCurrentlyLiked) {
+            newLikedSongs.removeAll { it.id == song.id }
+        } else {
+            newLikedSongs.add(0, song)
+            SongLikeState.removeDislike(song.id, sync = false)
+        }
+        likedSongs = newLikedSongs
+        saveLikedSongs()
+
+        if (AuthState.isSignedIn) {
+            scope.launch {
                 if (isCurrentlyLiked) {
                     GlobalYouTubeRepository.instance.unlikeVideo(song.id)
                 } else {
                     GlobalYouTubeRepository.instance.likeVideo(song.id)
                 }
             }
-
-            val newLikedSongs = likedSongs.toMutableList()
-            if (isCurrentlyLiked) {
-                newLikedSongs.removeAll { it.id == song.id }
-            } else {
-                newLikedSongs.add(song)
-                SongLikeState.removeDislike(song.id, sync = false)
-            }
-            likedSongs = newLikedSongs
-
-            saveLikedSongs()
         }
     }
 

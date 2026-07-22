@@ -3,8 +3,15 @@
 package com.metrolist.shared.ui.components
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -30,9 +38,15 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -201,21 +215,23 @@ fun PlayerPrimaryControls(
     val playPauseWeight by animateFloatAsState(
         targetValue =
             if (isPlayPausePressed) 2.2f
-            else if (isPrevPressed || isNextPressed) 1.2f
+            else if (isPrevPressed || isNextPressed) 1.3f
             else 1.9f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val backButtonWeight by animateFloatAsState(
         targetValue =
-            if (isPrevPressed) 0.8f
+            if (isPrevPressed) 0.9f
             else if (isPlayPausePressed) 0.4f
+            else if (isNextPressed) 0.5f
             else 0.6f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val nextButtonWeight by animateFloatAsState(
         targetValue =
-            if (isNextPressed) 0.8f
+            if (isNextPressed) 0.9f
             else if (isPlayPausePressed) 0.4f
+            else if (isPrevPressed) 0.5f
             else 0.6f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
@@ -455,8 +471,22 @@ fun PlayerLikeShareButtons(
     val iconSize = 20.dp
     val groupHeight = 48.dp
 
+    var isCopied by remember { mutableStateOf(false) }
+    var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+
     val shareInteractionSource = remember { MutableInteractionSource() }
     val likeInteractionSource = remember { MutableInteractionSource() }
+
+    val handleShareClick = {
+        onShareClick()
+        isCopied = true
+        copyJob?.cancel()
+        copyJob = coroutineScope.launch {
+            delay(800)
+            isCopied = false
+        }
+    }
 
     ButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
@@ -468,8 +498,8 @@ fun PlayerLikeShareButtons(
         customItem(
             buttonGroupContent = {
                 ToggleButton(
-                    checked = false,
-                    onCheckedChange = { onShareClick() },
+                    checked = isCopied,
+                    onCheckedChange = { handleShareClick() },
                     shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                     contentPadding = PaddingValues(0.dp),
                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
@@ -477,16 +507,16 @@ fun PlayerLikeShareButtons(
                     modifier = Modifier
                         .fillMaxSize()
                         .clearAndSetSemantics {
-                            contentDescription = "Share"
+                            contentDescription = if (isCopied) "Link copied to clipboard" else "Share"
                             role = Role.Button
                             onClick {
-                                onShareClick()
+                                handleShareClick()
                                 true
                             }
                         },
                 ) {
                     Icon(
-                        MetrolistIcons.Outlined.Share,
+                        if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
                         contentDescription = null,
                         modifier = Modifier.size(iconSize),
                     )
@@ -494,9 +524,14 @@ fun PlayerLikeShareButtons(
             },
             menuContent = { menuState ->
                 DropdownMenuItem(
-                    leadingIcon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
-                    text = { Text("Share") },
-                    onClick = { onShareClick(); menuState.dismiss() },
+                    leadingIcon = {
+                        Icon(
+                            if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(if (isCopied) "Copied!" else "Share") },
+                    onClick = { handleShareClick(); menuState.dismiss() },
                 )
             },
         )

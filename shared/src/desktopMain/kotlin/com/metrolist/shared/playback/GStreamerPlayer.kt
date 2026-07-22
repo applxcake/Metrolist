@@ -59,6 +59,7 @@ class GStreamerPlayer {
     private var hasStreamError = false
     private var playbackSpeed = 1f
     private var lastDefaultOutputDevice: String? = null
+    @Volatile private var isHotSwapping = false
 
     init {
         try {
@@ -188,7 +189,7 @@ class GStreamerPlayer {
                 val delta = now - lastTime
                 lastTime = now
 
-                if (_isPlaying.value) {
+                if (_isPlaying.value && !isHotSwapping) {
                     _currentPosition.value += (delta * playbackSpeed).toLong()
                     
                     syncCounter++
@@ -198,7 +199,7 @@ class GStreamerPlayer {
                             try {
                                 val pos = bin.queryPosition(Format.TIME)
                                 val dur = bin.queryDuration(Format.TIME)
-                                if (pos >= 0) _currentPosition.value = pos / 1_000_000L
+                                if (pos >= 0 && !isHotSwapping) _currentPosition.value = pos / 1_000_000L
                                 if (dur >= 0) _duration.value = dur / 1_000_000L
                             } catch (_: Exception) {}
                         }
@@ -401,12 +402,11 @@ class GStreamerPlayer {
     private fun hotSwapAudioSink() {
         val bin = playBin ?: return
         val wasPlaying = _isPlaying.value || bin.state == State.PLAYING
+        isHotSwapping = true
         try {
             val posMs = _currentPosition.value
-            val posNs = runCatching { bin.queryPosition(Format.TIME) }
-                .getOrDefault(-1L)
-                .takeIf { it > 0 }
-                ?: (posMs * 1_000_000L)
+            val queryPosNs = runCatching { bin.queryPosition(Format.TIME) }.getOrDefault(-1L)
+            val posNs = if (queryPosNs > 0) queryPosNs else (posMs * 1_000_000L)
 
             // On macOS CoreAudio, GStreamer osxaudiosink requires a pipeline state reset to READY
             // to re-query and bind to the newly selected default output device in System Settings.
@@ -419,19 +419,31 @@ class GStreamerPlayer {
             
             if (wasPlaying) {
                 bin.setState(State.PLAYING)
-                if (posNs > 0) {
-                    scope.launch {
-                        delay(50) // Allow GStreamer pipeline to settle into PLAYING before seeking
-                        try {
-                            bin.seekSimple(Format.TIME, EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE), posNs)
-                            _currentPosition.value = posNs / 1_000_000L
-                        } catch (_: Exception) {}
-                    }
-                }
             } else {
                 bin.setState(State.PAUSED)
             }
+
+            if (posNs > 0) {
+                scope.launch {
+                    delay(100)
+                    for (attempt in 1..8) {
+                        val seekOk = runCatching {
+                            bin.seekSimple(Format.TIME, EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE), posNs)
+                        }.getOrDefault(false)
+                        if (seekOk) {
+                            _currentPosition.value = posNs / 1_000_000L
+                            YtLogger.d(TAG, "Restored position after audio device hot-swap to ${posNs / 1_000_000L} ms")
+                            break
+                        }
+                        delay(100)
+                    }
+                    isHotSwapping = false
+                }
+            } else {
+                isHotSwapping = false
+            }
         } catch (e: Exception) {
+            isHotSwapping = false
             YtLogger.e(TAG, "Failed to hot-swap audio sink: ${e.message}")
         }
     }
