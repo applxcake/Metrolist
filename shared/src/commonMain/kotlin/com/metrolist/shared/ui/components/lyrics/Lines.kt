@@ -99,13 +99,14 @@ internal fun InlineLyricsLine(
     val animStyle = remember(Settings.shared.lyricsAnimationStyle) {
         LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
     }
-    val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE
+    val hasRealWords = !entry.words.isNullOrEmpty() || !entry.romanizedWords.isNullOrEmpty()
+    val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE && hasRealWords
 
     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
     val allWords = if (romanizeAsMain) {
-        entry.romanizedWords ?: entry.romanizedText?.let { buildFakeTranslatedWords(it, entry) } ?: entry.words
+        entry.romanizedWords ?: entry.words
     } else {
         entry.words
     }
@@ -376,9 +377,8 @@ internal fun InlineLyricsLine(
                     )
                 }
             } else if (roman != null) {
-                val romanSecondaryWords = remember(roman, entry.romanizedWords, entry.words) {
-                    val rawWords = entry.romanizedWords ?: buildFakeTranslatedWords(roman, entry)
-                    rawWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
+                val romanSecondaryWords = remember(roman, entry.romanizedWords) {
+                    entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
                 }
                 if (isActive && isWordAnimEnabled && !isSelectionMode && !romanSecondaryWords.isNullOrEmpty()) {
                     WordLevelLyrics(
@@ -412,7 +412,7 @@ internal fun InlineLyricsLine(
 
             if (translated != null && !romanizeAsMainSetting) {
                 val translatedWords = remember(translated, entry.words, entry.time, entry.endTime) {
-                    buildFakeTranslatedWords(translated, entry)?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
+                    if (!entry.words.isNullOrEmpty()) buildFakeTranslatedWords(translated, entry)?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() } else null
                 }
                 if (isActive && isWordAnimEnabled && !isSelectionMode && !translatedWords.isNullOrEmpty()) {
                     WordLevelLyrics(
