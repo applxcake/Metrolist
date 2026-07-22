@@ -1517,7 +1517,7 @@ private fun PlayerActionRow(
             expandedRatio = 1f,
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier.height(36.dp),
+            modifier = modifier.height(48.dp),
         ) {
             customItem(
                 buttonGroupContent = {
@@ -1529,7 +1529,7 @@ private fun PlayerActionRow(
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                         interactionSource = expandInteractionSource,
                         modifier = Modifier
-                            .size(width = 36.dp, height = 36.dp)
+                            .size(width = 48.dp, height = 48.dp)
                             .semantics { contentDescription = "Expand" },
                     ) {
                         Icon(
@@ -1562,7 +1562,7 @@ private fun PlayerActionRow(
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                         interactionSource = menuInteractionSource,
                         modifier = Modifier
-                            .size(width = 36.dp, height = 36.dp)
+                            .size(width = 48.dp, height = 48.dp)
                             .semantics { contentDescription = "More lyrics options" },
                     ) {
                         Icon(
