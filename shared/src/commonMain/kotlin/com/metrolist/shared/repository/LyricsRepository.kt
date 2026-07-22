@@ -230,14 +230,30 @@ class LyricsRepository(
                 val fullText = nonEmpty.joinToString("\n") { it.second.text }
                 val romanized = enriched.toMutableList()
                 nonEmpty.forEach { (index, entry) ->
-                    val roman = LyricsRomanizer.romanize(
-                        fullText = fullText,
-                        line = entry.text,
-                        enabledLanguages = enabledLanguages,
-                        cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
-                    )
-                    if (!roman.isNullOrBlank()) {
-                        romanized[index] = romanized[index].copy(romanizedText = roman)
+                    if (!entry.words.isNullOrEmpty()) {
+                        val wordRoman = LyricsRomanizer.romanizeWords(
+                            fullText = fullText,
+                            line = entry.text,
+                            words = entry.words,
+                            enabledLanguages = enabledLanguages,
+                            cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
+                        )
+                        if (wordRoman != null) {
+                            romanized[index] = romanized[index].copy(
+                                romanizedText = wordRoman.first,
+                                romanizedWords = wordRoman.second,
+                            )
+                        }
+                    } else {
+                        val roman = LyricsRomanizer.romanize(
+                            fullText = fullText,
+                            line = entry.text,
+                            enabledLanguages = enabledLanguages,
+                            cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
+                        )
+                        if (!roman.isNullOrBlank()) {
+                            romanized[index] = romanized[index].copy(romanizedText = roman)
+                        }
                     }
                 }
                 enriched = romanized

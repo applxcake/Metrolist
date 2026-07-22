@@ -32,6 +32,7 @@ data class LyricsEntry(
     val isBackground: Boolean = false,
     val translatedText: String? = null,
     val romanizedText: String? = null,
+    val romanizedWords: List<WordTimestamp>? = null,
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 

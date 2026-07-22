@@ -77,6 +77,28 @@ class LyricsRepositoryTest {
             ),
         )
     }
+
+    @Test
+    fun romanizeWordsPreservesWordTimestampsAndTiming() = runBlocking {
+        val originalWords = listOf(
+            WordTimestamp("あ", 1.0, 1.2, hasTrailingSpace = false),
+            WordTimestamp("い", 1.2, 1.5, hasTrailingSpace = true),
+        )
+        val result = com.metrolist.shared.api.lyrics.LyricsRomanizer.romanizeWords(
+            fullText = "あい",
+            line = "あい",
+            words = originalWords,
+            enabledLanguages = setOf("Japanese"),
+            cyrillicByLine = false,
+        )
+        kotlin.test.assertNotNull(result)
+        assertEquals("a i", result.first)
+        assertEquals(2, result.second.size)
+        assertEquals("a", result.second[0].text)
+        assertEquals(1.0, result.second[0].startTime)
+        assertEquals(1.2, result.second[0].endTime)
+        assertEquals("i", result.second[1].text)
+    }
 }
 
 private class FakeLyricsFetcher(

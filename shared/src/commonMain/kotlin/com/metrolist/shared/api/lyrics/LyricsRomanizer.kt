@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.model.WordTimestamp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -46,6 +47,43 @@ object LyricsRomanizer {
             enabledLanguages.any { it in cyrillicLanguages } && detectionText.any { it in '\u0400'..'\u04ff' } -> transliterate(line, cyrillic)
             else -> null
         }?.takeIf { it.isNotBlank() && it != line }
+    }
+
+    suspend fun romanizeWords(
+        fullText: String,
+        line: String,
+        words: List<WordTimestamp>,
+        enabledLanguages: Set<String>,
+        cyrillicByLine: Boolean,
+    ): Pair<String, List<WordTimestamp>>? = withContext(Dispatchers.Default) {
+        if (words.isEmpty()) return@withContext null
+        val detectionText = if (cyrillicByLine) line else fullText
+        val lineRoman = romanize(fullText, line, enabledLanguages, cyrillicByLine) ?: return@withContext null
+
+        val isJapanese = "Japanese" in enabledLanguages && line.any { it in '\u3040'..'\u30ff' }
+        val isKorean = "Korean" in enabledLanguages && line.any { it in '\uac00'..'\ud7a3' }
+        val isHindi = "Hindi" in enabledLanguages && line.any { it in '\u0900'..'\u097f' }
+        val isPunjabi = "Punjabi" in enabledLanguages && line.any { it in '\u0a00'..'\u0a7f' }
+        val isCyrillic = enabledLanguages.any { it in cyrillicLanguages } && detectionText.any { it in '\u0400'..'\u04ff' }
+
+        val romanWords = words.map { word ->
+            val romanText = when {
+                isJapanese -> romanizeKana(word.text)
+                isKorean -> romanizeHangul(word.text)
+                isHindi -> transliterate(word.text, devanagari)
+                isPunjabi -> transliterate(word.text, gurmukhi)
+                isCyrillic -> transliterate(word.text, cyrillic)
+                else -> word.text
+            }.ifBlank { word.text }
+
+            word.copy(text = romanText)
+        }
+
+        val mainRomanWords = romanWords.filter { !it.isBackground }
+        val wordJoinedText = mainRomanWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
+        val finalRomanText = if (wordJoinedText.isNotBlank()) wordJoinedText else lineRoman
+
+        Pair(finalRomanText, romanWords)
     }
 
     private val cyrillicLanguages = setOf("Russian", "Ukrainian", "Serbian", "Bulgarian", "Belarusian", "Kyrgyz", "Macedonian")

@@ -101,7 +101,13 @@ internal fun InlineLyricsLine(
     }
     val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE
 
-    val allWords  = entry.words
+    val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
+    val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
+    val allWords = if (romanizeAsMain) {
+        entry.romanizedWords ?: entry.romanizedText?.let { buildFakeTranslatedWords(it, entry) } ?: entry.words
+    } else {
+        entry.words
+    }
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
     val bgWords   = remember(allWords) {
         allWords
@@ -191,8 +197,6 @@ internal fun InlineLyricsLine(
         )
     }
 
-    val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
-    val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
     val bgText   = remember(bgWords) {
         bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
     }
@@ -246,7 +250,7 @@ internal fun InlineLyricsLine(
 
             val mainContent: @Composable () -> Unit = {
                 // Main vocal
-                if (isWordAnimEnabled && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode && !romanizeAsMain) {
+                if (isWordAnimEnabled && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode) {
                     WordLevelLyrics(
                         mainText        = mainText,
                         words           = mainWords,
@@ -330,40 +334,84 @@ internal fun InlineLyricsLine(
                 bgContent()
             }
 
+            val romanizeAsMainSetting = Settings.shared.lyricsRomanizeAsMain
             val roman = remember(entry.romanizedText, entry.text) {
                 entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
             }
             val translated = remember(entry.translatedText, entry.text, roman) {
                 entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
             }
-            val translatedWords = remember(translated, allWords, entry.time, entry.endTime) {
-                translated?.let { buildFakeTranslatedWords(it, entry) }
-            }
-            val romanizeAsMainSetting = Settings.shared.lyricsRomanizeAsMain
-            val secondaryLines = remember(romanizeAsMainSetting, roman, translated, translatedWords, entry.text) {
-                buildList {
-                    if (romanizeAsMainSetting && roman != null) {
-                        add(entry.text)
-                    } else {
-                        if (roman != null) add(roman)
-                    }
-                    if (translated != null && translatedWords == null) add(translated)
+
+            if (romanizeAsMainSetting && roman != null) {
+                val origWords = remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+                if (isActive && isWordAnimEnabled && !isSelectionMode && !origWords.isNullOrEmpty()) {
+                    WordLevelLyrics(
+                        mainText          = entry.text,
+                        words             = origWords,
+                        isActiveLine      = true,
+                        currentPosition   = currentPosition,
+                        adjustedEndTimeMs = adjustedEndTimeMs,
+                        lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
+                        lineColor         = lineColor,
+                        expressiveAccent  = textColor,
+                        isBackground      = false,
+                        focusedAlpha      = focusedAlpha,
+                        alignment         = alignment,
+                        textMeasurer      = textMeasurer,
+                        animationStyle    = animStyle,
+                    )
+                } else {
+                    Text(
+                        text = entry.text,
+                        style = bgStyle.copy(
+                            color = lineColor,
+                            fontStyle = FontStyle.Normal,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    )
+                }
+            } else if (roman != null) {
+                val romanSecondaryWords = remember(roman, entry.romanizedWords, entry.words) {
+                    val rawWords = entry.romanizedWords ?: buildFakeTranslatedWords(roman, entry)
+                    rawWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
+                }
+                if (isActive && isWordAnimEnabled && !isSelectionMode && !romanSecondaryWords.isNullOrEmpty()) {
+                    WordLevelLyrics(
+                        mainText          = roman,
+                        words             = romanSecondaryWords,
+                        isActiveLine      = true,
+                        currentPosition   = currentPosition,
+                        adjustedEndTimeMs = adjustedEndTimeMs,
+                        lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
+                        lineColor         = lineColor,
+                        expressiveAccent  = textColor,
+                        isBackground      = false,
+                        focusedAlpha      = focusedAlpha,
+                        alignment         = alignment,
+                        textMeasurer      = textMeasurer,
+                        animationStyle    = animStyle,
+                    )
+                } else {
+                    Text(
+                        text = roman,
+                        style = bgStyle.copy(
+                            color = lineColor,
+                            fontStyle = FontStyle.Normal,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    )
                 }
             }
-            secondaryLines.forEach { secondary ->
-                Text(
-                    text = secondary,
-                    style = bgStyle.copy(
-                        color = textColor.copy(alpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)),
-                        fontStyle = FontStyle.Normal,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                )
-            }
-            if (translated != null && translatedWords != null && !romanizeAsMainSetting) {
-                if (isActive && isWordAnimEnabled && !isSelectionMode) {
+
+            if (translated != null && !romanizeAsMainSetting) {
+                val translatedWords = remember(translated, entry.words, entry.time, entry.endTime) {
+                    buildFakeTranslatedWords(translated, entry)?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
+                }
+                if (isActive && isWordAnimEnabled && !isSelectionMode && !translatedWords.isNullOrEmpty()) {
                     WordLevelLyrics(
                         mainText          = translated,
                         words             = translatedWords,
@@ -371,10 +419,10 @@ internal fun InlineLyricsLine(
                         currentPosition   = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
                         lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor         = textColor.copy(alpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)),
+                        lineColor         = lineColor,
                         expressiveAccent  = textColor,
                         isBackground      = false,
-                        focusedAlpha      = 0.72f,
+                        focusedAlpha      = focusedAlpha,
                         alignment         = alignment,
                         textMeasurer      = textMeasurer,
                     )
@@ -382,7 +430,7 @@ internal fun InlineLyricsLine(
                     Text(
                         text = translated,
                         style = bgStyle.copy(
-                            color = textColor.copy(alpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)),
+                            color = lineColor,
                             fontStyle = FontStyle.Normal,
                         ),
                         modifier = Modifier

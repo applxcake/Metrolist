@@ -122,6 +122,7 @@ internal fun SimpleWordAnimation(
             val strippedMain = strippedBuilder.toString()
 
             var searchIdx = 0
+            val totalSylLen = words.sumOf { it.text.stripBidiControls().length }.coerceAtLeast(1)
             words.mapIndexed { _, syl ->
                 val sylText = syl.text.stripBidiControls()
                 val found = if (sylText.isEmpty()) -1 else strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
@@ -132,9 +133,12 @@ internal fun SimpleWordAnimation(
                     ei = strippedToOriginal[(found + sylText.length).coerceAtMost(strippedToOriginal.size - 1)]
                     searchIdx = found + sylText.length
                 } else {
-                    val fallbackStripped = searchIdx.coerceAtMost(strippedToOriginal.size - 1)
-                    si = strippedToOriginal[fallbackStripped]
-                    ei = (si + syl.text.length).coerceAtMost(mainText.length)
+                    val fallbackStripped = searchIdx.coerceAtMost(strippedMain.length)
+                    val propLen = kotlin.math.max(1, ((sylText.length.toDouble() / totalSylLen) * strippedMain.length).toInt())
+                    val endStripped = (fallbackStripped + propLen).coerceAtMost(strippedMain.length)
+                    si = strippedToOriginal[fallbackStripped.coerceAtMost(strippedToOriginal.size - 1)]
+                    ei = strippedToOriginal[endStripped.coerceAtMost(strippedToOriginal.size - 1)]
+                    searchIdx = endStripped
                 }
                 AlignedSyllable(syl, si, ei)
             }
