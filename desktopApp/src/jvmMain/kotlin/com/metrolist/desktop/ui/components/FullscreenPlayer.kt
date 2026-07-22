@@ -89,27 +89,21 @@ fun FullscreenPlayerView(
         if (PlayerState.isExpanded) fullscreenFocusRequester.requestFocus()
     }
 
-    // Smooth fade transition for fullscreen enter/exit
-    AnimatedVisibility(
-        visible = PlayerState.isExpanded,
-        enter = fadeIn(animationSpec = tween(300)),
-        exit = fadeOut(animationSpec = tween(300)),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .focusRequester(fullscreenFocusRequester)
-                .onPreviewKeyEvent {
-                    if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                        PlayerState.isExpanded = false
-                        true
-                    } else {
-                        false
-                    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(fullscreenFocusRequester)
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
+                    PlayerState.isExpanded = false
+                    true
+                } else {
+                    false
                 }
-                .focusable(),
-        ) {
+            }
+            .focusable(),
+    ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val maxW = maxWidth
                 val maxH = maxHeight
@@ -182,7 +176,6 @@ fun FullscreenPlayerView(
             )
         }
     }
-     }
 
 
 @Composable

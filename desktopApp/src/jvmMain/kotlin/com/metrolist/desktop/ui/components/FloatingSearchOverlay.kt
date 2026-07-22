@@ -35,9 +35,14 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.BrowseState
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
 import kotlinx.coroutines.delay
@@ -74,6 +79,20 @@ fun FloatingSearchOverlay(
             .filterNot { suggestion -> history.any { it.first.equals(suggestion, ignoreCase = true) } }
             .map { it to false } else emptyList()
         (history + remote).take(8)
+    }
+    val recommendedItems = remember(presentation, remoteSuggestions) {
+        if (presentation == SearchPresentation.SUGGESTIONS) remoteSuggestions?.recommendedItems.orEmpty() else emptyList()
+    }
+    val totalItems = querySuggestions.size + recommendedItems.size
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0) {
+            val targetPx = (selectedIndex * 48).coerceAtMost(scrollState.maxValue)
+            scrollState.animateScrollTo(targetPx)
+        } else {
+            scrollState.animateScrollTo(0)
+        }
     }
 
     // Trigger entrance animation and focus
@@ -143,26 +162,49 @@ fun FloatingSearchOverlay(
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .focusGroup()
-                    .onKeyEvent { event ->
+                    .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown) {
                             when (event.key) {
                                 Key.Escape -> { animateDismiss(); true }
                                 Key.DirectionDown -> {
-                                    if (querySuggestions.isNotEmpty()) {
-                                        selectedIndex = (selectedIndex + 1).coerceAtMost(querySuggestions.size - 1)
+                                    if (totalItems > 0) {
+                                        selectedIndex = (selectedIndex + 1).coerceAtMost(totalItems - 1)
                                     }
                                     true
                                 }
                                 Key.DirectionUp -> {
-                                    selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
+                                    if (totalItems > 0) {
+                                        selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
+                                    }
                                     true
                                 }
                                 Key.Enter -> {
-                                    val finalQuery = if (selectedIndex in querySuggestions.indices) querySuggestions[selectedIndex].first else query
-                                    if (finalQuery.isNotBlank()) {
-                                        SearchState.addSearchQuery(finalQuery)
-                                        SearchState.search(finalQuery)
+                                    if (selectedIndex in querySuggestions.indices) {
+                                        val (finalQuery, _) = querySuggestions[selectedIndex]
+                                        if (finalQuery.isNotBlank()) {
+                                            SearchState.addSearchQuery(finalQuery)
+                                            SearchState.search(finalQuery)
+                                            animateDismiss()
+                                        }
+                                    } else if (selectedIndex >= querySuggestions.size && selectedIndex < totalItems) {
+                                        val itemIndex = selectedIndex - querySuggestions.size
+                                        val item = recommendedItems[itemIndex]
+                                        when (item) {
+                                            is SongItem -> PlayerState.playTrack(item, listOf(item))
+                                            is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
+                                            is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
+                                            is ArtistItem -> ArtistState.fetchArtistData(item.id)
+                                            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+                                            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+                                            else -> Unit
+                                        }
                                         animateDismiss()
+                                    } else {
+                                        if (query.isNotBlank()) {
+                                            SearchState.addSearchQuery(query)
+                                            SearchState.search(query)
+                                            animateDismiss()
+                                        }
                                     }
                                     true
                                 }
@@ -230,7 +272,7 @@ fun FloatingSearchOverlay(
 
                     // Results / History Section
                     if (querySuggestions.isNotEmpty() ||
-                        presentation == SearchPresentation.SUGGESTIONS && remoteSuggestions?.recommendedItems?.isNotEmpty() == true
+                        presentation == SearchPresentation.SUGGESTIONS && recommendedItems.isNotEmpty()
                     ) {
                         HorizontalDivider(
                             modifier = Modifier.fillMaxWidth(),
@@ -242,7 +284,7 @@ fun FloatingSearchOverlay(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 300.dp)
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(scrollState)
                                 .padding(vertical = 6.dp),
                         ) {
                             querySuggestions.forEachIndexed { index, suggestion ->
@@ -297,14 +339,34 @@ fun FloatingSearchOverlay(
                                     }
                                 }
                             }
-                            if (presentation == SearchPresentation.SUGGESTIONS) remoteSuggestions?.recommendedItems.orEmpty().forEach { item ->
-                                Box(Modifier.padding(horizontal = 12.dp)) {
-                                    YTListItem(item, colorScheme) {
-                                        when (item) {
-                                            is SongItem -> PlayerState.playTrack(item, listOf(item))
-                                            is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
-                                            is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
-                                            else -> Unit // YTListItem handles artists, albums, and playlists.
+                            if (presentation == SearchPresentation.SUGGESTIONS) {
+                                recommendedItems.forEachIndexed { itemIndex, item ->
+                                    val recIndex = querySuggestions.size + itemIndex
+                                    val isSelected = recIndex == selectedIndex
+                                    val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(bg)
+                                            .semantics {
+                                                selected = isSelected
+                                                role = Role.RadioButton
+                                            }
+                                    ) {
+                                        YTListItem(item, colorScheme) {
+                                            when (item) {
+                                                is SongItem -> PlayerState.playTrack(item, listOf(item))
+                                                is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
+                                                is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
+                                                is ArtistItem -> ArtistState.fetchArtistData(item.id)
+                                                is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+                                                is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+                                                else -> Unit
+                                            }
+                                            animateDismiss()
                                         }
                                     }
                                 }

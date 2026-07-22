@@ -184,12 +184,6 @@ fun WindowScope.CustomTitleBar(
                 .fillMaxWidth()
                 .height(48.dp)
                 .background(colorScheme.surfaceContainer)
-                .let { mod ->
-                    if (!useWaylandDrag) mod
-                        .then(WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize))
-                        .then(WindowRestore.doubleClickModifier(onMaximize))
-                    else mod
-                }
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -392,6 +386,32 @@ fun WindowScope.CustomTitleBar(
             content = titlebarContent,
         )
     } else {
+        androidx.compose.runtime.DisposableEffect(window) {
+            var lastClickTime = 0L
+            val listener = object : java.awt.event.MouseAdapter() {
+                private fun handleDoubleClick(e: java.awt.event.MouseEvent) {
+                    val now = System.currentTimeMillis()
+                    if (e.button == java.awt.event.MouseEvent.BUTTON1 && e.y in 0..48) {
+                        if (e.clickCount >= 2 || (now - lastClickTime < 350)) {
+                            onMaximize()
+                            lastClickTime = 0L
+                        } else {
+                            lastClickTime = now
+                        }
+                    }
+                }
+
+                override fun mousePressed(e: java.awt.event.MouseEvent) {
+                    if (e.clickCount >= 2) handleDoubleClick(e)
+                }
+
+                override fun mouseClicked(e: java.awt.event.MouseEvent) {
+                    handleDoubleClick(e)
+                }
+            }
+            window.addMouseListener(listener)
+            onDispose { window.removeMouseListener(listener) }
+        }
         WindowDraggableArea(content = titlebarContent)
     }
 }

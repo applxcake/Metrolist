@@ -362,7 +362,7 @@ abstract class SetupMacGStreamer @Inject constructor(
                 exclude("lib/gstreamer-1.0/libgstvpx.dylib", "lib/gstreamer-1.0/libgstvulkan.dylib", "lib/gstreamer-1.0/libgstx265.dylib")
                 exclude("lib/gstreamer-1.0/libgstx264.dylib", "lib/gstreamer-1.0/libgstrav1e.dylib", "lib/gstreamer-1.0/libgstsvtav1.dylib")
                 exclude("lib/gstreamer-1.0/libgstwebrtc.dylib", "lib/gstreamer-1.0/libgstraptorq.dylib", "lib/gstreamer-1.0/libgstpython.dylib")
-                exclude("lib/gstreamer-1.0/libgsticecast.dylib", "lib/gstreamer-1.0/libgstrsaudiofx.dylib", "lib/gstreamer-1.0/libgstlibav.dylib")
+                exclude("lib/gstreamer-1.0/libgsticecast.dylib", "lib/gstreamer-1.0/libgstrsaudiofx.dylib")
             }
             into(outputDirectory)
         }
@@ -377,7 +377,6 @@ abstract class SetupMacGStreamer @Inject constructor(
             "lib/python3.9",
             "lib/gstreamer-1.0/libgsticecast.dylib",
             "lib/gstreamer-1.0/libgstrsaudiofx.dylib",
-            "lib/gstreamer-1.0/libgstlibav.dylib",
         ).forEach { relativePath ->
             File(output, relativePath).deleteRecursively()
         }

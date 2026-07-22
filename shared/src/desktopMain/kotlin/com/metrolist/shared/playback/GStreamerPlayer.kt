@@ -242,19 +242,20 @@ class GStreamerPlayer {
             }
 
             // Set headers directly via source-setup signal
-            if (isRemote && headers.isNotEmpty()) {
+            if (isRemote) {
                 bin.connect(PlayBin.SOURCE_SETUP { playBin, source ->
                     if (source != null && (source.name.contains("http") || source.factory.name.contains("http"))) {
                         try {
-                            // GStreamer Structure.fromString format: name, field=(type)value, ...
-                            // We use (string) for all headers and quote them for safety
-                            val headerItems = headers.entries.joinToString(", ") { (k, v) ->
-                                val escapedValue = v.replace("\"", "\\\"")
-                                "$k=(string)\"$escapedValue\""
+                            source.set("user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                            if (headers.isNotEmpty()) {
+                                val headerItems = headers.entries.joinToString(", ") { (k, v) ->
+                                    val escapedValue = v.replace("\"", "\\\"")
+                                    "$k=(string)\"$escapedValue\""
+                                }
+                                val extraHeaders = Structure.fromString("extra-headers, $headerItems")
+                                source.set("extra-headers", extraHeaders)
                             }
-                            val extraHeaders = Structure.fromString("extra-headers, $headerItems")
-                            source.set("extra-headers", extraHeaders)
-                            YtLogger.d(TAG, "Applied ${headers.size} headers to GStreamer source")
+                            YtLogger.d(TAG, "Applied User-Agent and ${headers.size} headers to GStreamer source")
                         } catch (e: Exception) {
                             YtLogger.e(TAG, "Failed to set headers on source: ${e.message}", e)
                         }

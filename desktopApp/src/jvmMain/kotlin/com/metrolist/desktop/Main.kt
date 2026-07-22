@@ -275,27 +275,42 @@ fun WindowScope.App(
                 }
             }
             if (PlayerState.currentTrack != null && PlayerState.isExpanded) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    FullscreenPlayerView(
-                        seedColor = UiState.seedColor,
-                        onMinimize = {
-                            println("DEBUG: Minimize button clicked")
-                            onMinimize()
-                        },
-                        onMaximize = {
-                            println("DEBUG: Maximize button clicked")
-                            onMaximize()
-                        },
-                        onFocus = {
-                            println("DEBUG: Focus button clicked")
-                            try {
-                                window.toFront()
+                if (OsUtil.isMac) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        FullscreenPlayerView(
+                            seedColor = UiState.seedColor,
+                            onMinimize = {
+                                onMinimize()
+                            },
+                            onMaximize = {
+                                onMaximize()
+                            },
+                            onFocus = {
                                 window.requestFocus()
-                            } catch (e: Exception) {
-                                println("Could not bring window to front: ${e.message}")
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
+                } else {
+                    AnimatedVisibility(
+                        visible = PlayerState.isExpanded,
+                        enter = fadeIn(tween(300)),
+                        exit = fadeOut(tween(300)),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            FullscreenPlayerView(
+                                seedColor = UiState.seedColor,
+                                onMinimize = {
+                                    onMinimize()
+                                },
+                                onMaximize = {
+                                    onMaximize()
+                                },
+                                onFocus = {
+                                    window.requestFocus()
+                                },
+                            )
+                        }
+                    }
                 }
             }
             if (UiState.isRefreshingApp) {
@@ -659,14 +674,41 @@ fun main() {
                     if (windowState.placement != WindowPlacement.Fullscreen) {
                         placementBeforeFullscreen.value = windowState.placement
                     }
-                    windowState.placement = WindowPlacement.Fullscreen
-                } else if (windowState.placement == WindowPlacement.Fullscreen) {
-                    val restorePlacement = placementBeforeFullscreen.value
-                    try {
-                        window.graphicsConfiguration.device.fullScreenWindow = null
-                    } catch (_: Exception) {
+                    if (OsUtil.isMac && !useSystemWindowFrame) {
+                        try {
+                            val config = window.graphicsConfiguration
+                            if (config != null) {
+                                if (preMaximizeBounds.value == null || !UiState.isMaximized) {
+                                    preMaximizeBounds.value = java.awt.Rectangle(window.x, window.y, window.width, window.height)
+                                }
+                                val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                                val bounds = config.bounds
+                                window.setBounds(
+                                    bounds.x + insets.left,
+                                    bounds.y + insets.top,
+                                    bounds.width - insets.left - insets.right,
+                                    bounds.height - insets.top - insets.bottom
+                                )
+                            }
+                        } catch (_: Exception) {}
+                    } else {
+                        windowState.placement = WindowPlacement.Fullscreen
                     }
-                    windowState.placement = restorePlacement
+                } else {
+                    if (OsUtil.isMac && !useSystemWindowFrame) {
+                        if (windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
+                            preMaximizeBounds.value?.let { prev ->
+                                window.setBounds(prev.x, prev.y, prev.width, prev.height)
+                            }
+                        }
+                    } else if (windowState.placement == WindowPlacement.Fullscreen) {
+                        val restorePlacement = placementBeforeFullscreen.value
+                        try {
+                            window.graphicsConfiguration.device.fullScreenWindow = null
+                        } catch (_: Exception) {
+                        }
+                        windowState.placement = restorePlacement
+                    }
                 }
             }
 
@@ -705,7 +747,7 @@ fun main() {
 
                 val componentListener = object : java.awt.event.ComponentAdapter() {
                     override fun componentMoved(e: java.awt.event.ComponentEvent?) {
-                        if (OsUtil.isMac && windowState.placement == WindowPlacement.Floating) {
+                        if (OsUtil.isMac && windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
                             try {
                                 val config = window.graphicsConfiguration ?: return
                                 val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
@@ -827,11 +869,11 @@ fun main() {
                     applyShape()
                     onDispose { window.removeComponentListener(resizeListener) }
                 }
-                LaunchedEffect(UiState.isMaximized) {
+                LaunchedEffect(UiState.isMaximized, PlayerState.isExpanded) {
                     try {
                         if (!window.isUndecorated) return@LaunchedEffect
                         window.shape =
-                            if (UiState.isMaximized) {
+                            if (UiState.isMaximized || PlayerState.isExpanded) {
                                 null
                             } else {
                                 java.awt.geom.RoundRectangle2D.Double(
@@ -895,17 +937,23 @@ fun main() {
                             val targetH = bounds.height - insets.top - insets.bottom
 
                             if (!UiState.isMaximized) {
+                                // Save current floating window bounds before maximizing
                                 preMaximizeBounds.value = java.awt.Rectangle(window.x, window.y, window.width, window.height)
+                                UiState.isMaximized = true
                                 windowState.placement = WindowPlacement.Floating
                                 window.setBounds(targetX, targetY, targetW, targetH)
-                                UiState.isMaximized = true
                             } else {
                                 UiState.isMaximized = false
                                 windowState.placement = WindowPlacement.Floating
-                                preMaximizeBounds.value?.let { prev ->
+                                val prev = preMaximizeBounds.value
+                                if (prev != null && (prev.width != targetW || prev.height != targetH)) {
                                     window.setBounds(prev.x, prev.y, prev.width, prev.height)
-                                } ?: run {
-                                    window.setSize(1280, 800)
+                                } else {
+                                    val defaultW = 1280
+                                    val defaultH = 800
+                                    val defaultX = bounds.x + (bounds.width - defaultW) / 2
+                                    val defaultY = bounds.y + (bounds.height - defaultH) / 2
+                                    window.setBounds(defaultX, defaultY, defaultW, defaultH)
                                 }
                             }
                         } catch (_: Exception) {

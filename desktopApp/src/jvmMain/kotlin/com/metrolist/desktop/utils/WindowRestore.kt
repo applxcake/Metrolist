@@ -70,6 +70,10 @@ object WindowRestore {
             onDoubleTap = {
                 onMaximize()
             },
+            onPress = {
+                // Pass through pointer press events to underlying WindowDraggableArea
+                awaitRelease()
+            },
         )
     }
 

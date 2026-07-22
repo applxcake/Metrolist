@@ -33,8 +33,6 @@ private val secretKeys =
         "dataSyncId",
         "innerTubeAuthUser",
         "lastFmSession",
-        "pendingScrobblesJson",
-        "corruptPendingScrobblesJson",
         "listenBrainzToken",
         "lyricsAiApiKey",
         "lyricsDeepLApiKey",
@@ -360,7 +358,10 @@ private class MacOsKeychainSecretStore(legacyFile: File) : SecretStore {
 
     init {
         val loaded = runSecurity("find-generic-password", "-a", "desktop-secrets", "-s", "com.metrolist.desktop", "-w", allowMissing = true)
-        if (loaded != null) loaded.byteInputStream().use { properties.load(it) }
+        if (!loaded.isNullOrBlank()) {
+            val text = parseKeychainPayload(loaded)
+            text.byteInputStream().use { properties.load(it) }
+        }
         if (legacyFile.exists() && legacyFile.length() > 0L) {
             val legacy = loadProperties(legacyFile)
             legacy.forEach { key, value -> if (!properties.containsKey(key)) properties[key] = value }
@@ -382,6 +383,24 @@ private class MacOsKeychainSecretStore(legacyFile: File) : SecretStore {
             output.toString(StandardCharsets.UTF_8)
         }
         runSecurity("add-generic-password", "-U", "-a", "desktop-secrets", "-s", "com.metrolist.desktop", "-w", payload)
+    }
+
+    private fun parseKeychainPayload(output: String): String {
+        val trimmed = output.trim()
+        // If security CLI outputs hex-encoded string (only hex characters), convert hex to UTF-8 string
+        return if (trimmed.matches(Regex("^[0-9a-fA-F]+$")) && trimmed.length % 2 == 0) {
+            try {
+                val bytes = ByteArray(trimmed.length / 2)
+                for (i in bytes.indices) {
+                    bytes[i] = trimmed.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+                }
+                String(bytes, StandardCharsets.UTF_8)
+            } catch (_: Exception) {
+                trimmed
+            }
+        } else {
+            trimmed
+        }
     }
 
     private fun runSecurity(vararg args: String, allowMissing: Boolean = false): String? {
