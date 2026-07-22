@@ -30,6 +30,13 @@ import com.metrolist.shared.model.WordTimestamp
  * [MM:SS.mmm]Simple synced line
  * [MM:SS.mmm~MM:SS.mmm]Rich synced line
  * [MM:SS.mmm~MM:SS.mmm|agentId]<MM:SS.mmm>word <MM:SS.mmm>word [bg:<MM:SS.mmm>word<MM:SS.mmm>]
+ *
+ * [romanLyrics]
+ * // comment
+ * Unsynced line
+ * [MM:SS.mmm]Simple synced line
+ * [MM:SS.mmm~MM:SS.mmm]Rich synced line
+ * [MM:SS.mmm~MM:SS.mmm|agentId]<MM:SS.mmm>word <MM:SS.mmm>word [bg:<MM:SS.mmm>word<MM:SS.mmm>]
  * ```
  */
 object MlxParser {
