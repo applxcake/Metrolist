@@ -410,8 +410,10 @@ tasks.withType<JavaExec>().configureEach {
         jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
         
         val brewPath = if (System.getProperty("os.arch").lowercase().contains("aarch64")) "/opt/homebrew/lib" else "/usr/local/lib"
+        val gstFrameworkPath = "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib"
+        val macSearchPaths = "$gstFrameworkPath:$brewPath"
         val existing = System.getenv("DYLD_FALLBACK_LIBRARY_PATH") ?: ""
-        environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) brewPath else "$existing:$brewPath")
+        environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) macSearchPaths else "$existing:$macSearchPaths")
     }
 }
 
@@ -447,6 +449,8 @@ compose.desktop {
             description = "Metrolist Music Player"
             copyright = "© 2026 Metrolist"
             vendor = "MetrolistGroup"
+
+            appResourcesRootDir.set(nativeResourcesDir)
 
             modules(
                 "java.instrument",

@@ -332,12 +332,57 @@ abstract class SetupMacGStreamer @Inject constructor(
     @TaskAction
     fun prepare() {
         fileSystemOperations.sync {
-            from(sourceDirectory)
+            from(sourceDirectory) {
+                // Exclude headers, documentation, static libs, and duplicate symlinked folders
+                exclude("include/**", "share/doc/**", "share/gtk-doc/**", "share/man/**")
+                exclude("Libraries/**", "Commands/**") // Duplicate symlinks to lib/ and bin/
+                exclude("**/*.a", "**/*.la", "**/*.prl")
+
+                // Exclude unneeded standalone binaries & tools except gst-plugin-scanner
+                exclude("bin/**", "etc/**", "share/gstreamer/**", "share/gstreamer-1.0/**")
+
+                // Exclude heavy non-audio libraries (GTK4, SVG, WebRTC, FFmpeg video/codecs, MoltenVK, Python, etc.)
+                exclude("lib/libgtk-4*.dylib", "lib/librsvg-*.dylib", "lib/libMoltenVK*.dylib")
+                exclude("lib/libx265*.dylib", "lib/libx264*.dylib", "lib/libSvtAv1Enc*.dylib", "lib/libvpx*.dylib")
+                exclude("lib/libaccesskit*.dylib", "lib/frei0r-1/**", "lib/girepository-1.0/**", "lib/python3*/**")
+                exclude("lib/libavfilter*.dylib", "lib/libavdevice*.dylib", "lib/libswscale*.dylib")
+                exclude("lib/libavcodec*.dylib", "lib/libavformat*.dylib", "lib/libavutil*.dylib")
+                exclude("lib/libvvdec*.dylib", "lib/libepoxy*.dylib", "lib/libgraphene-1.0*.dylib")
+
+                // Exclude heavy/unused GStreamer plugins (video, webRTC, AWS, AI, streaming sinks, encoders, Rust plugins)
+                exclude("lib/gstreamer-1.0/libgstrswebrtc.dylib", "lib/gstreamer-1.0/libgstaws.dylib")
+                exclude("lib/gstreamer-1.0/libgstburn.dylib", "lib/gstreamer-1.0/libgstquinn.dylib")
+                exclude("lib/gstreamer-1.0/libgstwebrtchttp.dylib", "lib/gstreamer-1.0/libgstelevenlabs.dylib")
+                exclude("lib/gstreamer-1.0/libgstreqwest.dylib", "lib/gstreamer-1.0/libgstrstracers.dylib")
+                exclude("lib/gstreamer-1.0/libgstrsrtsp.dylib", "lib/gstreamer-1.0/libgstrsrtp.dylib")
+                exclude("lib/gstreamer-1.0/libgstspeechmatics.dylib", "lib/gstreamer-1.0/libgstthreadshare.dylib")
+                exclude("lib/gstreamer-1.0/libgstdemucs.dylib", "lib/gstreamer-1.0/libgstrsclosedcaption.dylib")
+                exclude("lib/gstreamer-1.0/libgstrsvideofx.dylib", "lib/gstreamer-1.0/libgstndi.dylib")
+                exclude("lib/gstreamer-1.0/libgstrsonvif.dylib", "lib/gstreamer-1.0/libgstgtk*.dylib")
+                exclude("lib/gstreamer-1.0/libgstvpx.dylib", "lib/gstreamer-1.0/libgstvulkan.dylib", "lib/gstreamer-1.0/libgstx265.dylib")
+                exclude("lib/gstreamer-1.0/libgstx264.dylib", "lib/gstreamer-1.0/libgstrav1e.dylib", "lib/gstreamer-1.0/libgstsvtav1.dylib")
+                exclude("lib/gstreamer-1.0/libgstwebrtc.dylib", "lib/gstreamer-1.0/libgstraptorq.dylib", "lib/gstreamer-1.0/libgstpython.dylib")
+                exclude("lib/gstreamer-1.0/libgsticecast.dylib", "lib/gstreamer-1.0/libgstrsaudiofx.dylib", "lib/gstreamer-1.0/libgstlibav.dylib")
+            }
             into(outputDirectory)
         }
 
-        val architecture = targetArchitecture.get()
+        // Post-sync cleanup of heavy non-audio libraries and plugins
         val output = outputDirectory.get().asFile
+        listOf(
+            "lib/libavcodec.dylib", "lib/libavcodec.61.dylib",
+            "lib/libavformat.dylib", "lib/libavformat.61.dylib",
+            "lib/libavutil.dylib", "lib/libavutil.59.dylib",
+            "lib/libvvdec.dylib", "lib/libvvdec.3.dylib", "lib/libvvdec.3.1.0.dylib",
+            "lib/python3.9",
+            "lib/gstreamer-1.0/libgsticecast.dylib",
+            "lib/gstreamer-1.0/libgstrsaudiofx.dylib",
+            "lib/gstreamer-1.0/libgstlibav.dylib",
+        ).forEach { relativePath ->
+            File(output, relativePath).deleteRecursively()
+        }
+
+        val architecture = targetArchitecture.get()
         output.walkTopDown()
             .filter { file -> file.isFile && (file.extension in setOf("dylib", "so") || file.canExecute()) }
             .forEach { file ->
