@@ -55,6 +55,7 @@ private data class TtmlLine(
     val words: List<TtmlWord>,
     val agent: String?,
     val isBackground: Boolean,
+    val key: String? = null,
 )
 
 private data class AgentEntry(val mlxId: String, val type: AgentType)
@@ -90,61 +91,85 @@ internal fun parseTtmlToMlx(ttml: String, title: String, artist: String, source:
         }
 
         findChild(root, "body")?.let { walk(it, lines, globalOffset, null) }
+
+        val romanLinesList = parseTransliterations(root, globalOffset)
+        val romanKeyMap = romanLinesList.filter { !it.key.isNullOrBlank() }.associateBy { it.key!! }
+
+        val sortedLines = lines.sortedBy { it.startTime }
+
+        val agentMap = mutableMapOf<String, AgentEntry>()
+        var personCount = 0
+        var groupCount = 0
+        var otherCount = 0
+        agentTypes.forEach { (id, type) ->
+            val agentType = when (type) {
+                "group" -> AgentType.GROUP
+                "other" -> AgentType.OTHER
+                else    -> AgentType.PERSON
+            }
+            val mlxId = when (agentType) {
+                AgentType.GROUP  -> "v${1000 + ++groupCount}"
+                AgentType.OTHER  -> "v${2000 + ++otherCount}"
+                AgentType.PERSON -> "v${++personCount}"
+            }
+            agentMap[id] = AgentEntry(mlxId, agentType)
+        }
+
+        val isMultiAgent = agentMap.size > 1
+        val builder = MlxBuilder().meta(source).song(title = title, artist = artist)
+        if (isMultiAgent) agentMap.forEach { (_, e) -> builder.agent(e.mlxId, e.type) }
+
+        val consumed = mutableSetOf<Int>()
+        var mainLineCount = 0
+
+        sortedLines.forEachIndexed { idx, line ->
+            if (idx in consumed) return@forEachIndexed
+
+            val startMs = (line.startTime * 1000).toLong()
+            val endMs   = line.endTime?.let { (it * 1000).toLong() }
+            val agentId = if (isMultiAgent) line.agent?.let { agentMap[it]?.mlxId } else null
+
+            val nextBg = sortedLines.getOrNull(idx + 1)?.takeIf { it.isBackground }
+            val bgWords = if (nextBg != null && !line.isBackground) {
+                consumed.add(idx + 1)
+                nextBg.words
+            } else null
+
+            if (line.words.isNotEmpty() && endMs != null) {
+                val mainWords = line.words.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
+                val bg = bgWords?.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
+                builder.line(startMs, endMs, agentId, mainWords, bg)
+            } else if (endMs != null) {
+                val bgText = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim()
+                builder.line(startMs, endMs, line.text, agentId, bgText)
+            } else {
+                builder.line(startMs, line.text)
+            }
+
+            if (!line.isBackground) {
+                val currentIdx = mainLineCount++
+                val romanMatch = (if (!line.key.isNullOrBlank()) romanKeyMap[line.key] else null)
+                    ?: romanLinesList.find { kotlin.math.abs(it.startTime - line.startTime) < 0.25 }
+                    ?: romanLinesList.getOrNull(currentIdx)
+
+                if (romanMatch != null) {
+                    val rEndMs = romanMatch.endTime?.let { (it * 1000).toLong() } ?: endMs
+                    if (romanMatch.words.isNotEmpty() && rEndMs != null) {
+                        val rMainWords = romanMatch.words.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
+                        builder.romanLine(startMs, rEndMs, agentId, rMainWords, null)
+                    } else if (rEndMs != null) {
+                        builder.romanLine(startMs, rEndMs, romanMatch.text, agentId, null)
+                    } else {
+                        builder.romanLine(startMs, romanMatch.text)
+                    }
+                }
+            }
+        }
+
+        return builder.build()
     } catch (_: Exception) {
         return ""
     }
-
-    val agentMap = mutableMapOf<String, AgentEntry>()
-    var personCount = 0
-    var groupCount = 0
-    var otherCount = 0
-    agentTypes.forEach { (id, type) ->
-        val agentType = when (type) {
-            "group" -> AgentType.GROUP
-            "other" -> AgentType.OTHER
-            else    -> AgentType.PERSON
-        }
-        val mlxId = when (agentType) {
-            AgentType.GROUP  -> "v${1000 + ++groupCount}"
-            AgentType.OTHER  -> "v${2000 + ++otherCount}"
-            AgentType.PERSON -> "v${++personCount}"
-        }
-        agentMap[id] = AgentEntry(mlxId, agentType)
-    }
-
-    val isMultiAgent = agentMap.size > 1
-    val sortedLines  = lines.sortedBy { it.startTime }
-
-    val builder = MlxBuilder().meta(source).song(title = title, artist = artist)
-    if (isMultiAgent) agentMap.forEach { (_, e) -> builder.agent(e.mlxId, e.type) }
-
-    val consumed = mutableSetOf<Int>()
-    sortedLines.forEachIndexed { idx, line ->
-        if (idx in consumed) return@forEachIndexed
-
-        val startMs = (line.startTime * 1000).toLong()
-        val endMs   = line.endTime?.let { (it * 1000).toLong() }
-        val agentId = if (isMultiAgent) line.agent?.let { agentMap[it]?.mlxId } else null
-
-        val nextBg = sortedLines.getOrNull(idx + 1)?.takeIf { it.isBackground }
-        val bgWords = if (nextBg != null && !line.isBackground) {
-            consumed.add(idx + 1)
-            nextBg.words
-        } else null
-
-        if (line.words.isNotEmpty() && endMs != null) {
-            val mainWords = line.words.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
-            val bg = bgWords?.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
-            builder.line(startMs, endMs, agentId, mainWords, bg)
-        } else if (endMs != null) {
-            val bgText = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim()
-            builder.line(startMs, endMs, line.text, agentId, bgText)
-        } else {
-            builder.line(startMs, line.text)
-        }
-    }
-
-    return builder.build()
 }
 
 private fun localName(el: Element) = el.localName ?: el.nodeName.substringAfterLast(':')
@@ -210,6 +235,7 @@ private fun parseP(p: Element, lines: MutableList<TtmlLine>, offset: Double, div
 
     val agent = getAttr(p, "agent").ifEmpty { divAgent }
     val isPBackground = getAttr(p, "role") == "x-bg"
+    val pKey = getAttr(p, "key").ifEmpty { getAttr(p, "for") }.ifEmpty { getAttr(p, "id") }.takeIf { it.isNotEmpty() }
 
     val spanInfos = mutableListOf<TtmlWord>()
     val backgroundLines = mutableListOf<TtmlLine>()
@@ -231,7 +257,7 @@ private fun parseP(p: Element, lines: MutableList<TtmlLine>, offset: Double, div
     val lineText = if (words.isEmpty()) getDirectText(p).trim() else buildLineText(words)
 
     if (lineText.isNotEmpty()) {
-        lines.add(TtmlLine(lineText, startTime, endTime, words, agent, isPBackground))
+        lines.add(TtmlLine(lineText, startTime, endTime, words, agent, isPBackground, pKey))
         lines.addAll(backgroundLines)
     } else if (backgroundLines.isNotEmpty()) {
         lines.addAll(backgroundLines)
@@ -297,6 +323,69 @@ private fun buildLineText(words: List<TtmlWord>) = buildString {
         if (w.hasTrailingSpace && !w.text.endsWith('-') && i < words.lastIndex) append(" ")
     }
 }.trim()
+
+private fun parseTransliterations(
+    root: Element,
+    globalOffset: Double,
+): List<TtmlLine> {
+    val result = mutableListOf<TtmlLine>()
+    fun walkForTransliteration(node: Node) {
+        var child = node.firstChild
+        while (child != null) {
+            if (child is Element) {
+                val name = localName(child)
+                if (name == "transliteration" || name == "transliterations") {
+                    parseTransliterationElement(child, globalOffset, result)
+                } else {
+                    walkForTransliteration(child)
+                }
+            }
+            child = child.nextSibling
+        }
+    }
+    walkForTransliteration(root)
+    return result
+}
+
+private fun parseTransliterationElement(
+    container: Element,
+    offset: Double,
+    out: MutableList<TtmlLine>,
+) {
+    var child = container.firstChild
+    while (child != null) {
+        if (child is Element) {
+            val name = localName(child)
+            if (name == "transliteration") {
+                parseTransliterationElement(child, offset, out)
+            } else if (name == "text" || name == "p") {
+                val lineKey = getAttr(child, "for").ifEmpty { getAttr(child, "key") }.ifEmpty { getAttr(child, "id") }.takeIf { it.isNotEmpty() }
+                val spanInfos = mutableListOf<TtmlWord>()
+                var spanChild = child.firstChild
+                var firstBegin: String? = null
+                var lastEnd: String? = null
+                while (spanChild != null) {
+                    if (spanChild is Element && localName(spanChild) == "span") {
+                        val begin = timingAttr(spanChild, "begin")
+                        val end = timingAttr(spanChild, "end")
+                        if (firstBegin == null && begin.isNotEmpty()) firstBegin = begin
+                        if (end.isNotEmpty()) lastEnd = end
+                        parseWordSpan(spanChild, offset, spanInfos)
+                    }
+                    spanChild = spanChild.nextSibling
+                }
+                val words = spanInfos.filter { it.text.isNotEmpty() }
+                val lineText = if (words.isEmpty()) child.textContent?.trim().orEmpty() else buildLineText(words)
+                val startSec = (firstBegin?.let { parseTime(it) } ?: words.firstOrNull()?.startSec ?: 0.0) + offset
+                val endSec = (lastEnd?.let { parseTime(it) } ?: words.lastOrNull()?.endSec)
+                if (lineText.isNotEmpty()) {
+                    out.add(TtmlLine(lineText, startSec, endSec, words, null, false, lineKey))
+                }
+            }
+        }
+        child = child.nextSibling
+    }
+}
 
 private fun parseTime(time: String): Double {
     val t = time.trim()

@@ -36,7 +36,7 @@ object MlxParser {
 
     //  Regexes
 
-    private val SECTION_HEADER = """^\[([a-z_]+)\]$""".toRegex()
+    private val SECTION_HEADER = """^\[([a-zA-Z_]+)\]$""".toRegex()
     private val LINE_HEADER =
         """\[(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
 
@@ -56,7 +56,7 @@ object MlxParser {
             val trimmed = rawLine.trim()
             val sectionMatch = SECTION_HEADER.matchEntire(trimmed)
             if (sectionMatch != null) {
-                current = sectionMatch.groupValues[1]
+                current = sectionMatch.groupValues[1].lowercase()
                 sections.getOrPut(current) { mutableListOf() }
             } else if (current.isNotEmpty()) {
                 sections[current]?.add(rawLine)
@@ -64,12 +64,31 @@ object MlxParser {
         }
 
         val agents = parseAgents(sections["agents"] ?: emptyList())
+        val mainLines = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents)
+        val romanSection = sections["romanlyrics"] ?: sections["roman_lyrics"]
+        val finalLines = if (!romanSection.isNullOrEmpty()) {
+            val romanLines = parseLyricsSection(romanSection, agents)
+            val romanMap = romanLines.associateBy { it.time }
+            mainLines.mapIndexed { index, mainEntry ->
+                val matchingRoman = romanMap[mainEntry.time] ?: romanLines.getOrNull(index)
+                if (matchingRoman != null) {
+                    mainEntry.copy(
+                        romanizedText = matchingRoman.text.takeIf { it.isNotBlank() },
+                        romanizedWords = matchingRoman.words,
+                    )
+                } else {
+                    mainEntry
+                }
+            }
+        } else {
+            mainLines
+        }
 
         return MlxDocument(
             meta   = parseMeta(sections["meta"]   ?: emptyList()),
             song   = parseSong(sections["song"]   ?: emptyList()),
             agents = agents,
-            lines  = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents),
+            lines  = finalLines,
         )
     }
 

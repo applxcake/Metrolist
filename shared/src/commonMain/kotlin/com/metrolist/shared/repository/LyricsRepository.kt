@@ -230,6 +230,10 @@ class LyricsRepository(
                 val fullText = nonEmpty.joinToString("\n") { it.second.text }
                 val romanized = enriched.toMutableList()
                 nonEmpty.forEach { (index, entry) ->
+                    if (!entry.romanizedText.isNullOrBlank()) {
+                        // Preserve official provider transliteration
+                        return@forEach
+                    }
                     if (!entry.words.isNullOrEmpty()) {
                         val wordRoman = LyricsRomanizer.romanizeWords(
                             fullText = fullText,

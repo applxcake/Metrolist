@@ -99,6 +99,29 @@ class LyricsRepositoryTest {
         assertEquals(1.2, result.second[0].endTime)
         assertEquals("i", result.second[1].text)
     }
+
+    @Test
+    fun mlxParserParsesRomanLyricsSection() {
+        val mlx = """
+            [meta]
+            mlx_version=1.0
+
+            [lyrics]
+            [00:10.000~00:12.000]<00:10.000>あ <00:11.000>い<00:12.000>
+
+            [romanLyrics]
+            [00:10.000~00:12.000]<00:10.000>a <00:11.000>i<00:12.000>
+        """.trimIndent()
+
+        val doc = com.metrolist.shared.api.lyrics.MlxParser.parse(mlx)
+        assertEquals(1, doc.lines.size)
+        val line = doc.lines.first()
+        assertEquals("あ い", line.text)
+        assertEquals("a i", line.romanizedText)
+        assertEquals(2, line.romanizedWords?.size)
+        assertEquals("a", line.romanizedWords?.get(0)?.text)
+        assertEquals("i", line.romanizedWords?.get(1)?.text)
+    }
 }
 
 private class FakeLyricsFetcher(

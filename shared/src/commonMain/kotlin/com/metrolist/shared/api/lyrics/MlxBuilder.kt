@@ -7,7 +7,8 @@ class MlxBuilder {
     private val metaLines   = StringBuilder()
     private val songLines   = StringBuilder()
     private val agentLines  = StringBuilder()
-    private val lyricLines  = StringBuilder()
+    private val lyricLines      = StringBuilder()
+    private val romanLyricLines = StringBuilder()
 
     // MlxMetadata
 
@@ -117,7 +118,62 @@ class MlxBuilder {
         return this
     }
 
-    // Bulider
+    // Romanized Lines
+
+    fun romanLine(startMs: Long, text: String): MlxBuilder {
+        romanLyricLines.append(ts(startMs))
+        romanLyricLines.appendLine(text)
+        return this
+    }
+
+    fun romanLine(
+        startMs: Long,
+        endMs: Long,
+        text: String,
+        agentId: String? = null,
+        background: String? = null,
+    ): MlxBuilder {
+        romanLyricLines.append(header(startMs, endMs, agentId))
+        romanLyricLines.append(text)
+        if (background != null) romanLyricLines.append(" [bg:$background]")
+        romanLyricLines.append('\n')
+        return this
+    }
+
+    fun romanLine(
+        startMs: Long,
+        endMs: Long,
+        agentId: String? = null,
+        words: List<MlxWord>,
+        backgroundWords: List<MlxWord>? = null,
+    ): MlxBuilder {
+        if (words.isEmpty()) return this
+
+        romanLyricLines.append(header(startMs, endMs, agentId))
+
+        words.forEach { w ->
+            romanLyricLines.append(wts(w.startMs))
+            romanLyricLines.append(w.text)
+            if (w.hasTrailingSpace) romanLyricLines.append(' ')
+            romanLyricLines.append(wts(w.endMs))
+        }
+
+        if (!backgroundWords.isNullOrEmpty()) {
+            romanLyricLines.append(" [bg:")
+            backgroundWords.forEach { w ->
+                romanLyricLines.append(wts(w.startMs))
+                romanLyricLines.append(w.text)
+                if (w.hasTrailingSpace) romanLyricLines.append(' ')
+                romanLyricLines.append(wts(w.endMs))
+            }
+            romanLyricLines.append(']')
+        }
+
+        romanLyricLines.append('\n')
+        return this
+    }
+
+    // Builder
 
     fun build(): String = buildString {
         appendLine("[meta]")
@@ -133,6 +189,11 @@ class MlxBuilder {
         }
         appendLine("[lyrics]")
         append(lyricLines)
+        if (romanLyricLines.isNotEmpty()) {
+            appendLine()
+            appendLine("[romanLyrics]")
+            append(romanLyricLines)
+        }
     }
 
     // Helper

@@ -38,12 +38,20 @@ private data class LineElement(
 )
 
 @Serializable
+private data class TransliterationInfo(
+    val lang: String? = null,
+    val text: String? = null,
+    val syllabus: List<LyricWord>? = null,
+)
+
+@Serializable
 private data class LyricLine(
     val time: Long = 0,
     val duration: Long = 0,
     val text: String = "",
     val syllabus: List<LyricWord>? = null,
     val element: LineElement? = null,
+    val transliteration: TransliterationInfo? = null,
 )
 
 @Serializable
@@ -163,6 +171,40 @@ class LyricsPlusProvider(
                 if (mainText.isNotBlank()) {
                     val bgText = if (bgSyls.isNotEmpty()) bgSyls.joinToString("") { it.text }.trim() else null
                     builder.line(startMs, endMs, mainText, agentId, bgText)
+                }
+            }
+
+            val trans = line.transliteration
+            if (trans != null) {
+                val transSyls = trans.syllabus?.filter { !it.isBackground } ?: emptyList()
+                val transBgSyls = trans.syllabus?.filter { it.isBackground } ?: emptyList()
+
+                if (isWordSync && transSyls.isNotEmpty()) {
+                    val mainTransWords = transSyls.map { w ->
+                        MlxWord(
+                            text             = w.text.trimEnd(),
+                            startMs          = w.time,
+                            endMs            = w.time + w.duration,
+                            hasTrailingSpace = w.text.endsWith(' '),
+                        )
+                    }
+                    val bgTransWords = if (transBgSyls.isNotEmpty()) transBgSyls.map { w ->
+                        MlxWord(
+                            text             = w.text.trimEnd(),
+                            startMs          = w.time,
+                            endMs            = w.time + w.duration,
+                            hasTrailingSpace = w.text.endsWith(' '),
+                        )
+                    } else null
+
+                    builder.romanLine(startMs, endMs, agentId, mainTransWords, bgTransWords)
+                } else {
+                    val transText = if (transSyls.isNotEmpty()) transSyls.joinToString("") { it.text }.trim()
+                                    else trans.text?.trim() ?: ""
+                    if (transText.isNotBlank()) {
+                        val bgTransText = if (transBgSyls.isNotEmpty()) transBgSyls.joinToString("") { it.text }.trim() else null
+                        builder.romanLine(startMs, endMs, transText, agentId, bgTransText)
+                    }
                 }
             }
         }
