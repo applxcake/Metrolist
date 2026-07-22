@@ -47,6 +47,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     var isBusy by remember { mutableStateOf(false) }
     var isRestoring by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var restoreError by remember { mutableStateOf<String?>(null) }
     var showBackupWarning by remember { mutableStateOf(false) }
     var warningSeconds by remember { mutableStateOf(5) }
 
@@ -62,8 +63,6 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
 
     val backupSuccess = stringResource(R.string.backup_create_success)
     val backupFailed = stringResource(R.string.backup_create_failed)
-    val restoreFailed = stringResource(R.string.restore_failed)
-    val restoreIncompatible = stringResource(R.string.restore_database_incompatible)
 
     val createBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip"),
@@ -127,12 +126,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             isBusy = false
                             isRestoring = false
                             result.exceptionOrNull()?.let { error ->
-                                val message = if (error is BackupRestoreManager.IncompatibleBackupException) {
-                                    restoreIncompatible
-                                } else {
-                                    restoreFailed
-                                }
-                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                restoreError = error.restoreMessage(context)
                             }
                         }
                     },
@@ -143,6 +137,19 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             dismissButton = {
                 TextButton(onClick = { restoreUri = null }) {
                     Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
+    restoreError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { restoreError = null },
+            title = { Text(stringResource(R.string.restore_failed)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { restoreError = null }) {
+                    Text(stringResource(android.R.string.ok))
                 }
             },
         )
@@ -192,3 +199,34 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 }
+
+private fun Throwable.restoreMessage(context: android.content.Context): String = when (this) {
+    is BackupRestoreManager.IncompatibleBackupException -> context.getString(
+        R.string.restore_database_incompatible,
+        backupVersion,
+        currentVersion,
+    )
+    is BackupRestoreManager.RestoreFailedException -> context.getString(
+        R.string.restore_failed_detail,
+        context.getString(stage.descriptionResource),
+        cause?.message?.takeIf(String::isNotBlank) ?: context.getString(R.string.restore_error_unknown),
+    )
+    else -> context.getString(
+        R.string.restore_failed_detail,
+        context.getString(R.string.restore_stage_reading_backup),
+        message?.takeIf(String::isNotBlank) ?: context.getString(R.string.restore_error_unknown),
+    )
+}
+
+private val BackupRestoreManager.RestoreStage.descriptionResource: Int
+    get() = when (this) {
+        BackupRestoreManager.RestoreStage.READING_BACKUP -> R.string.restore_stage_reading_backup
+        BackupRestoreManager.RestoreStage.READING_SETTINGS -> R.string.restore_stage_reading_settings
+        BackupRestoreManager.RestoreStage.VALIDATING_DATABASE -> R.string.restore_stage_validating_database
+        BackupRestoreManager.RestoreStage.CONVERTING_DATABASE -> R.string.restore_stage_converting_database
+        BackupRestoreManager.RestoreStage.STOPPING_APP -> R.string.restore_stage_stopping_app
+        BackupRestoreManager.RestoreStage.INSTALLING_DATABASE -> R.string.restore_stage_installing_database
+        BackupRestoreManager.RestoreStage.VERIFYING_DATABASE -> R.string.restore_stage_verifying_database
+        BackupRestoreManager.RestoreStage.APPLYING_SETTINGS -> R.string.restore_stage_applying_settings
+        BackupRestoreManager.RestoreStage.RESTARTING_APP -> R.string.restore_stage_restarting_app
+    }

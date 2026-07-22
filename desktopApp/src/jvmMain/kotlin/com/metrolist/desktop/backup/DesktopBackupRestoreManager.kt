@@ -122,9 +122,9 @@ object DesktopBackupRestoreManager {
         }
         File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
             val version = validateDatabase(staged)
+            ensureCurrentDatabaseExists()
             val requiresConversion =
-                foundLegacySettings || version < MIN_SUPPORTED_DATABASE_VERSION ||
-                    (manifest?.platform == BackupPlatform.ANDROID && version < DATABASE_VERSION)
+                version < DATABASE_VERSION || databaseIdentityHash(staged) != databaseIdentityHash(databaseFile)
             if (requiresConversion) convertLegacyDatabase(staged)
         }
         File(restoreDir, MARKER).writeText("1")
@@ -217,6 +217,17 @@ object DesktopBackupRestoreManager {
             }
         }
     }
+
+    private fun databaseIdentityHash(file: File): String? =
+        DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}?mode=ro").use { connection ->
+            runCatching {
+                connection.createStatement().use { statement ->
+                    statement.executeQuery("SELECT identity_hash FROM room_master_table WHERE id = 42").use { result ->
+                        if (result.next()) result.getString(1) else null
+                    }
+                }
+            }.getOrNull()
+        }
 
     private fun ensureCurrentDatabaseExists() {
         if (!databaseFile.exists()) getDatabaseBuilder().build().close()
@@ -434,7 +445,6 @@ object DesktopBackupRestoreManager {
     private const val MAX_UNKNOWN_ENTRY_BYTES = 10L * 1024L * 1024L
     private const val MAX_ARCHIVE_ENTRIES = 16
     private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 600L * 1024L * 1024L
-    private const val MIN_SUPPORTED_DATABASE_VERSION = 36
     private val VERSION_ONE_EXPLICIT_TABLES =
         setOf("song", "artist", "playlist", "song_artist_map", "playlist_song_map")
 }

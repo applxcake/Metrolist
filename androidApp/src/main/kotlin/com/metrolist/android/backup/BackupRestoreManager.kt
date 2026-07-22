@@ -26,6 +26,7 @@ import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -83,6 +84,7 @@ class BackupRestoreManager(
     }
 
     suspend fun restore(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        var restoreStage = RestoreStage.READING_BACKUP
         runCatching {
             val currentDbPath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
             val currentDbVersion = database.openHelper.writableDatabase.version
@@ -144,6 +146,7 @@ class BackupRestoreManager(
                 require(it.formatVersion in 1..BackupManifest.CURRENT_FORMAT_VERSION) { "Unsupported backup format" }
             }
 
+            restoreStage = RestoreStage.READING_SETTINGS
             val restoredSettings = if (foundSettings) {
                 json.decodeFromString(PortableSettings.serializer(), stagedSettings.readText()).also(Settings.shared::validatePortableSettings)
             } else if (foundLegacySettings) {
@@ -153,14 +156,21 @@ class BackupRestoreManager(
             }
 
             if (foundDb) {
-                val backupDbVersion = readDatabaseVersion(stagedDb)
-                if (backupDbVersion !in 1..DATABASE_VERSION) {
-                    throw IncompatibleBackupException()
+                restoreStage = RestoreStage.VALIDATING_DATABASE
+                val backupMetadata = readDatabaseMetadata(stagedDb)
+                check(backupMetadata.version > 0) { "Backup database version is missing or invalid" }
+                if (backupMetadata.version > currentDbVersion) {
+                    throw IncompatibleBackupException(backupMetadata.version, currentDbVersion)
                 }
-                val requiresConversion =
-                    foundLegacySettings || backupDbVersion < 36 ||
-                        (manifest?.platform == BackupPlatform.DESKTOP && backupDbVersion < DATABASE_VERSION)
+                val currentIdentityHash = readRoomIdentityHash(File(currentDbPath))
+                val requiresConversion = shouldConvertRestoredDatabase(
+                    backupVersion = backupMetadata.version,
+                    backupIdentityHash = backupMetadata.identityHash,
+                    currentVersion = currentDbVersion,
+                    currentIdentityHash = currentIdentityHash,
+                )
                 if (requiresConversion) {
+                    restoreStage = RestoreStage.CONVERTING_DATABASE
                     convertLegacyDatabase(stagedDb, File(currentDbPath))
                 }
             }
@@ -169,6 +179,7 @@ class BackupRestoreManager(
             var databaseRollback: DatabaseRollback? = null
 
             try {
+                restoreStage = RestoreStage.STOPPING_APP
                 withContext(Dispatchers.Main) {
                     context.stopService(Intent(context, MusicService::class.java))
                 }
@@ -177,9 +188,13 @@ class BackupRestoreManager(
                     applicationScope.coroutineContext[Job]?.cancelAndJoin()
                     database.close()
                 }
+                restoreStage = RestoreStage.INSTALLING_DATABASE
                 if (foundDb) databaseRollback = promoteDatabase(stagedDb, File(currentDbPath))
+                restoreStage = RestoreStage.VERIFYING_DATABASE
                 if (foundDb) verifyRestoredDatabaseOpens()
+                restoreStage = RestoreStage.APPLYING_SETTINGS
                 restoredSettings?.let(Settings.shared::importPortableSettings)
+                restoreStage = RestoreStage.RESTARTING_APP
                 scheduleRestart()
                 databaseRollback?.commit()
                 stagedDb.delete()
@@ -197,6 +212,9 @@ class BackupRestoreManager(
                 }
                 throw error
             }
+        }.recoverCatching { error ->
+            if (error is CancellationException || error is RestoreException) throw error
+            throw RestoreFailedException(restoreStage, error)
         }
     }
 
@@ -430,17 +448,54 @@ class BackupRestoreManager(
         }
     }
 
-    private fun readDatabaseVersion(file: File): Int =
+    private fun readDatabaseVersion(file: File): Int = readDatabaseMetadata(file).version
+
+    private fun readDatabaseMetadata(file: File): DatabaseMetadata =
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
             val integrityCheck =
                 database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                     cursor.moveToFirst() && cursor.getString(0) == "ok"
                 }
             check(integrityCheck) { "Backup database failed integrity check" }
-            database.version
+            DatabaseMetadata(database.version, database.readRoomIdentityHash())
         }
 
-    class IncompatibleBackupException : Exception("Backup database version is newer than this app")
+    private fun readRoomIdentityHash(file: File): String? =
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+            database.readRoomIdentityHash()
+        }
+
+    private fun SQLiteDatabase.readRoomIdentityHash(): String? = runCatching {
+        rawQuery("SELECT identity_hash FROM room_master_table WHERE id = 42", null).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
+
+    private data class DatabaseMetadata(val version: Int, val identityHash: String?)
+
+    open class RestoreException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+    class IncompatibleBackupException(
+        val backupVersion: Int,
+        val currentVersion: Int,
+    ) : RestoreException("Backup database version $backupVersion is newer than supported version $currentVersion")
+
+    class RestoreFailedException(
+        val stage: RestoreStage,
+        cause: Throwable,
+    ) : RestoreException(cause.message ?: "Restore failed", cause)
+
+    enum class RestoreStage {
+        READING_BACKUP,
+        READING_SETTINGS,
+        VALIDATING_DATABASE,
+        CONVERTING_DATABASE,
+        STOPPING_APP,
+        INSTALLING_DATABASE,
+        VERIFYING_DATABASE,
+        APPLYING_SETTINGS,
+        RESTARTING_APP,
+    }
 
     companion object {
         private const val MAX_DATABASE_BYTES = 512L * 1024L * 1024L
@@ -454,3 +509,14 @@ class BackupRestoreManager(
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
+
+internal fun shouldConvertRestoredDatabase(
+    backupVersion: Int,
+    backupIdentityHash: String?,
+    currentVersion: Int,
+    currentIdentityHash: String?,
+): Boolean =
+    backupVersion < currentVersion ||
+        backupIdentityHash == null ||
+        currentIdentityHash == null ||
+        backupIdentityHash != currentIdentityHash
