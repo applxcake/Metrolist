@@ -1024,6 +1024,7 @@ fun YtGridItem(
     Column(
         modifier =
             modifier
+                .clip(RoundedCornerShape(12.dp))
                 .focusedItemBorder(RoundedCornerShape(12.dp))
                 .then(
                     if (onClick != null || onLongClick != null) {
@@ -1031,7 +1032,8 @@ fun YtGridItem(
                     } else {
                         Modifier
                     },
-                ),
+                )
+                .padding(4.dp),
     ) {
         Box {
             if (item.thumbnail != null) {

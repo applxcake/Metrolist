@@ -195,16 +195,20 @@ fun YTGridItem(
         }
     }
 
+    val containerShape = if (item is ArtistItem) RoundedCornerShape(16.dp) else imageShape
+
     Box(Modifier.cursorContextMenu(contextMenu)) {
         Column(
             modifier =
                 modifier
+                    .clip(containerShape)
                     .hoverable(hoverIS)
                     .clickable(
                         onClick = finalOnClick,
                         indication = LocalIndication.current,
                         interactionSource = hoverIS,
-                    ),
+                    )
+                    .padding(6.dp),
             horizontalAlignment = if (item is ArtistItem) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Box {
