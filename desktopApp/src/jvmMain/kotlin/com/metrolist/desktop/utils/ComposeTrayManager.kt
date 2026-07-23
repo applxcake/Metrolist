@@ -2,13 +2,12 @@ package com.metrolist.desktop.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
-import com.kdroid.composetray.tray.api.ExperimentalTrayAppApi
-import com.kdroid.composetray.tray.api.TrayApp
+import com.kdroid.composetray.tray.api.Tray
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 
@@ -75,15 +74,15 @@ object ComposeTrayManager {
         }
     }
 
-    @OptIn(ExperimentalTrayAppApi::class)
     @Composable
     fun ApplicationScope.TrayIcon() {
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
 
-        // Always use the app logo (SVG for better quality)
-        @Suppress("DEPRECATION")
-        val icon = painterResource("logo.svg")
+        // File icons bypass ComposeNativeTray's renderer, which is incompatible with the current Skia ABI.
+        val iconPath = remember { requireNotNull(ComposeTrayManager::class.java.getResource("/logo.png")).toExternalForm() }
+        val windowsIconPath =
+            remember { requireNotNull(ComposeTrayManager::class.java.getResource("/logo.ico")).toExternalForm() }
 
         // Build tooltip based on current track
         val tooltip =
@@ -92,11 +91,12 @@ object ComposeTrayManager {
                 "$state: ${track.title}\nby ${track.artists.joinToString { it.name }}\n\nMetrolist"
             } ?: "Metrolist"
 
-        TrayApp(
-            icon = icon,
+        @Suppress("DEPRECATION")
+        Tray(
+            iconPath = iconPath,
+            windowsIconPath = windowsIconPath,
             tooltip = tooltip,
-            windowsTitle = "Metrolist",
-            menu = {
+            menuContent = {
                 // Current track info (if playing)
                 currentTrack?.let { track ->
                     Item(label = track.title, isEnabled = false)
@@ -151,8 +151,7 @@ object ComposeTrayManager {
                     onQuit?.invoke()
                 }
             },
-        ) {
-        }
+        )
     }
 
     fun cleanup() {
