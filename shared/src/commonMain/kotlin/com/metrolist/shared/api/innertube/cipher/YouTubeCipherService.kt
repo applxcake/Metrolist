@@ -9,6 +9,7 @@ import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,6 +29,11 @@ class YouTubeCipherService(
     private val httpClient: HttpClient,
     private val remotePlayerConfigStore: RemotePlayerConfigStore = RemotePlayerConfigStore(httpClient),
 ) {
+    private class PlayerScriptHttpException(
+        status: Int,
+        val retryable: Boolean,
+    ) : IllegalStateException("Player script request failed with HTTP $status")
+
     companion object {
         private const val TAG = "YouTubeCipherService"
         private const val OKHTTP_USER_AGENT = "okhttp/5.4.0"
@@ -42,6 +48,7 @@ class YouTubeCipherService(
     private val playerCodeCache = LinkedHashMap<String, String>()
     private val playerCodeDownloads = mutableMapOf<String, CompletableDeferred<String>>()
     private val cacheMutex = Mutex()
+    private val operationMutex = Mutex()
 
     private data class PlayerCodeResult(
         val code: String,
@@ -70,31 +77,32 @@ class YouTubeCipherService(
     /**
      * Initialize the cipher service.
      */
-    suspend fun initialize() {
+    suspend fun initialize() = operationMutex.withLock { initializeUnsafe() }
+
+    private suspend fun initializeUnsafe() {
         engine.initialize()
     }
 
-    suspend fun prewarmEjs() {
-        ejs.ensureLoaded()
-    }
+    suspend fun prewarmEjs() = operationMutex.withLock { ejs.ensureLoaded() }
 
-    suspend fun preloadPlayerCode(playerUrl: String) {
-        val startMs = Clock.System.now().toEpochMilliseconds()
-        try {
-            val playerCode = getOrDownloadPlayerCode(playerUrl, cached = null)
-            YtLogger.d(
-                TAG,
-                "player JS preload done source=${playerCode.source} size=${playerCode.code.length} elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms playerUrl=$playerUrl",
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.d(
-                TAG,
-                "player JS preload failed elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms playerUrl=$playerUrl: ${e.message}",
-            )
+    suspend fun preloadPlayerCode(playerUrl: String) =
+        operationMutex.withLock {
+            val startMs = Clock.System.now().toEpochMilliseconds()
+            try {
+                val playerCode = getOrDownloadPlayerCode(playerUrl, cached = null)
+                YtLogger.d(
+                    TAG,
+                    "player JS preload done source=${playerCode.source} size=${playerCode.code.length} elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms playerUrl=$playerUrl",
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                YtLogger.d(
+                    TAG,
+                    "player JS preload failed elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms playerUrl=$playerUrl: ${e.message}",
+                )
+            }
         }
-    }
 
     /**
      * Process streaming data formats and deobfuscate cipher URLs.
@@ -108,273 +116,287 @@ class YouTubeCipherService(
         formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,
     ): List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format> =
         withContext(Dispatchers.Default) {
-            val totalStartMs = Clock.System.now().toEpochMilliseconds()
-            initialize()
-            if (formats.isEmpty()) return@withContext formats
+            operationMutex.withLock {
+                val totalStartMs = Clock.System.now().toEpochMilliseconds()
+                initializeUnsafe()
+                if (formats.isEmpty()) return@withLock formats
 
-            val cached = cacheMutex.withLock { solverCacheHitLocked(playerUrl) }
-            val cipherFormats = formats.count { !it.signatureCipher.isNullOrBlank() || !it.cipher.isNullOrBlank() }
-            val nFormats = formats.count { it.url?.let { url -> url.contains("&n=") || url.contains("?n=") } == true }
-            YtLogger.d(
-                TAG,
-                "processFormats start formats=${formats.size} cipherFormats=$cipherFormats nFormats=$nFormats cachedSolver=${cached != null} playerUrl=$playerUrl",
-            )
-
-            val working = formats.toMutableList()
-            var playerCodeResult: PlayerCodeResult? = null
-
-            suspend fun requirePlayerCode(): String {
-                playerCodeResult?.let { return it.code }
-                val playerCodeStartMs = Clock.System.now().toEpochMilliseconds()
-                val result = getOrDownloadPlayerCode(playerUrl, cached)
-                playerCodeResult = result
+                val cached = cacheMutex.withLock { solverCacheHitLocked(playerUrl) }
+                val cipherFormats = formats.count { !it.signatureCipher.isNullOrBlank() || !it.cipher.isNullOrBlank() }
+                val nFormats = formats.count { it.url?.let { url -> url.contains("&n=") || url.contains("?n=") } == true }
                 YtLogger.d(
                     TAG,
-                    "player JS ready source=${result.source} size=${result.code.length} elapsed=${Clock.System.now().toEpochMilliseconds() - playerCodeStartMs}ms playerUrl=$playerUrl",
+                    "processFormats start formats=${formats.size} cipherFormats=$cipherFormats nFormats=$nFormats cachedSolver=${cached != null} playerUrl=$playerUrl",
                 )
-                return result.code
-            }
 
-            // --- Signature ciphers (batch EJS, then parser fallback) ---
-            data class SigTask(
-                val index: Int,
-                val params: Map<String, String>,
-                val useSignatureCipherField: Boolean,
-            )
+                val working = formats.toMutableList()
+                var playerCodeResult: PlayerCodeResult? = null
 
-            data class NTask(
-                val index: Int,
-                val url: String,
-                val nValue: String,
-            )
-
-            val sigTasks = mutableListOf<SigTask>()
-            for ((i, format) in working.withIndex()) {
-                val sc = format.signatureCipher
-                if (!sc.isNullOrBlank()) {
-                    val p = parseCipherParams(sc)
-                    if (p["s"] != null && p["url"] != null) {
-                        sigTasks.add(SigTask(i, p, useSignatureCipherField = true))
-                    }
-                    continue
+                suspend fun requirePlayerCode(): String {
+                    playerCodeResult?.let { return it.code }
+                    val playerCodeStartMs = Clock.System.now().toEpochMilliseconds()
+                    val result = getOrDownloadPlayerCode(playerUrl, cached)
+                    playerCodeResult = result
+                    YtLogger.d(
+                        TAG,
+                        "player JS ready source=${result.source} size=${result.code.length} elapsed=${Clock.System.now().toEpochMilliseconds() - playerCodeStartMs}ms playerUrl=$playerUrl",
+                    )
+                    return result.code
                 }
-                val c = format.cipher
-                if (!c.isNullOrBlank()) {
-                    val p = parseCipherParams(c)
-                    if (p["s"] != null && p["url"] != null) {
-                        sigTasks.add(SigTask(i, p, useSignatureCipherField = false))
+
+                // --- Signature ciphers (batch EJS, then parser fallback) ---
+                data class SigTask(
+                    val index: Int,
+                    val params: Map<String, String>,
+                    val useSignatureCipherField: Boolean,
+                )
+
+                data class NTask(
+                    val index: Int,
+                    val url: String,
+                    val nValue: String,
+                )
+
+                val sigTasks = mutableListOf<SigTask>()
+                for ((i, format) in working.withIndex()) {
+                    val sc = format.signatureCipher
+                    if (!sc.isNullOrBlank()) {
+                        val p = parseCipherParams(sc)
+                        if (p["s"] != null && p["url"] != null) {
+                            sigTasks.add(SigTask(i, p, useSignatureCipherField = true))
+                        }
+                        continue
+                    }
+                    val c = format.cipher
+                    if (!c.isNullOrBlank()) {
+                        val p = parseCipherParams(c)
+                        if (p["s"] != null && p["url"] != null) {
+                            sigTasks.add(SigTask(i, p, useSignatureCipherField = false))
+                        }
                     }
                 }
-            }
 
-            val sigChallenges = sigTasks.mapNotNull { it.params["s"] }.distinct()
-            val nChallengesFromCipherUrls = sigTasks.mapNotNull { it.params["url"]?.extractNParameter() }.distinct()
-            val directNChallenges = working.mapNotNull { it.url?.extractNParameter() }.distinct()
-            val initialNChallenges = (nChallengesFromCipherUrls + directNChallenges).distinct()
-            var remoteNRequested = initialNChallenges.toSet()
-            val zemerSolved =
-                if (sigChallenges.isNotEmpty() || initialNChallenges.isNotEmpty()) {
-                    val faradayStartMs = Clock.System.now().toEpochMilliseconds()
-                    solveWithZemerConfig(
+                val sigChallenges = sigTasks.mapNotNull { it.params["s"] }.distinct()
+                val nChallengesFromCipherUrls = sigTasks.mapNotNull { it.params["url"]?.extractNParameter() }.distinct()
+                val directNChallenges = working.mapNotNull { it.url?.extractNParameter() }.distinct()
+                val initialNChallenges = (nChallengesFromCipherUrls + directNChallenges).distinct()
+                var remoteNRequested = initialNChallenges.toSet()
+                val zemerSolved =
+                    if (sigChallenges.isNotEmpty() || initialNChallenges.isNotEmpty()) {
+                        val faradayStartMs = Clock.System.now().toEpochMilliseconds()
+                        solveWithZemerConfig(
+                            playerUrl = playerUrl,
+                            sigValues = sigChallenges,
+                            nValues = initialNChallenges,
+                        ).also { solved ->
+                            if (solved.sigByChallenge.isNotEmpty() || solved.nByChallenge.isNotEmpty()) {
+                                YtLogger.d(
+                                    TAG,
+                                    "Faraday zemer config done sigRequested=${sigChallenges.size} sigSolved=${solved.sigByChallenge.size} nRequested=${initialNChallenges.size} nSolved=${solved.nByChallenge.size} elapsed=${Clock.System.now().toEpochMilliseconds() - faradayStartMs}ms playerUrl=$playerUrl",
+                                )
+                            }
+                        }
+                    } else {
+                        RemoteSolveResult(emptyMap(), emptyMap())
+                    }
+
+                val legacyRemoteSolved =
+                    githubPreprocessedPlayer.solve(
                         playerUrl = playerUrl,
-                        sigValues = sigChallenges,
-                        nValues = initialNChallenges,
-                    ).also { solved ->
-                        if (solved.sigByChallenge.isNotEmpty() || solved.nByChallenge.isNotEmpty()) {
+                        sigValues = sigChallenges.filterNot { it in zemerSolved.sigByChallenge },
+                        nValues = initialNChallenges.filterNot { it in zemerSolved.nByChallenge },
+                    )
+                val remoteSolved =
+                    RemoteSolveResult(
+                        sigByChallenge = zemerSolved.sigByChallenge + legacyRemoteSolved.sigByChallenge,
+                        nByChallenge = zemerSolved.nByChallenge + legacyRemoteSolved.nByChallenge,
+                    )
+
+                val solvedNFromSignaturePass = remoteSolved.nByChallenge.toMutableMap()
+                val preferLocalPreprocessed = remoteSolved.sigByChallenge.isEmpty() && remoteSolved.nByChallenge.isEmpty()
+                if (sigTasks.isNotEmpty()) {
+                    val solvedSig = remoteSolved.sigByChallenge.toMutableMap()
+                    val missingSigChallenges = sigChallenges.filterNot { it in solvedSig }
+                    if (missingSigChallenges.isNotEmpty()) {
+                        val sigStartMs = Clock.System.now().toEpochMilliseconds()
+                        val ejsSig =
+                            ejs.solve(
+                                playerUrl = playerUrl,
+                                fullPlayerJs = requirePlayerCode(),
+                                requestOrder = listOf("sig" to missingSigChallenges),
+                                preferPreprocessed = preferLocalPreprocessed,
+                            )
+                        solvedSig += ejsSig.sigByChallenge
+                        solvedNFromSignaturePass += ejsSig.nByChallenge
+                        YtLogger.d(
+                            TAG,
+                            "signature EJS done tasks=${sigTasks.size} unique=${sigChallenges.size} missing=${missingSigChallenges.size} solved=${ejsSig.sigByChallenge.size} nRemote=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - sigStartMs}ms playerUrl=$playerUrl",
+                        )
+                    } else {
+                        YtLogger.d(
+                            TAG,
+                            "signature remote player config reused tasks=${sigTasks.size} unique=${sigChallenges.size} solved=${solvedSig.size} playerUrl=$playerUrl",
+                        )
+                    }
+
+                    for (task in sigTasks) {
+                        val s = task.params["s"] ?: continue
+                        val solved = solvedSig[s]
+                        if (solved != null) {
+                            val url = task.params["url"] ?: continue
+                            val sp = task.params["sp"] ?: "signature"
+                            val joiner = if ('?' in url) "&" else "?"
+                            val newUrl = "$url$joiner$sp=$solved"
+                            val fmt = working[task.index]
+                            working[task.index] =
+                                if (task.useSignatureCipherField) {
+                                    fmt.copy(url = newUrl, signatureCipher = null)
+                                } else {
+                                    fmt.copy(url = newUrl, cipher = null)
+                                }
+                        }
+                    }
+
+                    val failedSig = sigTasks.filter { it.params["s"] != null && solvedSig[it.params["s"]] == null }
+                    if (failedSig.isNotEmpty()) {
+                        val fallbackStartMs = Clock.System.now().toEpochMilliseconds()
+                        val solver = getOrCreateSolver(playerUrl, requirePlayerCode())
+                        for (task in failedSig) {
+                            val fmt = working[task.index]
+                            working[task.index] = processFormatWithSolver(solver, fmt)
+                        }
+                        YtLogger.d(
+                            TAG,
+                            "signature fallback done failed=${failedSig.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
+                        )
+                    }
+                }
+
+                // --- n-parameter (batch EJS, then parser fallback) ---
+                val nTasks = mutableListOf<NTask>()
+                for ((i, format) in working.withIndex()) {
+                    val url = format.url ?: continue
+                    val nValue = url.extractNParameter() ?: continue
+                    nTasks.add(NTask(i, url, nValue))
+                }
+
+                if (nTasks.isNotEmpty()) {
+                    val nChallenges = nTasks.map { it.nValue }.distinct()
+                    val solvedN = solvedNFromSignaturePass.toMutableMap()
+                    val missingRemoteChallenges = nChallenges.filterNot { it in solvedN || it in remoteNRequested }
+                    if (missingRemoteChallenges.isNotEmpty()) {
+                        val faradayStartMs = Clock.System.now().toEpochMilliseconds()
+                        val zemerSolvedN =
+                            solveWithZemerConfig(
+                                playerUrl = playerUrl,
+                                sigValues = emptyList(),
+                                nValues = missingRemoteChallenges,
+                            ).nByChallenge
+                        val legacySolvedN =
+                            githubPreprocessedPlayer
+                                .solve(
+                                    playerUrl = playerUrl,
+                                    sigValues = emptyList(),
+                                    nValues = missingRemoteChallenges.filterNot { it in zemerSolvedN },
+                                ).nByChallenge
+                        val remoteSolvedN = zemerSolvedN + legacySolvedN
+                        solvedN += remoteSolvedN
+                        if (remoteSolvedN.isNotEmpty()) {
                             YtLogger.d(
                                 TAG,
-                                "Faraday zemer config done sigRequested=${sigChallenges.size} sigSolved=${solved.sigByChallenge.size} nRequested=${initialNChallenges.size} nSolved=${solved.nByChallenge.size} elapsed=${Clock.System.now().toEpochMilliseconds() - faradayStartMs}ms playerUrl=$playerUrl",
+                                "n remote config done tasks=${nTasks.size} requested=${missingRemoteChallenges.size} solved=${remoteSolvedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - faradayStartMs}ms playerUrl=$playerUrl",
                             )
                         }
                     }
-                } else {
-                    RemoteSolveResult(emptyMap(), emptyMap())
-                }
 
-            val legacyRemoteSolved =
-                githubPreprocessedPlayer.solve(
-                    playerUrl = playerUrl,
-                    sigValues = sigChallenges.filterNot { it in zemerSolved.sigByChallenge },
-                    nValues = initialNChallenges.filterNot { it in zemerSolved.nByChallenge },
-                )
-            val remoteSolved =
-                RemoteSolveResult(
-                    sigByChallenge = zemerSolved.sigByChallenge + legacyRemoteSolved.sigByChallenge,
-                    nByChallenge = zemerSolved.nByChallenge + legacyRemoteSolved.nByChallenge,
-                )
-
-            val solvedNFromSignaturePass = remoteSolved.nByChallenge.toMutableMap()
-            val preferLocalPreprocessed = remoteSolved.sigByChallenge.isEmpty() && remoteSolved.nByChallenge.isEmpty()
-            if (sigTasks.isNotEmpty()) {
-                val solvedSig = remoteSolved.sigByChallenge.toMutableMap()
-                val missingSigChallenges = sigChallenges.filterNot { it in solvedSig }
-                if (missingSigChallenges.isNotEmpty()) {
-                    val sigStartMs = Clock.System.now().toEpochMilliseconds()
-                    val ejsSig =
-                        ejs.solve(
-                            playerUrl = playerUrl,
-                            fullPlayerJs = requirePlayerCode(),
-                            requestOrder = listOf("sig" to missingSigChallenges),
-                            preferPreprocessed = preferLocalPreprocessed,
-                        )
-                    solvedSig += ejsSig.sigByChallenge
-                    solvedNFromSignaturePass += ejsSig.nByChallenge
-                    YtLogger.d(
-                        TAG,
-                        "signature EJS done tasks=${sigTasks.size} unique=${sigChallenges.size} missing=${missingSigChallenges.size} solved=${ejsSig.sigByChallenge.size} nRemote=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - sigStartMs}ms playerUrl=$playerUrl",
-                    )
-                } else {
-                    YtLogger.d(
-                        TAG,
-                        "signature remote player config reused tasks=${sigTasks.size} unique=${sigChallenges.size} solved=${solvedSig.size} playerUrl=$playerUrl",
-                    )
-                }
-
-                for (task in sigTasks) {
-                    val s = task.params["s"] ?: continue
-                    val solved = solvedSig[s]
-                    if (solved != null) {
-                        val url = task.params["url"] ?: continue
-                        val sp = task.params["sp"] ?: "signature"
-                        val joiner = if ('?' in url) "&" else "?"
-                        val newUrl = "$url$joiner$sp=$solved"
-                        val fmt = working[task.index]
-                        working[task.index] =
-                            if (task.useSignatureCipherField) {
-                                fmt.copy(url = newUrl, signatureCipher = null)
-                            } else {
-                                fmt.copy(url = newUrl, cipher = null)
-                            }
-                    }
-                }
-
-                val failedSig = sigTasks.filter { it.params["s"] != null && solvedSig[it.params["s"]] == null }
-                if (failedSig.isNotEmpty()) {
-                    val fallbackStartMs = Clock.System.now().toEpochMilliseconds()
-                    val solver = getOrCreateSolver(playerUrl, requirePlayerCode())
-                    for (task in failedSig) {
-                        val fmt = working[task.index]
-                        working[task.index] = processFormatWithSolver(solver, fmt)
-                    }
-                    YtLogger.d(
-                        TAG,
-                        "signature fallback done failed=${failedSig.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
-                    )
-                }
-            }
-
-            // --- n-parameter (batch EJS, then parser fallback) ---
-            val nTasks = mutableListOf<NTask>()
-            for ((i, format) in working.withIndex()) {
-                val url = format.url ?: continue
-                val nValue = url.extractNParameter() ?: continue
-                nTasks.add(NTask(i, url, nValue))
-            }
-
-            if (nTasks.isNotEmpty()) {
-                val nChallenges = nTasks.map { it.nValue }.distinct()
-                val solvedN = solvedNFromSignaturePass.toMutableMap()
-                val missingRemoteChallenges = nChallenges.filterNot { it in solvedN || it in remoteNRequested }
-                if (missingRemoteChallenges.isNotEmpty()) {
-                    val faradayStartMs = Clock.System.now().toEpochMilliseconds()
-                    val zemerSolvedN =
-                        solveWithZemerConfig(
-                            playerUrl = playerUrl,
-                            sigValues = emptyList(),
-                            nValues = missingRemoteChallenges,
-                        ).nByChallenge
-                    val legacySolvedN =
-                        githubPreprocessedPlayer
-                            .solve(
+                    val missingNChallenges = nChallenges.filterNot { it in solvedN }
+                    if (missingNChallenges.isNotEmpty()) {
+                        val nStartMs = Clock.System.now().toEpochMilliseconds()
+                        val ejsN =
+                            ejs.solve(
                                 playerUrl = playerUrl,
-                                sigValues = emptyList(),
-                                nValues = missingRemoteChallenges.filterNot { it in zemerSolvedN },
-                            ).nByChallenge
-                    val remoteSolvedN = zemerSolvedN + legacySolvedN
-                    solvedN += remoteSolvedN
-                    if (remoteSolvedN.isNotEmpty()) {
+                                fullPlayerJs = requirePlayerCode(),
+                                requestOrder = listOf("n" to missingNChallenges),
+                                preferPreprocessed = preferLocalPreprocessed,
+                            )
+                        solvedN += ejsN.nByChallenge
                         YtLogger.d(
                             TAG,
-                            "n remote config done tasks=${nTasks.size} requested=${missingRemoteChallenges.size} solved=${remoteSolvedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - faradayStartMs}ms playerUrl=$playerUrl",
+                            "n EJS done tasks=${nTasks.size} unique=${nChallenges.size} missing=${missingNChallenges.size} solved=${ejsN.nByChallenge.size} reused=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - nStartMs}ms playerUrl=$playerUrl",
                         )
-                    }
-                }
-
-                val missingNChallenges = nChallenges.filterNot { it in solvedN }
-                if (missingNChallenges.isNotEmpty()) {
-                    val nStartMs = Clock.System.now().toEpochMilliseconds()
-                    val ejsN =
-                        ejs.solve(
-                            playerUrl = playerUrl,
-                            fullPlayerJs = requirePlayerCode(),
-                            requestOrder = listOf("n" to missingNChallenges),
-                            preferPreprocessed = preferLocalPreprocessed,
-                        )
-                    solvedN += ejsN.nByChallenge
-                    YtLogger.d(
-                        TAG,
-                        "n EJS done tasks=${nTasks.size} unique=${nChallenges.size} missing=${missingNChallenges.size} solved=${ejsN.nByChallenge.size} reused=${solvedNFromSignaturePass.size} elapsed=${Clock.System.now().toEpochMilliseconds() - nStartMs}ms playerUrl=$playerUrl",
-                    )
-                } else {
-                    YtLogger.d(
-                        TAG,
-                        "n prior cipher pass reused tasks=${nTasks.size} unique=${nChallenges.size} solved=${solvedNFromSignaturePass.size} playerUrl=$playerUrl",
-                    )
-                }
-
-                for (task in nTasks) {
-                    val solved = solvedN[task.nValue]
-                    if (solved != null) {
-                        val fmt = working[task.index]
-                        val newUrl = task.url.replace("n=${task.nValue}", "n=$solved")
-                        working[task.index] = fmt.copy(url = newUrl)
-                    }
-                }
-
-                val failedN = nTasks.filter { solvedN[it.nValue] == null }
-                if (failedN.isNotEmpty()) {
-                    val fallbackStartMs = Clock.System.now().toEpochMilliseconds()
-                    val solver = getOrCreateSolver(playerUrl, requirePlayerCode())
-                    for (task in failedN) {
-                        val fmt = working[task.index]
-                        working[task.index] = processFormatWithSolver(solver, fmt)
-                    }
-                    YtLogger.d(
-                        TAG,
-                        "n fallback done failed=${failedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
-                    )
-                }
-            }
-
-            // Logging (same as before)
-            val processedFormats = working.toList()
-            for ((i, format) in formats.withIndex()) {
-                val processed = processedFormats[i]
-                if (processed.width == null) {
-                    val hadCipher =
-                        !format.signatureCipher.isNullOrBlank() || !format.cipher.isNullOrBlank()
-                    if (hadCipher && processed.url.isNullOrBlank()) {
-                        YtLogger.w(
+                    } else {
+                        YtLogger.d(
                             TAG,
-                            "audio format cipher deobfuscation produced no url itag=${format.itag} playerUrl=$playerUrl",
+                            "n prior cipher pass reused tasks=${nTasks.size} unique=${nChallenges.size} solved=${solvedNFromSignaturePass.size} playerUrl=$playerUrl",
                         )
                     }
-                    if (!hadCipher && format.url.isNullOrBlank()) {
-                        YtLogger.w(
+
+                    for (task in nTasks) {
+                        val solved = solvedN[task.nValue]
+                        if (solved != null) {
+                            val fmt = working[task.index]
+                            val newUrl = task.url.replace("n=${task.nValue}", "n=$solved")
+                            working[task.index] = fmt.copy(url = newUrl)
+                        }
+                    }
+
+                    val failedN = nTasks.filter { solvedN[it.nValue] == null }
+                    if (failedN.isNotEmpty()) {
+                        val fallbackStartMs = Clock.System.now().toEpochMilliseconds()
+                        val solver = getOrCreateSolver(playerUrl, requirePlayerCode())
+                        for (task in failedN) {
+                            val fmt = working[task.index]
+                            working[task.index] = processFormatWithSolver(solver, fmt)
+                        }
+                        YtLogger.d(
                             TAG,
-                            "audio format has no url and no cipher fields (DRM/SABR-only?) itag=${format.itag} mime=${format.mimeType}",
+                            "n fallback done failed=${failedN.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackStartMs}ms playerUrl=$playerUrl",
                         )
+                    }
+
+                    for (task in nTasks) {
+                        val format = working[task.index]
+                        val finalN = format.url?.extractNParameter()
+                        if (finalN == null || finalN == task.nValue) {
+                            working[task.index] = format.copy(url = null)
+                            YtLogger.w(
+                                TAG,
+                                "rejecting format with unresolved n itag=${format.itag} playerUrl=$playerUrl",
+                            )
+                        }
                     }
                 }
-            }
 
-            YtLogger.d(
-                TAG,
-                "processFormats done formats=${formats.size} usableAudio=${processedFormats.count {
-                    !it.url.isNullOrBlank()
-                }} elapsed=${Clock.System.now().toEpochMilliseconds() - totalStartMs}ms playerUrl=$playerUrl",
-            )
-            processedFormats
+                // Logging (same as before)
+                val processedFormats = working.toList()
+                for ((i, format) in formats.withIndex()) {
+                    val processed = processedFormats[i]
+                    if (processed.width == null) {
+                        val hadCipher =
+                            !format.signatureCipher.isNullOrBlank() || !format.cipher.isNullOrBlank()
+                        if (hadCipher && processed.url.isNullOrBlank()) {
+                            YtLogger.w(
+                                TAG,
+                                "audio format cipher deobfuscation produced no url itag=${format.itag} playerUrl=$playerUrl",
+                            )
+                        }
+                        if (!hadCipher && format.url.isNullOrBlank()) {
+                            YtLogger.w(
+                                TAG,
+                                "audio format has no url and no cipher fields (DRM/SABR-only?) itag=${format.itag} mime=${format.mimeType}",
+                            )
+                        }
+                    }
+                }
+
+                YtLogger.d(
+                    TAG,
+                    "processFormats done formats=${formats.size} usableAudio=${processedFormats.count {
+                        !it.url.isNullOrBlank()
+                    }} elapsed=${Clock.System.now().toEpochMilliseconds() - totalStartMs}ms playerUrl=$playerUrl",
+                )
+                processedFormats
+            }
         }
 
     private suspend fun processFormatWithSolver(
@@ -440,55 +462,57 @@ class YouTubeCipherService(
         cipher: String,
     ): String? =
         withContext(Dispatchers.Default) {
-            try {
-                val params = parseCipherParams(cipher)
-                val url = params["url"] ?: return@withContext null
-                val signature = params["s"] ?: return@withContext null
-                solveWithZemerConfig(
-                    playerUrl = playerUrl,
-                    sigValues = listOf(signature),
-                    nValues = emptyList(),
-                ).sigByChallenge[signature]?.let { solvedSig ->
-                    val sigParam = params["sp"] ?: "signature"
-                    val joiner = if ('?' in url) "&" else "?"
-                    return@withContext "$url$joiner$sigParam=$solvedSig"
-                }
-                githubPreprocessedPlayer
-                    .solve(
+            operationMutex.withLock operation@{
+                try {
+                    val params = parseCipherParams(cipher)
+                    val url = params["url"] ?: return@operation null
+                    val signature = params["s"] ?: return@operation null
+                    solveWithZemerConfig(
                         playerUrl = playerUrl,
                         sigValues = listOf(signature),
                         nValues = emptyList(),
-                    ).sigByChallenge[signature]
-                    ?.let { solvedSig ->
+                    ).sigByChallenge[signature]?.let { solvedSig ->
                         val sigParam = params["sp"] ?: "signature"
                         val joiner = if ('?' in url) "&" else "?"
-                        return@withContext "$url$joiner$sigParam=$solvedSig"
+                        return@operation "$url$joiner$sigParam=$solvedSig"
                     }
-                val solver = getOrCreateSolver(playerUrl)
-                val solvedSig =
-                    solver.sigSolver(signature).takeUnless { it.isNullOrBlank() }
-                        ?: run {
-                            val pc = solver.playerCode
-                            val r =
-                                ejs.solve(
-                                    playerUrl,
-                                    pc,
-                                    listOf("sig" to listOf(signature)),
-                                    preferPreprocessed = true,
-                                )
-                            r.sigByChallenge[signature]
+                    githubPreprocessedPlayer
+                        .solve(
+                            playerUrl = playerUrl,
+                            sigValues = listOf(signature),
+                            nValues = emptyList(),
+                        ).sigByChallenge[signature]
+                        ?.let { solvedSig ->
+                            val sigParam = params["sp"] ?: "signature"
+                            val joiner = if ('?' in url) "&" else "?"
+                            return@operation "$url$joiner$sigParam=$solvedSig"
                         }
-                if (solvedSig != null) {
-                    val sigParam = params["sp"] ?: "signature"
-                    val joiner = if ('?' in url) "&" else "?"
-                    "$url$joiner$sigParam=$solvedSig"
-                } else {
+                    val solver = getOrCreateSolver(playerUrl)
+                    val solvedSig =
+                        solver.sigSolver(signature).takeUnless { it.isNullOrBlank() }
+                            ?: run {
+                                val pc = solver.playerCode
+                                val r =
+                                    ejs.solve(
+                                        playerUrl,
+                                        pc,
+                                        listOf("sig" to listOf(signature)),
+                                        preferPreprocessed = true,
+                                    )
+                                r.sigByChallenge[signature]
+                            }
+                    if (solvedSig != null) {
+                        val sigParam = params["sp"] ?: "signature"
+                        val joiner = if ('?' in url) "&" else "?"
+                        "$url$joiner$sigParam=$solvedSig"
+                    } else {
+                        null
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     null
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
             }
         }
 
@@ -504,47 +528,49 @@ class YouTubeCipherService(
         url: String,
     ): String? =
         withContext(Dispatchers.Default) {
-            try {
-                val nMatch = Regex("[&?]n=([^&]+)").find(url)
-                val nValue = nMatch?.groupValues?.get(1) ?: return@withContext null
-                solveWithZemerConfig(
-                    playerUrl = playerUrl,
-                    sigValues = emptyList(),
-                    nValues = listOf(nValue),
-                ).nByChallenge[nValue]?.let { solvedN ->
-                    return@withContext url.replace("n=$nValue", "n=$solvedN")
-                }
-                githubPreprocessedPlayer
-                    .solve(
+            operationMutex.withLock operation@{
+                try {
+                    val nMatch = Regex("[&?]n=([^&]+)").find(url)
+                    val nValue = nMatch?.groupValues?.get(1) ?: return@operation null
+                    solveWithZemerConfig(
                         playerUrl = playerUrl,
                         sigValues = emptyList(),
                         nValues = listOf(nValue),
-                    ).nByChallenge[nValue]
-                    ?.let { solvedN ->
-                        return@withContext url.replace("n=$nValue", "n=$solvedN")
+                    ).nByChallenge[nValue]?.let { solvedN ->
+                        return@operation url.replace("n=$nValue", "n=$solvedN")
                     }
-                val solver = getOrCreateSolver(playerUrl)
-                val solvedN =
-                    solver.nSolver(nValue).takeUnless { it.isNullOrBlank() }
-                        ?: run {
-                            val r =
-                                ejs.solve(
-                                    playerUrl,
-                                    solver.playerCode,
-                                    listOf("n" to listOf(nValue)),
-                                    preferPreprocessed = true,
-                                )
-                            r.nByChallenge[nValue]
+                    githubPreprocessedPlayer
+                        .solve(
+                            playerUrl = playerUrl,
+                            sigValues = emptyList(),
+                            nValues = listOf(nValue),
+                        ).nByChallenge[nValue]
+                        ?.let { solvedN ->
+                            return@operation url.replace("n=$nValue", "n=$solvedN")
                         }
-                if (solvedN != null) {
-                    url.replace("n=$nValue", "n=$solvedN")
-                } else {
+                    val solver = getOrCreateSolver(playerUrl)
+                    val solvedN =
+                        solver.nSolver(nValue).takeUnless { it.isNullOrBlank() }
+                            ?: run {
+                                val r =
+                                    ejs.solve(
+                                        playerUrl,
+                                        solver.playerCode,
+                                        listOf("n" to listOf(nValue)),
+                                        preferPreprocessed = true,
+                                    )
+                                r.nByChallenge[nValue]
+                            }
+                    if (solvedN != null) {
+                        url.replace("n=$nValue", "n=$solvedN")
+                    } else {
+                        null
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     null
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
             }
         }
 
@@ -693,14 +719,38 @@ class YouTubeCipherService(
     /**
      * Download the YouTube player JavaScript file.
      */
-    private suspend fun downloadPlayerScript(playerUrl: String): String =
-        httpClient
-            .get(playerUrl) {
-                header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
-                header(HttpHeaders.Accept, "*/*")
-                header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.9")
-                header("Referer", "https://www.youtube.com/")
-            }.bodyAsText()
+    private suspend fun downloadPlayerScript(playerUrl: String): String {
+        var lastFailure: Throwable? = null
+        repeat(3) { attempt ->
+            try {
+                val response =
+                    httpClient.get(playerUrl) {
+                        header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
+                        header(HttpHeaders.Accept, "*/*")
+                        header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.9")
+                        header("Referer", "https://www.youtube.com/")
+                    }
+                if (response.status.value in 200..299) return response.bodyAsText()
+                response.bodyAsText()
+                val failure =
+                    PlayerScriptHttpException(
+                        status = response.status.value,
+                        retryable = response.status.value in setOf(408, 425, 429, 500, 502, 503, 504),
+                    )
+                lastFailure = failure
+                if (!failure.retryable || attempt == 2) {
+                    throw failure
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastFailure = e
+                if ((e is PlayerScriptHttpException && !e.retryable) || attempt == 2) throw e
+            }
+            delay(250L shl attempt)
+        }
+        throw lastFailure ?: IllegalStateException("Player script request failed")
+    }
 
     /**
      * Create a solver from the player JavaScript code using the parser (QuickJS _solveN / _solveSig).
@@ -801,19 +851,20 @@ class YouTubeCipherService(
     /**
      * Clean up resources.
      */
-    suspend fun dispose() {
-        engine.dispose()
-        val (cachedSolvers, cachedZemerSolvers) =
-            cacheMutex.withLock {
-                val solvers = cache.values.toList()
-                val zemerSolvers = zemerCache.values.toList()
-                cache.clear()
-                zemerCache.clear()
-                playerCodeCache.clear()
-                playerCodeDownloads.clear()
-                solvers to zemerSolvers
-            }
-        cachedSolvers.forEach { it.engine.dispose() }
-        cachedZemerSolvers.forEach { it.solver.dispose() }
-    }
+    suspend fun dispose() =
+        operationMutex.withLock {
+            val (cachedSolvers, cachedZemerSolvers) =
+                cacheMutex.withLock {
+                    val solvers = cache.values.toList()
+                    val zemerSolvers = zemerCache.values.toList()
+                    cache.clear()
+                    zemerCache.clear()
+                    playerCodeCache.clear()
+                    playerCodeDownloads.clear()
+                    solvers to zemerSolvers
+                }
+            cachedSolvers.forEach { it.engine.dispose() }
+            cachedZemerSolvers.forEach { it.solver.dispose() }
+            engine.dispose()
+        }
 }

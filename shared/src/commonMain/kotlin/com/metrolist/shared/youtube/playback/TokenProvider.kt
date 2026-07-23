@@ -13,9 +13,12 @@ interface TokenProvider {
     ): PoTokenResult?
 
     suspend fun prewarm(cookie: String? = null) {}
+
+    suspend fun close() {}
 }
 
 data class PoTokenResult(
-    val playerRequestToken: String?,
+    val playerRequestToken: String,
     val streamingDataToken: String,
+    val visitorData: String,
 )

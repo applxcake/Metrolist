@@ -66,6 +66,38 @@ class PlaylistSectionsTest {
             client.close()
         }
 
+    @Test
+    fun playlistReadsEveryContinuationActionAndCommand() =
+        runBlocking {
+            val responses =
+                ArrayDeque(
+                    listOf(
+                        INITIAL_EMPTY_PLAYLIST_RESPONSE.replace("suggestions", "page-1"),
+                        ACTIONS_CONTINUATION_RESPONSE,
+                        COMMANDS_CONTINUATION_RESPONSE,
+                    ),
+                )
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = responses.removeFirst(),
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
+                }
+
+            val sections = YouTubeRepository(InnerTube(client)).getPlaylist("PLtest")
+
+            assertEquals(listOf("first", "second"), sections.playlistSongs().map { it.id })
+            client.close()
+        }
+
     private fun song(id: String) =
         SongItem(
             id = id,
@@ -81,5 +113,11 @@ class PlaylistSectionsTest {
 
         const val SUGGESTIONS_CONTINUATION_RESPONSE =
             """{"continuationContents":{"sectionListContinuation":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Suggestions"}]},"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Suggested song"}]}}}],"playlistItemData":{"videoId":"suggestion"}}}]}}]}}}"""
+
+        const val ACTIONS_CONTINUATION_RESPONSE =
+            """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"First"}]}}}],"playlistItemData":{"videoId":"first"}}}]}},{"appendContinuationItemsAction":{"continuationItems":[{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"page-2"}}}}]}}]}"""
+
+        const val COMMANDS_CONTINUATION_RESPONSE =
+            """{"onResponseReceivedCommands":[{"appendContinuationItemsCommand":{"continuationItems":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Second"}]}}}],"playlistItemData":{"videoId":"second"}}}]}}]}"""
     }
 }

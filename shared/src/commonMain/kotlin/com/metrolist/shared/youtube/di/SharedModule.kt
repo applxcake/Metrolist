@@ -6,9 +6,16 @@ import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
-import com.metrolist.shared.youtube.extraction.*
+import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
+import com.metrolist.shared.youtube.extraction.PlayerClientDirector
+import com.metrolist.shared.youtube.extraction.StreamExtractor
+import com.metrolist.shared.youtube.extraction.YtConfigParser
+import com.metrolist.shared.youtube.extraction.YtConfigParserImpl
 import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
-import com.metrolist.shared.youtube.playback.*
+import com.metrolist.shared.youtube.playback.DefaultStreamResolver
+import com.metrolist.shared.youtube.playback.PlatformTokenProvider
+import com.metrolist.shared.youtube.playback.StreamResolver
+import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import kotlinx.serialization.json.Json
@@ -39,7 +46,7 @@ val sharedModule =
 
         single<TokenProvider> { PlatformTokenProvider() }
 
-        single {
+        single<StreamExtractor> {
             InnerTubeExtractor(
                 configParser = get(),
                 clientDirector = get(),

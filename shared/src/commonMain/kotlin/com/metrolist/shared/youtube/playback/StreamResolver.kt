@@ -17,7 +17,9 @@ interface StreamResolver {
 
     suspend fun prewarm() {}
 
-    fun reportPlaybackFailure(
+    suspend fun close() {}
+
+    suspend fun reportPlaybackFailure(
         videoId: String,
         clientName: String?,
         responseCode: Int?,

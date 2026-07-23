@@ -31,21 +31,27 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodedPath
 import io.ktor.http.userAgent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(ExperimentalAtomicApi::class)
 class InnerTube(
     val httpClient: HttpClient,
+    private val retryDelay: suspend (kotlin.time.Duration) -> Unit = { delay(it) },
 ) {
     companion object {
         private const val TAG = "InnerTube"
@@ -64,41 +70,101 @@ class InnerTube(
         private const val ORIGIN_STUDIO = "https://studio.youtube.com"
         private const val REFERER_STUDIO = "$ORIGIN_STUDIO/"
         private const val API_BASE_STUDIO = "$ORIGIN_STUDIO/youtubei/v1"
+
+        private val TRANSIENT_STATUS_CODES = setOf(408, 425, 429, 500, 502, 503, 504)
     }
 
-    var locale = YouTubeLocale(gl = "US", hl = "en")
-    var visitorData: String? = null
-    var dataSyncId: String? = null
-    var authUser: String = "0"
-        set(value) {
-            field = value.filter { it.isDigit() }.ifBlank { "0" }
-        }
-    var cookie: String? = null
-        set(value) {
-            val sanitizedValue = value?.let(::sanitizeCookieString)
-            field = sanitizedValue
-            cookieMap = if (sanitizedValue == null) emptyMap() else parseCookieString(sanitizedValue)
-        }
-    private var cookieMap = emptyMap<String, String>()
+    internal data class SessionSnapshot(
+        val locale: YouTubeLocale = YouTubeLocale(gl = "US", hl = "en"),
+        val visitorData: String? = null,
+        val dataSyncId: String? = null,
+        val authUser: String = "0",
+        val cookie: String? = null,
+        val sapisid: String? = null,
+        val useLoginForBrowse: Boolean = false,
+    )
 
-    var useLoginForBrowse: Boolean = false
+    private val session = AtomicReference(SessionSnapshot())
 
-    private fun resolveSapisidValue(): String? =
-        cookieMap["SAPISID"]
+    var locale: YouTubeLocale
+        get() = session.load().locale
+        set(value) = updateSession { it.copy(locale = value) }
+
+    var visitorData: String?
+        get() = session.load().visitorData
+        set(value) = updateSession { it.copy(visitorData = value) }
+
+    var dataSyncId: String?
+        get() = session.load().dataSyncId
+        set(value) = updateSession { it.copy(dataSyncId = value) }
+
+    var authUser: String
+        get() = session.load().authUser
+        set(value) = updateSession { it.copy(authUser = sanitizeAuthUser(value)) }
+
+    var cookie: String?
+        get() = session.load().cookie
+        set(value) {
+            val sanitized = value?.let(::sanitizeCookieString)
+            updateSession { it.copy(cookie = sanitized, sapisid = resolveSapisidValue(sanitized)) }
+        }
+
+    var useLoginForBrowse: Boolean
+        get() = session.load().useLoginForBrowse
+        set(value) = updateSession { it.copy(useLoginForBrowse = value) }
+
+    private inline fun updateSession(transform: (SessionSnapshot) -> SessionSnapshot) {
+        while (true) {
+            val current = session.load()
+            if (session.compareAndSet(current, transform(current))) return
+        }
+    }
+
+    internal fun sessionSnapshot(): SessionSnapshot = session.load()
+
+    internal fun replaceSession(
+        cookie: String?,
+        visitorData: String?,
+        dataSyncId: String?,
+        authUser: String,
+        useLoginForBrowse: Boolean,
+    ) {
+        val sanitizedCookie = cookie?.let(::sanitizeCookieString)
+        updateSession { current ->
+            current.copy(
+                visitorData = visitorData,
+                dataSyncId = dataSyncId,
+                authUser = sanitizeAuthUser(authUser),
+                cookie = sanitizedCookie,
+                sapisid = resolveSapisidValue(sanitizedCookie),
+                useLoginForBrowse = useLoginForBrowse,
+            )
+        }
+    }
+
+    private fun sanitizeAuthUser(value: String): String = value.filter { it.isDigit() }.ifBlank { "0" }
+
+    private fun resolveSapisidValue(cookie: String?): String? {
+        val cookieMap = cookie?.let(::parseCookieString).orEmpty()
+        return cookieMap["SAPISID"]
             ?: cookieMap["__Secure-3PAPISID"]
             ?: cookieMap["__Secure-1PAPISID"]
+    }
 
-    private fun sapisidAuthHeader(origin: String): String? {
-        val sapisid = resolveSapisidValue() ?: return null
+    private fun sapisidAuthHeader(
+        origin: String,
+        sapisid: String?,
+    ): String? {
+        sapisid ?: return null
         val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
         val sapisidHash = sha1("$currentTime $sapisid $origin")
         return "SAPISIDHASH ${currentTime}_$sapisidHash"
     }
 
     /** SAPISID present so SAPISIDHASH auth can be sent for [YouTubeClient.loginSupported] clients. */
-    fun hasSapCookieAuth(): Boolean = !cookie.isNullOrBlank() && !resolveSapisidValue().isNullOrBlank()
+    fun hasSapCookieAuth(): Boolean = session.load().let { !it.cookie.isNullOrBlank() && !it.sapisid.isNullOrBlank() }
 
-    private fun HttpRequestBuilder.uploadAuthHeaders() {
+    private fun HttpRequestBuilder.uploadAuthHeaders(session: SessionSnapshot) {
         userAgent(YouTubeClient.WEB_REMIX.userAgent)
         headers {
             append("X-Goog-Api-Format-Version", "1")
@@ -107,17 +173,19 @@ class InnerTube(
             append("Origin", ORIGIN_MUSIC)
             append("X-Origin", ORIGIN_MUSIC)
             append("Referer", REFERER_MUSIC)
-            append("X-Goog-AuthUser", authUser)
-            append("Accept-Language", "${locale.hl}-${locale.gl},${locale.hl};q=0.9")
-            visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            cookie?.let { append(HttpHeaders.Cookie, it) }
-            sapisidAuthHeader(ORIGIN_MUSIC)?.let { append(HttpHeaders.Authorization, it) }
+            append("X-Goog-AuthUser", session.authUser)
+            append("Accept-Language", "${session.locale.hl}-${session.locale.gl},${session.locale.hl};q=0.9")
+            session.visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            session.cookie?.let { append(HttpHeaders.Cookie, it) }
+            sapisidAuthHeader(ORIGIN_MUSIC, session.sapisid)?.let { append(HttpHeaders.Authorization, it) }
         }
     }
 
     private fun HttpRequestBuilder.ytClient(
         client: YouTubeClient,
+        session: SessionSnapshot,
         setLogin: Boolean = false,
+        visitorData: String? = session.visitorData,
     ) {
         val (apiBase, origin, referer) =
             when (client.clientName) {
@@ -137,14 +205,14 @@ class InnerTube(
             append("Referer", referer)
             append(
                 "Accept-Language",
-                "${locale.hl}-${locale.gl},${locale.hl};q=0.9",
+                "${session.locale.hl}-${session.locale.gl},${session.locale.hl};q=0.9",
             )
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
             if (setLogin && client.loginSupported) {
-                append("X-Goog-AuthUser", authUser)
-                cookie?.let { cookieValue ->
+                append("X-Goog-AuthUser", session.authUser)
+                session.cookie?.let { cookieValue ->
                     append(HttpHeaders.Cookie, cookieValue)
-                    val sapisid = resolveSapisidValue()
+                    val sapisid = session.sapisid
                     if (!sapisid.isNullOrBlank()) {
                         val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
                         val sapisidHash = sha1("$currentTime $sapisid $origin")
@@ -160,37 +228,66 @@ class InnerTube(
         userAgent(client.userAgent)
     }
 
-    private suspend fun <T> withRetry(
+    private suspend fun executeRequest(
         operation: String = "request",
+        retryTransientFailures: Boolean = true,
+        requireSuccess: Boolean = true,
         maxAttempts: Int = 3,
         initialDelay: Long = 500L,
         factor: Double = 2.0,
-        block: suspend () -> T,
-    ): T {
+        block: suspend () -> HttpResponse,
+    ): HttpResponse {
         var currentDelay = initialDelay
         var attempt = 0
         while (true) {
             try {
-                val result = block()
-                if (attempt > 0) {
-                    YtLogger.w(TAG, "$operation succeeded on retry ${attempt + 1}/$maxAttempts")
+                val response = block()
+                val retryableStatus = response.status.value in TRANSIENT_STATUS_CODES
+                if (!retryTransientFailures || !retryableStatus || attempt + 1 >= maxAttempts) {
+                    if (attempt > 0 && !retryableStatus) {
+                        YtLogger.w(TAG, "$operation succeeded on retry ${attempt + 1}/$maxAttempts")
+                    }
+                    if (requireSuccess && response.status.value !in 200..299) {
+                        response.bodyAsChannel().cancel(null)
+                        throw InnerTubeHttpException(operation, response.status)
+                    }
+                    return response
                 }
-                return result
+                response.bodyAsChannel().cancel(null)
+                attempt++
+                YtLogger.w(
+                    TAG,
+                    "$operation returned HTTP ${response.status.value} on attempt $attempt/$maxAttempts, retrying in ${currentDelay}ms",
+                )
+                retryDelay(currentDelay.milliseconds)
+                currentDelay = (currentDelay * factor).toLong()
             } catch (e: CancellationException) {
+                throw e
+            } catch (e: InnerTubeHttpException) {
                 throw e
             } catch (e: Exception) {
                 attempt++
-                if (attempt >= maxAttempts) {
-                    YtLogger.w(TAG, "$operation failed after $maxAttempts attempts: ${e.message}")
+                if (!retryTransientFailures || attempt >= maxAttempts) {
+                    YtLogger.w(TAG, "$operation failed after $attempt attempts: ${e.message}")
                     throw e
                 }
                 YtLogger.w(
                     TAG,
                     "$operation failed on attempt $attempt/$maxAttempts, retrying in ${currentDelay}ms: ${e.message}",
                 )
-                delay(currentDelay.milliseconds)
+                retryDelay(currentDelay.milliseconds)
                 currentDelay = (currentDelay * factor).toLong()
             }
+        }
+    }
+
+    private suspend fun executeMutation(
+        operation: String,
+        block: suspend (SessionSnapshot) -> HttpResponse,
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = operation, retryTransientFailures = false, requireSuccess = false) {
+            block(requestSession)
         }
     }
 
@@ -200,22 +297,26 @@ class InnerTube(
         params: String? = null,
         continuation: String? = null,
         setLogin: Boolean = false,
-    ) = withRetry {
-        httpClient.post("browse") {
-            ytClient(client, setLogin = setLogin || useLoginForBrowse)
-            setBody(
-                BrowseBody(
-                    context =
-                        client.toContext(
-                            locale,
-                            visitorData,
-                            if (setLogin || useLoginForBrowse) dataSyncId else null,
-                        ),
-                    browseId = browseId,
-                    params = params,
-                    continuation = continuation,
-                ),
-            )
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        val setLoginForRequest = setLogin || requestSession.useLoginForBrowse
+        return executeRequest(operation = "browse") {
+            httpClient.post("browse") {
+                ytClient(client, requestSession, setLogin = setLoginForRequest)
+                setBody(
+                    BrowseBody(
+                        context =
+                            client.toContext(
+                                requestSession.locale,
+                                requestSession.visitorData,
+                                if (setLoginForRequest) requestSession.dataSyncId else null,
+                            ),
+                        browseId = browseId,
+                        params = params,
+                        continuation = continuation,
+                    ),
+                )
+            }
         }
     }
 
@@ -225,57 +326,83 @@ class InnerTube(
         playlistId: String? = null,
         signatureTimestamp: Int? = null,
         poToken: String? = null,
-    ) = withRetry(operation = "player:${client.clientName}:$videoId") {
-        val startTime = Clock.System.now().toEpochMilliseconds()
-        val hasCookie = !cookie.isNullOrBlank()
-        val hasSapisid = !resolveSapisidValue().isNullOrBlank()
-        val authHeaderEligible = client.loginSupported
-        YtLogger.d(
-            TAG,
-            "player request client=${client.clientName} version=${client.clientVersion} videoId=$videoId poToken=${poToken != null} sts=${signatureTimestamp != null} loginSupported=${client.loginSupported} loginRequired=${client.loginRequired} hasCookie=$hasCookie hasSapisid=$hasSapisid authEligible=$authHeaderEligible hasDataSync=${!dataSyncId
-                .isNullOrBlank()}",
+        requestVisitorData: String? = null,
+    ): HttpResponse =
+        playerWithSession(
+            client,
+            videoId,
+            playlistId,
+            signatureTimestamp,
+            poToken,
+            requestVisitorData,
+            sessionSnapshot(),
         )
-        val response =
-            httpClient.post("player") {
-                ytClient(client, setLogin = true)
-                setBody(
-                    PlayerBody(
-                        context = client.toContext(locale, visitorData, dataSyncId),
-                        videoId = videoId,
-                        playlistId = playlistId,
-                        playbackContext =
-                            PlayerBody.PlaybackContext(
-                                PlayerBody.PlaybackContext.ContentPlaybackContext(
-                                    html5Preference = "HTML5_PREF_WANTS",
-                                    signatureTimestamp =
-                                        if (client.useSignatureTimestamp) {
-                                            signatureTimestamp
-                                        } else {
-                                            null
-                                        },
+
+    internal suspend fun playerWithSession(
+        client: YouTubeClient,
+        videoId: String,
+        playlistId: String?,
+        signatureTimestamp: Int?,
+        poToken: String?,
+        requestVisitorData: String?,
+        requestSession: SessionSnapshot,
+    ): HttpResponse {
+        val visitorDataForRequest = requestVisitorData ?: requestSession.visitorData
+        return executeRequest(operation = "player:${client.clientName}:$videoId") {
+            val startTime = Clock.System.now().toEpochMilliseconds()
+            val hasCookie = !requestSession.cookie.isNullOrBlank()
+            val hasSapisid = !requestSession.sapisid.isNullOrBlank()
+            val authHeaderEligible = client.loginSupported
+            val hasDataSync = !requestSession.dataSyncId.isNullOrBlank()
+            YtLogger.d(
+                TAG,
+                "player request client=${client.clientName} version=${client.clientVersion} " +
+                    "videoId=$videoId poToken=${poToken != null} sts=${signatureTimestamp != null} " +
+                    "loginSupported=${client.loginSupported} loginRequired=${client.loginRequired} " +
+                    "hasCookie=$hasCookie hasSapisid=$hasSapisid authEligible=$authHeaderEligible hasDataSync=$hasDataSync",
+            )
+            val response =
+                httpClient.post("player") {
+                    ytClient(client, requestSession, setLogin = true, visitorData = visitorDataForRequest)
+                    setBody(
+                        PlayerBody(
+                            context = client.toContext(requestSession.locale, visitorDataForRequest, requestSession.dataSyncId),
+                            videoId = videoId,
+                            playlistId = playlistId,
+                            playbackContext =
+                                PlayerBody.PlaybackContext(
+                                    PlayerBody.PlaybackContext.ContentPlaybackContext(
+                                        html5Preference = "HTML5_PREF_WANTS",
+                                        signatureTimestamp =
+                                            if (client.useSignatureTimestamp) {
+                                                signatureTimestamp
+                                            } else {
+                                                null
+                                            },
+                                    ),
                                 ),
-                            ),
-                        thirdParty =
-                            if (client.isEmbedded) {
-                                PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com/embed/$videoId")
-                            } else {
-                                null
-                            },
-                        serviceIntegrityDimensions =
-                            if (client.useWebPoTokens && poToken != null) {
-                                PlayerBody.ServiceIntegrityDimensions(poToken)
-                            } else {
-                                null
-                            },
-                        contentCheckOk = true,
-                        racyCheckOk = true,
-                    ),
-                )
-                userAgent(client.userAgent)
-            }
-        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-        YtLogger.d(TAG, "player response client=${client.clientName} videoId=$videoId elapsed=${elapsed}ms")
-        response
+                            thirdParty =
+                                if (client.isEmbedded) {
+                                    PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com/embed/$videoId")
+                                } else {
+                                    null
+                                },
+                            serviceIntegrityDimensions =
+                                if (client.useWebPoTokens && poToken != null) {
+                                    PlayerBody.ServiceIntegrityDimensions(poToken)
+                                } else {
+                                    null
+                                },
+                            contentCheckOk = true,
+                            racyCheckOk = true,
+                        ),
+                    )
+                    userAgent(client.userAgent)
+                }
+            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+            YtLogger.d(TAG, "player response client=${client.clientName} videoId=$videoId elapsed=${elapsed}ms")
+            response
+        }
     }
 
     suspend fun next(
@@ -286,20 +413,23 @@ class InnerTube(
         index: Int? = null,
         params: String? = null,
         continuation: String? = null,
-    ) = withRetry {
-        httpClient.post("next") {
-            ytClient(client, setLogin = true)
-            setBody(
-                NextBody(
-                    context = client.toContext(locale, visitorData, dataSyncId),
-                    videoId = videoId,
-                    playlistId = playlistId,
-                    playlistSetVideoId = playlistSetVideoId,
-                    index = index,
-                    params = params,
-                    continuation = continuation,
-                ),
-            )
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "next") {
+            httpClient.post("next") {
+                ytClient(client, requestSession, setLogin = true)
+                setBody(
+                    NextBody(
+                        context = client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                        videoId = videoId,
+                        playlistId = playlistId,
+                        playlistSetVideoId = playlistSetVideoId,
+                        index = index,
+                        params = params,
+                        continuation = continuation,
+                    ),
+                )
+            }
         }
     }
 
@@ -309,41 +439,44 @@ class InnerTube(
         cpn: String,
         playlistId: String? = null,
     ): HttpResponse {
+        val requestSession = sessionSnapshot()
         val origin = if (client.clientName == "WEB_REMIX") ORIGIN_MUSIC else ORIGIN_WWW
-        return httpClient.get(url) {
-            userAgent(client.userAgent)
-            headers {
-                append("X-Goog-Api-Format-Version", "1")
-                append("X-YouTube-Client-Name", client.clientId)
-                append("X-YouTube-Client-Version", client.clientVersion)
-                append("Origin", origin)
-                append("X-Origin", origin)
-                append("Referer", if (client.clientName == "WEB_REMIX") REFERER_MUSIC else REFERER_WWW)
-                append(
-                    "Accept-Language",
-                    "${locale.hl}-${locale.gl},${locale.hl};q=0.9",
-                )
-                append("Cache-Control", "no-cache")
-                append("Content-Type", "application/json")
-                visitorData?.let { append("X-Goog-Visitor-Id", it) }
-                cookie?.let { cookieValue ->
-                    append("Cookie", cookieValue)
-                    append("X-Goog-AuthUser", authUser)
-                    val sapisid = resolveSapisidValue()
-                    if (!sapisid.isNullOrBlank()) {
-                        val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
-                        val sapisidHash = sha1("$currentTime $sapisid $origin")
-                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+        return executeRequest(operation = "registerPlayback", retryTransientFailures = false, requireSuccess = false) {
+            httpClient.get(url) {
+                userAgent(client.userAgent)
+                headers {
+                    append("X-Goog-Api-Format-Version", "1")
+                    append("X-YouTube-Client-Name", client.clientId)
+                    append("X-YouTube-Client-Version", client.clientVersion)
+                    append("Origin", origin)
+                    append("X-Origin", origin)
+                    append("Referer", if (client.clientName == "WEB_REMIX") REFERER_MUSIC else REFERER_WWW)
+                    append(
+                        "Accept-Language",
+                        "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
+                    )
+                    append("Cache-Control", "no-cache")
+                    append("Content-Type", "application/json")
+                    requestSession.visitorData?.let { append("X-Goog-Visitor-Id", it) }
+                    requestSession.cookie?.let { cookieValue ->
+                        append("Cookie", cookieValue)
+                        append("X-Goog-AuthUser", requestSession.authUser)
+                        val sapisid = requestSession.sapisid
+                        if (!sapisid.isNullOrBlank()) {
+                            val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
+                            val sapisidHash = sha1("$currentTime $sapisid $origin")
+                            append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                        }
                     }
                 }
-            }
-            url {
-                parameters.append("prettyPrint", "false")
-                parameters.append("ver", "2")
-                parameters.append("c", client.clientName)
-                parameters.append("cpn", cpn)
-                if (playlistId != null) {
-                    parameters.append("list", playlistId)
+                url {
+                    parameters.append("prettyPrint", "false")
+                    parameters.append("ver", "2")
+                    parameters.append("c", client.clientName)
+                    parameters.append("cpn", cpn)
+                    if (playlistId != null) {
+                        parameters.append("list", playlistId)
+                    }
                 }
             }
         }
@@ -354,24 +487,27 @@ class InnerTube(
         query: String? = null,
         params: String? = null,
         continuation: String? = null,
-    ) = withRetry {
-        httpClient.post("search") {
-            ytClient(client, setLogin = useLoginForBrowse)
-            setBody(
-                SearchBody(
-                    context =
-                        client.toContext(
-                            locale,
-                            visitorData,
-                            if (useLoginForBrowse) dataSyncId else null,
-                        ),
-                    query = query,
-                    params = params,
-                ),
-            )
-            if (continuation != null) {
-                parameter("continuation", continuation)
-                parameter("ctoken", continuation)
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "search") {
+            httpClient.post("search") {
+                ytClient(client, requestSession, setLogin = requestSession.useLoginForBrowse)
+                setBody(
+                    SearchBody(
+                        context =
+                            client.toContext(
+                                requestSession.locale,
+                                requestSession.visitorData,
+                                if (requestSession.useLoginForBrowse) requestSession.dataSyncId else null,
+                            ),
+                        query = query,
+                        params = params,
+                    ),
+                )
+                if (continuation != null) {
+                    parameter("continuation", continuation)
+                    parameter("ctoken", continuation)
+                }
             }
         }
     }
@@ -379,45 +515,56 @@ class InnerTube(
     suspend fun getSearchSuggestions(
         client: YouTubeClient,
         input: String,
-    ) = withRetry {
-        httpClient.post("music/get_search_suggestions") {
-            ytClient(client)
-            setBody(
-                GetSearchSuggestionsBody(
-                    context = client.toContext(locale, visitorData, null),
-                    input = input,
-                ),
-            )
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "getSearchSuggestions") {
+            httpClient.post("music/get_search_suggestions") {
+                ytClient(client, requestSession)
+                setBody(
+                    GetSearchSuggestionsBody(
+                        context = client.toContext(requestSession.locale, requestSession.visitorData, null),
+                        input = input,
+                    ),
+                )
+            }
         }
     }
 
     suspend fun feedback(
         client: YouTubeClient,
         tokens: List<String>,
-    ) = httpClient.post("feedback") {
-        ytClient(client, setLogin = true)
-        setBody(
-            FeedbackBody(
-                context = client.toContext(locale, visitorData, dataSyncId),
-                feedbackTokens = tokens,
-            ),
-        )
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "feedback", retryTransientFailures = false, requireSuccess = false) {
+            httpClient.post("feedback") {
+                ytClient(client, requestSession, setLogin = true)
+                setBody(
+                    FeedbackBody(
+                        context = client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                        feedbackTokens = tokens,
+                    ),
+                )
+            }
+        }
     }
 
     suspend fun getQueue(
         client: YouTubeClient,
         videoIds: List<String>?,
         playlistId: String?,
-    ) = withRetry {
-        httpClient.post("music/get_queue") {
-            ytClient(client)
-            setBody(
-                GetQueueBody(
-                    context = client.toContext(locale, visitorData, null),
-                    videoIds = videoIds,
-                    playlistId = playlistId,
-                ),
-            )
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "getQueue") {
+            httpClient.post("music/get_queue") {
+                ytClient(client, requestSession)
+                setBody(
+                    GetQueueBody(
+                        context = client.toContext(requestSession.locale, requestSession.visitorData, null),
+                        videoIds = videoIds,
+                        playlistId = playlistId,
+                    ),
+                )
+            }
         }
     }
 
@@ -425,126 +572,193 @@ class InnerTube(
     suspend fun getTranscript(
         client: YouTubeClient,
         videoId: String,
-    ) = withRetry {
-        httpClient.post("https://music.youtube.com/youtubei/v1/get_transcript") {
-            parameter("key", "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30")
-            headers {
-                append("Content-Type", "application/json")
+    ): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "getTranscript") {
+            httpClient.post("https://music.youtube.com/youtubei/v1/get_transcript") {
+                parameter("key", "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30")
+                headers {
+                    append("Content-Type", "application/json")
+                }
+                setBody(
+                    GetTranscriptBody(
+                        context = client.toContext(requestSession.locale, null, null),
+                        params =
+                            Base64.encode(
+                                "\n${11.toChar()}$videoId".encodeToByteArray(),
+                            ),
+                    ),
+                )
             }
-            setBody(
-                GetTranscriptBody(
-                    context = client.toContext(locale, null, null),
-                    params =
-                        Base64.encode(
-                            "\n${11.toChar()}$videoId".encodeToByteArray(),
-                        ),
-                ),
-            )
         }
     }
 
-    suspend fun accountMenu(client: YouTubeClient) =
-        withRetry {
+    suspend fun accountMenu(client: YouTubeClient): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "accountMenu", requireSuccess = false) {
             httpClient.post("account/account_menu") {
-                ytClient(client, setLogin = true)
-                setBody(AccountMenuBody(client.toContext(locale, visitorData, dataSyncId)))
+                ytClient(client, requestSession, setLogin = true)
+                setBody(
+                    AccountMenuBody(
+                        client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    ),
+                )
             }
         }
+    }
 
     suspend fun uploadSong(
         fileName: String,
         bytes: ByteArray,
     ): HttpResponse {
+        val requestSession = sessionSnapshot()
         val startResponse =
-            httpClient.post("https://upload.youtube.com/upload/usermusic/http?authuser=$authUser") {
-                uploadAuthHeaders()
-                contentType(ContentType.parse("application/x-www-form-urlencoded;charset=utf-8"))
-                header("X-Goog-Upload-Command", "start")
-                header("X-Goog-Upload-Header-Content-Length", bytes.size.toString())
-                header("X-Goog-Upload-Protocol", "resumable")
-                setBody("filename=$fileName")
+            executeRequest(operation = "uploadSong:start", retryTransientFailures = false, requireSuccess = false) {
+                httpClient.post("https://upload.youtube.com/upload/usermusic/http?authuser=${requestSession.authUser}") {
+                    uploadAuthHeaders(requestSession)
+                    contentType(ContentType.parse("application/x-www-form-urlencoded;charset=utf-8"))
+                    header("X-Goog-Upload-Command", "start")
+                    header("X-Goog-Upload-Header-Content-Length", bytes.size.toString())
+                    header("X-Goog-Upload-Protocol", "resumable")
+                    setBody("filename=$fileName")
+                }
             }
         val uploadUrl = startResponse.headers["X-Goog-Upload-URL"] ?: error("Missing upload session URL")
-        return httpClient.post(uploadUrl) {
-            uploadAuthHeaders()
-            contentType(ContentType.Application.OctetStream)
-            header("X-Goog-Upload-Command", "upload, finalize")
-            header("X-Goog-Upload-Offset", "0")
-            setBody(bytes)
+        return executeRequest(operation = "uploadSong:finalize", retryTransientFailures = false, requireSuccess = false) {
+            httpClient.post(uploadUrl) {
+                uploadAuthHeaders(requestSession)
+                contentType(ContentType.Application.OctetStream)
+                header("X-Goog-Upload-Command", "upload, finalize")
+                header("X-Goog-Upload-Offset", "0")
+                setBody(bytes)
+            }
         }
     }
 
     suspend fun likeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = httpClient.post("like/like") {
-        ytClient(client, setLogin = true)
-        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
+    ) = executeMutation("likeVideo") { requestSession ->
+        httpClient.post("like/like") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                LikeBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    LikeBody.Target.video(videoId),
+                ),
+            )
+        }
     }
 
     suspend fun unlikeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = httpClient.post("like/removelike") {
-        ytClient(client, setLogin = true)
-        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
+    ) = executeMutation("unlikeVideo") { requestSession ->
+        httpClient.post("like/removelike") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                LikeBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    LikeBody.Target.video(videoId),
+                ),
+            )
+        }
     }
 
     suspend fun dislikeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = httpClient.post("like/dislike") {
-        ytClient(client, setLogin = true)
-        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
+    ) = executeMutation("dislikeVideo") { requestSession ->
+        httpClient.post("like/dislike") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                LikeBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    LikeBody.Target.video(videoId),
+                ),
+            )
+        }
     }
 
     suspend fun subscribeChannel(
         client: YouTubeClient,
         channelId: String,
         params: String? = null,
-    ) = httpClient.post("subscription/subscribe") {
-        ytClient(client, setLogin = true)
-        setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
+    ) = executeMutation("subscribeChannel") { requestSession ->
+        httpClient.post("subscription/subscribe") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                SubscribeBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    listOf(channelId),
+                    params,
+                ),
+            )
+        }
     }
 
     suspend fun unsubscribeChannel(
         client: YouTubeClient,
         channelId: String,
         params: String? = null,
-    ) = httpClient.post("subscription/unsubscribe") {
-        ytClient(client, setLogin = true)
-        setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
+    ) = executeMutation("unsubscribeChannel") { requestSession ->
+        httpClient.post("subscription/unsubscribe") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                SubscribeBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    listOf(channelId),
+                    params,
+                ),
+            )
+        }
     }
 
     suspend fun likePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) = httpClient.post("like/like") {
-        ytClient(client, setLogin = true)
-        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
+    ) = executeMutation("likePlaylist") { requestSession ->
+        httpClient.post("like/like") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                LikeBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    LikeBody.Target.playlist(playlistId),
+                ),
+            )
+        }
     }
 
     suspend fun unlikePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) = httpClient.post("like/removelike") {
-        ytClient(client, setLogin = true)
-        setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
+    ) = executeMutation("unlikePlaylist") { requestSession ->
+        httpClient.post("like/removelike") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                LikeBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    LikeBody.Target.playlist(playlistId),
+                ),
+            )
+        }
     }
 
     suspend fun addToPlaylist(
         client: YouTubeClient,
         playlistId: String,
         videoId: String,
-    ) = httpClient.post("browse/edit_playlist") {
-        ytClient(client, setLogin = true)
-        setBody(
-            EditPlaylistBody(
-                client.toContext(locale, visitorData, dataSyncId),
-                playlistId.removePrefix("VL"),
-                listOf(Action.AddVideoAction(addedVideoId = videoId)),
-            ),
-        )
+    ) = executeMutation("addToPlaylist") { requestSession ->
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.AddVideoAction(addedVideoId = videoId)),
+                ),
+            )
+        }
     }
 
     suspend fun movePlaylistSong(
@@ -552,15 +766,17 @@ class InnerTube(
         playlistId: String,
         setVideoId: String,
         successorSetVideoId: String?,
-    ) = httpClient.post("browse/edit_playlist") {
-        ytClient(client, setLogin = true)
-        setBody(
-            EditPlaylistBody(
-                client.toContext(locale, visitorData, dataSyncId),
-                playlistId.removePrefix("VL"),
-                listOf(Action.MoveVideoAction(setVideoId = setVideoId, movedSetVideoIdSuccessor = successorSetVideoId)),
-            ),
-        )
+    ) = executeMutation("movePlaylistSong") { requestSession ->
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.MoveVideoAction(setVideoId = setVideoId, movedSetVideoIdSuccessor = successorSetVideoId)),
+                ),
+            )
+        }
     }
 
     suspend fun removePlaylistSong(
@@ -568,100 +784,130 @@ class InnerTube(
         playlistId: String,
         setVideoId: String,
         videoId: String,
-    ) = httpClient.post("browse/edit_playlist") {
-        ytClient(client, setLogin = true)
-        setBody(
-            EditPlaylistBody(
-                client.toContext(locale, visitorData, dataSyncId),
-                playlistId.removePrefix("VL"),
-                listOf(Action.RemoveVideoAction(setVideoId = setVideoId, removedVideoId = videoId)),
-            ),
-        )
+    ) = executeMutation("removePlaylistSong") { requestSession ->
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.RemoveVideoAction(setVideoId = setVideoId, removedVideoId = videoId)),
+                ),
+            )
+        }
     }
 
     suspend fun removePlaylistSongs(
         client: YouTubeClient,
         playlistId: String,
         songs: List<Pair<String, String>>,
-    ) = httpClient.post("browse/edit_playlist") {
-        ytClient(client, setLogin = true)
-        setBody(
-            EditPlaylistBody(
-                client.toContext(locale, visitorData, dataSyncId),
-                playlistId.removePrefix("VL"),
-                songs.map { (setVideoId, videoId) -> Action.RemoveVideoAction(setVideoId, videoId) },
-            ),
-        )
+    ) = executeMutation("removePlaylistSongs") { requestSession ->
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    songs.map { (setVideoId, videoId) -> Action.RemoveVideoAction(setVideoId, videoId) },
+                ),
+            )
+        }
     }
 
     suspend fun createPlaylist(
         client: YouTubeClient,
         title: String,
-    ) = httpClient.post("playlist/create") {
-        ytClient(client, setLogin = true)
-        setBody(CreatePlaylistBody(client.toContext(locale, visitorData, dataSyncId), title, "PRIVATE"))
+    ) = executeMutation("createPlaylist") { requestSession ->
+        httpClient.post("playlist/create") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                CreatePlaylistBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    title,
+                    "PRIVATE",
+                ),
+            )
+        }
     }
 
     suspend fun renamePlaylist(
         client: YouTubeClient,
         playlistId: String,
         title: String,
-    ) = httpClient.post("browse/edit_playlist") {
-        ytClient(client, setLogin = true)
-        setBody(
-            EditPlaylistBody(
-                client.toContext(locale, visitorData, dataSyncId),
-                playlistId.removePrefix("VL"),
-                listOf(Action.RenamePlaylistAction(title)),
-            ),
-        )
+    ) = executeMutation("renamePlaylist") { requestSession ->
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.RenamePlaylistAction(title)),
+                ),
+            )
+        }
     }
 
     suspend fun setPlaylistDescription(
         client: YouTubeClient,
         playlistId: String,
         description: String,
-    ) = httpClient.post("browse/edit_playlist") {
-        ytClient(client, setLogin = true)
-        setBody(
-            EditPlaylistBody(
-                client.toContext(locale, visitorData, dataSyncId),
-                playlistId.removePrefix("VL"),
-                listOf(Action.SetPlaylistDescriptionAction(description)),
-            ),
-        )
+    ) = executeMutation("setPlaylistDescription") { requestSession ->
+        httpClient.post("browse/edit_playlist") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.SetPlaylistDescriptionAction(description)),
+                ),
+            )
+        }
     }
 
     suspend fun deletePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) = httpClient.post("playlist/delete") {
-        ytClient(client, setLogin = true)
-        setBody(
-            PlaylistDeleteBody(
-                context = client.toContext(locale, visitorData, dataSyncId),
-                playlistId = playlistId.removePrefix("VL"),
-            ),
-        )
+    ) = executeMutation("deletePlaylist") { requestSession ->
+        httpClient.post("playlist/delete") {
+            ytClient(client, requestSession, setLogin = true)
+            setBody(
+                PlaylistDeleteBody(
+                    context =
+                        client.toContext(
+                            requestSession.locale,
+                            requestSession.visitorData,
+                            requestSession.dataSyncId,
+                        ),
+                    playlistId = playlistId.removePrefix("VL"),
+                ),
+            )
+        }
     }
 
-    suspend fun fetchFreshVisitorData(): String? =
-        try {
+    suspend fun fetchFreshVisitorData(): String? = fetchFreshVisitorData(sessionSnapshot())
+
+    internal suspend fun fetchFreshVisitorData(requestSession: SessionSnapshot): String? {
+        return try {
             val startTime = Clock.System.now().toEpochMilliseconds()
             YtLogger.d(TAG, "fetchFreshVisitorData start")
             val response =
-                httpClient.get(ORIGIN_MUSIC) {
-                    header("User-Agent", YouTubeClient.USER_AGENT_WEB)
-                    header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                    header(
-                        HttpHeaders.AcceptLanguage,
-                        "${locale.hl}-${locale.gl},${locale.hl};q=0.9",
-                    )
+                executeRequest(operation = "fetchFreshVisitorData") {
+                    httpClient.get(ORIGIN_MUSIC) {
+                        header("User-Agent", YouTubeClient.USER_AGENT_WEB)
+                        header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                        header(
+                            HttpHeaders.AcceptLanguage,
+                            "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
+                        )
+                    }
                 }
+            if (response.status.value !in 200..299) return null
             val responseText = response.bodyAsText()
             val match = Regex(""""(?:VISITOR_DATA|visitorData)"\s*:\s*"([^"]+)"""").find(responseText)
             val data = match?.groupValues?.get(1)
-            visitorData = data
+            if (!data.isNullOrBlank()) {
+                session.compareAndSet(requestSession, requestSession.copy(visitorData = data))
+            }
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
             YtLogger.d(
                 TAG,
@@ -674,4 +920,10 @@ class InnerTube(
             YtLogger.w(TAG, "fetchFreshVisitorData failed: ${e.message}")
             null
         }
+    }
 }
+
+class InnerTubeHttpException(
+    val operation: String,
+    val status: HttpStatusCode,
+) : IllegalStateException("$operation failed with HTTP ${status.value}")

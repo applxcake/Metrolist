@@ -2,9 +2,12 @@ package com.metrolist.shared.state
 
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.metrolist.shared.youtube.playback.TokenProvider
+import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
 
 val coreModule =
@@ -16,7 +19,7 @@ val coreModule =
 object GlobalYouTube {
     val client = createHttpClient()
     val innerTube: InnerTube = InnerTube(client)
-    val repository: YouTubeRepository = YouTubeRepository(innerTube)
+    val repository: YouTubeRepository = YouTubeRepository(innerTube, ::currentStreamResolver)
 
     fun updateCookie(cookie: String?) {
         innerTube.cookie = cookie
@@ -26,10 +29,20 @@ object GlobalYouTube {
         innerTube.locale = locale
     }
 
-    fun close() {
+    suspend fun close() {
+        currentStreamResolver()?.close()
+        runCatching { GlobalContext.get().get<YouTubeCipherService>().dispose() }
+        runCatching { GlobalContext.get().get<TokenProvider>().close() }
         client.close()
     }
 }
+
+private fun currentStreamResolver(): StreamResolver? =
+    try {
+        GlobalContext.get().get()
+    } catch (_: Exception) {
+        null
+    }
 
 object GlobalInnerTube {
     val client get() = GlobalYouTube.client
@@ -38,12 +51,5 @@ object GlobalInnerTube {
 
 object GlobalYouTubeRepository {
     val instance get() = GlobalYouTube.repository
-    val streamResolver: StreamResolver? get() =
-        try {
-            org.koin.core.context.GlobalContext
-                .get()
-                .get()
-        } catch (_: Exception) {
-            null
-        }
+    val streamResolver: StreamResolver? get() = currentStreamResolver()
 }

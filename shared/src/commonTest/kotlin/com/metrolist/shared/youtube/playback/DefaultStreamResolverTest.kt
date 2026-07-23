@@ -1,0 +1,140 @@
+package com.metrolist.shared.youtube.playback
+
+import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.youtube.extraction.StreamExtractor
+import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.extraction.models.ExtractedStream
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respondOk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+
+class DefaultStreamResolverTest {
+    @Test
+    fun cacheSeparatesQualitySessionAndPlaybackFailures() =
+        runBlocking {
+            val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
+            val extractor = FakeStreamExtractor()
+            val resolver = DefaultStreamResolver(extractor, innerTube)
+
+            val low = resolver.resolve("video", audioQuality = AudioQuality.LOW)
+            val cachedLow = resolver.resolve("video", audioQuality = AudioQuality.LOW)
+            val high = resolver.resolve("video", audioQuality = AudioQuality.VERY_HIGH)
+            assertEquals(low.url, cachedLow.url)
+            assertNotEquals(low.url, high.url)
+            assertEquals(2, extractor.calls)
+
+            innerTube.cookie = "SAPISID=new-session"
+            resolver.resolve("video", audioQuality = AudioQuality.LOW)
+            assertEquals(3, extractor.calls)
+
+            resolver.reportPlaybackFailure("video", "client", 403, "profile")
+            resolver.resolve("video", audioQuality = AudioQuality.LOW)
+            assertEquals(4, extractor.calls)
+        }
+
+    @Test
+    fun concurrentIdenticalRequestsShareOneExtraction() =
+        runBlocking {
+            val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
+            val extractor = FakeStreamExtractor(delayMs = 50L)
+            val resolver = DefaultStreamResolver(extractor, innerTube)
+
+            val resources = List(8) { async { resolver.resolve("video") } }.awaitAll()
+
+            assertEquals(1, extractor.calls)
+            assertEquals(1, resources.map { it.url }.distinct().size)
+        }
+
+    @Test
+    fun cancellingFirstCallerDoesNotCancelJoinedCallers() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val extractor = FakeStreamExtractor(started = started, release = release)
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                )
+
+            val firstCaller = async { resolver.resolve("video") }
+            started.await()
+            val joinedCaller = async { resolver.resolve("video") }
+            firstCaller.cancelAndJoin()
+            release.complete(Unit)
+
+            assertEquals("https://example.test/video/AUTO/1", joinedCaller.await().url)
+            assertEquals(1, extractor.calls)
+            resolver.close()
+        }
+
+    @Test
+    fun closingResolverCancelsFlightsAndRejectsNewResolution() {
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val resolver =
+                DefaultStreamResolver(
+                    FakeStreamExtractor(started = started, release = release),
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                )
+            val caller = async { resolver.resolve("video") }
+            started.await()
+
+            resolver.close()
+
+            assertFailsWith<CancellationException> { caller.await() }
+            assertFailsWith<IllegalStateException> { resolver.resolve("other-video") }
+        }
+    }
+
+    private class FakeStreamExtractor(
+        private val delayMs: Long = 0L,
+        private val started: CompletableDeferred<Unit>? = null,
+        private val release: CompletableDeferred<Unit>? = null,
+    ) : StreamExtractor {
+        var calls = 0
+
+        override suspend fun prewarm() = Unit
+
+        override suspend fun extract(
+            videoId: String,
+            hints: ContentHints,
+            excludedClients: Set<String>,
+            audioQuality: AudioQuality,
+        ): ExtractedStream {
+            calls++
+            started?.complete(Unit)
+            release?.await()
+            if (delayMs > 0L) delay(delayMs)
+            return ExtractedStream(
+                videoId = videoId,
+                audioUrl = "https://example.test/$videoId/${audioQuality.name}/$calls",
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null,
+                contentLengthBytes = null,
+                itag = 251,
+                mimeType = "audio/webm",
+                codecs = "opus",
+                bitrate = null,
+                sampleRate = null,
+                clientName = "client",
+                profileId = "profile",
+                requireBoundedRange = false,
+                rangeChunkSizeBytes = 0L,
+            )
+        }
+    }
+}

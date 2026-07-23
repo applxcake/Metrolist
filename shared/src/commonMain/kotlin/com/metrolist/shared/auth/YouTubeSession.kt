@@ -40,9 +40,11 @@ internal fun invalidateYouTubeSession(innerTube: InnerTube) {
     Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]"
     Settings.shared.queuedYouTubeHistoryJson = ""
 
-    innerTube.cookie = null
-    innerTube.visitorData = null
-    innerTube.dataSyncId = null
-    innerTube.authUser = "0"
-    innerTube.useLoginForBrowse = false
+    innerTube.replaceSession(
+        cookie = null,
+        visitorData = null,
+        dataSyncId = null,
+        authUser = "0",
+        useLoginForBrowse = false,
+    )
 }

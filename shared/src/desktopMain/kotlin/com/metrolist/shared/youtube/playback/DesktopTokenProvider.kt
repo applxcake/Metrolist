@@ -11,6 +11,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -21,7 +22,13 @@ import java.security.MessageDigest
 
 @Serializable
 private data class PotRequestBody(
-    val video_id: String,
+    val content_binding: String,
+)
+
+@Serializable
+private data class PotResponse(
+    val poToken: String,
+    val contentBinding: String,
 )
 
 class DesktopTokenProvider : TokenProvider {
@@ -49,33 +56,44 @@ class DesktopTokenProvider : TokenProvider {
                     .toEpochMilliseconds()
             ensureServerRunning()
             try {
-                val response: JsonObject =
-                    client
-                        .post("http://127.0.0.1:4416/get_pot") {
-                            contentType(ContentType.Application.Json)
-                            setBody(PotRequestBody(videoId))
-                        }.body()
-                val token =
-                    response["poToken"]?.jsonPrimitive?.content
-                        ?: response["po_token"]?.jsonPrimitive?.content
-                        ?: response["token"]?.jsonPrimitive?.content
+                val playerToken = requestToken(visitorData)
+                val streamingToken = requestToken(videoId)
+                if (playerToken.contentBinding != visitorData || streamingToken.contentBinding != videoId) {
+                    YtLogger.w(TAG, "getPoToken rejected mismatched content binding")
+                    return@withContext null
+                }
                 YtLogger.d(
                     TAG,
-                    "getPoToken target=video tokenAvailable=${!token.isNullOrBlank()} elapsed=${kotlin.time.Clock.System
+                    "getPoToken target=visitor+video elapsed=${kotlin.time.Clock.System
                         .now()
                         .toEpochMilliseconds() - startTime}ms",
                 )
-                token?.takeIf { it.isNotBlank() }?.let {
-                    PoTokenResult(playerRequestToken = null, streamingDataToken = it)
-                }
+                PoTokenResult(
+                    playerRequestToken = playerToken.poToken,
+                    streamingDataToken = streamingToken.poToken,
+                    visitorData = visitorData,
+                )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                YtLogger.e(TAG, "getPoToken failed target=video", e)
+                YtLogger.e(TAG, "getPoToken failed target=visitor+video", e)
                 null
             }
         }
 
+    private suspend fun requestToken(contentBinding: String): PotResponse =
+        client
+            .post("http://127.0.0.1:4416/get_pot") {
+                contentType(ContentType.Application.Json)
+                setBody(PotRequestBody(contentBinding))
+            }.body()
+
     override suspend fun prewarm(cookie: String?) {
         YtLogger.d(TAG, "Skipping PO token sidecar prewarm; sidecar starts on token requests only")
+    }
+
+    override suspend fun close() {
+        shutdown()
     }
 
     private fun ensureServerRunning() {

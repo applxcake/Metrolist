@@ -1,0 +1,440 @@
+package com.metrolist.shared.api
+
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+internal object YouTubeItemParser {
+    private val yearRegex = Regex("\\d{4}")
+
+    fun parseItem(item: JsonObject?): YTItem? {
+        if (item == null) return null
+        return try {
+            unwrapRenderer(item)?.let(::parseRenderer)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun parseRenderer(item: JsonObject): YTItem? {
+        parseNavigationButton(item)?.let { return it }
+        if (item.containsKey("playbackProgress")) parseMultiRow(item)?.let { return it }
+        if (item["flexColumns"] != null) return parseResponsiveItem(item)
+        return parseTwoRowItem(item)
+    }
+
+    private fun unwrapRenderer(item: JsonObject): JsonObject? =
+        item["musicResponsiveListItemRenderer"]?.jsonObject?.let(::unwrapRenderer)
+            ?: item["musicTwoRowItemRenderer"]?.jsonObject?.let(::unwrapRenderer)
+            ?: item["musicNavigationButtonRenderer"]?.jsonObject?.let(::unwrapRenderer)
+            ?: item["musicMultiRowListItemRenderer"]?.jsonObject?.let(::unwrapRenderer)
+            ?: item
+
+    private fun parseNavigationButton(item: JsonObject): BrowseItem? {
+        val title = item["buttonText"]?.jsonObject.runText() ?: item["text"]?.jsonObject.runText() ?: return null
+        val endpoint = item["clickCommand"]?.jsonObject ?: item["navigationEndpoint"]?.jsonObject
+        val browseId = endpoint.browseId() ?: return null
+        return BrowseItem(browseId, title, params = endpoint.browseParams())
+    }
+
+    private fun parseMultiRow(item: JsonObject): YTItem? {
+        val title =
+            item["title"].firstRunText()
+                ?: item["secondTitle"].firstRunText()
+                ?: return null
+        val endpoint = item["onTap"]?.jsonObject
+        val watchEndpoint = endpoint?.get("watchEndpoint")?.jsonObject
+        val videoId = watchEndpoint?.string("videoId") ?: return null
+        val playlistSetVideoId = watchEndpoint.string("playlistSetVideoId")
+        val duration =
+            parseDurationSeconds(
+                item["playbackProgress"]
+                    ?.jsonObject
+                    ?.get("musicPlaybackProgressRenderer")
+                    ?.jsonObject
+                    ?.get("durationText")
+                    ?.jsonObject
+                    ?.get("runs")
+                    ?.jsonArray
+                    ?.getOrNull(1)
+                    ?.jsonObject
+                    ?.string("text"),
+            )
+        val artists = item["secondTitle"].runs().toArtists()
+        val thumbnail = item.musicThumbnail()
+        return if (item.isPodcastEpisodeRenderer()) {
+            EpisodeItem(
+                videoId,
+                title,
+                thumbnail,
+                artists.firstOrNull(),
+                duration = duration,
+                playlistSetVideoId = playlistSetVideoId,
+            )
+        } else {
+            SongItem(
+                videoId,
+                title,
+                thumbnail,
+                artists,
+                album = null,
+                duration = duration,
+                isExplicit = item.hasExplicitBadge(),
+                playlistSetVideoId = playlistSetVideoId,
+                musicVideoType = item.musicVideoType(),
+            )
+        }
+    }
+
+    private fun parseResponsiveItem(item: JsonObject): YTItem? {
+        val flexColumns = item["flexColumns"]?.jsonArray ?: return null
+        val title = flexColumns.getOrNull(0).flexColumnRuns().firstText() ?: return null
+        val endpoint = item["navigationEndpoint"]?.jsonObject ?: item["onTap"]?.jsonObject
+        val browseId = endpoint.browseId()
+        val pageType = endpoint.browsePageType()
+        val videoId =
+            item["playlistItemData"]?.jsonObject.string("videoId")
+                ?: endpoint.watchEndpoint()?.string("videoId")
+                ?: item["overlay"]
+                    ?.jsonObject
+                    ?.get("musicItemThumbnailOverlayRenderer")
+                    ?.jsonObject
+                    ?.get("content")
+                    ?.jsonObject
+                    ?.get("musicPlayButtonRenderer")
+                    ?.jsonObject
+                    ?.get("playNavigationEndpoint")
+                    ?.jsonObject
+                    .watchEndpoint()
+                    ?.string("videoId")
+                ?: flexColumns
+                    .getOrNull(0)
+                    .flexColumnRuns()
+                    ?.firstOrNull()
+                    ?.jsonObject
+                    ?.get("navigationEndpoint")
+                    ?.jsonObject
+                    .watchEndpoint()
+                    ?.string("videoId")
+        val playlistSetVideoId =
+            item["playlistItemData"]?.jsonObject.string("playlistSetVideoId")
+                ?: item.string("playlistSetVideoId")
+                ?: endpoint.watchEndpoint()?.string("playlistSetVideoId")
+        val thumbnail = item.musicThumbnail()
+
+        if (videoId != null) {
+            var artists = emptyList<ArtistTiny>()
+            var album: AlbumTiny? = null
+            var duration: Long? = null
+            flexColumns.drop(1).forEach { column ->
+                val metadata = extractMetadata(column.flexColumnRuns())
+                if (metadata.artists.isNotEmpty()) artists = metadata.artists
+                if (metadata.album != null) album = metadata.album
+                if (metadata.duration != null) duration = metadata.duration
+            }
+            if (duration == null) {
+                duration =
+                    parseDurationSeconds(
+                        item["fixedColumns"]
+                            ?.jsonArray
+                            ?.getOrNull(0)
+                            ?.jsonObject
+                            ?.get("musicResponsiveListItemFixedColumnRenderer")
+                            ?.jsonObject
+                            ?.get("text")
+                            ?.jsonObject
+                            ?.get("runs")
+                            ?.jsonArray
+                            ?.getOrNull(0)
+                            ?.jsonObject
+                            ?.string("text"),
+                    )
+            }
+            return playableItem(item, videoId, title, thumbnail, artists, album, duration, playlistSetVideoId)
+        }
+
+        if (browseId != null) {
+            val subtitleRuns =
+                item["subtitle"].runs()?.takeIf { it.isNotEmpty() }
+                    ?: flexColumns.getOrNull(1).flexColumnRuns()
+            val metadata = extractMetadata(subtitleRuns)
+            val subtitle = subtitleRuns.subtitleText()
+            return browseItem(
+                browseId,
+                title,
+                thumbnail,
+                pageType,
+                endpoint.browseParams(),
+                metadata.artists,
+                subtitle,
+                item.toString().contains("editPlaylistEndpoint"),
+                subtitleRuns.extractYear(),
+            )
+        }
+        return null
+    }
+
+    private fun parseTwoRowItem(item: JsonObject): YTItem? {
+        val title =
+            item["title"].firstRunText()
+                ?: (item["title"] as? JsonPrimitive)?.contentOrNull
+                ?: return null
+        val endpoint = item["navigationEndpoint"]?.jsonObject
+        val browseId = endpoint.browseId()
+        val videoId = endpoint.watchEndpoint()?.string("videoId")
+        val playlistSetVideoId = endpoint.watchEndpoint()?.string("playlistSetVideoId")
+        val subtitleRuns = item["subtitle"].runs()
+        val metadata = extractMetadata(subtitleRuns)
+        val thumbnail = item.musicThumbnail()
+        if (videoId != null) {
+            return playableItem(
+                item,
+                videoId,
+                title,
+                thumbnail,
+                metadata.artists,
+                metadata.album,
+                metadata.duration,
+                playlistSetVideoId,
+            )
+        }
+        return browseId?.let {
+            browseItem(
+                it,
+                title,
+                thumbnail,
+                endpoint.browsePageType(),
+                endpoint.browseParams(),
+                metadata.artists,
+                subtitleRuns.subtitleText(),
+                item.toString().contains("editPlaylistEndpoint"),
+                subtitleRuns.extractYear(),
+            )
+        }
+    }
+
+    private fun playableItem(
+        renderer: JsonObject,
+        videoId: String,
+        title: String,
+        thumbnail: String?,
+        artists: List<ArtistTiny>,
+        album: AlbumTiny?,
+        duration: Long?,
+        playlistSetVideoId: String?,
+    ): YTItem =
+        if (renderer.isPodcastEpisodeRenderer()) {
+            EpisodeItem(
+                videoId,
+                title,
+                thumbnail,
+                artists.firstOrNull(),
+                duration = duration,
+                playlistSetVideoId = playlistSetVideoId,
+            )
+        } else {
+            SongItem(
+                videoId,
+                title,
+                thumbnail,
+                artists,
+                album,
+                duration,
+                isExplicit = renderer.hasExplicitBadge(),
+                playlistSetVideoId = playlistSetVideoId,
+                musicVideoType = renderer.musicVideoType(),
+            )
+        }
+
+    private fun browseItem(
+        browseId: String,
+        title: String,
+        thumbnail: String?,
+        pageType: String?,
+        params: String?,
+        artists: List<ArtistTiny>,
+        subtitle: String?,
+        isEditable: Boolean,
+        year: String?,
+    ): YTItem =
+        when {
+            pageType.isPodcastPageType() || browseId.startsWith("MPSP") -> {
+                PodcastItem(browseId, title, thumbnail, author = subtitle)
+            }
+
+            pageType.isArtistPageType() || browseId.startsWith("UC") -> {
+                ArtistItem(browseId, title, thumbnail)
+            }
+
+            pageType.isAlbumPageType() || browseId.startsWith("MPREb") || browseId.contains("release_detail") -> {
+                AlbumItem(browseId, title, thumbnail, artists, year = year)
+            }
+
+            pageType.isPlaylistPageType() || browseId.isPlaylistBrowseId() -> {
+                PlaylistItem(browseId, title, thumbnail, songCount = subtitle, isEditable = isEditable)
+            }
+
+            else -> {
+                BrowseItem(browseId, title, thumbnail, params, subtitle)
+            }
+        }
+
+    private fun extractMetadata(runs: JsonArray?): Metadata {
+        val artists = mutableListOf<ArtistTiny>()
+        val potentialAlbums = mutableListOf<AlbumTiny>()
+        val unlinked = mutableListOf<String>()
+        var album: AlbumTiny? = null
+        var duration: Long? = null
+        runs?.forEach { element ->
+            val run = element.jsonObject
+            val text = run.string("text")?.trim().orEmpty()
+            if (text.isBlank() || text in setOf("•", "&", ",")) return@forEach
+            val lower = text.lowercase()
+            if (lower in setOf("song", "video") || listOf("views", "likes", "play count", "subscribers").any(lower::contains)) {
+                return@forEach
+            }
+            val endpoint = run["navigationEndpoint"]?.jsonObject
+            val browseId = endpoint.browseId()
+            when {
+                browseId != null && (endpoint.browsePageType().isAlbumPageType() || browseId.isAlbumBrowseId()) -> {
+                    album = AlbumTiny(browseId, text)
+                }
+
+                browseId != null && (endpoint.browsePageType().isArtistPageType() || browseId.startsWith("UC")) -> {
+                    artists += ArtistTiny(browseId, text)
+                }
+
+                browseId != null -> {
+                    potentialAlbums += AlbumTiny(browseId, text)
+                }
+
+                parseDurationSeconds(text) != null -> {
+                    duration = parseDurationSeconds(text)
+                }
+
+                else -> {
+                    unlinked += text
+                }
+            }
+        }
+        if (album == null) album = potentialAlbums.firstOrNull()
+        val names = unlinked.filterNot { it.matches(yearRegex) || it.firstOrNull()?.isDigit() == true }
+        val hadArtists = artists.isNotEmpty()
+        if (!hadArtists && names.isNotEmpty()) artists += ArtistTiny(null, names[0])
+        if (album == null) album = names.getOrNull(if (hadArtists) 0 else 1)?.let { AlbumTiny(null, it) }
+        return Metadata(artists, album, duration)
+    }
+
+    private fun JsonObject.isPodcastEpisodeRenderer(): Boolean {
+        val value = toString()
+        return "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" in value || "MUSIC_PAGE_TYPE_PODCAST_EPISODE_DETAIL_PAGE" in value
+    }
+
+    private fun JsonObject.musicThumbnail(): String? {
+        val thumbnailContainer = this["thumbnailRenderer"]?.jsonObject ?: this["thumbnail"]?.jsonObject
+        return thumbnailContainer
+            ?.get("musicThumbnailRenderer")
+            ?.jsonObject
+            ?.get("thumbnail")
+            ?.jsonObject
+            ?.get("thumbnails")
+            ?.jsonArray
+            ?.lastOrNull()
+            ?.jsonObject
+            ?.string("url")
+            ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
+    }
+
+    private fun JsonObject?.watchEndpoint(): JsonObject? = this?.get("watchEndpoint")?.jsonObject
+
+    private fun JsonObject?.browseEndpoint(): JsonObject? = this?.get("browseEndpoint")?.jsonObject
+
+    private fun JsonObject?.browseId(): String? = browseEndpoint()?.string("browseId")
+
+    private fun JsonObject?.browseParams(): String? = browseEndpoint()?.string("params")
+
+    private fun JsonObject?.browsePageType(): String? =
+        browseEndpoint()
+            ?.get("browseEndpointContextSupportedConfigs")
+            ?.jsonObject
+            ?.get("browseEndpointContextMusicConfig")
+            ?.jsonObject
+            ?.string("pageType")
+
+    private fun JsonObject?.string(key: String): String? = this?.get(key)?.jsonPrimitive?.contentOrNull
+
+    private fun JsonElement?.runs(): JsonArray? = (this as? JsonObject)?.get("runs")?.jsonArray
+
+    private fun JsonElement?.firstRunText(): String? = runs().firstText() ?: (this as? JsonObject)?.string("simpleText")
+
+    private fun JsonElement?.flexColumnRuns(): JsonArray? =
+        (this as? JsonObject)
+            ?.get("musicResponsiveListItemFlexColumnRenderer")
+            ?.jsonObject
+            ?.get("text")
+            ?.jsonObject
+            ?.get("runs")
+            ?.jsonArray
+
+    private fun JsonArray?.firstText(): String? = this?.getOrNull(0)?.jsonObject?.string("text")
+
+    private fun JsonArray?.subtitleText(): String? =
+        this?.joinToString("") { it.jsonObject.string("text").orEmpty() }?.trim()?.takeIf(String::isNotEmpty)
+
+    private fun JsonArray?.toArtists(): List<ArtistTiny> =
+        this
+            ?.mapNotNull { run ->
+                val value = run.jsonObject
+                value.string("text")?.let { ArtistTiny(value["navigationEndpoint"]?.jsonObject.browseId(), it) }
+            }.orEmpty()
+
+    private fun JsonArray?.extractYear(): String? =
+        this?.firstNotNullOfOrNull {
+            it.jsonObject
+                .string("text")
+                ?.trim()
+                ?.takeIf(yearRegex::matches)
+        }
+
+    private fun JsonObject?.runText(): String? =
+        this
+            ?.get("runs")
+            ?.jsonArray
+            ?.joinToString("") { it.jsonObject.string("text").orEmpty() }
+            ?.takeIf(String::isNotBlank)
+
+    private fun String?.isPlaylistPageType(): Boolean = this?.contains("PLAYLIST") == true
+
+    private fun String?.isAlbumPageType(): Boolean = this?.contains("ALBUM") == true
+
+    private fun String?.isArtistPageType(): Boolean = this?.contains("ARTIST") == true || this?.contains("USER_CHANNEL") == true
+
+    private fun String?.isPodcastPageType(): Boolean = this?.contains("PODCAST") == true
+
+    private fun String.isAlbumBrowseId(): Boolean =
+        startsWith("MPREb") || contains("release_detail") || startsWith("FEmusic_release_detail")
+
+    private fun String.isPlaylistBrowseId(): Boolean =
+        startsWith("FEmusic_library_") || startsWith("VL") || startsWith("PL") || startsWith("RD") || startsWith("LM:")
+
+    private data class Metadata(
+        val artists: List<ArtistTiny>,
+        val album: AlbumTiny?,
+        val duration: Long?,
+    )
+}

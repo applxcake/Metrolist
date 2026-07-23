@@ -11,6 +11,8 @@ data class BrowseResponse(
     val header: Header? = null,
     val microformat: JsonObject? = null,
     val onResponseReceivedActions: JsonArray? = null,
+    val onResponseReceivedCommands: JsonArray? = null,
+    val onResponseReceivedEndpoints: JsonArray? = null,
     val background: JsonObject? = null,
 ) {
     @Serializable

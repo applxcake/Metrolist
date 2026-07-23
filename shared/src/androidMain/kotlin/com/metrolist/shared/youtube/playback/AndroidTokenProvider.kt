@@ -40,6 +40,7 @@ class AndroidTokenProvider(
                     PoTokenResult(
                         playerRequestToken = sessionToken,
                         streamingDataToken = videoToken,
+                        visitorData = visitorData,
                     )
                 resultCache[videoId] =
                     CachedResult(

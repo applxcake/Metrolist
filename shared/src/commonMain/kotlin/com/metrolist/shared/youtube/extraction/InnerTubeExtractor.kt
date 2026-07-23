@@ -17,7 +17,7 @@ class InnerTubeExtractor(
     private val clientDirector: PlayerClientDirector,
     private val cipherService: YouTubeCipherService,
     private val innerTube: InnerTube,
-) {
+) : StreamExtractor {
     companion object {
         private const val TAG = "InnerTubeExtractor"
         private const val DEFAULT_BOUNDED_RANGE_CHUNK_BYTES = 1_048_576L
@@ -34,7 +34,7 @@ class InnerTubeExtractor(
     private var anonymousPlayerConfigCache: CachedPlayerConfig? = null
     private var authPlayerConfigCache: CachedPlayerConfig? = null
 
-    suspend fun prewarm() {
+    override suspend fun prewarm() {
         val startMs = Clock.System.now().toEpochMilliseconds()
         cipherService.initialize()
         try {
@@ -49,11 +49,11 @@ class InnerTubeExtractor(
         YtLogger.d(TAG, "prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms")
     }
 
-    suspend fun extract(
+    override suspend fun extract(
         videoId: String,
         hints: ContentHints,
-        excludedClients: Set<String> = emptySet(),
-        audioQuality: AudioQuality = AudioQuality.AUTO,
+        excludedClients: Set<String>,
+        audioQuality: AudioQuality,
     ): ExtractedStream? {
         val totalStart = Clock.System.now().toEpochMilliseconds()
         val diagnostics = ExtractionDiagnostics()

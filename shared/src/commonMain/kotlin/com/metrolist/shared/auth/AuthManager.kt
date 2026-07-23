@@ -122,12 +122,13 @@ class AuthManager {
         useLoginForBrowse: Boolean,
     ) {
         val innerTube = GlobalInnerTube.instance
-        val repository = GlobalYouTubeRepository.instance
-        repository.setCookie(cookie)
-        innerTube.visitorData = visitorData.takeIf { it.isNotEmpty() }
-        innerTube.dataSyncId = dataSyncId.takeIf { it.isNotEmpty() }
-        innerTube.authUser = authUser
-        innerTube.useLoginForBrowse = useLoginForBrowse
+        innerTube.replaceSession(
+            cookie = cookie,
+            visitorData = visitorData.takeIf { it.isNotEmpty() },
+            dataSyncId = dataSyncId.takeIf { it.isNotEmpty() },
+            authUser = authUser,
+            useLoginForBrowse = useLoginForBrowse,
+        )
     }
 
     private fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }

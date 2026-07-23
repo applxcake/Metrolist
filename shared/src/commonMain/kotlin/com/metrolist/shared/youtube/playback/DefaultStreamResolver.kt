@@ -1,15 +1,28 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
+import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.api.innertube.utils.sha1
+import com.metrolist.shared.youtube.extraction.StreamExtractor
 import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
 class DefaultStreamResolver(
-    private val extractor: InnerTubeExtractor,
-    private val tokenProvider: TokenProvider,
+    private val extractor: StreamExtractor,
+    private val innerTube: InnerTube,
 ) : StreamResolver {
+    private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     companion object {
         private const val TAG = "StreamResolver"
         private const val FAILED_PROFILE_TTL_MS = 120_000L
@@ -17,14 +30,35 @@ class DefaultStreamResolver(
         private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
     }
 
-    private val failedProfilesByVideo = mutableMapOf<String, MutableMap<String, Long>>()
-    private val resourceCacheByVideo = mutableMapOf<String, CachedPlaybackResource>()
+    private data class CacheKey(
+        val videoId: String,
+        val hints: ContentHints,
+        val audioQuality: AudioQuality,
+        val sessionFingerprint: String,
+    )
+
+    private data class FailureKey(
+        val videoId: String,
+        val sessionFingerprint: String,
+    )
 
     private data class CachedPlaybackResource(
         val resource: PlaybackResource,
         val expiresAtMs: Long,
-        val isExplicit: Boolean?,
     )
+
+    private data class Flight(
+        val deferred: CompletableDeferred<PlaybackResource>,
+        val generation: Long,
+    )
+
+    private val stateMutex = Mutex()
+    private val failedProfiles = mutableMapOf<FailureKey, MutableMap<String, Long>>()
+    private val resourceCache = mutableMapOf<CacheKey, CachedPlaybackResource>()
+    private val normalFlights = mutableMapOf<CacheKey, Flight>()
+    private val refreshFlights = mutableMapOf<CacheKey, Flight>()
+    private val videoGenerations = mutableMapOf<String, Long>()
+    private var closed = false
 
     override suspend fun prewarm() {
         val startTime = Clock.System.now().toEpochMilliseconds()
@@ -42,13 +76,7 @@ class DefaultStreamResolver(
         videoId: String,
         hints: ContentHints,
         audioQuality: AudioQuality,
-    ): PlaybackResource =
-        resolveInternal(
-            videoId = videoId,
-            hints = hints,
-            audioQuality = audioQuality,
-            bypassCache = false,
-        )
+    ): PlaybackResource = resolveInternal(videoId, hints, audioQuality, refresh = false)
 
     override suspend fun refresh(
         videoId: String,
@@ -56,16 +84,16 @@ class DefaultStreamResolver(
         audioQuality: AudioQuality,
     ): PlaybackResource {
         YtLogger.d(TAG, "refresh requested videoId=$videoId hints=$hints")
-        return resolveInternal(videoId = videoId, hints = hints, audioQuality = audioQuality, bypassCache = true)
+        return resolveInternal(videoId, hints, audioQuality, refresh = true)
     }
 
-    override fun reportPlaybackFailure(
+    override suspend fun reportPlaybackFailure(
         videoId: String,
         clientName: String?,
         responseCode: Int?,
         profileId: String?,
     ) {
-        resourceCacheByVideo.remove(videoId)
+        val sessionFingerprint = playbackSessionFingerprint()
         val failureKeys =
             buildSet {
                 profileId?.takeIf { it.isNotBlank() }?.let(::add)
@@ -73,106 +101,179 @@ class DefaultStreamResolver(
                     clientName?.takeIf { it.isNotBlank() }?.let(::add)
                 }
             }
-        if (failureKeys.isEmpty()) return
-        val nowMs = Clock.System.now().toEpochMilliseconds()
-        val expiresAt = nowMs + FAILED_PROFILE_TTL_MS
-        val failures = failedProfilesByVideo.getOrPut(videoId) { mutableMapOf() }
-        failureKeys.forEach { failures[it] = expiresAt }
-        YtLogger.w(
-            TAG,
-            "playback failure recorded videoId=$videoId client=$clientName excluded=${failureKeys.joinToString()} http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
-        )
+        stateMutex.withLock {
+            resourceCache.keys.removeAll { it.videoId == videoId }
+            videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
+            if (failureKeys.isNotEmpty()) {
+                val expiresAt = Clock.System.now().toEpochMilliseconds() + FAILED_PROFILE_TTL_MS
+                val failures = failedProfiles.getOrPut(FailureKey(videoId, sessionFingerprint)) { mutableMapOf() }
+                failureKeys.forEach { failures[it] = expiresAt }
+            }
+        }
+        if (failureKeys.isNotEmpty()) {
+            YtLogger.w(
+                TAG,
+                "playback failure recorded videoId=$videoId client=$clientName excluded=${failureKeys.joinToString()} http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
+            )
+        }
     }
 
     private suspend fun resolveInternal(
         videoId: String,
         hints: ContentHints,
         audioQuality: AudioQuality,
-        bypassCache: Boolean,
+        refresh: Boolean,
     ): PlaybackResource {
-        try {
-            val startTime = Clock.System.now().toEpochMilliseconds()
-            if (!bypassCache) {
-                val cached = resourceCacheByVideo[videoId]
-                if (cached != null) {
-                    val cacheFreshUntil = cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS
-                    val cacheSupportsRequestedContent = hints.isExplicit != true || cached.isExplicit == true
-                    if (startTime < cacheFreshUntil && cacheSupportsRequestedContent) {
-                        YtLogger.d(
-                            TAG,
-                            "resolve cacheHit videoId=$videoId client=${cached.resource.clientName} profile=${cached.resource.profileId} expiresAtMs=${cached.expiresAtMs}",
-                        )
-                        return cached.resource
+        val sessionFingerprint = playbackSessionFingerprint()
+        val key = CacheKey(videoId, hints, audioQuality, sessionFingerprint)
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        val flightMap = if (refresh) refreshFlights else normalFlights
+        var owner = false
+        val flight =
+            stateMutex.withLock {
+                check(!closed) { "Stream resolver is closed" }
+                if (!refresh) {
+                    resourceCache[key]?.let { cached ->
+                        if (nowMs < cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS) {
+                            YtLogger.d(TAG, "resolve cacheHit videoId=$videoId client=${cached.resource.clientName}")
+                            return cached.resource
+                        }
+                        resourceCache.remove(key)
                     }
-                    resourceCacheByVideo.remove(videoId)
-                    YtLogger.d(
-                        TAG,
-                        if (cacheSupportsRequestedContent) {
-                            "resolve cacheExpired videoId=$videoId expiresAtMs=${cached.expiresAtMs}"
-                        } else {
-                            "resolve cacheIncompatible videoId=$videoId cachedExplicit=${cached.isExplicit}"
-                        },
-                    )
                 }
-            } else {
-                resourceCacheByVideo.remove(videoId)
-                YtLogger.d(TAG, "resolve bypassCache videoId=$videoId")
+                flightMap[key]?.let { return@withLock it }
+                if (refresh) {
+                    resourceCache.keys.removeAll { it.videoId == videoId }
+                    videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
+                }
+                owner = true
+                Flight(
+                    deferred = CompletableDeferred(),
+                    generation = videoGenerations[videoId] ?: 0L,
+                ).also { flightMap[key] = it }
             }
+        if (owner) {
+            resolverScope.launch {
+                completeFlight(
+                    key,
+                    flight,
+                    flightMap,
+                    videoId,
+                    hints,
+                    audioQuality,
+                    sessionFingerprint,
+                    nowMs,
+                )
+            }
+        }
+        return flight.deferred.await()
+    }
 
-            val excludedClients = collectActiveFailedClients(videoId, startTime)
-            YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints")
-            var stream =
-                extractor.extract(
-                    videoId = videoId,
-                    hints = hints,
-                    excludedClients = excludedClients,
-                    audioQuality = audioQuality,
-                )
-            if (stream == null && excludedClients.isNotEmpty()) {
-                YtLogger.w(
-                    TAG,
-                    "resolve retryWithoutExclusions videoId=$videoId excluded=${excludedClients.joinToString()}",
-                )
-                clearVideoFailures(videoId)
-                stream =
-                    extractor.extract(
-                        videoId = videoId,
-                        hints = hints,
-                        audioQuality = audioQuality,
-                    )
+    private suspend fun completeFlight(
+        key: CacheKey,
+        flight: Flight,
+        flightMap: MutableMap<CacheKey, Flight>,
+        videoId: String,
+        hints: ContentHints,
+        audioQuality: AudioQuality,
+        sessionFingerprint: String,
+        nowMs: Long,
+    ) {
+        try {
+            val resource = resolveUncached(videoId, hints, audioQuality, sessionFingerprint)
+            val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
+            stateMutex.withLock {
+                if (
+                    (videoGenerations[videoId] ?: 0L) == flight.generation &&
+                    playbackSessionFingerprint() == sessionFingerprint
+                ) {
+                    resourceCache[key] = CachedPlaybackResource(resource, expiryMs)
+                }
             }
-            stream
-                ?: throw StreamResolveException(
-                    reason =
-                        if (hints.isExplicit == true) {
-                            StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
-                        } else {
-                            StreamResolveException.Reason.NO_PLAYABLE_STREAM
-                        },
-                    message = "No playable stream found for this track.",
-                )
-            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-            val playbackResource = stream.toPlaybackResource(videoId)
-            cachePlaybackResource(videoId, playbackResource, startTime, hints.isExplicit)
-            YtLogger.d(
-                TAG,
-                "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} excluded=${excludedClients.joinToString()} elapsed=${elapsed}ms",
-            )
-            return playbackResource
+            flight.deferred.complete(resource)
         } catch (e: CancellationException) {
-            throw e
+            flight.deferred.cancel(e)
         } catch (e: StreamResolveException) {
-            throw e
+            flight.deferred.completeExceptionally(e)
         } catch (e: Exception) {
-            throw StreamResolveException(
-                reason = StreamResolveException.Reason.NETWORK,
-                message = "Unable to fetch stream data from YouTube.",
-                cause = e,
-            )
+            val wrapped =
+                StreamResolveException(
+                    reason = StreamResolveException.Reason.NETWORK,
+                    message = "Unable to fetch stream data from YouTube.",
+                    cause = e,
+                )
+            flight.deferred.completeExceptionally(wrapped)
+        } finally {
+            stateMutex.withLock {
+                if (flightMap[key] === flight) flightMap.remove(key)
+            }
         }
     }
 
-    private fun com.metrolist.shared.youtube.extraction.models.ExtractedStream.toPlaybackResource(videoId: String) =
+    override suspend fun close() {
+        stateMutex.withLock {
+            closed = true
+            (normalFlights.values + refreshFlights.values).forEach {
+                it.deferred.cancel(CancellationException("Stream resolver closed"))
+            }
+            normalFlights.clear()
+            refreshFlights.clear()
+        }
+        resolverScope.cancel()
+    }
+
+    private suspend fun resolveUncached(
+        videoId: String,
+        hints: ContentHints,
+        audioQuality: AudioQuality,
+        sessionFingerprint: String,
+    ): PlaybackResource {
+        val startTime = Clock.System.now().toEpochMilliseconds()
+        val failureKey = FailureKey(videoId, sessionFingerprint)
+        val excludedClients =
+            stateMutex.withLock {
+                val active = failedProfiles[failureKey].orEmpty().filterValues { it > startTime }
+                if (active.isEmpty()) failedProfiles.remove(failureKey) else failedProfiles[failureKey] = active.toMutableMap()
+                active.keys
+            }
+        YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints quality=$audioQuality")
+        var stream = extractor.extract(videoId, hints, excludedClients, audioQuality)
+        if (stream == null && excludedClients.isNotEmpty()) {
+            stateMutex.withLock { failedProfiles.remove(failureKey) }
+            stream = extractor.extract(videoId, hints, audioQuality = audioQuality)
+        }
+        stream
+            ?: throw StreamResolveException(
+                reason =
+                    if (hints.isExplicit == true) {
+                        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
+                    } else {
+                        StreamResolveException.Reason.NO_PLAYABLE_STREAM
+                    },
+                message = "No playable stream found for this track.",
+            )
+        YtLogger.d(
+            TAG,
+            "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms",
+        )
+        return stream.toPlaybackResource(videoId)
+    }
+
+    private fun playbackSessionFingerprint(): String {
+        val session = innerTube.sessionSnapshot()
+        val values =
+            listOf(
+                session.cookie.orEmpty(),
+                session.visitorData.orEmpty(),
+                session.dataSyncId.orEmpty(),
+                session.authUser,
+                session.locale.hl,
+                session.locale.gl,
+            )
+        return sha1(values.joinToString("|") { "${it.length}:$it" })
+    }
+
+    private fun ExtractedStream.toPlaybackResource(videoId: String) =
         PlaybackResource(
             videoId = videoId,
             url = audioUrl,
@@ -191,37 +292,4 @@ class DefaultStreamResolver(
             rangeChunkSizeBytes = rangeChunkSizeBytes,
             playbackTrackingUrl = playbackTrackingUrl,
         )
-
-    private fun cachePlaybackResource(
-        videoId: String,
-        resource: PlaybackResource,
-        nowMs: Long,
-        isExplicit: Boolean?,
-    ) {
-        val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
-        resourceCacheByVideo[videoId] =
-            CachedPlaybackResource(
-                resource = resource,
-                expiresAtMs = expiryMs,
-                isExplicit = isExplicit,
-            )
-    }
-
-    private fun collectActiveFailedClients(
-        videoId: String,
-        nowMs: Long,
-    ): Set<String> {
-        val failures = failedProfilesByVideo[videoId] ?: return emptySet()
-        val active = failures.filterValues { it > nowMs }
-        failedProfilesByVideo[videoId] = active.toMutableMap()
-        if (active.isEmpty()) {
-            failedProfilesByVideo.remove(videoId)
-            return emptySet()
-        }
-        return active.keys
-    }
-
-    private fun clearVideoFailures(videoId: String) {
-        failedProfilesByVideo.remove(videoId)
-    }
 }
