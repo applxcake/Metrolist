@@ -1672,7 +1672,9 @@ fun getEntryProvider(
         }
 
         entry<Screen.Discord>(metadata = navTabMetadata) {
-            DiscordSettingsScreen(onNavigateBack = { navigator.goBack() })
+            DiscordSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+            )
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->

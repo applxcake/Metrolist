@@ -1,10 +1,6 @@
 package com.metrolist.android.discord
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.util.Base64
-import androidx.browser.customtabs.CustomTabsIntent
-import androidx.core.net.toUri
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_OAUTH_AUTHORIZE
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_OAUTH_TOKEN
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_SCOPES
@@ -17,10 +13,6 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
@@ -39,6 +31,13 @@ data class DiscordAuthResult(
 data class PkcePair(
     val verifier: String,
     val challenge: String,
+)
+
+data class DiscordAuthSession(
+    val authorizeUrl: String,
+    val redirectUri: String,
+    val pkceVerifier: String,
+    val state: String,
 )
 
 sealed class DiscordAuthException(
@@ -67,68 +66,52 @@ sealed class DiscordAuthException(
 class DiscordAuth(
     private val httpClient: HttpClient = defaultClient(),
 ) {
-    @Volatile
-    private var activeLoopback: LoopbackAuthServer? = null
+    private val redirectUri: String = DiscordDefaults.DISCORD_REDIRECT_URI
 
-    private fun loopbackRedirectUri(port: Int): String = "http://127.0.0.1:$port/callback"
-
-    suspend fun authorize(activity: Activity): DiscordAuthResult {
+    fun createSession(): DiscordAuthSession {
         val pkce = generatePkcePair()
         val state = generateState()
-        val loopback = LoopbackAuthServer(activity.applicationContext, expectedState = state)
-        activeLoopback = loopback
 
-        try {
-            val port = withContext(Dispatchers.IO) { loopback.start() }
-            val redirectUri = loopbackRedirectUri(port)
-            Timber.tag(TAG).i("authorize: starting (redirectUri=%s)", redirectUri)
+        val authorizeUrl = buildAuthorizeUrl(
+            clientId = DISCORD_APP_ID,
+            redirectUri = redirectUri,
+            state = state,
+            challenge = pkce.challenge,
+        )
 
-            val authUrl =
-                buildAuthorizeUrl(
-                    clientId = DISCORD_APP_ID,
-                    redirectUri = redirectUri,
-                    state = state,
-                    challenge = pkce.challenge,
-                )
+        Timber.tag(TAG).i("createSession: url length=%d, redirectUri=%s", authorizeUrl.length, redirectUri)
 
-            Timber.tag(TAG).i("authorize: launching URL (clientId prefix=%s)", DISCORD_APP_ID.toString().take(8))
-            try {
-                CustomTabsIntent.Builder().build().launchUrl(activity, authUrl.toUri())
-            } catch (e: ActivityNotFoundException) {
-                Timber.tag(TAG).w(e, "authorize: no browser available to launch URL")
-                throw DiscordAuthException.NoBrowser()
-            }
+        return DiscordAuthSession(
+            authorizeUrl = authorizeUrl,
+            redirectUri = redirectUri,
+            pkceVerifier = pkce.verifier,
+            state = state,
+        )
+    }
 
-            val callback =
-                try {
-                    loopback.awaitCode(timeoutMs = 120_000L)
-                } catch (e: TimeoutCancellationException) {
-                    throw DiscordAuthException.UserCancelled()
-                } catch (e: CancellationException) {
-                    Timber.tag(TAG).i("authorize: cancelled")
-                    throw DiscordAuthException.UserCancelled()
-                }
-
-            return exchangeAuthorizationCode(
-                code = callback.code,
-                verifier = pkce.verifier,
-                redirectUri = redirectUri,
-            )
-        } finally {
-            activeLoopback = null
-            loopback.stop()
+    suspend fun exchangeCode(
+        code: String,
+        verifier: String,
+        state: String,
+        expectedState: String,
+    ): DiscordAuthResult {
+        if (state != expectedState) {
+            Timber.tag(TAG).w("exchangeCode: state mismatch")
+            throw DiscordAuthException.StateMismatch()
         }
+
+        return exchangeAuthorizationCode(
+            code = code,
+            verifier = verifier,
+            redirectUri = redirectUri,
+        )
     }
 
-    fun cancel() {
-        activeLoopback?.cancel()
-    }
+    suspend fun refresh(refreshToken: String): DiscordAuthResult = refreshAccessToken(refreshToken)
 
     fun close() {
         runCatching { httpClient.close() }
     }
-
-    suspend fun refresh(refreshToken: String): DiscordAuthResult = refreshAccessToken(refreshToken)
 
     private suspend fun exchangeAuthorizationCode(
         code: String,

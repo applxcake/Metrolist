@@ -1,6 +1,6 @@
 package com.metrolist.android.ui.screens.settings
 
-import android.app.Activity
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -51,22 +51,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -96,6 +102,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -103,10 +110,28 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
+import com.metrolist.android.discord.DiscordAuthSession
+import com.metrolist.android.discord.openDiscordUrl
+
+/** Shared state bridging MainActivity.onNewIntent -> DiscordSettingsScreen. */
+object DiscordLoginFlow {
+    /** Only true while user-initiated login is in progress (security guard). */
+    @Volatile
+    var isActive: Boolean = false
+
+    /** Session material (PKCE verifier, state, redirect URI) for the active flow. */
+    @Volatile
+    var pendingSession: DiscordAuthSession? = null
+
+    /** Set by MainActivity.onNewIntent when the OAuth redirect arrives. */
+    val callbackIntent = mutableStateOf<Intent?>(null)
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
+fun DiscordSettingsScreen(
+    onNavigateBack: () -> Unit,
+) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -250,6 +275,95 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
         }
     }
 
+    LaunchedEffect(DiscordLoginFlow.callbackIntent.value) {
+        val intent = DiscordLoginFlow.callbackIntent.value ?: return@LaunchedEffect
+        val session = DiscordLoginFlow.pendingSession ?: return@LaunchedEffect
+
+        DiscordLoginFlow.callbackIntent.value = null
+        DiscordLoginFlow.isActive = false
+        DiscordLoginFlow.pendingSession = null
+
+        val data = intent.data ?: return@LaunchedEffect
+        val url = data.toString()
+        if (!url.startsWith(session.redirectUri)) return@LaunchedEffect
+
+        val code = data.getQueryParameter("code")
+        val receivedState = data.getQueryParameter("state")
+        val errorParam = data.getQueryParameter("error")
+
+        if (errorParam != null) {
+            Timber.tag(TAG).w("discord login: error=%s", errorParam)
+            DiscordRpcManager.setError("discord_error_denied", errorParam)
+            isBusy = false
+            return@LaunchedEffect
+        }
+
+        if (code == null || receivedState == null) {
+            Timber.tag(TAG).w("discord login: missing code/state")
+            DiscordRpcManager.setError("discord_error_token_exchange_failed", context.getString(R.string.discord_error_missing_code))
+            isBusy = false
+            return@LaunchedEffect
+        }
+
+        Timber.tag(TAG).i("discord login: exchanging code...")
+        coroutineScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    DiscordRpcManager.auth.exchangeCode(
+                        code = code,
+                        verifier = session.pkceVerifier,
+                        state = receivedState,
+                        expectedState = session.state,
+                    )
+                }
+                DiscordRpcManager.storeAndConnect(
+                    accessToken = result.accessToken,
+                    refreshToken = result.refreshToken,
+                    expiresInSec = result.expiresInSec,
+                )
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "discord login: token exchange failed")
+                DiscordRpcManager.setError("discord_error_token_exchange_failed", e.message)
+                isBusy = false
+            }
+        }
+    }
+
+    LaunchedEffect(DiscordLoginFlow.isActive) {
+        if (!DiscordLoginFlow.isActive) return@LaunchedEffect
+        delay(120_000L)
+        if (DiscordLoginFlow.isActive) {
+            Timber.tag(TAG).w("discord login: timed out after 2 minutes")
+            DiscordLoginFlow.isActive = false
+            DiscordLoginFlow.pendingSession = null
+            DiscordLoginFlow.callbackIntent.value = null
+            isBusy = false
+            DiscordRpcManager.setError("discord_error_timeout", context.getString(R.string.discord_error_timeout))
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME && DiscordLoginFlow.isActive) {
+                    if (DiscordLoginFlow.callbackIntent.value == null) {
+                        Timber.tag(TAG).d("discord login: user returned without authorizing, cancelling")
+                        DiscordLoginFlow.isActive = false
+                        DiscordLoginFlow.pendingSession = null
+                        isBusy = false
+                    }
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            DiscordLoginFlow.isActive = false
+            DiscordLoginFlow.pendingSession = null
+            DiscordLoginFlow.callbackIntent.value = null
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     val statusText =
         when {
             connectionStatus == DiscordRpcManager.Status.Connected -> stringResource(R.string.discord_status_connected)
@@ -259,18 +373,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
             else -> ""
         }
 
-    val lastErrorKey by DiscordRpcManager.lastError.collectAsState()
-    val lastErrorText =
-        lastErrorKey?.let { key ->
-            when (key) {
-                "discord_error_loopback_timeout" -> stringResource(R.string.discord_error_loopback_timeout)
-                "discord_error_connection_failed" -> stringResource(R.string.discord_error_connection_failed)
-                "discord_error_no_browser" -> stringResource(R.string.discord_error_no_browser)
-                "discord_error_token_refresh_failed" -> stringResource(R.string.discord_error_token_refresh_failed)
-                "discord_error_invalid_scope" -> stringResource(R.string.discord_error_invalid_scope)
-                else -> stringResource(R.string.discord_error)
-            }
-        }
+    val lastErrorInfo by DiscordRpcManager.lastError.collectAsState()
 
     LaunchedEffect(discordRPC) {
         if (discordRPC && !DiscordRpcManager.isInitialized()) {
@@ -337,11 +440,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // ── Error Card ──
-            AnimatedVisibility(
-                visible = !lastErrorText.isNullOrBlank(),
-                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
-                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
-            ) {
+            if (lastErrorInfo != null) {
                 Card(
                     colors =
                         CardDefaults.cardColors(
@@ -354,7 +453,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                             .padding(horizontal = 16.dp),
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
                         Icon(
@@ -373,16 +472,28 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = lastErrorText.orEmpty(),
+                                text = lastErrorInfo!!.message,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
                             Spacer(Modifier.height(8.dp))
-                            TextButton(
-                                onClick = { DiscordRpcManager.clearLastError() },
-                                modifier = Modifier.align(Alignment.End),
+                            val clipboardManager = LocalClipboardManager.current
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
                             ) {
-                                Text(stringResource(R.string.dismiss))
+                                TextButton(
+                                    onClick = {
+                                        clipboardManager.setText(AnnotatedString(lastErrorInfo!!.message))
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.copy))
+                                }
+                                TextButton(
+                                    onClick = { DiscordRpcManager.clearLastError() },
+                                ) {
+                                    Text(stringResource(R.string.dismiss))
+                                }
                             }
                         }
                     }
@@ -478,33 +589,24 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                                     )
                                 },
                                 onClick = {
+                                    if (!DiscordRpcManager.isInitialized()) {
+                                        DiscordRpcManager.init(context)
+                                    }
+                                    DiscordRpcManager.clearLastError()
+
+                                    val session = DiscordRpcManager.auth.createSession()
+                                    DiscordLoginFlow.isActive = true
+                                    DiscordLoginFlow.pendingSession = session
                                     isBusy = true
-                                    val activity = context.findActivity()
-                                    if (activity == null) {
+
+                                    runCatching {
+                                        context.openDiscordUrl(session.authorizeUrl)
+                                    }.onFailure {
+                                        Timber.tag(TAG).e(it, "discord login: failed to open URL")
+                                        DiscordLoginFlow.isActive = false
+                                        DiscordLoginFlow.pendingSession = null
                                         isBusy = false
-                                        Timber.w("DiscordSettingsScreen: cannot start authorize without Activity context")
-                                    } else {
-                                        if (!DiscordRpcManager.isInitialized()) {
-                                            DiscordRpcManager.init(context)
-                                        }
-                                        DiscordRpcManager.authorize(activity) { success ->
-                                            isBusy = false
-                                            if (success) {
-                                                coroutineScope.launch(Dispatchers.IO) {
-                                                    val token = DiscordRpcManager.getAccessToken()
-                                                    if (token != null) {
-                                                        val user = DiscordRpcManager.fetchCurrentUser(token)
-                                                        if (user != null) {
-                                                            withContext(Dispatchers.Main) {
-                                                                discordUsername = user.username
-                                                                discordName = user.name
-                                                                discordAvatar = user.avatar ?: ""
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        DiscordRpcManager.setError("discord_error_no_browser", it.message)
                                     }
                                 },
                             ),
@@ -1570,11 +1672,4 @@ private fun PreviewButton(
     }
 }
 
-private fun android.content.Context.findActivity(): Activity? {
-    var context = this
-    while (context is android.content.ContextWrapper) {
-        if (context is Activity) return context
-        context = context.baseContext
-    }
-    return null
-}
+private const val TAG = "DiscordSvc"

@@ -12,6 +12,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.metrolist.android.ui.MetrolistApp
+import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
 import com.metrolist.shared.settings.Settings
 
 class MainActivity : ComponentActivity() {
@@ -70,5 +71,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         incomingIntentState.value = intent
+        if (DiscordLoginFlow.isActive && intent.data?.scheme == "metrolist-auth" && intent.data?.host == "discord") {
+            DiscordLoginFlow.callbackIntent.value = intent
+        }
     }
 }

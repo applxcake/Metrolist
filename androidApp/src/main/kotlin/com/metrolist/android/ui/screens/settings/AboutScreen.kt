@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +70,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
+import com.metrolist.android.discord.openDiscordUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import kotlinx.coroutines.CoroutineScope
@@ -233,6 +235,7 @@ private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(onNavigateBack: () -> Unit) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val playerConnection = LocalPlayerConnection.current
     val coroutineScope = rememberCoroutineScope()
@@ -541,7 +544,14 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                                 } else {
                                     null
                                 },
-                            onClick = { runCatching { uriHandler.openUri(link.url) } },
+                            onClick = {
+                                val isDiscordUrl = link.url.startsWith("https://discord.com/") || link.url.startsWith("https://discord.gg/")
+                                if (isDiscordUrl) {
+                                    runCatching { context.openDiscordUrl(link.url) }
+                                } else {
+                                    runCatching { uriHandler.openUri(link.url) }
+                                }
+                            },
                         )
                     },
             )
