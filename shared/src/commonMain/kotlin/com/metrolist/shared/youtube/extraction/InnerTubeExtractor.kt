@@ -7,6 +7,8 @@ import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
+import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Clock
@@ -57,6 +59,36 @@ class InnerTubeExtractor(
     ): ExtractedStream? {
         val totalStart = Clock.System.now().toEpochMilliseconds()
         val diagnostics = ExtractionDiagnostics()
+        return try {
+            extractWithDiagnostics(videoId, hints, excludedClients, audioQuality, totalStart, diagnostics)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: StreamResolveException) {
+            if (e.diagnostics != null) throw e
+            throw StreamResolveException(
+                reason = e.reason,
+                message = e.message ?: "Unable to resolve stream data.",
+                cause = e,
+                diagnostics = diagnostics.snapshot(),
+            )
+        } catch (e: Exception) {
+            throw StreamResolveException(
+                reason = StreamResolveException.Reason.NETWORK,
+                message = "Unable to fetch stream data from YouTube.",
+                cause = e,
+                diagnostics = diagnostics.snapshot(),
+            )
+        }
+    }
+
+    private suspend fun extractWithDiagnostics(
+        videoId: String,
+        hints: ContentHints,
+        excludedClients: Set<String>,
+        audioQuality: AudioQuality,
+        totalStart: Long,
+        diagnostics: ExtractionDiagnostics,
+    ): ExtractedStream? {
         YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints quality=$audioQuality")
 
         val cookieFirst = hints.isExplicit == true && innerTube.hasSapCookieAuth()
@@ -98,6 +130,7 @@ class InnerTubeExtractor(
                             StreamResolveException.Reason.AGE_RESTRICTED -> "This track is age-restricted."
                             else -> "This track is unavailable."
                         },
+                    diagnostics = diagnostics.snapshot(),
                 )
             }
             diagnostics.requestFailures.lastOrNull()?.let { failure ->
@@ -105,10 +138,20 @@ class InnerTubeExtractor(
                     reason = StreamResolveException.Reason.NETWORK,
                     message = "Unable to fetch stream data from YouTube.",
                     cause = failure,
+                    diagnostics = diagnostics.snapshot(),
                 )
             }
         }
-        return null
+        throw StreamResolveException(
+            reason =
+                if (hints.isExplicit == true) {
+                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
+                } else {
+                    StreamResolveException.Reason.NO_PLAYABLE_STREAM
+                },
+            message = "No playable stream found for this track.",
+            diagnostics = diagnostics.snapshot(),
+        )
     }
 
     private suspend fun extractWithCachedConfig(
@@ -123,6 +166,7 @@ class InnerTubeExtractor(
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val cachedConfig = getCachedPlayerConfig(useLoginCookies, nowMs)
         if (cachedConfig != null) {
+            diagnostics.usedAuthenticatedWatchPage = diagnostics.usedAuthenticatedWatchPage || useLoginCookies
             val cacheAgeMs = nowMs - cachedConfig.cachedAtMs
             YtLogger.d(
                 TAG,
@@ -187,6 +231,7 @@ class InnerTubeExtractor(
             }
 
         val configStart = Clock.System.now().toEpochMilliseconds()
+        diagnostics.usedAuthenticatedWatchPage = diagnostics.usedAuthenticatedWatchPage || useLoginCookies
         val freshConfig = configParser.fetchConfig(videoId, useLoginCookies)
         YtLogger.d(
             TAG,
@@ -280,6 +325,7 @@ class InnerTubeExtractor(
             )
         diagnostics.failures += batch.failures
         diagnostics.requestFailures += batch.requestFailures
+        diagnostics.attempts += batch.attempts
         val results = batch.playableResponses
         if (results.isNotEmpty()) diagnostics.sawPlayableResponse = true
         YtLogger.d(
@@ -362,6 +408,7 @@ class InnerTubeExtractor(
                         requireBoundedRange = requireBoundedRange,
                         rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
                         playbackTrackingUrl = playbackTrackingUrl,
+                        streamDiagnostics = diagnostics.snapshot(),
                     )
                 }
             }
@@ -470,6 +517,7 @@ class InnerTubeExtractor(
                 requireBoundedRange = requireBoundedRange,
                 rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
                 playbackTrackingUrl = playbackTrackingUrl,
+                streamDiagnostics = diagnostics.snapshot(),
             )
         }
 
@@ -480,7 +528,15 @@ class InnerTubeExtractor(
     private class ExtractionDiagnostics {
         val failures = mutableListOf<PlayabilityFailure>()
         val requestFailures = mutableListOf<Throwable>()
+        val attempts = mutableListOf<StreamAttemptDiagnostic>()
         var sawPlayableResponse = false
+        var usedAuthenticatedWatchPage = false
+
+        fun snapshot() =
+            StreamDiagnostics(
+                attempts = attempts.takeLast(32),
+                usedAuthenticatedWatchPage = usedAuthenticatedWatchPage,
+            )
     }
 
     private fun extractExpire(url: String): Long? {
@@ -564,7 +620,10 @@ class InnerTubeExtractor(
             }
 
             AudioQuality.LOW -> {
-                validFormats.minByOrNull { it.bitrate }
+                validFormats
+                    .filter { it.mimeType.contains("audio/mp4") }
+                    .minByOrNull { it.bitrate }
+                    ?: validFormats.minByOrNull { it.bitrate }
             }
         }
     }

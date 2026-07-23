@@ -16,14 +16,25 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
+import java.security.SecureRandom
+import java.util.Base64
 import java.util.Properties
 import java.util.prefs.Preferences
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import com.russhwolf.settings.Settings as KmpSettings
 
 private const val APP_DIR_NAME = "metrolist"
 private const val SETTINGS_FILE_NAME = "settings.properties"
 private const val SECRETS_FILE_NAME = "secrets.properties"
 private const val WINDOWS_SECRET_ENTROPY = "MetrolistDesktopSecretsV1"
+private const val MAC_KEYCHAIN_KEY_SERVICE = "com.metrolist.desktop.encryption-key-v1"
+private const val MAC_KEYCHAIN_KEY_ACCOUNT = "desktop-secrets"
+private const val MAC_LEGACY_KEYCHAIN_SERVICE = "com.metrolist.desktop"
+private const val MAC_SECRET_KEY_BYTES = 32
+private const val MAC_GCM_NONCE_BYTES = 12
+private val MAC_ENCRYPTED_FILE_MAGIC = byteArrayOf(0x4d, 0x4c, 0x53, 0x4b, 0x31)
 private const val LEGACY_PREFERENCES_MIGRATED = "desktopLegacyPreferencesMigrated"
 
 private val secretKeys =
@@ -311,7 +322,14 @@ private class UnavailableSecretStore(
     private val legacyFile: File,
     cause: Throwable,
 ) : SecretStore {
-    private val properties = loadProperties(legacyFile)
+    private val encryptedFilePresent =
+        legacyFile.exists() &&
+            legacyFile.length() > 0L &&
+            legacyFile.inputStream().use { input ->
+                val prefix = ByteArray(MAC_ENCRYPTED_FILE_MAGIC.size)
+                input.read(prefix) == prefix.size && prefix.contentEquals(MAC_ENCRYPTED_FILE_MAGIC)
+            }
+    private val properties = if (encryptedFilePresent) Properties() else loadProperties(legacyFile)
 
     init {
         System.err.println("Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.message}")
@@ -339,6 +357,19 @@ private class UnavailableSecretStore(
     override fun keys(): Set<String> = properties.stringPropertyNames()
 
     override fun flush() {
+        if (encryptedFilePresent) {
+            val recoveredStore =
+                runCatching { MacOsKeychainSecretStore(legacyFile) }
+                    .getOrElse {
+                        throw IllegalStateException(
+                            "Metrolist could not persist credentials while macOS Keychain is unavailable",
+                            it,
+                        )
+                    }
+            properties.forEach { (key, value) -> recoveredStore.put(key.toString(), value.toString()) }
+            recoveredStore.flush()
+            return
+        }
         ensureFileExists(legacyFile)
         restrictToOwner(legacyFile, false)
         atomicStore(legacyFile, properties, "Metrolist desktop secrets")
@@ -460,21 +491,50 @@ private class LinuxSecretServiceStore(
 }
 
 private class MacOsKeychainSecretStore(
-    legacyFile: File,
+    private val file: File,
 ) : SecretStore {
     private val properties = Properties()
+    private val encryptionKey = loadOrCreateEncryptionKey()
 
     init {
-        val loaded = runSecurity("find-generic-password", "-a", "desktop-secrets", "-s", "com.metrolist.desktop", "-w", allowMissing = true)
-        if (!loaded.isNullOrBlank()) {
-            val text = parseKeychainPayload(loaded)
-            text.byteInputStream().use { properties.load(it) }
+        var shouldMigrate = false
+        if (file.exists() && file.length() > 0L) {
+            val bytes = file.readBytes()
+            if (bytes.startsWith(MAC_ENCRYPTED_FILE_MAGIC)) {
+                decrypt(bytes).inputStream().use { properties.load(it) }
+            } else {
+                bytes.inputStream().use { properties.load(it) }
+                shouldMigrate = true
+            }
         }
-        if (legacyFile.exists() && legacyFile.length() > 0L) {
-            val legacy = loadProperties(legacyFile)
+
+        val legacyPayload =
+            runSecurity(
+                "find-generic-password",
+                "-a",
+                "desktop-secrets",
+                "-s",
+                MAC_LEGACY_KEYCHAIN_SERVICE,
+                "-w",
+                allowMissing = true,
+            )
+        if (!legacyPayload.isNullOrBlank()) {
+            val legacy = Properties()
+            parseKeychainPayload(legacyPayload).byteInputStream().use { legacy.load(it) }
             legacy.forEach { (key, value) -> if (!properties.containsKey(key)) properties[key] = value }
+            shouldMigrate = true
+        }
+
+        if (shouldMigrate) {
             flush()
-            check(legacyFile.delete()) { "Migrated secrets but could not delete legacy plaintext file ${legacyFile.absolutePath}" }
+            runSecurity(
+                "delete-generic-password",
+                "-a",
+                "desktop-secrets",
+                "-s",
+                MAC_LEGACY_KEYCHAIN_SERVICE,
+                allowMissing = true,
+            )
         }
     }
 
@@ -507,7 +567,59 @@ private class MacOsKeychainSecretStore(
                 properties.store(output, "Metrolist desktop secrets")
                 output.toString(StandardCharsets.UTF_8)
             }
-        runSecurity("add-generic-password", "-U", "-a", "desktop-secrets", "-s", "com.metrolist.desktop", "-w", payload)
+        atomicWrite(file, encrypt(payload.toByteArray(StandardCharsets.UTF_8)))
+    }
+
+    private fun loadOrCreateEncryptionKey(): ByteArray {
+        val stored =
+            runSecurity(
+                "find-generic-password",
+                "-a",
+                MAC_KEYCHAIN_KEY_ACCOUNT,
+                "-s",
+                MAC_KEYCHAIN_KEY_SERVICE,
+                "-w",
+                allowMissing = true,
+            )
+        if (!stored.isNullOrBlank()) {
+            return Base64.getDecoder().decode(stored).also {
+                check(it.size == MAC_SECRET_KEY_BYTES) { "Invalid macOS secrets encryption key" }
+            }
+        }
+
+        val generated = ByteArray(MAC_SECRET_KEY_BYTES).also(SecureRandom()::nextBytes)
+        runSecurity(
+            "add-generic-password",
+            "-U",
+            "-a",
+            MAC_KEYCHAIN_KEY_ACCOUNT,
+            "-s",
+            MAC_KEYCHAIN_KEY_SERVICE,
+            "-w",
+            Base64.getEncoder().encodeToString(generated),
+        )
+        return generated
+    }
+
+    private fun encrypt(input: ByteArray): ByteArray {
+        val nonce = ByteArray(MAC_GCM_NONCE_BYTES).also(SecureRandom()::nextBytes)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(encryptionKey, "AES"), GCMParameterSpec(128, nonce))
+        return MAC_ENCRYPTED_FILE_MAGIC + nonce + cipher.doFinal(input)
+    }
+
+    private fun decrypt(input: ByteArray): ByteArray {
+        check(input.startsWith(MAC_ENCRYPTED_FILE_MAGIC)) { "Invalid macOS secrets file" }
+        val nonceStart = MAC_ENCRYPTED_FILE_MAGIC.size
+        val payloadStart = nonceStart + MAC_GCM_NONCE_BYTES
+        check(input.size > payloadStart) { "Truncated macOS secrets file" }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            SecretKeySpec(encryptionKey, "AES"),
+            GCMParameterSpec(128, input.copyOfRange(nonceStart, payloadStart)),
+        )
+        return cipher.doFinal(input.copyOfRange(payloadStart, input.size))
     }
 
     private fun parseKeychainPayload(output: String): String {
@@ -541,6 +653,9 @@ private class MacOsKeychainSecretStore(
         throw IllegalStateException("macOS Keychain command failed ($exit): ${error.trim()}")
     }
 }
+
+private fun ByteArray.startsWith(prefix: ByteArray): Boolean =
+    size >= prefix.size && prefix.indices.all { index -> this[index] == prefix[index] }
 
 private class WindowsEncryptedSecretStore(
     private val file: File,

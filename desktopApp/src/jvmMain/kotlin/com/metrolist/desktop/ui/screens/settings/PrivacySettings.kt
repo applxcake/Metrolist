@@ -96,7 +96,7 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             ) {
                 SettingsToggle(
                     title = "Sentry error reporting",
-                    subtitle = "Send crashes, playback failures, and diagnostic context to help improve Metrolist",
+                    subtitle = "Send crashes and playback diagnostics including track metadata, stream clients, and user agents",
                     checked = Settings.shared.sentryEnabled,
                     onCheckedChange = SentryManager::setEnabled,
                     colorScheme = colorScheme,

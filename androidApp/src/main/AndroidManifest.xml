@@ -404,11 +404,6 @@
             android:label="@string/widget_music_player">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.metrolist.music.widget.PLAY_PAUSE" />
-                <action android:name="com.metrolist.music.widget.LIKE" />
-                <action android:name="com.metrolist.music.widget.NEXT" />
-                <action android:name="com.metrolist.music.widget.PREVIOUS" />
-                <action android:name="com.metrolist.music.widget.UPDATE_WIDGET" />
             </intent-filter>
 
             <meta-data
@@ -422,8 +417,6 @@
             android:label="@string/widget_playlists">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.metrolist.music.widget.playlists.PLAY_TARGET" />
-                <action android:name="com.metrolist.music.widget.playlists.UPDATE_WIDGET" />
             </intent-filter>
 
             <meta-data
@@ -437,16 +430,16 @@
             android:label="@string/widget_turntable">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.metrolist.music.widget.TURNTABLE_PLAY_PAUSE" />
-                <action android:name="com.metrolist.music.widget.TURNTABLE_NEXT" />
-                <action android:name="com.metrolist.music.widget.TURNTABLE_PREVIOUS" />
-                <action android:name="com.metrolist.music.widget.UPDATE_TURNTABLE_WIDGET" />
             </intent-filter>
 
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/turntable_widget_info" />
         </receiver>
+
+        <receiver
+            android:name="com.metrolist.android.widget.WidgetActionReceiver"
+            android:exported="false" />
 
         <activity
             android:name=".ui.screens.CrashActivity"

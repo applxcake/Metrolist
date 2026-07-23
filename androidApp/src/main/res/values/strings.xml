@@ -476,7 +476,7 @@
     <string name="privacy_history">History</string>
     <string name="privacy_diagnostics">Diagnostics</string>
     <string name="sentry_error_reporting">Sentry error and performance reporting</string>
-    <string name="sentry_error_reporting_desc">Send crashes, playback failures, performance traces, and profiles to help improve Metrolist. Enabled by default.</string>
+    <string name="sentry_error_reporting_desc">Send crashes, native tombstones, performance data, and playback diagnostics including track metadata, stream clients, and user agents. Enabled by default.</string>
     <string name="history_duration_desc">Minimum playback time before saving to history</string>
     <string name="privacy_blocklists">Blocklists</string>
     <string name="blocked_songs">Disliked songs</string>

@@ -6,6 +6,7 @@
 package com.metrolist.desktop.listentogether
 
 import com.metrolist.shared.listentogether.network.*
+import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -26,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -202,6 +204,8 @@ class ListenTogetherClient {
         private const val MAX_RECONNECT_DELAY_MS = 120000L
         private const val PING_INTERVAL_MS = 2_000L
         private const val MAX_LOG_ENTRIES = 500
+        private const val MAX_FRAME_SIZE_BYTES = 256L * 1024
+        private const val MESSAGE_QUEUE_CAPACITY = 64
         private const val SESSION_GRACE_PERIOD_MS = 10 * 60 * 1000L
 
         @Volatile
@@ -244,7 +248,11 @@ class ListenTogetherClient {
 
     private val _events = MutableSharedFlow<ListenTogetherEvent>()
     val events: SharedFlow<ListenTogetherEvent> = _events.asSharedFlow()
-    private val eventQueue = Channel<ListenTogetherEvent>(Channel.UNLIMITED)
+    private val eventQueue =
+        Channel<ListenTogetherEvent>(
+            capacity = MESSAGE_QUEUE_CAPACITY,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
 
     private data class OutgoingMessage(
         val session: DefaultClientWebSocketSession,
@@ -272,7 +280,10 @@ class ListenTogetherClient {
         }
     }
 
-    private val outgoingMessages = Channel<OutgoingMessage>(Channel.UNLIMITED)
+    private val outgoingMessages =
+        Channel<OutgoingMessage>(
+            capacity = MESSAGE_QUEUE_CAPACITY,
+        )
 
     private val codec = MessageCodec(true)
 
@@ -316,7 +327,9 @@ class ListenTogetherClient {
 
     private val client =
         HttpClient(CIO) {
-            install(WebSockets)
+            install(WebSockets) {
+                maxFrameSize = MAX_FRAME_SIZE_BYTES
+            }
             install(HttpTimeout) {
                 connectTimeoutMillis = 30_000
                 requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
@@ -325,7 +338,7 @@ class ListenTogetherClient {
         }
 
     fun setServerUrl(url: String) {
-        serverUrl = url
+        serverUrl = url.takeIf(::isAllowedListenTogetherServerUrl) ?: DEFAULT_SERVER_URL
     }
 
     private fun calculateBackoffDelay(attempt: Int): Long {
@@ -1000,7 +1013,14 @@ class ListenTogetherClient {
                 log(LogLevel.ERROR, "Failed to send message", "$type: socket not connected")
                 return
             }
-            outgoingMessages.trySend(OutgoingMessage(session, type, data))
+            if (outgoingMessages.trySend(OutgoingMessage(session, type, data)).isFailure) {
+                log(LogLevel.ERROR, "Failed to send message", "$type: outgoing queue is full")
+                scope.launch {
+                    runCatching {
+                        session.close(CloseReason(CloseReason.Codes.INTERNAL_ERROR, "Outgoing queue overflow"))
+                    }
+                }
+            }
         } catch (e: Exception) {
             log(LogLevel.ERROR, "Error encoding message", "$type: ${e.message}")
         }

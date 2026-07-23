@@ -17,8 +17,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -196,12 +197,21 @@ object DownloadManager {
                 if (downloadBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
                     return@withContext null
                 }
-                val bytes = response.readRawBytes()
-                if (bytes.size.toLong() > limit) return@withContext null
-                if (downloadBaseDir.usableSpace < bytes.size + 1024 * 1024L) return@withContext null
-                onProgress?.invoke(bytes.size.toLong(), totalBytes)
+                var written = 0L
                 temp.outputStream().use { output ->
-                    output.write(bytes)
+                    response.bodyAsChannel().toInputStream().use { input ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            written += count
+                            if (written > limit || downloadBaseDir.usableSpace < count + 1024 * 1024L) {
+                                throw IOException("Download limit or disk space exceeded")
+                            }
+                            output.write(buffer, 0, count)
+                            onProgress?.invoke(written, totalBytes)
+                        }
+                    }
                     output.flush()
                 }
                 val minimum = if (isImage) MIN_THUMBNAIL_BYTES else MIN_AUDIO_BYTES

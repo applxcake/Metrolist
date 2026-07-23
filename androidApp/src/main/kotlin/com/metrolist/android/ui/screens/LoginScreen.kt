@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
@@ -114,7 +115,6 @@ fun LoginScreen(
                                     ) {
                                         super.onPageStarted(view, url, favicon)
                                         isLoading = true
-                                        android.util.Log.d("LoginScreen", "Page started: $url")
                                     }
 
                                     override fun onPageFinished(
@@ -122,9 +122,12 @@ fun LoginScreen(
                                         url: String?,
                                     ) {
                                         isLoading = false
-                                        android.util.Log.d("LoginScreen", "Page finished: $url")
-
-                                        if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
+                                        val pageUri = url?.toUri()
+                                        if (
+                                            pageUri?.scheme == "https" &&
+                                            pageUri.host == "music.youtube.com" &&
+                                            !hasCompletedLogin
+                                        ) {
                                             hasCompletedLogin = true
 
                                             val cookie = CookieManager.getInstance().getCookie(url)
@@ -205,16 +208,49 @@ fun LoginScreen(
                                         super.onReceivedError(view, request, error)
                                         android.util.Log.e(
                                             "LoginScreen",
-                                            "WebView error: ${error.description} (${error.errorCode}) for ${request?.url}",
+                                            "WebView error: ${error.description} (${error.errorCode}) for ${request?.url?.host}",
                                         )
                                         errorMessage = resources.getString(R.string.page_load_failed_with_error, error.description)
                                         isLoading = false
+                                    }
+
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView,
+                                        request: android.webkit.WebResourceRequest,
+                                    ): Boolean {
+                                        if (!request.isForMainFrame) return false
+                                        return handleNavigation(request.url)
+                                    }
+
+                                    @Deprecated("Used for Android 6 WebView")
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView,
+                                        url: String,
+                                    ): Boolean = handleNavigation(url.toUri())
+
+                                    private fun handleNavigation(uri: android.net.Uri): Boolean {
+                                        val host = uri.host.orEmpty().lowercase()
+                                        val trusted =
+                                            uri.scheme == "https" &&
+                                                (
+                                                    host == "google.com" ||
+                                                        host.endsWith(".google.com") ||
+                                                        host == "youtube.com" ||
+                                                        host.endsWith(".youtube.com")
+                                                )
+                                        if (trusted) return false
+                                        if (uri.scheme == "http" || uri.scheme == "https") {
+                                            webViewContext.startActivitySafely(Intent(Intent.ACTION_VIEW, uri))
+                                        }
+                                        return true
                                     }
                                 }
                             settings.apply {
                                 javaScriptEnabled = true
                                 domStorageEnabled = true
-                                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                allowFileAccess = false
+                                allowContentAccess = false
                                 setSupportZoom(true)
                                 builtInZoomControls = true
                                 displayZoomControls = false

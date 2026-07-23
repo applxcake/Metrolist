@@ -287,6 +287,12 @@ object PlayerState {
                     }
 
                 currentTrack = song
+                song?.let {
+                    PlaybackErrorReporter.setActivePlayback(
+                        song = it,
+                        resource = player.currentPlaybackResource?.takeIf { resource -> resource.videoId == it.id },
+                    )
+                } ?: PlaybackErrorReporter.clearActivePlayback()
                 song?.let { streamRetryCount.remove(it.id) }
                 if (song?.id != lastBlockedAutoSkipSongId) {
                     lastBlockedAutoSkipSongId = null
@@ -674,12 +680,13 @@ object PlayerState {
     internal suspend fun fetchPlaybackResource(
         song: SongItem,
         showError: Boolean = false,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? = fetchPlaybackResource(song.id, song.toContentHints(), showError)
+    ): com.metrolist.shared.youtube.playback.PlaybackResource? = fetchPlaybackResource(song.id, song.toContentHints(), showError, song)
 
     internal suspend fun fetchPlaybackResource(
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
         showError: Boolean = false,
+        song: SongItem? = null,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? {
         val result = resolvePlaybackResource(videoId, hints)
         val failure = result.failure
@@ -689,7 +696,13 @@ object PlayerState {
             }
             PlaybackErrorReporter.report(
                 error = failure,
-                context = PlaybackErrorContext(stage = "stream_resolve_direct", videoId = videoId, recovered = false),
+                context =
+                    PlaybackErrorContext(
+                        stage = "stream_resolve_direct",
+                        videoId = videoId,
+                        recovered = false,
+                        song = song,
+                    ),
             )
         }
         return result.resource

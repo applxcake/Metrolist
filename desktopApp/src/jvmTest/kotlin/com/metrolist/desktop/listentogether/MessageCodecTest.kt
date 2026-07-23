@@ -7,8 +7,11 @@ import com.metrolist.shared.listentogether.network.PingPayload
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
 import com.metrolist.shared.listentogether.network.SyncStatePayload
 import com.metrolist.shared.listentogether.network.TrackInfo
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class MessageCodecTest {
@@ -95,5 +98,37 @@ class MessageCodecTest {
         val decoded = compressedCodec.decodePayload(type, bytes) as PlaybackActionPayload
 
         assertEquals(300, decoded.queue?.size)
+    }
+
+    @Test
+    fun rejectsOversizedEnvelope() {
+        assertFailsWith<IllegalArgumentException> {
+            codec.decode(ByteArray(256 * 1024 + 1))
+        }
+    }
+
+    @Test
+    fun rejectsCompressedPayloadBomb() {
+        val compressed =
+            ByteArrayOutputStream().use { output ->
+                GZIPOutputStream(output).use { gzip ->
+                    gzip.write(ByteArray(2 * 1024 * 1024 + 1))
+                }
+                output.toByteArray()
+            }
+        val envelope =
+            Listentogether.Envelope
+                .newBuilder()
+                .setType(MessageTypes.SYNC_PLAYBACK)
+                .setPayload(
+                    com.google.protobuf.ByteString
+                        .copyFrom(compressed),
+                ).setCompressed(true)
+                .build()
+                .toByteArray()
+
+        assertFailsWith<IllegalArgumentException> {
+            codec.decode(envelope)
+        }
     }
 }

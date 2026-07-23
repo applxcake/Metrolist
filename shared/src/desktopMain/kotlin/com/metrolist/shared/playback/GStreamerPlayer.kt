@@ -85,6 +85,9 @@ class GStreamerPlayer {
                     ),
                 )
             }
+            if (!elementAvailable("playbin")) {
+                setLoadFailure(missingPlayBinFailure())
+            }
             // Start a background thread for GStreamer's main loop to ensure signals/bus work
             val loopThread =
                 Thread({
@@ -242,6 +245,10 @@ class GStreamerPlayer {
         playbackSpeed = 1f
 
         try {
+            if (!elementAvailable("playbin")) {
+                setLoadFailure(missingPlayBinFailure())
+                return
+            }
             val bin = PlayBin("playbin")
 
             // Set audio sink explicitly
@@ -279,8 +286,12 @@ class GStreamerPlayer {
                 )
             }
 
-            val playUrl = if (!isRemote && url.startsWith("/")) "file://$url" else url
-            bin.setURI(java.net.URI.create(playUrl))
+            val playUri =
+                when {
+                    isRemote || url.startsWith("file:") -> java.net.URI.create(url)
+                    else -> File(url).toURI()
+                }
+            bin.setURI(playUri)
 
             bin.bus.connect(
                 Bus.EOS { source ->
@@ -362,6 +373,13 @@ class GStreamerPlayer {
         _loadFailure.value = failure
         _loadError.value = failure.message
     }
+
+    private fun missingPlayBinFailure() =
+        DesktopPlaybackFailure(
+            stage = "gstreamer_missing_playback",
+            message = "GStreamer playback plugins are missing. Install the base playback plugins and restart Metrolist.",
+            isReportable = false,
+        )
 
     private fun Throwable.hasUnsatisfiedNativeDependency(): Boolean {
         var current: Throwable? = this
@@ -478,6 +496,8 @@ class GStreamerPlayer {
     private fun elementAvailable(name: String): Boolean =
         try {
             ElementFactory.find(name) != null
+        } catch (_: LinkageError) {
+            false
         } catch (_: Exception) {
             false
         }

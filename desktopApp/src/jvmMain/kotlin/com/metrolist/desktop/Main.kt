@@ -190,11 +190,16 @@ fun WindowScope.App(
                 )
             }
             if (UiState.showSignIn) {
-                com.metrolist.desktop.ui.screens.LoginDialog(
-                    onDismissRequest = { UiState.showSignIn = false },
-                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                        AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
+                com.metrolist.desktop.ui.components.TokenLoginDialog(
+                    onDismiss = { UiState.showSignIn = false },
+                    onSaved = {
                         UiState.showSignIn = false
+                        UiState.isRefreshingApp = true
+                        HomeState.fetchLibraryData(force = true)
+                        UiState.appRefreshKey++
+                        HomeState.fetchHomeData {
+                            UiState.isRefreshingApp = false
+                        }
                     },
                 )
             }

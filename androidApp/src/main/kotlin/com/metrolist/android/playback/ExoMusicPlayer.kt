@@ -248,8 +248,12 @@ class ExoMusicPlayer {
 
         exoPlayer =
             ExoPlayer
-                .Builder(context, StableAudioRenderersFactory(context))
-                .setAudioAttributes(audioAttributes, true)
+                .Builder(
+                    context,
+                    StableAudioRenderersFactory(context).apply {
+                        setEnableDecoderFallback(true)
+                    },
+                ).setAudioAttributes(audioAttributes, true)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .apply {
@@ -371,8 +375,12 @@ class ExoMusicPlayer {
 
         outgoingCrossfadePlayer =
             ExoPlayer
-                .Builder(context, StableAudioRenderersFactory(context))
-                .setAudioAttributes(audioAttributes, false)
+                .Builder(
+                    context,
+                    StableAudioRenderersFactory(context).apply {
+                        setEnableDecoderFallback(true)
+                    },
+                ).setAudioAttributes(audioAttributes, false)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
                 .apply { applyAudioPreferences(this) }
@@ -401,6 +409,7 @@ class ExoMusicPlayer {
         playbackGeneration++
         rememberPlaybackResource(resource)
         currentResource = resource
+        PlaybackErrorReporter.setActivePlayback(song, resource)
         lastResolvedRangeHeader = null
         if (resource.requireBoundedRange) {
             lastRangeRecoveryKey = null
@@ -486,6 +495,7 @@ class ExoMusicPlayer {
         _currentPosition.value = 0L
         _duration.value = 0L
         currentResource = null
+        PlaybackErrorReporter.clearActivePlayback()
         resourcesByVideoId.clear()
         knownSongsByVideoId.clear()
         lastResolvedRangeHeader = null
@@ -535,6 +545,7 @@ class ExoMusicPlayer {
 
     fun release() {
         Timber.tag(TAG).d("release player")
+        PlaybackErrorReporter.clearActivePlayback()
         initialBufferRecoveryJob?.cancel()
         activeCrossfadeGeneration = 0L
         crossfadeGeneration++
@@ -656,6 +667,7 @@ class ExoMusicPlayer {
                     _effectiveArtworkUrl.value = null
                     _effectiveArtworkSongId = null
                     _currentSong.value = _songQueue.value.getOrNull(index)
+                    updatePlaybackTelemetry()
                 }
 
                 override fun onTimelineChanged(
@@ -684,6 +696,7 @@ class ExoMusicPlayer {
         resourcesByVideoId.clear()
         knownSongsByVideoId.clear()
         currentResource = null
+        PlaybackErrorReporter.clearActivePlayback()
     }
 
     fun skipToNext() {
@@ -779,8 +792,19 @@ class ExoMusicPlayer {
             mediaId?.let { resourcesByVideoId[it] }
                 ?: currentResource?.takeIf { it.videoId == mediaId }
         _currentSong.value = _songQueue.value.getOrNull(index)
+        updatePlaybackTelemetry()
         if (crossfadeJob?.isActive != true) crossfadeFactor = 1f
         updateNormalizationGain(currentResource)
+    }
+
+    private fun updatePlaybackTelemetry() {
+        val song = _currentSong.value
+        val resource = currentResource
+        if (song != null && resource != null) {
+            PlaybackErrorReporter.setActivePlayback(song, resource)
+        } else {
+            PlaybackErrorReporter.clearActivePlayback()
+        }
     }
 
     private fun applyAudioPreferences(player: ExoPlayer) {

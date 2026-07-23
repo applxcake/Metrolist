@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.youtube.extraction.models.ClientResult
+import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.StreamResolveException
 
 internal data class PlayabilityFailure(
@@ -12,6 +13,7 @@ internal data class PlayerResponseBatch(
     val playableResponses: List<ClientResult>,
     val failures: List<PlayabilityFailure>,
     val requestFailures: List<Throwable>,
+    val attempts: List<StreamAttemptDiagnostic>,
 )
 
 internal fun classifyPlayabilityFailures(failures: List<PlayabilityFailure>): StreamResolveException.Reason? {

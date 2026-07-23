@@ -292,7 +292,7 @@ class MetrolistWidgetManager(
         PendingIntent.getBroadcast(
             context,
             requestCode,
-            Intent(context, MusicWidgetReceiver::class.java).apply { this.action = action },
+            Intent(context, WidgetActionReceiver::class.java).apply { this.action = action },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -303,7 +303,7 @@ class MetrolistWidgetManager(
         PendingIntent.getBroadcast(
             context,
             requestCode,
-            Intent(context, TurntableWidgetReceiver::class.java).apply { this.action = action },
+            Intent(context, WidgetActionReceiver::class.java).apply { this.action = action },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 }

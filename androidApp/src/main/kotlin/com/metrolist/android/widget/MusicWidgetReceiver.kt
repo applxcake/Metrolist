@@ -45,14 +45,6 @@ class MusicWidgetReceiver :
         intent: Intent,
     ) {
         super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_PLAY_PAUSE,
-            ACTION_LIKE,
-            ACTION_NEXT,
-            ACTION_PREVIOUS,
-            ACTION_UPDATE_WIDGET,
-            -> startMusicService(context, intent.action!!)
-        }
     }
 
     private fun requestWidgetRefresh(context: Context) {

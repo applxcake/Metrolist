@@ -279,10 +279,12 @@ class AudioCacheManager(
             } else {
                 null
             }
+        contentLength?.let { validateDownloadSize(tempFile, it) }
         client.newCall(buildRequest(resource, boundedRange)).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}")
             val body = response.body
             val totalBytes = contentLength ?: body.contentLength().takeIf { it > 0L }
+            totalBytes?.let { validateDownloadSize(tempFile, it) }
             tempFile.outputStream().use { output ->
                 body.byteStream().use { input ->
                     val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
@@ -293,6 +295,12 @@ class AudioCacheManager(
                         if (control?.isCancelled == true) error("Download cancelled")
                         val read = input.read(buffer)
                         if (read == -1) break
+                        check(downloadedBytes + read <= (contentLength ?: MAX_AUDIO_BYTES)) {
+                            "Audio download exceeded the expected size"
+                        }
+                        check(tempFile.parentFile?.usableSpace ?: 0L > read + MIN_FREE_SPACE_BYTES) {
+                            "Insufficient space for audio download"
+                        }
                         output.write(buffer, 0, read)
                         downloadedBytes += read
                         if (downloadedBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
@@ -316,17 +324,13 @@ class AudioCacheManager(
         val probe = probeRange(resource)
         val totalBytes = resource.contentLengthBytes ?: probe?.totalBytes ?: return null
         if (totalBytes <= 0L) return null
+        validateDownloadSize(tempFile, totalBytes)
 
         val chunkSize = resource.rangeChunkSizeBytes.coerceAtLeast(MIN_RANGE_CHUNK_BYTES)
-        val chunks =
-            generateSequence(0L) { start ->
-                val next = start + chunkSize
-                if (next < totalBytes) next else null
-            }.map { start -> start to minOf(start + chunkSize - 1, totalBytes - 1) }
-                .toList()
-        if (chunks.size <= 1) return null
+        val chunkCount = (totalBytes + chunkSize - 1) / chunkSize
+        if (chunkCount <= 1) return null
 
-        Timber.tag(TAG).d("range download start videoId=%s bytes=%d chunks=%d", resource.videoId, totalBytes, chunks.size)
+        Timber.tag(TAG).d("range download start videoId=%s bytes=%d chunks=%d", resource.videoId, totalBytes, chunkCount)
         withContext(Dispatchers.IO) {
             RandomAccessFile(tempFile, "rw").use { it.setLength(totalBytes) }
         }
@@ -334,7 +338,15 @@ class AudioCacheManager(
         val mimeType = arrayOf(probe?.mimeType)
 
         coroutineScope {
-            chunks.chunked(PARALLEL_RANGE_DOWNLOADS).forEach { batch ->
+            var batchStart = 0L
+            while (batchStart < totalBytes) {
+                val batch =
+                    buildList {
+                        repeat(PARALLEL_RANGE_DOWNLOADS) { offset ->
+                            val start = batchStart + offset * chunkSize
+                            if (start < totalBytes) add(start to minOf(start + chunkSize - 1, totalBytes - 1))
+                        }
+                    }
                 batch
                     .map { (start, end) ->
                         async(Dispatchers.IO) {
@@ -352,6 +364,7 @@ class AudioCacheManager(
                             }
                         }
                     }.awaitAll()
+                batchStart += PARALLEL_RANGE_DOWNLOADS * chunkSize
             }
         }
         onProgress(totalBytes, totalBytes)
@@ -391,23 +404,37 @@ class AudioCacheManager(
         client.newCall(buildRequest(resource, "bytes=$start-$end")).execute().use { response ->
             if (response.code != 206) error("HTTP ${response.code}")
             val body = response.body
+            val expectedBytes = end - start + 1
+            val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
+            val rangeMatch = CONTENT_RANGE.matchEntire(contentRange) ?: error("Invalid Content-Range")
+            check(rangeMatch.groupValues[1].toLong() == start)
+            check(rangeMatch.groupValues[2].toLong() == end)
+            check(rangeMatch.groupValues[3].toLong() == totalBytes)
+            check(body.contentLength().let { it < 0L || it <= expectedBytes }) { "Range response exceeded requested size" }
             RandomAccessFile(tempFile, "rw").use { output ->
                 output.seek(start)
                 body.byteStream().use { input ->
                     val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
                     var lastProgressBytes = downloadedBytes.get()
+                    var chunkBytes = 0L
                     while (true) {
                         control?.awaitIfPaused()
                         if (control?.isCancelled == true) error("Download cancelled")
                         val read = input.read(buffer)
                         if (read == -1) break
+                        check(chunkBytes + read <= expectedBytes) { "Range response exceeded requested size" }
+                        check(tempFile.parentFile?.usableSpace ?: 0L > read + MIN_FREE_SPACE_BYTES) {
+                            "Insufficient space for audio download"
+                        }
                         output.write(buffer, 0, read)
+                        chunkBytes += read
                         val currentBytes = downloadedBytes.addAndGet(read.toLong())
                         if (currentBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
                             lastProgressBytes = currentBytes
                             onProgress(currentBytes.coerceAtMost(totalBytes), totalBytes)
                         }
                     }
+                    check(chunkBytes == expectedBytes) { "Incomplete range response" }
                 }
             }
             return body.contentType()?.toString()?.substringBefore(';')
@@ -418,6 +445,16 @@ class AudioCacheManager(
         val totalBytes: Long,
         val mimeType: String?,
     )
+
+    private fun validateDownloadSize(
+        file: File,
+        bytes: Long,
+    ) {
+        check(bytes in 1..MAX_AUDIO_BYTES) { "Invalid audio download size" }
+        check(file.parentFile?.usableSpace ?: 0L > bytes + MIN_FREE_SPACE_BYTES) {
+            "Insufficient space for audio download"
+        }
+    }
 
     private suspend fun evictIfNeeded() {
         val maxMb = Settings.shared.maxSongCacheSize
@@ -501,6 +538,9 @@ class AudioCacheManager(
         private const val PARALLEL_RANGE_DOWNLOADS = 4
         private const val PROGRESS_STEP_BYTES = 256 * 1024L
         private const val MIN_AUDIO_BYTES = 1024L
+        private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
+        private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
+        private val CONTENT_RANGE = Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+)")
         private const val TAG = "AudioCacheManager"
     }
 }

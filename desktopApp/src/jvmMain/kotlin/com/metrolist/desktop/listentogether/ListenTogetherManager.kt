@@ -141,7 +141,13 @@ class ListenTogetherManager(
     val autoApproveJoins = MutableStateFlow(prefs.getProperty(KEY_AUTO_APPROVE_JOINS, false.toString()).toBoolean())
     val autoApproveSuggestions = MutableStateFlow(prefs.getProperty(KEY_AUTO_APPROVE_SUGGESTIONS, false.toString()).toBoolean())
     val syncHostVolumeEnabled = MutableStateFlow(prefs.getProperty(KEY_SYNC_VOLUME, true.toString()).toBoolean())
-    val serverUrl = MutableStateFlow(prefs.getProperty(KEY_SERVER_URL, ListenTogetherServers.defaultServerUrl))
+    val serverUrl =
+        MutableStateFlow(
+            prefs
+                .getProperty(KEY_SERVER_URL, ListenTogetherServers.defaultServerUrl)
+                .takeIf(::isAllowedListenTogetherServerUrl)
+                ?: ListenTogetherServers.defaultServerUrl,
+        )
     val customServerUrls = MutableStateFlow(loadCustomServerUrls())
     val servers: StateFlow<List<ListenTogetherServer>> =
         customServerUrls
@@ -194,7 +200,7 @@ class ListenTogetherManager(
             .getProperty(KEY_CUSTOM_SERVERS, "")
             .split(LIST_SEPARATOR)
             .map { it.trim() }
-            .filter { it.startsWith("ws://") || it.startsWith("wss://") }
+            .filter(::isAllowedListenTogetherServerUrl)
             .distinct()
 
     private fun saveCustomServers() {
@@ -1226,7 +1232,12 @@ class ListenTogetherManager(
     }
 
     fun setServerUrl(url: String) {
-        val normalizedUrl = url.trim().ifBlank { ListenTogetherServers.defaultServerUrl }
+        val normalizedUrl =
+            url
+                .trim()
+                .ifBlank { ListenTogetherServers.defaultServerUrl }
+                .takeIf(::isAllowedListenTogetherServerUrl)
+                ?: ListenTogetherServers.defaultServerUrl
         serverUrl.value = normalizedUrl
         client.setServerUrl(normalizedUrl)
     }
@@ -1249,10 +1260,7 @@ class ListenTogetherManager(
         }
     }
 
-    fun isValidServerUrl(url: String): Boolean {
-        val normalizedUrl = url.trim()
-        return normalizedUrl.startsWith("ws://") || normalizedUrl.startsWith("wss://")
-    }
+    fun isValidServerUrl(url: String): Boolean = isAllowedListenTogetherServerUrl(url.trim())
 
     fun setUsername(name: String) {
         username.value = name

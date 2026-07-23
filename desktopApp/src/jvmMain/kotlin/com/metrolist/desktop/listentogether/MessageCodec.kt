@@ -21,6 +21,8 @@ class MessageCodec(
     companion object {
         private const val TAG = "MessageCodec"
         private const val COMPRESSION_THRESHOLD = 100 // Only compress if > 100 bytes
+        private const val MAX_ENVELOPE_BYTES = 256 * 1024
+        private const val MAX_PAYLOAD_BYTES = 2 * 1024 * 1024
     }
 
     /**
@@ -77,13 +79,15 @@ class MessageCodec(
      * Decode protobuf message
      */
     private fun decodeProtobuf(data: ByteArray): Pair<String, ByteArray> {
+        require(data.size <= MAX_ENVELOPE_BYTES) { "Listen Together envelope exceeds the size limit" }
         val envelope = Listentogether.Envelope.parseFrom(data)
 
         var payloadBytes = envelope.payload.toByteArray()
 
         if (envelope.compressed) {
-            payloadBytes = decompressData(payloadBytes) ?: payloadBytes
+            payloadBytes = decompressData(payloadBytes)
         }
+        require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
 
         return Pair(envelope.type, payloadBytes)
     }
@@ -102,15 +106,25 @@ class MessageCodec(
     /**
      * Decompress GZIP data
      */
-    private fun decompressData(data: ByteArray): ByteArray? =
+    private fun decompressData(data: ByteArray): ByteArray {
         try {
-            val inputStream = ByteArrayInputStream(data)
-            GZIPInputStream(inputStream).use { gzip ->
-                gzip.readBytes()
+            return GZIPInputStream(ByteArrayInputStream(data)).use { gzip ->
+                val output = ByteArrayOutputStream(minOf(data.size * 4, MAX_PAYLOAD_BYTES))
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = gzip.read(buffer)
+                    if (count < 0) break
+                    require(output.size() + count <= MAX_PAYLOAD_BYTES) {
+                        "Compressed Listen Together payload exceeds the size limit"
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
             }
         } catch (e: Exception) {
-            null
+            throw IllegalArgumentException("Invalid compressed Listen Together payload", e)
         }
+    }
 
     /**
      * Convert Kotlin objects to protobuf messages

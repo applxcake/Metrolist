@@ -1,5 +1,6 @@
 package com.metrolist.shared.youtube.extraction.models
 
+import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import kotlin.time.Instant
 
 data class ExtractedStream(
@@ -19,4 +20,5 @@ data class ExtractedStream(
     val requireBoundedRange: Boolean,
     val rangeChunkSizeBytes: Long,
     val playbackTrackingUrl: String? = null,
+    val streamDiagnostics: StreamDiagnostics? = null,
 )

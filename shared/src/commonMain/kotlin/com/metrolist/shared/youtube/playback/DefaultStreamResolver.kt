@@ -291,5 +291,6 @@ class DefaultStreamResolver(
             requireBoundedRange = requireBoundedRange,
             rangeChunkSizeBytes = rangeChunkSizeBytes,
             playbackTrackingUrl = playbackTrackingUrl,
+            streamDiagnostics = streamDiagnostics,
         )
 }

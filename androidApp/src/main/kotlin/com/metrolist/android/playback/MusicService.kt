@@ -68,6 +68,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.AudioQuality
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -97,6 +98,7 @@ import kotlinx.serialization.json.Json
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.MalformedURLException
 import java.net.SocketTimeoutException
@@ -269,7 +271,8 @@ class MusicService :
             super.onBind(intent)
         }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
+        mediaSession?.takeIf { controllerInfo.isTrusted }
 
     override fun onCreate() {
         super.onCreate()
@@ -379,6 +382,8 @@ class MusicService :
                                 profileId = failure.profileId,
                                 responseCode = failure.responseCode,
                                 recovered = false,
+                                song = player.currentSong.value,
+                                resource = player.currentPlaybackResource,
                             ),
                     )
                     showPlaybackErrorToast(reasonFromThrowable(e))
@@ -461,6 +466,108 @@ class MusicService :
         mediaId: String?,
         error: PlaybackException,
     ) {
+        if (mediaId != null) {
+            val resource = player.currentPlaybackResource
+            val causes =
+                generateSequence<Throwable>(error) { current ->
+                    current.cause?.takeUnless { cause -> cause === current }
+                }
+            if (resource?.profileId == "cached-audio" && causes.any { it is FileNotFoundException }) {
+                recoverMissingCachedPlayback(mediaId, error)
+                return
+            }
+            if (
+                error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
+                resource?.mimeType?.contains("webm", ignoreCase = true) == true
+            ) {
+                recoverWithCompatibleAudio(mediaId, error, resource)
+                return
+            }
+        }
+        finishTerminalPlaybackError(mediaId, error)
+    }
+
+    private fun recoverMissingCachedPlayback(
+        mediaId: String,
+        originalError: PlaybackException,
+    ) {
+        val song =
+            player.currentSong.value?.takeIf { it.id == mediaId }
+                ?: return finishTerminalPlaybackError(mediaId, originalError)
+        val playbackGeneration = player.currentPlaybackGeneration
+        val resumePosition = player.currentPosition.value
+        serviceScope.launch {
+            val result = fetchPlaybackResource(mediaId, song.toContentHints())
+            if (player.currentSong.value?.id != mediaId || player.currentPlaybackGeneration != playbackGeneration) return@launch
+            val resource = result.resource
+            if (resource != null) {
+                player.play(song, resource, resumePosition)
+                PlaybackErrorReporter.report(
+                    originalError,
+                    PlaybackErrorContext(stage = "cache_recovery", videoId = mediaId, recovered = true),
+                )
+            } else {
+                result.failure?.let { Timber.tag(TAG).w(it, "Failed to recover missing cached audio") }
+                finishTerminalPlaybackError(mediaId, originalError, result.failure)
+            }
+        }
+    }
+
+    private fun recoverWithCompatibleAudio(
+        mediaId: String,
+        originalError: PlaybackException,
+        failedResource: PlaybackResource,
+    ) {
+        val song =
+            player.currentSong.value?.takeIf { it.id == mediaId }
+                ?: return finishTerminalPlaybackError(mediaId, originalError)
+        val playbackGeneration = player.currentPlaybackGeneration
+        val resumePosition = player.currentPosition.value
+        serviceScope.launch {
+            var fallbackResource: PlaybackResource? = null
+            try {
+                streamResolver.reportPlaybackFailure(
+                    videoId = mediaId,
+                    clientName = failedResource.clientName,
+                    responseCode = null,
+                    profileId = failedResource.profileId,
+                )
+                val resource = streamResolver.refresh(mediaId, song.toContentHints(), AudioQuality.LOW)
+                fallbackResource = resource
+                check(
+                    resource.mimeType?.contains("audio/mp4", ignoreCase = true) == true ||
+                        resource.codecs?.contains("mp4a", ignoreCase = true) == true,
+                ) { "No compatible AAC stream was available" }
+                if (player.currentSong.value?.id != mediaId || player.currentPlaybackGeneration != playbackGeneration) return@launch
+                player.play(song, resource, resumePosition)
+                PlaybackErrorReporter.report(
+                    originalError,
+                    PlaybackErrorContext(
+                        stage = "decoder_fallback",
+                        videoId = mediaId,
+                        clientName = failedResource.clientName,
+                        profileId = failedResource.profileId,
+                        playerErrorCode = originalError.errorCode,
+                        recovered = true,
+                    ),
+                )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.tag(TAG).w(error, "Compatible audio fallback failed videoId=%s", mediaId)
+                if (player.currentSong.value?.id == mediaId && player.currentPlaybackGeneration == playbackGeneration) {
+                    finishTerminalPlaybackError(mediaId, originalError, error, fallbackResource)
+                }
+            }
+        }
+    }
+
+    private fun finishTerminalPlaybackError(
+        mediaId: String?,
+        error: PlaybackException,
+        diagnosticError: Throwable? = null,
+        diagnosticResource: PlaybackResource? = null,
+    ) {
         Timber.tag(TAG).w(
             error,
             "playback error mediaId=%s index=%d queueSize=%d state=%d playWhenReady=%s",
@@ -470,18 +577,26 @@ class MusicService :
             player.exoPlayerInstance?.playbackState ?: Player.STATE_IDLE,
             player.exoPlayerInstance?.playWhenReady ?: false,
         )
+        val reportError =
+            diagnosticError?.let { diagnostic ->
+                IllegalStateException("Playback recovery failed after the original player error", error).apply {
+                    addSuppressed(diagnostic)
+                }
+            } ?: error
         PlaybackErrorReporter.report(
-            error = error,
+            error = reportError,
             context =
                 PlaybackErrorContext(
                     stage = "player_runtime",
                     videoId = mediaId,
-                    clientName = player.currentPlaybackResource?.clientName,
-                    profileId = player.currentPlaybackResource?.profileId,
+                    clientName = (diagnosticResource ?: player.currentPlaybackResource)?.clientName,
+                    profileId = (diagnosticResource ?: player.currentPlaybackResource)?.profileId,
                     playerErrorCode = error.errorCode,
                     queueIndex = player.currentMediaItemIndex,
                     queueSize = player.mediaItemCount,
                     recovered = false,
+                    song = player.currentSong.value,
+                    resource = diagnosticResource ?: player.currentPlaybackResource,
                 ),
         )
         mediaId?.let(::skipCurrentAfterPlaybackError)
@@ -578,9 +693,14 @@ class MusicService :
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult =
-            MediaSession.ConnectionResult
-                .AcceptedResultBuilder(session)
-                .build()
+            if (controller.isTrusted) {
+                MediaSession.ConnectionResult
+                    .AcceptedResultBuilder(session)
+                    .build()
+            } else {
+                Timber.tag(TAG).w("Rejected untrusted media controller package=%s", controller.packageName)
+                MediaSession.ConnectionResult.reject()
+            }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -1971,7 +2091,13 @@ class MusicService :
                     result.failure?.let { failure ->
                         PlaybackErrorReporter.report(
                             error = failure,
-                            context = PlaybackErrorContext(stage = "stream_resolve_direct", videoId = song.id, recovered = false),
+                            context =
+                                PlaybackErrorContext(
+                                    stage = "stream_resolve_direct",
+                                    videoId = song.id,
+                                    recovered = false,
+                                    song = song,
+                                ),
                         )
                     }
                     showPlaybackErrorToast(result.errorReason ?: getString(R.string.playback_unable_to_play_track))
@@ -2269,7 +2395,7 @@ class MusicService :
         startIndex: Int,
     ): QueueSeedResult? {
         if (songs.isEmpty()) return null
-        var lastReportableFailure: Pair<String, Throwable>? = null
+        var lastReportableFailure: Pair<SongItem, Throwable>? = null
 
         val boundedStartIndex = startIndex.coerceIn(0, songs.lastIndex)
         val probeOrder = mutableListOf<Int>()
@@ -2296,7 +2422,7 @@ class MusicService :
                 )
             }
             result.failure?.takeIf { it.shouldReportPlaybackFailure() }?.let { failure ->
-                lastReportableFailure = song.id to failure
+                lastReportableFailure = song to failure
             }
             Timber.tag(TAG).w(
                 "playQueue seed skip songId=%s reason=%s",
@@ -2305,15 +2431,16 @@ class MusicService :
             )
         }
 
-        lastReportableFailure?.let { (videoId, failure) ->
+        lastReportableFailure?.let { (song, failure) ->
             PlaybackErrorReporter.report(
                 error = failure,
                 context =
                     PlaybackErrorContext(
                         stage = "stream_resolve_queue",
-                        videoId = videoId,
+                        videoId = song.id,
                         queueSize = songs.size,
                         recovered = false,
+                        song = song,
                     ),
             )
         }
@@ -3139,6 +3266,7 @@ class MusicService :
                                 queueIndex = index,
                                 queueSize = player.mediaItemCount,
                                 recovered = false,
+                                song = song,
                             ),
                     )
                 }

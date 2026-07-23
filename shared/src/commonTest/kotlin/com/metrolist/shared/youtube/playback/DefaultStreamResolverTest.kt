@@ -31,6 +31,13 @@ class DefaultStreamResolverTest {
             val cachedLow = resolver.resolve("video", audioQuality = AudioQuality.LOW)
             val high = resolver.resolve("video", audioQuality = AudioQuality.VERY_HIGH)
             assertEquals(low.url, cachedLow.url)
+            assertEquals(
+                "FakeAgent/1.0",
+                low.streamDiagnostics
+                    ?.attempts
+                    ?.single()
+                    ?.userAgent,
+            )
             assertNotEquals(low.url, high.url)
             assertEquals(2, extractor.calls)
 
@@ -54,6 +61,47 @@ class DefaultStreamResolverTest {
 
             assertEquals(1, extractor.calls)
             assertEquals(1, resources.map { it.url }.distinct().size)
+        }
+
+    @Test
+    fun streamResolveFailuresKeepAttemptDiagnostics() =
+        runBlocking {
+            val diagnostics =
+                StreamDiagnostics(
+                    attempts =
+                        listOf(
+                            StreamAttemptDiagnostic(
+                                clientName = "ANDROID_VR",
+                                profileId = null,
+                                userAgent = "FakeAgent/2.0",
+                                outcome = "playability:UNPLAYABLE",
+                            ),
+                        ),
+                    usedAuthenticatedWatchPage = true,
+                )
+            val resolver =
+                DefaultStreamResolver(
+                    FakeStreamExtractor(
+                        failure =
+                            StreamResolveException(
+                                reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                                message = "No playable stream",
+                                diagnostics = diagnostics,
+                            ),
+                    ),
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                )
+
+            val error = assertFailsWith<StreamResolveException> { resolver.resolve("video") }
+
+            assertEquals(
+                "FakeAgent/2.0",
+                error.diagnostics
+                    ?.attempts
+                    ?.single()
+                    ?.userAgent,
+            )
+            assertEquals(true, error.diagnostics?.usedAuthenticatedWatchPage)
         }
 
     @Test
@@ -103,6 +151,7 @@ class DefaultStreamResolverTest {
         private val delayMs: Long = 0L,
         private val started: CompletableDeferred<Unit>? = null,
         private val release: CompletableDeferred<Unit>? = null,
+        private val failure: StreamResolveException? = null,
     ) : StreamExtractor {
         var calls = 0
 
@@ -115,6 +164,7 @@ class DefaultStreamResolverTest {
             audioQuality: AudioQuality,
         ): ExtractedStream {
             calls++
+            failure?.let { throw it }
             started?.complete(Unit)
             release?.await()
             if (delayMs > 0L) delay(delayMs)
@@ -134,6 +184,19 @@ class DefaultStreamResolverTest {
                 profileId = "profile",
                 requireBoundedRange = false,
                 rangeChunkSizeBytes = 0L,
+                streamDiagnostics =
+                    StreamDiagnostics(
+                        attempts =
+                            listOf(
+                                StreamAttemptDiagnostic(
+                                    clientName = "client",
+                                    profileId = "profile",
+                                    userAgent = "FakeAgent/1.0",
+                                    outcome = "playable_response",
+                                ),
+                            ),
+                        usedAuthenticatedWatchPage = false,
+                    ),
             )
         }
     }

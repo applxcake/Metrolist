@@ -91,8 +91,6 @@ kotlin {
                 }
                 implementation(libs.okhttp)
                 implementation(libs.room.runtime)
-                api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
-
                 implementation(libs.materialKolor)
 
                 implementation(libs.compose.reorderable)

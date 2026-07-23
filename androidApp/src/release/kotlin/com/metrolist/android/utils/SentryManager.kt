@@ -38,12 +38,17 @@ object SentryManager {
             options.tracesSampleRate = 1.0
             options.isDebug = false
             options.environment = "production"
+            options.isSendDefaultPii = false
             options.isEnableUncaughtExceptionHandler = true
             options.isAnrEnabled = true
             options.isAttachAnrThreadDump = true
             options.isTombstoneEnabled = true
             options.isAttachRawTombstone = true
             options.addInAppInclude("com.metrolist")
+            options.beforeSend =
+                io.sentry.SentryOptions.BeforeSendCallback { event, _ ->
+                    event.takeUnless { it.getTag("playback.recovered") == "true" }
+                }
         }
     }
 }

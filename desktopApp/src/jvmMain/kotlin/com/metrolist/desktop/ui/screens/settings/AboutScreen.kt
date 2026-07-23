@@ -54,6 +54,10 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import org.jetbrains.compose.resources.painterResource
 
+private fun androidx.compose.ui.platform.UriHandler.openUriSafely(uri: String) {
+    runCatching { openUri(uri) }
+}
+
 private data class Contributor(
     val name: String,
     val role: String,
@@ -126,19 +130,19 @@ private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilledTonalButton(
-            onClick = { uriHandler.openUri("https://lamp.delivery") },
+            onClick = { uriHandler.openUriSafely("https://lamp.delivery") },
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIcons.Outlined.Language, contentDescription = null)
         }
         FilledTonalButton(
-            onClick = { uriHandler.openUri("https://github.com/l6t9") },
+            onClick = { uriHandler.openUriSafely("https://github.com/l6t9") },
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIconsBrand.Github, contentDescription = null)
         }
         FilledTonalButton(
-            onClick = { uriHandler.openUri("https://www.youtube.com/@LampDelivery") },
+            onClick = { uriHandler.openUriSafely("https://www.youtube.com/@LampDelivery") },
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
             Icon(MetrolistIconsBrand.Youtube, contentDescription = null)
@@ -293,7 +297,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
                 Spacer(Modifier.height(16.dp))
 
                 Button(
-                    onClick = { uriHandler.openUri("https://buymeacoffee.com/l6t9") },
+                    onClick = { uriHandler.openUriSafely("https://buymeacoffee.com/l6t9") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = CircleShape,
                     colors =
@@ -336,11 +340,11 @@ fun AboutScreen(colorScheme: ColorScheme) {
                         Text(text = contributor.role, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
                     }
                     if (contributor.sponsorUrl != null) {
-                        androidx.compose.material3.IconButton(onClick = { uriHandler.openUri(contributor.sponsorUrl) }) {
+                        androidx.compose.material3.IconButton(onClick = { uriHandler.openUriSafely(contributor.sponsorUrl) }) {
                             Icon(MetrolistIconsBrand.BuyMeACoffee, contentDescription = "Sponsor", tint = colorScheme.primary)
                         }
                     }
-                    androidx.compose.material3.IconButton(onClick = { uriHandler.openUri(contributor.githubUrl) }) {
+                    androidx.compose.material3.IconButton(onClick = { uriHandler.openUriSafely(contributor.githubUrl) }) {
                         Icon(MetrolistIconsBrand.Github, contentDescription = "GitHub", tint = colorScheme.onSurfaceVariant)
                     }
                 }
@@ -367,7 +371,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .clickable { uriHandler.openUri(url) }
+                            .clickable { uriHandler.openUriSafely(url) }
                             .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

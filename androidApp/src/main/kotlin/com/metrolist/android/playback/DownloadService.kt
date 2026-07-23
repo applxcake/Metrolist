@@ -22,15 +22,25 @@ class DownloadService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val manager: SongDownloadManager by lazy { GlobalContext.get().get() }
     private var drainJob: Job? = null
+    private var foregroundStarted = false
 
     override fun onCreate() {
         super.onCreate()
-        ServiceCompat.startForeground(
-            this,
-            SongDownloadManager.NOTIFICATION_ID,
-            manager.aggregateNotification(),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-        )
+        foregroundStarted =
+            try {
+                ServiceCompat.startForeground(
+                    this,
+                    SongDownloadManager.NOTIFICATION_ID,
+                    manager.aggregateNotification(),
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+                )
+                true
+            } catch (e: RuntimeException) {
+                Timber.tag(TAG).w(e, "foreground download quota is unavailable")
+                stopSelf()
+                false
+            }
+        if (!foregroundStarted) return
         manager.resetInterruptedDownloads()
         drainQueue()
     }
@@ -40,8 +50,8 @@ class DownloadService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-        drainQueue()
-        return START_STICKY
+        if (foregroundStarted) drainQueue()
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -56,12 +66,7 @@ class DownloadService : Service() {
         drainJob =
             serviceScope.launch {
                 while (isActive && manager.processNext()) {
-                    ServiceCompat.startForeground(
-                        this@DownloadService,
-                        SongDownloadManager.NOTIFICATION_ID,
-                        manager.aggregateNotification(),
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-                    )
+                    // SongDownloadManager updates the existing foreground notification.
                 }
                 if (!manager.hasUnfinishedDownloads()) {
                     ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)

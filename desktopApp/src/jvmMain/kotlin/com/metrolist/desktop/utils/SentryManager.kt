@@ -22,7 +22,7 @@ object SentryManager {
     }
 
     private fun applyEnabled(enabled: Boolean) {
-        if (!enabled) {
+        if (!enabled || !isPackagedApplication()) {
             Sentry.close()
             return
         }
@@ -35,8 +35,22 @@ object SentryManager {
             options.isDebug = System.getenv("SENTRY_DEBUG").toBoolean()
             options.release = "com.metrolist.desktop@${BuildConfig.APP_VERSION}"
             options.environment = System.getenv("SENTRY_ENVIRONMENT") ?: "production"
+            options.isSendDefaultPii = false
             options.isEnableUncaughtExceptionHandler = true
             options.addInAppInclude("com.metrolist")
+            options.beforeSend =
+                io.sentry.SentryOptions.BeforeSendCallback { event, _ ->
+                    event.takeUnless { it.getTag("playback.recovered") == "true" }
+                }
         }
+    }
+
+    private fun isPackagedApplication(): Boolean {
+        if (System.getenv("SENTRY_ENABLE_DEVELOPMENT").toBoolean()) return true
+        val source =
+            SentryManager::class.java.protectionDomain
+                ?.codeSource
+                ?.location ?: return false
+        return source.protocol == "file" && source.path.endsWith(".jar", ignoreCase = true)
     }
 }

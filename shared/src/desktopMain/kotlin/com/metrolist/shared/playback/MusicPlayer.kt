@@ -59,10 +59,10 @@ actual class MusicPlayer actual constructor() {
         url: String,
     ) {
         println("[MusicPlayer] play() called for song: ${song.title}, url: $url")
+        currentPlaybackResource = null
         _currentSong.value = song
         _duration.value = (song.duration ?: 0L) * 1000L
         _currentPosition.value = 0L
-        currentPlaybackResource = null
         gstPlayer.play(url, song.id)
     }
 
@@ -71,10 +71,10 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
     ) {
         println("[MusicPlayer] play() called for song: ${song.title}, resource: ${resource.url}")
+        currentPlaybackResource = resource
         _currentSong.value = song
         _duration.value = (song.duration ?: 0L) * 1000L
         _currentPosition.value = 0L
-        currentPlaybackResource = resource
         gstPlayer.play(resource)
     }
 
@@ -91,6 +91,8 @@ actual class MusicPlayer actual constructor() {
     actual fun stop() {
         println("[MusicPlayer] stop() called")
         gstPlayer.stop()
+        currentPlaybackResource = null
+        _currentSong.value = null
     }
 
     actual fun seekTo(position: Long) {
@@ -115,6 +117,8 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun release() {
+        currentPlaybackResource = null
+        _currentSong.value = null
         scope.cancel()
         gstPlayer.release()
     }

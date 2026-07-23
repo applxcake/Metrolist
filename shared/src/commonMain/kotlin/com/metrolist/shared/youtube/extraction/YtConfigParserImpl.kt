@@ -49,6 +49,7 @@ class YtConfigParserImpl(
 
         val playerUrl =
             extractPlayerUrl(html)
+                ?: fetchIframePlayerUrl()
                 ?: error("Unable to parse YouTube player JS URL from watch page for videoId=$videoId")
         val sts = extractSignatureTimestamp(html)
         val visitorData = extractVisitorData(html)
@@ -77,20 +78,39 @@ class YtConfigParserImpl(
         return remote
     }
 
-    private fun extractPlayerUrl(html: String): String? {
+    private suspend fun fetchIframePlayerUrl(): String? =
+        runCatching {
+            val iframeApi =
+                httpClient
+                    .get("https://www.youtube.com/iframe_api") {
+                        header(HttpHeaders.UserAgent, YouTubeClient.USER_AGENT_WEB)
+                    }.bodyAsText()
+            val playerId = extractPlayerId(iframeApi) ?: return@runCatching null
+            "https://www.youtube.com/s/player/$playerId/player_ias.vflset/en_GB/base.js"
+        }.getOrNull()
+
+    internal fun extractPlayerUrl(html: String): String? {
+        val normalized = html.replace("\\/", "/").replace("\\u0026", "&")
         val patterns =
             listOf(
                 Regex("\"PLAYER_JS_URL\":\"([^\"]+)\""),
-                Regex("player\\.\\/([^\"]+base\\.js[^\"]*)"),
                 Regex("\"jsUrl\":\"([^\"]+)\""),
+                Regex("(/s/player/[^\"'\\\\]+/base\\.js[^\"'\\\\]*)"),
             )
         for (pattern in patterns) {
-            pattern.find(html)?.groups?.get(1)?.value?.let { path ->
-                return if (path.startsWith("http")) path else "https://www.youtube.com$path"
+            pattern.find(normalized)?.groups?.get(1)?.value?.let { path ->
+                val absolutePath = if (path.startsWith('/')) path else "/$path"
+                return if (path.startsWith("http")) path else "https://www.youtube.com$absolutePath"
             }
         }
         return null
     }
+
+    internal fun extractPlayerId(script: String): String? =
+        Regex("/s/player/([a-zA-Z0-9_-]+)/")
+            .find(script.replace("\\/", "/"))
+            ?.groupValues
+            ?.getOrNull(1)
 
     private fun extractSignatureTimestamp(html: String): Int? {
         val patterns =

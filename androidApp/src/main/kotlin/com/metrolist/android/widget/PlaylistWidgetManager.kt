@@ -164,7 +164,13 @@ class PlaylistWidgetManager(
             },
             dao.likedSongsByCreateDateAsc().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
             dao.downloadedSongsByCreateDateAsc().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
-            dao.mostPlayedSongs(fromTimeStamp = 0L, limit = 50, offset = 0, toTimeStamp = Clock.System.now().toEpochMilliseconds()).map { songs ->
+            dao
+                .mostPlayedSongs(
+                    fromTimeStamp = 0L,
+                    limit = 50,
+                    offset = 0,
+                    toTimeStamp = Clock.System.now().toEpochMilliseconds(),
+                ).map { songs ->
                 songs.map { SongSnapshot(it.id, it.thumbnailUrl) }
             },
         ) { speedDial, playlists, likedSongs, downloadedSongs, topSongs ->
@@ -543,7 +549,7 @@ class PlaylistWidgetManager(
         PendingIntent.getBroadcast(
             context,
             item.key.hashCode() xor 0x3522,
-            Intent(context, PlaylistWidgetReceiver::class.java).apply {
+            Intent(context, WidgetActionReceiver::class.java).apply {
                 action = PlaylistWidgetReceiver.ACTION_PLAY_TARGET
                 putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE, item.targetType)
                 putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID, item.targetId)
@@ -559,7 +565,7 @@ class PlaylistWidgetManager(
         PendingIntent.getBroadcast(
             context,
             requestCode,
-            Intent(context, MusicWidgetReceiver::class.java).apply { this.action = action },
+            Intent(context, WidgetActionReceiver::class.java).apply { this.action = action },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 

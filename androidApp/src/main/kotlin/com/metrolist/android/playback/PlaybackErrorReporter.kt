@@ -1,5 +1,8 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
+
 internal data class PlaybackErrorContext(
     val stage: String,
     val videoId: String? = null,
@@ -10,4 +13,6 @@ internal data class PlaybackErrorContext(
     val queueIndex: Int? = null,
     val queueSize: Int? = null,
     val recovered: Boolean? = null,
+    val song: SongItem? = null,
+    val resource: PlaybackResource? = null,
 )

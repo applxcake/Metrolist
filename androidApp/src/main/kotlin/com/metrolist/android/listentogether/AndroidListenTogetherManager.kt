@@ -7,6 +7,7 @@ import android.util.Log
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.listentogether.network.*
+import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -129,6 +130,7 @@ object AndroidListenTogetherManager {
     private const val MAX_DRIFT_SPEED_DELTA = 0.015f
     private const val MAX_DRIFT_CORRECTION_DURATION_MS = 60_000L
     private const val MAX_LOG_ENTRIES = 500
+    private const val MAX_FRAME_SIZE_BYTES = 256L * 1024
     private const val LIST_SEPARATOR = "\n"
     private val logTimestampFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
 
@@ -210,7 +212,9 @@ object AndroidListenTogetherManager {
 
     private val client =
         HttpClient(OkHttp) {
-            install(WebSockets)
+            install(WebSockets) {
+                maxFrameSize = MAX_FRAME_SIZE_BYTES
+            }
             install(HttpTimeout) {
                 connectTimeoutMillis = 30_000
                 requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
@@ -244,7 +248,10 @@ object AndroidListenTogetherManager {
                         }
                     }
                 }
-            _serverUrl.value = Settings.shared.listenTogetherServerUrl.ifBlank { DEFAULT_SERVER_URL }
+            _serverUrl.value =
+                Settings.shared.listenTogetherServerUrl
+                    .takeIf(::isAllowedListenTogetherServerUrl)
+                    ?: DEFAULT_SERVER_URL
             _autoApproveJoinRequests.value = Settings.shared.listenTogetherAutoApproveJoinRequests
             _autoApproveSongSuggestions.value = Settings.shared.listenTogetherAutoApproveSongSuggestions
             _syncHostVolume.value = Settings.shared.listenTogetherSyncHostVolume
@@ -373,7 +380,7 @@ object AndroidListenTogetherManager {
             Settings.shared.listenTogetherCustomServers
                 .split(LIST_SEPARATOR)
                 .map { it.trim() }
-                .filter { it.startsWith("ws://") || it.startsWith("wss://") }
+                .filter(::isAllowedListenTogetherServerUrl)
                 .distinct()
                 .map {
                     ListenTogetherServer(
@@ -415,13 +422,14 @@ object AndroidListenTogetherManager {
 
     fun setServerUrl(value: String) {
         val normalized = value.ifBlank { DEFAULT_SERVER_URL }
+        if (!isAllowedListenTogetherServerUrl(normalized)) return
         _serverUrl.value = normalized
         Settings.shared.listenTogetherServerUrl = normalized
     }
 
     fun addCustomServer(url: String) {
         val normalized = url.trim()
-        if (normalized.isBlank() || (!normalized.startsWith("ws://") && !normalized.startsWith("wss://"))) return
+        if (!isAllowedListenTogetherServerUrl(normalized)) return
         val customServers =
             Settings.shared.listenTogetherCustomServers
                 .split(LIST_SEPARATOR)

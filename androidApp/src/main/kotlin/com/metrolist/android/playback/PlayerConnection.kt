@@ -100,11 +100,6 @@ class PlayerConnection(
             Intent(context, MusicService::class.java).apply {
                 putExtra("internal_bind", true)
             }
-        try {
-            context.startService(intent)
-        } catch (_: IllegalStateException) {
-            // Binding is allowed when Android rejects starting a background service.
-        }
         context.bindService(intent, this, Context.BIND_AUTO_CREATE)
     }
 

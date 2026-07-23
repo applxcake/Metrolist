@@ -100,6 +100,8 @@ object AppUpdateManager {
     const val CHANNEL_ID = "updates"
     private const val RELEASES_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist-KMP/releases?per_page=50"
     private const val NOTIFICATION_ID = 1400
+    private const val MAX_APK_BYTES = 512L * 1024 * 1024
+    private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
@@ -208,6 +210,7 @@ object AppUpdateManager {
                 return@withLock
             }
             runCatching {
+                check(asset.size in 1..MAX_APK_BYTES) { "Invalid update size" }
                 val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
                 updateDir.listFiles()?.forEach(File::delete)
                 val partial = File(updateDir, "Metrolist-${release.version}.apk.part")
@@ -222,6 +225,9 @@ object AppUpdateManager {
                 client.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "Download returned ${response.code}" }
                     val body = checkNotNull(response.body)
+                    val responseLength = body.contentLength()
+                    check(responseLength < 0 || responseLength == asset.size) { "Update response size mismatch" }
+                    check(updateDir.usableSpace > asset.size + MIN_FREE_SPACE_BYTES) { "Insufficient space for update" }
                     val total = asset.size.takeIf { it > 0 } ?: body.contentLength()
                     body.byteStream().use { input ->
                         partial.outputStream().buffered().use { target ->
@@ -229,6 +235,10 @@ object AppUpdateManager {
                             while (true) {
                                 val count = input.read(buffer)
                                 if (count < 0) break
+                                check(downloaded + count <= asset.size && downloaded + count <= MAX_APK_BYTES) {
+                                    "Update exceeded the expected size"
+                                }
+                                check(updateDir.usableSpace > count + MIN_FREE_SPACE_BYTES) { "Insufficient space for update" }
                                 target.write(buffer, 0, count)
                                 downloaded += count
                                 val progress = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0

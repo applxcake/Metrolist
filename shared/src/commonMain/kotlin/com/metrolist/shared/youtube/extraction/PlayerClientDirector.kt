@@ -7,6 +7,7 @@ import com.metrolist.shared.youtube.extraction.models.ClientResult
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.TokenProvider
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import io.ktor.client.statement.bodyAsText
@@ -62,6 +63,7 @@ class PlayerClientDirector(
         val playableResults = mutableListOf<ClientResult>()
         val failures = mutableListOf<PlayabilityFailure>()
         val requestFailures = mutableListOf<Throwable>()
+        val attempts = mutableListOf<StreamAttemptDiagnostic>()
         var forceTokenizedTvHtml5 = false
         for (client in clients) {
             val untokenizedProfileFailed =
@@ -82,6 +84,30 @@ class PlayerClientDirector(
                     requestSession = requestSession,
                 )
             val attempt = attemptResult.attempt
+            attempts +=
+                StreamAttemptDiagnostic(
+                    clientName = client.clientName,
+                    profileId = attempt?.let { client.profileId(it.usedPoToken) },
+                    userAgent = client.userAgent,
+                    outcome =
+                        when {
+                            attempt != null -> {
+                                "playable_response"
+                            }
+
+                            attemptResult.failure?.status != null -> {
+                                "playability:${attemptResult.failure.status}"
+                            }
+
+                            attemptResult.requestFailure != null -> {
+                                "request:${attemptResult.requestFailure::class.simpleName ?: "unknown"}"
+                            }
+
+                            else -> {
+                                "no_playable_response"
+                            }
+                        },
+                )
             if (attempt != null) {
                 val result =
                     ClientResult(
@@ -108,7 +134,7 @@ class PlayerClientDirector(
                         TAG,
                         "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${client.clientName} elapsed=${elapsed}ms",
                     )
-                    return PlayerResponseBatch(listOf(result), failures, requestFailures)
+                    return PlayerResponseBatch(listOf(result), failures, requestFailures, attempts)
                 }
 
                 YtLogger.d(
@@ -134,14 +160,14 @@ class PlayerClientDirector(
                 TAG,
                 "fetchPlayerResponses done videoId=$videoId playableClients=${playableResults.size}/${clients.size} selected=${playableResults.first().clientName} elapsed=${elapsed}ms",
             )
-            return PlayerResponseBatch(playableResults, failures, requestFailures)
+            return PlayerResponseBatch(playableResults, failures, requestFailures, attempts)
         }
 
         YtLogger.d(
             TAG,
             "fetchPlayerResponses done videoId=$videoId playableClients=0/${clients.size} elapsed=${elapsed}ms",
         )
-        return PlayerResponseBatch(emptyList(), failures, requestFailures)
+        return PlayerResponseBatch(emptyList(), failures, requestFailures, attempts)
     }
 
     private suspend fun resolveVisitorData(

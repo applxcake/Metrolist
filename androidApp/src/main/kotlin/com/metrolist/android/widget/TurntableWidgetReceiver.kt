@@ -34,12 +34,6 @@ class TurntableWidgetReceiver :
         intent: Intent,
     ) {
         super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_TURNTABLE_PLAY_PAUSE -> startMusicService(context, MusicWidgetReceiver.ACTION_PLAY_PAUSE)
-            ACTION_TURNTABLE_NEXT -> startMusicService(context, MusicWidgetReceiver.ACTION_NEXT)
-            ACTION_TURNTABLE_PREVIOUS -> startMusicService(context, MusicWidgetReceiver.ACTION_PREVIOUS)
-            ACTION_UPDATE_TURNTABLE_WIDGET -> requestWidgetRefresh(context)
-        }
     }
 
     private fun requestWidgetRefresh(context: Context) {
