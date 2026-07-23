@@ -138,14 +138,16 @@ object DiscordPresence {
         }
 
         if (activity.buttons.isNotEmpty()) {
-            val buttons = JSONArray()
+            val labels = JSONArray()
+            val urls = JSONArray()
             activity.buttons.forEach { (label, url) ->
-                val button = JSONObject()
-                button.put("label", label)
-                button.put("url", url)
-                buttons.put(button)
+                labels.put(label)
+                urls.put(url)
             }
-            obj.put("buttons", buttons)
+            obj.put("buttons", labels)
+            val metadata = JSONObject()
+            metadata.put("button_urls", urls)
+            obj.put("metadata", metadata)
         }
 
         return obj
