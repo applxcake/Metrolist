@@ -13,11 +13,15 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.utils.AlbumStat
 import com.metrolist.desktop.utils.ArtistStat
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.StatisticsItem
@@ -29,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 
@@ -133,10 +138,49 @@ fun StatsScreen(colorScheme: ColorScheme) {
         onPeriodSelected = { period = it },
         onRefresh = { refreshKey++ },
         onItemClick = { item ->
-            item.id
-                .removePrefix("track:")
-                .takeIf { item.id.startsWith("track:") }
-                ?.let(PlayerState::playFromId)
+            when {
+                item.id.startsWith("track:") -> {
+                    item.id.removePrefix("track:").let(PlayerState::playFromId)
+                }
+                item.id.startsWith("album:") -> {
+                    val rawInfo = item.id.removePrefix("album:")
+                    val albumName = rawInfo.substringAfter(':')
+                    val artistName = item.subtitle.substringBefore(" ·").substringBefore(" •").trim()
+                    val query = if (artistName.isNotBlank()) "$albumName $artistName" else albumName
+                    AppState.scope.launch {
+                        val foundId =
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    GlobalYouTubeRepository.instance
+                                        .search(query)
+                                        .filterIsInstance<AlbumItem>()
+                                        .firstOrNull()?.id
+                                }.getOrNull()
+                            }
+                        if (foundId != null) {
+                            PlaylistAlbumState.fetchAlbumData(foundId)
+                        }
+                    }
+                }
+                item.id.startsWith("artist:") -> {
+                    val artistName = item.id.substringAfterLast(':')
+                    AppState.scope.launch {
+                        val foundId =
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    GlobalYouTubeRepository.instance
+                                        .search(artistName)
+                                        .filterIsInstance<ArtistItem>()
+                                        .firstOrNull { it.title.equals(artistName, ignoreCase = true) }
+                                        ?.id ?: GlobalYouTubeRepository.instance.search(artistName).filterIsInstance<ArtistItem>().firstOrNull()?.id
+                                }.getOrNull()
+                            }
+                        if (foundId != null) {
+                            ArtistState.fetchArtistData(foundId)
+                        }
+                    }
+                }
+            }
         },
     )
 }

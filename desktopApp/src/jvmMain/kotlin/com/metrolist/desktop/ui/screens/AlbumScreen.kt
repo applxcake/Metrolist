@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -156,18 +157,39 @@ private fun AlbumDesktopLayout(
                         Spacer(Modifier.height(8.dp))
 
                         // Artist Names
-                        val artistNames by remember(album.artists) {
-                            derivedStateOf { album.artists.joinToString { it.name } }
+                        if (album.artists.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.basicMarquee(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                album.artists.forEachIndexed { index, artist ->
+                                    val artistId = artist.id
+                                    Text(
+                                        text = artist.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = if (artistId != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        fontWeight = if (artistId != null) FontWeight.Medium else FontWeight.Normal,
+                                        modifier =
+                                            if (artistId != null) {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .clickable { ArtistState.fetchArtistData(artistId) }
+                                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                            } else {
+                                                Modifier
+                                            },
+                                    )
+                                    if (index < album.artists.lastIndex) {
+                                        Text(
+                                            ", ",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Text(
-                            artistNames,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.basicMarquee(),
-                        )
 
                         Spacer(Modifier.height(8.dp))
 
@@ -392,17 +414,38 @@ private fun AlbumCompactLayout(
                         )
                         Spacer(Modifier.height(4.dp))
 
-                        val artistNames by remember(album.artists) {
-                            derivedStateOf { album.artists.joinToString { it.name } }
+                        if (album.artists.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.basicMarquee(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                album.artists.forEachIndexed { index, artist ->
+                                    val artistId = artist.id
+                                    Text(
+                                        text = artist.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (artistId != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        fontWeight = if (artistId != null) FontWeight.Medium else FontWeight.Normal,
+                                        modifier =
+                                            if (artistId != null) {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .clickable { ArtistState.fetchArtistData(artistId) }
+                                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                            } else {
+                                                Modifier
+                                            },
+                                    )
+                                    if (index < album.artists.lastIndex) {
+                                        Text(
+                                            ", ",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Text(
-                            artistNames,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(),
-                        )
                         Spacer(Modifier.height(16.dp))
 
                         // Play button for compact view - filled icon

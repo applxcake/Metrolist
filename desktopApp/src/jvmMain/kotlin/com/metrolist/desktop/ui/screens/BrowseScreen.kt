@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,8 +57,81 @@ import kotlinx.coroutines.launch
 @Composable
 fun BrowseScreen(colorScheme: ColorScheme) {
     val pageData = BrowseState.browsePageData
+    val pageTitle = pageData.title ?: BrowseState.selectedBrowseTitle
+
     if (BrowseState.isBrowseLoading && pageData.sections.isEmpty()) {
         LoadingScreen()
+        return
+    }
+
+    if (pageData.sections.size == 1) {
+        val section = pageData.sections.first()
+        val sectionSongs = remember(section.items) { section.items.filterIsInstance<SongItem>() }
+        val isSongsOnly = remember(section.items) { section.items.all { it is SongItem } }
+        val isList = section.isListStyle || isSongsOnly
+        val titleToUse =
+            if (!pageTitle.isNullOrBlank()) pageTitle else section.title.ifBlank { "Browse" }
+
+        val scope = rememberCoroutineScope()
+
+        if (isList) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 32.dp),
+            ) {
+                item(key = "header") {
+                    NavigationTitle(
+                        title = titleToUse,
+                        onClick = null,
+                    )
+                }
+
+                itemsIndexed(
+                    section.items,
+                    key = { index, item -> "${item::class.simpleName}_${item.id}_$index" },
+                ) { _, item ->
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp)) {
+                        YTListItem(item, colorScheme) {
+                            openBrowseItem(item, sectionSongs)
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 160.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
+                    NavigationTitle(
+                        title = titleToUse,
+                        onClick = null,
+                    )
+                }
+
+                itemsIndexed(
+                    section.items,
+                    key = { index, item -> "${item::class.simpleName}_${item.id}_$index" },
+                ) { _, item ->
+                    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+                    YTGridItem(
+                        item = item,
+                        colorScheme = colorScheme,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .bringIntoViewRequester(bringIntoViewRequester)
+                                .onFocusChanged { if (it.hasFocus) scope.launch { bringIntoViewRequester.bringIntoView() } },
+                        imageShape = RoundedCornerShape(12.dp),
+                    ) {
+                        openBrowseItem(item, sectionSongs)
+                    }
+                }
+            }
+        }
         return
     }
 
@@ -66,11 +143,19 @@ fun BrowseScreen(colorScheme: ColorScheme) {
             if (section.items.isNotEmpty()) {
                 val sectionSongs = section.items.filterIsInstance<SongItem>()
                 val isSongsOnly = section.items.all { it is SongItem }
+                val titleToUse =
+                    if (!pageTitle.isNullOrBlank() &&
+                        (pageData.sections.size == 1 || section.title.isBlank() || section.title.equals("Tracks", ignoreCase = true) || section.title.equals("Results", ignoreCase = true) || section.title.equals("Items", ignoreCase = true))
+                    ) {
+                        pageTitle
+                    } else {
+                        section.title
+                    }
                 item(key = "browse_${section.title}_$index") {
                     if (section.isListStyle || isSongsOnly) {
-                        BrowseListSection(section, section.items, sectionSongs, colorScheme, index)
+                        BrowseListSection(section.copy(title = titleToUse), section.items, sectionSongs, colorScheme, index)
                     } else {
-                        BrowseCarouselSection(section, sectionSongs, colorScheme, index)
+                        BrowseCarouselSection(section.copy(title = titleToUse), sectionSongs, colorScheme, index)
                     }
                 }
             }

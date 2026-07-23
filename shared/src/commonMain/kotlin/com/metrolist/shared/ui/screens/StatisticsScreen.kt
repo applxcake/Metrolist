@@ -1,5 +1,9 @@
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +40,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
@@ -315,14 +322,29 @@ private fun SummaryGrid(
     text: StatisticsScreenText,
     state: StatisticsUiState,
 ) {
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(state.totalTracks, state.totalTimeMs, state.artistCount, state.albumCount) {
+        anim.snapTo(0f)
+        anim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 850, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)),
+        )
+    }
+    val progress = anim.value
+
+    val animatedTracks = (state.totalTracks * progress).roundToInt()
+    val animatedTimeMs = (state.totalTimeMs * progress).toLong()
+    val animatedArtists = (state.artistCount * progress).roundToInt()
+    val animatedAlbums = (state.albumCount * progress).roundToInt()
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryCard(text.tracks, state.totalTracks.toString(), Modifier.weight(1f))
-            SummaryCard(text.time, text.formatDuration(state.totalTimeMs), Modifier.weight(1f))
+            SummaryCard(text.tracks, animatedTracks.toString(), Modifier.weight(1f))
+            SummaryCard(text.time, text.formatDuration(animatedTimeMs), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryCard(text.artists, state.artistCount.toString(), Modifier.weight(1f))
-            SummaryCard(text.albums, state.albumCount.toString(), Modifier.weight(1f))
+            SummaryCard(text.artists, animatedArtists.toString(), Modifier.weight(1f))
+            SummaryCard(text.albums, animatedAlbums.toString(), Modifier.weight(1f))
         }
     }
 }
@@ -355,6 +377,16 @@ private fun ActivityHeatmap(
     val start = remember(today) { today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY) }
     val maxCount = dailyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
 
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(dailyStats) {
+        anim.snapTo(0f)
+        anim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        )
+    }
+    val progress = anim.value
+
     Row(
         Modifier
             .fillMaxWidth()
@@ -376,18 +408,43 @@ private fun ActivityHeatmap(
                     repeat(7) { day ->
                         val date = start.plus(week * 7 + day, DateTimeUnit.DAY).toString()
                         val count = dailyStats[date] ?: 0
+
+                        val weekDelay = week * 0.035f
+                        val cellProgress = ((progress - weekDelay) / (1f - weekDelay)).coerceIn(0f, 1f)
+
+                        val isWiggling = progress < 0.65f
+                        val rawRatio = (count.toFloat() / maxCount).coerceIn(0f, 1f)
+
+                        val targetColor =
+                            if (count == 0) {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            } else {
+                                lerp(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                    MaterialTheme.colorScheme.primary,
+                                    rawRatio,
+                                )
+                            }
+
+                        val activeColor =
+                            if (isWiggling && (week + day + (progress * 20).toInt()) % 4 == 0) {
+                                val randomAlpha = (0.2f + 0.6f * sin((progress * 12f + week + day).toDouble()).toFloat().coerceIn(0f, 1f))
+                                MaterialTheme.colorScheme.primary.copy(alpha = randomAlpha)
+                            } else {
+                                targetColor
+                            }
+
+                        val color = lerp(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                            activeColor,
+                            cellProgress,
+                        )
+
                         Box(
-                            Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(
-                                if (count == 0) {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                                } else {
-                                    lerp(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                        MaterialTheme.colorScheme.primary,
-                                        (count.toFloat() / maxCount).coerceIn(0f, 1f),
-                                    )
-                                },
-                            ),
+                            Modifier
+                                .size(12.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(color),
                         )
                     }
                 }
@@ -402,6 +459,17 @@ private fun HourlyActivityChart(
     hourlyStats: Map<Int, Int>,
 ) {
     val maxCount = hourlyStats.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(hourlyStats) {
+        anim.snapTo(0f)
+        anim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 850, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)),
+        )
+    }
+    val progress = anim.value
+
     Column(
         modifier =
             Modifier.clearAndSetSemantics {
@@ -416,10 +484,25 @@ private fun HourlyActivityChart(
         ) {
             repeat(24) { hour ->
                 val count = hourlyStats[hour] ?: 0
+                val targetFraction = (count.toFloat() / maxCount).coerceIn(0.04f, 1f)
+
+                val hourDelay = hour * 0.015f
+                val barProgress = ((progress - hourDelay) / (1f - hourDelay)).coerceIn(0f, 1f)
+
+                val wiggle =
+                    if (progress < 0.6f) {
+                        val phase = (progress * 16f + hour * 1.4f).toDouble()
+                        (sin(phase).toFloat() * 0.22f * (1f - progress / 0.6f)).coerceAtLeast(-0.03f)
+                    } else {
+                        0f
+                    }
+
+                val currentFraction = ((targetFraction + wiggle) * barProgress).coerceIn(0.04f, 1f)
+
                 Box(
                     Modifier
                         .weight(1f)
-                        .fillMaxHeight((count.toFloat() / maxCount).coerceIn(0.04f, 1f))
+                        .fillMaxHeight(currentFraction)
                         .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                         .background(
                             if (count > 0) {
@@ -466,13 +549,18 @@ private fun StatisticsCarousel(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(items.take(12), key = { it.id }) { item ->
+                    val containerShape = if (item.circularArtwork) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
                     Column(
-                        Modifier.width(150.dp).clickable(role = Role.Button) { onItemClick(item) },
+                        Modifier
+                            .width(150.dp)
+                            .clip(containerShape)
+                            .clickable(role = Role.Button) { onItemClick(item) }
+                            .padding(6.dp),
                     ) {
                         val shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(12.dp)
                         AsyncImage(
                             url = item.thumbnailUrl,
-                            modifier = Modifier.size(150.dp).clip(shape),
+                            modifier = Modifier.size(138.dp).clip(shape),
                             shape = shape,
                         )
                         Spacer(Modifier.height(6.dp))

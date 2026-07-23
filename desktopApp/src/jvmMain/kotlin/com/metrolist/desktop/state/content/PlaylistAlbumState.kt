@@ -66,6 +66,8 @@ object PlaylistAlbumState {
         if (addToHistory) NavigationState.navigateTo(playlistId = id)
         PlayerState.isExpanded = false
         selectedPlaylistId = id
+        playlistData = emptyMap()
+        unfilteredPlaylistData = emptyMap()
         selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedAlbumId = null
@@ -117,6 +119,8 @@ object PlaylistAlbumState {
         if (addToHistory) NavigationState.navigateTo(albumId = id)
         PlayerState.isExpanded = false
         selectedAlbumId = id
+        albumPageData = null
+        unfilteredAlbumPageData = null
         selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedPlaylistId = null
