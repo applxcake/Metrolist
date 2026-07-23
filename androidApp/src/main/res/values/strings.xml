@@ -318,7 +318,7 @@
     <string name="discord_status_not_initialized">Not initialized</string>
     <string name="discord_status_authorized">Authorized</string>
     <string name="discord_error">Error</string>
-    <string name="discord_error_auth_failed">Authorization failed. Please try again.</string>
+    <string name="discord_error_loopback_timeout">Connection timed out. Please try again.</string>
     <string name="discord_error_connection_failed">Could not connect to Discord. Metrolist will retry automatically.</string>
     <string name="discord_error_no_browser">No browser available for authorization.</string>
     <string name="discord_error_token_refresh_failed">Token refresh failed. Please log in again.</string>
@@ -820,7 +820,11 @@
     <string name="discord_preview_song_title">Song title</string>
     <string name="discord_unknown_album">Unknown album</string>
     <string name="discord_unknown_artist">Unknown artist</string>
-
+    <string name="discord_oauth_complete_page">&lt;html&gt;&lt;body&gt;&lt;h1&gt;Authorization complete&lt;/h1&gt;&lt;p&gt;You can close this tab and return to Metrolist.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string name="discord_oauth_denied_page">&lt;html&gt;&lt;body&gt;&lt;h1&gt;Authorization denied&lt;/h1&gt;&lt;p&gt;Discord returned: %1$s&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string name="discord_oauth_loopback_page">&lt;html&gt;&lt;body&gt;&lt;h1&gt;Metrolist&lt;/h1&gt;&lt;p&gt;Discord OAuth loopback.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string name="discord_oauth_missing_code_page">&lt;html&gt;&lt;body&gt;&lt;h1&gt;Authorization failed&lt;/h1&gt;&lt;p&gt;Missing authorization code.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string name="discord_oauth_state_failed_page">&lt;html&gt;&lt;body&gt;&lt;h1&gt;Authorization failed&lt;/h1&gt;&lt;p&gt;State validation failed.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
     <string name="disliked_song">Disliked song</string>
     <string name="dislike_song">Dislike song</string>
     <string name="done">Done</string>

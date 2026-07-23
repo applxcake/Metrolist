@@ -222,7 +222,7 @@ object DiscordRpcManager {
                     completeWith(true)
                 } catch (e: Throwable) {
                     Timber.tag(TAG).e(e, "authorize: gateway connect/identify failed")
-                    _lastError.value = "discord_error_auth_failed"
+                    _lastError.value = "discord_error_loopback_timeout"
                     _connectionStatus.value = Status.Disconnected
                     _ready = false
                     _authorized = false
@@ -230,7 +230,7 @@ object DiscordRpcManager {
                 }
             } catch (e: DiscordAuthException.UserCancelled) {
                 Timber.tag(TAG).i("authorize: user cancelled")
-                _lastError.value = "discord_error_auth_failed"
+                _lastError.value = "discord_error_loopback_timeout"
                 _connectionStatus.value = Status.Disconnected
                 completeWith(false)
             } catch (e: DiscordAuthException.StateMismatch) {
@@ -240,10 +240,10 @@ object DiscordRpcManager {
                 completeWith(false)
             } catch (e: DiscordAuthException.NetworkFailure) {
                 Timber.tag(TAG).e(e, "authorize: network failure")
-                _lastError.value = "discord_error_auth_failed"
+                _lastError.value = "discord_error_loopback_timeout"
                 _connectionStatus.value = Status.Disconnected
                 completeWith(false)
-            } catch (e: DiscordAuthException.NoHandler) {
+            } catch (e: DiscordAuthException.NoBrowser) {
                 Timber.tag(TAG).w(e, "authorize: no browser available")
                 _lastError.value = "discord_error_no_browser"
                 _connectionStatus.value = Status.Disconnected
@@ -255,7 +255,7 @@ object DiscordRpcManager {
                 completeWith(false)
             } catch (e: Throwable) {
                 Timber.tag(TAG).e(e, "authorize: unexpected failure")
-                _lastError.value = "discord_error_auth_failed"
+                _lastError.value = "discord_error_loopback_timeout"
                 _connectionStatus.value = Status.Disconnected
                 completeWith(false)
             } finally {
