@@ -421,9 +421,9 @@ class ExoMusicPlayer {
         if (resource.requireBoundedRange) {
             lastRangeRecoveryKey = null
         }
-        _currentSong.value = song
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null
+        _currentSong.value = song
         _songQueue.value = listOf(song)
         knownSongsByVideoId[song.id] = song
         exoPlayer?.let(::ensureQueueListener)

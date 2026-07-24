@@ -36,6 +36,8 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,6 +68,7 @@ class PlayerViewModel(
     private var lyricsFetchJob: Job? = null
     private var lyricsProviderResultsJob: Job? = null
     private var animatedCoverFetchJob: Job? = null
+    private var preloadJob: Job? = null
 
     init {
         // Collect current song
@@ -131,6 +134,7 @@ class PlayerViewModel(
                     song?.let { extractColors(it.id, it.thumbnail) }
                     song?.let { fetchAppleMusicArtwork(it) }
                     song?.let { fetchAnimatedCover(it) }
+                    preloadUpcomingThumbnails()
                 } else if (Settings.shared.enableAppleMusicArtwork && previousAppleMusicUrl == null && song != null) {
                     fetchAppleMusicArtwork(song)
                 } else if (Settings.shared.enableAnimatedCovers && previousAnimatedCoverUrl == null && song != null) {
@@ -312,6 +316,37 @@ class PlayerViewModel(
                     playerConnection.setEffectiveArtworkUrl(songId, artworkUrl)
                     extractColors(songId, artworkUrl)
                 }
+            }
+    }
+
+    /**
+     * Preload YouTube thumbnails for the upcoming songs in the queue into Coil's
+     * memory cache so they appear instantly when the user skips forward.
+     */
+    private fun preloadUpcomingThumbnails() {
+        preloadJob?.cancel()
+        val songs = playerConnection.queueSongs.value
+        val currentIndex = playerConnection.currentMediaItemIndex.value
+        if (songs.isEmpty() || currentIndex < 0) return
+
+        val startIndex = (currentIndex + 1).coerceAtMost(songs.size)
+        val endIndex = (startIndex + QUEUE_PRELOAD_COUNT).coerceAtMost(songs.size)
+        val urls = (startIndex until endIndex).mapNotNull { songs[it].thumbnail }
+        if (urls.isEmpty()) return
+
+        preloadJob =
+            viewModelScope.launch {
+                urls.map { url ->
+                        async {
+                            val request =
+                                ImageRequest
+                                    .Builder(context)
+                                    .data(url)
+                                    .size(720, 720)
+                                    .build()
+                            imageLoader.execute(request)
+                        }
+                    }.awaitAll()
             }
     }
 
@@ -896,6 +931,8 @@ class PlayerViewModel(
     private fun Long?.toDurationMillis(): Long = (this ?: 0L).coerceAtLeast(0L) * 1000L
 
     companion object {
+        private const val QUEUE_PRELOAD_COUNT = 5
+
         fun fromLyricsEntry(entry: LyricsEntry): LyricLineUiModel =
             LyricLineUiModel(
                 timeMs = entry.time,

@@ -2569,12 +2569,17 @@ class MusicService :
                 val currentSongId = player.currentSong.value?.id
                 val artworkSongId = player.effectiveArtworkSongId
                 if (url != null && (currentSongId == null || artworkSongId != currentSongId)) return@collect
-                val artworkUri = url ?: player.currentSong.value?.thumbnail
+                val artworkUri = (url ?: player.currentSong.value?.thumbnail)?.toUri()
                 val currentItem = exoPlayer.getMediaItemAt(currentIndex)
+                // Skip redundant replacement when the artwork URI hasn't changed.
+                // The initial media item already carries the YouTube thumbnail from
+                // toPlatformMediaMetadata(), so replacing it with the same value
+                // would just cause a notification flicker.
+                if (currentItem.mediaMetadata.artworkUri == artworkUri) return@collect
                 val updatedMetadata =
                     currentItem.mediaMetadata
                         .buildUpon()
-                        .setArtworkUri(artworkUri?.toUri())
+                        .setArtworkUri(artworkUri)
                         .build()
                 val updatedItem =
                     currentItem

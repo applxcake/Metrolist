@@ -51,9 +51,13 @@ actual fun AsyncImage(
     // during the morph. It renders at full opacity immediately; the memory cache
     // resolves within a frame and any gap is covered by the source copy.
     val skipFade = previouslyLoaded || url.isNullOrBlank()
+    // Instantly hide the old image when the URL changes (the painter still draws the
+    // stale bitmap while Coil fetches the new one).  Only fade IN gradually once the
+    // fresh image has actually loaded so the user never sees a ghost of the previous
+    // artwork.
     val imageAlpha by animateFloatAsState(
         targetValue = if (loaded || skipFade) 1f else 0f,
-        animationSpec = if (skipFade) tween(0) else tween(220),
+        animationSpec = if (skipFade || !loaded) tween(0) else tween(220),
         label = "artworkFade",
     )
     Box(modifier = if (shape != null) modifier.clip(shape) else modifier) {

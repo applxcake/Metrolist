@@ -7,6 +7,7 @@ package com.metrolist.android.ui.player
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
@@ -2269,7 +2270,6 @@ private fun FullscreenThumbnailBackground(
                     1.0f to Color.Black,
                 ),
         )
-    val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl, reduceVisualEffects)
     val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 
     Box(
@@ -2299,78 +2299,85 @@ private fun FullscreenThumbnailBackground(
             }
         }
 
-        if (artworkBitmap != null) {
-            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
-                FullscreenBlurredBackdropCanvas(
-                    artwork = artworkBitmap,
-                    scrimAlpha = BlurredArtworkScrimAlpha,
-                    reduceVisualEffects = reduceVisualEffects,
-                )
-            }
+        Crossfade(
+            targetState = thumbnailUrl,
+            animationSpec = tween(200),
+            label = "artworkCrossfade",
+        ) { currentUrl ->
+            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, reduceVisualEffects)
+            if (artworkBitmap != null) {
+                if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
+                    FullscreenBlurredBackdropCanvas(
+                        artwork = artworkBitmap,
+                        scrimAlpha = BlurredArtworkScrimAlpha,
+                        reduceVisualEffects = reduceVisualEffects,
+                    )
+                }
 
-            FullscreenSharpArtworkCanvas(
-                artwork = artworkBitmap,
-                mirrorSeamFraction = mirrorSeam,
-                alphaMask = artworkFadeMask,
-            )
-
-            if (animatedCoverUrl != null) {
-                AnimatedCoverBackground(
-                    coverUrl = animatedCoverUrl,
-                    visible = showAnimatedCover,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(mirrorSeam)
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = animatedCoverFadeMask,
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            },
-                )
-            }
-
-            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .drawWithContent {
-                                drawRect(
-                                    brush =
-                                        Brush.verticalGradient(
-                                            colorStops =
-                                                arrayOf(
-                                                    0.0f to Color.Transparent,
-                                                    mirrorSeam to Color.Transparent,
-                                                    0.92f to Color.Black.copy(alpha = 0.18f),
-                                                    1.0f to Color.Black.copy(alpha = 0.38f),
-                                                ),
-                                        ),
-                                )
-                            },
-                )
-            }
-
-            if (
-                playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-                playerBackground == PlayerBackgroundStyle.GRADIENT
-            ) {
-                FullscreenMirroredBlurCanvas(
+                FullscreenSharpArtworkCanvas(
                     artwork = artworkBitmap,
                     mirrorSeamFraction = mirrorSeam,
-                    mirrorRevealMask = mirrorRevealMask,
-                    scrimAlpha =
-                        if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                            BlurredArtworkScrimAlpha
-                        } else {
-                            0f
-                        },
-                    reduceVisualEffects = reduceVisualEffects,
+                    alphaMask = artworkFadeMask,
                 )
+
+                if (animatedCoverUrl != null) {
+                    AnimatedCoverBackground(
+                        coverUrl = animatedCoverUrl,
+                        visible = showAnimatedCover,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(mirrorSeam)
+                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        brush = animatedCoverFadeMask,
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                },
+                    )
+                }
+
+                if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .drawWithContent {
+                                    drawRect(
+                                        brush =
+                                            Brush.verticalGradient(
+                                                colorStops =
+                                                    arrayOf(
+                                                        0.0f to Color.Transparent,
+                                                        mirrorSeam to Color.Transparent,
+                                                        0.92f to Color.Black.copy(alpha = 0.18f),
+                                                        1.0f to Color.Black.copy(alpha = 0.38f),
+                                                    ),
+                                            ),
+                                    )
+                                },
+                    )
+                }
+
+                if (
+                    playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                    playerBackground == PlayerBackgroundStyle.GRADIENT
+                ) {
+                    FullscreenMirroredBlurCanvas(
+                        artwork = artworkBitmap,
+                        mirrorSeamFraction = mirrorSeam,
+                        mirrorRevealMask = mirrorRevealMask,
+                        scrimAlpha =
+                            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                                BlurredArtworkScrimAlpha
+                            } else {
+                                0f
+                            },
+                        reduceVisualEffects = reduceVisualEffects,
+                    )
+                }
             }
         }
 
@@ -2403,7 +2410,6 @@ private fun LandscapeFullscreenThumbnailBackground(
     alpha: Float,
     reduceVisualEffects: Boolean,
 ) {
-    val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl, reduceVisualEffects)
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
 
     Box(
@@ -2422,18 +2428,25 @@ private fun LandscapeFullscreenThumbnailBackground(
             )
         }
 
-        if (artworkBitmap != null) {
-            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                FullscreenBlurredBackdropCanvas(
-                    artwork = artworkBitmap,
-                    scrimAlpha = BlurredArtworkFullScrimAlpha,
-                    reduceVisualEffects = reduceVisualEffects,
-                )
-            } else {
-                FullscreenArtworkBackdropCanvas(
-                    artwork = artworkBitmap,
-                    scrimAlpha = LandscapeFullscreenArtworkBackdropScrimAlpha,
-                )
+        Crossfade(
+            targetState = thumbnailUrl,
+            animationSpec = tween(200),
+            label = "artworkCrossfade",
+        ) { currentUrl ->
+            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, reduceVisualEffects)
+            if (artworkBitmap != null) {
+                if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                    FullscreenBlurredBackdropCanvas(
+                        artwork = artworkBitmap,
+                        scrimAlpha = BlurredArtworkFullScrimAlpha,
+                        reduceVisualEffects = reduceVisualEffects,
+                    )
+                } else {
+                    FullscreenArtworkBackdropCanvas(
+                        artwork = artworkBitmap,
+                        scrimAlpha = LandscapeFullscreenArtworkBackdropScrimAlpha,
+                    )
+                }
             }
         }
 

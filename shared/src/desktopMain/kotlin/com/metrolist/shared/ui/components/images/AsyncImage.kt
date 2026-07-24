@@ -25,9 +25,10 @@ actual fun AsyncImage(
     shape: Shape?,
 ) {
     var loaded by remember(url) { mutableStateOf(url.isNullOrBlank()) }
+    // Instantly hide the old image when the URL changes, only fade in once loaded.
     val imageAlpha by animateFloatAsState(
         targetValue = if (loaded) 1f else 0f,
-        animationSpec = tween(220),
+        animationSpec = if (loaded) tween(220) else tween(0),
         label = "artworkFade",
     )
     Box(modifier = if (shape != null) modifier.clip(shape) else modifier) {
