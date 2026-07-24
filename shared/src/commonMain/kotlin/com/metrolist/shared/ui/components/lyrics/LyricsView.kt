@@ -290,7 +290,7 @@ fun LyricsView(
         if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
     }
 
-    val lazyListState = rememberLazyListState()
+    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = playbackListIndex.coerceAtLeast(0))
 
     val scrollInCode = remember { mutableStateOf(false) }
     val isManualScrolling by remember {

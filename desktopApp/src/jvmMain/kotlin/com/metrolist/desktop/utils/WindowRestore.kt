@@ -24,6 +24,7 @@ import java.awt.Window
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.event.MouseMotionAdapter
+import com.metrolist.shared.utils.OsUtil
 import kotlin.math.roundToInt
 
 object WindowRestore {
@@ -84,7 +85,10 @@ object WindowRestore {
         content: @Composable () -> Unit,
     ) {
         var titlebarHeight by remember { mutableStateOf(0) }
+        // isDragging means the slop threshold has been exceeded and we are actively moving the window
         var isDragging by remember { mutableStateOf(false) }
+        // isPressing means the button is held down but we haven't confirmed a drag yet
+        var isPressing by remember { mutableStateOf(false) }
         var dragStartScreen by remember { mutableStateOf<Point?>(null) }
         var windowOriginOnDrag by remember { mutableStateOf<Point?>(null) }
         val isWayland = remember { WaylandScale.isWayland() }
@@ -104,6 +108,9 @@ object WindowRestore {
                     override fun mousePressed(e: MouseEvent) {
                         if (e.button != MouseEvent.BUTTON1) return
                         if (e.y !in 0..<titlebarHeight) return
+                        // Leave a generous dead zone for native macOS traffic light buttons.
+                        // 120px covers the three buttons + a few px of slop regardless of notch.
+                        if (OsUtil.isMac && com.metrolist.shared.settings.Settings.shared.enableSystemWindowFrame && e.x <= 120) return
 
                         if (isWayland) {
                             if (tryStartNativeMove(window)) return
@@ -118,16 +125,19 @@ object WindowRestore {
                                     pointer.x - (window.width * 0.5f).roundToInt(),
                                     pointer.y - 20,
                                 )
+                            isDragging = true
                         } else {
                             dragStartScreen = Point(e.xOnScreen, e.yOnScreen)
                             windowOriginOnDrag = Point(e.xOnScreen - e.getX(), e.yOnScreen - e.getY())
+                            isPressing = true   // don't start drag until slop exceeded
+                            isDragging = false
                         }
-                        isDragging = true
                     }
 
                     override fun mouseReleased(e: MouseEvent) {
                         if (e.button != MouseEvent.BUTTON1) return
                         isDragging = false
+                        isPressing = false
                         dragStartScreen = null
                         windowOriginOnDrag = null
                     }
@@ -136,10 +146,22 @@ object WindowRestore {
             val moveAdapter =
                 object : MouseMotionAdapter() {
                     override fun mouseDragged(e: MouseEvent) {
-                        if (!isDragging) return
                         val current = MouseInfo.getPointerInfo()?.location ?: return
                         val start = dragStartScreen ?: return
                         val origin = windowOriginOnDrag ?: return
+
+                        if (!isDragging) {
+                            if (!isPressing) return
+                            // Only commit to dragging once movement exceeds slop threshold.
+                            // This prevents microscopic mouse jitter from moving the window
+                            // and cancelling AppKit traffic-light click recognition.
+                            val dx = current.x - start.x
+                            val dy = current.y - start.y
+                            val slopPx = if (OsUtil.isMac && com.metrolist.shared.settings.Settings.shared.enableSystemWindowFrame) 8 else 4
+                            if (dx * dx + dy * dy < slopPx * slopPx) return
+                            isDragging = true
+                        }
+
                         window.setLocation(
                             origin.x + current.x - start.x,
                             origin.y + current.y - start.y,

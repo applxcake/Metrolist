@@ -1,5 +1,8 @@
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,7 +90,9 @@ fun PlayerCoreContent(
         modifier = Modifier.widthIn(max = 700.dp).cursorContextMenu(playerMenu),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(
                 modifier =
                     Modifier

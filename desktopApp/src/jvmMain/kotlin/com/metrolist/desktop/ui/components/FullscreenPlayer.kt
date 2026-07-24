@@ -11,7 +11,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -90,6 +92,11 @@ fun FullscreenPlayerView(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
                 .focusRequester(fullscreenFocusRequester)
                 .onPreviewKeyEvent {
                     if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
@@ -104,13 +111,29 @@ fun FullscreenPlayerView(
             val maxW = maxWidth
             val maxH = maxHeight
             val isWide = maxW > 900.dp
-            val artworkSize = (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
+            val targetArtworkSize =
+                remember(maxW, maxH, isWide, UiState.showLyricsDrawer) {
+                    if (UiState.showLyricsDrawer && isWide) {
+                        (minOf(maxW / 2, maxH) * 0.42f).coerceIn(240.dp, 440.dp)
+                    } else {
+                        (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
+                    }
+                }
+            val animatedArtworkSize by androidx.compose.animation.core.animateDpAsState(
+                targetValue = targetArtworkSize,
+                animationSpec =
+                    androidx.compose.animation.core.tween(
+                        durationMillis = 400,
+                        easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
+                    ),
+                label = "animatedArtworkSize",
+            )
 
             val content = @Composable {
                 FullscreenContentLayout(
                     currentTrack = currentTrack,
                     isPlaying = isPlaying,
-                    artworkSize = artworkSize,
+                    artworkSize = animatedArtworkSize,
                     isWide = isWide,
                 )
             }

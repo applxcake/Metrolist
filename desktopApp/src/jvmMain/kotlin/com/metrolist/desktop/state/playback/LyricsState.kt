@@ -102,6 +102,23 @@ object LyricsState {
                 } finally {
                     if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId) {
                         isLyricsLoading = false
+                        val hasLyrics = !currentLyrics.isNullOrBlank() &&
+                            currentLyrics != "Lyrics not found" &&
+                            (currentLyricsEntries.isNotEmpty() || currentLyrics != null)
+                        if (hasLyrics) {
+                            if (PlayerState.isExpanded) {
+                                UiState.showLyricsDrawer = true
+                            }
+                        } else {
+                            // Give user 2 seconds to read "No lyrics for this track" before auto-closing smoothly
+                            kotlinx.coroutines.delay(2000)
+                            if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId) {
+                                val stillNoLyrics = currentLyrics.isNullOrBlank() || currentLyrics == "Lyrics not found"
+                                if (stillNoLyrics) {
+                                    UiState.showLyricsDrawer = false
+                                }
+                            }
+                        }
                     }
                 }
             }

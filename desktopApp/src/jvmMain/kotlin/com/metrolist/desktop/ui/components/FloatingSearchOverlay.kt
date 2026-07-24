@@ -204,6 +204,7 @@ fun FloatingSearchOverlay(
                                     }
 
                                     Key.Enter -> {
+                                        if (PlayerState.isExpanded) PlayerState.isExpanded = false
                                         if (selectedIndex in querySuggestions.indices) {
                                             val (finalQuery, _) = querySuggestions[selectedIndex]
                                             if (finalQuery.isNotBlank()) {
@@ -343,6 +344,7 @@ fun FloatingSearchOverlay(
                                                 selected = isSelected
                                                 role = Role.RadioButton
                                             }.clickable {
+                                                if (PlayerState.isExpanded) PlayerState.isExpanded = false
                                                 SearchState.addSearchQuery(entry)
                                                 SearchState.search(entry)
                                                 animateDismiss()
@@ -404,6 +406,7 @@ fun FloatingSearchOverlay(
                                                 },
                                     ) {
                                         YTListItem(item, colorScheme) {
+                                            if (PlayerState.isExpanded) PlayerState.isExpanded = false
                                             when (item) {
                                                 is SongItem -> PlayerState.playTrack(item, listOf(item))
                                                 is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)

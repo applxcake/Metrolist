@@ -90,7 +90,7 @@ internal fun calculateLyricsPlaybackListIndex(
 
     val gap = itemIndex.gaps.getOrNull(gapCandidateIndex)
     if (gap != null && currentPosition < gap.gapEndMs) {
-        return if (gap.afterLineIndex < 0) firstLineIndex else gap.listIndex
+        return gap.listIndex
     }
 
     return if (predictiveLineIndex in itemIndex.lineListIndices.indices) {

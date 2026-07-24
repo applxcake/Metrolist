@@ -82,6 +82,7 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DownloadManager
+import com.metrolist.desktop.utils.MacWindowUtils
 import com.metrolist.desktop.utils.MemoryMonitor
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.SentryManager
@@ -546,13 +547,11 @@ fun main() {
 
     AuthState.loadSession()
 
-    if (OsUtil.isMac) {
-        Settings.shared.enableSystemWindowFrame = false
-    } else if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
+    if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true
     }
-    val useSystemWindowFrame = if (OsUtil.isMac) false else Settings.shared.enableSystemWindowFrame
+    val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
     // Initialize system theme detection for auto dark/light mode
     @Suppress("UNUSED_EXPRESSION")
@@ -697,6 +696,47 @@ fun main() {
                 }
             }
 
+            DisposableEffect(useSystemWindowFrame) {
+                var cleanup: (() -> Unit)? = null
+                if (OsUtil.isMac && useSystemWindowFrame) {
+                    try {
+                        val rootPane = window.rootPane
+                        rootPane.putClientProperty("apple.awt.fullWindowContent", true)
+                        rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+                        rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+                        rootPane.putClientProperty("apple.awt.draggableWindowBackground", false)
+                    } catch (_: Exception) {
+                    }
+                    // Intercept physical hardware clicks in the traffic-light zone.
+                    // AWTView.mouseDown: consumes those before AppKit can deliver
+                    // them to NSWindowButton, so we handle them ourselves.
+                    cleanup = MacWindowUtils.installTrafficLightFocusFix(
+                        window = window,
+                        onClose = {
+                            AppLogger.info("Main", "Application shutting down")
+                            shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
+                        },
+                        onMinimize = {
+                            windowState.isMinimized = true
+                        },
+                        onMaximize = {
+                            windowState.placement =
+                                if (windowState.placement == WindowPlacement.Maximized ||
+                                    windowState.placement == WindowPlacement.Fullscreen
+                                ) {
+                                    WindowPlacement.Floating
+                                } else {
+                                    WindowPlacement.Maximized
+                                }
+                            UiState.isMaximized =
+                                windowState.placement == WindowPlacement.Maximized ||
+                                windowState.placement == WindowPlacement.Fullscreen
+                        },
+                    )
+                }
+                onDispose { cleanup?.invoke() }
+            }
+
             val placementBeforeMinimize = remember { mutableStateOf<WindowPlacement?>(null) }
 
             LaunchedEffect(windowState.isMinimized) {
@@ -796,7 +836,7 @@ fun main() {
                 val componentListener =
                     object : java.awt.event.ComponentAdapter() {
                         override fun componentMoved(e: java.awt.event.ComponentEvent?) {
-                            if (OsUtil.isMac && windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
+                            if (OsUtil.isMac && !useSystemWindowFrame && windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
                                 try {
                                     val config = window.graphicsConfiguration ?: return
                                     val insets =

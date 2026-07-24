@@ -23,10 +23,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -68,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
@@ -193,13 +197,15 @@ fun WindowScope.CustomTitleBar(
                 horizontalArrangement = Arrangement.Start,
             ) {
                 if (isMacOS) {
-                    WindowControls(
-                        onClose = onClose,
-                        onMinimize = onMinimize,
-                        onMaximize = onMaximize,
-                        colorScheme = colorScheme,
-                    )
-                    Spacer(Modifier.width(12.dp))
+                    if (!Settings.shared.enableSystemWindowFrame) {
+                        WindowControls(
+                            onClose = onClose,
+                            onMinimize = onMinimize,
+                            onMaximize = onMaximize,
+                            colorScheme = colorScheme,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                    }
                     sidebarItems()
                 } else {
                     navItems()
@@ -383,7 +389,19 @@ fun WindowScope.CustomTitleBar(
         }
     }
 
-    if (useWaylandDrag) {
+    if (isMacOS && Settings.shared.enableSystemWindowFrame) {
+        // In native macOS fullscreen the traffic lights are hidden, so no offset needed.
+        val trafficLightOffset = if (PlayerState.isExpanded) 0.dp else 78.dp
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (trafficLightOffset > 0.dp) Spacer(Modifier.width(trafficLightOffset))
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                titlebarContent()
+            }
+        }
+    } else if (useWaylandDrag) {
         WindowRestore.WindowDragHandle(
             window = window,
             isMaximized = UiState.isMaximized,
@@ -397,7 +415,8 @@ fun WindowScope.CustomTitleBar(
                 object : java.awt.event.MouseAdapter() {
                     private fun handleDoubleClick(e: java.awt.event.MouseEvent) {
                         val now = System.currentTimeMillis()
-                        if (e.button == java.awt.event.MouseEvent.BUTTON1 && e.y in 0..48) {
+                        val isTrafficLightZone = isMacOS && e.x <= 120
+                        if (e.button == java.awt.event.MouseEvent.BUTTON1 && e.y in 0..48 && !isTrafficLightZone) {
                             if (e.clickCount >= 2 || (now - lastClickTime < 350)) {
                                 onMaximize()
                                 lastClickTime = 0L
@@ -418,7 +437,20 @@ fun WindowScope.CustomTitleBar(
             window.addMouseListener(listener)
             onDispose { window.removeMouseListener(listener) }
         }
-        WindowDraggableArea(content = titlebarContent)
+        // On macOS with system window frame, use WindowDragHandle which has a 120px dead zone
+        // and an 8px slop threshold protecting native traffic lights from AWT interference.
+        // WindowDraggableArea installs a raw AWT mousePressed listener with no exclusion zone,
+        // which cancels AppKit's click recognition on notch Macs.
+        if (isMacOS && Settings.shared.enableSystemWindowFrame) {
+            WindowRestore.WindowDragHandle(
+                window = window,
+                isMaximized = UiState.isMaximized,
+                onRestoreFromMaximized = onMaximize,
+                content = titlebarContent,
+            )
+        } else {
+            WindowDraggableArea(content = titlebarContent)
+        }
     }
 }
 
@@ -552,7 +584,7 @@ fun WindowScope.TopBarWithPlayer(
                     .height(48.dp)
                     .background(bgColor)
                     .let { mod ->
-                        if (!useWaylandDrag2) {
+                        if (!useWaylandDrag2 && !(isMacOS && Settings.shared.enableSystemWindowFrame)) {
                             mod.then(
                                 WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize),
                             )
@@ -568,12 +600,16 @@ fun WindowScope.TopBarWithPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (isMacOS) {
-                    WindowControls(
-                        onClose = onClose,
-                        onMinimize = onMinimize,
-                        onMaximize = onMaximize,
-                        colorScheme = colorScheme,
-                    )
+                    if (!Settings.shared.enableSystemWindowFrame) {
+                        WindowControls(
+                            onClose = onClose,
+                            onMinimize = onMinimize,
+                            onMaximize = onMaximize,
+                            colorScheme = colorScheme,
+                        )
+                    }
+                    // When enableSystemWindowFrame the outer Row wrapper already insets
+                    // by 110dp (or 0dp in fullscreen), so no extra spacer needed here.
                 } else {
                     navItems()
                 }
@@ -989,7 +1025,19 @@ fun WindowScope.TopBarWithPlayer(
         }
     }
 
-    if (useWaylandDrag2) {
+    if (isMacOS && Settings.shared.enableSystemWindowFrame) {
+        // Traffic lights are hidden in macOS native fullscreen — use no offset there.
+        val trafficLightOffset = if (PlayerState.isExpanded) 0.dp else 78.dp
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (trafficLightOffset > 0.dp) Spacer(Modifier.width(trafficLightOffset))
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                titlebarContent2()
+            }
+        }
+    } else if (useWaylandDrag2) {
         WindowRestore.WindowDragHandle(
             window = window,
             isMaximized = UiState.isMaximized,

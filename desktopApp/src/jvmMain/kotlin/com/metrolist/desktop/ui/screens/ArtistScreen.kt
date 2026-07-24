@@ -408,43 +408,45 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                     item {
                         val desc = artistInfo.description ?: ""
                         val isLong = desc.length > 180
-                        Column(
+                        androidx.compose.material3.Surface(
                             modifier =
                                 Modifier
-                                    .padding(horizontal = 32.dp)
-                                    .padding(top = 4.dp, bottom = 16.dp),
+                                    .padding(horizontal = 32.dp, vertical = 8.dp)
+                                    .fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
                         ) {
-                            Text(
-                                text = "About",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = desc,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
-                                maxLines = if (descriptionExpanded) Int.MAX_VALUE else 3,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.animateContentSize(),
-                            )
-                            if (isLong) {
-                                TextButton(
-                                    onClick = { descriptionExpanded = !descriptionExpanded },
-                                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                                ) {
-                                    Text(
-                                        if (descriptionExpanded) "Show less" else "Show more",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                            ) {
+                                Text(
+                                    text = "About",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                    maxLines = if (descriptionExpanded) Int.MAX_VALUE else 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.animateContentSize(),
+                                )
+                                if (isLong) {
+                                    TextButton(
+                                        onClick = { descriptionExpanded = !descriptionExpanded },
+                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(
+                                            if (descriptionExpanded) "Show less" else "Show more",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
                                 }
                             }
                         }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 32.dp),
-                            color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        )
                     }
                 }
 
@@ -520,6 +522,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 .onFocusChanged {
                                                     if (it.hasFocus) focusScrollScope.launch { bringIntoViewRequester.bringIntoView() }
                                                 },
+                                            imageShape = RoundedCornerShape(12.dp),
                                         ) {
                                             when (item) {
                                                 is SongItem -> {

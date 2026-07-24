@@ -10,6 +10,7 @@ package com.metrolist.desktop.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -87,89 +88,101 @@ private fun MacOSWindowControls(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
+    var isGroupHovered by remember { mutableStateOf(false) }
+
     Row(
         modifier =
             modifier
                 .height(48.dp)
-                .padding(start = 12.dp),
+                .padding(start = 12.dp)
+                .onPointerEvent(PointerEventType.Enter) { isGroupHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { isGroupHovered = false },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Close button (red) - left
-        var closeHovered by remember { mutableStateOf(false) }
+        val closeInteraction = remember { MutableInteractionSource() }
+        val closePressed by closeInteraction.collectIsPressedAsState()
+        val showCloseSymbol = isGroupHovered || closePressed
+
         Box(
             modifier =
                 Modifier
                     .size(16.dp)
                     .semantics { contentDescription = "Close window" }
                     .clip(CircleShape)
-                    .background(Color(0xFFfc615d), CircleShape)
+                    .background(Color(0xFFFF5F56), CircleShape)
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = closeInteraction,
                         indication = null,
                         onClick = onClose,
-                    ).onPointerEvent(PointerEventType.Enter) { closeHovered = true }
-                    .onPointerEvent(PointerEventType.Exit) { closeHovered = false },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
-            if (closeHovered) {
+            if (showCloseSymbol) {
                 Icon(
                     MetrolistIcons.Default.Close,
                     null,
                     modifier = Modifier.size(10.dp),
-                    tint = Color(0xFFA20008),
+                    tint = Color(0xFF4C0000),
                 )
             }
         }
+
         // Minimize button (yellow) - middle
-        var minimizeHovered by remember { mutableStateOf(false) }
+        val minimizeInteraction = remember { MutableInteractionSource() }
+        val minimizePressed by minimizeInteraction.collectIsPressedAsState()
+        val showMinimizeSymbol = isGroupHovered || minimizePressed
+
         Box(
             modifier =
                 Modifier
                     .size(16.dp)
                     .semantics { contentDescription = "Minimize window" }
                     .clip(CircleShape)
-                    .background(Color(0xFFfdbc40), CircleShape)
+                    .background(Color(0xFFFFBD2E), CircleShape)
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = minimizeInteraction,
                         indication = null,
                         onClick = onMinimize,
-                    ).onPointerEvent(PointerEventType.Enter) { minimizeHovered = true }
-                    .onPointerEvent(PointerEventType.Exit) { minimizeHovered = false },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
-            if (minimizeHovered) {
+            if (showMinimizeSymbol) {
                 Icon(
                     MetrolistIcons.Default.HorizontalRule,
                     null,
                     modifier = Modifier.size(10.dp),
-                    tint = Color(0xFFB3711A),
+                    tint = Color(0xFF995C00),
                 )
             }
         }
+
         // Maximize button (green) - right
-        var maximizeHovered by remember { mutableStateOf(false) }
+        val maximizeInteraction = remember { MutableInteractionSource() }
+        val maximizePressed by maximizeInteraction.collectIsPressedAsState()
+        val showMaximizeSymbol = isGroupHovered || maximizePressed
+
         Box(
             modifier =
                 Modifier
                     .size(16.dp)
                     .semantics { contentDescription = "Maximize window" }
                     .clip(CircleShape)
-                    .background(Color(0xFF34c749), CircleShape)
+                    .background(Color(0xFF27C93F), CircleShape)
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = maximizeInteraction,
                         indication = null,
                         onClick = onMaximize,
-                    ).onPointerEvent(PointerEventType.Enter) { maximizeHovered = true }
-                    .onPointerEvent(PointerEventType.Exit) { maximizeHovered = false },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
-            if (maximizeHovered) {
+            if (showMaximizeSymbol) {
                 Icon(
                     MetrolistIcons.Default.CropSquare,
                     null,
                     modifier = Modifier.size(10.dp),
-                    tint = Color(0xFF026A15),
+                    tint = Color(0xFF0D591B),
                 )
             }
         }

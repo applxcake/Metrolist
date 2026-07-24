@@ -1,5 +1,16 @@
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,7 +44,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LyricsState
@@ -51,6 +66,12 @@ fun FullscreenContentLayout(
     artworkSize: Dp,
     isWide: Boolean,
 ) {
+    val lyricsFraction by animateFloatAsState(
+        targetValue = if (UiState.showLyricsDrawer) 1f else 0f,
+        animationSpec = tween(450, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
+        label = "lyricsFraction",
+    )
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -62,7 +83,9 @@ fun FullscreenContentLayout(
                     .fillMaxHeight(),
         ) {
             if (isWide) {
-                Row(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                     PlayerContentColumn(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
@@ -70,15 +93,26 @@ fun FullscreenContentLayout(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
 
-                    if (UiState.showLyricsDrawer) {
+                    if (lyricsFraction > 0.001f) {
                         Box(
                             modifier =
                                 Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
+                                    .weight(lyricsFraction)
+                                    .fillMaxHeight()
+                                    .clipToBounds()
+                                    .graphicsLayer {
+                                        alpha = (lyricsFraction * 1.5f).coerceIn(0f, 1f)
+                                        translationX = (1f - lyricsFraction) * 120.dp.toPx()
+                                    },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(modifier = Modifier.fillMaxWidth().widthIn(max = 700.dp).padding(end = 32.dp)) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .width(640.dp)
+                                        .fillMaxHeight()
+                                        .padding(top = 80.dp, bottom = 48.dp, end = 32.dp, start = 16.dp),
+                            ) {
                                 LyricsSection()
                             }
                         }
@@ -120,7 +154,15 @@ fun FullscreenContentLayout(
 
                     Spacer(Modifier.height(24.dp))
 
-                    if (UiState.showLyricsDrawer) {
+                    AnimatedVisibility(
+                        visible = UiState.showLyricsDrawer,
+                        enter = expandVertically(
+                            animationSpec = tween(400, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
+                        ) + fadeIn(tween(350)),
+                        exit = shrinkVertically(
+                            animationSpec = tween(300, easing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)),
+                        ) + fadeOut(tween(250)),
+                    ) {
                         Box(
                             modifier =
                                 Modifier
