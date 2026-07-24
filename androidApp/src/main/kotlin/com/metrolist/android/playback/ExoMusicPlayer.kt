@@ -17,6 +17,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
@@ -245,6 +246,11 @@ class ExoMusicPlayer {
                 .setUsage(C.USAGE_MEDIA)
                 .build()
         val mediaSourceFactory = DefaultMediaSourceFactory(resolvingDataSourceFactory)
+        val loadControl =
+            DefaultLoadControl
+                .Builder()
+                .setBufferDurationsMs(60_000, 180_000, 2_500, 7_500)
+                .build()
 
         exoPlayer =
             ExoPlayer
@@ -255,6 +261,7 @@ class ExoMusicPlayer {
                     },
                 ).setAudioAttributes(audioAttributes, true)
                 .setMediaSourceFactory(mediaSourceFactory)
+                .setLoadControl(loadControl)
                 .build()
                 .apply {
                     setHandleAudioBecomingNoisy(true)
@@ -809,20 +816,15 @@ class ExoMusicPlayer {
 
     private fun applyAudioPreferences(player: ExoPlayer) {
         player.skipSilenceEnabled = Settings.shared.skipSilence
-        val offloadMode =
-            if (Settings.shared.audioOffload && !Settings.shared.crossfadeEnabled) {
-                TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
-            } else {
-                TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
-            }
         player.trackSelectionParameters =
             player.trackSelectionParameters
                 .buildUpon()
                 .setAudioOffloadPreferences(
                     TrackSelectionParameters.AudioOffloadPreferences
                         .Builder()
-                        .setAudioOffloadMode(offloadMode)
-                        .build(),
+                        .setAudioOffloadMode(
+                            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+                        ).build(),
                 ).build()
     }
 

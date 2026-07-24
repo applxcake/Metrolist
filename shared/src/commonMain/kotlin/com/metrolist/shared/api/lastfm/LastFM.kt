@@ -11,6 +11,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Parameters
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -35,6 +36,22 @@ data class LastFmAuthResponse(
     val message: String? = null,
 )
 
+@Serializable
+data class LastFmUserImage(
+    @SerialName("#text") val url: String = "",
+)
+
+@Serializable
+data class LastFmUserInfo(
+    val name: String = "",
+    val image: List<LastFmUserImage> = emptyList(),
+)
+
+@Serializable
+private data class LastFmUserInfoResponse(
+    val user: LastFmUserInfo = LastFmUserInfo(),
+)
+
 object LastFM {
     private var apiKey: String = ""
     private var secret: String = ""
@@ -54,6 +71,23 @@ object LastFM {
         this.apiKey = apiKey
         this.secret = secret
     }
+
+    suspend fun getUserInfo(
+        httpClient: HttpClient,
+        username: String,
+        apiKey: String,
+    ): Result<LastFmUserInfo> =
+        catchingApi {
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "user.getinfo")
+                    parameter("user", username)
+                    parameter("api_key", apiKey)
+                    parameter("format", "json")
+                }
+            val payload = validateResponse(response.status.value, response.bodyAsText())
+            json.decodeFromJsonElement<LastFmUserInfoResponse>(payload).user
+        }
 
     private fun generateSignature(params: Map<String, String>): String {
         val signature = params.toSortedMap().entries.joinToString("") { it.key + it.value } + secret

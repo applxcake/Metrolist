@@ -29,17 +29,18 @@ fun Context.openDiscordUrl(url: String) {
     val customTabsPackage = CustomTabsClient.getPackageName(this, null)
     if (customTabsPackage != null) {
         val screenHeight = resources.displayMetrics.heightPixels
-        val customTabsIntent = CustomTabsIntent.Builder()
-            .setBookmarksButtonEnabled(false)
-            .setDownloadButtonEnabled(false)
-            .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
-            .setSendToExternalDefaultHandlerEnabled(true)
-            .setShowTitle(false)
-            .setInitialActivityHeightPx(
-                (screenHeight * 0.9f).toInt(),
-                CustomTabsIntent.ACTIVITY_HEIGHT_FIXED,
-            )
-            .build()
+        val customTabsIntent =
+            CustomTabsIntent
+                .Builder()
+                .setBookmarksButtonEnabled(false)
+                .setDownloadButtonEnabled(false)
+                .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
+                .setSendToExternalDefaultHandlerEnabled(true)
+                .setShowTitle(false)
+                .setInitialActivityHeightPx(
+                    (screenHeight * 0.9f).toInt(),
+                    CustomTabsIntent.ACTIVITY_HEIGHT_FIXED,
+                ).build()
         customTabsIntent.launchUrl(this, Uri.parse(url))
         return
     }
@@ -47,16 +48,25 @@ fun Context.openDiscordUrl(url: String) {
     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 }
 
-private fun buildDiscordSchemeUri(url: String): Uri? {
-    return when {
-        url.startsWith("https://discord.com/") ->
+private fun buildDiscordSchemeUri(url: String): Uri? =
+    when {
+        url.startsWith("https://discord.com/") -> {
             Uri.parse(url.replace("https://", "discord://"))
-        url.startsWith("https://discord.gg/") ->
+        }
+
+        url.startsWith("https://discord.gg/") -> {
             Uri.parse(url.replace("https://", "discord://"))
-        url.startsWith("https://discord.gift/") ->
+        }
+
+        url.startsWith("https://discord.gift/") -> {
             Uri.parse(url.replace("https://", "discord://"))
-        url.startsWith("https://discord.new/") ->
+        }
+
+        url.startsWith("https://discord.new/") -> {
             Uri.parse(url.replace("https://", "discord://"))
-        else -> null
+        }
+
+        else -> {
+            null
+        }
     }
-}

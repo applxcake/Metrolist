@@ -145,7 +145,11 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                 val isSongsOnly = section.items.all { it is SongItem }
                 val titleToUse =
                     if (!pageTitle.isNullOrBlank() &&
-                        (pageData.sections.size == 1 || section.title.isBlank() || section.title.equals("Tracks", ignoreCase = true) || section.title.equals("Results", ignoreCase = true) || section.title.equals("Items", ignoreCase = true))
+                        (
+                            pageData.sections.size == 1 || section.title.isBlank() || section.title.equals("Tracks", ignoreCase = true) ||
+                                section.title.equals("Results", ignoreCase = true) ||
+                                section.title.equals("Items", ignoreCase = true)
+                        )
                     ) {
                         pageTitle
                     } else {

@@ -67,10 +67,10 @@ import coil3.compose.AsyncImage
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalPlayerConnection
 import com.metrolist.android.R
+import com.metrolist.android.discord.openDiscordUrl
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
-import com.metrolist.android.discord.openDiscordUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import kotlinx.coroutines.CoroutineScope
@@ -97,39 +97,45 @@ private data class CommunityLink(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val leadDeveloper =
     Contributor(
-        name = "Mo Agamy",
-        roleRes = R.string.credits_lead_developer,
-        githubHandle = "mostafaalagamy",
+        name = "Nyx",
+        roleRes = R.string.credits_android_lead,
+        githubHandle = "nyxiereal",
+        sponsorUrl = "https://github.com/sponsors/nyxiereal",
         polygon = MaterialShapes.Cookie9Sided,
-        favoriteSongVideoId = "Mh2JWGWvy_Y",
+        favoriteSongVideoId = "zselaN6zPXw",
     )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val collaborators =
     listOf(
         Contributor(
-            name = "l6t9",
-            roleRes = R.string.credits_collaborator,
+            name = "Mo Agamy",
+            roleRes = R.string.credits_creator,
+            githubHandle = "mostafaalagamy",
+            sponsorUrl = "https://github.com/sponsors/mostafaalagamy",
+            polygon = MaterialShapes.Cookie9Sided,
+            favoriteSongVideoId = "Mh2JWGWvy_Y",
+        ),
+        Contributor(
+            name = "Lamp",
+            roleRes = R.string.credits_desktop_lead,
             githubHandle = "l6t9",
             sponsorUrl = "https://github.com/sponsors/l6t9",
             polygon = MaterialShapes.Cookie9Sided,
         ),
         Contributor(
             name = "Adriel O'Connel",
-            roleRes = R.string.credits_collaborator,
+            roleRes = R.string.credits_discord_rpc,
             githubHandle = "adrielGGmotion",
             sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
             polygon = MaterialShapes.Cookie4Sided,
             favoriteSongVideoId = "m2zUrruKjDQ",
         ),
-        Contributor(
-            name = "Nyx",
-            roleRes = R.string.credits_collaborator,
-            githubHandle = "nyxiereal",
-            sponsorUrl = "https://github.com/sponsors/nyxiereal",
-            polygon = MaterialShapes.Cookie12Sided,
-            favoriteSongVideoId = "zselaN6zPXw",
-        ),
+        Contributor("Omar", R.string.credits_development_support, "omardotdev"),
+        Contributor("İsmail TİRYAKİ", R.string.credits_development_support, "isotjs"),
+        Contributor("Tryfle", R.string.credits_macos_development, "Tryflle"),
+        Contributor("applxcake", R.string.credits_macos_development, "applxcake"),
+        Contributor("Ibra Al Tabian", R.string.credits_lyrics_ui_services, "ibratabian17"),
     )
 
 private val communityLinks =
@@ -212,22 +218,22 @@ private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilledTonalButton(
-            onClick = { runCatching { uriHandler.openUri("https://metrolist.cc") } },
+            onClick = { runCatching { uriHandler.openUri("https://nyx.meowery.eu") } },
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
-            Icon(MetrolistIcons.Outlined.Language, contentDescription = null)
+            Icon(MetrolistIcons.Outlined.Language, contentDescription = stringResource(R.string.open_website))
         }
         FilledTonalButton(
-            onClick = { runCatching { uriHandler.openUri("https://github.com/mostafaalagamy") } },
+            onClick = { runCatching { uriHandler.openUri(leadDeveloper.githubUrl) } },
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
-            Icon(MetrolistIconsBrand.Github, contentDescription = null)
+            Icon(MetrolistIconsBrand.Github, contentDescription = stringResource(R.string.open_github_profile))
         }
         FilledTonalButton(
-            onClick = { runCatching { uriHandler.openUri("https://www.instagram.com/mostafaalagamy") } },
+            onClick = { runCatching { uriHandler.openUri(requireNotNull(leadDeveloper.sponsorUrl)) } },
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
-            Icon(MetrolistIconsBrand.Instagram, contentDescription = null)
+            Icon(MetrolistIcons.Filled.Favorite, contentDescription = stringResource(R.string.sponsor_developer))
         }
     }
 }
@@ -431,7 +437,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                                 letterSpacing = (-0.5).sp,
                             )
                             Text(
-                                text = stringResource(R.string.credits_lead_developer),
+                                text = stringResource(leadDeveloper.roleRes),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold,
@@ -446,7 +452,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                     Spacer(Modifier.height(16.dp))
 
                     Button(
-                        onClick = { runCatching { uriHandler.openUri("https://buymeacoffee.com/mostafaalagamy") } },
+                        onClick = { runCatching { uriHandler.openUri(requireNotNull(leadDeveloper.sponsorUrl)) } },
                         modifier = Modifier.fillMaxWidth(),
                         shape = CircleShape,
                         colors =
@@ -457,7 +463,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                     ) {
                         Icon(MetrolistIcons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.buy_mo_a_coffee), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(stringResource(R.string.sponsor_android_development), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     }
                 }
             }
@@ -508,7 +514,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     MetrolistIcons.Filled.Favorite,
-                                                    contentDescription = null,
+                                                    contentDescription = stringResource(R.string.sponsor_developer),
                                                     modifier = Modifier.size(20.dp),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )

@@ -309,6 +309,10 @@ object LyricsRomanizer {
                     romanizeKana(line)
                 }
 
+                "Chinese" in enabledLanguages && line.any { it in '\u3400'..'\u9fff' } -> {
+                    romanizeMandarin(line)
+                }
+
                 "Korean" in enabledLanguages && line.any { it in '\uac00'..'\ud7a3' } -> {
                     romanizeHangul(line)
                 }
@@ -347,6 +351,7 @@ object LyricsRomanizer {
             val lineRoman = romanize(fullText, line, enabledLanguages, cyrillicByLine) ?: return@withContext null
 
             val isJapanese = "Japanese" in enabledLanguages && line.any { it in '\u3040'..'\u30ff' }
+            val isChinese = !isJapanese && "Chinese" in enabledLanguages && line.any { it in '\u3400'..'\u9fff' }
             val isKorean = "Korean" in enabledLanguages && line.any { it in '\uac00'..'\ud7a3' }
             val isHindi = "Hindi" in enabledLanguages && line.any { it in '\u0900'..'\u097f' }
             val isPunjabi = "Punjabi" in enabledLanguages && line.any { it in '\u0a00'..'\u0a7f' }
@@ -357,6 +362,7 @@ object LyricsRomanizer {
                     val romanText =
                         when {
                             isJapanese -> romanizeKana(word.text)
+                            isChinese -> romanizeMandarin(word.text)
                             isKorean -> romanizeHangul(word.text)
                             isHindi -> transliterate(word.text, devanagari)
                             isPunjabi -> transliterate(word.text, gurmukhi)

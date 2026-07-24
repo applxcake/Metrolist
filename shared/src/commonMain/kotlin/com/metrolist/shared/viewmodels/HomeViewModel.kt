@@ -103,6 +103,22 @@ class HomeViewModel(
     private val json = Json { ignoreUnknownKeys = true }
 
     init {
+        val restoredState = loadLastHomePage()
+        if (restoredState != null) {
+            speedDialRecommendationItems = restoredState.speedDialUnpinnedItems()
+            _uiState.value =
+                restoredState.copy(
+                    isLoading = false,
+                    isRefreshing = true,
+                    isLoadingMore = false,
+                    error = null,
+                    speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
+                )
+            if (restoredState.selectedChip == null) {
+                cachedAllContent = _uiState.value.copy(isRefreshing = false)
+            }
+        }
+
         scope.launch {
             database.speedDialDao().getAll().collect { pinned ->
                 latestSpeedDialPins = pinned
@@ -121,19 +137,7 @@ class HomeViewModel(
             }
         }
 
-        val restoredState = loadLastHomePage()
         if (restoredState != null) {
-            _uiState.value =
-                restoredState.copy(
-                    isLoading = false,
-                    isRefreshing = true,
-                    isLoadingMore = false,
-                    error = null,
-                    speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
-                )
-            if (restoredState.selectedChip == null) {
-                cachedAllContent = _uiState.value.copy(isRefreshing = false)
-            }
             loadHomeData(params = restoredState.selectedChip?.params, isRefresh = true)
         } else {
             loadHomeData()
@@ -434,7 +438,7 @@ class HomeViewModel(
         val shouldRestoreAll =
             chip == null ||
                 chip == currentChip ||
-                params == null
+                (params == null && chip.browseId == null)
 
         if (shouldRestoreAll) {
             restoreAllContent()
@@ -455,7 +459,7 @@ class HomeViewModel(
         }
 
         _uiState.update { it.copy(selectedChip = chip, isContentLoading = true, error = null) }
-        loadHomeWithParams(params)
+        loadHomeWithParams(chip)
     }
 
     fun setFilter(filter: String?) {
@@ -486,11 +490,15 @@ class HomeViewModel(
         cachedAllContent = cachedAllContent?.copy(speedDialSurprisePinned = pinned)
     }
 
-    private fun loadHomeWithParams(params: String) {
+    private fun loadHomeWithParams(chip: Chip) {
         scope.launch {
             _uiState.update { it.copy(isContentLoading = true, error = null, isLoadingMore = false) }
             try {
-                val homePageData = GlobalYouTubeRepository.instance.getHomePageData(params)
+                val homePageData =
+                    GlobalYouTubeRepository.instance.getHomePageData(
+                        params = chip.params,
+                        browseId = chip.browseId ?: "FEmusic_home",
+                    )
                 val sections = BlockedContent.filterSections(homePageData.sections)
 
                 // Fetch local data for personalized sections

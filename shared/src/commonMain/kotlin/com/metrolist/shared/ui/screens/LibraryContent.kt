@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
@@ -104,6 +105,7 @@ data class LibraryAutoPlaylist(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
+    val badge: String? = null,
 )
 
 @Composable
@@ -365,10 +367,31 @@ private fun AutoPlaylistItem(
         label = "Library auto playlist layout",
     ) { grid ->
         if (grid) {
-            GridCard(playlist.title, playlist.subtitle, null, playlist.icon)
+            Box(Modifier.fillMaxWidth()) {
+                GridCard(playlist.title, playlist.subtitle, null, playlist.icon)
+                playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
+            }
         } else {
-            ListCard(playlist.title, playlist.subtitle, null, playlist.icon)
+            Box(Modifier.fillMaxWidth()) {
+                ListCard(playlist.title, playlist.subtitle, null, playlist.icon)
+                playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) }
+            }
         }
+    }
+}
+
+@Composable
+private fun AutoPlaylistBadge(
+    label: String,
+    modifier: Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }
 

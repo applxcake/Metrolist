@@ -137,6 +137,7 @@ data class HomeSection(
     val browseId: String? = null,
     val params: String? = null,
     val isListStyle: Boolean = false,
+    val isCategoryComponent: Boolean = false,
 )
 
 @Serializable
@@ -168,6 +169,7 @@ data class ArtistPageResult(
 data class Chip(
     val title: String,
     val params: String? = null,
+    val browseId: String? = null,
 )
 
 @Serializable
@@ -260,6 +262,22 @@ fun List<YTItem>.filterExplicit(hideExplicit: Boolean): List<YTItem> =
                 else -> true
             }
         }
+    }
+
+fun List<YTItem>.filterExplicitOnly(explicitOnly: Boolean): List<YTItem> =
+    if (explicitOnly) filterNot { it is SongItem && !it.isExplicit } else this
+
+fun List<YTItem>.filterShortSongs(
+    hideShortSongs: Boolean,
+    minimumDurationSeconds: Int,
+): List<YTItem> =
+    if (hideShortSongs) {
+        filterNot { item ->
+            item is SongItem &&
+                item.duration?.let { duration -> duration > 0L && duration < minimumDurationSeconds.toLong() } == true
+        }
+    } else {
+        this
     }
 
 fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> =

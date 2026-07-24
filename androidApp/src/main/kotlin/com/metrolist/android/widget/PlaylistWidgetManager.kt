@@ -171,8 +171,8 @@ class PlaylistWidgetManager(
                     offset = 0,
                     toTimeStamp = Clock.System.now().toEpochMilliseconds(),
                 ).map { songs ->
-                songs.map { SongSnapshot(it.id, it.thumbnailUrl) }
-            },
+                    songs.map { SongSnapshot(it.id, it.thumbnailUrl) }
+                },
         ) { speedDial, playlists, likedSongs, downloadedSongs, topSongs ->
             QuickPickSnapshot(speedDial, playlists, likedSongs, downloadedSongs, topSongs)
         }.distinctUntilChanged()

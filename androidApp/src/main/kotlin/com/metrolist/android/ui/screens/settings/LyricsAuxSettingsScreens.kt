@@ -45,6 +45,10 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
             detectorModel = it
             Settings.shared.lyricsAiDetectorModel = it
         }
+        if (isDirectTranslationProvider(value)) {
+            mode = "Literal"
+            Settings.shared.lyricsAiTranslationMode = "Literal"
+        }
     }
 
     SettingsSubScreen(
@@ -88,6 +92,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.mode),
                         options = listOf("Literal", "Transcribed", "Romanized"),
                         selectedOption = mode,
+                        enabled = !isDirectTranslationProvider(provider),
                         optionToString = {
                             stringResource(
                                 when (it) {
@@ -148,6 +153,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                             ),
                         label = stringResource(R.string.api_key),
                         currentValue = if (provider == "DeepL") deepLApiKey else apiKey,
+                        enabled = !isDirectTranslationProvider(provider),
                         onValueChange = {
                             if (provider == "DeepL") {
                                 deepLApiKey = it
@@ -163,7 +169,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                         description = baseUrl,
                         label = stringResource(R.string.endpoint_url),
                         currentValue = baseUrl,
-                        enabled = provider != "DeepL",
+                        enabled = provider != "DeepL" && !isDirectTranslationProvider(provider),
                         placeholder = defaultBaseUrls[provider].orEmpty(),
                         onValueChange = {
                             baseUrl = it
@@ -176,7 +182,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                         options = modelOptionsFor(provider, model),
                         selectedOption = model.takeIf { it in modelOptionsFor(provider, model) } ?: "Custom",
                         optionToString = { if (it == "Custom") stringResource(R.string.sleep_timer_custom) else it },
-                        enabled = provider != "DeepL",
+                        enabled = provider != "DeepL" && !isDirectTranslationProvider(provider),
                         onOptionSelected = {
                             if (it != "Custom") {
                                 model = it
@@ -189,7 +195,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                         description = model.ifBlank { stringResource(R.string.ai_provider_default) },
                         label = stringResource(R.string.ai_model),
                         currentValue = model,
-                        enabled = provider != "DeepL",
+                        enabled = provider != "DeepL" && !isDirectTranslationProvider(provider),
                         onValueChange = {
                             model = it
                             Settings.shared.lyricsAiModel = it
@@ -205,7 +211,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                             },
                         label = stringResource(R.string.ai_detector_model_label),
                         currentValue = detectorModel,
-                        enabled = provider != "DeepL",
+                        enabled = provider != "DeepL" && !isDirectTranslationProvider(provider),
                         placeholder = defaultDetectorModels[provider],
                         onValueChange = {
                             detectorModel = it
@@ -337,8 +343,12 @@ private val defaultBaseUrls =
         "Mistral" to "https://api.mistral.ai/v1/chat/completions",
         "XAi" to "https://api.x.ai/v1/chat/completions",
         "DeepL" to "",
+        "DeepL (keyless)" to "",
+        "Google Translate" to "",
         "Custom" to "",
     )
+
+private fun isDirectTranslationProvider(provider: String): Boolean = provider == "DeepL (keyless)" || provider == "Google Translate"
 
 @Composable
 private fun localizedAiProvider(provider: String): String =

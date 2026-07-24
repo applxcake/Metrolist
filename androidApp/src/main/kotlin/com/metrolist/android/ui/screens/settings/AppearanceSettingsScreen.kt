@@ -8,19 +8,26 @@ package com.metrolist.android.ui.screens.settings
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.normalizeDefaultOpenTab
 
 enum class DefaultOpenTab(
     @StringRes val labelRes: Int,
 ) {
     HOME(R.string.home),
+    SEARCH(R.string.search),
     SONGS(R.string.songs),
     ARTISTS(R.string.artists),
     ALBUMS(R.string.albums),
     PLAYLISTS(R.string.playlists),
+    MYSTERIOUS(R.string.mysterious_fourth_tab),
 }
 
 enum class DefaultLibraryChip(
@@ -39,6 +46,20 @@ fun AppearanceSettingsScreen(
     onNavigateToStyle: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    var showHomeTab by remember { mutableStateOf(Settings.shared.showBottomNavHome) }
+    var showSearchTab by remember { mutableStateOf(Settings.shared.showBottomNavSearch) }
+    var showLibraryTab by remember { mutableStateOf(Settings.shared.showBottomNavLibrary) }
+
+    fun normalizeStartupTab() {
+        Settings.shared.defaultOpenTab =
+            normalizeDefaultOpenTab(
+                current = Settings.shared.defaultOpenTab,
+                showHome = showHomeTab,
+                showSearch = showSearchTab,
+                showLibrary = showLibraryTab,
+            )
+    }
+
     SettingsSubScreen(
         title = stringResource(R.string.appearance_title),
         onNavigateBack = onNavigateBack,
@@ -68,6 +89,40 @@ fun AppearanceSettingsScreen(
         )
 
         // Mini player option moved into Player style settings.
+
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.appearance_navigation_tabs),
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.appearance_show_home_tab),
+                        checked = showHomeTab,
+                        onCheckedChange = {
+                            showHomeTab = it
+                            Settings.shared.showBottomNavHome = it
+                            normalizeStartupTab()
+                        },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.appearance_show_search_tab),
+                        checked = showSearchTab,
+                        onCheckedChange = {
+                            showSearchTab = it
+                            Settings.shared.showBottomNavSearch = it
+                            normalizeStartupTab()
+                        },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.appearance_show_library_tab),
+                        checked = showLibraryTab,
+                        onCheckedChange = {
+                            showLibraryTab = it
+                            Settings.shared.showBottomNavLibrary = it
+                            normalizeStartupTab()
+                        },
+                    ),
+                ),
+        )
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.appearance_player),
@@ -111,8 +166,31 @@ fun AppearanceSettingsScreen(
                 listOf(
                     ListChooserSettingsItem(
                         title = stringResource(R.string.appearance_default_open_tab),
-                        options = DefaultOpenTab.entries,
-                        selectedOption = DefaultOpenTab.valueOf(Settings.shared.defaultOpenTab),
+                        options =
+                            DefaultOpenTab.entries.filter { tab ->
+                                when (tab) {
+                                    DefaultOpenTab.HOME -> showHomeTab
+
+                                    DefaultOpenTab.SEARCH -> showSearchTab
+
+                                    DefaultOpenTab.SONGS,
+                                    DefaultOpenTab.ARTISTS,
+                                    DefaultOpenTab.ALBUMS,
+                                    DefaultOpenTab.PLAYLISTS,
+                                    -> showLibraryTab
+
+                                    DefaultOpenTab.MYSTERIOUS -> !showHomeTab && !showSearchTab && !showLibraryTab
+                                }
+                            },
+                        selectedOption =
+                            DefaultOpenTab.valueOf(
+                                normalizeDefaultOpenTab(
+                                    current = Settings.shared.defaultOpenTab,
+                                    showHome = showHomeTab,
+                                    showSearch = showSearchTab,
+                                    showLibrary = showLibraryTab,
+                                ),
+                            ),
                         optionToString = { stringResource(it.labelRes) },
                         onOptionSelected = { Settings.shared.defaultOpenTab = it.name },
                     ),
@@ -152,24 +230,6 @@ fun AppearanceSettingsScreen(
                         description = stringResource(R.string.appearance_enable_haptic_feedback_description),
                         checked = Settings.shared.enableHapticFeedback,
                         onCheckedChange = { Settings.shared.enableHapticFeedback = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.appearance_enable_high_refresh_rate),
-                        description = stringResource(R.string.appearance_enable_high_refresh_rate_description),
-                        checked = Settings.shared.enableHighRefreshRate,
-                        onCheckedChange = { Settings.shared.enableHighRefreshRate = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.appearance_show_home_greeting),
-                        description = stringResource(R.string.appearance_show_home_greeting_description),
-                        checked = Settings.shared.showHomeGreeting,
-                        onCheckedChange = { Settings.shared.showHomeGreeting = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.appearance_colorful_menu_icons),
-                        description = stringResource(R.string.appearance_colorful_menu_icons_description),
-                        checked = Settings.shared.useColorfulIcons,
-                        onCheckedChange = { Settings.shared.useColorfulIcons = it },
                     ),
                 ),
         )

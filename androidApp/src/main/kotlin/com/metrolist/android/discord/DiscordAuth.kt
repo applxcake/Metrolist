@@ -72,12 +72,13 @@ class DiscordAuth(
         val pkce = generatePkcePair()
         val state = generateState()
 
-        val authorizeUrl = buildAuthorizeUrl(
-            clientId = DISCORD_APP_ID,
-            redirectUri = redirectUri,
-            state = state,
-            challenge = pkce.challenge,
-        )
+        val authorizeUrl =
+            buildAuthorizeUrl(
+                clientId = DISCORD_APP_ID,
+                redirectUri = redirectUri,
+                state = state,
+                challenge = pkce.challenge,
+            )
 
         Timber.tag(TAG).i("createSession: url length=%d, redirectUri=%s", authorizeUrl.length, redirectUri)
 

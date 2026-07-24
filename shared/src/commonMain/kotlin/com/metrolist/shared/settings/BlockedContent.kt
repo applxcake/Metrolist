@@ -21,6 +21,10 @@ object BlockedContent {
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version.asStateFlow()
 
+    internal fun notifyChanged() {
+        _version.value++
+    }
+
     private fun csvSet(value: String): Set<String> =
         value
             .split(",")
@@ -74,21 +78,32 @@ object BlockedContent {
     fun isBlocked(song: SongItem): Boolean =
         isSongBlocked(song.id) ||
             song.artists.any { artist -> isArtistBlocked(artist.id) } ||
-            (Settings.shared.hideExplicit && song.isExplicit) ||
+            (!Settings.shared.explicitOnly && Settings.shared.hideExplicit && song.isExplicit) ||
+            (Settings.shared.explicitOnly && !song.isExplicit) ||
             (Settings.shared.hideVideoSongs && song.isVideoSong) ||
-            (Settings.shared.hidePodcasts && song.isPodcast)
+            (Settings.shared.hidePodcasts && song.isPodcast) ||
+            (
+                Settings.shared.hideShortSongs &&
+                    song.duration?.let { duration ->
+                        duration > 0L && duration < Settings.shared.minimumSongDurationSeconds.toLong()
+                    } == true
+            ) || AiSlopBlocklist.matches(song)
 
     fun isBlocked(item: YTItem): Boolean =
         when (item) {
             is SongItem -> isBlocked(item)
-            is ArtistItem -> isArtistBlocked(item.id)
-            is AlbumItem -> item.artists.any { artist -> isArtistBlocked(artist.id) }
-            else -> Settings.shared.hidePodcasts && item.isPodcast
+            is ArtistItem -> isArtistBlocked(item.id) || AiSlopBlocklist.matches(item)
+            is AlbumItem -> item.artists.any { artist -> isArtistBlocked(artist.id) } || AiSlopBlocklist.matches(item)
+            else -> (Settings.shared.hidePodcasts && item.isPodcast) || AiSlopBlocklist.matches(item)
         }
 
     fun filterSongs(songs: List<SongItem>): List<SongItem> = songs.filterNot(::isBlocked)
 
     fun filterItems(items: List<YTItem>): List<YTItem> = items.filterNot(::isBlocked)
+
+    suspend fun refreshAiSlopBlocklist(force: Boolean = false) {
+        AiSlopBlocklist.refresh(force)
+    }
 
     fun filterItemSections(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> =
         sections

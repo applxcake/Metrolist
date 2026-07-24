@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package com.metrolist.android.ui.components
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -10,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,21 +45,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalSharedTransitionScope
 import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.R
-import com.metrolist.android.ui.component.rememberSettingsIconTones
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -83,25 +84,17 @@ fun SideMenu(
     val accountHandle = authManager.accountChannelHandle
     val accountImageUrl = authManager.accountThumbnail
     val isLoggedIn = authManager.isLoggedIn
-    val iconTones = rememberSettingsIconTones()
     val palette = MaterialTheme.colorScheme
-
-    fun tone(name: String) =
-        if (Settings.shared.useColorfulIcons) {
-            iconTones[name] ?: iconTones.getValue("neutral")
-        } else {
-            Pair(palette.onPrimaryContainer, palette.primaryContainer)
-        }
+    val tonicColors = Pair(palette.onPrimaryContainer, palette.primaryContainer)
 
     var showLogoutDialog by remember { mutableStateOf(false) }
-
-    // Only morph the avatar while open; on close let it ride out with the panel
-    // so it doesn't shrink mid-slide (reads as a snap, especially for guests).
+    var horizontalSwipe by remember(isOpen) { mutableFloatStateOf(0f) }
+    val swipeDismissThreshold = with(LocalDensity.current) { 72.dp.toPx() }
+    val layoutDirection = LocalLayoutDirection.current
     val morphAvatar = isOpen
-
     val scrimColor = if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainerLow
-
     val showWelcome = remember { !Settings.shared.sideMenuWelcomeSeen }
+
     LaunchedEffect(Unit) {
         Settings.shared.sideMenuWelcomeSeen = true
     }
@@ -111,19 +104,31 @@ fun SideMenu(
             modifier
                 .fillMaxHeight()
                 .background(scrimColor)
-                .verticalScroll(rememberScrollState())
+                .pointerInput(isOpen, swipeDismissThreshold) {
+                    if (isOpen) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { horizontalSwipe = 0f },
+                            onDragCancel = { horizontalSwipe = 0f },
+                            onDragEnd = {
+                                if (horizontalSwipe >= swipeDismissThreshold) onClose()
+                                horizontalSwipe = 0f
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                val outwardDrag = if (layoutDirection == LayoutDirection.Ltr) dragAmount else -dragAmount
+                                horizontalSwipe = (horizontalSwipe + outwardDrag).coerceAtLeast(0f)
+                                change.consume()
+                            },
+                        )
+                    }
+                }.verticalScroll(rememberScrollState())
                 .graphicsLayer { alpha = progress }
                 .padding(top = 64.dp, bottom = 28.dp),
     ) {
-        // Header
         Column(
             modifier = Modifier.padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier.size(84.dp),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(modifier = Modifier.size(84.dp), contentAlignment = Alignment.Center) {
                 val sharedScope = LocalSharedTransitionScope.current
                 val menuVisibilityScope = LocalSideMenuVisibilityScope.current
                 val avatarSharedModifier =
@@ -143,13 +148,8 @@ fun SideMenu(
                         avatarSharedModifier
                             .size(80.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (Settings.shared.pureBlack) {
-                                    Color.Black
-                                } else {
-                                    palette.surfaceContainer
-                                },
-                            ).clickable {
+                            .background(if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainer)
+                            .clickable {
                                 if (!isLoggedIn) {
                                     onClose()
                                     onNavigateToLogin()
@@ -175,7 +175,6 @@ fun SideMenu(
             }
 
             Spacer(Modifier.height(16.dp))
-
             if (isLoggedIn) {
                 Text(
                     text = accountName.ifBlank { stringResource(R.string.account) },
@@ -202,11 +201,8 @@ fun SideMenu(
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(
                     onClick = { showLogoutDialog = true },
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            contentColor = palette.onSurfaceVariant,
-                        ),
-                    border = BorderStroke(1.dp, palette.outlineVariant),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
+                    border = BorderStroke(1.dp, palette.error),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -281,12 +277,28 @@ fun SideMenu(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
         Spacer(Modifier.height(12.dp))
-
-        // App section
+        if (isLoggedIn) {
+            SectionLabel(stringResource(R.string.account))
+            SideMenuItem(
+                icon = MetrolistIconsBrand.Token,
+                iconTint = tonicColors.first,
+                label = stringResource(R.string.token_login_title),
+                onClick = {
+                    onClose()
+                    onNavigateToTokenLogin()
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(
+                color = palette.outlineVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         SectionLabel(stringResource(R.string.side_menu_section_app))
         SideMenuItem(
             icon = MetrolistIcons.Outlined.Extension,
-            iconTint = tone("cyan").first,
+            iconTint = tonicColors.first,
             label = stringResource(R.string.integrations),
             onClick = {
                 onClose()
@@ -295,14 +307,13 @@ fun SideMenu(
         )
         SideMenuItem(
             icon = MetrolistIcons.Outlined.Settings,
-            iconTint = tone("neutral").first,
+            iconTint = tonicColors.first,
             label = stringResource(R.string.settings),
             onClick = {
                 onClose()
                 onNavigateToSettings()
             },
         )
-
         Spacer(Modifier.height(12.dp))
     }
 
@@ -319,10 +330,7 @@ fun SideMenu(
                         onClose()
                     },
                 ) {
-                    Text(
-                        text = stringResource(R.string.action_logout),
-                        color = palette.error,
-                    )
+                    Text(stringResource(R.string.action_logout), color = palette.error)
                 }
             },
             dismissButton = {
@@ -360,17 +368,12 @@ private fun SideMenuItem(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 2.dp)
                 .clip(RoundedCornerShape(percent = 50))
-                .clickable { onClick() }
+                .clickable(onClick = onClick)
                 .heightIn(min = 52.dp)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(24.dp),
-        )
+        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
         Text(
             text = label,

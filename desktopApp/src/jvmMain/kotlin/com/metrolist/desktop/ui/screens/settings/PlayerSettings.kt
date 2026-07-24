@@ -81,14 +81,6 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                         colorScheme = colorScheme,
                     )
                 }
-
-                SettingsToggle(
-                    title = "Audio offload",
-                    subtitle = "Lets supported devices decode and play compressed audio in low-power hardware to reduce battery use. It can conflict with audio effects or crossfade and may not work on every device.",
-                    checked = Settings.shared.audioOffload,
-                    onCheckedChange = { Settings.shared.audioOffload = it },
-                    colorScheme = colorScheme,
-                )
             }
         }
 

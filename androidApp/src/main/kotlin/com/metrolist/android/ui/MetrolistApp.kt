@@ -6,14 +6,17 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -70,12 +73,15 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
@@ -173,8 +179,10 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
+import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -185,7 +193,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import java.util.Calendar
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
@@ -212,6 +219,8 @@ fun MetrolistApp(
 
     LaunchedEffect(Unit) {
         authManager.restoreSession()
+        GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
+        runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
     }
 
     GlobalYouTube.updateLocale(
@@ -247,10 +256,11 @@ fun MetrolistApp(
         themeColor = animatedSeedColor,
         pureBlack = pureBlack,
     ) {
-        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library) }
+        val initialStartRoute = remember { resolveAndPersistStartupScreen() }
+        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg) }
         val navigationState =
             rememberNavigationState(
-                startRoute = Screen.Home,
+                startRoute = initialStartRoute,
                 topLevelRoutes = topLevelRoutes,
             )
 
@@ -408,7 +418,7 @@ fun MetrolistApp(
         val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
-        val topLevelScreens = remember { setOf(Screen.Home, Screen.Library) }
+        val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && (currentRoute in topLevelScreens || currentRoute == Screen.Account)
 
@@ -471,6 +481,7 @@ fun MetrolistApp(
                     Screen.Home to 0,
                     Screen.Search to 1,
                     Screen.Library to 2,
+                    Screen.EasterEgg to 3,
                 )
             }
         val quickSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
@@ -484,6 +495,7 @@ fun MetrolistApp(
         )
         val sideMenuWidth = minOf(340.dp, windowWidth * 0.84f)
         val menuWidthPx = with(LocalDensity.current) { sideMenuWidth.toPx() }
+        val sideMenuDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
 
         BackHandler(enabled = sideMenuOpen) { sideMenuOpen = false }
 
@@ -660,7 +672,7 @@ fun MetrolistApp(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer { translationX = -menuWidthPx * sideMenuProgress },
+                                    .graphicsLayer { translationX = -sideMenuDirection * menuWidthPx * sideMenuProgress },
                         ) {
                             Scaffold(
                                 contentWindowInsets = WindowInsets(0),
@@ -680,40 +692,16 @@ fun MetrolistApp(
                                             navigationIcon = {
                                             },
                                             title = {
-                                                val showGreeting =
-                                                    Settings.shared.showHomeGreeting && navigationState.topLevelRoute == Screen.Home
-                                                if (showGreeting) {
-                                                    Column {
-                                                        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                                                        val greetingText =
-                                                            when (hour) {
-                                                                in 5..11 -> stringResource(R.string.good_morning)
-                                                                in 12..17 -> stringResource(R.string.good_afternoon)
-                                                                else -> stringResource(R.string.good_evening)
-                                                            }
-                                                        AppTitleWithUpdateWarning(
-                                                            title = greetingText,
-                                                            showWarning = hasPendingUpdate,
-                                                        )
-                                                        if (accountName.isNotEmpty()) {
-                                                            Text(
-                                                                text = accountName,
-                                                                style = MaterialTheme.typography.bodyMedium,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            )
-                                                        }
-                                                    }
-                                                } else {
-                                                    AppTitleWithUpdateWarning(
-                                                        title =
-                                                            when (navigationState.topLevelRoute) {
-                                                                Screen.Home -> stringResource(R.string.home)
-                                                                Screen.Library -> stringResource(R.string.filter_library)
-                                                                else -> ""
-                                                            },
-                                                        showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
-                                                    )
-                                                }
+                                                AppTitleWithUpdateWarning(
+                                                    title =
+                                                        when (navigationState.topLevelRoute) {
+                                                            Screen.Home -> stringResource(R.string.home)
+                                                            Screen.Library -> stringResource(R.string.filter_library)
+                                                            Screen.EasterEgg -> stringResource(R.string.mysterious_fourth_tab)
+                                                            else -> ""
+                                                        },
+                                                    showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
+                                                )
                                             },
                                             actions = {
                                                 IconButton(onClick = { navigator.navigate(Screen.History) }) {
@@ -738,21 +726,31 @@ fun MetrolistApp(
                                                     )
                                                 }
                                                 val updatePending = stringResource(R.string.update_pending)
-                                                IconButton(
-                                                    onClick = { sideMenuOpen = true },
-                                                    modifier =
-                                                        if (hasPendingUpdate) {
-                                                            Modifier.semantics { stateDescription = updatePending }
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                ) {
-                                                    TopBarProfileAvatar(
-                                                        visible = !sideMenuOpen,
-                                                        accountName = accountName,
-                                                        accountThumbnail = accountThumbnail,
-                                                        hasPendingUpdate = hasPendingUpdate,
-                                                    )
+                                                AnimatedVisibility(
+                                                    visible = !sideMenuOpen,
+                                                    enter =
+                                                        expandHorizontally(expandFrom = Alignment.End) +
+                                                            fadeIn(tween(durationMillis = 350)),
+                                                    exit =
+                                                        shrinkHorizontally(shrinkTowards = Alignment.End) +
+                                                            fadeOut(tween(durationMillis = 350)),
+                                                ) profileVisibility@{
+                                                    IconButton(
+                                                        onClick = { sideMenuOpen = true },
+                                                        modifier =
+                                                            if (hasPendingUpdate) {
+                                                                Modifier.semantics { stateDescription = updatePending }
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                    ) {
+                                                        TopBarProfileAvatar(
+                                                            animatedVisibilityScope = this@profileVisibility,
+                                                            accountName = accountName,
+                                                            accountThumbnail = accountThumbnail,
+                                                            hasPendingUpdate = hasPendingUpdate,
+                                                        )
+                                                    }
                                                 }
                                             },
                                             scrollBehavior = topAppBarScrollBehavior,
@@ -812,7 +810,15 @@ fun MetrolistApp(
                                                             libraryViewModel,
                                                         ),
                                                     ),
-                                                onBack = { if (!navigator.goBack()) onExitApp() },
+                                                onBack = {
+                                                    if (!navigator.goBack()) {
+                                                        onExitApp()
+                                                    } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                        val target = resolveAndPersistStartupScreen()
+                                                        navigationState.startRoute = target
+                                                        navigator.navigate(target)
+                                                    }
+                                                },
                                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
                                                 modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                                                 transitionSpec = {
@@ -1034,57 +1040,55 @@ fun MetrolistApp(
                                 }
                             }
                         }
+                    }
+                }
 
-                        if (sideMenuOpen || sideMenuProgress > 0.001f) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer { alpha = sideMenuProgress }
-                                        .background(Color.Black.copy(alpha = 0.5f * sideMenuProgress))
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                        ) { sideMenuOpen = false },
-                            )
-                        }
-                        AnimatedVisibility(
-                            visible = sideMenuOpen,
-                            // Near-instant fade so the opaque panel does not visibly cross-fade
-                            // during its translationX slide, while still keeping the panel (and
-                            // the destination shared-element avatar) composed for the full flight
-                            // so the shared-element morph never blinks.
-                            enter = fadeIn(tween(1)),
-                            exit = fadeOut(tween(350)),
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        ) {
-                            CompositionLocalProvider(LocalSideMenuVisibilityScope provides this@AnimatedVisibility) {
-                                SideMenu(
-                                    progress = sideMenuProgress,
-                                    isOpen = sideMenuOpen,
-                                    onClose = { sideMenuOpen = false },
-                                    onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                                    onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                                    onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                                    onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                                    onLogout = {
-                                        coroutineScope.launch {
-                                            authManager.clearAllCredentials()
-                                            context.packageManager
-                                                .getLaunchIntentForPackage(context.packageName)
-                                                ?.apply {
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                                }?.let(context::startActivitySafely)
-                                        }
+                if (sideMenuOpen || sideMenuProgress > 0.001f) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = sideMenuProgress }
+                                .background(Color.Black.copy(alpha = 0.5f * sideMenuProgress))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { sideMenuOpen = false },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = sideMenuOpen,
+                    enter = fadeIn(tween(1)),
+                    exit = fadeOut(tween(350)),
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                ) {
+                    CompositionLocalProvider(LocalSideMenuVisibilityScope provides this@AnimatedVisibility) {
+                        SideMenu(
+                            progress = sideMenuProgress,
+                            isOpen = sideMenuOpen,
+                            onClose = { sideMenuOpen = false },
+                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                            onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                            onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                            onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                            onLogout = {
+                                coroutineScope.launch {
+                                    authManager.clearAllCredentials()
+                                    context.packageManager
+                                        .getLaunchIntentForPackage(context.packageName)
+                                        ?.apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                        }?.let(context::startActivitySafely)
+                                }
+                            },
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .width(sideMenuWidth)
+                                    .graphicsLayer {
+                                        translationX = sideMenuDirection * menuWidthPx * (1f - sideMenuProgress)
                                     },
-                                    modifier =
-                                        Modifier
-                                            .fillMaxHeight()
-                                            .width(sideMenuWidth)
-                                            .graphicsLayer { translationX = menuWidthPx * (1f - sideMenuProgress) },
-                                )
-                            }
-                        }
+                        )
                     }
                 }
 
@@ -1136,59 +1140,53 @@ fun MetrolistApp(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun TopBarProfileAvatar(
-    visible: Boolean,
+    animatedVisibilityScope: AnimatedVisibilityScope,
     accountName: String,
     accountThumbnail: String,
     hasPendingUpdate: Boolean,
 ) {
     Box(modifier = Modifier.size(30.dp)) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(350)),
-            exit = fadeOut(tween(350)),
-            modifier = Modifier.align(Alignment.Center),
+        val sharedScope = LocalSharedTransitionScope.current
+        val avatarModifier =
+            if (sharedScope != null) {
+                with(sharedScope) {
+                    Modifier.sharedElement(
+                        sharedContentState = rememberSharedContentState(key = "profileAvatar"),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        boundsTransform = { _, _ -> tween(durationMillis = 350) },
+                    )
+                }
+            } else {
+                Modifier
+            }
+        Box(
+            modifier =
+                avatarModifier
+                    .align(Alignment.Center)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (Settings.shared.pureBlack) {
+                            Color.Black
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                    ),
+            contentAlignment = Alignment.Center,
         ) {
-            val sharedScope = LocalSharedTransitionScope.current
-            val avatarModifier =
-                if (sharedScope != null) {
-                    with(sharedScope) {
-                        Modifier.sharedElement(
-                            sharedContentState = rememberSharedContentState(key = "profileAvatar"),
-                            animatedVisibilityScope = this@AnimatedVisibility,
-                            boundsTransform = { _, _ -> tween(durationMillis = 350) },
-                        )
-                    }
-                } else {
-                    Modifier
-                }
-            Box(
-                modifier =
-                    avatarModifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (Settings.shared.pureBlack) {
-                                Color.Black
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                    AsyncImage(
-                        url = accountThumbnail,
-                        contentDescription = stringResource(R.string.profile),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Icon(
-                        MetrolistIcons.Outlined.AccountCircle,
-                        contentDescription = stringResource(R.string.profile),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
+                AsyncImage(
+                    url = accountThumbnail,
+                    contentDescription = stringResource(R.string.profile),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    MetrolistIcons.Outlined.AccountCircle,
+                    contentDescription = stringResource(R.string.profile),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
         if (hasPendingUpdate) {
@@ -1472,6 +1470,48 @@ private fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.
 
 private fun String.isAlbumLikeId(): Boolean = startsWith("OLAK5uy_") || startsWith("MPRE")
 
+private fun resolveAndPersistStartupScreen(): Screen {
+    val normalized =
+        normalizeDefaultOpenTab(
+            current = Settings.shared.defaultOpenTab,
+            showHome = Settings.shared.showBottomNavHome,
+            showSearch = Settings.shared.showBottomNavSearch,
+            showLibrary = Settings.shared.showBottomNavLibrary,
+        )
+    Settings.shared.defaultOpenTab = normalized
+    return when (normalized) {
+        "HOME" -> Screen.Home
+        "SEARCH" -> Screen.Search
+        "MYSTERIOUS" -> Screen.EasterEgg
+        else -> Screen.Library
+    }
+}
+
+private fun NavKey.isVisibleNavigationScreen(): Boolean =
+    when (this) {
+        Screen.Home -> {
+            Settings.shared.showBottomNavHome
+        }
+
+        Screen.Search -> {
+            Settings.shared.showBottomNavSearch
+        }
+
+        Screen.Library -> {
+            Settings.shared.showBottomNavLibrary
+        }
+
+        Screen.EasterEgg -> {
+            !Settings.shared.showBottomNavHome &&
+                !Settings.shared.showBottomNavSearch &&
+                !Settings.shared.showBottomNavLibrary
+        }
+
+        else -> {
+            false
+        }
+    }
+
 fun getEntryProvider(
     navigator: Navigator,
     authManager: AuthManager,
@@ -1503,6 +1543,27 @@ fun getEntryProvider(
                     navigator.navigate(Screen.HomeSection(key, title))
                 },
             )
+        }
+
+        entry<Screen.EasterEgg>(metadata = navTabMetadata) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "  /\\_/\\\n ( o.o )\n  > ^ <",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        text = stringResource(R.string.mysterious_fourth_tab_description),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 24.dp),
+                    )
+                }
+            }
         }
 
         entry<Screen.HomeSection>(metadata = navTabMetadata) { section ->
@@ -1765,7 +1826,12 @@ fun getEntryProvider(
         // Settings sub-screens
         entry<Screen.Settings>(metadata = navTabMetadata) {
             SettingsScreen(
-                onNavigateBack = { navigator.goBack() },
+                onNavigateBack = {
+                    val target = resolveAndPersistStartupScreen()
+                    navigator.state.startRoute = target
+                    navigator.goBack()
+                    if (!navigator.state.topLevelRoute.isVisibleNavigationScreen()) navigator.navigate(target)
+                },
                 onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
                 onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
                 onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },

@@ -127,7 +127,6 @@
     <string name="edit_playlist">Edit playlist</string>
     <string name="create_playlist">Create playlist</string>
     <string name="could_not_create_playlist">Couldn\'t create playlist: %1$s</string>
-    <string name="playlist_name">Playlist name</string>
     <string name="error_playlist_name_empty">Playlist name cannot be empty.</string>
 
     <string name="duplicates">Duplicates</string>
@@ -273,6 +272,8 @@
     <string name="hide_from_library">Hide from library</string>
     <string name="hide_explicit">Hide explicit content</string>
     <string name="hide_explicit_desc">Hide explicit songs from browsing, search, and playback.</string>
+    <string name="explicit_only">Show explicit songs only</string>
+    <string name="explicit_only_desc">Hide songs that are not marked explicit.</string>
 
     <string name="action_backup">Backup</string>
     <string name="action_restore">Restore</string>
@@ -286,6 +287,17 @@
     <string name="about">About</string>
     <string name="app_version">App version</string>
     <string name="credits_lead_developer">Lead Developer</string>
+    <string name="credits_android_lead">Main Android developer</string>
+    <string name="credits_desktop_lead">Main desktop developer</string>
+    <string name="credits_creator">Creator of Metrolist</string>
+    <string name="credits_discord_rpc">Discord Rich Presence</string>
+    <string name="credits_development_support">Development support</string>
+    <string name="credits_macos_development">macOS development</string>
+    <string name="credits_lyrics_ui_services">Lyrics UI and services</string>
+    <string name="sponsor_android_development">Sponsor Android development</string>
+    <string name="open_website">Open website</string>
+    <string name="open_github_profile">Open GitHub profile</string>
+    <string name="sponsor_developer">Sponsor developer</string>
     <string name="credits_collaborator">Collaborator</string>
     <string name="credits_discord">Discord</string>
     <string name="credits_telegram">Telegram</string>
@@ -294,7 +306,7 @@
     <string name="credits_license_desc">Metrolist is licensed under the GPL-3.0 license.</string>
     <string name="wanna_play_favorite_song">Wanna play favorite song?</string>
     <string name="yeah">Yeah!</string>
-    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_collaborators_section">Contributors</string>
     <string name="community_and_info">Community &amp; Info</string>
     <string name="buy_mo_a_coffee">Buy Mo a coffee</string>
     <string name="metrolist">Metrolist</string>
@@ -362,7 +374,6 @@
     <string name="track_transition_fade_duration">Crossfade duration</string>
     <string name="settings_content_title">Content</string>
     <string name="settings_content_description">Language, feed, discovery</string>
-    <string name="audio_offload_explanation">Lets supported devices decode and play compressed audio in low-power hardware to reduce battery use. It can conflict with audio effects or crossfade and may not work on every device.</string>
     <string name="settings_lyrics_title">Lyrics</string>
     <string name="settings_lyrics_description">Lyric fetching and translation</string>
     <string name="settings_privacy_security">Privacy &amp; Security</string>
@@ -426,6 +437,12 @@
         <string name="appearance_anchor_mini_player_to_navbar_description">Keep miniplayer above navigation bar when visible</string>
         <string name="appearance_misc">Misc</string>
     <string name="appearance_default_open_tab">Default open tab</string>
+    <string name="appearance_navigation_tabs">Navigation tabs</string>
+    <string name="appearance_show_home_tab">Show Home tab</string>
+    <string name="appearance_show_search_tab">Show Search tab</string>
+    <string name="appearance_show_library_tab">Show Library tab</string>
+    <string name="mysterious_fourth_tab">The mysterious fourth tab</string>
+    <string name="mysterious_fourth_tab_description">The other tabs are hiding. Open the account menu to reach Settings and invite them back.</string>
     <string name="appearance_change_default_library_chip">Change default library chip</string>
     <string name="appearance_slim_bottom_nav">Slim bottom navigation bar</string>
     <string name="appearance_slim_bottom_nav_description">Remove labels from the navigation bar</string>
@@ -433,10 +450,6 @@
     <string name="appearance_swipe_song_gesture_description">Swipe on a song to the left to add it to the queue, or to the right to play it next</string>
     <string name="appearance_swipe_song_gesture_playlists">Swipe song gesture in playlists</string>
     <string name="appearance_swipe_song_gesture_playlists_description">Swipe on a song to remove it from a playlist</string>
-    <string name="appearance_enable_high_refresh_rate">Enable high refresh rate</string>
-    <string name="appearance_enable_high_refresh_rate_description">Forces the display to run at its highest supported refresh rate (e.g. 120Hz instead of 60Hz)</string>
-    <string name="appearance_colorful_menu_icons">Colorful menu icons</string>
-    <string name="appearance_colorful_menu_icons_description">Use different accent colors for menu icons</string>
     <string name="appearance_enable_haptic_feedback">Enable haptic feedback</string>
     <string name="appearance_enable_haptic_feedback_description">Vibrate on button presses and interactions</string>
     <string name="appearance_auto_playlists">Auto playlists</string>
@@ -447,12 +460,19 @@
     <string name="appearance_show_cached_playlist">Show "Cached" playlist</string>
 
     <!-- Player Settings -->
-    <string name="player_settings_title">Player</string>
+    <string name="player_settings_title">Player and audio</string>
 
     <!-- Lyrics Settings -->
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics sources</string>
     <string name="lyrics_upstream_providers_desc">Drag to set priority. Toggle to enable or disable each source. The app tries enabled sources in this order.</string>
+    <string name="lyrics_provider_better_lyrics_description">Word-synced TTML with singer roles, background vocals, and transliterations when available.</string>
+    <string name="lyrics_provider_unison_description">Matches by YouTube ID or metadata and can return word-synced, line-synced, or plain lyrics.</string>
+    <string name="lyrics_provider_lrclib_description">Community database with line-synced or plain lyrics.</string>
+    <string name="lyrics_provider_kugou_description">Line-synced LRC with duration matching, especially useful for Chinese and Asian music.</string>
+    <string name="lyrics_provider_paxsenix_description">Searches Apple Music and retrieves word-synced lyrics, background vocals, and transliterations.</string>
+    <string name="lyrics_provider_lyrics_plus_description">Multi-backend source with word or line timing, singer roles, background vocals, and transliterations.</string>
+    <string name="lyrics_provider_unknown_description">Additional lyric source.</string>
     <string name="lyrics_drag_to_reorder">Drag to reorder</string>
     <string name="lyrics_text_position_left">Left</string>
     <string name="lyrics_text_position_center">Center</string>
@@ -527,7 +547,19 @@
     <string name="voice_search_setting_desc">Use the microphone button to search by voice. Hold the Search navigation item to recognize music playing nearby.</string>
 
     <!-- Settings: Backup & Restore -->
-    <string name="backup_restore_title">Backup &amp; Restore</string>
+    <string name="backup_restore_title">Backup and restore</string>
+    <string name="import_csv_playlist">Import playlist from CSV</string>
+    <string name="import_csv_playlist_description">Resolve CSV tracks and create a local or YouTube Music playlist</string>
+    <string name="import_youtube_playlist">Import YouTube playlist</string>
+    <string name="import_youtube_playlist_description">Copy a public playlist into a new or existing playlist</string>
+    <string name="import_playlist">Import playlist</string>
+    <string name="playlist_url">Playlist URL or ID</string>
+    <string name="playlist_name">Playlist name</string>
+    <string name="load_playlist">Load playlist</string>
+    <string name="local_playlist">Local</string>
+    <string name="synced_playlist">YouTube Music</string>
+    <string name="or_choose_existing_playlist">Or choose an existing playlist</string>
+    <string name="playlist_import_success">Imported %1$d tracks</string>
     <string name="backup_restore_export_desc">Export settings, library database, playlists, likes, and history to a zip file.</string>
     <string name="backup_restore_import_desc">Restore a Metrolist backup. The app will restart after a successful restore.</string>
     <string name="backup_restore_busy">Working…</string>
@@ -587,6 +619,12 @@
     <string name="hide_video_songs_desc">Hide video versions of songs in search and playlists</string>
     <string name="hide_podcasts">Hide podcasts</string>
     <string name="hide_podcasts_desc">Hide podcasts and episodes from browsing, search, and playback</string>
+    <string name="hide_short_songs">Hide short songs</string>
+    <string name="hide_short_songs_desc">Hide previews, Shorts audio, and other tracks below a duration threshold.</string>
+    <string name="minimum_song_duration">Minimum song duration</string>
+    <string name="minimum_song_duration_desc">Hide songs shorter than %1$d seconds</string>
+    <string name="block_ai_slop_artists">Block known AI-generated artists</string>
+    <string name="block_ai_slop_artists_desc">Hide channels listed by Override92/AiSList. The CC BY-NC 4.0 list refreshes daily and remains available offline.</string>
     <string name="content_filters_artist_display">Artist Display</string>
     <string name="show_subscriber_count">Show subscriber count</string>
     <string name="show_subscriber_count_desc">Show YouTube subscriber count on artist pages</string>
@@ -749,8 +787,6 @@
     <string name="album_type_with_year">Album • %1$s</string>
     <string name="already_in_playlist_name">Already in %1$s</string>
     <string name="animated_gradient">Animated gradient</string>
-    <string name="appearance_show_home_greeting">Show home greeting</string>
-    <string name="appearance_show_home_greeting_description">Display a personalized greeting on the home screen</string>
     <string name="artist">Artist</string>
     <string name="artist_and_media_type">%1$s · %2$s</string>
     <string name="artist_latest_release">Latest release</string>
@@ -854,9 +890,6 @@
     <string name="export_saved">Export saved</string>
     <string name="full_screen">Full screen</string>
     <string name="genre">Genre</string>
-    <string name="good_afternoon">Good afternoon</string>
-    <string name="good_evening">Good evening</string>
-    <string name="good_morning">Good morning</string>
     <string name="hidden_item_fallback">%1$s - %2$s</string>
     <string name="hidden_item_type_album">Album</string>
     <string name="hidden_item_type_artist">Artist</string>
@@ -1184,6 +1217,7 @@
     <string name="library_sort_updated">Updated</string>
     <string name="library_empty">Your library is empty</string>
     <string name="new_playlist">New playlist</string>
+    <string name="new_label">New</string>
     <string name="sort_options">Sort options</string>
     <string name="grid_view">Grid</string>
     <string name="list_view">List</string>
@@ -1398,8 +1432,6 @@
     <!-- Updater -->
     <string name="update_available_title">Update available</string>
 
-    <!-- Offload -->
-    <string name="audio_offload">Enable offload</string>
 
     <!-- Google Cast -->
     <string name="google_cast">Google Cast</string>
@@ -1553,6 +1585,38 @@
 
     <!-- Stats time transfer -->
     <string name="song_dropdown_more_results">Type more to narrow results (remaining: %d)</string>
+
+    <!-- Temporary onboarding design lab -->
+    <string name="onboarding_eyebrow">METROLIST</string>
+    <string name="onboarding_app_version">Metrolist %1$s</string>
+    <string name="onboarding_tagline">Music without the noise</string>
+    <string name="onboarding_welcome_description">Set up privacy and system permissions before your first listen.</string>
+    <string name="onboarding_migration_title">Your v13 library is here</string>
+    <string name="onboarding_migration_description">We found a standalone Metrolist database. Migrate playlists, history, likes, and library data in place. Your original stays recoverable if migration fails.</string>
+    <string name="onboarding_migration_complete_title">Your account was migrated</string>
+    <string name="onboarding_migration_complete_description">Your account, playlists, history, likes, and library data are ready in this version of Metrolist.</string>
+    <string name="onboarding_crash_reports_title">Help us fix early-access crashes</string>
+    <string name="onboarding_crash_reports_description">Metrolist uses Sentry, an MIT-licensed crash-reporting service. If you choose Yes, crashes and errors are sent to us, including native tombstones and failing playback diagnostics. Sensitive data such as credentials, tokens, cookies, and signed URLs is never sent.</string>
+    <string name="onboarding_notifications_title">Stay in control of playback</string>
+    <string name="onboarding_notifications_description">Notifications provide playback controls, download progress, and update alerts. Android requires your permission before they can appear.</string>
+    <string name="onboarding_begin_setup">Begin setup</string>
+    <string name="onboarding_migrate_library">Migrate my library</string>
+    <string name="onboarding_finish_setup">Finish setup</string>
+    <string name="onboarding_notification_denied">Notification permission was not granted. Choose Yes to retry or No to finish without notifications.</string>
+    <string name="onboarding_feature_private_diagnostics">Credentials and signed URLs stay out of diagnostics</string>
+    <string name="onboarding_feature_playback_controls">Playback controls stay close without opening the app</string>
+    <string name="onboarding_step_number">Step %1$d</string>
+    <string name="onboarding_step_of">Step %1$d of %2$d</string>
+    <string name="onboarding_finish_title">You’re all set</string>
+    <string name="onboarding_finish_description">Setup is complete. Tap Finish to start listening.</string>
+    <string name="finish">Finish</string>
+    <string name="onboarding_no_saved_accounts">No linked accounts were found.</string>
+    <string name="onboarding_account_google">Google</string>
+    <string name="onboarding_account_lastfm">Last.fm</string>
+    <string name="onboarding_account_discord">Discord</string>
+    <string name="onboarding_account_picture">%1$s profile picture</string>
+    <string name="migrated">Migrated</string>
+    <string name="ready_to_migrate">Ready to migrate</string>
 
     <!-- Discord Rich Presence (Gateway) -->
     <string name="discord_rpc_title">Discord Rich Presence</string>

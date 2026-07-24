@@ -1032,8 +1032,7 @@ fun YtGridItem(
                     } else {
                         Modifier
                     },
-                )
-                .padding(4.dp),
+                ).padding(4.dp),
     ) {
         Box {
             if (item.thumbnail != null) {

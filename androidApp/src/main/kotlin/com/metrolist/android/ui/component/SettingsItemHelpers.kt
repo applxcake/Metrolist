@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 /**
@@ -187,33 +186,9 @@ fun InfoSettingsItem(
 @Composable
 fun rememberSettingsIconTones(): Map<String, Pair<Color, Color>> {
     val palette = MaterialTheme.colorScheme
-    val colorful = Settings.shared.useColorfulIcons
-
-    return remember(palette, colorful) {
-        if (colorful) {
-            mapOf(
-                "amber" to Pair(Color(0xFF8A4B00), Color(0xFFFFE0B2)),
-                "orange" to Pair(Color(0xFF8C3D00), Color(0xFFFFD7BF)),
-                "pink" to Pair(Color(0xFF9C1458), Color(0xFFFFD0E6)),
-                "rose" to Pair(Color(0xFF8E0D5F), Color(0xFFFFC7E3)),
-                "purple" to Pair(Color(0xFF5A3BB2), Color(0xFFE0D4FF)),
-                "cyan" to Pair(Color(0xFF005B73), Color(0xFFBEEBFF)),
-                "gold" to Pair(Color(0xFF73510B), Color(0xFFFFE9A8)),
-                "blue" to Pair(Color(0xFF0057B8), Color(0xFFD6E4FF)),
-                "neutral" to Pair(palette.onSurfaceVariant, palette.surfaceContainerHighest),
-            )
-        } else {
-            mapOf(
-                "amber" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "orange" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "pink" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "rose" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "purple" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "cyan" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "gold" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "blue" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-                "neutral" to Pair(palette.onPrimaryContainer, palette.primaryContainer),
-            )
+    return remember(palette) {
+        listOf("amber", "orange", "pink", "rose", "purple", "cyan", "gold", "blue", "neutral").associateWith {
+            Pair(palette.onPrimaryContainer, palette.primaryContainer)
         }
     }
 }

@@ -71,29 +71,30 @@ private data class Contributor(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val leadDeveloper =
     Contributor(
-        name = "l6t9",
-        role = "Lead Developer",
+        name = "Lamp",
+        role = "Main desktop developer",
         githubHandle = "l6t9",
+        sponsorUrl = "https://github.com/sponsors/l6t9",
         polygon = MaterialShapes.Cookie9Sided,
     )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val collaborators =
     listOf(
+        Contributor("Mo Agamy", "Creator of Metrolist", "mostafaalagamy", sponsorUrl = "https://github.com/sponsors/mostafaalagamy"),
+        Contributor("Nyx", "Main Android developer", "nyxiereal", sponsorUrl = "https://github.com/sponsors/nyxiereal"),
         Contributor(
-            name = "Adriel O'Connel",
-            role = "Collaborator",
+            name = "Adriel",
+            role = "Discord Rich Presence",
             githubHandle = "adrielGGmotion",
             sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
             polygon = MaterialShapes.Cookie4Sided,
         ),
-        Contributor(
-            name = "Nyx",
-            role = "Collaborator",
-            githubHandle = "nyxiereal",
-            sponsorUrl = "https://github.com/sponsors/nyxiereal",
-            polygon = MaterialShapes.Cookie12Sided,
-        ),
+        Contributor("Omar", "Development support", "omardotdev"),
+        Contributor("İsmail TİRYAKİ", "Development support", "isotjs"),
+        Contributor("Tryfle", "macOS development", "Tryflle"),
+        Contributor("applxcake", "macOS development", "applxcake"),
+        Contributor("Ibra Al Tabian", "Lyrics UI and services", "ibratabian17"),
     )
 
 @Composable
@@ -142,10 +143,10 @@ private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler
             Icon(MetrolistIconsBrand.Github, contentDescription = null)
         }
         FilledTonalButton(
-            onClick = { uriHandler.openUriSafely("https://www.youtube.com/@LampDelivery") },
+            onClick = { uriHandler.openUriSafely(requireNotNull(leadDeveloper.sponsorUrl)) },
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
-            Icon(MetrolistIconsBrand.Youtube, contentDescription = null)
+            Icon(MetrolistIcons.Filled.Favorite, contentDescription = null)
         }
     }
 }
@@ -297,7 +298,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
                 Spacer(Modifier.height(16.dp))
 
                 Button(
-                    onClick = { uriHandler.openUriSafely("https://buymeacoffee.com/l6t9") },
+                    onClick = { uriHandler.openUriSafely(requireNotNull(leadDeveloper.sponsorUrl)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = CircleShape,
                     colors =
@@ -306,7 +307,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
                             contentColor = colorScheme.onPrimary,
                         ),
                 ) {
-                    Icon(MetrolistIconsBrand.BuyMeACoffee, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(MetrolistIcons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Text("Support the development", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                 }
@@ -317,7 +318,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
 
         // Collaborators
         SettingsGroup(
-            title = "Collaborators",
+            title = "Contributors",
             colorScheme = colorScheme,
         ) {
             collaborators.forEach { contributor ->
@@ -341,7 +342,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
                     }
                     if (contributor.sponsorUrl != null) {
                         androidx.compose.material3.IconButton(onClick = { uriHandler.openUriSafely(contributor.sponsorUrl) }) {
-                            Icon(MetrolistIconsBrand.BuyMeACoffee, contentDescription = "Sponsor", tint = colorScheme.primary)
+                            Icon(MetrolistIcons.Filled.Favorite, contentDescription = "Sponsor", tint = colorScheme.primary)
                         }
                     }
                     androidx.compose.material3.IconButton(onClick = { uriHandler.openUriSafely(contributor.githubUrl) }) {

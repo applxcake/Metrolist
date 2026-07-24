@@ -8,12 +8,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
-import com.metrolist.shared.settings.Settings
+import com.metrolist.android.ui.theme.MetrolistTheme
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -39,31 +42,30 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContent {
-            val highRefreshRate = Settings.shared.enableHighRefreshRate
-            SideEffect {
-                val preferredRefreshRate =
-                    if (highRefreshRate) {
-                        window.decorView.display
-                            ?.supportedModes
-                            ?.maxOfOrNull { it.refreshRate } ?: 0f
-                    } else {
-                        0f
-                    }
-
-                window.attributes =
-                    window.attributes.apply {
-                        this.preferredRefreshRate = preferredRefreshRate
-                    }
+            val app = application as App
+            var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
+            if (onboardingComplete) {
+                MetrolistApp(
+                    incomingIntent = incomingIntentState.value,
+                    onExitApp = ::finish,
+                    onIncomingIntentConsumed = { consumed ->
+                        if (incomingIntentState.value === consumed) {
+                            incomingIntentState.value = null
+                        }
+                    },
+                )
+            } else {
+                MetrolistTheme {
+                    OnboardingScreen(
+                        migration = app.legacyInstallMigration,
+                        hasLegacyInstallationOverride = app.hadLegacyInstallationAtStartup,
+                        onComplete = { sendCrashReports ->
+                            app.completeOnboarding(sendCrashReports)
+                            onboardingComplete = true
+                        },
+                    )
+                }
             }
-            MetrolistApp(
-                incomingIntent = incomingIntentState.value,
-                onExitApp = ::finish,
-                onIncomingIntentConsumed = { consumed ->
-                    if (incomingIntentState.value === consumed) {
-                        incomingIntentState.value = null
-                    }
-                },
-            )
         }
     }
 

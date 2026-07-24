@@ -60,6 +60,8 @@ import com.metrolist.desktop.ui.screens.settings.ContentSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.IntegrationsSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.PrivacySettingsScreen
+import com.metrolist.desktop.ui.screens.settings.lyricsProviderDescription
+import com.metrolist.desktop.ui.screens.settings.lyricsProviderLabel
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -262,23 +264,12 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            provider.toString(),
+                            lyricsProviderLabel(provider),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.onSurface,
                         )
                         Text(
-                            when (provider) {
-                                LyricsProvider.BETTERLYRICS -> "BetterLyrics"
-                                LyricsProvider.UNISON -> "Unison"
-                                LyricsProvider.LRCLIB -> "LRCLib"
-                                LyricsProvider.KUGOU -> "KuGou"
-                                LyricsProvider.PAXSENIX -> "Paxsenix"
-                                LyricsProvider.LYRICSPLUS -> "LyricsPlus"
-                                LyricsProvider.YOUTUBE -> "YouTube"
-                                LyricsProvider.SIMPMUSIC -> "SimpMusic"
-                                LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
-                                LyricsProvider.AUTO -> "Auto (detect best)"
-                            },
+                            lyricsProviderDescription(provider),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                         )

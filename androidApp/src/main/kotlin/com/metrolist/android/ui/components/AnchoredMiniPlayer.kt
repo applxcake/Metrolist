@@ -506,7 +506,7 @@ private fun PlayButtonWithProgress(
                     .clip(CircleShape)
                     .clickable(onClick = onClick),
         ) {
-            AsyncImage(
+            LoadingArtwork(
                 url = thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

@@ -2,11 +2,14 @@ package com.metrolist.shared.api.lyrics
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.delay
@@ -21,11 +24,17 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsTranslationClient(
     private val httpClient: HttpClient,
 ) {
+    private val deepLInstanceId =
+        Random.nextBytes(16).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }.let {
+            "${it.take(8)}-${it.substring(8, 12)}-${it.substring(12, 16)}-${it.substring(16, 20)}-${it.drop(20)}"
+        }
+
     private enum class AiProviderType { OPENAI_COMPATIBLE, ANTHROPIC_COMPATIBLE, GEMINI_COMPATIBLE }
 
     suspend fun translateLyricsLines(
@@ -44,19 +53,31 @@ class LyricsTranslationClient(
         if (nonNullLines.isEmpty() || nonNullLines.all { it.isBlank() }) {
             return Result.failure(IllegalArgumentException("No lyrics to translate"))
         }
-        return if (provider.equals("DeepL", ignoreCase = true)) {
-            translateWithDeepL(nonNullLines, targetLanguage, deepLApiKey, deepLFormality)
-        } else {
-            translateWithAiProvider(
-                lines = nonNullLines,
-                provider = provider,
-                targetLanguage = languageName(targetLanguage),
-                mode = mode,
-                apiKey = apiKey,
-                baseUrl = baseUrl,
-                model = model,
-                systemPrompt = systemPrompt,
-            )
+        return when {
+            provider.equals("DeepL", ignoreCase = true) -> {
+                translateWithDeepL(nonNullLines, targetLanguage, deepLApiKey, deepLFormality)
+            }
+
+            provider.equals("DeepL (keyless)", ignoreCase = true) -> {
+                translateWithDeepLKeyless(nonNullLines, targetLanguage)
+            }
+
+            provider.equals("Google Translate", ignoreCase = true) -> {
+                translateWithGoogle(nonNullLines, targetLanguage)
+            }
+
+            else -> {
+                translateWithAiProvider(
+                    lines = nonNullLines,
+                    provider = provider,
+                    targetLanguage = languageName(targetLanguage),
+                    mode = mode,
+                    apiKey = apiKey,
+                    baseUrl = baseUrl,
+                    model = model,
+                    systemPrompt = systemPrompt,
+                )
+            }
         }
     }
 
@@ -69,7 +90,12 @@ class LyricsTranslationClient(
         model: String,
         systemPrompt: String = "",
     ): Result<Boolean> {
-        if (provider.equals("DeepL", ignoreCase = true)) return Result.success(true)
+        if (provider.equals("DeepL", ignoreCase = true) ||
+            provider.equals("DeepL (keyless)", ignoreCase = true) ||
+            provider.equals("Google Translate", ignoreCase = true)
+        ) {
+            return Result.success(true)
+        }
         val nonBlank = lines.map { it.trim() }.filter { it.isNotBlank() }
         if (nonBlank.isEmpty()) return Result.success(false)
         return try {
@@ -427,6 +453,104 @@ class LyricsTranslationClient(
         return Result.failure(lastError ?: IllegalStateException("AI request failed"))
     }
 
+    private suspend fun translateWithDeepLKeyless(
+        lines: List<String>,
+        targetLanguage: String,
+    ): Result<List<String>> =
+        runCatching {
+            translateInBatches(lines, maxBatchCharacters = 1_400) { batch ->
+                val response =
+                    httpClient.post("https://oneshot-free.www.deepl.com/v1/translate") {
+                        header("Origin", "chrome-extension://cofdbpoegempjloogbagkncekinflcnj")
+                        header("Authorization", "None")
+                        contentType(ContentType.Application.Json)
+                        setBody(
+                            buildJsonObject {
+                                put("text", JsonArray(batch.map(::JsonPrimitive)))
+                                put("target_lang", JsonPrimitive(deepLTargetLanguage(targetLanguage)))
+                                put("usage_type", JsonPrimitive("translate"))
+                                put(
+                                    "app_information",
+                                    buildJsonObject {
+                                        put("app_version", JsonPrimitive("1.59.0"))
+                                        put("app_build", JsonPrimitive("10059000"))
+                                        put("app_name", JsonPrimitive("chromeExtension"))
+                                        put("os", JsonPrimitive("macOS"))
+                                        put("os_version", JsonPrimitive("10.15.7"))
+                                        put("device", JsonPrimitive("MacIntel"))
+                                        put("instance_id", JsonPrimitive(deepLInstanceId))
+                                    },
+                                )
+                            }.toString(),
+                        )
+                    }
+                check(response.status.isSuccess()) { "DeepL keyless request failed (${response.status.value})" }
+                val translations =
+                    Json
+                        .parseToJsonElement(response.bodyAsText())
+                        .jsonObject["translations"]
+                        ?.jsonArray
+                        ?.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }
+                        .orEmpty()
+                check(translations.size == batch.size) { "DeepL returned an incomplete translation" }
+                translations
+            }
+        }
+
+    private suspend fun translateWithGoogle(
+        lines: List<String>,
+        targetLanguage: String,
+    ): Result<List<String>> =
+        runCatching {
+            translateInBatches(lines, maxBatchCharacters = 1_200) { batch ->
+                val markers = List((batch.size - 1).coerceAtLeast(0)) { "__METROLIST_LINE_${it + 1}__" }
+                val input =
+                    batch
+                        .mapIndexed {
+                            index,
+                            line,
+                            ->
+                            line + markers.getOrNull(index)?.let { "\n$it\n" }.orEmpty()
+                        }.joinToString("")
+                val translated = translateGoogleText(input, targetLanguage)
+                val split = splitByMarkers(translated, markers)
+                if (split != null) split else batch.map { translateGoogleText(it, targetLanguage) }
+            }
+        }
+
+    private suspend fun translateGoogleText(
+        text: String,
+        targetLanguage: String,
+    ): String {
+        val response =
+            httpClient.post("https://translate.googleapis.com/translate_a/single") {
+                setBody(
+                    FormDataContent(
+                        Parameters.build {
+                            append("client", "gtx")
+                            append("sl", "auto")
+                            append("tl", targetLanguage)
+                            append("dt", "t")
+                            append("q", text)
+                        },
+                    ),
+                )
+            }
+        check(response.status.isSuccess()) { "Google Translate request failed (${response.status.value})" }
+        return Json
+            .parseToJsonElement(response.bodyAsText())
+            .jsonArray
+            .first()
+            .jsonArray
+            .mapNotNull { segment ->
+                runCatching {
+                    segment.jsonArray
+                        .first()
+                        .jsonPrimitive.contentOrNull
+                }.getOrNull()
+            }.joinToString("")
+    }
+
     private suspend fun translateWithDeepL(
         lines: List<String>,
         targetLanguage: String,
@@ -685,6 +809,58 @@ class LyricsTranslationClient(
             lines.size == expectedLines -> lines
             lines.size > expectedLines -> lines.take(expectedLines)
             else -> lines + List(expectedLines - lines.size) { "" }
+        }
+
+    private suspend fun translateInBatches(
+        lines: List<String>,
+        maxBatchCharacters: Int,
+        translateBatch: suspend (List<String>) -> List<String>,
+    ): List<String> {
+        val translated = MutableList(lines.size) { "" }
+        val nonBlank = lines.withIndex().filter { it.value.isNotBlank() }
+        var cursor = 0
+        while (cursor < nonBlank.size) {
+            val batch = mutableListOf<IndexedValue<String>>()
+            var characters = 0
+            while (cursor < nonBlank.size) {
+                val candidate = nonBlank[cursor]
+                check(candidate.value.length <= maxBatchCharacters) { "A lyric line is too long to translate safely" }
+                if (batch.isNotEmpty() && characters + candidate.value.length > maxBatchCharacters) break
+                batch += candidate
+                characters += candidate.value.length
+                cursor++
+            }
+            val batchResult = translateBatch(batch.map { it.value })
+            check(batchResult.size == batch.size) { "Translation provider returned an incomplete response" }
+            batch.forEachIndexed { index, original -> translated[original.index] = batchResult[index].trim() }
+        }
+        return translated
+    }
+
+    private fun splitByMarkers(
+        translated: String,
+        markers: List<String>,
+    ): List<String>? {
+        if (markers.isEmpty()) return listOf(translated.trim())
+        val parts = mutableListOf<String>()
+        var remaining = translated
+        markers.forEach { marker ->
+            val markerIndex = remaining.indexOf(marker)
+            if (markerIndex < 0) return null
+            parts += remaining.substring(0, markerIndex).trim()
+            remaining = remaining.substring(markerIndex + marker.length)
+        }
+        parts += remaining.trim()
+        return parts
+    }
+
+    private fun deepLTargetLanguage(code: String): String =
+        when (code.lowercase()) {
+            "zh-cn", "zh-hans" -> "zh-Hans"
+            "zh-tw", "zh-hant" -> "zh-Hant"
+            "en" -> "en-US"
+            "pt" -> "pt-BR"
+            else -> code
         }
 
     private fun languageName(code: String): String =

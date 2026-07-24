@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -45,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
-import com.metrolist.android.ui.component.rememberSettingsIconTones
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.auth.AuthManager
@@ -71,31 +71,19 @@ fun AccountPanel(
     val accountName = authManager.accountName
     val accountEmail = authManager.accountEmail
     val accountImageUrl = authManager.accountThumbnail
-    val iconTones = rememberSettingsIconTones()
     val palette = MaterialTheme.colorScheme
     val tonicColors = Pair(palette.onPrimaryContainer, palette.primaryContainer)
-
-    fun tone(name: String) =
-        if (Settings.shared.useColorfulIcons) {
-            iconTones[name] ?: iconTones.getValue("neutral")
-        } else {
-            tonicColors
-        }
-
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
     val firstActionFocusRequester = remember { FocusRequester() }
 
     RequestTvFocus(firstActionFocusRequester, showLogoutDialog)
-    val panelScrollState = rememberScrollState()
 
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = { onDismiss() })
-                },
+                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
         contentAlignment = Alignment.TopCenter,
     ) {
         Surface(
@@ -105,7 +93,7 @@ fun AccountPanel(
                     .padding(top = 72.dp, start = 16.dp, end = 16.dp)
                     .clip(RoundedCornerShape(28.dp)),
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
+            color = palette.surface,
             tonalElevation = 8.dp,
         ) {
             Column(
@@ -113,14 +101,10 @@ fun AccountPanel(
                     Modifier
                         .padding(vertical = 12.dp)
                         .focusGroup()
-                        .verticalScroll(panelScrollState),
+                        .verticalScroll(rememberScrollState()),
             ) {
-                // Header
                 Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -129,18 +113,13 @@ fun AccountPanel(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 16.dp),
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) {
-                        Icon(
-                            imageVector = MetrolistIcons.Filled.Close,
-                            contentDescription = stringResource(R.string.close),
-                        )
+                        Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(R.string.close))
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Account Section
+                Spacer(Modifier.height(8.dp))
                 Material3SettingsGroup(
                     items =
                         listOf(
@@ -150,10 +129,7 @@ fun AccountPanel(
                                         AsyncImage(
                                             url = accountImageUrl,
                                             contentDescription = null,
-                                            modifier =
-                                                Modifier
-                                                    .size(40.dp)
-                                                    .clip(CircleShape),
+                                            modifier = Modifier.size(40.dp).clip(CircleShape),
                                         )
                                     } else {
                                         Box(
@@ -161,13 +137,13 @@ fun AccountPanel(
                                                 Modifier
                                                     .size(40.dp)
                                                     .clip(RoundedCornerShape(12.dp))
-                                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                                    .background(palette.primaryContainer),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                imageVector = MetrolistIcons.Outlined.Person,
+                                                MetrolistIcons.Outlined.Person,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                tint = palette.onPrimaryContainer,
                                                 modifier = Modifier.size(24.dp),
                                             )
                                         }
@@ -175,14 +151,7 @@ fun AccountPanel(
                                 },
                                 title = {
                                     Text(
-                                        text =
-                                            if (isLoggedIn && accountName.isNotBlank()) {
-                                                accountName
-                                            } else {
-                                                stringResource(
-                                                    R.string.login,
-                                                )
-                                            },
+                                        if (isLoggedIn && accountName.isNotBlank()) accountName else stringResource(R.string.login),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -198,10 +167,8 @@ fun AccountPanel(
                                         OutlinedButton(
                                             onClick = { showLogoutDialog = true },
                                             shape = CircleShape,
-                                            colors =
-                                                ButtonDefaults.outlinedButtonColors(
-                                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                                ),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
+                                            border = BorderStroke(1.dp, palette.error),
                                         ) {
                                             Text(stringResource(R.string.action_logout))
                                         }
@@ -218,17 +185,15 @@ fun AccountPanel(
                         ),
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Advanced Login
+                Spacer(Modifier.height(8.dp))
                 Material3SettingsGroup(
                     items =
                         buildList {
                             add(
                                 Material3SettingsItem(
                                     icon = MetrolistIconsBrand.Token,
-                                    iconContainerColor = tone("rose").second,
-                                    iconTint = tone("rose").first,
+                                    iconContainerColor = tonicColors.second,
+                                    iconTint = tonicColors.first,
                                     title = {
                                         Text(
                                             when {
@@ -255,8 +220,8 @@ fun AccountPanel(
                                 add(
                                     Material3SettingsItem(
                                         icon = MetrolistIcons.Outlined.Person,
-                                        iconContainerColor = tone("blue").second,
-                                        iconTint = tone("blue").first,
+                                        iconContainerColor = tonicColors.second,
+                                        iconTint = tonicColors.first,
                                         title = { Text(stringResource(R.string.side_menu_personalized_content)) },
                                         trailingContent = {
                                             ExpressiveSwitch(
@@ -276,8 +241,8 @@ fun AccountPanel(
                                 add(
                                     Material3SettingsItem(
                                         icon = MetrolistIcons.Outlined.Sync,
-                                        iconContainerColor = tone("teal").second,
-                                        iconTint = tone("teal").first,
+                                        iconContainerColor = tonicColors.second,
+                                        iconTint = tonicColors.first,
                                         title = { Text(stringResource(R.string.side_menu_auto_sync)) },
                                         trailingContent = {
                                             ExpressiveSwitch(
@@ -292,40 +257,33 @@ fun AccountPanel(
                         },
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // App Actions
+                Spacer(Modifier.height(8.dp))
                 Material3SettingsGroup(
                     items =
-                        buildList {
-                            add(
-                                Material3SettingsItem(
-                                    icon = MetrolistIcons.Outlined.Extension,
-                                    iconContainerColor = tone("cyan").second,
-                                    iconTint = tone("cyan").first,
-                                    title = { Text(stringResource(R.string.integrations)) },
-                                    onClick = {
-                                        onDismiss()
-                                        onNavigateToIntegrations()
-                                    },
-                                ),
-                            )
-                            add(
-                                Material3SettingsItem(
-                                    icon = MetrolistIcons.Outlined.Settings,
-                                    iconContainerColor = tone("neutral").second,
-                                    iconTint = tone("neutral").first,
-                                    title = { Text(stringResource(R.string.settings)) },
-                                    onClick = {
-                                        onDismiss()
-                                        onNavigateToSettings()
-                                    },
-                                ),
-                            )
-                        },
+                        listOf(
+                            Material3SettingsItem(
+                                icon = MetrolistIcons.Outlined.Extension,
+                                iconContainerColor = tonicColors.second,
+                                iconTint = tonicColors.first,
+                                title = { Text(stringResource(R.string.integrations)) },
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToIntegrations()
+                                },
+                            ),
+                            Material3SettingsItem(
+                                icon = MetrolistIcons.Outlined.Settings,
+                                iconContainerColor = tonicColors.second,
+                                iconTint = tonicColors.first,
+                                title = { Text(stringResource(R.string.settings)) },
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToSettings()
+                                },
+                            ),
+                        ),
                 )
-
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
 
@@ -342,10 +300,7 @@ fun AccountPanel(
                             onDismiss()
                         },
                     ) {
-                        Text(
-                            text = stringResource(R.string.action_logout),
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                        Text(stringResource(R.string.action_logout), color = palette.error)
                     }
                 },
                 dismissButton = {

@@ -63,12 +63,12 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.time.Clock
 
 enum class StatisticsPeriod {
@@ -434,11 +434,12 @@ private fun ActivityHeatmap(
                                 targetColor
                             }
 
-                        val color = lerp(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                            activeColor,
-                            cellProgress,
-                        )
+                        val color =
+                            lerp(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                                activeColor,
+                                cellProgress,
+                            )
 
                         Box(
                             Modifier

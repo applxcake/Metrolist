@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,11 +68,14 @@ import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.math.roundToInt
 
 @Composable
 fun ContentSettingsScreen(colorScheme: ColorScheme) {
+    val scope = rememberCoroutineScope()
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
     ) {
@@ -168,14 +172,41 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Content Filtering",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("filter", "content", "explicit", "podcast", "episode", "blocked", "hidden"),
+                searchKeywords = listOf("filter", "content", "explicit", "podcast", "episode", "short", "preview", "blocked", "hidden"),
             ) {
+                var hideExplicit by remember { mutableStateOf(Settings.shared.hideExplicit) }
+                var explicitOnly by remember { mutableStateOf(Settings.shared.explicitOnly) }
+                var hideShortSongs by remember { mutableStateOf(Settings.shared.hideShortSongs) }
+                var minimumSongDurationSeconds by remember { mutableStateOf(Settings.shared.minimumSongDurationSeconds) }
+                var blockAiSlopArtists by remember { mutableStateOf(Settings.shared.blockAiSlopArtists) }
+
                 SettingsToggle(
                     title = "Hide explicit content",
                     subtitle = "Filters songs marked as explicit from search and recommendations",
-                    checked = Settings.shared.hideExplicit,
+                    checked = hideExplicit,
                     onCheckedChange = {
+                        hideExplicit = it
                         Settings.shared.hideExplicit = it
+                        if (it) {
+                            explicitOnly = false
+                            Settings.shared.explicitOnly = false
+                        }
+                        BlockedContent.contentFiltersChanged()
+                    },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "Show explicit songs only",
+                    subtitle = "Filters songs that are not marked explicit",
+                    checked = explicitOnly,
+                    onCheckedChange = {
+                        explicitOnly = it
+                        Settings.shared.explicitOnly = it
+                        if (it) {
+                            hideExplicit = false
+                            Settings.shared.hideExplicit = false
+                        }
                         BlockedContent.contentFiltersChanged()
                     },
                     colorScheme = colorScheme,
@@ -193,12 +224,68 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 SettingsToggle(
+                    title = "Hide short songs",
+                    subtitle = "Filters previews, Shorts audio, and tracks below a duration threshold",
+                    checked = hideShortSongs,
+                    onCheckedChange = {
+                        hideShortSongs = it
+                        Settings.shared.hideShortSongs = it
+                        BlockedContent.contentFiltersChanged()
+                    },
+                    colorScheme = colorScheme,
+                )
+
+                if (hideShortSongs) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text(
+                            "Minimum song duration",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                        Slider(
+                            value = minimumSongDurationSeconds.toFloat(),
+                            onValueChange = { minimumSongDurationSeconds = it.roundToInt() },
+                            onValueChangeFinished = {
+                                Settings.shared.minimumSongDurationSeconds = minimumSongDurationSeconds
+                                BlockedContent.contentFiltersChanged()
+                            },
+                            valueRange = 15f..180f,
+                            steps = 10,
+                            colors =
+                                SliderDefaults.colors(
+                                    thumbColor = colorScheme.primary,
+                                    activeTrackColor = colorScheme.primary,
+                                    inactiveTrackColor = colorScheme.outline,
+                                ),
+                        )
+                        Text(
+                            "Hide songs shorter than $minimumSongDurationSeconds seconds",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.primary,
+                        )
+                    }
+                }
+
+                SettingsToggle(
                     title = "Hide podcasts",
                     subtitle = "Hides podcasts and episodes from browsing, search, and playback",
                     checked = Settings.shared.hidePodcasts,
                     onCheckedChange = {
                         Settings.shared.hidePodcasts = it
                         BlockedContent.contentFiltersChanged()
+                    },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "Block known AI-generated artists",
+                    subtitle = "Uses Override92/AiSList (CC BY-NC 4.0), refreshed daily and cached offline",
+                    checked = blockAiSlopArtists,
+                    onCheckedChange = {
+                        blockAiSlopArtists = it
+                        Settings.shared.blockAiSlopArtists = it
+                        BlockedContent.contentFiltersChanged()
+                        if (it) scope.launch { BlockedContent.refreshAiSlopBlocklist(force = true) }
                     },
                     colorScheme = colorScheme,
                 )

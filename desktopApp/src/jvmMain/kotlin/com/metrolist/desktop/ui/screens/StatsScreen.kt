@@ -142,10 +142,15 @@ fun StatsScreen(colorScheme: ColorScheme) {
                 item.id.startsWith("track:") -> {
                     item.id.removePrefix("track:").let(PlayerState::playFromId)
                 }
+
                 item.id.startsWith("album:") -> {
                     val rawInfo = item.id.removePrefix("album:")
                     val albumName = rawInfo.substringAfter(':')
-                    val artistName = item.subtitle.substringBefore(" ·").substringBefore(" •").trim()
+                    val artistName =
+                        item.subtitle
+                            .substringBefore(" ·")
+                            .substringBefore(" •")
+                            .trim()
                     val query = if (artistName.isNotBlank()) "$albumName $artistName" else albumName
                     AppState.scope.launch {
                         val foundId =
@@ -154,7 +159,8 @@ fun StatsScreen(colorScheme: ColorScheme) {
                                     GlobalYouTubeRepository.instance
                                         .search(query)
                                         .filterIsInstance<AlbumItem>()
-                                        .firstOrNull()?.id
+                                        .firstOrNull()
+                                        ?.id
                                 }.getOrNull()
                             }
                         if (foundId != null) {
@@ -162,6 +168,7 @@ fun StatsScreen(colorScheme: ColorScheme) {
                         }
                     }
                 }
+
                 item.id.startsWith("artist:") -> {
                     val artistName = item.id.substringAfterLast(':')
                     AppState.scope.launch {
@@ -172,7 +179,13 @@ fun StatsScreen(colorScheme: ColorScheme) {
                                         .search(artistName)
                                         .filterIsInstance<ArtistItem>()
                                         .firstOrNull { it.title.equals(artistName, ignoreCase = true) }
-                                        ?.id ?: GlobalYouTubeRepository.instance.search(artistName).filterIsInstance<ArtistItem>().firstOrNull()?.id
+                                        ?.id
+                                        ?: GlobalYouTubeRepository.instance
+                                            .search(
+                                                artistName,
+                                            ).filterIsInstance<ArtistItem>()
+                                            .firstOrNull()
+                                            ?.id
                                 }.getOrNull()
                             }
                         if (foundId != null) {

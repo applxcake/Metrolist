@@ -73,6 +73,7 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.ktor.client.mock)
+                implementation(libs.multiplatform.settings.test)
             }
         }
         getByName("androidMain") {
@@ -89,6 +90,7 @@ kotlin {
                 implementation(libs.ktor.server.websockets)
                 implementation(libs.koin.android)
                 implementation(libs.timber)
+                implementation(libs.pinyin)
             }
         }
         getByName("desktopMain") {
@@ -104,6 +106,7 @@ kotlin {
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.gstreamer)
+                implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
                 implementation(libs.secret.service)

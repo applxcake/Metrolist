@@ -25,7 +25,9 @@ internal object YouTubeItemParser {
     fun parseItem(item: JsonObject?): YTItem? {
         if (item == null) return null
         return try {
-            unwrapRenderer(item)?.let(::parseRenderer)
+            item["musicCategoryListItemRenderer"]?.jsonObject?.let(::parseCategoryItem)
+                ?: item["musicNavigationButtonRenderer"]?.jsonObject?.let(::parseCategoryItem)
+                ?: unwrapRenderer(item)?.let(::parseRenderer)
         } catch (_: Exception) {
             null
         }
@@ -48,6 +50,17 @@ internal object YouTubeItemParser {
     private fun parseNavigationButton(item: JsonObject): BrowseItem? {
         val title = item["buttonText"]?.jsonObject.runText() ?: item["text"]?.jsonObject.runText() ?: return null
         val endpoint = item["clickCommand"]?.jsonObject ?: item["navigationEndpoint"]?.jsonObject
+        val browseId = endpoint.browseId() ?: return null
+        return BrowseItem(browseId, title, params = endpoint.browseParams())
+    }
+
+    private fun parseCategoryItem(item: JsonObject): BrowseItem? {
+        val title =
+            item["buttonText"]?.jsonObject.runText()
+                ?: item["text"]?.jsonObject.runText()
+                ?: item["title"]?.jsonObject.runText()
+                ?: return null
+        val endpoint = item["clickCommand"]?.jsonObject ?: item["navigationEndpoint"]?.jsonObject ?: item["onTap"]?.jsonObject
         val browseId = endpoint.browseId() ?: return null
         return BrowseItem(browseId, title, params = endpoint.browseParams())
     }

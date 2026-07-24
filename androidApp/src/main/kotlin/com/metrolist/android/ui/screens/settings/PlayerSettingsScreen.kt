@@ -54,8 +54,7 @@ fun PlayerSettingsScreen(
         SettingsSubScreenGroup(
             title = stringResource(R.string.player_settings_category),
             items =
-                listOf(
-                    // Audio quality chooser
+                listOfNotNull(
                     ListChooserSettingsItem(
                         title = stringResource(R.string.audio_quality),
                         options = AudioQuality.entries,
@@ -74,16 +73,6 @@ fun PlayerSettingsScreen(
                         checked = Settings.shared.audioNormalization,
                         onCheckedChange = {
                             Settings.shared.audioNormalization = it
-                            playerConnection?.applyAudioPreferences()
-                        },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.audio_offload),
-                        description = stringResource(R.string.audio_offload_explanation),
-                        checked = Settings.shared.audioOffload && !Settings.shared.crossfadeEnabled,
-                        enabled = !Settings.shared.crossfadeEnabled,
-                        onCheckedChange = {
-                            Settings.shared.audioOffload = it
                             playerConnection?.applyAudioPreferences()
                         },
                     ),
@@ -108,16 +97,19 @@ fun PlayerSettingsScreen(
                         checked = Settings.shared.githubNTransformEnabled,
                         onCheckedChange = { Settings.shared.githubNTransformEnabled = it },
                     ),
-                    TextInputSettingsItem(
-                        title = stringResource(R.string.github_n_transform_config_url),
-                        dialogTitle = stringResource(R.string.github_n_transform_config_url),
-                        dialogDescription = stringResource(R.string.github_n_transform_config_url_dialog_desc),
-                        label = stringResource(R.string.github_n_transform_config_url),
-                        currentValue = Settings.shared.githubNTransformConfigUrl,
-                        placeholder = Settings.DEFAULT_FARADAY_PLAYER_CONFIG_URL,
-                        enabled = Settings.shared.githubNTransformEnabled,
-                        onValueChange = { Settings.shared.githubNTransformConfigUrl = it.trim() },
-                    ),
+                    if (Settings.shared.githubNTransformEnabled) {
+                        TextInputSettingsItem(
+                            title = stringResource(R.string.github_n_transform_config_url),
+                            dialogTitle = stringResource(R.string.github_n_transform_config_url),
+                            dialogDescription = stringResource(R.string.github_n_transform_config_url_dialog_desc),
+                            label = stringResource(R.string.github_n_transform_config_url),
+                            currentValue = Settings.shared.githubNTransformConfigUrl,
+                            placeholder = Settings.DEFAULT_FARADAY_PLAYER_CONFIG_URL,
+                            onValueChange = { Settings.shared.githubNTransformConfigUrl = it.trim() },
+                        )
+                    } else {
+                        null
+                    },
                 ),
         )
 
@@ -138,27 +130,32 @@ fun PlayerSettingsScreen(
                         },
                         isBeta = true,
                     ),
-                    IntegerChooserSettingsItem(
-                        title = stringResource(R.string.track_transition_fade_duration),
-                        value = Settings.shared.crossfadeDuration.toInt(),
-                        valueRange = 1f..15f,
-                        steps = 13,
-                        isPercentage = false,
-                        onValueChange = { Settings.shared.crossfadeDuration = it.toFloat() },
-                        enabled = Settings.shared.crossfadeEnabled,
-                    ),
-                )
+                    if (Settings.shared.crossfadeEnabled) {
+                        IntegerChooserSettingsItem(
+                            title = stringResource(R.string.track_transition_fade_duration),
+                            value = Settings.shared.crossfadeDuration.toInt(),
+                            valueRange = 1f..15f,
+                            steps = 13,
+                            isPercentage = false,
+                            onValueChange = { Settings.shared.crossfadeDuration = it.toFloat() },
+                        )
+                    } else {
+                        null
+                    },
+                ).filterNotNull()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items.forEachIndexed { index, item ->
                     SettingsSubScreenItemRow(item = item, isFirst = index == 0, isLast = false)
                 }
-                CrossfadePreview(
-                    durationText =
-                        Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1).let { seconds ->
-                            pluralStringResource(R.plurals.seconds, seconds, seconds)
-                        },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                if (Settings.shared.crossfadeEnabled) {
+                    CrossfadePreview(
+                        durationText =
+                            Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1).let { seconds ->
+                                pluralStringResource(R.plurals.seconds, seconds, seconds)
+                            },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
             }
         }
 
@@ -166,20 +163,23 @@ fun PlayerSettingsScreen(
         SettingsSubScreenGroup(
             title = stringResource(R.string.player_settings_queue_section),
             items =
-                listOf(
+                listOfNotNull(
                     SwitchSettingsItem(
                         title = stringResource(R.string.persistent_queue),
                         description = stringResource(R.string.persistent_queue_desc),
                         checked = Settings.shared.persistentQueue,
                         onCheckedChange = { Settings.shared.persistentQueue = it },
                     ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.prompt_continue_playback),
-                        description = stringResource(R.string.prompt_continue_playback_desc),
-                        checked = Settings.shared.promptContinuePlayback,
-                        onCheckedChange = { Settings.shared.promptContinuePlayback = it },
-                        enabled = Settings.shared.persistentQueue,
-                    ),
+                    if (Settings.shared.persistentQueue) {
+                        SwitchSettingsItem(
+                            title = stringResource(R.string.prompt_continue_playback),
+                            description = stringResource(R.string.prompt_continue_playback_desc),
+                            checked = Settings.shared.promptContinuePlayback,
+                            onCheckedChange = { Settings.shared.promptContinuePlayback = it },
+                        )
+                    } else {
+                        null
+                    },
                     SwitchSettingsItem(
                         title = stringResource(R.string.persistent_shuffle_title),
                         description = stringResource(R.string.persistent_shuffle_desc),

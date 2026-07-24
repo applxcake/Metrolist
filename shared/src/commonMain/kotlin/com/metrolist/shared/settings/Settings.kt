@@ -1,10 +1,12 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
+import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
@@ -12,13 +14,18 @@ import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerAnchorToNavBarKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
+import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
-import com.metrolist.shared.constants.EnableHighRefreshRateKey
+import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
+import com.metrolist.shared.constants.HasNewUploadsKey
+import com.metrolist.shared.constants.HideShortSongsKey
+import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
+import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
@@ -26,11 +33,13 @@ import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SentryEnabledKey
+import com.metrolist.shared.constants.ShowBottomNavHomeKey
+import com.metrolist.shared.constants.ShowBottomNavLibraryKey
+import com.metrolist.shared.constants.ShowBottomNavSearchKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
-import com.metrolist.shared.constants.UseColorfulIconsKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
 import kotlinx.serialization.Serializable
 import com.russhwolf.settings.Settings as KmpSettings
@@ -42,6 +51,15 @@ import com.russhwolf.settings.Settings as KmpSettings
 class Settings(
     settings: KmpSettings,
 ) : BasePreferenceManager(settings) {
+    fun migrateLegacyV13AccountSettings() {
+        if (lastFmUsername.isBlank()) {
+            lastFmUsername = settings.getString("lastfmUsername", "")
+        }
+        if (lastFmSession.isBlank()) {
+            lastFmSession = settings.getString("lastfmSession", "")
+        }
+    }
+
     // --- Account & Session ---
     var visitorData by preference("")
     var dataSyncId by preference("")
@@ -56,8 +74,16 @@ class Settings(
     var contentLanguage by preference("en")
     var contentCountry by preference("US")
     var hideExplicit by preference(false)
+    var explicitOnly by preference(ExplicitOnlyKey.name, false)
     var hideVideoSongs by preference(false)
     var hidePodcasts by preference(false)
+    var hideShortSongs by preference(HideShortSongsKey.name, false)
+    var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey.name, 30)
+    var blockAiSlopArtists by preference(BlockAiSlopArtistsKey.name, false)
+    var aiSlopBlocklistCache by preference(AiSlopBlocklistCacheKey.name, "")
+    var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey.name, 0L)
+    var knownUploadIdsJson by preference(KnownUploadIdsJsonKey.name, "")
+    var hasNewUploads by preference(HasNewUploadsKey.name, false)
     var randomizeHomeOrder by preference(false)
 
     // --- Appearance & Theme ---
@@ -71,7 +97,6 @@ class Settings(
     var androidCustomFontFile by preference(AndroidCustomFontFileKey.name, "")
     var androidCustomFontName by preference(AndroidCustomFontNameKey.name, "")
     var animatedGradient by preference(true)
-    var enableHighRefreshRate by preference(EnableHighRefreshRateKey.name, false)
     var appIcon by preference(AppIconKey.name, "ORIGINAL")
     var enableHapticFeedback by preference(true)
     var sideMenuWelcomeSeen by preference(false)
@@ -101,7 +126,6 @@ class Settings(
     // --- Playback ---
     var audioQuality by preference("AUTO")
     var audioNormalization by preference(false)
-    var audioOffload by preference(false)
     var volume by preference(0.7f)
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
@@ -181,6 +205,9 @@ class Settings(
     var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey.name, "")
     var downloadQueueJson by preference(DownloadQueueJsonKey.name, "")
     var defaultOpenTab by preference("HOME")
+    var showBottomNavHome by preference(ShowBottomNavHomeKey.name, true)
+    var showBottomNavSearch by preference(ShowBottomNavSearchKey.name, true)
+    var showBottomNavLibrary by preference(ShowBottomNavLibraryKey.name, true)
     var defaultLibraryChip by preference("LIBRARY")
     var topListLength by preference(50f)
     var quickPicksMode by preference("QUICK_PICKS")
@@ -334,8 +361,6 @@ class Settings(
     var homeSectionOrder by preference("")
     var homeSectionVisibility by preference("")
     var lastHomePageJson by preference("")
-    var showHomeGreeting by preference(false)
-    var useColorfulIcons by preference(UseColorfulIconsKey.name, false)
 
     // Desktop-specific settings
     var macosWindowButtons by preference(false)
@@ -368,6 +393,7 @@ class Settings(
             entries =
                 settings.keys
                     .asSequence()
+                    .filterNot { it in nonPortableKeys }
                     .mapNotNull { key ->
                         val type = settingTypes[key] ?: return@mapNotNull null
                         val value =
@@ -478,6 +504,13 @@ class Settings(
     }
 
     companion object {
+        private val nonPortableKeys =
+            setOf(
+                "aiSlopBlocklistCache",
+                "aiSlopBlocklistUpdatedAt",
+                "knownUploadIdsJson",
+                "hasNewUploads",
+            )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =
             "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
@@ -522,7 +555,6 @@ private val legacySettingAliases =
         "openRouterApiKey" to "lyricsAiApiKey",
         "deeplApiKey" to "lyricsDeepLApiKey",
         "useNewPlayerDesign" to "newPlayerDesign",
-        "enableOffload" to "audioOffload",
         "shuffleMode" to "shuffleEnabled",
         "enableSongCache" to "songCacheEnabled",
         "disableScreenshot" to "blockScreenshots",

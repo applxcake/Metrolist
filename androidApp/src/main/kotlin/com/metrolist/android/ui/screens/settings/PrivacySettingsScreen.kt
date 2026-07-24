@@ -39,7 +39,7 @@ fun PrivacySettingsScreen(
         SettingsSubScreenGroup(
             title = stringResource(R.string.privacy_history),
             items =
-                listOf(
+                listOfNotNull(
                     SwitchSettingsItem(
                         title = stringResource(R.string.pause_listen_history),
                         checked = Settings.shared.pauseListenHistory,
@@ -51,16 +51,20 @@ fun PrivacySettingsScreen(
                         checked = Settings.shared.queueYouTubeHistoryWhenOffline,
                         onCheckedChange = { Settings.shared.queueYouTubeHistoryWhenOffline = it },
                     ),
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.history_duration),
-                        description = stringResource(R.string.history_duration_desc),
-                        options = listOf(5f, 10f, 15f, 30f, 60f),
-                        selectedOption = Settings.shared.historyDuration,
-                        optionToString = {
-                            pluralStringResource(R.plurals.seconds, it.toInt(), it.toInt())
-                        },
-                        onOptionSelected = { Settings.shared.historyDuration = it },
-                    ),
+                    if (!Settings.shared.pauseListenHistory) {
+                        ListChooserSettingsItem(
+                            title = stringResource(R.string.history_duration),
+                            description = stringResource(R.string.history_duration_desc),
+                            options = listOf(5f, 10f, 15f, 30f, 60f),
+                            selectedOption = Settings.shared.historyDuration,
+                            optionToString = {
+                                pluralStringResource(R.plurals.seconds, it.toInt(), it.toInt())
+                            },
+                            onOptionSelected = { Settings.shared.historyDuration = it },
+                        )
+                    } else {
+                        null
+                    },
                     SwitchSettingsItem(
                         title = stringResource(R.string.pause_search_history),
                         checked = Settings.shared.pauseSearchHistory,

@@ -301,7 +301,7 @@ class BackupRestoreManager(
         }
     }
 
-    private fun convertLegacyDatabase(
+    internal fun convertLegacyDatabase(
         legacy: File,
         current: File,
     ) {
@@ -440,7 +440,7 @@ class BackupRestoreManager(
             }
         }
 
-    private fun verifyRestoredDatabaseOpens() {
+    internal fun verifyRestoredDatabaseOpens() {
         val restored = getDatabaseBuilder(context).build()
         try {
             runBlocking { restored.dao().eventCount().first() }

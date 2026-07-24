@@ -126,10 +126,11 @@ object DiscordRpcManager {
         type: String,
         message: String? = null,
     ) {
-        _lastError.value = DiscordErrorInfo(
-            type = type,
-            message = message ?: type,
-        )
+        _lastError.value =
+            DiscordErrorInfo(
+                type = type,
+                message = message ?: type,
+            )
     }
 
     fun storeAndConnect(
@@ -200,8 +201,6 @@ object DiscordRpcManager {
             }
         }
     }
-
-
 
     fun fetchCurrentUser(token: String): DiscordUser? {
         return try {

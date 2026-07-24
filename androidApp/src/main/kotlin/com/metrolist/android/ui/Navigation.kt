@@ -1,6 +1,9 @@
 package com.metrolist.android.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -89,6 +92,9 @@ sealed class Screen(
 
     @Serializable
     data object Search : Screen(R.string.search, MetrolistIcons.Outlined.Search, MetrolistIcons.Filled.Search)
+
+    @Serializable
+    data object EasterEgg : Screen(R.string.mysterious_fourth_tab, MetrolistIcons.Filled.QuestionMark, MetrolistIcons.Filled.QuestionMark)
 
     @Serializable
     data object Settings : Screen(R.string.settings, MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings)
@@ -244,8 +250,34 @@ sealed class Screen(
 fun NavKey.shouldHideMiniPlayerOverlay(): Boolean {
     if (this !is Screen) return false
     return when (this) {
+        Screen.Settings,
+        Screen.Appearance,
+        Screen.Style,
+        Screen.PlayerStyle,
+        Screen.PlayerAudio,
+        Screen.Integrations,
         Screen.TokenLogin,
         Screen.Discord,
+        Screen.LastFm,
+        Screen.ListenBrainz,
+        Screen.ListenTogetherSettings,
+        Screen.ListenTogetherServer,
+        Screen.ListenTogetherBlockedUsers,
+        Screen.ListenTogetherLogs,
+        Screen.AndroidAuto,
+        Screen.ContentFilters,
+        Screen.Lyrics,
+        Screen.LyricsSource,
+        Screen.LyricsAiTranslation,
+        Screen.LyricsRomanization,
+        Screen.Privacy,
+        Screen.HiddenPlaylists,
+        Screen.BlockedSongs,
+        Screen.BlockedArtists,
+        Screen.Storage,
+        Screen.BackupRestore,
+        Screen.Updates,
+        Screen.About,
         -> true
 
         else -> false
@@ -295,7 +327,7 @@ fun BottomBar(
     onSearchLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = listOf(Screen.Home, Screen.Search, Screen.Library)
+    val items = visibleNavigationItems()
 
     val hapticManager = rememberHapticManager()
     val scope = rememberCoroutineScope()
@@ -332,6 +364,11 @@ fun BottomBar(
         isSelected: Boolean,
     ) {
         val label = screen.labelRes?.let { stringResource(it) }
+        val motionProgress by animateFloatAsState(
+            targetValue = if (isSelected) 1f else 0f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+            label = "${screen::class.simpleName} icon motion",
+        )
         AnimatedContent(
             targetState = isSelected,
             transitionSpec = {
@@ -342,7 +379,22 @@ fun BottomBar(
         ) { selected ->
             val icon = if (selected) screen.iconFilled else screen.icon
             if (icon != null) {
-                Icon(icon, contentDescription = label)
+                Icon(
+                    icon,
+                    contentDescription = label,
+                    modifier =
+                        Modifier.graphicsLayer {
+                            scaleX = 0.9f + motionProgress * 0.1f
+                            scaleY = scaleX
+                            rotationZ =
+                                when (screen) {
+                                    Screen.Search -> (1f - motionProgress) * -18f
+                                    Screen.Library -> (1f - motionProgress) * 8f
+                                    else -> 0f
+                                }
+                            translationY = if (screen == Screen.Home) (1f - motionProgress) * 5f else 0f
+                        },
+                )
             }
         }
     }
@@ -425,7 +477,7 @@ fun SideNavigationRail(
     onSearchLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = listOf(Screen.Home, Screen.Search, Screen.Library)
+    val items = visibleNavigationItems()
     val hapticManager = rememberHapticManager()
     val scope = rememberCoroutineScope()
     var suppressSearchClick by remember { mutableStateOf(false) }
@@ -466,6 +518,11 @@ fun SideNavigationRail(
         isSelected: Boolean,
     ) {
         val label = screen.labelRes?.let { stringResource(it) }
+        val motionProgress by animateFloatAsState(
+            targetValue = if (isSelected) 1f else 0f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+            label = "${screen::class.simpleName} rail icon motion",
+        )
         AnimatedContent(
             targetState = isSelected,
             transitionSpec = {
@@ -476,7 +533,22 @@ fun SideNavigationRail(
         ) { selected ->
             val icon = if (selected) screen.iconFilled else screen.icon
             if (icon != null) {
-                Icon(icon, contentDescription = label)
+                Icon(
+                    icon,
+                    contentDescription = label,
+                    modifier =
+                        Modifier.graphicsLayer {
+                            scaleX = 0.9f + motionProgress * 0.1f
+                            scaleY = scaleX
+                            rotationZ =
+                                when (screen) {
+                                    Screen.Search -> (1f - motionProgress) * -18f
+                                    Screen.Library -> (1f - motionProgress) * 8f
+                                    else -> 0f
+                                }
+                            translationY = if (screen == Screen.Home) (1f - motionProgress) * 5f else 0f
+                        },
+                )
             }
         }
     }
@@ -520,6 +592,14 @@ fun SideNavigationRail(
         }
     }
 }
+
+private fun visibleNavigationItems(): List<Screen> =
+    buildList {
+        if (Settings.shared.showBottomNavHome) add(Screen.Home)
+        if (Settings.shared.showBottomNavSearch) add(Screen.Search)
+        if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
+        if (isEmpty()) add(Screen.EasterEgg)
+    }
 
 private fun Modifier.navigationLongPress(
     onLongPress: () -> Unit,

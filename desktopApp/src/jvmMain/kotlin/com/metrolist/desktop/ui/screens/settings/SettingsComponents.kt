@@ -401,7 +401,7 @@ fun SettingsExpandableActionRow(
     }
 }
 
-internal fun lyricsProviderLabel(provider: LyricsProvider) =
+fun lyricsProviderLabel(provider: LyricsProvider) =
     when (provider) {
         LyricsProvider.AUTO -> "Auto"
         LyricsProvider.BETTERLYRICS -> "BetterLyrics"
@@ -413,6 +413,49 @@ internal fun lyricsProviderLabel(provider: LyricsProvider) =
         LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
         LyricsProvider.LYRICSPLUS -> "LyricsPlus"
         LyricsProvider.YOUTUBE -> "YouTube"
+    }
+
+fun lyricsProviderDescription(provider: LyricsProvider) =
+    when (provider) {
+        LyricsProvider.BETTERLYRICS -> {
+            "Word-synced TTML with singer roles, background vocals, and transliterations when available."
+        }
+
+        LyricsProvider.UNISON -> {
+            "Matches by YouTube ID or track metadata and can return word-synced, line-synced, or plain lyrics."
+        }
+
+        LyricsProvider.LRCLIB -> {
+            "Community database with line-synced or plain lyrics."
+        }
+
+        LyricsProvider.KUGOU -> {
+            "Line-synced LRC with duration matching, especially useful for Chinese and Asian music."
+        }
+
+        LyricsProvider.PAXSENIX -> {
+            "Searches Apple Music and retrieves its word-synced lyrics, background vocals, and transliterations."
+        }
+
+        LyricsProvider.LYRICSPLUS -> {
+            "Multi-backend source with word or line timing, singer roles, background vocals, and transliterations."
+        }
+
+        LyricsProvider.YOUTUBESUBTITLE -> {
+            "Timed lyrics from YouTube subtitle tracks."
+        }
+
+        LyricsProvider.YOUTUBE -> {
+            "Lyrics supplied directly by YouTube Music."
+        }
+
+        LyricsProvider.SIMPMUSIC -> {
+            "Synced lyrics matched from the YouTube video ID."
+        }
+
+        LyricsProvider.AUTO -> {
+            "Tries enabled providers in priority order."
+        }
     }
 
 @Composable
@@ -523,11 +566,17 @@ fun LyricsProviderPriorityDialog(
                                     modifier = Modifier.size(20.dp).draggableHandle(),
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                Text(
-                                    lyricsProviderLabel(provider),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        lyricsProviderLabel(provider),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        lyricsProviderDescription(provider),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

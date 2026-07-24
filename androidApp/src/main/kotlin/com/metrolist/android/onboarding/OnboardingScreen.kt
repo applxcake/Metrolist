@@ -1,0 +1,317 @@
+package com.metrolist.android.onboarding
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.metrolist.android.BuildConfig
+import com.metrolist.android.R
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import kotlinx.coroutines.launch
+
+@Composable
+fun OnboardingScreen(
+    migration: LegacyInstallMigration,
+    onComplete: (sendCrashReports: Boolean) -> Unit,
+    hasLegacyInstallationOverride: Boolean? = null,
+) {
+    val hasLegacyInstallation =
+        rememberSaveable {
+            hasLegacyInstallationOverride ?: migration.hasLegacyInstallation()
+        }
+    val pages =
+        remember(hasLegacyInstallation) {
+            buildList {
+                add(OnboardingPage.WELCOME)
+                if (hasLegacyInstallation) add(OnboardingPage.MIGRATION)
+                if (hasLegacyInstallation) add(OnboardingPage.MIGRATION_COMPLETE)
+                add(OnboardingPage.CRASH_REPORTS)
+                add(OnboardingPage.NOTIFICATIONS)
+                add(OnboardingPage.FINISH)
+            }
+        }
+    var currentPageName by rememberSaveable { mutableStateOf(OnboardingPage.WELCOME.name) }
+    var sendCrashReports by rememberSaveable { mutableStateOf(false) }
+    var isWorking by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val migrationInProgress by migration.operationInProgress.collectAsState()
+    val working = isWorking || migrationInProgress
+
+    fun nextPage() {
+        error = null
+        val currentIndex = pages.indexOfFirst { it.name == currentPageName }.coerceAtLeast(0)
+        if (currentIndex < pages.lastIndex) {
+            currentPageName = pages[currentIndex + 1].name
+        } else {
+            onComplete(sendCrashReports)
+        }
+    }
+
+    fun runMigration() {
+        isWorking = true
+        error = null
+        scope.launch {
+            val result = migration.migrate()
+            result
+                .onSuccess { nextPage() }
+                .onFailure {
+                    error = it.message ?: "Migration failed. Your original data was restored."
+                }
+            isWorking = false
+        }
+    }
+
+    val notificationsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            nextPage()
+        }
+    val safePageIndex = pages.indexOfFirst { it.name == currentPageName }.coerceAtLeast(0)
+    val page = pages[safePageIndex]
+    val accounts = savedAccounts()
+    BackHandler(enabled = working) {}
+    BackHandler(enabled = safePageIndex > 0 && !working) {
+        error = null
+        currentPageName = pages[safePageIndex - 1].name
+    }
+    val content =
+        OnboardingPageContent(
+            page = page,
+            eyebrow =
+                if (page == OnboardingPage.WELCOME) {
+                    stringResource(R.string.onboarding_app_version, BuildConfig.VERSION_NAME)
+                } else {
+                    stringResource(R.string.onboarding_eyebrow)
+                },
+            title = page.title(),
+            description = page.description(),
+            icon =
+                when (page) {
+                    OnboardingPage.WELCOME -> MetrolistIcons.Outlined.MusicNote
+                    OnboardingPage.MIGRATION -> MetrolistIcons.Outlined.LibraryMusic
+                    OnboardingPage.MIGRATION_COMPLETE -> MetrolistIcons.Filled.Check
+                    OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
+                    OnboardingPage.NOTIFICATIONS -> MetrolistIcons.Filled.MusicNote
+                    OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
+                },
+            step = safePageIndex + 1,
+            stepCount = pages.size,
+            primaryLabel =
+                when (page) {
+                    OnboardingPage.WELCOME -> {
+                        stringResource(R.string.onboarding_begin_setup)
+                    }
+
+                    OnboardingPage.MIGRATION -> {
+                        stringResource(R.string.onboarding_migrate_library)
+                    }
+
+                    OnboardingPage.MIGRATION_COMPLETE -> {
+                        stringResource(R.string.continue_action)
+                    }
+
+                    OnboardingPage.CRASH_REPORTS -> {
+                        stringResource(R.string.yes)
+                    }
+
+                    OnboardingPage.NOTIFICATIONS -> {
+                        stringResource(R.string.yes)
+                    }
+
+                    OnboardingPage.FINISH -> {
+                        stringResource(R.string.finish)
+                    }
+                },
+            secondaryLabel =
+                when (page) {
+                    OnboardingPage.WELCOME -> {
+                        null
+                    }
+
+                    OnboardingPage.MIGRATION -> {
+                        null
+                    }
+
+                    OnboardingPage.MIGRATION_COMPLETE -> {
+                        null
+                    }
+
+                    OnboardingPage.CRASH_REPORTS -> {
+                        stringResource(R.string.no)
+                    }
+
+                    OnboardingPage.NOTIFICATIONS -> {
+                        stringResource(R.string.no)
+                    }
+
+                    OnboardingPage.FINISH -> {
+                        null
+                    }
+                },
+            isWorking = working,
+            error = error,
+            accounts =
+                if (page == OnboardingPage.MIGRATION || page == OnboardingPage.MIGRATION_COMPLETE) {
+                    accounts
+                } else {
+                    emptyList()
+                },
+            onPrimary = {
+                when (page) {
+                    OnboardingPage.WELCOME -> {
+                        nextPage()
+                    }
+
+                    OnboardingPage.MIGRATION -> {
+                        runMigration()
+                    }
+
+                    OnboardingPage.MIGRATION_COMPLETE -> {
+                        nextPage()
+                    }
+
+                    OnboardingPage.CRASH_REPORTS -> {
+                        sendCrashReports = true
+                        nextPage()
+                    }
+
+                    OnboardingPage.NOTIFICATIONS -> {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                            nextPage()
+                        } else {
+                            notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+
+                    OnboardingPage.FINISH -> {
+                        onComplete(sendCrashReports)
+                    }
+                }
+            },
+            onSecondary =
+                when (page) {
+                    OnboardingPage.WELCOME -> null
+
+                    OnboardingPage.MIGRATION -> null
+
+                    OnboardingPage.MIGRATION_COMPLETE -> null
+
+                    OnboardingPage.CRASH_REPORTS -> (
+                        {
+                            sendCrashReports = false
+                            nextPage()
+                        }
+                    )
+
+                    OnboardingPage.NOTIFICATIONS -> ({ nextPage() })
+
+                    OnboardingPage.FINISH -> null
+                },
+            onBack =
+                when {
+                    safePageIndex > 0 -> (
+                        {
+                            error = null
+                            currentPageName = pages[safePageIndex - 1].name
+                        }
+                    )
+
+                    else -> null
+                },
+        )
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        OnboardingContent(content)
+    }
+}
+
+@Composable
+private fun OnboardingPage.title(): String =
+    stringResource(
+        when (this) {
+            OnboardingPage.WELCOME -> R.string.onboarding_tagline
+            OnboardingPage.MIGRATION -> R.string.onboarding_migration_title
+            OnboardingPage.MIGRATION_COMPLETE -> R.string.onboarding_migration_complete_title
+            OnboardingPage.CRASH_REPORTS -> R.string.onboarding_crash_reports_title
+            OnboardingPage.NOTIFICATIONS -> R.string.onboarding_notifications_title
+            OnboardingPage.FINISH -> R.string.onboarding_finish_title
+        },
+    )
+
+@Composable
+private fun OnboardingPage.description(): String =
+    stringResource(
+        when (this) {
+            OnboardingPage.WELCOME -> R.string.onboarding_welcome_description
+            OnboardingPage.MIGRATION -> R.string.onboarding_migration_description
+            OnboardingPage.MIGRATION_COMPLETE -> R.string.onboarding_migration_complete_description
+            OnboardingPage.CRASH_REPORTS -> R.string.onboarding_crash_reports_description
+            OnboardingPage.NOTIFICATIONS -> R.string.onboarding_notifications_description
+            OnboardingPage.FINISH -> R.string.onboarding_finish_description
+        },
+    )
+
+@Composable
+private fun savedAccounts(): List<OnboardingAccount> {
+    val google = stringResource(R.string.onboarding_account_google)
+    val lastFm = stringResource(R.string.onboarding_account_lastfm)
+    val discord = stringResource(R.string.onboarding_account_discord)
+    return buildList {
+        if (
+            Settings.shared.accountName.isNotBlank() ||
+            Settings.shared.accountEmail.isNotBlank() ||
+            Settings.shared.accountThumbnail.isNotBlank()
+        ) {
+            add(
+                OnboardingAccount(
+                    service = google,
+                    displayName = Settings.shared.accountName.ifBlank { Settings.shared.accountEmail },
+                    imageUrl = Settings.shared.accountThumbnail.ifBlank { null },
+                    fallbackIcon = MetrolistIcons.Outlined.AccountCircle,
+                    fetchGoogleImage = true,
+                ),
+            )
+        }
+        if (Settings.shared.lastFmUsername.isNotBlank() || Settings.shared.lastFmSession.isNotBlank()) {
+            add(
+                OnboardingAccount(
+                    service = lastFm,
+                    displayName = Settings.shared.lastFmUsername.ifBlank { lastFm },
+                    imageUrl = null,
+                    fallbackIcon = MetrolistIconsBrand.LastFm,
+                    fetchLastFmImage = true,
+                ),
+            )
+        }
+        if (
+            Settings.shared.discordName.isNotBlank() ||
+            Settings.shared.discordUsername.isNotBlank() ||
+            Settings.shared.discordAvatar.isNotBlank()
+        ) {
+            add(
+                OnboardingAccount(
+                    service = discord,
+                    displayName = Settings.shared.discordName.ifBlank { Settings.shared.discordUsername },
+                    imageUrl = Settings.shared.discordAvatar.ifBlank { null },
+                    fallbackIcon = MetrolistIconsBrand.Discord,
+                ),
+            )
+        }
+    }
+}

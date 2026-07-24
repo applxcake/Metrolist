@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -8,7 +8,9 @@ package com.metrolist.android
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.edit
@@ -18,8 +20,11 @@ import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.chuckerteam.chucker.api.RetentionManager
 import com.metrolist.android.di.appModule
+import com.metrolist.android.onboarding.LegacyInstallMigration
+import com.metrolist.android.onboarding.OnboardingManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.DownloadService
+import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
@@ -28,6 +33,7 @@ import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.shared.network.AndroidNetworkInspector
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.coreModule
@@ -44,6 +50,14 @@ import timber.log.Timber
 class App :
     Application(),
     SingletonImageLoader.Factory {
+    lateinit var onboardingManager: OnboardingManager
+        private set
+    lateinit var legacyInstallMigration: LegacyInstallMigration
+        private set
+
+    var hadLegacyInstallationAtStartup: Boolean = false
+        private set
+
     companion object {
         private const val TAG = "App"
         private const val CHUCKER_DATABASE_NAME = "chucker.db"
@@ -68,10 +82,17 @@ class App :
         val appStart = SystemClock.elapsedRealtime()
         instance = this
         AndroidContextProvider.applicationContext = applicationContext
+        onboardingManager = OnboardingManager(this)
+        legacyInstallMigration = LegacyInstallMigration(this)
+        hadLegacyInstallationAtStartup = legacyInstallMigration.hasLegacyInstallation()
+        if (hadLegacyInstallationAtStartup) Settings.shared.migrateLegacyV13AccountSettings()
+        setPlaybackServicesEnabled(onboardingManager.isComplete)
 
         // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
         CrashHandler.install(this)
-        SentryManager.initialize(this)
+        if (onboardingManager.isComplete && Settings.shared.sentryEnabled) {
+            SentryManager.initialize(this)
+        }
         migrateChuckerStorage()
         AndroidNetworkInspector.install(
             ChuckerInterceptor
@@ -98,18 +119,9 @@ class App :
         IconUtils.setIcon(this, AppIcon.fromPreference(Settings.shared.appIcon))
 
         get<CoroutineScope>().launch {
-            get<StreamResolver>().prewarm()
+            BlockedContent.refreshAiSlopBlocklist()
         }
-        get<CoroutineScope>().launch {
-            get<AudioCacheManager>().reconcileStorage()
-        }
-        get<CoroutineScope>().launch {
-            SongLikeState.newLikes.collect { song ->
-                if (Settings.shared.autoDownloadOnLike) {
-                    get<SongDownloadManager>().download(song)
-                }
-            }
-        }
+        if (onboardingManager.isComplete) startDatabaseDependentServices()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel =
@@ -132,11 +144,38 @@ class App :
             nm.createNotificationChannel(downloadChannel)
         }
 
-        if (get<SongDownloadManager>().hasRunnableDownloads()) {
-            DownloadService.start(this)
-        }
-
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
+    }
+
+    fun completeOnboarding(sendCrashReports: Boolean) {
+        Settings.shared.sentryEnabled = sendCrashReports
+        onboardingManager.complete()
+        setPlaybackServicesEnabled(true)
+        if (sendCrashReports) SentryManager.initialize(this)
+        startDatabaseDependentServices()
+    }
+
+    private fun setPlaybackServicesEnabled(enabled: Boolean) {
+        val state =
+            if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        listOf(MusicService::class.java, DownloadService::class.java).forEach { service ->
+            packageManager.setComponentEnabledSetting(
+                ComponentName(this, service),
+                state,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
+
+    private fun startDatabaseDependentServices() {
+        get<CoroutineScope>().launch { get<StreamResolver>().prewarm() }
+        get<CoroutineScope>().launch { get<AudioCacheManager>().reconcileStorage() }
+        get<CoroutineScope>().launch {
+            SongLikeState.newLikes.collect { song ->
+                if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)
+            }
+        }
+        if (get<SongDownloadManager>().hasRunnableDownloads()) DownloadService.start(this)
     }
 
     private fun migrateChuckerStorage() {

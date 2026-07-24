@@ -14,6 +14,9 @@ class ContentFiltersTest {
     private val podcast = PodcastItem("podcast", "Podcast", null)
     private val episode = EpisodeItem("episode-item", "Episode", null)
     private val explicitAlbum = AlbumItem("album", "Album", null, emptyList(), isExplicit = true)
+    private val shortSong = SongItem("short", "Short", null, artists = emptyList(), album = null, duration = 29)
+    private val thresholdSong = SongItem("threshold", "Threshold", null, artists = emptyList(), album = null, duration = 30)
+    private val unknownDurationSong = SongItem("unknown", "Unknown", null, artists = emptyList(), album = null, duration = null)
 
     @Test
     fun explicitFilterOnlyRemovesSongs() {
@@ -21,6 +24,25 @@ class ContentFiltersTest {
 
         assertEquals(listOf(cleanSong, explicitAlbum), items.filterExplicit(hideExplicit = true))
         assertEquals(items, items.filterExplicit(hideExplicit = false))
+    }
+
+    @Test
+    fun explicitOnlyFilterKeepsExplicitSongsAndNonSongItems() {
+        val items: List<YTItem> = listOf(cleanSong, explicitSong, explicitAlbum)
+
+        assertEquals(listOf(explicitSong, explicitAlbum), items.filterExplicitOnly(explicitOnly = true))
+        assertEquals(items, items.filterExplicitOnly(explicitOnly = false))
+    }
+
+    @Test
+    fun shortSongFilterUsesExclusiveThresholdAndKeepsUnknownDurations() {
+        val items: List<YTItem> = listOf(shortSong, thresholdSong, unknownDurationSong, explicitAlbum)
+
+        assertEquals(
+            listOf(thresholdSong, unknownDurationSong, explicitAlbum),
+            items.filterShortSongs(hideShortSongs = true, minimumDurationSeconds = 30),
+        )
+        assertEquals(items, items.filterShortSongs(hideShortSongs = false, minimumDurationSeconds = 30))
     }
 
     @Test

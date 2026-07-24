@@ -52,10 +52,11 @@ fun rememberNavigationState(
  * @param backStacks - the back stacks for each top level route
  */
 class NavigationState(
-    val startRoute: NavKey,
+    startRoute: NavKey,
     topLevelRoute: MutableState<NavKey>,
     val backStacks: Map<NavKey, NavBackStack<NavKey>>,
 ) {
+    var startRoute: NavKey by mutableStateOf(startRoute)
     var topLevelRoute: NavKey by topLevelRoute
     val stacksInUse: List<NavKey>
         get() =

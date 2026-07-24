@@ -8,6 +8,7 @@ package com.metrolist.android.ui.screens.settings
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -141,11 +142,17 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                                 modifier = Modifier.size(24.dp).draggableHandle(),
                             )
                             Spacer(Modifier.width(12.dp))
-                            Text(
-                                lyricsUpstreamDisplayLabel(providerName),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    lyricsUpstreamDisplayLabel(providerName),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(lyricsProviderDescriptionRes(providerName)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (isTv) {
                                 IconButton(
                                     onClick = {
@@ -193,3 +200,14 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
         }
     }
 }
+
+private fun lyricsProviderDescriptionRes(providerName: String): Int =
+    when (providerName.uppercase()) {
+        "BETTERLYRICS" -> R.string.lyrics_provider_better_lyrics_description
+        "LRCLIB" -> R.string.lyrics_provider_lrclib_description
+        "KUGOU" -> R.string.lyrics_provider_kugou_description
+        "PAXSENIX" -> R.string.lyrics_provider_paxsenix_description
+        "LYRICSPLUS" -> R.string.lyrics_provider_lyrics_plus_description
+        "UNISON" -> R.string.lyrics_provider_unison_description
+        else -> R.string.lyrics_provider_unknown_description
+    }

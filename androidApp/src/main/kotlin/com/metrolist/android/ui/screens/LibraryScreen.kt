@@ -82,6 +82,7 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
@@ -110,7 +111,17 @@ fun LibraryScreen(
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
-    var selectedFilter by remember { mutableStateOf<LibraryFilter?>(null) }
+    var selectedFilter by
+        remember {
+            mutableStateOf(
+                when (Settings.shared.defaultOpenTab) {
+                    "ARTISTS" -> LibraryFilter.ARTISTS
+                    "ALBUMS" -> LibraryFilter.ALBUMS
+                    "PLAYLISTS" -> LibraryFilter.PLAYLISTS
+                    else -> null
+                },
+            )
+        }
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
     var sortType by remember { mutableStateOf(LibrarySortType.RECENTLY_ADDED) }
     var hiddenItemVersion by remember { mutableStateOf(0) }
@@ -145,6 +156,8 @@ fun LibraryScreen(
     val cachedSongsSubtitle = stringResource(R.string.library_cached_songs)
     val uploadedTitle = stringResource(R.string.uploaded_playlist_name)
     val uploadedSongsSubtitle = stringResource(R.string.library_uploaded_songs)
+    val newLabel = stringResource(R.string.new_label)
+    val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsState()
     val moreOptionsLabel = stringResource(R.string.more_options)
     val autoPlaylists =
         remember(
@@ -158,6 +171,8 @@ fun LibraryScreen(
             cachedSongsSubtitle,
             uploadedTitle,
             uploadedSongsSubtitle,
+            hasNewUploads,
+            newLabel,
         ) {
             buildList {
                 if (Settings.shared.showLikedPlaylist) {
@@ -182,7 +197,13 @@ fun LibraryScreen(
                 }
                 if (Settings.shared.showUploadedPlaylist) {
                     add(
-                        LibraryAutoPlaylist("uploaded", uploadedTitle, uploadedSongsSubtitle, MetrolistIcons.Outlined.CloudUpload),
+                        LibraryAutoPlaylist(
+                            "uploaded",
+                            uploadedTitle,
+                            uploadedSongsSubtitle,
+                            MetrolistIcons.Outlined.CloudUpload,
+                            badge = newLabel.takeIf { hasNewUploads },
+                        ),
                     )
                 }
             }
@@ -404,7 +425,10 @@ fun LibraryScreen(
                     scope,
                 )
             },
-            onAutoPlaylistClick = { onNavigateToAutoPlaylist?.invoke(it) },
+            onAutoPlaylistClick = {
+                if (it == "uploaded") UploadNotificationState.markSeen()
+                onNavigateToAutoPlaylist?.invoke(it)
+            },
             itemContainer = { hiddenItem, item, onClick, itemContent ->
                 Box(
                     Modifier

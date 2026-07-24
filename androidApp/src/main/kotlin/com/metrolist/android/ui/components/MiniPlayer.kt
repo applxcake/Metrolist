@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -48,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -84,6 +86,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.palette.graphics.Palette
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -103,6 +107,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CoroutineScope
@@ -734,7 +739,7 @@ private fun PlayButtonWithProgress(
                     .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
                     .clickable(onClick = onClick),
         ) {
-            AsyncImage(
+            LoadingArtwork(
                 url = thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
@@ -756,5 +761,39 @@ private fun PlayButtonWithProgress(
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun LoadingArtwork(
+    url: String?,
+    contentDescription: String?,
+    contentScale: ContentScale,
+    modifier: Modifier,
+) {
+    val painter = rememberAsyncImagePainter(model = url)
+    val state by painter.state.collectAsState()
+    val loaded = state is AsyncImagePainter.State.Success || state is AsyncImagePainter.State.Error || url.isNullOrBlank()
+    val imageAlpha by animateFloatAsState(
+        targetValue = if (loaded) 1f else 0f,
+        animationSpec = tween(220),
+        label = "miniPlayerArtworkFade",
+    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Image(
+            painter = painter,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize().alpha(imageAlpha),
+        )
+        if (state is AsyncImagePainter.State.Error) {
+            Icon(
+                imageVector = MetrolistIcons.Outlined.MusicNote,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        if (!loaded) ContainedLoadingIndicator(Modifier.size(32.dp).alpha(1f - imageAlpha))
     }
 }

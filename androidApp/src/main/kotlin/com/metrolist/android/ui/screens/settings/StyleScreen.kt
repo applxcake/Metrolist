@@ -60,78 +60,67 @@ fun StyleScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = stringResource(R.string.theme_mode),
-            items =
-                listOf(
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.theme_mode),
-                        options = ThemeMode.entries,
-                        selectedOption =
-                            if (Settings.shared.pureBlack || Settings.shared.themeMode == ThemeMode.PURE_BLACK) {
-                                ThemeMode.PURE_BLACK
-                            } else {
-                                Settings.shared.themeMode
-                            },
-                        optionToString = { stringResource(it.labelRes()) },
-                        onOptionSelected = { mode ->
-                            when (mode) {
-                                ThemeMode.PURE_BLACK -> {
-                                    Settings.shared.themeMode = ThemeMode.PURE_BLACK
-                                    Settings.shared.pureBlack = true
-                                }
-
-                                ThemeMode.DARK -> {
-                                    Settings.shared.themeMode = ThemeMode.DARK
-                                    Settings.shared.pureBlack = false
-                                }
-
-                                else -> {
-                                    Settings.shared.themeMode = mode
-                                    Settings.shared.pureBlack = false
-                                }
-                            }
-                        },
-                    ),
-                ),
-        )
-
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.appearance_app_icon),
-            items =
-                listOf(
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.appearance_app_icon),
-                        description =
-                            stringResource(
-                                R.string.appearance_app_icon_description,
-                                stringResource(selectedAppIcon.labelRes),
-                                stringResource(R.string.appearance_app_icon_credit),
-                            ),
-                        options = AppIcon.entries,
-                        selectedOption = selectedAppIcon,
-                        optionToString = { stringResource(it.labelRes) },
-                        optionIcon = { icon ->
-                            Image(
-                                painter = painterResource(icon.previewRes),
-                                contentDescription = null,
-                                modifier =
-                                    Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                            )
-                        },
-                        onOptionSelected = { icon ->
-                            Settings.shared.appIcon = icon.name
-                            IconUtils.setIcon(context, icon)
-                        },
-                    ),
-                ),
-        )
-
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.fonts),
             items =
                 buildList {
+                    add(
+                        ListChooserSettingsItem(
+                            title = stringResource(R.string.theme_mode),
+                            options = ThemeMode.entries,
+                            selectedOption =
+                                if (Settings.shared.pureBlack || Settings.shared.themeMode == ThemeMode.PURE_BLACK) {
+                                    ThemeMode.PURE_BLACK
+                                } else {
+                                    Settings.shared.themeMode
+                                },
+                            optionToString = { stringResource(it.labelRes()) },
+                            onOptionSelected = { mode ->
+                                when (mode) {
+                                    ThemeMode.PURE_BLACK -> {
+                                        Settings.shared.themeMode = ThemeMode.PURE_BLACK
+                                        Settings.shared.pureBlack = true
+                                    }
+
+                                    ThemeMode.DARK -> {
+                                        Settings.shared.themeMode = ThemeMode.DARK
+                                        Settings.shared.pureBlack = false
+                                    }
+
+                                    else -> {
+                                        Settings.shared.themeMode = mode
+                                        Settings.shared.pureBlack = false
+                                    }
+                                }
+                            },
+                        ),
+                    )
+                    add(
+                        ListChooserSettingsItem(
+                            title = stringResource(R.string.appearance_app_icon),
+                            description =
+                                stringResource(
+                                    R.string.appearance_app_icon_description,
+                                    stringResource(selectedAppIcon.labelRes),
+                                    stringResource(R.string.appearance_app_icon_credit),
+                                ),
+                            options = AppIcon.entries,
+                            selectedOption = selectedAppIcon,
+                            optionToString = { stringResource(it.labelRes) },
+                            optionIcon = { icon ->
+                                Image(
+                                    painter = painterResource(icon.previewRes),
+                                    contentDescription = null,
+                                    modifier =
+                                        Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                )
+                            },
+                            onOptionSelected = { icon ->
+                                Settings.shared.appIcon = icon.name
+                                IconUtils.setIcon(context, icon)
+                            },
+                        ),
+                    )
                     add(
                         SettingsSubScreenItem(
                             title = stringResource(R.string.app_font_choose),

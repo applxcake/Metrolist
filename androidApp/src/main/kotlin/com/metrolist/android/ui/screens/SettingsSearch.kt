@@ -873,45 +873,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         )
         add(
             entry(
-                "appearance-refresh-rate",
-                stringResource(R.string.appearance_enable_high_refresh_rate),
-                SettingsSearchDestination.Appearance,
-                appearance,
-                stringResource(R.string.appearance_misc),
-                stringResource(R.string.appearance_enable_high_refresh_rate_description),
-                keywords = "120hz fps smooth display",
-                icon = MetrolistIcons.Outlined.Palette,
-                toneName = "orange",
-            ),
-        )
-        add(
-            entry(
-                "appearance-home-greeting",
-                stringResource(R.string.appearance_show_home_greeting),
-                SettingsSearchDestination.Appearance,
-                appearance,
-                stringResource(R.string.appearance_misc),
-                stringResource(R.string.appearance_show_home_greeting_description),
-                keywords = "welcome",
-                icon = MetrolistIcons.Outlined.Palette,
-                toneName = "orange",
-            ),
-        )
-        add(
-            entry(
-                "appearance-colorful-icons",
-                stringResource(R.string.appearance_colorful_menu_icons),
-                SettingsSearchDestination.Appearance,
-                appearance,
-                stringResource(R.string.appearance_misc),
-                stringResource(R.string.appearance_colorful_menu_icons_description),
-                keywords = "accent icons",
-                icon = MetrolistIcons.Outlined.Palette,
-                toneName = "orange",
-            ),
-        )
-        add(
-            entry(
                 "appearance-liked-playlist",
                 stringResource(R.string.appearance_show_liked_playlist),
                 SettingsSearchDestination.Appearance,
@@ -1105,19 +1066,6 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 player,
                 stringResource(R.string.player_settings_category),
                 keywords = "volume normalize loudness",
-                icon = MetrolistIcons.Outlined.PlayArrow,
-                toneName = "rose",
-            ),
-        )
-        add(
-            entry(
-                "player-audio-offload",
-                stringResource(R.string.audio_offload),
-                SettingsSearchDestination.PlayerAudio,
-                player,
-                stringResource(R.string.player_settings_category),
-                stringResource(R.string.audio_offload_explanation),
-                keywords = "battery hardware decoder",
                 icon = MetrolistIcons.Outlined.PlayArrow,
                 toneName = "rose",
             ),
@@ -1430,6 +1378,45 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
             ),
         )
 
+        add(
+            entry(
+                "content-hide-explicit",
+                stringResource(R.string.hide_explicit),
+                SettingsSearchDestination.ContentFilters,
+                content,
+                stringResource(R.string.content_filters_filtering),
+                stringResource(R.string.hide_explicit_desc),
+                keywords = "explicit clean songs filter",
+                icon = MetrolistIcons.Outlined.Language,
+                toneName = "rose",
+            ),
+        )
+        add(
+            entry(
+                "content-explicit-only",
+                stringResource(R.string.explicit_only),
+                SettingsSearchDestination.ContentFilters,
+                content,
+                stringResource(R.string.content_filters_filtering),
+                stringResource(R.string.explicit_only_desc),
+                keywords = "explicit only clean songs filter",
+                icon = MetrolistIcons.Outlined.Language,
+                toneName = "rose",
+            ),
+        )
+        add(
+            entry(
+                "content-hide-short-songs",
+                stringResource(R.string.hide_short_songs),
+                SettingsSearchDestination.ContentFilters,
+                content,
+                stringResource(R.string.content_filters_filtering),
+                stringResource(R.string.hide_short_songs_desc),
+                keywords = "shorts previews duration threshold seconds",
+                icon = MetrolistIcons.Outlined.Language,
+                toneName = "rose",
+            ),
+        )
         add(
             entry(
                 "content-hide-video",

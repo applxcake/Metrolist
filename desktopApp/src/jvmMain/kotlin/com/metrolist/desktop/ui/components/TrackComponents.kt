@@ -207,8 +207,7 @@ fun YTGridItem(
                         onClick = finalOnClick,
                         indication = LocalIndication.current,
                         interactionSource = hoverIS,
-                    )
-                    .padding(6.dp),
+                    ).padding(6.dp),
             horizontalAlignment = if (item is ArtistItem) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Box {

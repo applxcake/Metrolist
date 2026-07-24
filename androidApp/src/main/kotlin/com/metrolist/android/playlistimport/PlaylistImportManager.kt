@@ -1,0 +1,279 @@
+package com.metrolist.android.playlistimport
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.withTransaction
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.SongArtistMap
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+
+class PlaylistImportManager(
+    private val context: Context,
+    private val database: MusicDatabase,
+    private val repository: YouTubeRepository,
+) {
+    suspend fun readCsv(uri: Uri): Result<List<CsvTrack>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val text =
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                        val result = StringBuilder()
+                        val buffer = CharArray(8_192)
+                        while (true) {
+                            val read = reader.read(buffer)
+                            if (read < 0) break
+                            check(result.length + read <= MAX_CSV_CHARACTERS) { "CSV file is too large" }
+                            result.append(buffer, 0, read)
+                        }
+                        result.toString()
+                    } ?: error("Could not open CSV file")
+                parseCsv(text)
+            }
+        }
+
+    suspend fun resolveCsvTracks(
+        tracks: List<CsvTrack>,
+        onProgress: (resolved: Int, total: Int) -> Unit = { _, _ -> },
+    ): List<SongItem> {
+        val resolved = mutableListOf<SongItem>()
+        tracks.take(MAX_PLAYLIST_TRACKS).forEachIndexed { index, track ->
+            val song =
+                track.videoId?.let { repository.getSongMetadata(it) }
+                    ?: repository
+                        .searchFiltered(listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" "), SearchFilter.SONG)
+                        .items
+                        .filterIsInstance<SongItem>()
+                        .firstOrNull()
+            if (song != null) resolved += song
+            onProgress(index + 1, tracks.size.coerceAtMost(MAX_PLAYLIST_TRACKS))
+        }
+        return resolved.distinctBy { it.id }
+    }
+
+    suspend fun loadYouTubePlaylist(input: String): Result<Pair<String, List<SongItem>>> =
+        runCatching {
+            val playlistId = parsePlaylistId(input) ?: error("Enter a valid YouTube or YouTube Music playlist URL")
+            val sections = repository.getPlaylist(playlistId, applyContentFilters = false)
+            val items = sections.values.flatten()
+            val title = items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: "Imported playlist"
+            val songs = items.filterIsInstance<SongItem>().distinctBy { it.id }
+            check(songs.isNotEmpty()) { "The playlist has no importable songs" }
+            title to songs.take(MAX_PLAYLIST_TRACKS)
+        }
+
+    suspend fun import(
+        name: String,
+        songs: List<SongItem>,
+        destination: Destination,
+        onProgress: (imported: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<PlaylistEntity> =
+        try {
+            require(name.isNotBlank()) { "Playlist name cannot be empty" }
+            require(songs.isNotEmpty()) { "No songs were resolved" }
+            require(destination !is Destination.EXISTING || destination.playlist.isEditable) { "This playlist cannot be edited" }
+            val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+            val playlist =
+                when (destination) {
+                    Destination.NEW_LOCAL -> {
+                        PlaylistEntity(name = name.trim(), isLocal = true, bookmarkedAt = now)
+                    }
+
+                    Destination.NEW_SYNCED -> {
+                        val remoteId = repository.createPlaylist(name).getOrThrow()
+                        PlaylistEntity(
+                            name = name.trim(),
+                            browseId = remoteId,
+                            bookmarkedAt = now,
+                            isEditable = true,
+                            isAutoSync = true,
+                            isLocal = false,
+                        )
+                    }
+
+                    is Destination.EXISTING -> {
+                        destination.playlist
+                    }
+                }
+            val uniqueSongs = songs.distinctBy { it.id }
+            val remoteId = playlist.browseId?.removePrefix("VL")?.takeUnless { playlist.isLocal }
+            database.dao().upsert(playlist)
+            if (remoteId == null) {
+                database.withTransaction {
+                    uniqueSongs.forEachIndexed { index, song ->
+                        persistSong(playlist, song)
+                        onProgress(index + 1, uniqueSongs.size)
+                    }
+                }
+            } else {
+                uniqueSongs.forEachIndexed { index, song ->
+                    if (database.dao().checkInPlaylist(playlist.id, song.id) == 0) {
+                        if (!repository.playlistContainsSong(remoteId, song.id)) {
+                            repository.addToPlaylist(remoteId, song.id).getOrThrow()
+                        }
+                        database.withTransaction { persistSong(playlist, song) }
+                    }
+                    onProgress(index + 1, uniqueSongs.size)
+                }
+            }
+            Result.success(playlist)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
+
+    private suspend fun persistSong(
+        playlist: PlaylistEntity,
+        song: SongItem,
+    ) {
+        val dao = database.dao()
+        if (dao.checkInPlaylist(playlist.id, song.id) > 0) return
+        if (dao.getSongById(song.id) == null) {
+            dao.upsert(song.toEntity())
+            song.artists.forEachIndexed { artistIndex, artist ->
+                val artistId = artist.id ?: ArtistEntity.generateArtistId()
+                if (dao.getArtistById(artistId) == null) {
+                    dao.upsert(
+                        ArtistEntity(id = artistId, name = artist.name, thumbnailUrl = artist.thumbnail, isLocal = artist.id == null),
+                    )
+                }
+                dao.upsert(SongArtistMap(song.id, artistId, artistIndex))
+            }
+        }
+        val nextPosition = dao.playlistSongMaps(playlist.id, 0).maxOfOrNull { it.position }?.plus(1) ?: 0
+        dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = song.id, position = nextPosition))
+    }
+
+    sealed interface Destination {
+        data object NEW_LOCAL : Destination
+
+        data object NEW_SYNCED : Destination
+
+        data class EXISTING(
+            val playlist: PlaylistEntity,
+        ) : Destination
+    }
+
+    data class CsvTrack(
+        val title: String,
+        val artist: String,
+        val videoId: String?,
+    )
+
+    companion object {
+        private const val MAX_CSV_CHARACTERS = 2 * 1024 * 1024
+        private const val MAX_PLAYLIST_TRACKS = 5_000
+
+        internal fun parsePlaylistId(input: String): String? {
+            val trimmed = input.trim()
+            val fromQuery = Regex("[?&]list=([^&#]+)").find(trimmed)?.groupValues?.get(1)
+            return (fromQuery ?: trimmed.takeIf { it.matches(Regex("[A-Za-z0-9_-]{10,}")) })?.removePrefix("VL")
+        }
+
+        internal fun parseCsv(text: String): List<CsvTrack> {
+            val rows = parseRows(text).filter { row -> row.any(String::isNotBlank) }
+            if (rows.isEmpty()) return emptyList()
+            val headers = rows.first().map { it.trim().lowercase() }
+            val titleIndex = headers.indexOfFirst { it in setOf("title", "track", "track name", "song", "song title", "name") }
+            val artistIndex = headers.indexOfFirst { it in setOf("artist", "artists", "artist name", "artist names") }
+            val idIndex = headers.indexOfFirst { it in setOf("video id", "videoid", "youtube id", "url", "uri", "link") }
+            val hasHeader = titleIndex >= 0 || artistIndex >= 0 || idIndex >= 0
+            val effectiveTitleIndex = titleIndex.takeIf { it >= 0 } ?: 0
+            val effectiveArtistIndex = artistIndex.takeIf { it >= 0 } ?: 1
+            return rows
+                .drop(if (hasHeader) 1 else 0)
+                .take(MAX_PLAYLIST_TRACKS)
+                .mapNotNull { row ->
+                    val title = row.getOrNull(effectiveTitleIndex)?.trim().orEmpty()
+                    val artist = row.getOrNull(effectiveArtistIndex)?.trim().orEmpty()
+                    val rawId = row.getOrNull(idIndex)?.trim().orEmpty()
+                    if (title.isBlank() && rawId.isBlank()) return@mapNotNull null
+                    CsvTrack(title, artist, parseVideoId(rawId))
+                }
+        }
+
+        private fun parseVideoId(input: String): String? {
+            if (input.isBlank()) return null
+            return Regex("(?:[?&]v=|youtu\\.be/|music\\.youtube\\.com/watch\\?v=)([A-Za-z0-9_-]{11})")
+                .find(input)
+                ?.groupValues
+                ?.get(1)
+                ?: input.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+        }
+
+        private fun parseRows(text: String): List<List<String>> {
+            val rows = mutableListOf<MutableList<String>>()
+            var row = mutableListOf<String>()
+            val cell = StringBuilder()
+            var quoted = false
+            var index = 0
+            while (index < text.length) {
+                val character = text[index]
+                when {
+                    character == '"' && quoted && text.getOrNull(index + 1) == '"' -> {
+                        cell.append('"')
+                        index++
+                    }
+
+                    character == '"' -> {
+                        quoted = !quoted
+                    }
+
+                    character == ',' && !quoted -> {
+                        row += cell.toString()
+                        cell.clear()
+                    }
+
+                    (character == '\n' || character == '\r') && !quoted -> {
+                        if (character == '\r' && text.getOrNull(index + 1) == '\n') index++
+                        row += cell.toString()
+                        rows += row
+                        row = mutableListOf()
+                        cell.clear()
+                    }
+
+                    else -> {
+                        cell.append(character)
+                    }
+                }
+                index++
+            }
+            if (cell.isNotEmpty() || row.isNotEmpty()) {
+                row += cell.toString()
+                rows += row
+            }
+            return rows
+        }
+    }
+}
+
+private fun SongItem.toEntity() =
+    SongEntity(
+        id = id,
+        title = title,
+        duration = duration?.toInt() ?: -1,
+        thumbnailUrl = thumbnail,
+        albumId = album?.id,
+        albumName = album?.name,
+        explicit = isExplicit,
+        libraryAddToken = libraryAddToken,
+        libraryRemoveToken = libraryRemoveToken,
+        isUploaded = isUploaded,
+        isLocal = isLocal,
+        uploadEntityId = uploadEntityId,
+        isVideo = musicVideoType != null && musicVideoType != "MUSIC_VIDEO_TYPE_ATV",
+        isEpisode = musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+    )

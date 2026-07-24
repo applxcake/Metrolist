@@ -51,19 +51,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,8 +69,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -81,12 +78,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metrolist.android.R
 import com.metrolist.android.discord.DiscordActivity
 import com.metrolist.android.discord.DiscordActivityBuilder
+import com.metrolist.android.discord.DiscordAuthSession
 import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.DiscordTemplateRenderer
+import com.metrolist.android.discord.openDiscordUrl
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection.PlaybackState
 import com.metrolist.android.ui.component.ExpressiveSwitch
@@ -102,16 +104,14 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
-import com.metrolist.android.discord.DiscordAuthSession
-import com.metrolist.android.discord.openDiscordUrl
 
 /** Shared state bridging MainActivity.onNewIntent -> DiscordSettingsScreen. */
 object DiscordLoginFlow {
@@ -129,9 +129,7 @@ object DiscordLoginFlow {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun DiscordSettingsScreen(
-    onNavigateBack: () -> Unit,
-) {
+fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -308,14 +306,15 @@ fun DiscordSettingsScreen(
         Timber.tag(TAG).i("discord login: exchanging code...")
         coroutineScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    DiscordRpcManager.auth.exchangeCode(
-                        code = code,
-                        verifier = session.pkceVerifier,
-                        state = receivedState,
-                        expectedState = session.state,
-                    )
-                }
+                val result =
+                    withContext(Dispatchers.IO) {
+                        DiscordRpcManager.auth.exchangeCode(
+                            code = code,
+                            verifier = session.pkceVerifier,
+                            state = receivedState,
+                            expectedState = session.state,
+                        )
+                    }
                 DiscordRpcManager.storeAndConnect(
                     accessToken = result.accessToken,
                     refreshToken = result.refreshToken,

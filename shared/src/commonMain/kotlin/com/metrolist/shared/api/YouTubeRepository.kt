@@ -756,13 +756,16 @@ class YouTubeRepository(
         YouTubeSessionState.notifyExpiredSession()
     }
 
-    suspend fun getHomePageData(params: String? = null): HomePageData =
+    suspend fun getHomePageData(
+        params: String? = null,
+        browseId: String = "FEmusic_home",
+    ): HomePageData =
         try {
             val response =
                 innerTube
                     .browse(
                         YouTubeClient.WEB_REMIX,
-                        browseId = "FEmusic_home",
+                        browseId = browseId,
                         params = params,
                         setLogin = true,
                     ).body<BrowseResponse>()
@@ -800,18 +803,20 @@ class YouTubeRepository(
                             ?.get("text")
                             ?.jsonPrimitive
                             ?.contentOrNull
-                    val p =
+                    val endpoint =
                         chipRenderer
-                            ?.get(
-                                "navigationEndpoint",
-                            )?.jsonObject
+                            ?.get("navigationEndpoint")
+                            ?.jsonObject
                             ?.get("browseEndpoint")
                             ?.jsonObject
+                    val p =
+                        endpoint
                             ?.get("params")
                             ?.jsonPrimitive
                             ?.contentOrNull
+                    val chipBrowseId = endpoint?.get("browseId")?.jsonPrimitive?.contentOrNull
                     if (text != null) {
-                        chips.add(Chip(text, p))
+                        chips.add(Chip(text, p, chipBrowseId))
                     }
                 }
 
@@ -825,7 +830,19 @@ class YouTubeRepository(
 
             val continuationToken = sectionList?.continuationToken()
 
-            HomePageData(chips = chips, sections = BlockedContent.filterSections(sections), continuation = continuationToken)
+            val categoryChips =
+                sections
+                    .filter { it.isCategoryComponent }
+                    .flatMap { it.items }
+                    .filterIsInstance<BrowseItem>()
+                    .mapNotNull { item ->
+                        if (item.params == null && item.id.isBlank()) null else Chip(item.title, item.params, item.id)
+                    }
+            HomePageData(
+                chips = (chips + categoryChips).distinctBy { it.title to it.params },
+                sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
+                continuation = continuationToken,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -907,6 +924,7 @@ class YouTubeRepository(
                 ?: shelfObj["musicCarouselShelfRenderer"]?.jsonObject
                 ?: shelfObj["musicPlaylistShelfRenderer"]?.jsonObject
                 ?: shelfObj["gridRenderer"]?.jsonObject
+                ?: shelfObj["musicCategoryListRenderer"]?.jsonObject
 
         if (shelf != null) {
             val title =
@@ -986,12 +1004,23 @@ class YouTubeRepository(
                         itemObj["musicResponsiveListItemRenderer"]?.jsonObject
                             ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
                             ?: itemObj["musicNavigationButtonRenderer"]?.jsonObject
+                            ?: itemObj["musicCategoryListItemRenderer"]?.jsonObject
                             ?: itemObj,
                     )
                 } ?: emptyList()
 
             if (items.isNotEmpty()) {
-                sections.add(HomeSection(title, items, subtitle, browseId, sectionParams, isListStyle))
+                sections.add(
+                    HomeSection(
+                        title,
+                        items,
+                        subtitle,
+                        browseId,
+                        sectionParams,
+                        isListStyle,
+                        isCategoryComponent = shelfObj.containsKey("musicCategoryListRenderer"),
+                    ),
+                )
             }
         }
     }
@@ -1363,7 +1392,10 @@ class YouTubeRepository(
             .filterIsInstance<SongItem>()
             .distinctBy { it.id }
 
-    suspend fun getPlaylist(playlistId: String): Map<String, List<YTItem>> {
+    suspend fun getPlaylist(
+        playlistId: String,
+        applyContentFilters: Boolean = true,
+    ): Map<String, List<YTItem>> {
         val id = playlistId.toPlaylistBrowseId()
         return try {
             val httpResponse =
@@ -1652,7 +1684,7 @@ class YouTubeRepository(
                 }
             }
 
-            BlockedContent.filterItemSections(sections)
+            if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

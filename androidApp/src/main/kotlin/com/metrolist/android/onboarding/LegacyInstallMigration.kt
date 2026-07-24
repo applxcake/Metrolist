@@ -1,0 +1,178 @@
+package com.metrolist.android.onboarding
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import com.metrolist.android.backup.BackupRestoreManager
+import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
+import com.metrolist.shared.db.getDatabaseBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class LegacyInstallMigration(
+    private val context: Context,
+) {
+    private val operationMutex = Mutex()
+    private var completedResult: Result<Unit>? = null
+    private val _operationInProgress = MutableStateFlow(false)
+    val operationInProgress = _operationInProgress.asStateFlow()
+
+    init {
+        recoverInterruptedMigration()
+    }
+
+    fun hasLegacyInstallation(): Boolean {
+        val database = context.getDatabasePath(DATABASE_NAME)
+        if (!database.isFile) return false
+        return runCatching {
+            SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                val identity =
+                    db.rawQuery("SELECT identity_hash FROM room_master_table WHERE id = 42", null).use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }
+                !isKmpIdentity(identity)
+            }
+        }.getOrDefault(true)
+    }
+
+    suspend fun migrate(): Result<Unit> =
+        operationMutex.withLock {
+            completedResult ?: runOperation { migrateBlocking() }
+        }
+
+    private suspend fun runOperation(block: () -> Unit): Result<Unit> {
+        _operationInProgress.value = true
+        return try {
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching {
+                    block()
+                }.also { if (it.isSuccess) completedResult = it }
+            }
+        } finally {
+            _operationInProgress.value = false
+        }
+    }
+
+    private fun migrateBlocking() {
+        check(hasLegacyInstallation()) { "No legacy Metrolist database was found" }
+        val current = context.getDatabasePath(DATABASE_NAME)
+        val snapshot = File(context.cacheDir, "onboarding-legacy-$BACKUP_DATABASE_ENTRY")
+        snapshot.delete()
+        createSnapshot(current, snapshot)
+
+        migrationMarker.writeText(MARKER_STAGING)
+        val backups = mutableListOf<Pair<File, File>>()
+        try {
+            backups += archiveDatabaseFiles()
+            migrationMarker.writeText(MARKER_ARCHIVED)
+            val emptyDatabase = getDatabaseBuilder(context).build()
+            emptyDatabase.openHelper.writableDatabase
+            val converter =
+                BackupRestoreManager(
+                    context = context,
+                    database = emptyDatabase,
+                    applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+                )
+            emptyDatabase.close()
+
+            converter.convertLegacyDatabase(snapshot, current)
+            check(context.deleteDatabase(DATABASE_NAME) || !current.exists()) { "Could not replace the temporary database" }
+            check(snapshot.copyTo(current, overwrite = true).isFile) { "Could not install the migrated library" }
+            converter.verifyRestoredDatabaseOpens()
+            migrationMarker.writeText(MARKER_INSTALLED)
+            backups.forEach { it.second.delete() }
+            snapshot.delete()
+            migrationMarker.delete()
+        } catch (error: Throwable) {
+            restoreBackups(replaceAll = migrationMarker.readText() == MARKER_ARCHIVED)
+            snapshot.delete()
+            migrationMarker.delete()
+            throw error
+        }
+    }
+
+    private fun createSnapshot(
+        source: File,
+        destination: File,
+    ) {
+        BundledSQLiteDriver().open(source.absolutePath).use { connection ->
+            connection.execSQL("VACUUM main INTO '${destination.absolutePath.replace("'", "''")}'")
+        }
+        check(destination.isFile && destination.length() > 0L) { "Could not snapshot the legacy database" }
+    }
+
+    private fun archiveDatabaseFiles(): List<Pair<File, File>> =
+        databaseFiles().mapNotNull { source ->
+            if (!source.exists()) return@mapNotNull null
+            val backup = backupFor(source)
+            backup.delete()
+            check(source.renameTo(backup)) { "Could not stage ${source.name}" }
+            source to backup
+        }
+
+    private val migrationMarker: File
+        get() = File(context.filesDir, "legacy-database-migration.state")
+
+    private fun backupFor(source: File): File = File(source.parentFile, "${source.name}.v13-migration-backup")
+
+    private fun recoverInterruptedMigration() {
+        if (!migrationMarker.exists()) return
+        when (migrationMarker.readText()) {
+            MARKER_INSTALLED -> databaseFiles().forEach { backupFor(it).delete() }
+            MARKER_ARCHIVED -> restoreBackups(replaceAll = true)
+            else -> restoreBackups(replaceAll = false)
+        }
+        migrationMarker.delete()
+    }
+
+    private fun restoreBackups(replaceAll: Boolean) {
+        val files = databaseFiles()
+        if (files.none { backupFor(it).exists() }) return
+        if (replaceAll) {
+            files.forEach { current ->
+                check(!current.exists() || current.delete()) { "Could not remove ${current.name} during recovery" }
+            }
+        }
+        files.forEach { original ->
+            val backup = backupFor(original)
+            if (backup.exists()) {
+                original.delete()
+                check(backup.renameTo(original)) { "Could not restore ${original.name}" }
+            }
+        }
+    }
+
+    private fun databaseFiles(): List<File> {
+        val database = context.getDatabasePath(DATABASE_NAME)
+        return listOf(database, File("${database.path}-wal"), File("${database.path}-shm"))
+    }
+
+    companion object {
+        private const val DATABASE_NAME = "song.db"
+        private const val MARKER_STAGING = "staging"
+        private const val MARKER_ARCHIVED = "archived"
+        private const val MARKER_INSTALLED = "installed"
+        private val KMP_IDENTITY_HASHES =
+            setOf(
+                "ab917eed5930e2e178a42ef5b3d591f2",
+                "1bb9fdc7307b0d971f558159b1b4babd",
+                "13e578bb5e23ac684507aa55c5dffbb8",
+                "f49560b8795dcd167abbda9b6648e4c1",
+                "ddc8cfa71888f44e5c60070b2c0a6d95",
+                "3c6be733ec5070e0c77075f266e55cfe",
+                "f9dcf29fe3bf6a19566c256ed40f3ab2",
+                "e7e4f07ce4641e2a1c5ffc29f13c2b44",
+            )
+
+        internal fun isKmpIdentity(identity: String?): Boolean = identity in KMP_IDENTITY_HASHES
+    }
+}
