@@ -5,6 +5,7 @@
 
 @file:OptIn(
     ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
     androidx.compose.ui.ExperimentalComposeUiApi::class,
     ExperimentalFoundationApi::class,
 )
@@ -12,12 +13,18 @@
 package com.metrolist.desktop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -294,43 +301,32 @@ fun WindowScope.App(
                     }
                 }
             }
-            if (PlayerState.currentTrack != null && PlayerState.isExpanded) {
-                if (OsUtil.isMac) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        FullscreenPlayerView(
-                            seedColor = UiState.seedColor,
-                            onMinimize = {
-                                onMinimize()
-                            },
-                            onMaximize = {
-                                onMaximize()
-                            },
-                            onFocus = {
-                                window.requestFocus()
-                            },
-                        )
-                    }
-                } else {
-                    AnimatedVisibility(
-                        visible = PlayerState.isExpanded,
-                        enter = fadeIn(tween(300)),
-                        exit = fadeOut(tween(300)),
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            FullscreenPlayerView(
-                                seedColor = UiState.seedColor,
-                                onMinimize = {
-                                    onMinimize()
-                                },
-                                onMaximize = {
-                                    onMaximize()
-                                },
-                                onFocus = {
-                                    window.requestFocus()
-                                },
-                            )
-                        }
-                    }
+            AnimatedVisibility(
+                visible = PlayerState.currentTrack != null && PlayerState.isExpanded,
+                enter =
+                    slideInVertically(
+                        animationSpec = tween(350, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
+                        initialOffsetY = { fullHeight -> fullHeight },
+                    ) + fadeIn(animationSpec = tween(250, easing = LinearEasing)),
+                exit =
+                    slideOutVertically(
+                        animationSpec = tween(300, easing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)),
+                        targetOffsetY = { fullHeight -> fullHeight },
+                    ) + fadeOut(animationSpec = tween(200, easing = LinearEasing)),
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    FullscreenPlayerView(
+                        seedColor = UiState.seedColor,
+                        onMinimize = {
+                            onMinimize()
+                        },
+                        onMaximize = {
+                            onMaximize()
+                        },
+                        onFocus = {
+                            window.requestFocus()
+                        },
+                    )
                 }
             }
             if (UiState.isRefreshingApp) {
@@ -777,7 +773,7 @@ fun main() {
                             }
                         } catch (_: Exception) {
                         }
-                    } else {
+                    } else if (!useSystemWindowFrame) {
                         windowState.placement = WindowPlacement.Fullscreen
                     }
                 } else {
@@ -787,10 +783,11 @@ fun main() {
                                 window.setBounds(prev.x, prev.y, prev.width, prev.height)
                             }
                         }
-                    } else if (windowState.placement == WindowPlacement.Fullscreen) {
+                    }
+                    if (!useSystemWindowFrame && windowState.placement == WindowPlacement.Fullscreen) {
                         val restorePlacement = placementBeforeFullscreen.value
                         try {
-                            window.graphicsConfiguration.device.fullScreenWindow = null
+                            window.graphicsConfiguration?.device?.fullScreenWindow = null
                         } catch (_: Exception) {
                         }
                         windowState.placement = restorePlacement

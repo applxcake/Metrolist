@@ -390,8 +390,9 @@ fun WindowScope.CustomTitleBar(
     }
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
-        // In native macOS fullscreen the traffic lights are hidden, so no offset needed.
-        val trafficLightOffset = if (PlayerState.isExpanded) 0.dp else 78.dp
+        // In native macOS fullscreen the traffic lights are hidden by the OS, so no offset is needed there.
+        val isWindowFullscreen = (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+        val trafficLightOffset = if (isWindowFullscreen) 0.dp else 78.dp
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
             verticalAlignment = Alignment.CenterVertically,
@@ -1027,7 +1028,8 @@ fun WindowScope.TopBarWithPlayer(
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
         // Traffic lights are hidden in macOS native fullscreen — use no offset there.
-        val trafficLightOffset = if (PlayerState.isExpanded) 0.dp else 78.dp
+        val isWindowFullscreen = (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+        val trafficLightOffset = if (isWindowFullscreen) 0.dp else 78.dp
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
             verticalAlignment = Alignment.CenterVertically,
