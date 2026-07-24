@@ -128,7 +128,8 @@ fun parseToken(token: String): ParsedToken {
             .find(token)
             ?.groupValues
             ?.get(1)
-            ?.let(::sanitizeCookie) ?: ""
+            ?.let(::sanitizeCookie)
+            ?: if (!token.contains("***")) sanitizeCookie(token) else ""
     val visitorData =
         VISITOR_DATA_REGEX
             .find(token)

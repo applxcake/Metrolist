@@ -13,8 +13,6 @@
 package com.metrolist.desktop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MotionScheme
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -33,7 +31,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -198,9 +198,10 @@ fun WindowScope.App(
                 )
             }
             if (UiState.showSignIn) {
-                com.metrolist.desktop.ui.components.TokenLoginDialog(
-                    onDismiss = { UiState.showSignIn = false },
-                    onSaved = {
+                com.metrolist.desktop.ui.screens.LoginDialog(
+                    onDismissRequest = { UiState.showSignIn = false },
+                    onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                        AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
                         UiState.showSignIn = false
                         UiState.isRefreshingApp = true
                         HomeState.fetchLibraryData(force = true)
@@ -706,29 +707,30 @@ fun main() {
                     // Intercept physical hardware clicks in the traffic-light zone.
                     // AWTView.mouseDown: consumes those before AppKit can deliver
                     // them to NSWindowButton, so we handle them ourselves.
-                    cleanup = MacWindowUtils.installTrafficLightFocusFix(
-                        window = window,
-                        onClose = {
-                            AppLogger.info("Main", "Application shutting down")
-                            shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
-                        },
-                        onMinimize = {
-                            windowState.isMinimized = true
-                        },
-                        onMaximize = {
-                            windowState.placement =
-                                if (windowState.placement == WindowPlacement.Maximized ||
+                    cleanup =
+                        MacWindowUtils.installTrafficLightFocusFix(
+                            window = window,
+                            onClose = {
+                                AppLogger.info("Main", "Application shutting down")
+                                shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
+                            },
+                            onMinimize = {
+                                windowState.isMinimized = true
+                            },
+                            onMaximize = {
+                                windowState.placement =
+                                    if (windowState.placement == WindowPlacement.Maximized ||
+                                        windowState.placement == WindowPlacement.Fullscreen
+                                    ) {
+                                        WindowPlacement.Floating
+                                    } else {
+                                        WindowPlacement.Maximized
+                                    }
+                                UiState.isMaximized =
+                                    windowState.placement == WindowPlacement.Maximized ||
                                     windowState.placement == WindowPlacement.Fullscreen
-                                ) {
-                                    WindowPlacement.Floating
-                                } else {
-                                    WindowPlacement.Maximized
-                                }
-                            UiState.isMaximized =
-                                windowState.placement == WindowPlacement.Maximized ||
-                                windowState.placement == WindowPlacement.Fullscreen
-                        },
-                    )
+                            },
+                        )
                 }
                 onDispose { cleanup?.invoke() }
             }
@@ -833,7 +835,9 @@ fun main() {
                 val componentListener =
                     object : java.awt.event.ComponentAdapter() {
                         override fun componentMoved(e: java.awt.event.ComponentEvent?) {
-                            if (OsUtil.isMac && !useSystemWindowFrame && windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
+                            if (OsUtil.isMac && !useSystemWindowFrame && windowState.placement == WindowPlacement.Floating &&
+                                !UiState.isMaximized
+                            ) {
                                 try {
                                     val config = window.graphicsConfiguration ?: return
                                     val insets =
