@@ -60,6 +60,7 @@ fun FrameWindowScope.WindowFrame(
                 }
                 content(WindowInsets(0), WindowInsets(0), { onMaximized() })
                 Row(modifier = Modifier.fillMaxWidth().height(32.dp)) {
+                    Box(Modifier.weight(1f))
                     CaptionButton(
                         onClick = {
                             state.isMinimized = true

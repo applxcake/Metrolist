@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.ui.theme
 
+import androidx.compose.animation.core.spring
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -12,6 +13,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import com.materialkolor.ktx.animateColorScheme
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
@@ -34,8 +36,10 @@ fun MetrolistTheme(
             }
         }
 
+    val animatedColorScheme = animateColorScheme(colorScheme = colorScheme)
+
     MaterialExpressiveTheme(
-        colorScheme = colorScheme,
+        colorScheme = animatedColorScheme,
         typography = MetrolistTypography(),
         shapes = MetrolistShapes,
         motionScheme = MotionScheme.expressive(),
