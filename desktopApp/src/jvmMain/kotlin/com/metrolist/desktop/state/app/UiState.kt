@@ -39,6 +39,7 @@ object UiState {
     var showPlayerSettings by mutableStateOf(false)
     var showPersistentPlayerDrawer by mutableStateOf(false)
     var isSearchFocused by mutableStateOf(false)
+    var isTextInputFocused by mutableStateOf(false)
     var showLyricsDrawer by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
     var showLyricsSettings by mutableStateOf(false)

@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.CountryCodeToName
 import com.metrolist.desktop.state.LanguageCodeToName
 import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
@@ -168,7 +170,7 @@ fun SettingsTextField(
         androidx.compose.material3.OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { UiState.isTextInputFocused = it.isFocused },
             label = { Text(title) },
             placeholder = placeholder?.let { { Text(it) } },
             shape = RoundedCornerShape(12.dp),

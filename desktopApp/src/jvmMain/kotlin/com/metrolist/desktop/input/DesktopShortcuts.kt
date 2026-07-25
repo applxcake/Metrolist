@@ -67,7 +67,12 @@ private fun handleAwtKeyEvent(
 ): Boolean {
     if (event.id != AwtKeyEvent.KEY_PRESSED) return false
     val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-    val editableInputActive = (focusManager.focusOwner as? JTextComponent)?.isEditable == true
+    val owner = focusManager.focusOwner
+    val editableInputActive =
+        (owner as? JTextComponent)?.isEditable == true ||
+            owner?.inputMethodRequests != null ||
+            UiState.isTextInputFocused ||
+            UiState.isSearchFocused
     val modalActive = focusManager.activeWindow is Dialog || isComposeModalActive()
     if (event.keyCode == AwtKeyEvent.VK_F5 && modalActive) return false
     return handleShortcut(
@@ -75,7 +80,7 @@ private fun handleAwtKeyEvent(
         meta = event.isMetaDown,
         shift = event.isShiftDown,
         keyCode = event.keyCode,
-        suppressUnmodified = UiState.isSearchFocused || editableInputActive || modalActive,
+        suppressUnmodified = editableInputActive || modalActive,
         onRefresh = onRefresh,
     )
 }
@@ -95,11 +100,6 @@ private fun handleShortcut(
 ): Boolean {
     val primary = isPrimaryModifier(ctrl, meta)
 
-    if (primary && shift && keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L)) {
-        UiState.showLogViewer = true
-        return true
-    }
-
     if (primary && keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K)) {
         triggerSearchShortcut()
         return true
@@ -107,6 +107,11 @@ private fun handleShortcut(
 
     if (primary && keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F)) {
         triggerSearchShortcut()
+        return true
+    }
+
+    if (primary && shift && keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L)) {
+        UiState.showLogViewer = true
         return true
     }
 
@@ -236,6 +241,15 @@ private fun isComposeModalActive(): Boolean =
         UiState.showLogViewer ||
         UiState.showTokenLogin ||
         UiState.showFloatingSearch ||
+        UiState.showAppearanceSettings ||
+        UiState.showThemeSettings ||
+        UiState.showSliderStyleDialog ||
+        UiState.showPlayerBackgroundStyleDialog ||
+        UiState.showLayoutDialog ||
+        UiState.showPlayerSettings ||
+        UiState.showContentSettings ||
+        UiState.showLyricsSettings ||
+        UiState.showPrivacySettings ||
         PlayerState.showAddToPlaylistSong != null ||
         PlayerState.showPlayerError
 
