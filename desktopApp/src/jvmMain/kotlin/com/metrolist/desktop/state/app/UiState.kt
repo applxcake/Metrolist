@@ -8,10 +8,18 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 
 object UiState {
-    var seedColor by mutableStateOf(DefaultThemeColor)
+    var seedColor by mutableStateOf(
+        if (Settings.shared.selectedThemeColor != 0L) {
+            Color(Settings.shared.selectedThemeColor.toULong())
+        } else {
+            DefaultThemeColor
+        },
+    )
     var isWindowFocused by mutableStateOf(false)
     var isMaximized by mutableStateOf(false)
 

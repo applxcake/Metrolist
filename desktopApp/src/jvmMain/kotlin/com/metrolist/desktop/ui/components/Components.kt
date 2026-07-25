@@ -208,7 +208,8 @@ fun AsyncImage(
     var isLoading by remember(url) { mutableStateOf(bitmap == null) }
 
     LaunchedEffect(url, extractColor) {
-        if (extractColor) {
+        val isDynamicTheme = Settings.shared.dynamicTheme
+        if (extractColor && isDynamicTheme) {
             artworkThemeCache[url]?.let { cachedTheme ->
                 UiState.seedColor = cachedTheme.seedColor
                 Settings.shared.applyAutoNightMode(
@@ -224,7 +225,7 @@ fun AsyncImage(
         }
 
         val needsBitmap = bitmap == null
-        val needsTheme = extractColor && artworkThemeCache[url] == null
+        val needsTheme = extractColor && isDynamicTheme && artworkThemeCache[url] == null
         if (!needsBitmap && !needsTheme) return@LaunchedEffect
 
         isLoading = needsBitmap
@@ -280,7 +281,7 @@ fun AsyncImage(
                         bitmap = loaded
                         imageMemoryCache[url] = loaded
                     }
-                    if (needsTheme) {
+                    if (needsTheme && Settings.shared.dynamicTheme) {
                         val sampledColor = ThemeColorExtractor().extractSeedColor(skiaImage)
                         val bright = ThemeColorExtractor().isArtworkBright(skiaImage)
                         artworkThemeCache[url] = ArtworkThemeData(sampledColor, bright)
