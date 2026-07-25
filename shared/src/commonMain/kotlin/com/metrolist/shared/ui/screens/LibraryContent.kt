@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +59,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -412,15 +415,16 @@ private fun LibraryItem(
             is EpisodeItem -> item.author?.name.orEmpty()
             else -> ""
         }
+    val isArtist = item is ArtistItem
     AnimatedContent(
         targetState = isGridView,
         transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
         label = "Library item layout",
     ) { grid ->
         if (grid) {
-            GridCard(item.title, subtitle, item.thumbnail, null)
+            GridCard(item.title, subtitle, item.thumbnail, null, isArtist = isArtist)
         } else {
-            ListCard(item.title, subtitle, item.thumbnail, null)
+            ListCard(item.title, subtitle, item.thumbnail, null, isArtist = isArtist)
         }
     }
 }
@@ -431,9 +435,14 @@ private fun GridCard(
     subtitle: String,
     thumbnail: String?,
     icon: ImageVector?,
+    isArtist: Boolean = false,
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Artwork(thumbnail, icon, Modifier.fillMaxWidth().aspectRatio(1f), 56.dp, 12.dp)
+    val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(12.dp)
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        Artwork(thumbnail, icon, Modifier.fillMaxWidth().aspectRatio(1f), 56.dp, 12.dp, shape = artworkShape)
         Spacer(Modifier.height(6.dp))
         Text(
             title,
@@ -441,6 +450,7 @@ private fun GridCard(
             fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
         )
         if (subtitle.isNotEmpty()) {
             Text(
@@ -449,6 +459,7 @@ private fun GridCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
             )
         }
     }
@@ -460,12 +471,14 @@ private fun ListCard(
     subtitle: String,
     thumbnail: String?,
     icon: ImageVector?,
+    isArtist: Boolean = false,
 ) {
+    val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(4.dp)
     Row(
         Modifier.fillMaxWidth().height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(thumbnail, icon, Modifier.size(48.dp), 24.dp, 4.dp)
+        Artwork(thumbnail, icon, Modifier.size(48.dp), 24.dp, 4.dp, shape = artworkShape)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 40.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -489,8 +502,8 @@ private fun Artwork(
     modifier: Modifier,
     iconSize: Dp,
     cornerRadius: Dp,
+    shape: Shape = RoundedCornerShape(cornerRadius),
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

@@ -430,14 +430,16 @@ fun LibraryScreen(
                 onNavigateToAutoPlaylist?.invoke(it)
             },
             itemContainer = { hiddenItem, item, onClick, itemContent ->
+                val shape = if (item is ArtistItem) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
                 Box(
                     Modifier
                         .fillMaxWidth()
+                        .clip(shape)
                         .combinedClickable(
                             onClick = onClick,
                             onLongClickLabel = moreOptionsLabel,
                             onLongClick = { menuItem = hiddenItem to item },
-                        ),
+                        ).padding(6.dp),
                 ) {
                     itemContent()
                 }

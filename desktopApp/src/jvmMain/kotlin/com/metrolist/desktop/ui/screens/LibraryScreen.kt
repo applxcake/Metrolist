@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
@@ -142,11 +144,14 @@ fun LibraryScreen(
                 val playlist = item as? PlaylistItem
                 val contextMenu = rememberCursorContextMenuState()
                 val pinnedId = playlist?.id ?: "auto:${hiddenItem.id}"
+                val shape = if (item is ArtistItem) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
                 Box(
                     Modifier
                         .fillMaxWidth()
+                        .clip(shape)
                         .cursorContextMenu(contextMenu)
-                        .clickable(onClick = onClick),
+                        .clickable(onClick = onClick)
+                        .padding(6.dp),
                 ) {
                     itemContent()
                 }
