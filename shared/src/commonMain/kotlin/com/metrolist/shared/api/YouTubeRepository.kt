@@ -1340,6 +1340,21 @@ class YouTubeRepository(
                 artistThumbnail = fetchArtistIconFromITunes(title, innerTube.httpClient)
             }
 
+            val viewCount =
+                response.contents
+                    ?.singleColumnBrowseResultsRenderer
+                    ?.get("tabs")?.jsonArray?.getOrNull(0)?.jsonObject
+                    ?.get("tabRenderer")?.jsonObject
+                    ?.get("content")?.jsonObject
+                    ?.get("sectionListRenderer")?.jsonObject
+                    ?.get("contents")?.jsonArray
+                    ?.firstNotNullOfOrNull { element ->
+                        element.jsonObject["musicDescriptionShelfRenderer"]?.jsonObject
+                            ?.get("subheader")?.jsonObject
+                            ?.get("runs")?.jsonArray?.getOrNull(0)?.jsonObject
+                            ?.get("text")?.jsonPrimitive?.contentOrNull
+                    }
+
             val artistInfo =
                 ArtistItem(
                     id = channelId,
@@ -1349,6 +1364,7 @@ class YouTubeRepository(
                     banner = banner,
                     description = description,
                     monthlyListeners = monthlyListeners,
+                    viewCount = viewCount,
                     isSubscribed = isSubscribed,
                 )
 

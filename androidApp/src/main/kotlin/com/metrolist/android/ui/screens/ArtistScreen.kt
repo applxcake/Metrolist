@@ -956,9 +956,10 @@ private fun ArtistAboutSection(info: ArtistItem) {
             AboutStatItem(label = stringResource(R.string.artist_monthly_audience), value = monthlyListeners)
         }
 
-        // Mock views and genre for now as they are in the reference image
-        AboutStatItem(label = stringResource(R.string.views), value = "1,454,466,544")
-        AboutStatItem(label = stringResource(R.string.genre), value = stringResource(R.string.album_default_genre))
+        val viewCount = info.viewCount
+        if (!viewCount.isNullOrBlank()) {
+            AboutStatItem(label = stringResource(R.string.views), value = viewCount)
+        }
     }
 }
 
