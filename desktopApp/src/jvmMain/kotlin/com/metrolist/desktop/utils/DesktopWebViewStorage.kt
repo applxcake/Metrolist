@@ -1,0 +1,106 @@
+package com.metrolist.desktop.utils
+
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+
+internal fun windowsWebViewDataDirectory(
+    localAppData: String?,
+    userHome: String,
+): File {
+    val baseDirectory = localAppData?.takeIf(String::isNotBlank)?.let(::File) ?: File(userHome, "AppData/Local")
+    return File(baseDirectory, "Metrolist/WebView2")
+}
+
+internal fun prepareWindowsWebViewDataDirectory(): File {
+    val localAppData = System.getenv("LOCALAPPDATA")
+    val userHome = System.getProperty("user.home")
+    val directory = windowsWebViewDataDirectory(localAppData, userHome)
+    val root = localAppData?.takeIf(String::isNotBlank)?.let(::File) ?: File(userHome, "AppData/Local")
+    prepareAppOwnedDirectory(directory, root)
+    return directory
+}
+
+internal fun desktopWebViewDataDirectory(
+    osName: String,
+    localAppData: String?,
+    userHome: String,
+    xdgDataHome: String? = null,
+): File =
+    when {
+        osName.contains("win", ignoreCase = true) -> {
+            windowsWebViewDataDirectory(localAppData, userHome)
+        }
+
+        osName.contains("mac", ignoreCase = true) -> {
+            File(userHome, "Library/Application Support/Metrolist/WebView")
+        }
+
+        else -> {
+            val xdgDirectory = xdgDataHome?.takeIf(String::isNotBlank)?.let(::File)?.takeIf(File::isAbsolute)
+            File(xdgDirectory ?: File(userHome, ".local/share"), "Metrolist/WebView")
+        }
+    }
+
+private fun webViewDataRoot(
+    osName: String,
+    localAppData: String?,
+    userHome: String,
+    xdgDataHome: String?,
+): File =
+    when {
+        osName.contains("win", ignoreCase = true) -> {
+            localAppData?.takeIf(String::isNotBlank)?.let(::File) ?: File(userHome, "AppData/Local")
+        }
+
+        osName.contains("mac", ignoreCase = true) -> {
+            File(userHome, "Library/Application Support")
+        }
+
+        else -> {
+            xdgDataHome?.takeIf(String::isNotBlank)?.let(::File)?.takeIf(File::isAbsolute) ?: File(userHome, ".local/share")
+        }
+    }
+
+internal fun prepareAppOwnedDirectory(
+    directory: File,
+    allowedRoot: File,
+) {
+    val rootPath = allowedRoot.toPath().toAbsolutePath().normalize()
+    val directoryPath = directory.toPath().toAbsolutePath().normalize()
+    check(directoryPath != rootPath && directoryPath.startsWith(rootPath)) {
+        "Refusing to create a WebView profile outside the app data directory."
+    }
+
+    Files.createDirectories(rootPath)
+    var current: Path = rootPath
+    for (segment in rootPath.relativize(directoryPath)) {
+        current = current.resolve(segment)
+        check(!Files.isSymbolicLink(current)) { "Refusing to use a WebView profile through a symbolic link." }
+        if (Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
+            check(Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) { "The WebView profile path is not a directory." }
+        } else {
+            Files.createDirectory(current)
+        }
+    }
+    check(Files.isWritable(directoryPath)) {
+        "Metrolist cannot create a writable WebView data directory at ${directory.absolutePath}"
+    }
+}
+
+internal fun prepareDesktopWebViewDataDirectory(): File {
+    val osName = System.getProperty("os.name")
+    val localAppData = System.getenv("LOCALAPPDATA")
+    val userHome = System.getProperty("user.home")
+    val xdgDataHome = System.getenv("XDG_DATA_HOME")
+    val directory =
+        desktopWebViewDataDirectory(
+            osName = osName,
+            localAppData = localAppData,
+            userHome = userHome,
+            xdgDataHome = xdgDataHome,
+        )
+    prepareAppOwnedDirectory(directory, webViewDataRoot(osName, localAppData, userHome, xdgDataHome))
+    return directory
+}

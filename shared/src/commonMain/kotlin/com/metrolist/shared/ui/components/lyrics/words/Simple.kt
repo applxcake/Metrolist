@@ -310,39 +310,14 @@ internal fun SimpleWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
-            if (activeSylIdx == -1) {
-                if (animState.isFirstRun) {
-                    animState.globalX.snapTo(0f)
-                } else {
-                    animState.globalX.animateTo(0f, spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy))
-                }
-            } else {
-                val s = alignedSyllables[activeSylIdx]
-                val ssMs = (s.syllable.startTime * 1000).toLong()
-                val seMs = (s.syllable.endTime * 1000).toLong()
-                val sgStart = globalX(s.startOffset)
-                val sgEnd = globalX(s.endOffset)
-                val dur = maxOf(1L, seMs - ssMs)
-                val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
-                val progress = elapsed.toFloat() / dur.toFloat()
-                val startValue = sgStart + (sgEnd - sgStart) * progress
-
-                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
-                if (animState.isFirstRun || jumpedFar) {
-                    animState.globalX.snapTo(startValue)
-                }
-
-                val remainingMs = (dur - elapsed).toInt()
-                if (remainingMs > 0) {
-                    animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
-                }
-            }
-        }
-
-        LaunchedEffect(Unit) { animState.isFirstRun = false }
-
-        val curGX by animState.globalX.asState()
+        val curGX =
+            activeS?.let { syllable ->
+                val startMs = (syllable.syllable.startTime * 1000).toLong()
+                val endMs = (syllable.syllable.endTime * 1000).toLong()
+                val startX = globalX(syllable.startOffset)
+                val endX = globalX(syllable.endOffset)
+                startX + (endX - startX) * playbackTimestampProgress(currentPosition, startMs, endMs)
+            } ?: 0f
 
         Canvas(
             modifier =

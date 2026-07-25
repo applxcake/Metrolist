@@ -213,7 +213,7 @@ object LayoutUtils {
         clearSearch: () -> Unit = {},
         clearFocus: () -> Unit = {},
     ) {
-        PlayerState.isExpanded = false
+        PlayerState.exitFullscreen()
         UiState.showSignIn = false
         UiState.showSettings = false
         UiState.showIntegrations = false

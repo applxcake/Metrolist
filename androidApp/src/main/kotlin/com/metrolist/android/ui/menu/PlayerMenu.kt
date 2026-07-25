@@ -56,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,6 +99,8 @@ fun PlayerMenu(
     playerViewModel: PlayerViewModel,
     volume: Float,
     onVolumeChange: (Float) -> Unit,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
     onDismiss: () -> Unit,
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
@@ -124,9 +128,14 @@ fun PlayerMenu(
     val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
 
     var showPlaylistChooser by remember { mutableStateOf(false) }
+    var showPlaybackSpeed by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
     var containingPlaylistName by remember(currentSong?.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(isInListenTogetherRoom) {
+        if (isInListenTogetherRoom) showPlaybackSpeed = false
+    }
 
     LaunchedEffect(currentSong?.id, downloadRefreshKey) {
         val songId = currentSong?.id
@@ -210,6 +219,12 @@ fun PlayerMenu(
                     }
                 },
             )
+        } else if (showPlaybackSpeed) {
+            PlaybackSpeedPage(
+                speed = playbackSpeed,
+                onSpeedChange = onPlaybackSpeedChange,
+                onBack = { showPlaybackSpeed = false },
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
@@ -242,7 +257,7 @@ fun PlayerMenu(
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     PlayerMenuPrimaryActions(
                         actions =
                             listOfNotNull(
@@ -273,7 +288,7 @@ fun PlayerMenu(
 
                 if (isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST) {
                     item {
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         PlayerMenuActionGroup(
                             actions =
                                 listOf(
@@ -298,7 +313,7 @@ fun PlayerMenu(
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     PlayerMenuActionGroup(
                         actions =
                             listOfNotNull(
@@ -335,7 +350,7 @@ fun PlayerMenu(
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     PlayerMenuActionGroup(
                         actions =
                             buildList {
@@ -349,7 +364,12 @@ fun PlayerMenu(
                                 )
                                 add(
                                     PlayerMenuAction(
-                                        icon = if (isDownloaded) MetrolistIcons.Outlined.LibraryAddCheck else MetrolistIcons.Outlined.Download,
+                                        icon =
+                                            if (isDownloaded) {
+                                                MetrolistIcons.Outlined.LibraryAddCheck
+                                            } else {
+                                                MetrolistIcons.Outlined.Download
+                                            },
                                         title = stringResource(if (isDownloaded) R.string.remove_download else R.string.action_download),
                                         onClick = {
                                             val song = currentSong?.toSongItem()
@@ -429,8 +449,72 @@ fun PlayerMenu(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
+
+                if (!isInListenTogetherRoom) {
+                    item {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PlayerMenuActionGroup(
+                            actions =
+                                listOf(
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.Outlined.Tune,
+                                        title = stringResource(R.string.playback_speed_action),
+                                        description = stringResource(R.string.playback_speed_description),
+                                        onClick = { showPlaybackSpeed = true },
+                                    ),
+                                ),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun PlaybackSpeedPage(
+    speed: Float,
+    onSpeedChange: (Float) -> Unit,
+    onBack: () -> Unit,
+) {
+    val speedDescription = stringResource(R.string.playback_speed_value, speed)
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                )
+            }
+            Text(
+                text = stringResource(R.string.playback_speed),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = speedDescription,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+        Slider(
+            value = speed.coerceIn(0.5f, 2f),
+            onValueChange = { onSpeedChange((it * 20).roundToInt() / 20f) },
+            valueRange = 0.5f..2f,
+            steps = 29,
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = speedDescription },
+        )
     }
 }
 
@@ -503,34 +587,20 @@ private fun VolumeCard(
     val volumePercent = (volume.coerceIn(0f, 1f) * 100).roundToInt()
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        modifier = modifier.fillMaxWidth().height(64.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.volume),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = "$volumePercent%",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Slider(
                 value = volume,
                 onValueChange = onVolumeChange,
                 valueRange = 0f..1f,
+                modifier = Modifier.fillMaxWidth().semantics { stateDescription = "$volumePercent%" },
                 colors =
                     SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
@@ -693,7 +763,7 @@ private fun PlayerViewModel.SongUiModel.toSongItem(): SongItem =
         thumbnail = thumbnail,
         artists = artists,
         album = album?.let { AlbumTiny(id = albumId, name = it) },
-        duration = duration / 1000L,
+        duration = duration?.div(1000L),
         isExplicit = isExplicit,
         isUploaded = isUploaded,
     )

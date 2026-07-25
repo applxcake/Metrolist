@@ -29,7 +29,7 @@ object AppState {
         scope.launch(Dispatchers.IO) {
             try {
                 val conn =
-                    URI("https://api.github.com/repos/MetrolistGroup/Metrolist/releases/latest")
+                    URI("https://api.github.com/repos/MetrolistGroup/Metrolist-KMP/releases/latest")
                         .toURL()
                         .openConnection() as HttpURLConnection
                 conn.setRequestProperty("User-Agent", "Metrolist-Desktop/${BuildConfig.APP_VERSION}")
@@ -80,7 +80,7 @@ object AppState {
 
     fun openUpdatePage() {
         try {
-            Desktop.getDesktop().browse(URI("https://github.com/MetrolistGroup/Metrolist/releases/latest"))
+            Desktop.getDesktop().browse(URI("https://github.com/MetrolistGroup/Metrolist-KMP/releases"))
         } catch (_: Exception) {
         }
     }

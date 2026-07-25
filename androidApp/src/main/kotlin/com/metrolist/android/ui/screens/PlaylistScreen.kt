@@ -265,6 +265,7 @@ fun PlaylistScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -276,6 +277,7 @@ fun PlaylistScreen(
                     icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.add_a_song)) },
                     expanded = true,
+                    modifier = Modifier.padding(bottom = miniPlayerInset),
                 )
             }
         },
@@ -331,7 +333,6 @@ fun PlaylistScreen(
             )
         },
     ) { paddingValues ->
-        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Box(
             modifier =
                 Modifier

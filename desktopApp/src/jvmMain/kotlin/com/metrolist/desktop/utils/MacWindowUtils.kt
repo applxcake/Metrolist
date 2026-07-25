@@ -6,12 +6,31 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.utils.OsUtil
+import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
 import java.awt.Window
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.SwingUtilities
 
 object MacWindowUtils {
+    private const val NS_WINDOW_STYLE_MASK_FULLSCREEN = 1L shl 14
+
+    fun isNativeFullscreen(window: Window): Boolean {
+        if (!OsUtil.isMac || !window.isDisplayable) return false
+        return runCatching {
+            val componentPointer = Native.getComponentPointer(window)
+            val objectiveC = NativeLibrary.getInstance("/usr/lib/libobjc.A.dylib")
+            val selector = objectiveC.getFunction("sel_registerName")
+            val sendMessage = objectiveC.getFunction("objc_msgSend")
+            val windowSelector = selector.invokePointer(arrayOf("window"))
+            val nativeWindow = sendMessage.invokePointer(arrayOf(componentPointer, windowSelector)) ?: return@runCatching false
+            val styleMaskSelector = selector.invokePointer(arrayOf("styleMask"))
+            val styleMask = sendMessage.invokeLong(arrayOf(nativeWindow, styleMaskSelector))
+            styleMask and NS_WINDOW_STYLE_MASK_FULLSCREEN != 0L
+        }.getOrDefault(false)
+    }
+
     /**
      * Intercepts physical hardware clicks (mouse button press / physical trackpad
      * depression) in the native macOS traffic-light zone and calls the appropriate
@@ -68,10 +87,12 @@ object MacWindowUtils {
                             lastActionMs = now
                             SwingUtilities.invokeLater(onClose)
                         }
+
                         midX in 29..52 -> {
                             lastActionMs = now
                             SwingUtilities.invokeLater(onMinimize)
                         }
+
                         midX in 53..90 -> {
                             lastActionMs = now
                             SwingUtilities.invokeLater(onMaximize)

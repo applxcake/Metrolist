@@ -2,11 +2,24 @@ package com.metrolist.shared.settings
 
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.russhwolf.settings.MapSettings
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AiSlopBlocklistTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun parsesOnlySupportedChannelEntries() {
         val parsed =

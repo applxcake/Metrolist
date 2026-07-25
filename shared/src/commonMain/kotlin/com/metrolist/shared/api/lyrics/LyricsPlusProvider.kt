@@ -2,7 +2,7 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.AgentType
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
@@ -102,7 +102,7 @@ class LyricsPlusProvider(
                     if (videoId != null) parameter("videoId", videoId)
                 }
             if (response.status == HttpStatusCode.OK) {
-                convertToMlx(response.body<LyricsPlusResponse>(), title, artist)
+                convertToMlx(json.decodeFromString<LyricsPlusResponse>(response.bodyAsText()), title, artist)
             } else {
                 null
             }

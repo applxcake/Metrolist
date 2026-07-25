@@ -90,9 +90,23 @@ object PlayerState {
     internal var crossfadeInJob: Job? = null
     internal var crossfadeOutTriggered = false
 
-    var isExpanded by Settings.shared::isExpanded
+    var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
+
+    fun toggleFullscreen() {
+        if (UiState.isPlayerFullscreen) exitFullscreen() else enterFullscreen()
+    }
+
+    fun enterFullscreen() {
+        isExpanded = true
+        UiState.isPlayerFullscreen = true
+    }
+
+    fun exitFullscreen() {
+        UiState.isPlayerFullscreen = false
+        isExpanded = false
+    }
 
     internal var recommendationPool: List<SongItem> = emptyList()
     internal var recommendationCursor = 0
@@ -121,6 +135,7 @@ object PlayerState {
         }
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
+        player.setPlaybackSpeed(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
 
         // Observe terminal player load errors.
         scope.launch {
@@ -154,7 +169,7 @@ object PlayerState {
                 val retries = streamRetryCount.getOrDefault(videoId, 0)
                 if (retries < MAX_STREAM_RETRIES) {
                     streamRetryCount[videoId] = retries + 1
-                    println("[PlayerState] Stream error for videoId=$videoId, retrying ($retries/$MAX_STREAM_RETRIES)")
+                    println("[PlayerState] Stream error; retrying ($retries/$MAX_STREAM_RETRIES)")
 
                     val currentResource = player.currentPlaybackResource
                     if (currentResource != null) {
@@ -624,6 +639,12 @@ object PlayerState {
         player.setVolume((level * 100).toInt())
     }
 
+    fun setPlaybackSpeed(speed: Float) {
+        val normalizedSpeed = speed.coerceIn(0.5f, 2f)
+        Settings.shared.playbackSpeed = normalizedSpeed
+        player.setPlaybackSpeed(normalizedSpeed)
+    }
+
     internal fun triggerCrossfadeOut(remainingMs: Long) {
         crossfadeOutJob?.cancel()
         crossfadeOutJob =
@@ -830,7 +851,7 @@ object PlayerState {
                     // Playing a single song - set up a queue with just that song
                     replaceQueue(listOf(track), 0)
                     playableTrack = queue.currentItem()?.takeIf { !isSongBlocked(it) } ?: return@launch
-                    println("[PlayerState] Set up single-song queue for: ${track.title}")
+                    println("[PlayerState] Set up single-song queue")
                 } else {
                     if (isSongBlocked(track)) return@launch
                     playableTrack = track
@@ -841,15 +862,15 @@ object PlayerState {
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 if (localPath != null) {
                     player.play(playableTrack, localPath)
-                    println("[PlayerState] Started playing local file: ${playableTrack.title}")
+                    println("[PlayerState] Started local playback")
                 } else if (cachedPath != null) {
                     player.play(playableTrack, cachedPath)
-                    println("[PlayerState] Started playing cached file: ${playableTrack.title}")
+                    println("[PlayerState] Started cached playback")
                 } else {
                     val resource = fetchPlaybackResource(playableTrack, showError = true)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(playableTrack, resource)
-                        println("[PlayerState] Started playing: ${playableTrack.title}")
+                        println("[PlayerState] Started playback")
 
                         if (Settings.shared.songCacheEnabled) {
                             SongCacheManager.cacheSong(playableTrack)
@@ -896,7 +917,7 @@ object PlayerState {
                         if (isSongBlocked(track)) return@withContext null
                         // Playing a single song - set up a queue with just that song
                         replaceQueue(listOf(track), 0)
-                        println("[PlayerState] Set up single-song queue for: ${track.title} (suspend)")
+                        println("[PlayerState] Set up single-song queue (suspend)")
                         queue.currentItem()?.takeIf { !isSongBlocked(it) }
                     } else {
                         track.takeIf { !isSongBlocked(it) }
@@ -910,13 +931,13 @@ object PlayerState {
                 withContext(Dispatchers.Main) {
                     if (!isCurrentPlaybackTransition(generation)) return@withContext
                     player.play(playableTrack, localPath)
-                    println("[PlayerState] Started playing local file: ${playableTrack.title} (suspend)")
+                    println("[PlayerState] Started local playback (suspend)")
                 }
             } else if (cachedPath != null) {
                 withContext(Dispatchers.Main) {
                     if (!isCurrentPlaybackTransition(generation)) return@withContext
                     player.play(playableTrack, cachedPath)
-                    println("[PlayerState] Started playing cached file: ${playableTrack.title} (suspend)")
+                    println("[PlayerState] Started cached playback (suspend)")
                 }
             } else {
                 val resource = fetchPlaybackResource(playableTrack, showError = true)
@@ -924,7 +945,7 @@ object PlayerState {
                     withContext(Dispatchers.Main) {
                         if (!isCurrentPlaybackTransition(generation)) return@withContext
                         player.play(playableTrack, resource)
-                        println("[PlayerState] Started playing: ${playableTrack.title} (suspend)")
+                        println("[PlayerState] Started playback (suspend)")
 
                         if (Settings.shared.songCacheEnabled) {
                             SongCacheManager.cacheSong(playableTrack)
@@ -1091,7 +1112,7 @@ object PlayerState {
                 }
             } catch (e: Exception) {
                 val action = if (playImmediately) "load" else "prefetch"
-                println("[PlayerState] Failed to $action recommendations: ${e.message}")
+                println("[PlayerState] Failed to $action recommendations (${e::class.simpleName})")
             }
         }
     }
@@ -1282,10 +1303,13 @@ object PlayerState {
         playbackTransitionJob =
             scope.launch {
                 val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
-                if (radioSongs.isNotEmpty() && isCurrentPlaybackTransition(generation)) {
-                    replaceQueue(radioSongs, 0)
-                    val resource = fetchPlaybackResource(radioSongs[0])
-                    if (resource != null && isCurrentPlaybackTransition(generation)) player.play(radioSongs[0], resource)
+                val filteredSongs = BlockedContent.filterSongs((listOf(song) + radioSongs).distinctBy { it.id })
+                if (filteredSongs.isNotEmpty() && isCurrentPlaybackTransition(generation)) {
+                    val seedIndex = filteredSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                    val seed = filteredSongs[seedIndex]
+                    replaceQueue(filteredSongs, seedIndex)
+                    val resource = fetchPlaybackResource(seed)
+                    if (resource != null && isCurrentPlaybackTransition(generation)) player.play(seed, resource)
                 }
             }
     }
@@ -1295,13 +1319,44 @@ object PlayerState {
         playbackTransitionJob =
             scope.launch {
                 try {
-                    val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
-                    if (songs.isNotEmpty() && isCurrentPlaybackTransition(generation)) {
-                        replaceQueue(songs, 0)
-                        val resource = fetchPlaybackResource(songs[0])
-                        if (resource != null && isCurrentPlaybackTransition(generation)) player.play(songs[0], resource)
+                    val radioSongs = GlobalYouTubeRepository.instance.startRadio(videoId)
+                    val target =
+                        radioSongs.firstOrNull { it.id == videoId }
+                            ?: GlobalYouTubeRepository.instance.getSongMetadata(videoId)
+                            ?: run {
+                                if (isCurrentPlaybackTransition(generation)) {
+                                    playerErrorMessage = "The requested track could not be found."
+                                    showPlayerError = true
+                                }
+                                return@launch
+                            }
+                    val songs = BlockedContent.filterSongs((listOf(target) + radioSongs).distinctBy { it.id })
+                    val playableTarget = songs.firstOrNull { it.id == videoId }
+                    if (playableTarget == null) {
+                        if (isCurrentPlaybackTransition(generation)) {
+                            playerErrorMessage = "The requested track is blocked."
+                            showPlayerError = true
+                        }
+                        return@launch
                     }
+                    if (isCurrentPlaybackTransition(generation)) {
+                        val targetIndex = songs.indexOfFirst { it.id == playableTarget.id }
+                        replaceQueue(songs, targetIndex)
+                        val resource = fetchPlaybackResource(playableTarget, showError = false)
+                        if (resource != null && isCurrentPlaybackTransition(generation)) {
+                            player.play(playableTarget, resource)
+                        } else if (resource == null && isCurrentPlaybackTransition(generation)) {
+                            playerErrorMessage = "Unable to play the requested link."
+                            showPlayerError = true
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
                 } catch (_: Exception) {
+                    if (isCurrentPlaybackTransition(generation)) {
+                        playerErrorMessage = "Unable to play the requested link."
+                        showPlayerError = true
+                    }
                 }
             }
     }
@@ -1385,11 +1440,10 @@ object PlayerState {
                     GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
                 if (!trackingUrl.isNullOrBlank()) {
                     GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
-                    println("[PlayerState] Synced playback to YouTube for songId=$songId playTime=${playTimeMs}ms")
+                    println("[PlayerState] Synced playback history")
                 }
             } catch (e: Exception) {
-                println("[PlayerState] Failed to sync playback to YouTube for songId=$songId: ${e.message}")
-                e.printStackTrace()
+                println("[PlayerState] Failed to sync playback history (${e::class.simpleName})")
             }
         }
     }

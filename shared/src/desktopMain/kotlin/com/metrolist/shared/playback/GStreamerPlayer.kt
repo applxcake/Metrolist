@@ -2,6 +2,9 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.sun.jna.Library
+import com.sun.jna.Native
+import com.sun.jna.WString
 import com.sun.jna.platform.unix.LibC
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -58,6 +61,8 @@ class GStreamerPlayer {
 
     private var hasStreamError = false
     private var playbackSpeed = 1f
+    private var requestedPlaybackSpeed = 1f
+    private var volumeLevel = 100
     private var lastDefaultOutputDevice: String? = null
 
     @Volatile private var isHotSwapping = false
@@ -67,7 +72,7 @@ class GStreamerPlayer {
             YtLogger.d(TAG, "Initializing GStreamer...")
 
             val osName = System.getProperty("os.name").lowercase()
-            if (osName.contains("mac") || osName.contains("linux")) {
+            if (osName.contains("mac") || osName.contains("linux") || osName.contains("win")) {
                 configureDesktopRuntime(osName)
             }
 
@@ -130,19 +135,36 @@ class GStreamerPlayer {
         val resourcesDir = System.getProperty("compose.application.resources.dir")
         val bundledRoot = resourcesDir?.let { File(it, "gstreamer") }?.takeIf(File::isDirectory)
         if (bundledRoot != null) {
-            val libraryDir = File(bundledRoot, "lib")
-            val pluginDir = if (osName.contains("mac")) File(libraryDir, "gstreamer-1.0") else File(bundledRoot, "plugins")
+            val isWindows = osName.contains("win")
+            val libraryDir = if (isWindows) File(bundledRoot, "bin") else File(bundledRoot, "lib")
+            val pluginDir =
+                when {
+                    isWindows || osName.contains("mac") -> File(bundledRoot, "lib/gstreamer-1.0")
+                    else -> File(bundledRoot, "plugins")
+                }
             require(libraryDir.isDirectory && pluginDir.isDirectory) {
                 "Bundled GStreamer runtime is incomplete: ${bundledRoot.absolutePath}"
             }
 
             prependJnaLibraryPath(libraryDir.absolutePath)
+            if (isWindows) {
+                check(WindowsKernel32.INSTANCE.SetDllDirectoryW(WString(libraryDir.absolutePath))) {
+                    "Unable to configure the bundled GStreamer DLL directory"
+                }
+            }
             setEnvironment("GST_PLUGIN_PATH", pluginDir.absolutePath)
             setEnvironment("GST_PLUGIN_PATH_1_0", pluginDir.absolutePath)
             setEnvironment("GST_PLUGIN_SYSTEM_PATH", pluginDir.absolutePath)
             setEnvironment("GST_PLUGIN_SYSTEM_PATH_1_0", pluginDir.absolutePath)
             setEnvironment("GST_REGISTRY_FORK", "no")
-            File(libraryDir, "gio/modules").takeIf(File::isDirectory)?.let {
+            val scanner =
+                when {
+                    isWindows -> File(bundledRoot, "libexec/gstreamer-1.0/gst-plugin-scanner.exe")
+                    osName.contains("mac") -> File(bundledRoot, "libexec/gstreamer-1.0/gst-plugin-scanner")
+                    else -> File(bundledRoot, "scanner/gst-plugin-scanner")
+                }
+            scanner.takeIf(File::isFile)?.let { setEnvironment("GST_PLUGIN_SCANNER", it.absolutePath) }
+            File(bundledRoot, "lib/gio/modules").takeIf(File::isDirectory)?.let {
                 setEnvironment("GIO_EXTRA_MODULES", it.absolutePath)
             }
             File(bundledRoot, "gio-modules").takeIf(File::isDirectory)?.let {
@@ -169,21 +191,27 @@ class GStreamerPlayer {
                 setEnvironment("GST_PLUGIN_PATH", pluginPath)
                 setEnvironment("GST_PLUGIN_PATH_1_0", pluginPath)
             }
-            prependJnaLibraryPath(developmentPaths.joinToString(":"))
-            YtLogger.d(TAG, "Using development GStreamer libraries at ${developmentPaths.joinToString(":")}")
+            prependJnaLibraryPath(developmentPaths.joinToString(File.pathSeparator))
+            YtLogger.d(TAG, "Using development GStreamer libraries at ${developmentPaths.joinToString(File.pathSeparator)}")
         }
     }
 
     private fun prependJnaLibraryPath(path: String) {
         val existing = System.getProperty("jna.library.path").orEmpty()
-        System.setProperty("jna.library.path", if (existing.isEmpty()) path else "$path:$existing")
+        System.setProperty("jna.library.path", if (existing.isEmpty()) path else "$path${File.pathSeparatorChar}$existing")
     }
 
     private fun setEnvironment(
         name: String,
         value: String,
     ) {
-        check(LibC.INSTANCE.setenv(name, value, 1) == 0) { "Unable to set $name for GStreamer" }
+        if (System.getProperty("os.name").lowercase().contains("win")) {
+            check(WindowsKernel32.INSTANCE.SetEnvironmentVariableW(WString(name), WString(value))) {
+                "Unable to set $name for GStreamer"
+            }
+        } else {
+            check(LibC.INSTANCE.setenv(name, value, 1) == 0) { "Unable to set $name for GStreamer" }
+        }
     }
 
     private fun startPositionUpdates() {
@@ -235,14 +263,13 @@ class GStreamerPlayer {
         if (released.get()) return
 
         val isRemote = url.startsWith("http")
-        YtLogger.d(TAG, "Playing URL: $url (Remote: $isRemote)")
+        YtLogger.d(TAG, "Preparing playback (remote=$isRemote)")
 
         stop()
         hasStreamError = false
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
-        playbackSpeed = 1f
 
         try {
             if (!elementAvailable("playbin")) {
@@ -250,6 +277,7 @@ class GStreamerPlayer {
                 return
             }
             val bin = PlayBin("playbin")
+            bin.set("volume", volumeLevel / 100.0)
 
             // Set audio sink explicitly
             val audioSink = findBestAudioSink()
@@ -338,13 +366,18 @@ class GStreamerPlayer {
             bin.bus.connect { source, old, new, pending ->
                 if (source == bin) {
                     _isPlaying.value = (new == State.PLAYING)
+                    if (new == State.PLAYING && requestedPlaybackSpeed != playbackSpeed) {
+                        scope.launch { applyPlaybackSpeed(bin, requestedPlaybackSpeed) }
+                    }
                     YtLogger.d(TAG, "State changed: $old -> $new (pending: $pending)")
                 }
             }
 
             playBin = bin
+            playbackSpeed = 1f
             val result = bin.setState(State.PLAYING)
             YtLogger.d(TAG, "Set state to PLAYING result: $result")
+            if (requestedPlaybackSpeed != 1f) applyPlaybackSpeed(bin, requestedPlaybackSpeed)
 
             if (result == StateChangeReturn.FAILURE) {
                 setLoadFailure(
@@ -455,6 +488,7 @@ class GStreamerPlayer {
             // On macOS CoreAudio, GStreamer osxaudiosink requires a pipeline state reset to READY
             // to re-query and bind to the newly selected default output device in System Settings.
             bin.state = State.READY
+            playbackSpeed = 1f
             val newSink = findBestAudioSink()
             if (newSink != null) {
                 bin.setAudioSink(newSink)
@@ -477,6 +511,9 @@ class GStreamerPlayer {
                             }.getOrDefault(false)
                         if (seekOk) {
                             _currentPosition.value = posNs / 1_000_000L
+                            if (requestedPlaybackSpeed != 1f) {
+                                applyPlaybackSpeed(bin, requestedPlaybackSpeed)
+                            }
                             YtLogger.d(TAG, "Restored position after audio device hot-swap to ${posNs / 1_000_000L} ms")
                             break
                         }
@@ -485,6 +522,9 @@ class GStreamerPlayer {
                     isHotSwapping = false
                 }
             } else {
+                if (requestedPlaybackSpeed != 1f) {
+                    applyPlaybackSpeed(bin, requestedPlaybackSpeed)
+                }
                 isHotSwapping = false
             }
         } catch (e: Exception) {
@@ -541,7 +581,6 @@ class GStreamerPlayer {
         }
         playBin = null
         _isPlaying.value = false
-        playbackSpeed = 1f
     }
 
     fun seekTo(ms: Long) {
@@ -551,28 +590,40 @@ class GStreamerPlayer {
     }
 
     fun setVolume(level: Int) {
-        // volume is 0.0 to 1.0
-        playBin?.set("volume", level / 100.0)
+        volumeLevel = level.coerceIn(0, 100)
+        playBin?.set("volume", volumeLevel / 100.0)
     }
 
     fun playbackSpeed(): Float = playbackSpeed
 
     fun setPlaybackSpeed(speed: Float) {
         val rate = speed.coerceIn(0.5f, 2f)
+        requestedPlaybackSpeed = rate
         val bin = playBin ?: return
-        val position = bin.queryPosition(Format.TIME).coerceAtLeast(0L)
+        applyPlaybackSpeed(bin, rate)
+    }
+
+    private fun applyPlaybackSpeed(
+        bin: PlayBin,
+        rate: Float,
+    ) {
+        val position = runCatching { bin.queryPosition(Format.TIME) }.getOrElse { return }
+        if (position < 0L) return
         if (
-            bin.seek(
-                rate.toDouble(),
-                Format.TIME,
-                EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE),
-                SeekType.SET,
-                position,
-                SeekType.NONE,
-                -1L,
-            )
+            runCatching {
+                bin.seek(
+                    rate.toDouble(),
+                    Format.TIME,
+                    EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE),
+                    SeekType.SET,
+                    position,
+                    SeekType.NONE,
+                    -1L,
+                )
+            }.getOrDefault(false)
         ) {
             playbackSpeed = rate
+            YtLogger.d(TAG, "Playback speed set to $rate")
         }
     }
 
@@ -584,5 +635,18 @@ class GStreamerPlayer {
             Gst.quit()
         } catch (_: Exception) {
         }
+    }
+}
+
+private interface WindowsKernel32 : Library {
+    fun SetDllDirectoryW(pathName: WString): Boolean
+
+    fun SetEnvironmentVariableW(
+        name: WString,
+        value: WString,
+    ): Boolean
+
+    companion object {
+        val INSTANCE: WindowsKernel32 = Native.load("kernel32", WindowsKernel32::class.java)
     }
 }

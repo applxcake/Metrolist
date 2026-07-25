@@ -443,7 +443,7 @@ private fun localizedLanguageName(code: String): String =
     } else {
         languageNames[code]?.let { stringResource(it) }
             ?: runCatching {
-                java.util.Locale(code).getDisplayName(java.util.Locale.getDefault()).replaceFirstChar {
+                java.util.Locale.forLanguageTag(code).getDisplayName(java.util.Locale.getDefault()).replaceFirstChar {
                     if (it.isLowerCase()) it.titlecase(java.util.Locale.getDefault()) else it.toString()
                 }
             }.getOrNull()?.takeIf { it.isNotBlank() } ?: code

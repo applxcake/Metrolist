@@ -92,30 +92,28 @@ fun ArtistMenu(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        if (speedDialToggle != null || onHideFromLibrary != null) {
-            Spacer(Modifier.height(12.dp))
-            PlayerMenuActionGroup(
-                actions =
-                    listOfNotNull(
-                        speedDialToggle?.let { toggle ->
-                            PlayerMenuAction(
-                                MetrolistIcons.Filled.PushPin,
-                                stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),
-                                onClick = {
-                                    toggle.toggle()
-                                    onDismiss()
-                                },
-                            )
-                        },
-                        onHideFromLibrary?.let {
-                            PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, stringResource(R.string.remove_from_library), onClick = {
-                                it()
+        Spacer(Modifier.height(12.dp))
+        PlayerMenuActionGroup(
+            actions =
+                listOfNotNull(
+                    speedDialToggle.let { toggle ->
+                        PlayerMenuAction(
+                            MetrolistIcons.Filled.PushPin,
+                            stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),
+                            onClick = {
+                                toggle.toggle()
                                 onDismiss()
-                            })
-                        },
-                    ),
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
+                            },
+                        )
+                    },
+                    onHideFromLibrary?.let {
+                        PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, stringResource(R.string.remove_from_library), onClick = {
+                            it()
+                            onDismiss()
+                        })
+                    },
+                ),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
     }
 }

@@ -26,7 +26,7 @@ internal fun parseRetryAfter(value: String?): Long? {
             LocalDateTime(
                 year = parts[3].toInt(),
                 month = Month.entries[month - 1],
-                dayOfMonth = parts[1].toInt(),
+                day = parts[1].toInt(),
                 hour = time[0],
                 minute = time[1],
                 second = time[2],

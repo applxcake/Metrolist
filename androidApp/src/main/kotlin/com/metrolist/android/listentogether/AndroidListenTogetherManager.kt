@@ -409,9 +409,9 @@ object AndroidListenTogetherManager {
         val entry = LogEntry(LocalDateTime.now().format(logTimestampFormatter), level, message, details)
         _logs.value = (_logs.value + entry).takeLast(MAX_LOG_ENTRIES)
         when (level) {
-            LogLevel.ERROR -> Log.e(TAG, "$message ${details.orEmpty()}")
-            LogLevel.WARNING -> Log.w(TAG, "$message ${details.orEmpty()}")
-            else -> Log.d(TAG, "$message ${details.orEmpty()}")
+            LogLevel.ERROR -> Log.e(TAG, message)
+            LogLevel.WARNING -> Log.w(TAG, message)
+            else -> Log.d(TAG, message)
         }
     }
 
@@ -555,7 +555,7 @@ object AndroidListenTogetherManager {
     }
 
     fun createRoom() {
-        Log.d(TAG, "createRoom tapped username=${_username.value} state=${_connectionState.value}")
+        Log.d(TAG, "Create room requested state=${_connectionState.value}")
         if (_username.value.isBlank()) return
         pendingCreateRoom = true
         pendingJoinRoomCode = null
@@ -563,7 +563,7 @@ object AndroidListenTogetherManager {
     }
 
     fun joinRoom(roomCode: String) {
-        Log.d(TAG, "joinRoom tapped room=$roomCode username=${_username.value} state=${_connectionState.value}")
+        Log.d(TAG, "Join room requested state=${_connectionState.value}")
         if (_username.value.isBlank()) return
         pendingCreateRoom = false
         pendingJoinRoomCode = roomCode.uppercase()
@@ -691,6 +691,7 @@ object AndroidListenTogetherManager {
     }
 
     private fun cleanupRoomState(clearSession: Boolean) {
+        val wasInRoom = _isInRoom.value
         _roomState.value = null
         _role.value = RoomRole.NONE
         _userId.value = null
@@ -700,9 +701,18 @@ object AndroidListenTogetherManager {
         lastSyncedQueueSignature = null
         lastSyncedVolume = null
         lastPlaybackRevision = 0L
+        cancelDriftCorrection()
         cancelRemotePlayback()
         serverClock.reset()
+        if (wasInRoom) {
+            playerConnection?.setPlaybackSpeedFromRemote(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
+        }
         if (clearSession) sessionToken = null
+    }
+
+    private fun markRoomActive() {
+        _isInRoom.value = true
+        playerConnection?.setPlaybackSpeedFromRemote(1f)
     }
 
     private fun startPingJob(session: DefaultClientWebSocketSession) {
@@ -750,7 +760,7 @@ object AndroidListenTogetherManager {
                 sessionToken = payload.sessionToken
                 _userId.value = payload.userId
                 _role.value = RoomRole.HOST
-                _isInRoom.value = true
+                markRoomActive()
                 lastPlaybackRevision = 0L
                 _roomState.value =
                     RoomState(
@@ -797,7 +807,7 @@ object AndroidListenTogetherManager {
                 sessionToken = payload.sessionToken
                 _userId.value = payload.userId
                 _role.value = RoomRole.GUEST
-                _isInRoom.value = true
+                markRoomActive()
                 _roomState.value = payload.state
                 lastPlaybackRevision = payload.state.revision
                 log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_joined_room), payload.roomCode)
@@ -911,7 +921,7 @@ object AndroidListenTogetherManager {
                 val payload = decodePayload(type, payloadBytes) as? ReconnectedPayload ?: return
                 _userId.value = payload.userId
                 _role.value = if (payload.isHost) RoomRole.HOST else RoomRole.GUEST
-                _isInRoom.value = true
+                markRoomActive()
                 _roomState.value = payload.state
                 lastPlaybackRevision = payload.state.revision
                 log(LogLevel.INFO, applicationContext.getString(R.string.listen_together_log_reconnected_to_room), payload.roomCode)

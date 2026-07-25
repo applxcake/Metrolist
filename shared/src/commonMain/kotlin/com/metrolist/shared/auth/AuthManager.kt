@@ -11,17 +11,29 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+private val supportedAuthCookieNames =
+    setOf(
+        "SAPISID",
+        "__Secure-3PAPISID",
+        "__Secure-1PAPISID",
+    )
+
+fun hasSupportedYouTubeAuthCookie(cookie: String): Boolean =
+    cookie
+        .split(';')
+        .mapNotNull { entry ->
+            val separator = entry.indexOf('=')
+            if (separator <= 0) return@mapNotNull null
+            entry.substring(0, separator).trim() to entry.substring(separator + 1).trim()
+        }.any { (name, value) -> name in supportedAuthCookieNames && value.isNotEmpty() }
+
 class AuthManager {
     val cookieMap: Map<String, String>
         get() = parseCookieString(Settings.shared.innerTubeCookie)
 
     val isLoggedIn: Boolean
         get() {
-            val cookies = cookieMap
-            return cookies.containsKey("SAPISID") ||
-                cookies.containsKey("APISID") ||
-                cookies.containsKey("__Secure-3PAPISID") ||
-                cookies.containsKey("__Secure-1PAPISID")
+            return hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie)
         }
 
     val accountName: String get() = Settings.shared.accountName
@@ -60,10 +72,11 @@ class AuthManager {
         GlobalInnerTube.instance.useLoginForBrowse = enabled
     }
 
-    fun clearAllCredentials() {
-        clearWebCookies()
+    fun clearAllCredentials(): Result<Unit> {
+        val cookieClearResult = runCatching { clearWebCookies() }
         invalidateYouTubeSession(GlobalInnerTube.instance)
         GlobalYouTubeRepository.instance.lastAccountInfo = null
+        return cookieClearResult
     }
 
     suspend fun fetchAndSaveAccountInfo() {

@@ -18,6 +18,8 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.isRecommendedQueueSource
+import com.metrolist.android.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
@@ -41,6 +43,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -140,6 +143,23 @@ class PlayerViewModel(
                 } else if (Settings.shared.enableAnimatedCovers && previousAnimatedCoverUrl == null && song != null) {
                     fetchAnimatedCover(song)
                 }
+            }.launchIn(viewModelScope)
+
+        androidx.compose.runtime
+            .snapshotFlow { SongLikeState.likedSongs.mapTo(mutableSetOf()) { it.id } }
+            .distinctUntilChanged()
+            .onEach { likedIds ->
+                val currentSong = _uiState.value.currentSong
+                val currentIsLiked = currentSong?.id in likedIds
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLiked = currentIsLiked,
+                        currentSong = currentSong?.copy(isLiked = currentIsLiked),
+                        queueItems =
+                            _uiState.value.queueItems.map { item ->
+                                item.copy(isLiked = item.id in likedIds)
+                            },
+                    )
             }.launchIn(viewModelScope)
 
         // Collect playback state
@@ -263,7 +283,7 @@ class PlayerViewModel(
         val album = song.album?.name
         val songId = song.id
 
-        YtLogger.d("PlayerVM", "Fetching animated cover: \"$title\" — $artist (album=$album)")
+        YtLogger.d("PlayerVM", "Fetching animated cover")
         animatedCoverFetchJob?.cancel()
         animatedCoverFetchJob =
             viewModelScope.launch {
@@ -274,7 +294,7 @@ class PlayerViewModel(
                         album = album,
                     )
                 if (result != null && _uiState.value.currentSong?.id == songId) {
-                    YtLogger.d("PlayerVM", "Animated cover ready: ${result.url}")
+                    YtLogger.d("PlayerVM", "Animated cover ready")
                     _uiState.value =
                         _uiState.value.copy(
                             currentSong =
@@ -336,7 +356,8 @@ class PlayerViewModel(
 
         preloadJob =
             viewModelScope.launch {
-                urls.map { url ->
+                urls
+                    .map { url ->
                         async {
                             val request =
                                 ImageRequest
@@ -518,7 +539,10 @@ class PlayerViewModel(
         val likedIds = songs.mapTo(mutableSetOf()) { it.id }
         _uiState.value =
             _uiState.value.copy(
-                isLiked = _uiState.value.isLiked || _uiState.value.currentSong?.id in likedIds,
+                isLiked =
+                    _uiState.value.currentSong
+                        ?.id
+                        ?.let(SongLikeState::isLiked) == true,
                 currentSong =
                     _uiState.value.currentSong?.let { current ->
                         if (current.id in likedIds) current.copy(isLiked = true) else current
@@ -642,7 +666,7 @@ class PlayerViewModel(
         songId: String,
         title: String,
         artist: String,
-        duration: Long,
+        duration: Long?,
         album: String? = null,
         providerOrder: String = Settings.shared.lyricsProviderOrder,
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
@@ -717,7 +741,7 @@ class PlayerViewModel(
         songId: String,
         title: String,
         artist: String,
-        duration: Long,
+        duration: Long?,
         album: String? = null,
         providerOrder: String = Settings.shared.lyricsProviderOrder,
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
@@ -884,7 +908,7 @@ class PlayerViewModel(
         val title: String,
         val artists: List<ArtistTiny>,
         val thumbnail: String?,
-        val duration: Long,
+        val duration: Long?,
         val albumId: String? = null,
         val album: String? = null,
         val isExplicit: Boolean = false,
@@ -908,11 +932,13 @@ class PlayerViewModel(
         val title: String,
         val artists: String,
         val thumbnail: String?,
-        val duration: Long,
+        val duration: Long?,
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
         val isSaved: Boolean = false,
         val sourceTitle: String? = null,
+        val isRecommended: Boolean = false,
+        val isSuggested: Boolean = false,
     )
 
     private fun SongItem.toQueueItemUiModel(): QueueItemUiModel =
@@ -926,9 +952,11 @@ class PlayerViewModel(
             isLiked = SongLikeState.isLiked(id),
             isSaved = libraryRemoveToken != null,
             sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(context),
+            isRecommended = queueSourceTitle.isRecommendationGeneratedQueueSource(),
+            isSuggested = queueSourceTitle.isRecommendedQueueSource(),
         )
 
-    private fun Long?.toDurationMillis(): Long = (this ?: 0L).coerceAtLeast(0L) * 1000L
+    private fun Long?.toDurationMillis(): Long? = this?.coerceAtLeast(0L)?.times(1000L)
 
     companion object {
         private const val QUEUE_PRELOAD_COUNT = 5

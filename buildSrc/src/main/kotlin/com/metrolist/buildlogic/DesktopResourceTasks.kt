@@ -1,8 +1,5 @@
 package com.metrolist.buildlogic
 
-import java.io.File
-import java.security.MessageDigest
-import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
@@ -19,6 +16,9 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import java.io.File
+import java.security.MessageDigest
+import javax.inject.Inject
 
 abstract class SetupGStreamerPlugins : DefaultTask() {
     @get:OutputDirectory
@@ -63,9 +63,12 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         firstDirectory(candidateGioModuleDirectories.get())?.let {
             copyFromDir(it, gioModulesDir, GIO_MODULES)
         }
-        firstDirectory(candidateScannerDirectories.get())?.let {
-            copyScanner(scannerDir, it)
-        }
+        candidateScannerDirectories
+            .get()
+            .asSequence()
+            .map(::File)
+            .firstOrNull { File(it, SCANNER_NAME).isFile }
+            ?.let { copyScanner(scannerDir, it) }
 
         bundleMissingLinuxSystemLibraries(libDir, pluginsDir)
 
@@ -87,8 +90,7 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         logger.lifecycle("GStreamer: AppImage runtime ready - plugins:${pluginsDir.listFiles()?.size} libs:${libDir.listFiles()?.size}")
     }
 
-    private fun firstDirectory(candidates: List<String>): File? =
-        candidates.asSequence().map(::File).firstOrNull(File::isDirectory)
+    private fun firstDirectory(candidates: List<String>): File? = candidates.asSequence().map(::File).firstOrNull(File::isDirectory)
 
     private fun copyFromDir(
         sourceDirectory: File,
@@ -108,7 +110,10 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         }
     }
 
-    private fun copyScanner(destinationDirectory: File, sourceDirectory: File): Boolean {
+    private fun copyScanner(
+        destinationDirectory: File,
+        sourceDirectory: File,
+    ): Boolean {
         val source = File(sourceDirectory, SCANNER_NAME)
         if (!source.exists()) return false
         val destination = source.copyTo(File(destinationDirectory, SCANNER_NAME), overwrite = true)
@@ -151,8 +156,8 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         }
     }
 
-    private fun readElfNeededEntries(file: File): List<String> {
-        return runCatching {
+    private fun readElfNeededEntries(file: File): List<String> =
+        runCatching {
             val process = ProcessBuilder("readelf", "-d", file.absolutePath).redirectErrorStream(true).start()
             val lines = process.inputStream.bufferedReader().use { it.readLines() }
             process.waitFor()
@@ -161,7 +166,6 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
                 match?.groupValues?.get(1)
             }
         }.getOrDefault(emptyList())
-    }
 
     private fun copyRuntimeDependencies(
         seeds: List<File>,
@@ -179,14 +183,16 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
         libraryDirectory: File,
     ) {
         val missing =
-            runtimeFiles.filter(File::isFile).flatMap { file ->
-                inspectLinkedLibraries(file).mapNotNull { dependency ->
-                    dependency.name
-                        .takeIf(::shouldBundleRuntimeDependency)
-                        ?.takeUnless { File(libraryDirectory, it).isFile }
-                        ?.let { "${file.name} -> $it" }
-                }
-            }.distinct()
+            runtimeFiles
+                .filter(File::isFile)
+                .flatMap { file ->
+                    inspectLinkedLibraries(file).mapNotNull { dependency ->
+                        dependency.name
+                            .takeIf(::shouldBundleRuntimeDependency)
+                            ?.takeUnless { File(libraryDirectory, it).isFile }
+                            ?.let { "${file.name} -> $it" }
+                    }
+                }.distinct()
         if (missing.isNotEmpty()) {
             throw GradleException("GStreamer AppImage runtime is missing linked libraries: $missing")
         }
@@ -195,24 +201,49 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
     companion object {
         val ESSENTIAL_PLUGINS =
             listOf(
-                "libgstcoreelements.so", "libgstcoretracers.so",
-                "libgstplayback.so", "libgsttypefindfunctions.so", "libgstapp.so",
-                "libgstaudioconvert.so", "libgstaudioresample.so", "libgstvolume.so",
-                "libgstopus.so", "libgstogg.so", "libgstpulseaudio.so", "libgstalsa.so",
-                "libgstsoup.so", "libgstisomp4.so", "libgstautodetect.so",
-                "libgstaudioparsers.so", "libgstrawparse.so",
-                "libgstvideoconvertscale.so", "libgstvideorate.so",
-                "libgstadder.so", "libgstgio.so", "libgstadaptivedemux2.so",
-                "libgstmatroska.so", "libgstaudiomixer.so", "libgstaudiorate.so",
+                "libgstcoreelements.so",
+                "libgstcoretracers.so",
+                "libgstplayback.so",
+                "libgsttypefindfunctions.so",
+                "libgstapp.so",
+                "libgstaudioconvert.so",
+                "libgstaudioresample.so",
+                "libgstvolume.so",
+                "libgstopus.so",
+                "libgstogg.so",
+                "libgstpulseaudio.so",
+                "libgstalsa.so",
+                "libgstsoup.so",
+                "libgstisomp4.so",
+                "libgstautodetect.so",
+                "libgstlibav.so",
+                "libgstaudioparsers.so",
+                "libgstrawparse.so",
+                "libgstvideoconvertscale.so",
+                "libgstvideorate.so",
+                "libgstadder.so",
+                "libgstgio.so",
+                "libgstadaptivedemux2.so",
+                "libgstmatroska.so",
+                "libgstaudiomixer.so",
+                "libgstaudiorate.so",
             )
         val ESSENTIAL_LIBS =
             listOf(
-                "libgstreamer-1.0.so.0", "libgstbase-1.0.so.0",
-                "libgstcontroller-1.0.so.0", "libgstnet-1.0.so.0",
-                "libgsttag-1.0.so.0", "libgstvideo-1.0.so.0", "libgstaudio-1.0.so.0",
-                "libgstpbutils-1.0.so.0", "libgstallocators-1.0.so.0",
-                "libgstriff-1.0.so.0", "libgstrtp-1.0.so.0", "libsoup-3.0.so.0",
-                "libopus.so.0", "libogg.so.0",
+                "libgstreamer-1.0.so.0",
+                "libgstbase-1.0.so.0",
+                "libgstcontroller-1.0.so.0",
+                "libgstnet-1.0.so.0",
+                "libgsttag-1.0.so.0",
+                "libgstvideo-1.0.so.0",
+                "libgstaudio-1.0.so.0",
+                "libgstpbutils-1.0.so.0",
+                "libgstallocators-1.0.so.0",
+                "libgstriff-1.0.so.0",
+                "libgstrtp-1.0.so.0",
+                "libsoup-3.0.so.0",
+                "libopus.so.0",
+                "libogg.so.0",
             )
         val GIO_MODULES = listOf("libgiognutls.so", "libgiognomeproxy.so", "libgiolibproxy.so")
         const val SCANNER_NAME = "gst-plugin-scanner"
@@ -316,171 +347,200 @@ abstract class SetupGStreamerPlugins : DefaultTask() {
 }
 
 @CacheableTask
-abstract class SetupMacGStreamer @Inject constructor(
-    private val fileSystemOperations: FileSystemOperations,
-) : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val sourceDirectory: DirectoryProperty
+abstract class SetupMacGStreamer
+    @Inject
+    constructor(
+        private val fileSystemOperations: FileSystemOperations,
+    ) : DefaultTask() {
+        @get:InputDirectory
+        @get:PathSensitive(PathSensitivity.RELATIVE)
+        abstract val sourceDirectory: DirectoryProperty
 
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
+        @get:OutputDirectory
+        abstract val outputDirectory: DirectoryProperty
 
-    @get:Input
-    abstract val targetArchitecture: Property<String>
+        @get:Input
+        abstract val targetArchitecture: Property<String>
 
-    @TaskAction
-    fun prepare() {
-        fileSystemOperations.sync {
-            from(sourceDirectory) {
-                // Exclude headers, documentation, static libs, and duplicate symlinked folders
-                exclude("include/**", "share/doc/**", "share/gtk-doc/**", "share/man/**")
-                exclude("Libraries/**", "Commands/**") // Duplicate symlinks to lib/ and bin/
-                exclude("**/*.a", "**/*.la", "**/*.prl")
+        @TaskAction
+        fun prepare() {
+            fileSystemOperations.sync {
+                from(sourceDirectory) {
+                    // Exclude headers, documentation, static libs, and duplicate symlinked folders
+                    exclude("include/**", "share/doc/**", "share/gtk-doc/**", "share/man/**")
+                    exclude("Libraries/**", "Commands/**") // Duplicate symlinks to lib/ and bin/
+                    exclude("**/*.a", "**/*.la", "**/*.prl")
 
-                // Exclude unneeded standalone binaries & tools except gst-plugin-scanner
-                exclude("bin/**", "etc/**", "share/gstreamer/**", "share/gstreamer-1.0/**")
+                    // Exclude unneeded standalone binaries & tools except gst-plugin-scanner
+                    exclude("bin/**", "etc/**", "share/gstreamer/**", "share/gstreamer-1.0/**")
 
-                // Exclude heavy non-audio libraries (GTK4, SVG, WebRTC, FFmpeg video/codecs, MoltenVK, Python, etc.)
-                exclude("lib/libgtk-4*.dylib", "lib/librsvg-*.dylib", "lib/libMoltenVK*.dylib")
-                exclude("lib/libx265*.dylib", "lib/libx264*.dylib", "lib/libSvtAv1Enc*.dylib", "lib/libvpx*.dylib")
-                exclude("lib/libaccesskit*.dylib", "lib/frei0r-1/**", "lib/girepository-1.0/**", "lib/python3*/**")
-                exclude("lib/libavfilter*.dylib", "lib/libavdevice*.dylib", "lib/libswscale*.dylib")
-                exclude("lib/libavcodec*.dylib", "lib/libavformat*.dylib", "lib/libavutil*.dylib")
-                exclude("lib/libvvdec*.dylib", "lib/libepoxy*.dylib", "lib/libgraphene-1.0*.dylib")
+                    // Exclude heavy non-audio libraries (GTK4, SVG, WebRTC, FFmpeg video/codecs, MoltenVK, Python, etc.)
+                    exclude("lib/libgtk-4*.dylib", "lib/librsvg-*.dylib", "lib/libMoltenVK*.dylib")
+                    exclude("lib/libx265*.dylib", "lib/libx264*.dylib", "lib/libSvtAv1Enc*.dylib", "lib/libvpx*.dylib")
+                    exclude("lib/libaccesskit*.dylib", "lib/frei0r-1/**", "lib/girepository-1.0/**", "lib/python3*/**")
+                    exclude("lib/libavfilter*.dylib", "lib/libavdevice*.dylib", "lib/libswscale*.dylib")
+                    exclude("lib/libavcodec*.dylib", "lib/libavformat*.dylib", "lib/libavutil*.dylib")
+                    exclude("lib/libvvdec*.dylib", "lib/libepoxy*.dylib", "lib/libgraphene-1.0*.dylib")
 
-                // Exclude heavy/unused GStreamer plugins (video, webRTC, AWS, AI, streaming sinks, encoders, Rust plugins)
-                exclude("lib/gstreamer-1.0/libgstrswebrtc.dylib", "lib/gstreamer-1.0/libgstaws.dylib")
-                exclude("lib/gstreamer-1.0/libgstburn.dylib", "lib/gstreamer-1.0/libgstquinn.dylib")
-                exclude("lib/gstreamer-1.0/libgstwebrtchttp.dylib", "lib/gstreamer-1.0/libgstelevenlabs.dylib")
-                exclude("lib/gstreamer-1.0/libgstreqwest.dylib", "lib/gstreamer-1.0/libgstrstracers.dylib")
-                exclude("lib/gstreamer-1.0/libgstrsrtsp.dylib", "lib/gstreamer-1.0/libgstrsrtp.dylib")
-                exclude("lib/gstreamer-1.0/libgstspeechmatics.dylib", "lib/gstreamer-1.0/libgstthreadshare.dylib")
-                exclude("lib/gstreamer-1.0/libgstdemucs.dylib", "lib/gstreamer-1.0/libgstrsclosedcaption.dylib")
-                exclude("lib/gstreamer-1.0/libgstrsvideofx.dylib", "lib/gstreamer-1.0/libgstndi.dylib")
-                exclude("lib/gstreamer-1.0/libgstrsonvif.dylib", "lib/gstreamer-1.0/libgstgtk*.dylib")
-                exclude("lib/gstreamer-1.0/libgstvpx.dylib", "lib/gstreamer-1.0/libgstvulkan.dylib", "lib/gstreamer-1.0/libgstx265.dylib")
-                exclude("lib/gstreamer-1.0/libgstx264.dylib", "lib/gstreamer-1.0/libgstrav1e.dylib", "lib/gstreamer-1.0/libgstsvtav1.dylib")
-                exclude("lib/gstreamer-1.0/libgstwebrtc.dylib", "lib/gstreamer-1.0/libgstraptorq.dylib", "lib/gstreamer-1.0/libgstpython.dylib")
-                exclude("lib/gstreamer-1.0/libgsticecast.dylib", "lib/gstreamer-1.0/libgstrsaudiofx.dylib")
-            }
-            into(outputDirectory)
-        }
-
-        // Post-sync cleanup of heavy non-audio libraries and plugins
-        val output = outputDirectory.get().asFile
-        listOf(
-            "lib/libavcodec.dylib", "lib/libavcodec.61.dylib",
-            "lib/libavformat.dylib", "lib/libavformat.61.dylib",
-            "lib/libavutil.dylib", "lib/libavutil.59.dylib",
-            "lib/libvvdec.dylib", "lib/libvvdec.3.dylib", "lib/libvvdec.3.1.0.dylib",
-            "lib/python3.9",
-            "lib/gstreamer-1.0/libgsticecast.dylib",
-            "lib/gstreamer-1.0/libgstrsaudiofx.dylib",
-        ).forEach { relativePath ->
-            File(output, relativePath).deleteRecursively()
-        }
-
-        val architecture = targetArchitecture.get()
-        output.walkTopDown()
-            .filter { file -> file.isFile && (file.extension in setOf("dylib", "so") || file.canExecute()) }
-            .forEach { file ->
-                thinMachO(file, architecture)
-                makeFrameworkDependenciesRelative(file, output)
-            }
-
-        val scanner = outputDirectory.file("libexec/gstreamer-1.0/gst-plugin-scanner").get().asFile
-        if (!scanner.isFile) {
-            throw GradleException("The staged GStreamer runtime does not contain gst-plugin-scanner.")
-        }
-        scanner.setExecutable(true, false)
-    }
-
-    private fun thinMachO(
-        file: File,
-        architecture: String,
-    ) {
-        val inspect = ProcessBuilder("/usr/bin/lipo", "-archs", file.absolutePath).redirectErrorStream(true).start()
-        val architectures = inspect.inputStream.bufferedReader().use { it.readText() }.trim().split(Regex("\\s+"))
-        if (inspect.waitFor() != 0 || architectures.size < 2) return
-        if (architecture !in architectures) {
-            throw GradleException("${file.absolutePath} does not contain the required $architecture architecture")
-        }
-
-        val temporary = File(file.parentFile, ".${file.name}.thin")
-        val executable = file.canExecute()
-        val thin =
-            ProcessBuilder(
-                "/usr/bin/lipo",
-                file.absolutePath,
-                "-thin",
-                architecture,
-                "-output",
-                temporary.absolutePath,
-            ).inheritIO().start()
-        if (thin.waitFor() != 0) {
-            temporary.delete()
-            throw GradleException("Failed to thin ${file.absolutePath} to $architecture")
-        }
-        temporary.copyTo(file, overwrite = true)
-        temporary.delete()
-        if (executable) file.setExecutable(true, false)
-    }
-
-    private fun makeFrameworkDependenciesRelative(
-        file: File,
-        runtimeRoot: File,
-    ) {
-        val dependencies = inspectDependencies(file) ?: return
-        val installName = inspectInstallName(file)
-        dependencies.filter { it.contains(FRAMEWORK_PATH_MARKER) }.forEach { dependency ->
-            val relativeTarget = dependency.substringAfter(FRAMEWORK_PATH_MARKER)
-            val target = File(runtimeRoot, relativeTarget)
-            if (!target.exists()) {
-                throw GradleException("Missing bundled dependency $relativeTarget required by ${file.absolutePath}")
-            }
-            val relativeFromLoader =
-                file.parentFile.toPath().relativize(target.toPath()).toString().replace(File.separatorChar, '/')
-            val replacement = "@loader_path/$relativeFromLoader"
-            val arguments =
-                if (dependency == installName) {
-                    listOf("/usr/bin/install_name_tool", "-id", replacement, file.absolutePath)
-                } else {
-                    listOf("/usr/bin/install_name_tool", "-change", dependency, replacement, file.absolutePath)
+                    // Exclude heavy/unused GStreamer plugins (video, webRTC, AWS, AI, streaming sinks, encoders, Rust plugins)
+                    exclude("lib/gstreamer-1.0/libgstrswebrtc.dylib", "lib/gstreamer-1.0/libgstaws.dylib")
+                    exclude("lib/gstreamer-1.0/libgstburn.dylib", "lib/gstreamer-1.0/libgstquinn.dylib")
+                    exclude("lib/gstreamer-1.0/libgstwebrtchttp.dylib", "lib/gstreamer-1.0/libgstelevenlabs.dylib")
+                    exclude("lib/gstreamer-1.0/libgstreqwest.dylib", "lib/gstreamer-1.0/libgstrstracers.dylib")
+                    exclude("lib/gstreamer-1.0/libgstrsrtsp.dylib", "lib/gstreamer-1.0/libgstrsrtp.dylib")
+                    exclude("lib/gstreamer-1.0/libgstspeechmatics.dylib", "lib/gstreamer-1.0/libgstthreadshare.dylib")
+                    exclude("lib/gstreamer-1.0/libgstdemucs.dylib", "lib/gstreamer-1.0/libgstrsclosedcaption.dylib")
+                    exclude("lib/gstreamer-1.0/libgstrsvideofx.dylib", "lib/gstreamer-1.0/libgstndi.dylib")
+                    exclude("lib/gstreamer-1.0/libgstrsonvif.dylib", "lib/gstreamer-1.0/libgstgtk*.dylib")
+                    exclude(
+                        "lib/gstreamer-1.0/libgstvpx.dylib",
+                        "lib/gstreamer-1.0/libgstvulkan.dylib",
+                        "lib/gstreamer-1.0/libgstx265.dylib",
+                    )
+                    exclude(
+                        "lib/gstreamer-1.0/libgstx264.dylib",
+                        "lib/gstreamer-1.0/libgstrav1e.dylib",
+                        "lib/gstreamer-1.0/libgstsvtav1.dylib",
+                    )
+                    exclude(
+                        "lib/gstreamer-1.0/libgstwebrtc.dylib",
+                        "lib/gstreamer-1.0/libgstraptorq.dylib",
+                        "lib/gstreamer-1.0/libgstpython.dylib",
+                    )
+                    exclude("lib/gstreamer-1.0/libgsticecast.dylib", "lib/gstreamer-1.0/libgstrsaudiofx.dylib")
                 }
-            val patch =
-                ProcessBuilder(arguments)
-                    .inheritIO()
-                    .start()
-            if (patch.waitFor() != 0) {
-                throw GradleException("Failed to rewrite $dependency in ${file.absolutePath}")
+                into(outputDirectory)
+            }
+
+            // Post-sync cleanup of heavy non-audio libraries and plugins
+            val output = outputDirectory.get().asFile
+            listOf(
+                "lib/libavcodec.dylib",
+                "lib/libavcodec.61.dylib",
+                "lib/libavformat.dylib",
+                "lib/libavformat.61.dylib",
+                "lib/libavutil.dylib",
+                "lib/libavutil.59.dylib",
+                "lib/libvvdec.dylib",
+                "lib/libvvdec.3.dylib",
+                "lib/libvvdec.3.1.0.dylib",
+                "lib/python3.9",
+                "lib/gstreamer-1.0/libgsticecast.dylib",
+                "lib/gstreamer-1.0/libgstrsaudiofx.dylib",
+            ).forEach { relativePath ->
+                File(output, relativePath).deleteRecursively()
+            }
+
+            val architecture = targetArchitecture.get()
+            output
+                .walkTopDown()
+                .filter { file -> file.isFile && (file.extension in setOf("dylib", "so") || file.canExecute()) }
+                .forEach { file ->
+                    thinMachO(file, architecture)
+                    makeFrameworkDependenciesRelative(file, output)
+                }
+
+            val scanner = outputDirectory.file("libexec/gstreamer-1.0/gst-plugin-scanner").get().asFile
+            if (!scanner.isFile) {
+                throw GradleException("The staged GStreamer runtime does not contain gst-plugin-scanner.")
+            }
+            scanner.setExecutable(true, false)
+        }
+
+        private fun thinMachO(
+            file: File,
+            architecture: String,
+        ) {
+            val inspect = ProcessBuilder("/usr/bin/lipo", "-archs", file.absolutePath).redirectErrorStream(true).start()
+            val architectures =
+                inspect.inputStream
+                    .bufferedReader()
+                    .use { it.readText() }
+                    .trim()
+                    .split(Regex("\\s+"))
+            if (inspect.waitFor() != 0 || architectures.size < 2) return
+            if (architecture !in architectures) {
+                throw GradleException("${file.absolutePath} does not contain the required $architecture architecture")
+            }
+
+            val temporary = File(file.parentFile, ".${file.name}.thin")
+            val executable = file.canExecute()
+            val thin =
+                ProcessBuilder(
+                    "/usr/bin/lipo",
+                    file.absolutePath,
+                    "-thin",
+                    architecture,
+                    "-output",
+                    temporary.absolutePath,
+                ).inheritIO().start()
+            if (thin.waitFor() != 0) {
+                temporary.delete()
+                throw GradleException("Failed to thin ${file.absolutePath} to $architecture")
+            }
+            temporary.copyTo(file, overwrite = true)
+            temporary.delete()
+            if (executable) file.setExecutable(true, false)
+        }
+
+        private fun makeFrameworkDependenciesRelative(
+            file: File,
+            runtimeRoot: File,
+        ) {
+            val dependencies = inspectDependencies(file) ?: return
+            val installName = inspectInstallName(file)
+            dependencies.filter { it.contains(FRAMEWORK_PATH_MARKER) }.forEach { dependency ->
+                val relativeTarget = dependency.substringAfter(FRAMEWORK_PATH_MARKER)
+                val target = File(runtimeRoot, relativeTarget)
+                if (!target.exists()) {
+                    throw GradleException("Missing bundled dependency $relativeTarget required by ${file.absolutePath}")
+                }
+                val relativeFromLoader =
+                    file.parentFile
+                        .toPath()
+                        .relativize(target.toPath())
+                        .toString()
+                        .replace(File.separatorChar, '/')
+                val replacement = "@loader_path/$relativeFromLoader"
+                val arguments =
+                    if (dependency == installName) {
+                        listOf("/usr/bin/install_name_tool", "-id", replacement, file.absolutePath)
+                    } else {
+                        listOf("/usr/bin/install_name_tool", "-change", dependency, replacement, file.absolutePath)
+                    }
+                val patch =
+                    ProcessBuilder(arguments)
+                        .inheritIO()
+                        .start()
+                if (patch.waitFor() != 0) {
+                    throw GradleException("Failed to rewrite $dependency in ${file.absolutePath}")
+                }
+            }
+
+            val remaining = inspectDependencies(file).orEmpty().filter { it.contains(FRAMEWORK_PATH_MARKER) }
+            if (remaining.isNotEmpty()) {
+                throw GradleException("Absolute GStreamer dependencies remain in ${file.absolutePath}: $remaining")
             }
         }
 
-        val remaining = inspectDependencies(file).orEmpty().filter { it.contains(FRAMEWORK_PATH_MARKER) }
-        if (remaining.isNotEmpty()) {
-            throw GradleException("Absolute GStreamer dependencies remain in ${file.absolutePath}: $remaining")
+        private fun inspectDependencies(file: File): List<String>? {
+            val inspect = ProcessBuilder("/usr/bin/otool", "-L", file.absolutePath).redirectErrorStream(true).start()
+            val output = inspect.inputStream.bufferedReader().use { it.readLines() }
+            if (inspect.waitFor() != 0) return null
+            return output.drop(1).mapNotNull { line -> line.trim().substringBefore(" (").takeIf(String::isNotEmpty) }
+        }
+
+        private fun inspectInstallName(file: File): String? {
+            val inspect = ProcessBuilder("/usr/bin/otool", "-D", file.absolutePath).redirectErrorStream(true).start()
+            val output = inspect.inputStream.bufferedReader().use { it.readLines() }
+            if (inspect.waitFor() != 0) return null
+            return output.getOrNull(1)?.trim()?.takeIf(String::isNotEmpty)
+        }
+
+        private companion object {
+            const val FRAMEWORK_PATH_MARKER = "/GStreamer.framework/Versions/1.0/"
         }
     }
-
-    private fun inspectDependencies(file: File): List<String>? {
-        val inspect = ProcessBuilder("/usr/bin/otool", "-L", file.absolutePath).redirectErrorStream(true).start()
-        val output = inspect.inputStream.bufferedReader().use { it.readLines() }
-        if (inspect.waitFor() != 0) return null
-        return output.drop(1).mapNotNull { line -> line.trim().substringBefore(" (").takeIf(String::isNotEmpty) }
-    }
-
-    private fun inspectInstallName(file: File): String? {
-        val inspect = ProcessBuilder("/usr/bin/otool", "-D", file.absolutePath).redirectErrorStream(true).start()
-        val output = inspect.inputStream.bufferedReader().use { it.readLines() }
-        if (inspect.waitFor() != 0) return null
-        return output.getOrNull(1)?.trim()?.takeIf(String::isNotEmpty)
-    }
-
-    private companion object {
-        const val FRAMEWORK_PATH_MARKER = "/GStreamer.framework/Versions/1.0/"
-    }
-}
 
 @CacheableTask
 abstract class GenerateSidecarChecksums : DefaultTask() {
@@ -510,7 +570,8 @@ abstract class GenerateSidecarChecksums : DefaultTask() {
             val source = File(external, sourceName)
             if (!source.isFile) return@forEach
             val checksum =
-                MessageDigest.getInstance("SHA-256")
+                MessageDigest
+                    .getInstance("SHA-256")
                     .digest(source.readBytes())
                     .joinToString("") { "%02x".format(it) }
             File(output, "$platform/$checksumName").also {

@@ -5,7 +5,6 @@
 
 package com.metrolist.shared.api.artwork
 
-import com.metrolist.shared.api.sanitizeUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
@@ -107,7 +106,7 @@ class AppleMusicArtworkService(
             }
             YtLogger.d(TAG, "Loaded ${cache.size} entries from disk cache")
         } catch (e: Exception) {
-            YtLogger.e(TAG, "Failed to load artwork cache from disk: ${e.message}", e)
+            YtLogger.e(TAG, "Failed to load artwork cache from disk (${e::class.simpleName})")
         }
     }
 
@@ -121,7 +120,7 @@ class AppleMusicArtworkService(
             val encoded = json.encodeToString(JsonObject(map))
             Settings.shared.appleMusicArtworkCacheJson = encoded
         } catch (e: Exception) {
-            YtLogger.e(TAG, "Failed to save artwork cache to disk: ${e.message}", e)
+            YtLogger.e(TAG, "Failed to save artwork cache to disk (${e::class.simpleName})")
         }
     }
 
@@ -137,7 +136,7 @@ class AppleMusicArtworkService(
             if (albumResult != null) {
                 val songKey = "$artist|$title|${album.orEmpty()}"
                 cacheMutex.withLock { cache[songKey] = albumResult }
-                YtLogger.d(TAG, "Album cache hit: $artist — album=\"$album\" → $albumResult (for \"$title\")")
+                YtLogger.d(TAG, "Album artwork cache hit")
                 return albumResult
             }
         }
@@ -145,7 +144,7 @@ class AppleMusicArtworkService(
         val cacheKey = "$artist|$title|${album.orEmpty()}"
         cacheMutex.withLock {
             if (cacheKey in cache) {
-                YtLogger.d(TAG, "Cache hit: $artist — $title → ${sanitizeUrl(cache[cacheKey] ?: "")}")
+                YtLogger.d(TAG, "Artwork cache hit")
                 return cache[cacheKey]
             }
         }
@@ -154,7 +153,7 @@ class AppleMusicArtworkService(
             try {
                 val allResults = searchAll(title, artist, album)
                 if (allResults.isEmpty()) {
-                    YtLogger.d(TAG, "No iTunes results for \"$title\" — $artist")
+                    YtLogger.d(TAG, "No iTunes artwork results")
                     null
                 } else {
                     val match = findExactMatch(allResults, title, artist, album)
@@ -167,18 +166,16 @@ class AppleMusicArtworkService(
                             )
                         YtLogger.d(
                             TAG,
-                            "Match: \"${match.trackName}\" by ${match.artistName} album=\"${match.collectionName}\" → ${sanitizeUrl(
-                                upscaled,
-                            )}",
+                            "Artwork match resolved",
                         )
                         upscaled
                     } else {
-                        YtLogger.d(TAG, "No match for \"$title\" — $artist (${allResults.size} results inspected)")
+                        YtLogger.d(TAG, "No artwork match (${allResults.size} results inspected)")
                         null
                     }
                 }
             } catch (e: Exception) {
-                YtLogger.w(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}")
+                YtLogger.w(TAG, "Artwork fetch failed (${e::class.simpleName})")
                 return null
             }
 
@@ -220,7 +217,7 @@ class AppleMusicArtworkService(
             }
 
         for (query in queries.distinct()) {
-            YtLogger.d(TAG, "Searching iTunes: \"$query\"")
+            YtLogger.d(TAG, "Searching iTunes for artwork")
             val response =
                 httpClient.get("https://itunes.apple.com/search") {
                     parameter("term", query)
@@ -232,7 +229,7 @@ class AppleMusicArtworkService(
             if (!response.status.isSuccess() || body.isBlank()) {
                 YtLogger.w(
                     TAG,
-                    "iTunes search skipped for \"$query\": status=${response.status}, emptyBody=${body.isBlank()}",
+                    "iTunes artwork search skipped: status=${response.status}, emptyBody=${body.isBlank()}",
                 )
                 hadFailedResponse = true
                 continue
@@ -244,7 +241,7 @@ class AppleMusicArtworkService(
                 }
             newResults.forEach { seen.add(it.trackId) }
             allResults.addAll(newResults)
-            YtLogger.d(TAG, "Query \"$query\" → ${newResults.size} results (total: ${allResults.size})")
+            YtLogger.d(TAG, "Artwork search returned ${newResults.size} results (total: ${allResults.size})")
         }
 
         val exactMatches =
@@ -263,7 +260,7 @@ class AppleMusicArtworkService(
                 )
 
         if (needsLookup) {
-            YtLogger.d(TAG, "Artist lookup triggered for disambiguation (exact=${exactMatches.size}, album=$album)")
+            YtLogger.d(TAG, "Artist lookup triggered for artwork disambiguation (${exactMatches.size} exact matches)")
             val artistResults = lookupArtistSongs(cleanArtist, cleanTitle, seen)
             if (artistResults.isNotEmpty()) {
                 artistResults.forEach { seen.add(it.trackId) }
@@ -286,7 +283,7 @@ class AppleMusicArtworkService(
     ): List<ITunesSearchResult> {
         val artistId = resolveArtistId(cleanArtist) ?: return emptyList()
 
-        YtLogger.d(TAG, "Looking up artist $cleanArtist (id=$artistId) songs…")
+        YtLogger.d(TAG, "Looking up additional artist artwork candidates")
         val response =
             httpClient.get("https://itunes.apple.com/lookup") {
                 parameter("id", artistId)
@@ -298,7 +295,7 @@ class AppleMusicArtworkService(
         if (!response.status.isSuccess() || body.isBlank()) {
             YtLogger.w(
                 TAG,
-                "Artist lookup skipped for $artistId: status=${response.status}, emptyBody=${body.isBlank()}",
+                "Artist artwork lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}",
             )
             throw IllegalStateException("iTunes artist lookup returned no usable response.")
         }
@@ -325,7 +322,7 @@ class AppleMusicArtworkService(
         if (!response.status.isSuccess() || body.isBlank()) {
             YtLogger.w(
                 TAG,
-                "Artist ID lookup skipped for \"$artistName\": status=${response.status}, emptyBody=${body.isBlank()}",
+                "Artist ID lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}",
             )
             throw IllegalStateException("iTunes artist search returned no usable response.")
         }
@@ -336,7 +333,7 @@ class AppleMusicArtworkService(
             }
         val id = match?.artistId
         artistIdCacheMutex.withLock { artistIdCache[artistName] = id }
-        if (id != null) YtLogger.d(TAG, "Resolved artist \"$artistName\" → id=$id")
+        if (id != null) YtLogger.d(TAG, "Resolved artist ID for artwork lookup")
         return id
     }
 
@@ -357,11 +354,7 @@ class AppleMusicArtworkService(
             }
 
         if (matches.isEmpty()) {
-            val samples =
-                results.take(5).joinToString(" | ") {
-                    "\"${it.trackName}\" by ${it.artistName} [${it.collectionName}]"
-                }
-            YtLogger.d(TAG, "No exact match: title=\"$targetTitle\" artist=\"$targetArtist\" — sampled: $samples")
+            YtLogger.d(TAG, "No exact artwork match among ${results.size} results")
             return null
         }
 
@@ -374,13 +367,13 @@ class AppleMusicArtworkService(
             return if (score >= 100) {
                 YtLogger.d(
                     TAG,
-                    "Single exact match selected via disambiguation (score=$score): \"${single.trackName}\" [${single.collectionName}]",
+                    "Single exact artwork match selected via disambiguation (score=$score)",
                 )
                 single
             } else {
                 YtLogger.d(
                     TAG,
-                    "Single exact match rejected (score=$score < 100): \"${single.trackName}\" [${single.collectionName}] vs album=\"$targetAlbum\"",
+                    "Single exact artwork match rejected (score=$score < 100)",
                 )
                 null
             }
@@ -389,21 +382,21 @@ class AppleMusicArtworkService(
         // Multiple exact title+artist matches
         if (targetAlbum != null) {
             val scores = matches.map { it to scoreAlbumMatch(it.collectionName, targetAlbum) }
-            scores.forEach { (match, score) ->
-                YtLogger.d(TAG, "Disambiguation candidate: \"${match.trackName}\" [${match.collectionName}] score=$score")
+            scores.forEach { (_, score) ->
+                YtLogger.d(TAG, "Artwork disambiguation candidate score=$score")
             }
             val bestScore = scores.maxOf { it.second }
             if (bestScore <= 0) {
                 YtLogger.d(
                     TAG,
-                    "Ambiguous match (best score $bestScore ≤ 0): title=\"$targetTitle\" artist=\"$targetArtist\" — $targetAlbum",
+                    "Ambiguous artwork match (best score $bestScore <= 0)",
                 )
                 return null
             }
             val bestMatches = scores.filter { it.second == bestScore }.map { it.first }
             if (bestMatches.size == 1) {
                 val chosen = bestMatches.first()
-                YtLogger.d(TAG, "Selected via disambiguation (score=$bestScore): \"${chosen.trackName}\" [${chosen.collectionName}]")
+                YtLogger.d(TAG, "Selected artwork via disambiguation (score=$bestScore)")
                 return chosen
             }
             // Tie at the top — try exact normalized collection name match
@@ -411,26 +404,18 @@ class AppleMusicArtworkService(
             val tiedExactMatches = bestMatches.filter { stripReleaseTypeSuffixes(it.collectionName ?: "") == targetBase }
             return if (tiedExactMatches.size == 1) {
                 val chosen = tiedExactMatches.first()
-                YtLogger.d(TAG, "Selected via exact collection tie-break: \"${chosen.trackName}\" [${chosen.collectionName}]")
+                YtLogger.d(TAG, "Selected artwork via exact collection tie-break")
                 chosen
             } else {
-                val releases =
-                    matches.joinToString(" | ") {
-                        "\"${it.trackName}\" [${it.collectionName}]"
-                    }
                 YtLogger.d(
                     TAG,
-                    "Ambiguous match (${matches.size} releases, tie at $bestScore): title=\"$targetTitle\" artist=\"$targetArtist\" — $releases",
+                    "Ambiguous artwork match (${matches.size} releases, tie at $bestScore)",
                 )
                 null
             }
         }
 
-        val releases =
-            matches.joinToString(" | ") {
-                "\"${it.trackName}\" [${it.collectionName}]"
-            }
-        YtLogger.d(TAG, "Ambiguous match (${matches.size} releases): title=\"$targetTitle\" artist=\"$targetArtist\" — $releases")
+        YtLogger.d(TAG, "Ambiguous artwork match across ${matches.size} releases")
         return null
     }
 

@@ -363,8 +363,8 @@ fun AboutScreen(colorScheme: ColorScheme) {
                 listOf(
                     Triple("Discord", MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
                     Triple("Telegram", MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
-                    Triple("View Repository", MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist"),
-                    Triple("License", MetrolistIcons.Outlined.Info, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE"),
+                    Triple("View Repository", MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist-KMP"),
+                    Triple("License", MetrolistIcons.Outlined.Info, "https://github.com/MetrolistGroup/Metrolist-KMP/blob/main/LICENSE"),
                 )
 
             communityLinks.forEach { (label, icon, url) ->

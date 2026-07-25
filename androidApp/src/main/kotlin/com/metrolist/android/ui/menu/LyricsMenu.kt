@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -132,7 +133,17 @@ fun LyricsMenu(
             text = {
                 when {
                     isProviderResultsLoading -> {
-                        ContainedLoadingIndicator()
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            ContainedLoadingIndicator()
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                stringResource(R.string.lyrics_providers_loading),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
                     providerResults.isEmpty() -> {
@@ -167,7 +178,11 @@ fun LyricsMenu(
                     }
                 }
             },
-            confirmButton = {},
+            confirmButton = {
+                if (!isProviderResultsLoading && providerResults.isEmpty() && onOpenProviderChooser != null) {
+                    TextButton(onClick = onOpenProviderChooser) { Text(stringResource(R.string.retry)) }
+                }
+            },
             dismissButton = {
                 TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
@@ -372,6 +387,32 @@ fun LyricsMenu(
                                                 resources.getString(R.string.copied_to_clipboard),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
+                                    }
+                                    onDismiss()
+                                },
+                            ),
+                            NewAction(
+                                icon = {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Outlined.Share,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(28.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                text = stringResource(R.string.share_lyrics),
+                                onClick = {
+                                    val text = lyrics.joinToString("\n") { it.text }.trim()
+                                    if (text.isNotEmpty()) {
+                                        val intent =
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_SUBJECT, "$songTitle - $artistName")
+                                                putExtra(Intent.EXTRA_TEXT, text)
+                                            }
+                                        context.startActivity(
+                                            Intent.createChooser(intent, resources.getString(R.string.share_lyrics)),
+                                        )
                                     }
                                     onDismiss()
                                 },

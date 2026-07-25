@@ -6,6 +6,7 @@
 package com.metrolist.shared.constants
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -23,6 +24,9 @@ val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val AndroidMiniPlayerVisibleKey = booleanPreferencesKey("androidMiniPlayerVisible")
 val AndroidMiniPlayerAnchorToNavBarKey = booleanPreferencesKey("androidMiniPlayerAnchorToNavBar")
+val SliderTrackThicknessDpKey = floatPreferencesKey("sliderTrackThicknessDp")
+val PlaybackSpeedKey = floatPreferencesKey("playbackSpeed")
+val PlayerArtworkBlurStrengthKey = floatPreferencesKey("playerArtworkBlurStrength")
 val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
 val SpeedDialSurprisePinnedKey = booleanPreferencesKey("speedDialSurprisePinned")

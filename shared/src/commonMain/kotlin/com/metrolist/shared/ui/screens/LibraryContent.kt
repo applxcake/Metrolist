@@ -128,6 +128,7 @@ fun LibraryContent(
     itemContainer: @Composable (HiddenLibraryItem, YTItem?, () -> Unit, @Composable () -> Unit) -> Unit,
     onCreatePlaylist: (() -> Unit)?,
     bottomPadding: Dp = 0.dp,
+    extraBottomPadding: Dp = 96.dp,
     modifier: Modifier = Modifier,
 ) {
     val visibleItems =
@@ -157,7 +158,7 @@ fun LibraryContent(
                     top = topPadding,
                     start = 16.dp,
                     end = 16.dp,
-                    bottom = bottomPadding + 96.dp,
+                    bottom = bottomPadding + extraBottomPadding,
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

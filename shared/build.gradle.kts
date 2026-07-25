@@ -12,12 +12,15 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
 }
 
+val appVersion = providers.gradleProperty("appVersion").get()
+
 kotlin {
     // Standard KMP configuration for Android
     android {
         namespace = "com.metrolist.shared"
         compileSdk = 37
         minSdk = 23
+        withHostTest {}
     }
 
     jvm("desktop")
@@ -143,27 +146,29 @@ val generateBuildConfig =
                 .get()
                 .asFile
 
-        val lastFmKeyProvider =
+        val lastFmKey =
             providers
                 .gradleProperty("LASTFM_API_KEY")
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
                 .orElse(localProperties.getProperty("LASTFM_API_KEY").orEmpty())
-        val lastFmSecretProvider =
+                .get()
+                .trim()
+        val lastFmSecret =
             providers
                 .gradleProperty("LASTFM_SECRET")
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
                 .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
-        inputs.property("lastFmKey", lastFmKeyProvider)
-        inputs.property("lastFmSecret", lastFmSecretProvider)
+                .get()
+                .trim()
+        inputs.property("lastFmKey", lastFmKey)
+        inputs.property("lastFmSecret", lastFmSecret)
+        inputs.property("appVersion", appVersion)
         outputs.dir(outputDir)
         outputs.cacheIf { false }
 
         doLast {
-            val lastFmKey = lastFmKeyProvider.get().trim()
-            val lastFmSecret = lastFmSecretProvider.get().trim()
-
             val configFile = outputDir.resolve("com/metrolist/shared/BuildConfig.kt")
             configFile.parentFile.mkdirs()
             configFile.writeText(
@@ -171,9 +176,9 @@ val generateBuildConfig =
                 package com.metrolist.shared
 
                 object BuildConfig {
-                    const val LASTFM_API_KEY = "$lastFmKey"
-                    const val LASTFM_SECRET = "$lastFmSecret"
-                    const val APP_VERSION = "14.0.0-a1"
+                    const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
+                    const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
+                    const val APP_VERSION = "${inputs.properties["appVersion"]}"
                 }
                 """.trimIndent(),
             )

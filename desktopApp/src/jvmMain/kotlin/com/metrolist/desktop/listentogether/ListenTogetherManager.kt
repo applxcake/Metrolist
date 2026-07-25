@@ -11,6 +11,7 @@ import com.metrolist.shared.listentogether.network.*
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -240,11 +241,22 @@ class ListenTogetherManager(
                         println("[$TAG] Received event: ${event.javaClass.simpleName}")
                         handleEvent(event)
                     } catch (e: Exception) {
-                        println("[$TAG] Error handling ${event.javaClass.simpleName}: ${e.message}")
-                        e.printStackTrace()
+                        println("[$TAG] Error handling ${event.javaClass.simpleName} (${e::class.simpleName})")
                     }
                 }
             }
+
+        scope.launch {
+            var wasInRoom = false
+            isInRoom.collectLatest { active ->
+                if (active && !wasInRoom) {
+                    PlayerState.player.setPlaybackSpeed(1f)
+                } else if (!active && wasInRoom) {
+                    PlayerState.player.setPlaybackSpeed(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
+                }
+                wasInRoom = active
+            }
+        }
 
         // Auto-approve settings listeners
         scope.launch {
@@ -355,11 +367,11 @@ class ListenTogetherManager(
     private fun handleEvent(event: ListenTogetherEvent) {
         when (event) {
             is ListenTogetherEvent.Connected -> {
-                println("[$TAG] Connected to server with userId: ${event.userId}")
+                println("[$TAG] Connected to server")
             }
 
             is ListenTogetherEvent.RoomCreated -> {
-                println("[$TAG] Room created: ${event.roomCode}")
+                println("[$TAG] Room created")
                 lastSyncedIsPlaying = null
                 lastSyncedTrackId = null
 
@@ -376,7 +388,7 @@ class ListenTogetherManager(
             }
 
             is ListenTogetherEvent.JoinApproved -> {
-                println("[$TAG] Join approved for room: ${event.roomCode}")
+                println("[$TAG] Join approved")
                 applyPlaybackState(
                     currentTrack = event.state.currentTrack,
                     isPlaying = event.state.isPlaying,
@@ -400,7 +412,7 @@ class ListenTogetherManager(
             }
 
             is ListenTogetherEvent.UserJoined -> {
-                println("[$TAG] User joined: ${event.username}")
+                println("[$TAG] User joined")
             }
 
             is ListenTogetherEvent.BufferWait -> {
@@ -408,7 +420,7 @@ class ListenTogetherManager(
             }
 
             is ListenTogetherEvent.BufferComplete -> {
-                println("[$TAG] BufferComplete for track: ${event.trackId}")
+                println("[$TAG] Buffer complete")
                 if (!isHost.value && bufferingTrackId == event.trackId) {
                     bufferTimeoutJob?.cancel()
                     bufferTimeoutJob = null
@@ -425,7 +437,7 @@ class ListenTogetherManager(
             }
 
             is ListenTogetherEvent.Kicked -> {
-                println("[$TAG] Kicked from room: ${event.reason}")
+                println("[$TAG] Removed from room")
                 cleanup()
             }
 
@@ -438,7 +450,7 @@ class ListenTogetherManager(
             }
 
             is ListenTogetherEvent.Reconnected -> {
-                println("[$TAG] Reconnected to room: ${event.roomCode}, isHost: ${event.isHost}")
+                println("[$TAG] Reconnected to room; host=${event.isHost}")
                 if (event.isHost) {
                     startHeartbeat()
                     lastSyncedIsPlaying = PlayerState.isPlaying
@@ -474,15 +486,15 @@ class ListenTogetherManager(
             }
 
             is ListenTogetherEvent.UserReconnected -> {
-                println("[$TAG] User reconnected: ${event.username}")
+                println("[$TAG] User reconnected")
             }
 
             is ListenTogetherEvent.UserDisconnected -> {
-                println("[$TAG] User temporarily disconnected: ${event.username}")
+                println("[$TAG] User temporarily disconnected")
             }
 
             is ListenTogetherEvent.HostChanged -> {
-                println("[$TAG] Host changed: new host is ${event.newHostName}")
+                println("[$TAG] Host changed")
 
                 if (event.wasHost && !event.isHost) {
                     stopHeartbeat()
@@ -504,7 +516,7 @@ class ListenTogetherManager(
             }
 
             is ListenTogetherEvent.ConnectionError -> {
-                println("[$TAG] Connection error: ${event.error}")
+                println("[$TAG] Connection error")
                 cleanup()
             }
 
@@ -757,8 +769,7 @@ class ListenTogetherManager(
                     }
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    println("[$TAG] Error applying playback state: ${e.message}")
-                    e.printStackTrace()
+                    println("[$TAG] Error applying playback state (${e::class.simpleName})")
                 } finally {
                     if (currentTrackGeneration == generation) isSyncing = false
                 }
@@ -806,8 +817,7 @@ class ListenTogetherManager(
                         startBufferTimeout(track.id)
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
-                        println("[$TAG] Error syncing to track: ${e.message}")
-                        e.printStackTrace()
+                        println("[$TAG] Error syncing playback (${e::class.simpleName})")
                     } finally {
                         if (currentTrackGeneration == generation) isSyncing = false
                     }
@@ -822,9 +832,7 @@ class ListenTogetherManager(
 
         if (completeForTrack != pendingTrackId) return
 
-        println(
-            "[$TAG] Applying pending sync: track=$pendingTrackId, pos=${pending.position}, play=${pending.isPlaying}",
-        )
+        println("[$TAG] Applying pending playback sync")
         isSyncing = true
 
         val targetPos =
@@ -864,7 +872,7 @@ class ListenTogetherManager(
             scope.launch {
                 delay(BUFFER_TIMEOUT_MS.milliseconds)
                 if (bufferingTrackId == trackId) {
-                    println("[$TAG] Buffering timed out for track: $trackId; requesting recovery sync")
+                    println("[$TAG] Buffering timed out; requesting recovery sync")
                     recoverFromBufferFailure(trackId)
                 }
             }
@@ -1015,6 +1023,7 @@ class ListenTogetherManager(
     private fun cleanup() {
         stopHeartbeat()
         cancelDriftCorrection()
+        PlayerState.player.setPlaybackSpeed(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
         lastSyncedIsPlaying = null
         lastSyncedTrackId = null
         cancelGuestPlaybackSync()
@@ -1150,7 +1159,7 @@ class ListenTogetherManager(
                 thumbnail = track.thumbnail,
             )
 
-        println("[$TAG] Sending track change: ${trackInfo.title}")
+        println("[$TAG] Sending track change")
         val playerQueue = PlayerState.queue.items.value
         val currentIndex = playerQueue.indexOfFirst { it.id == track.id }
         val upcomingQueue =
@@ -1179,7 +1188,7 @@ class ListenTogetherManager(
         if (!isHost.value || !isInRoom.value || isSyncing) return
         val trackId = PlayerState.currentTrack?.id ?: return
 
-        println("[$TAG] Sending seek: $positionMs")
+        println("[$TAG] Sending seek")
         client.sendPlaybackAction(
             PlaybackActions.SEEK,
             trackId = trackId,
@@ -1277,7 +1286,7 @@ class ListenTogetherManager(
     fun copyRoomCode(roomCode: String) {
         if (roomCode.isBlank()) return
         AppState.copyToClipboard(roomCode)
-        println("[$TAG] Room code copied: $roomCode")
+        println("[$TAG] Room code copied")
     }
 
     // Extension to convert TrackInfo to SongItem

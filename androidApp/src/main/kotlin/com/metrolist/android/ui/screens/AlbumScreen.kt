@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -282,25 +283,27 @@ fun AlbumScreen(
                             )
                         }
 
-                        item {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp)
-                                        .padding(top = 16.dp, bottom = 8.dp),
-                            ) {
-                                AlbumHeaderInfo(
-                                    albumInfo = albumInfo!!,
-                                    songs = songs,
-                                    description = albumPage?.description,
-                                    isLoading = isLoading,
-                                    onArtistClick = onArtistClick,
-                                    onPlayAll = { playQueue(songs, 0) },
-                                    onShuffle = { playQueue(songs.shuffled(), 0) },
-                                    isFavorite = isFavorite,
-                                    onFavorite = { viewModel.toggleFavorite(albumInfo, songs) },
-                                )
+                        albumInfo?.let { loadedAlbum ->
+                            item {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 24.dp)
+                                            .padding(top = 16.dp, bottom = 8.dp),
+                                ) {
+                                    AlbumHeaderInfo(
+                                        albumInfo = loadedAlbum,
+                                        songs = songs,
+                                        description = albumPage?.description,
+                                        isLoading = isLoading,
+                                        onArtistClick = onArtistClick,
+                                        onPlayAll = { playQueue(songs, 0) },
+                                        onShuffle = { playQueue(songs.shuffled(), 0) },
+                                        isFavorite = isFavorite,
+                                        onFavorite = { viewModel.toggleFavorite(loadedAlbum, songs) },
+                                    )
+                                }
                             }
                         }
 
@@ -495,11 +498,9 @@ private fun AlbumHeaderInfo(
                 ),
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
-                if (firstArtistId != null) {
-                    Modifier.clickable { onArtistClick(firstArtistId) }
-                } else {
-                    Modifier
-                },
+                firstArtistId?.let { artistId ->
+                    Modifier.minimumInteractiveComponentSize().clickable { onArtistClick(artistId) }
+                } ?: Modifier,
         )
 
         val defaultGenre = stringResource(R.string.album_default_genre)
@@ -549,24 +550,6 @@ private fun AlbumHeaderInfo(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalIconButton(
-                onClick = onFavorite,
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .semantics { selected = isFavorite },
-                shape = CircleShape,
-            ) {
-                Icon(
-                    if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                    contentDescription =
-                        stringResource(
-                            if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites,
-                        ),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-
             Button(
                 onClick = onPlayAll,
                 shape = RoundedCornerShape(100.dp),
@@ -615,6 +598,24 @@ private fun AlbumHeaderInfo(
                     text = stringResource(R.string.shuffle),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                )
+            }
+
+            FilledTonalIconButton(
+                onClick = onFavorite,
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .semantics { selected = isFavorite },
+                shape = CircleShape,
+            ) {
+                Icon(
+                    if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                    contentDescription =
+                        stringResource(
+                            if (isFavorite) R.string.remove_from_favorites else R.string.add_to_favorites,
+                        ),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
@@ -731,7 +732,7 @@ private fun TrackListItem(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier =
                                             artist.id?.let { artistId ->
-                                                Modifier.clickable { onArtistClick(artistId) }
+                                                Modifier.minimumInteractiveComponentSize().clickable { onArtistClick(artistId) }
                                             } ?: Modifier,
                                     )
                                 }

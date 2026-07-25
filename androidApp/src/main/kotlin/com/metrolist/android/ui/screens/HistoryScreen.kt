@@ -85,23 +85,15 @@ fun HistoryScreen(
     var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var showBulkDelete by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val isTv = LocalIsTv.current
     val pullToRefreshState = rememberPullToRefreshState()
 
     val refresh: () -> Unit = {
-        isRefreshing = true
-        scope.launch {
-            viewModel.loadHistory()
-            isRefreshing = false
-        }
+        viewModel.loadHistory()
     }
 
-    val displayedEntries =
-        remember(uiState.entries, uiState.query, uiState.sortMode) {
-            presentHistory(uiState.entries, uiState.query, uiState.sortMode)
-        }
+    val displayedEntries = uiState.displayedEntries
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
     val todayLabel = stringResource(R.string.today)
     val yesterdayLabel = stringResource(R.string.yesterday)
@@ -127,7 +119,7 @@ fun HistoryScreen(
                 },
                 actions = {
                     if (isTv) {
-                        IconButton(onClick = refresh, enabled = !isRefreshing) {
+                        IconButton(onClick = refresh, enabled = !uiState.isLoading) {
                             Icon(MetrolistIcons.Outlined.Refresh, contentDescription = stringResource(R.string.history_refresh))
                         }
                     }
@@ -138,20 +130,31 @@ fun HistoryScreen(
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
         PullToRefreshBox(
-            isRefreshing = isRefreshing,
+            isRefreshing = uiState.isLoading,
             onRefresh = refresh,
             state = pullToRefreshState,
             indicator = {
                 PullToRefreshDefaults.LoadingIndicator(
                     state = pullToRefreshState,
-                    isRefreshing = isRefreshing,
+                    isRefreshing = uiState.isLoading,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             },
             modifier = Modifier.fillMaxSize().padding(paddingValues),
         ) {
             when {
-                uiState.isLoading && !isRefreshing -> {
+                uiState.error != null && uiState.entries.isEmpty() -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(uiState.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        Button(onClick = refresh) { Text(stringResource(R.string.retry)) }
+                    }
+                }
+
+                uiState.isLoading && uiState.entries.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             stringResource(R.string.history_loading),

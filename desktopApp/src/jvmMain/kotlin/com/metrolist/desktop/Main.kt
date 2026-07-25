@@ -431,6 +431,10 @@ private fun shutdownApp(
     onComplete: () -> Unit,
 ) {
     if (!isShuttingDown.compareAndSet(false, true)) return
+    if (UiState.isPlayerFullscreen) {
+        UiState.isPlayerFullscreen = false
+        PlayerState.isExpanded = false
+    }
     if (windowState != null) saveWindowState(windowState, placementBeforeFullscreen)
     persistDesktopLayoutState()
     shutdownScope.launch {
@@ -691,7 +695,7 @@ fun main() {
             title = "Metrolist",
             state = windowState,
             undecorated = !useSystemWindowFrame,
-            transparent = !useSystemWindowFrame,
+            transparent = !useSystemWindowFrame && !OsUtil.isWindows,
             icon = dynamicIcon,
         ) {
             LaunchedEffect(window) {
@@ -742,6 +746,55 @@ fun main() {
 
             LaunchedEffect(windowState.placement) {
                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+            }
+
+            LaunchedEffect(UiState.isPlayerFullscreen) {
+                if (UiState.isPlayerFullscreen) {
+                    if (windowState.placement != WindowPlacement.Fullscreen) {
+                        placementBeforeFullscreen.value = windowState.placement
+                    }
+                    if (OsUtil.isMac && !useSystemWindowFrame) {
+                        try {
+                            val config = window.graphicsConfiguration
+                            if (config != null) {
+                                if (preMaximizeBounds.value == null || !UiState.isMaximized) {
+                                    preMaximizeBounds.value =
+                                        Rectangle(window.x, window.y, window.width, window.height)
+                                }
+                                val insets =
+                                    java.awt.Toolkit
+                                        .getDefaultToolkit()
+                                        .getScreenInsets(config)
+                                val bounds = config.bounds
+                                window.setBounds(
+                                    bounds.x + insets.left,
+                                    bounds.y + insets.top,
+                                    bounds.width - insets.left - insets.right,
+                                    bounds.height - insets.top - insets.bottom,
+                                )
+                            }
+                        } catch (_: Exception) {
+                        }
+                    } else if (!useSystemWindowFrame) {
+                        windowState.placement = WindowPlacement.Fullscreen
+                    }
+                } else {
+                    if (OsUtil.isMac && !useSystemWindowFrame) {
+                        if (windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
+                            preMaximizeBounds.value?.let { prev ->
+                                window.setBounds(prev.x, prev.y, prev.width, prev.height)
+                            }
+                        }
+                    }
+                    if (!useSystemWindowFrame && windowState.placement == WindowPlacement.Fullscreen) {
+                        val restorePlacement = placementBeforeFullscreen.value
+                        try {
+                            window.graphicsConfiguration?.device?.fullScreenWindow = null
+                        } catch (_: Exception) {
+                        }
+                        windowState.placement = restorePlacement
+                    }
+                }
             }
 
             DisposableEffect(window) {

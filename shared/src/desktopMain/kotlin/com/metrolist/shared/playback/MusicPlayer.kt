@@ -58,7 +58,7 @@ actual class MusicPlayer actual constructor() {
         song: SongItem,
         url: String,
     ) {
-        println("[MusicPlayer] play() called for song: ${song.title}, url: $url")
+        println("[MusicPlayer] play() called")
         currentPlaybackResource = null
         _currentSong.value = song
         _duration.value = (song.duration ?: 0L) * 1000L
@@ -70,7 +70,7 @@ actual class MusicPlayer actual constructor() {
         song: SongItem,
         resource: PlaybackResource,
     ) {
-        println("[MusicPlayer] play() called for song: ${song.title}, resource: ${resource.url}")
+        println("[MusicPlayer] play() called")
         currentPlaybackResource = resource
         _currentSong.value = song
         _duration.value = (song.duration ?: 0L) * 1000L

@@ -354,12 +354,30 @@ class ListenTogetherClient {
         details: String? = null,
     ) {
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"))
-        val entry = LogEntry(timestamp, level, message, details)
+        val entry = LogEntry(timestamp, level, message, sanitizeLogDetails(message, details))
 
         _logs.value = (_logs.value + entry).takeLast(MAX_LOG_ENTRIES)
 
-        println("[$TAG] ${level.name}: $message ${details ?: ""}")
+        println("[$TAG] ${level.name}: $message")
     }
+
+    private fun sanitizeLogDetails(
+        message: String,
+        details: String?,
+    ): String? =
+        when (message) {
+            "Ignored stale playback revision",
+            "Received binary message",
+            "Playback sync",
+            "Waiting for buffering",
+            "Sending message",
+            -> details
+
+            "Connection closed" -> details?.substringBefore(", Reason:")
+            "Failed to send message", "Error encoding message", "Server error" -> details?.substringBefore(':')
+            "Reconnected to room" -> details?.substringAfterLast(", ")
+            else -> null
+        }
 
     fun clearLogs() {
         _logs.value = emptyList()
@@ -375,7 +393,7 @@ class ListenTogetherClient {
         }
 
         _connectionState.value = ConnectionState.CONNECTING
-        log(LogLevel.INFO, "Connecting to server", serverUrl)
+        log(LogLevel.INFO, "Connecting to server")
 
         scope.launch {
             try {

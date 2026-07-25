@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -430,7 +431,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Player",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("player", "panel", "card", "artist", "art"),
+                searchKeywords = listOf("player", "panel", "card", "artist", "art", "slider thickness", "track thickness"),
             ) {
                 SettingsToggle(
                     title = "Hide player thumbnail",
@@ -549,6 +550,19 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                             )
                         }
                     }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Slider thickness: ${Settings.shared.sliderTrackThicknessDp.toInt()} dp")
+                    Slider(
+                        value = Settings.shared.sliderTrackThicknessDp.coerceIn(2f, 10f),
+                        onValueChange = { Settings.shared.sliderTrackThicknessDp = it },
+                        valueRange = 2f..10f,
+                        steps = 7,
+                    )
                 }
 
                 var playerBackgroundExpanded by remember { mutableStateOf(false) }

@@ -371,9 +371,7 @@ private fun openLibraryItem(item: YTItem) {
             PodcastState.fetch(item.id)
         }
 
-        else -> {
-            Unit
-        }
+        else -> {}
     }
 }
 

@@ -444,6 +444,7 @@ fun LibraryScreen(
             },
             onCreatePlaylist = if (viewModel.canManagePlaylists) ({ showCreateDialog = true }) else null,
             bottomPadding = bottomInset,
+            extraBottomPadding = 0.dp,
         )
     }
 

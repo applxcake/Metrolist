@@ -460,9 +460,7 @@ private fun SpeedDialItem(
                 )
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 }

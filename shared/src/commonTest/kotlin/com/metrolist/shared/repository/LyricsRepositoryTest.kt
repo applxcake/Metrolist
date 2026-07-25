@@ -13,8 +13,38 @@ import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class LyricsRepositoryTest {
+    @Test
+    fun automaticSelectionPrefersSyncQualityOverProviderOrder() =
+        runBlocking {
+            val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
+            val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line synced").build()
+            val fetcher =
+                FakeLyricsFetcher(
+                    mapOf(
+                        LyricsProvider.YOUTUBE to LyricsWithProvider(plain, "YouTube"),
+                        LyricsProvider.LYRICSPLUS to LyricsWithProvider(lineSynced, "LyricsPlus"),
+                    ),
+                )
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
+                    )
+
+                assertNotNull(result)
+                assertEquals("LyricsPlus", result.provider)
+            }
+        }
+
     @Test
     fun providerResultsPreserveOrderAndSkipFailures() =
         runBlocking {

@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.artwork
 
-import com.metrolist.shared.api.sanitizeUrl
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -112,7 +111,7 @@ class AnimatedArtworkService(
             }
             YtLogger.d(TAG, "Loaded ${cache.size} entries from disk cache")
         } catch (e: Exception) {
-            YtLogger.e(TAG, "Failed to load animated cover cache: ${e.message}", e)
+            YtLogger.e(TAG, "Failed to load animated cover cache (${e::class.simpleName})")
         }
     }
 
@@ -128,7 +127,7 @@ class AnimatedArtworkService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.e(TAG, "Failed to save animated cover cache: ${e.message}", e)
+            YtLogger.e(TAG, "Failed to save animated cover cache (${e::class.simpleName})")
         }
     }
 
@@ -144,7 +143,7 @@ class AnimatedArtworkService(
             if (cacheKey in cache) {
                 val url = cache[cacheKey]
                 if (url != null) {
-                    YtLogger.d(TAG, "Cache hit: $cacheKey → ${sanitizeUrl(url)}")
+                    YtLogger.d(TAG, "Animated artwork cache hit")
                     return AnimatedCoverResult(url = url)
                 }
                 return null
@@ -152,11 +151,11 @@ class AnimatedArtworkService(
         }
 
         try {
-            YtLogger.d(TAG, "Fetching animated cover for \"$title\" — $artist (album=$album)")
+            YtLogger.d(TAG, "Fetching animated artwork")
 
             val collectionId = resolveCollectionId(title, artist, album)
             if (collectionId == null) {
-                YtLogger.d(TAG, "[FAIL] No collection ID for \"$title\" — $artist")
+                YtLogger.d(TAG, "[FAIL] No animated artwork collection ID")
                 cacheAndSave(cacheKey, null)
                 return null
             }
@@ -170,14 +169,14 @@ class AnimatedArtworkService(
 
             val motionVideo = fetchMotionVideo(collectionId, token)
             if (motionVideo == null) {
-                YtLogger.d(TAG, "[FAIL] No motion video for collection $collectionId")
+                YtLogger.d(TAG, "[FAIL] No motion video for artwork collection")
                 cacheAndSave(cacheKey, null)
                 return null
             }
 
             val mp4Url = resolveBestVariant(motionVideo)
             if (mp4Url != null) {
-                YtLogger.d(TAG, "[OK] Resolved animated cover: ${sanitizeUrl(mp4Url)}")
+                YtLogger.d(TAG, "[OK] Resolved animated artwork")
                 cacheAndSave(cacheKey, mp4Url)
                 return AnimatedCoverResult(url = mp4Url)
             }
@@ -189,7 +188,7 @@ class AnimatedArtworkService(
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.w(TAG, "Fetch failed for \"$title\" — $artist: ${e.message}")
+            YtLogger.w(TAG, "Animated artwork fetch failed (${e::class.simpleName})")
             cacheAndSave(cacheKey, null)
             return null
         }
@@ -249,7 +248,7 @@ class AnimatedArtworkService(
         // Strategy 1: search by artist + album (covers are per-album)
         if (cleanAlbum != null) {
             val albumQuery = "$artist $cleanAlbum"
-            YtLogger.d(TAG, "iTunes search (album): \"$albumQuery\"")
+            YtLogger.d(TAG, "Searching iTunes by album")
             fetchSearchResults(albumQuery, seen).forEach { r ->
                 allResults.add(r to "album")
             }
@@ -257,7 +256,7 @@ class AnimatedArtworkService(
 
         // Strategy 2: search by artist + title
         val titleQuery = "$artist $cleanTitle"
-        YtLogger.d(TAG, "iTunes search (title): \"$titleQuery\"")
+        YtLogger.d(TAG, "Searching iTunes for animated artwork")
         fetchSearchResults(titleQuery, seen).forEach { r ->
             allResults.add(r to "title")
         }
@@ -270,7 +269,7 @@ class AnimatedArtworkService(
         if (!hasGoodMatch || allResults.size < 5) {
             val artistId = resolveArtistId(cleanArtist)
             if (artistId != null) {
-                YtLogger.d(TAG, "Artist lookup: id=$artistId")
+                YtLogger.d(TAG, "Looking up additional artist results")
                 fetchArtistResults(artistId, seen).forEach { r ->
                     if (matchesArtist(r, cleanArtist)) {
                         allResults.add(r to "artist_lookup")
@@ -280,7 +279,7 @@ class AnimatedArtworkService(
         }
 
         if (allResults.isEmpty()) {
-            YtLogger.d(TAG, "No iTunes results for \"$title\" — $artist")
+            YtLogger.d(TAG, "No iTunes animated artwork results")
             return null
         }
 
@@ -298,7 +297,7 @@ class AnimatedArtworkService(
             if (albumMatch != null) {
                 YtLogger.d(
                     TAG,
-                    "Resolved via album: \"${albumMatch.first.trackName}\" [${albumMatch.first.collectionName}] → ${albumMatch.first.collectionId}",
+                    "Resolved animated artwork via album match",
                 )
                 return albumMatch.first.collectionId
             }
@@ -313,7 +312,7 @@ class AnimatedArtworkService(
         if (bestMatch != null) {
             YtLogger.d(
                 TAG,
-                "Resolved via title: \"${bestMatch.first.trackName}\" [${bestMatch.first.collectionName}] → ${bestMatch.first.collectionId}",
+                "Resolved animated artwork via title match",
             )
             return bestMatch.first.collectionId
         }
@@ -323,12 +322,12 @@ class AnimatedArtworkService(
         if (anyMatch != null) {
             YtLogger.d(
                 TAG,
-                "Resolved via fallback: \"${anyMatch.first.trackName}\" [${anyMatch.first.collectionName}] → ${anyMatch.first.collectionId}",
+                "Resolved animated artwork via fallback match",
             )
             return anyMatch.first.collectionId
         }
 
-        YtLogger.d(TAG, "No match found for \"$title\" — $artist (${artistMatches.size} artist matches)")
+        YtLogger.d(TAG, "No animated artwork match (${artistMatches.size} candidate matches)")
         return null
     }
 
@@ -348,20 +347,20 @@ class AnimatedArtworkService(
                 }
             val body = response.bodyAsText()
             if (!response.status.isSuccess() || body.isBlank()) {
-                YtLogger.w(TAG, "iTunes search skipped for \"$query\": status=${response.status}, emptyBody=${body.isBlank()}")
+                YtLogger.w(TAG, "iTunes search skipped: status=${response.status}, emptyBody=${body.isBlank()}")
                 return emptyList()
             }
             val parsed = json.decodeFromString<AniTunesSearchResponse>(body)
             return parsed.results.filter { it.trackId !in seen }.also {
                 it.forEach { r -> seen.add(r.trackId) }
             }
-        } catch (e: TimeoutCancellationException) {
-            YtLogger.w(TAG, "iTunes search timed out for \"$query\": ${e.message}")
+        } catch (_: TimeoutCancellationException) {
+            YtLogger.w(TAG, "iTunes search timed out")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.w(TAG, "iTunes search failed for \"$query\": ${e.message}")
+            YtLogger.w(TAG, "iTunes search failed (${e::class.simpleName})")
         }
         return emptyList()
     }
@@ -382,20 +381,20 @@ class AnimatedArtworkService(
                 }
             val body = response.bodyAsText()
             if (!response.status.isSuccess() || body.isBlank()) {
-                YtLogger.w(TAG, "Artist lookup skipped for $artistId: status=${response.status}, emptyBody=${body.isBlank()}")
+                YtLogger.w(TAG, "Artist lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}")
                 return emptyList()
             }
             val parsed = json.decodeFromString<AniTunesSearchResponse>(body)
             return parsed.results.filter { it.kind == "song" && it.trackId !in seen }.also {
                 it.forEach { r -> seen.add(r.trackId) }
             }
-        } catch (e: TimeoutCancellationException) {
-            YtLogger.w(TAG, "Artist lookup timed out for $artistId: ${e.message}")
+        } catch (_: TimeoutCancellationException) {
+            YtLogger.w(TAG, "Artist lookup timed out")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.w(TAG, "Artist lookup failed for $artistId: ${e.message}")
+            YtLogger.w(TAG, "Artist lookup failed (${e::class.simpleName})")
         }
         return emptyList()
     }
@@ -414,7 +413,7 @@ class AnimatedArtworkService(
                 }
             val body = response.bodyAsText()
             if (!response.status.isSuccess() || body.isBlank()) {
-                YtLogger.w(TAG, "Artist ID lookup skipped for \"$artistName\": status=${response.status}, emptyBody=${body.isBlank()}")
+                YtLogger.w(TAG, "Artist ID lookup skipped: status=${response.status}, emptyBody=${body.isBlank()}")
                 return null
             }
             val parsed = json.decodeFromString<AniTunesArtistSearchResponse>(body)
@@ -423,13 +422,13 @@ class AnimatedArtworkService(
                     normalizeArtist(it.artistName) == artistName
                 }
             return match?.artistId
-        } catch (e: TimeoutCancellationException) {
-            YtLogger.w(TAG, "Artist ID lookup timed out: ${e.message}")
+        } catch (_: TimeoutCancellationException) {
+            YtLogger.w(TAG, "Artist ID lookup timed out")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            YtLogger.w(TAG, "Artist ID lookup failed: ${e.message}")
+            YtLogger.w(TAG, "Artist ID lookup failed (${e::class.simpleName})")
         }
         return null
     }
@@ -578,20 +577,20 @@ class AnimatedArtworkService(
                     exp = payload.exp ?: exp
                 }
             } catch (e: Exception) {
-                YtLogger.w(TAG, "Failed to parse token expiry: ${e.message}")
+                YtLogger.w(TAG, "Failed to parse token expiry (${e::class.simpleName})")
             }
 
             val tc = TokenCache(jwt, exp)
             tokenMutex.withLock { tokenCache = tc }
             YtLogger.d(TAG, "Dev token obtained, expires in ${(exp - now) / 3600}h")
             return jwt
-        } catch (e: TimeoutCancellationException) {
-            YtLogger.w(TAG, "Dev token fetch timed out: ${e.message}")
+        } catch (_: TimeoutCancellationException) {
+            YtLogger.w(TAG, "Dev token fetch timed out")
             return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "Failed to get dev token: ${e.message}")
+            YtLogger.w(TAG, "Failed to get dev token (${e::class.simpleName})")
             return null
         }
     }
@@ -650,7 +649,7 @@ class AnimatedArtworkService(
                     ?.jsonObject
 
             if (ev == null) {
-                YtLogger.d(TAG, "No editorialVideo in AMP response for collection $collectionId")
+                YtLogger.d(TAG, "No editorialVideo in AMP response")
                 return null
             }
 
@@ -658,19 +657,19 @@ class AnimatedArtworkService(
             for ((key, value) in ev) {
                 val videoUrl = value.jsonObject["video"]?.jsonPrimitive?.content
                 if (!videoUrl.isNullOrBlank()) {
-                    YtLogger.d(TAG, "Found motion video: $key → ${sanitizeUrl(videoUrl)}")
+                    YtLogger.d(TAG, "Found motion video variant: $key")
                     return videoUrl
                 }
             }
-            YtLogger.d(TAG, "No video URLs in editorialVideo for collection $collectionId")
+            YtLogger.d(TAG, "No video URLs in editorialVideo")
             return null
-        } catch (e: TimeoutCancellationException) {
-            YtLogger.w(TAG, "AMP API request timed out: ${e.message}")
+        } catch (_: TimeoutCancellationException) {
+            YtLogger.w(TAG, "AMP API request timed out")
             return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "AMP API error: ${e.message}")
+            YtLogger.w(TAG, "AMP API error (${e::class.simpleName})")
             return null
         }
     }
@@ -718,13 +717,13 @@ class AnimatedArtworkService(
             }
 
             return bestMp4
-        } catch (e: TimeoutCancellationException) {
-            YtLogger.w(TAG, "M3U8 request timed out after 10s: ${e.message}")
+        } catch (_: TimeoutCancellationException) {
+            YtLogger.w(TAG, "M3U8 request timed out")
             return null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "M3U8 parse error: ${e.message}")
+            YtLogger.w(TAG, "M3U8 parse error (${e::class.simpleName})")
             return null
         }
     }

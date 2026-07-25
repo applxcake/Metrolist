@@ -41,11 +41,12 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.innertube.models.AccountInfo
-import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -53,6 +54,13 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 
 val COOKIE_REGEX =
@@ -92,14 +100,93 @@ data class TokenLoginText(
     val saveChanges: String,
 )
 
-fun sanitizeCookie(cookie: String): String {
-    val withoutPrefix =
-        cookie
-            .trim()
-            .removePrefix("Cookie:")
-            .removePrefix("cookie:")
-            .trim()
-    return withoutPrefix.removeSuffix(";").trim()
+fun sanitizeCookie(cookie: String): String = normalizeCookieInput(cookie).removeSuffix(";").trim()
+
+fun normalizeCookieInput(input: String): String {
+    val value = input.trim()
+    if (value.isEmpty()) return ""
+
+    val jsonCookies =
+        runCatching {
+            val root = Json.parseToJsonElement(value)
+            val cookies =
+                when (root) {
+                    is JsonArray -> root
+                    is JsonObject -> root["cookies"] as? JsonArray ?: return@runCatching emptyList()
+                    else -> return@runCatching emptyList()
+                }
+            cookies
+                .mapNotNull { element ->
+                    val cookie = element.jsonObject
+                    val domain = cookie["domain"]?.jsonPrimitive?.contentOrNull
+                    if (!isYouTubeCookieDomain(domain)) return@mapNotNull null
+                    val name =
+                        cookie["name"]
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.trim()
+                            .orEmpty()
+                    val cookieValue = cookie["value"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    cookieEntry(name, cookieValue)
+                }
+        }.getOrNull()
+    if (jsonCookies != null) return jsonCookies.joinToString("; ")
+
+    val headerCookies = mutableListOf<String>()
+    val netscapeCookies = mutableListOf<String>()
+    value.lineSequence().forEach { rawLine ->
+        val line = rawLine.trim()
+        when {
+            line.startsWith("Cookie:", ignoreCase = true) -> {
+                line
+                    .substringAfter(':')
+                    .trim()
+                    .takeIf(String::isNotBlank)
+                    ?.let(headerCookies::add)
+            }
+
+            line.startsWith("Set-Cookie:", ignoreCase = true) -> {
+                line
+                    .substringAfter(':')
+                    .substringBefore(';')
+                    .trim()
+                    .takeIf(String::isNotBlank)
+                    ?.let(headerCookies::add)
+            }
+
+            line.count { it == '\t' } >= 6 -> {
+                val fields = line.split('\t')
+                val domain = fields.firstOrNull()?.removePrefix("#HttpOnly_")
+                if (!isYouTubeCookieDomain(domain)) return@forEach
+                val name = fields.getOrNull(fields.lastIndex - 1)?.trim().orEmpty()
+                val cookieValue = fields.lastOrNull()?.trim().orEmpty()
+                cookieEntry(name, cookieValue)?.let(netscapeCookies::add)
+            }
+        }
+    }
+    if (headerCookies.isNotEmpty()) return headerCookies.joinToString("; ")
+    if (netscapeCookies.isNotEmpty()) return netscapeCookies.joinToString("; ")
+
+    return value
+        .removePrefix("Cookie:")
+        .removePrefix("cookie:")
+        .trim()
+}
+
+private val cookieNamePattern = Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+
+private fun cookieEntry(
+    name: String?,
+    value: String?,
+): String? {
+    if (name.isNullOrBlank() || !cookieNamePattern.matches(name) || value == null) return null
+    if (value.any { it <= '\u001F' || it == '\u007F' || it == ';' }) return null
+    return "$name=$value"
+}
+
+private fun isYouTubeCookieDomain(domain: String?): Boolean {
+    val normalized = domain?.trim()?.removePrefix(".")?.lowercase() ?: return false
+    return normalized == "youtube.com" || normalized.endsWith(".youtube.com")
 }
 
 fun sanitizeDataSyncId(dataSyncId: String): String =
@@ -114,13 +201,7 @@ fun sanitizeVisitorData(visitorData: String): String = visitorData.trim().remove
 
 fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() }.ifBlank { "0" }
 
-fun hasAuthCookie(cookie: String): Boolean {
-    val cookieMap = parseCookieString(cookie)
-    return cookieMap.containsKey("SAPISID") ||
-        cookieMap.containsKey("APISID") ||
-        cookieMap.containsKey("__Secure-3PAPISID") ||
-        cookieMap.containsKey("__Secure-1PAPISID")
-}
+fun hasAuthCookie(cookie: String): Boolean = hasSupportedYouTubeAuthCookie(cookie)
 
 fun parseToken(token: String): ParsedToken {
     val cookie =
@@ -188,6 +269,7 @@ fun buildTokenText(
 fun TokenLoginScreen(
     text: TokenLoginText,
     onNavigateBack: () -> Unit,
+    bottomContentPadding: Dp = 0.dp,
 ) {
     BlockScreenshots()
 
@@ -275,7 +357,7 @@ fun TokenLoginScreen(
                     Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
-                        .padding(16.dp)
+                        .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomContentPadding)
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

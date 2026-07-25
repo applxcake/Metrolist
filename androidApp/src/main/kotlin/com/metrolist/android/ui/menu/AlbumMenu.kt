@@ -128,7 +128,7 @@ fun AlbumMenu(
         PlayerMenuActionGroup(
             actions =
                 listOfNotNull(
-                    speedDialToggle?.let { toggle ->
+                    speedDialToggle.let { toggle ->
                         PlayerMenuAction(
                             MetrolistIcons.Filled.PushPin,
                             stringResource(if (toggle.isPinned) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial),

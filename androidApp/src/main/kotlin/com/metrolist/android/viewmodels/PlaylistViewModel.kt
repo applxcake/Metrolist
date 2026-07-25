@@ -130,7 +130,7 @@ class PlaylistViewModel(
                                 ?.filterIsInstance<PlaylistItem>()
                                 ?.firstOrNull()
                         _playlistInfo.value = playlistInfo
-                        println("PlaylistViewModel: Playlist info: ${_playlistInfo.value?.title}")
+                        println("PlaylistViewModel: Playlist info loaded")
 
                         val songs = data.playlistSongs()
                         _playlistTrackCount.value = songs.size

@@ -337,7 +337,7 @@ class DeviceConnectManager {
         setStateFor(deviceId, PeerState.CONNECTING, host, port, deviceName)
         try {
             log("Connecting to $deviceName ($host:$port)…")
-            val sessionWs: ClientWebSocketSession = client.webSocketSession { url("ws://$host:$port/connect") }
+            val sessionWs: ClientWebSocketSession = client.webSocketSession { url(deviceConnectWebSocketUrl(host, port)) }
             val channel = ClientDeviceChannel(sessionWs, host)
             val peer =
                 peerById[deviceId] ?: PeerDevice(
@@ -479,9 +479,7 @@ class DeviceConnectManager {
                     close()
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
 
@@ -725,6 +723,20 @@ class DeviceConnectManager {
         private const val HANDSHAKE_TIMEOUT = 10_000L
         private const val MAX_CONNECTIONS = 8
     }
+}
+
+internal fun deviceConnectWebSocketUrl(
+    host: String,
+    port: Int,
+): String {
+    val unwrappedHost = host.removePrefix("[").removeSuffix("]")
+    val authorityHost =
+        if (':' in unwrappedHost) {
+            "[${unwrappedHost.replace("%", "%25")}]"
+        } else {
+            unwrappedHost
+        }
+    return "ws://$authorityHost:$port/connect"
 }
 
 /** Adapter from a Ktor client WebSocket session to [DeviceChannel]. */

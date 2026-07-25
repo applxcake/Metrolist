@@ -1,6 +1,6 @@
 import com.metrolist.buildlogic.GenerateSidecarChecksums
-import com.metrolist.buildlogic.SetupMacGStreamer
 import com.metrolist.buildlogic.SetupGStreamerPlugins
+import com.metrolist.buildlogic.SetupMacGStreamer
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.nio.file.Files
 import java.util.Properties
@@ -53,10 +53,8 @@ sentry {
 }
 
 group = "com.metrolist"
-val appVersion = "14.0.0-a1"
+val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion
-
-
 
 kotlin {
     jvm {
@@ -150,71 +148,97 @@ kotlin {
     }
 }
 
-val protocConfiguration = configurations.detachedConfiguration(
-    dependencies.create("com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" +
-        org.gradle.internal.os.OperatingSystem.current().let { os ->
-            val arch = System.getProperty("os.arch").lowercase()
-            when {
-                os.isWindows -> "windows-x86_64"
-                os.isMacOsX -> "osx-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
-                else -> "linux-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
-            }
-        } + "@exe")
-)
-
-val generateProtobufClasses = tasks.register<Exec>("generateProtobufClasses") {
-    val protoSourceDir = rootProject.file("metroproto")
-    val outputDir = layout.buildDirectory.dir("generated/proto").get().asFile
-
-    inputs.file(protoSourceDir.resolve("listentogether.proto"))
-    outputs.dir(outputDir)
-
-    val protocPath = protocConfiguration.singleFile.absolutePath
-    File(protocPath).setExecutable(true)
-
-    commandLine(
-        protocPath,
-        "--java_out=$outputDir",
-        "--proto_path=$protoSourceDir",
-        "$protoSourceDir/listentogether.proto",
+val protocConfiguration =
+    configurations.detachedConfiguration(
+        dependencies.create(
+            "com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" +
+                org.gradle.internal.os.OperatingSystem.current().let { os ->
+                    val arch = System.getProperty("os.arch").lowercase()
+                    when {
+                        os.isWindows -> "windows-x86_64"
+                        os.isMacOsX -> "osx-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+                        else -> "linux-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+                    }
+                } + "@exe",
+        ),
     )
 
-    doFirst {
-        outputDir.mkdirs()
+val generateProtobufClasses =
+    tasks.register<Exec>("generateProtobufClasses") {
+        val protoSourceDir = rootProject.file("metroproto")
+        val outputDir =
+            layout.buildDirectory
+                .dir("generated/proto")
+                .get()
+                .asFile
+
+        inputs.file(protoSourceDir.resolve("listentogether.proto"))
+        outputs.dir(outputDir)
+
+        val protocPath = protocConfiguration.singleFile.absolutePath
+        File(protocPath).setExecutable(true)
+
+        commandLine(
+            protocPath,
+            "--java_out=$outputDir",
+            "--proto_path=$protoSourceDir",
+            "$protoSourceDir/listentogether.proto",
+        )
+
+        doFirst {
+            outputDir.mkdirs()
+        }
     }
-}
 
 // Compile generated proto Java files to bytecode
-val compileProtobufClasses = tasks.register<JavaCompile>("compileProtobufClasses") {
-    dependsOn(generateProtobufClasses)
+val compileProtobufClasses =
+    tasks.register<JavaCompile>("compileProtobufClasses") {
+        dependsOn(generateProtobufClasses)
 
-    val protoSourceDir = layout.buildDirectory.dir("generated/proto").get().asFile
-    val protoBytecodeDir = layout.buildDirectory.dir("generated/proto-bytecode").get().asFile
+        val protoSourceDir =
+            layout.buildDirectory
+                .dir("generated/proto")
+                .get()
+                .asFile
+        val protoBytecodeDir =
+            layout.buildDirectory
+                .dir("generated/proto-bytecode")
+                .get()
+                .asFile
 
-    source(
-        fileTree(protoSourceDir) {
-            include("**/*.java")
-        },
-    )
-    classpath = files(configurations.getByName("jvmRuntimeClasspath"))
-    destinationDirectory.set(protoBytecodeDir)
+        source(
+            fileTree(protoSourceDir) {
+                include("**/*.java")
+            },
+        )
+        classpath = files(configurations.getByName("jvmRuntimeClasspath"))
+        destinationDirectory.set(protoBytecodeDir)
 
-    doFirst {
-        protoBytecodeDir.mkdirs()
+        doFirst {
+            protoBytecodeDir.mkdirs()
+        }
     }
-}
 
 // Copy compiled proto classes into Kotlin output so they're packaged in the JAR
-val copyProtoClasses = tasks.register<Copy>("copyProtoClasses") {
-    dependsOn(compileProtobufClasses)
-    dependsOn("compileKotlinJvm")
+val copyProtoClasses =
+    tasks.register<Copy>("copyProtoClasses") {
+        dependsOn(compileProtobufClasses)
+        dependsOn("compileKotlinJvm")
 
-    val protoBytecodeDir = layout.buildDirectory.dir("generated/proto-bytecode").get().asFile
-    val kotlinOutputDir = layout.buildDirectory.dir("classes/kotlin/jvm/main").get().asFile
+        val protoBytecodeDir =
+            layout.buildDirectory
+                .dir("generated/proto-bytecode")
+                .get()
+                .asFile
+        val kotlinOutputDir =
+            layout.buildDirectory
+                .dir("classes/kotlin/jvm/main")
+                .get()
+                .asFile
 
-    from(protoBytecodeDir)
-    into(kotlinOutputDir)
-}
+        from(protoBytecodeDir)
+        into(kotlinOutputDir)
+    }
 
 tasks.getByName("jvmJar") {
     dependsOn(copyProtoClasses)
@@ -231,6 +255,7 @@ tasks.getByName("compileKotlinJvm") {
 // GStreamer resources bundled only into the portable Linux AppImage.
 val gstreamerResourcesDir = layout.buildDirectory.dir("gstreamer-resources")
 val macGStreamerResourcesDir = layout.buildDirectory.dir("gstreamer-macos-resources")
+val windowsGStreamerResourcesDir = layout.buildDirectory.dir("gstreamer-windows-resources")
 val sidecarChecksumResourcesDir = layout.buildDirectory.dir("sidecar-checksum-resources")
 val nativeResourcesDir = layout.buildDirectory.dir("native-resources")
 
@@ -245,95 +270,146 @@ val gstreamerCandidateLibraryDirectories = listOf("/usr/lib64", "/usr/lib/x86_64
 val gstreamerCandidateGioModuleDirectories =
     listOf("/usr/lib64/gio/modules", "/usr/lib/x86_64-linux-gnu/gio/modules", "/usr/lib/gio/modules")
 val gstreamerCandidateScannerDirectories =
-    listOf("/usr/libexec/gstreamer-1.0", "/usr/lib/gstreamer-1.0", "/usr/lib/x86_64-linux-gnu/gstreamer-1.0")
-val setupGStreamerPlugins = tasks.register<SetupGStreamerPlugins>("setupGStreamerPlugins") {
-    group = "build"
-    description = "Bundles GStreamer plugins, shared libraries, and GIO TLS modules into build/gstreamer-resources/ for self-contained Linux execution."
-    enabled = platform == "linux"
-    outputs.upToDateWhen { false }
-    outputDirectory.set(gstreamerResourcesDir)
-    candidatePluginDirectories.set(gstreamerCandidatePluginDirectories)
-    candidateLibraryDirectories.set(gstreamerCandidateLibraryDirectories)
-    candidateGioModuleDirectories.set(gstreamerCandidateGioModuleDirectories)
-    candidateScannerDirectories.set(gstreamerCandidateScannerDirectories)
-    systemFiles.from(
-        providers.provider {
-            SetupGStreamerPlugins.collectSystemFiles(
-                gstreamerCandidatePluginDirectories,
-                gstreamerCandidateLibraryDirectories,
-                gstreamerCandidateGioModuleDirectories,
-                gstreamerCandidateScannerDirectories,
-            )
-        },
+    listOf(
+        "/usr/libexec/gstreamer-1.0",
+        "/usr/lib/gstreamer-1.0",
+        "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
+        "/usr/lib/x86_64-linux-gnu/gstreamer1.0",
+        "/usr/lib/x86_64-linux-gnu/gstreamer1.0/gstreamer-1.0",
     )
-}
+val setupGStreamerPlugins =
+    tasks.register<SetupGStreamerPlugins>("setupGStreamerPlugins") {
+        group = "build"
+        description =
+            "Bundles GStreamer plugins, shared libraries, and GIO TLS modules into build/gstreamer-resources/ for self-contained Linux execution."
+        enabled = platform == "linux"
+        outputs.upToDateWhen { false }
+        outputDirectory.set(gstreamerResourcesDir)
+        candidatePluginDirectories.set(gstreamerCandidatePluginDirectories)
+        candidateLibraryDirectories.set(gstreamerCandidateLibraryDirectories)
+        candidateGioModuleDirectories.set(gstreamerCandidateGioModuleDirectories)
+        candidateScannerDirectories.set(gstreamerCandidateScannerDirectories)
+        systemFiles.from(
+            providers.provider {
+                SetupGStreamerPlugins.collectSystemFiles(
+                    gstreamerCandidatePluginDirectories,
+                    gstreamerCandidateLibraryDirectories,
+                    gstreamerCandidateGioModuleDirectories,
+                    gstreamerCandidateScannerDirectories,
+                )
+            },
+        )
+    }
 
 val macGStreamerRoot =
-    providers.gradleProperty("macGStreamerRoot")
+    providers
+        .gradleProperty("macGStreamerRoot")
         .orElse("/Library/Frameworks/GStreamer.framework/Versions/1.0")
-val setupMacGStreamer = tasks.register<SetupMacGStreamer>("setupMacGStreamer") {
-    group = "build"
-    description = "Stages the official GStreamer macOS runtime for a self-contained app bundle."
-    val gstreamerDir = file(macGStreamerRoot.get())
-    val isEnabled = platform == "mac" && gstreamerDir.exists()
-    enabled = isEnabled
-    if (isEnabled) {
-        sourceDirectory.set(layout.dir(macGStreamerRoot.map(::file)))
-    }
-    outputDirectory.set(macGStreamerResourcesDir)
-    targetArchitecture.set(if (platformClassifier == "mac-aarch64") "arm64" else "x86_64")
-}
-
-val generateSidecarChecksums = tasks.register<GenerateSidecarChecksums>("generateSidecarChecksums") {
-    val externalResourcesDirectory = rootProject.layout.projectDirectory.dir("external")
-    externalDirectory.set(externalResourcesDirectory)
-    sidecarFiles.from(
-        rootProject.fileTree(externalResourcesDirectory) {
-            include("bgutil-ytdlp-pot-provider-rs", "bgutil-ytdlp-pot-provider-rs.exe")
-        },
-    )
-    outputDirectory.set(sidecarChecksumResourcesDir)
-}
-
-val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
-    dependsOn(setupMacGStreamer, generateSidecarChecksums)
-    into(nativeResourcesDir)
-
-    from(rootProject.file("external")) {
-        include("*.dll")
-        into("windows")
-    }
-    from(rootProject.file("external")) {
-        include("*.so")
-        into("linux")
-    }
-    from(rootProject.file("external")) {
-        include("*.dylib")
-        into("macos")
+val setupMacGStreamer =
+    tasks.register<SetupMacGStreamer>("setupMacGStreamer") {
+        group = "build"
+        description = "Stages the official GStreamer macOS runtime for a self-contained app bundle."
+        val gstreamerDir = file(macGStreamerRoot.get())
+        val isEnabled = platform == "mac" && gstreamerDir.exists()
+        enabled = isEnabled
+        if (isEnabled) {
+            sourceDirectory.set(layout.dir(macGStreamerRoot.map(::file)))
+        }
+        outputDirectory.set(macGStreamerResourcesDir)
+        targetArchitecture.set(if (platformClassifier == "mac-aarch64") "arm64" else "x86_64")
     }
 
-    // Include sidecar binary (no extension)
-    from(rootProject.file("external")) {
-        include("bgutil-ytdlp-pot-provider-rs")
-        into("linux")
-    }
-    from(rootProject.file("external")) {
-        include("bgutil-ytdlp-pot-provider-rs.exe")
-        into("windows")
-    }
-    from(rootProject.file("external")) {
-        include("bgutil-ytdlp-pot-provider-rs")
-        into("macos")
-    }
-
-    // macOS and Windows do not provide GStreamer as an operating-system dependency.
-    if (platform == "mac") {
-        from(macGStreamerResourcesDir) {
-            into("macos/gstreamer")
+val windowsGStreamerRoot =
+    providers
+        .gradleProperty("windowsGStreamerRoot")
+        .orElse(providers.environmentVariable("GSTREAMER_ROOT_X86_64"))
+val setupWindowsGStreamer =
+    tasks.register<Sync>("setupWindowsGStreamer") {
+        group = "build"
+        description = "Stages the official GStreamer MSVC x64 runtime for Windows packages."
+        enabled = platform == "win"
+        into(windowsGStreamerResourcesDir)
+        if (platform == "win") {
+            doFirst {
+                val source = windowsGStreamerRoot.orNull?.let(::file)
+                if (source == null || !source.isDirectory) {
+                    throw GradleException(
+                        "Windows packaging requires the official x64 GStreamer runtime via GSTREAMER_ROOT_X86_64 or -PwindowsGStreamerRoot.",
+                    )
+                }
+            }
+            from(windowsGStreamerRoot.map(::file))
+            doLast {
+                val stagedRoot = windowsGStreamerResourcesDir.get().asFile
+                val scanner = stagedRoot.resolve("libexec/gstreamer-1.0/gst-plugin-scanner.exe")
+                val pluginDirectory = stagedRoot.resolve("lib/gstreamer-1.0")
+                val dllDirectory = stagedRoot.resolve("bin")
+                if (!scanner.isFile || !pluginDirectory.isDirectory ||
+                    dllDirectory.listFiles { file -> file.extension == "dll" }.isNullOrEmpty()
+                ) {
+                    throw GradleException("The staged Windows GStreamer runtime is incomplete.")
+                }
+            }
         }
     }
-    from(sidecarChecksumResourcesDir)
-}
+
+val generateSidecarChecksums =
+    tasks.register<GenerateSidecarChecksums>("generateSidecarChecksums") {
+        val externalResourcesDirectory = rootProject.layout.projectDirectory.dir("external")
+        externalDirectory.set(externalResourcesDirectory)
+        sidecarFiles.from(
+            rootProject.fileTree(externalResourcesDirectory) {
+                include("bgutil-ytdlp-pot-provider-rs", "bgutil-ytdlp-pot-provider-rs.exe")
+            },
+        )
+        outputDirectory.set(sidecarChecksumResourcesDir)
+    }
+
+val syncExternalResources =
+    tasks.register<Sync>("syncExternalResources") {
+        dependsOn(setupMacGStreamer, setupWindowsGStreamer, generateSidecarChecksums)
+        into(nativeResourcesDir)
+
+        from(rootProject.file("external")) {
+            include("*.dll")
+            into("windows")
+        }
+        from(rootProject.file("external")) {
+            include("*.so")
+            into("linux")
+        }
+        from(rootProject.file("external")) {
+            include("*.dylib")
+            into("macos")
+        }
+
+        // Include sidecar binary (no extension)
+        from(rootProject.file("external")) {
+            include("bgutil-ytdlp-pot-provider-rs")
+            into("linux")
+        }
+        from(rootProject.file("external")) {
+            include("bgutil-ytdlp-pot-provider-rs.exe")
+            into("windows")
+        }
+        from(rootProject.file("external")) {
+            include("bgutil-ytdlp-pot-provider-rs")
+            into("macos")
+        }
+
+        // macOS and Windows do not provide GStreamer as an operating-system dependency.
+        if (platform == "mac") {
+            from(macGStreamerResourcesDir) {
+                into("macos/gstreamer")
+            }
+        }
+        if (platform == "win") {
+            from(windowsGStreamerResourcesDir) {
+                into("windows/gstreamer")
+            }
+        }
+        from(sidecarChecksumResourcesDir)
+    }
 
 tasks.withType<JavaExec>().configureEach {
     workingDir = rootProject.projectDir
@@ -356,39 +432,71 @@ tasks.withType<JavaExec>().configureEach {
             System.getenv("XCURSOR_THEME")?.takeIf { it.isNotBlank() }?.let { return it }
             // 2. GNOME / gsettings
             try {
-                val p = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
-                    .redirectErrorStream(true).start()
-                val value = p.inputStream.bufferedReader().readText().trim().removePrefix("'").removeSuffix("'")
+                val p =
+                    ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
+                        .redirectErrorStream(true)
+                        .start()
+                val value =
+                    p.inputStream
+                        .bufferedReader()
+                        .readText()
+                        .trim()
+                        .removePrefix("'")
+                        .removeSuffix("'")
                 p.waitFor()
                 if (value.isNotBlank() && value != "''" && value != "''") return value
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
             // 3. Hyprland (hyprctl)
             try {
-                val p = ProcessBuilder("hyprctl", "getoption", "cursor:theme")
-                    .redirectErrorStream(true).start()
+                val p =
+                    ProcessBuilder("hyprctl", "getoption", "cursor:theme")
+                        .redirectErrorStream(true)
+                        .start()
                 val text = p.inputStream.bufferedReader().readText()
                 p.waitFor()
-                Regex("""string:\s*(.+)""").find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
-            } catch (_: Exception) {}
+                Regex("""string:\s*(.+)""")
+                    .find(text)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { return it }
+            } catch (_: Exception) {
+            }
             return null
         }
 
         fun detectCursorSize(): String? {
             System.getenv("XCURSOR_SIZE")?.takeIf { it.isNotBlank() }?.let { return it }
             try {
-                val p = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")
-                    .redirectErrorStream(true).start()
-                val value = p.inputStream.bufferedReader().readText().trim()
+                val p =
+                    ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")
+                        .redirectErrorStream(true)
+                        .start()
+                val value =
+                    p.inputStream
+                        .bufferedReader()
+                        .readText()
+                        .trim()
                 p.waitFor()
                 value.toIntOrNull()?.let { return it.toString() }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
             try {
-                val p = ProcessBuilder("hyprctl", "getoption", "cursor:size")
-                    .redirectErrorStream(true).start()
+                val p =
+                    ProcessBuilder("hyprctl", "getoption", "cursor:size")
+                        .redirectErrorStream(true)
+                        .start()
                 val text = p.inputStream.bufferedReader().readText()
                 p.waitFor()
-                Regex("""int:\s*(\d+)""").find(text)?.groupValues?.get(1)?.let { return it }
-            } catch (_: Exception) {}
+                Regex("""int:\s*(\d+)""")
+                    .find(text)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.let { return it }
+            } catch (_: Exception) {
+            }
             return null
         }
 
@@ -407,7 +515,7 @@ tasks.withType<JavaExec>().configureEach {
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
-        
+
         val brewPath = if (System.getProperty("os.arch").lowercase().contains("aarch64")) "/opt/homebrew/lib" else "/usr/local/lib"
         val gstFrameworkPath = "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib"
         val macSearchPaths = "$gstFrameworkPath:$brewPath"
@@ -422,17 +530,19 @@ compose.resources {
 
 compose.desktop {
     application {
-        buildTypes.release.proguard.isEnabled.set(false)
+        buildTypes.release.proguard.isEnabled
+            .set(false)
 
         mainClass = "com.metrolist.desktop.MainKt"
-        jvmArgs += listOf(
-            "--enable-native-access=ALL-UNNAMED",
-            "-XX:NativeMemoryTracking=summary",
-            "-XX:MaxDirectMemorySize=256m",
-            "-Xmx1g",
-        )
+        jvmArgs +=
+            listOf(
+                "--enable-native-access=ALL-UNNAMED",
+                "-XX:NativeMemoryTracking=summary",
+                "-XX:MaxDirectMemorySize=256m",
+                "-Xmx1g",
+            )
 
-        // -Xmx1g is to limit the maximum heap size to 1GB to avoid excessive memory usage. 
+        // -Xmx1g is to limit the maximum heap size to 1GB to avoid excessive memory usage.
 
         nativeDistributions {
             val formats =
@@ -444,7 +554,33 @@ compose.desktop {
             targetFormats(*formats)
             packageName = "Metrolist"
             // Native packagers require a numeric version, while runtime artifacts retain the prerelease suffix.
-            packageVersion = appVersion.substringBefore('-')
+            val versionMatch =
+                Regex("""^(\d+)\.(\d+)\.(\d+)(?:-a(\d+))?$""").matchEntire(appVersion)
+                    ?: throw GradleException("appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-aN: $appVersion")
+            val versionComponents =
+                versionMatch.groupValues.slice(1..3).map { component ->
+                    component.toIntOrNull()
+                        ?: throw GradleException("appVersion components must be integers between 0 and 65535: $appVersion")
+                }
+            if (versionComponents.any { it !in 0..65535 }) {
+                throw GradleException("appVersion components must be between 0 and 65535: $appVersion")
+            }
+            packageVersion =
+                if (platform == "win") {
+                    val (major, minor, patch) = versionComponents
+                    val build =
+                        providers.gradleProperty("windowsPackageBuild").orNull?.toIntOrNull()
+                            ?: patch
+                    if (major !in 0..255 || minor !in 0..255 || build !in 0..65535) {
+                        throw GradleException(
+                            "Windows package version must fit MAJOR(0..255).MINOR(0..255).BUILD(0..65535): " +
+                                "$major.$minor.$build",
+                        )
+                    }
+                    "$major.$minor.$build"
+                } else {
+                    versionComponents.joinToString(".")
+                }
             description = "Metrolist Music Player"
             copyright = "© 2026 Metrolist"
             vendor = "MetrolistGroup"
@@ -472,7 +608,6 @@ compose.desktop {
                     "-XX:MaxDirectMemorySize=256m",
                     "-Xmx1g",
                 )
-
 
             windows {
                 menu = true
@@ -504,7 +639,6 @@ tasks.register<Sync>("copyKotlinToDesktop") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-
 // Helper task: create a reproducible AppImage locally using appimagetool
 tasks.register("createAppImageLocal") {
     group = "distribution"
@@ -522,7 +656,9 @@ tasks.register("createAppImageLocal") {
         toolsDir.mkdirs()
 
         if (!appImageTool.exists()) {
-            throw GradleException("tools/appimagetool.AppImage not found. Run ./scripts/build_appimage.sh to download it, or place appimagetool.AppImage in tools/")
+            throw GradleException(
+                "tools/appimagetool.AppImage not found. Run ./scripts/build_appimage.sh to download it, or place appimagetool.AppImage in tools/",
+            )
         }
 
         if (!packageAppDir.isDirectory) {
@@ -533,13 +669,18 @@ tasks.register("createAppImageLocal") {
         if (!packageAppDir.copyRecursively(appDir, overwrite = true)) {
             throw GradleException("Failed to create the AppImage staging directory")
         }
-        packageAppDir.walkTopDown()
+        packageAppDir
+            .walkTopDown()
             .filter { it.isFile && it.canExecute() }
             .forEach { source -> File(appDir, source.relativeTo(packageAppDir).path).setExecutable(true, false) }
 
         val gstreamerDestination = file("${appDir.absolutePath}/lib/app/resources/gstreamer")
         if (!gstreamerResourcesDir.get().asFile.copyRecursively(gstreamerDestination, overwrite = true)) {
             throw GradleException("Failed to add GStreamer to the AppImage resources")
+        }
+        val stagedPluginScanner = file("${gstreamerDestination.absolutePath}/scanner/gst-plugin-scanner")
+        if (!stagedPluginScanner.isFile || !stagedPluginScanner.setExecutable(true, false) || !stagedPluginScanner.canExecute()) {
+            throw GradleException("The AppImage GStreamer plugin scanner is missing or not executable")
         }
 
         // ensure minimal desktop file (always overwrite to avoid Compose-generated variants that lack AudioVideo)
@@ -555,19 +696,21 @@ Icon=Metrolist
 Comment=Metrolist music client
 Categories=AudioVideo;Player;
 Terminal=false
-""".trimIndent(),
+            """.trimIndent(),
         )
 
         val appRunFile = file("${appDir.absolutePath}/AppRun")
         appRunFile.writeText(
-            $$"""#!/bin/sh
-export GST_PLUGIN_PATH="$APPDIR/resources/gstreamer/plugins"
-export GIO_EXTRA_MODULES="$APPDIR/resources/gstreamer/gio-modules"
-export LD_LIBRARY_PATH="$APPDIR/resources/gstreamer/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            "#!/bin/sh\n" +
+                $$"""
+export GST_PLUGIN_PATH="$APPDIR/lib/app/resources/gstreamer/plugins"
+export GST_PLUGIN_SCANNER="$APPDIR/lib/app/resources/gstreamer/scanner/gst-plugin-scanner"
+export GIO_EXTRA_MODULES="$APPDIR/lib/app/resources/gstreamer/gio-modules"
+export LD_LIBRARY_PATH="$APPDIR/lib/app/resources/gstreamer/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export GST_REGISTRY_FORK=no
 export MALLOC_ARENA_MAX=4
 exec "$APPDIR/bin/Metrolist" "$@"
-""".trimIndent(),
+                """.trimIndent(),
         )
         appRunFile.setExecutable(true, false)
 
@@ -583,7 +726,7 @@ exec "$APPDIR/bin/Metrolist" "$@"
         if (!resourcesLink.exists()) {
             Files.createSymbolicLink(
                 resourcesLink.toPath(),
-                file("${appDir.absolutePath}/lib/app/resources").toPath()
+                file("${appDir.absolutePath}/lib/app/resources").toPath(),
             )
         }
         // ensure output directory exists so appimagetool can create the AppImage
@@ -591,7 +734,8 @@ exec "$APPDIR/bin/Metrolist" "$@"
     }
 
     doLast {
-        val processBuilder = ProcessBuilder(appImageTool.absolutePath, "--appimage-extract-and-run", appDir.absolutePath, outFile.absolutePath)
+        val processBuilder =
+            ProcessBuilder(appImageTool.absolutePath, "--appimage-extract-and-run", appDir.absolutePath, outFile.absolutePath)
         processBuilder.environment().remove("SOURCE_DATE_EPOCH")
         val process = processBuilder.inheritIO().start()
 
@@ -633,17 +777,18 @@ tasks.register("patchLinuxLauncher") {
         }
 
         // Rename the real binary
-                launcher.renameTo(realBinary)
+        launcher.renameTo(realBinary)
 
-                // Copy the config file next to the renamed binary AND in lib/app (launcher looks for <binary>.cfg)
-                if (cfgFile.exists()) {
-                    cfgFile.copyTo(newCfgFile, overwrite = true)
-                    cfgFile.copyTo(libAppDir.resolve("Metrolist.bin.cfg"), overwrite = true)
-                }
+        // Copy the config file next to the renamed binary AND in lib/app (launcher looks for <binary>.cfg)
+        if (cfgFile.exists()) {
+            cfgFile.copyTo(newCfgFile, overwrite = true)
+            cfgFile.copyTo(libAppDir.resolve("Metrolist.bin.cfg"), overwrite = true)
+        }
 
         // Write the wrapper script
         launcher.writeText(
-            $$"""#!/bin/sh
+            "#!/bin/sh\n" +
+                $$"""
 # ── Cursor / rendering env vars ──────────────────────────────────────────────
 # Skiko caches these at JNI_OnLoad, so they MUST be set before the JVM starts.
 
@@ -691,7 +836,7 @@ fi
 # ── Launch ───────────────────────────────────────────────────────────────────
 DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 exec "$DIR/Metrolist.bin" "$@"
-""".trimIndent(),
+                """.trimIndent(),
         )
         launcher.setExecutable(true, false)
         logger.lifecycle("patchLinuxLauncher: wrapped launcher with env-var setup.")
@@ -724,7 +869,7 @@ tasks.register("createWindowsPortable") {
         ant.withGroovyBuilder {
             "zip"(
                 "destfile" to outFile.absolutePath,
-                "basedir" to appDir.absolutePath
+                "basedir" to appDir.absolutePath,
             )
         }
     }

@@ -128,6 +128,67 @@ class LyricsPersistenceTest {
                 Files.deleteIfExists(path)
             }
         }
+
+    @Test
+    fun cachedUnsynchronizedLyricsReturnWithoutWaitingForProviders() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-cache", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            val fetcher = CountingLyricsFetcher()
+            try {
+                database.dao().upsert(LyricsEntity("video", "Cached plain lyrics", "Cached"))
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+
+                val result =
+                    repository.getLyrics(
+                        videoId = "video",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    )
+
+                assertEquals("Cached plain lyrics", result?.lyrics)
+                assertEquals(0, fetcher.calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun explicitCacheRefreshCanUpgradeUnsynchronizedLyrics() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-refresh", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            val fetcher = CountingLyricsFetcher()
+            try {
+                database.dao().upsert(LyricsEntity("video", "Cached plain lyrics", "Cached"))
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+
+                val result =
+                    repository.getLyrics(
+                        videoId = "video",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                        skipCache = true,
+                    )
+
+                assertEquals("[00:01.00]Fresh synced lyrics", result?.lyrics)
+                assertEquals(1, fetcher.calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
 }
 
 private object NoOpLyricsFetcher : LyricsFetcher {
@@ -150,4 +211,20 @@ private object StaticLyricsFetcher : LyricsFetcher {
         videoId: String?,
         provider: LyricsProvider,
     ): LyricsWithProvider = LyricsWithProvider("[00:00.00]Lyrics", "YouTube Music")
+}
+
+private class CountingLyricsFetcher : LyricsFetcher {
+    var calls = 0
+
+    override suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        videoId: String?,
+        provider: LyricsProvider,
+    ): LyricsWithProvider {
+        calls++
+        return LyricsWithProvider("[00:01.00]Fresh synced lyrics", "YouTube Music")
+    }
 }

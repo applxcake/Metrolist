@@ -1394,7 +1394,8 @@ class YouTubeRepository(
             BlockedContent.filterArtistPage(ArtistPageResult(sections, sectionBrowseIds))
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            YtLogger.e(TAG, "getArtist failed: ${error.message}", error)
             ArtistPageResult(emptyMap())
         }
 
@@ -1701,7 +1702,8 @@ class YouTubeRepository(
             if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            YtLogger.e(TAG, "getPlaylist failed: ${error.message}", error)
             emptyMap()
         }
     }
@@ -2991,7 +2993,7 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            YtLogger.w(TAG, "getStreamUrl resolver failed videoId=$videoId: ${e.message}")
+            YtLogger.w(TAG, "getStreamUrl resolver failed videoId=$videoId (${e::class.simpleName})")
             null
         }
     }

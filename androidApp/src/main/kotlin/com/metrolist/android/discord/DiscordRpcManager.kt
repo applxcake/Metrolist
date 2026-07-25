@@ -745,13 +745,9 @@ object DiscordRpcManager {
                 scope.launch { refreshAndReconnect() }
             }
 
-            is GatewayEvent.Hello -> {
-                Unit
-            }
-
-            is GatewayEvent.HeartbeatAck -> {
-                Unit
-            }
+            is GatewayEvent.Hello,
+            is GatewayEvent.HeartbeatAck,
+            -> {}
 
             is GatewayEvent.TextDispatch -> {
                 Timber.tag(TAG).v("gateway: TextDispatch op=%d t=%s", event.op, event.t)

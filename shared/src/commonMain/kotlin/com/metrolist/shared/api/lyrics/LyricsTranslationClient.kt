@@ -164,19 +164,22 @@ class LyricsTranslationClient(
                 systemPrompt.takeIf { it.isNotBlank() }
                     ?: defaultLyricsSystemPrompt(lineCount)
             val hasWords = mode == "Romanized" && wordsPerLine != null && wordsPerLine.any { !it.isNullOrEmpty() }
-            val inputJson = if (hasWords) {
-                JsonArray(lines.mapIndexed { i, line ->
-                    val words = wordsPerLine?.getOrNull(i)
-                    buildJsonObject {
-                        put("line", JsonPrimitive(line))
-                        if (!words.isNullOrEmpty()) {
-                            put("words", JsonArray(words.map { JsonPrimitive(it) }))
-                        }
-                    }
-                }).toString()
-            } else {
-                JsonArray(lines.map { JsonPrimitive(it) }).toString()
-            }
+            val inputJson =
+                if (hasWords) {
+                    JsonArray(
+                        lines.mapIndexed { i, line ->
+                            val words = wordsPerLine?.getOrNull(i)
+                            buildJsonObject {
+                                put("line", JsonPrimitive(line))
+                                if (!words.isNullOrEmpty()) {
+                                    put("words", JsonArray(words.map { JsonPrimitive(it) }))
+                                }
+                            }
+                        },
+                    ).toString()
+                } else {
+                    JsonArray(lines.map { JsonPrimitive(it) }).toString()
+                }
             val userPrompt =
                 when {
                     mode == "Transcribed" -> {
@@ -227,11 +230,12 @@ class LyricsTranslationClient(
             } else {
                 val parsed = parseJsonLinePayload(content, lineCount)
                 if (parsed != null) {
-                    val result = if (mode == "Romanized") {
-                        LyricsAiResult(romanizedLines = parsed)
-                    } else {
-                        LyricsAiResult(translatedLines = parsed)
-                    }
+                    val result =
+                        if (mode == "Romanized") {
+                            LyricsAiResult(romanizedLines = parsed)
+                        } else {
+                            LyricsAiResult(translatedLines = parsed)
+                        }
                     Result.success(result)
                 } else {
                     Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
@@ -361,48 +365,21 @@ class LyricsTranslationClient(
     ): Result<String> {
         val toolName = "return_$schemaName"
         val body =
-            buildJsonObject {
-                put("model", JsonPrimitive(model.ifBlank { "claude-3-5-haiku-latest" }))
-                put("max_tokens", JsonPrimitive(maxTokens))
-                put("temperature", JsonPrimitive(temperature))
-                put("system", JsonPrimitive(systemPrompt))
-                put(
-                    "messages",
-                    JsonArray(
-                        listOf(
-                            buildJsonObject {
-                                put("role", JsonPrimitive("user"))
-                                put("content", JsonPrimitive(userPrompt))
-                            },
-                        ),
-                    ),
-                )
-                put(
-                    "tools",
-                    JsonArray(
-                        listOf(
-                            buildJsonObject {
-                                put("name", JsonPrimitive(toolName))
-                                put("description", JsonPrimitive("Return the structured lyrics result."))
-                                put("input_schema", schema)
-                            },
-                        ),
-                    ),
-                )
-                put(
-                    "tool_choice",
-                    buildJsonObject {
-                        put("type", JsonPrimitive("tool"))
-                        put("name", JsonPrimitive(toolName))
-                    },
-                )
-            }
+            buildAnthropicRequestBody(
+                model = model,
+                systemPrompt = systemPrompt,
+                userPrompt = userPrompt,
+                toolName = toolName,
+                schema = schema,
+                maxTokens = maxTokens,
+                temperature = temperature,
+            )
         val response =
             httpClient.post(baseUrl.ifBlank { "https://api.anthropic.com/v1/messages" }) {
                 contentType(ContentType.Application.Json)
                 header("x-api-key", apiKey.trim())
                 header("anthropic-version", "2023-06-01")
-                setBody(body)
+                setBody(body.toString())
             }
         val text = response.bodyAsText()
         if (!response.status.isSuccess()) {
@@ -413,6 +390,52 @@ class LyricsTranslationClient(
         return extractAnthropicContent(text)?.let { Result.success(it) }
             ?: Result.failure(IllegalStateException("Anthropic response did not contain structured output"))
     }
+
+    internal fun buildAnthropicRequestBody(
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        toolName: String,
+        schema: JsonObject,
+        maxTokens: Int,
+        temperature: Double,
+    ): JsonObject =
+        buildJsonObject {
+            put("model", JsonPrimitive(model.ifBlank { "claude-3-5-haiku-latest" }))
+            put("max_tokens", JsonPrimitive(maxTokens))
+            put("temperature", JsonPrimitive(temperature))
+            put("system", JsonPrimitive(systemPrompt))
+            put(
+                "messages",
+                JsonArray(
+                    listOf(
+                        buildJsonObject {
+                            put("role", JsonPrimitive("user"))
+                            put("content", JsonPrimitive(userPrompt))
+                        },
+                    ),
+                ),
+            )
+            put(
+                "tools",
+                JsonArray(
+                    listOf(
+                        buildJsonObject {
+                            put("name", JsonPrimitive(toolName))
+                            put("description", JsonPrimitive("Return the structured lyrics result."))
+                            put("input_schema", schema)
+                        },
+                    ),
+                ),
+            )
+            put(
+                "tool_choice",
+                buildJsonObject {
+                    put("type", JsonPrimitive("tool"))
+                    put("name", JsonPrimitive(toolName))
+                },
+            )
+        }
 
     private suspend fun requestGeminiCompatible(
         apiKey: String,
@@ -430,37 +453,12 @@ class LyricsTranslationClient(
                 .ifBlank {
                     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                 }.replace("{model}", effectiveModel)
-        val body =
-            buildJsonObject {
-                put(
-                    "contents",
-                    JsonArray(
-                        listOf(
-                            buildJsonObject {
-                                put("role", JsonPrimitive("user"))
-                                put(
-                                    "parts",
-                                    JsonArray(listOf(buildJsonObject { put("text", JsonPrimitive("$systemPrompt\n\n$userPrompt")) })),
-                                )
-                            },
-                        ),
-                    ),
-                )
-                put(
-                    "generationConfig",
-                    buildJsonObject {
-                        put("temperature", JsonPrimitive(temperature))
-                        put("maxOutputTokens", JsonPrimitive(maxTokens))
-                        put("responseMimeType", JsonPrimitive("application/json"))
-                        put("responseSchema", geminiSchema(schema))
-                    },
-                )
-            }
+        val body = buildGeminiRequestBody(systemPrompt, userPrompt, temperature, maxTokens, schema)
         val response =
             httpClient.post(url) {
                 contentType(ContentType.Application.Json)
                 if (!url.contains("key=")) header("x-goog-api-key", apiKey.trim())
-                setBody(body)
+                setBody(body.toString())
             }
         val text = response.bodyAsText()
         if (!response.status.isSuccess()) {
@@ -471,6 +469,39 @@ class LyricsTranslationClient(
         return extractGeminiContent(text)?.let { Result.success(it) }
             ?: Result.failure(IllegalStateException("Gemini response did not contain structured output"))
     }
+
+    internal fun buildGeminiRequestBody(
+        systemPrompt: String,
+        userPrompt: String,
+        temperature: Double,
+        maxTokens: Int,
+        schema: JsonObject,
+    ): JsonObject =
+        buildJsonObject {
+            put(
+                "contents",
+                JsonArray(
+                    listOf(
+                        buildJsonObject {
+                            put("role", JsonPrimitive("user"))
+                            put(
+                                "parts",
+                                JsonArray(listOf(buildJsonObject { put("text", JsonPrimitive("$systemPrompt\n\n$userPrompt")) })),
+                            )
+                        },
+                    ),
+                ),
+            )
+            put(
+                "generationConfig",
+                buildJsonObject {
+                    put("temperature", JsonPrimitive(temperature))
+                    put("maxOutputTokens", JsonPrimitive(maxTokens))
+                    put("responseMimeType", JsonPrimitive("application/json"))
+                    put("responseSchema", geminiSchema(schema))
+                },
+            )
+        }
 
     private suspend fun requestWithStructuredFallback(
         url: String,
@@ -486,7 +517,7 @@ class LyricsTranslationClient(
                     httpClient.post(url) {
                         contentType(ContentType.Application.Json)
                         applyHeaders()
-                        setBody(body)
+                        setBody(body.toString())
                     }
                 val responseText = response.bodyAsText()
                 if (!response.status.isSuccess()) {
@@ -626,14 +657,16 @@ class LyricsTranslationClient(
                         val root = Json.parseToJsonElement(response.bodyAsText()).jsonArray
                         val firstArr = root.firstOrNull()?.jsonArray
                         val fullRomanizedString =
-                            firstArr?.mapNotNull { segment ->
-                                runCatching {
-                                    val arr = segment.jsonArray
-                                    arr.getOrNull(3)?.jsonPrimitive?.contentOrNull
-                                        ?: arr.getOrNull(2)?.jsonPrimitive?.contentOrNull
-                                        ?: arr.getOrNull(0)?.jsonPrimitive?.contentOrNull
-                                }.getOrNull()
-                            }?.joinToString("").orEmpty()
+                            firstArr
+                                ?.mapNotNull { segment ->
+                                    runCatching {
+                                        val arr = segment.jsonArray
+                                        arr.getOrNull(3)?.jsonPrimitive?.contentOrNull
+                                            ?: arr.getOrNull(2)?.jsonPrimitive?.contentOrNull
+                                            ?: arr.getOrNull(0)?.jsonPrimitive?.contentOrNull
+                                    }.getOrNull()
+                                }?.joinToString("")
+                                .orEmpty()
 
                         if (fullRomanizedString.isNotBlank()) {
                             val split = fullRomanizedString.replace(Regex("\\s*\\|\\s*"), "|").split("|")
@@ -681,9 +714,16 @@ class LyricsTranslationClient(
         check(response.status.isSuccess()) { "Google Translate request failed (${response.status.value})" }
         val root = Json.parseToJsonElement(response.bodyAsText()).jsonArray
         val firstArr = root.firstOrNull()?.jsonArray ?: return Pair("", null)
-        val translated = firstArr.mapNotNull { segment ->
-            runCatching { segment.jsonArray.firstOrNull()?.jsonPrimitive?.contentOrNull }.getOrNull()
-        }.joinToString("")
+        val translated =
+            firstArr
+                .mapNotNull { segment ->
+                    runCatching {
+                        segment.jsonArray
+                            .firstOrNull()
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    }.getOrNull()
+                }.joinToString("")
 
         var romanized: String? = null
         for (element in firstArr) {
@@ -918,7 +958,11 @@ class LyricsTranslationClient(
                                             )
                                         },
                                     )
-                                    put("required", JsonArray(listOf(JsonPrimitive("romanizedLine"))))
+                                    put(
+                                        "required",
+                                        JsonArray(listOf(JsonPrimitive("romanizedLine"), JsonPrimitive("romanizedWords"))),
+                                    )
+                                    put("additionalProperties", JsonPrimitive(false))
                                 },
                             )
                         },
@@ -940,11 +984,13 @@ class LyricsTranslationClient(
 
         for (elem in linesArray) {
             if (elem is JsonObject) {
-                val line = elem["romanizedLine"]?.jsonPrimitive?.contentOrNull
-                    ?: elem["line"]?.jsonPrimitive?.contentOrNull
-                    ?: ""
-                val words = elem["romanizedWords"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
-                    ?: elem["words"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+                val line =
+                    elem["romanizedLine"]?.jsonPrimitive?.contentOrNull
+                        ?: elem["line"]?.jsonPrimitive?.contentOrNull
+                        ?: ""
+                val words =
+                    elem["romanizedWords"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+                        ?: elem["words"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
                 parsedLines.add(line)
                 parsedWords.add(words)
             } else if (elem is JsonPrimitive) {
@@ -955,14 +1001,15 @@ class LyricsTranslationClient(
                 parsedWords.add(null)
             }
         }
-        val normLines = normalizeLineCount(parsedLines, expectedLines) ?: return null
-        val normWords = if (parsedWords.size == expectedLines) {
-            parsedWords
-        } else if (parsedWords.size > expectedLines) {
-            parsedWords.take(expectedLines)
-        } else {
-            parsedWords + List((expectedLines - parsedWords.size).coerceAtLeast(0)) { null }
-        }
+        val normLines = normalizeLineCount(parsedLines, expectedLines)
+        val normWords =
+            if (parsedWords.size == expectedLines) {
+                parsedWords
+            } else if (parsedWords.size > expectedLines) {
+                parsedWords.take(expectedLines)
+            } else {
+                parsedWords + List((expectedLines - parsedWords.size).coerceAtLeast(0)) { null }
+            }
         return Pair(normLines, normWords)
     }
 
@@ -998,10 +1045,11 @@ class LyricsTranslationClient(
     ): Pair<List<String>, List<String>>? {
         val json = parseJsonObjectPayload(content) ?: return null
         val lines = json["lines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() } ?: return null
-        val romanized = json["romanized_lines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
-            ?: json["romanizedLines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() } ?: return null
-        val normLines = normalizeLineCount(lines, expectedLines) ?: return null
-        val normRomanized = normalizeLineCount(romanized, expectedLines) ?: return null
+        val romanized =
+            json["romanized_lines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+                ?: json["romanizedLines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() } ?: return null
+        val normLines = normalizeLineCount(lines, expectedLines)
+        val normRomanized = normalizeLineCount(romanized, expectedLines)
         return Pair(normLines, normRomanized)
     }
 
@@ -1027,6 +1075,10 @@ class LyricsTranslationClient(
                 }
             }
         }
+
+    internal fun geminiRomanizationSchema(): JsonObject = geminiSchema(lyricsRomanizedLinesWithWordsSchema())
+
+    internal fun openAiRomanizationSchema(): JsonObject = lyricsRomanizedLinesWithWordsSchema()
 
     private fun JsonElement.toGeminiSchemaValue(): JsonElement =
         when (this) {

@@ -267,9 +267,7 @@ class ScrobbleManager internal constructor(
                 ScrobbleSessions.disconnect(account.provider, account.credential)
             }
 
-            ScrobbleFailureDisposition.PERMANENT -> {
-                Unit
-            }
+            ScrobbleFailureDisposition.PERMANENT -> {}
 
             ScrobbleFailureDisposition.RETRY, null -> {
                 val pending =

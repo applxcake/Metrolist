@@ -37,7 +37,7 @@ object DiscordRPCManager {
     private val handler =
         object : RPCEventHandler() {
             override fun ready(user: User) {
-                println("Discord RPC ready: ${user.username}")
+                println("Discord RPC ready")
                 initialized = true
             }
         }

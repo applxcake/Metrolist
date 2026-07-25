@@ -64,7 +64,7 @@ object PlaylistAlbumState {
     ) {
         PodcastState.clear()
         if (addToHistory) NavigationState.navigateTo(playlistId = id)
-        PlayerState.isExpanded = false
+        PlayerState.exitFullscreen()
         selectedPlaylistId = id
         playlistData = emptyMap()
         unfilteredPlaylistData = emptyMap()
@@ -117,7 +117,7 @@ object PlaylistAlbumState {
     ) {
         PodcastState.clear()
         if (addToHistory) NavigationState.navigateTo(albumId = id)
-        PlayerState.isExpanded = false
+        PlayerState.exitFullscreen()
         selectedAlbumId = id
         albumPageData = null
         unfilteredAlbumPageData = null

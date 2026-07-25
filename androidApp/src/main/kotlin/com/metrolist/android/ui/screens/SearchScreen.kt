@@ -111,6 +111,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -358,11 +359,7 @@ fun SearchScreen(
                     Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(
-                            PaddingValues(
-                                bottom = bottomOverlayInset,
-                            ),
-                        ).graphicsLayer {
+                        .graphicsLayer {
                             alpha = backProgress
                             val scale = 0.96f + (0.04f * backProgress)
                             scaleX = scale
@@ -411,6 +408,7 @@ fun SearchScreen(
                     onClearHistory = searchViewModel::clearSearchHistory,
                     onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
                     onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
+                    bottomContentPadding = bottomOverlayInset,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -421,11 +419,7 @@ fun SearchScreen(
                 Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(
-                        PaddingValues(
-                            bottom = bottomOverlayInset,
-                        ),
-                    ).graphicsLayer {
+                    .graphicsLayer {
                         if (backProgress > 0f) {
                             translationX = size.width * 0.32f * backProgress
                             alpha = 1f - (0.28f * backProgress)
@@ -501,6 +495,7 @@ fun SearchScreen(
                                     focusRequester.requestFocus()
                                     keyboardController?.show()
                                 },
+                                bottomContentPadding = bottomOverlayInset,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -529,6 +524,7 @@ fun SearchScreen(
                             onClearHistory = searchViewModel::clearSearchHistory,
                             onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
                             onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
+                            bottomContentPadding = bottomOverlayInset,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -575,6 +571,7 @@ fun SearchScreen(
                             onEpisodeClick = { episode ->
                                 playSong(episode.toSongItem(), playerConnection, scope)
                             },
+                            bottomContentPadding = bottomOverlayInset,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -846,6 +843,7 @@ private fun SearchEmptyState(
     onClearHistory: () -> Unit,
     onRemoveRecentItem: (YTItem) -> Unit,
     onClearRecentItems: () -> Unit,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     var historyItemToRemove by remember { mutableStateOf<String?>(null) }
@@ -905,7 +903,7 @@ private fun SearchEmptyState(
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(vertical = 8.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         if (recentSearchItems.isNotEmpty()) {
@@ -1105,6 +1103,7 @@ private fun SearchSuggestionsList(
     suggestions: SearchSuggestions,
     onSuggestionClick: (String) -> Unit,
     onSuggestionInsert: (String) -> Unit,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val querySuggestions = suggestions.queries.take(5)
@@ -1117,7 +1116,7 @@ private fun SearchSuggestionsList(
                 .imePadding()
                 .focusGroup()
                 .focusRestorer(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Query suggestions
@@ -1449,6 +1448,7 @@ private fun SearchResultsList(
     onPlaylistMenuClick: (PlaylistItem) -> Unit,
     onPodcastClick: (PodcastItem) -> Unit,
     onEpisodeClick: (EpisodeItem) -> Unit,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val summaries = searchSummary?.summaries.orEmpty()
@@ -1471,7 +1471,7 @@ private fun SearchResultsList(
     LazyColumn(
         state = listState,
         modifier = modifier.focusGroup().focusRestorer(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = 24.dp + bottomContentPadding),
     ) {
         item(key = "search_filter_chips") {
             SearchFilterChips(
@@ -1948,7 +1948,7 @@ private fun SongContextMenu(
             MenuAction(stringResource(R.string.play_next), MetrolistIcons.Filled.SkipNext, onPlayNext)
             MenuAction(stringResource(R.string.add_to_queue), MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
             MenuAction(stringResource(R.string.add_to_playlist), MetrolistIcons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
-            speedDialToggle?.let { toggle ->
+            speedDialToggle.let { toggle ->
                 MenuAction(
                     stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
                     MetrolistIcons.Filled.PushPin,
@@ -1987,7 +1987,7 @@ private fun AlbumContextMenu(
             MenuAction(stringResource(R.string.play_album), MetrolistIcons.Filled.PlayArrow, onPlayAlbum)
             MenuAction(stringResource(R.string.add_to_queue), MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
             MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
-            speedDialToggle?.let { toggle ->
+            speedDialToggle.let { toggle ->
                 MenuAction(
                     stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
                     MetrolistIcons.Filled.PushPin,
@@ -2024,7 +2024,7 @@ private fun ArtistContextMenu(
 
             MenuAction(stringResource(R.string.shuffle_artist), MetrolistIcons.Filled.Shuffle, onShuffleArtist)
             MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
-            speedDialToggle?.let { toggle ->
+            speedDialToggle.let { toggle ->
                 MenuAction(
                     stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
                     MetrolistIcons.Filled.PushPin,
@@ -2063,7 +2063,7 @@ private fun PlaylistContextMenu(
             MenuAction(stringResource(R.string.play_playlist), MetrolistIcons.Filled.PlayArrow, onPlayPlaylist)
             MenuAction(stringResource(R.string.shuffle_playlist), MetrolistIcons.Filled.Shuffle, onShufflePlaylist)
             MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
-            speedDialToggle?.let { toggle ->
+            speedDialToggle.let { toggle ->
                 MenuAction(
                     stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
                     MetrolistIcons.Filled.PushPin,

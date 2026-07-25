@@ -112,6 +112,7 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.AccountMenu
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
+import com.metrolist.desktop.utils.MacWindowUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
 import com.metrolist.shared.model.RepeatMode
@@ -233,7 +234,7 @@ fun WindowScope.CustomTitleBar(
             ) {
                 if (isMacOS) {
                     if (Settings.shared.enableSystemWindowFrame) {
-                        Spacer(Modifier.width(78.dp))
+                        Spacer(Modifier.width(if (isWindowFullscreen) 0.dp else 78.dp))
                     } else {
                         WindowControls(
                             onClose = onClose,
@@ -472,7 +473,7 @@ fun WindowScope.TopBarWithPlayer(
             ) {
                 if (isMacOS) {
                     if (Settings.shared.enableSystemWindowFrame) {
-                        Spacer(Modifier.width(78.dp))
+                        Spacer(Modifier.width(if (isWindowFullscreen) 0.dp else 78.dp))
                     } else {
                         WindowControls(
                             onClose = onClose,
@@ -873,12 +874,12 @@ fun WindowScope.TopBarWithPlayer(
                         }
 
                         IconButton(
-                            onClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                            onClick = PlayerState::toggleFullscreen,
                             modifier = Modifier.size(40.dp),
                         ) {
                             Icon(
-                                if (PlayerState.isExpanded) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                                contentDescription = if (PlayerState.isExpanded) "Exit fullscreen" else "Fullscreen",
+                                if (UiState.isPlayerFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                                contentDescription = if (UiState.isPlayerFullscreen) "Exit fullscreen" else "Fullscreen",
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -967,7 +968,7 @@ fun NavigationButtons(colorScheme: ColorScheme) {
     TactileIconButton(
         onClick = {
             NavigationState.goBack()?.let { entry ->
-                PlayerState.isExpanded = false
+                PlayerState.exitFullscreen()
                 UiState.showSignIn = false
                 UiState.showSettings = false
                 UiState.showIntegrations = false
@@ -999,7 +1000,7 @@ fun NavigationButtons(colorScheme: ColorScheme) {
     TactileIconButton(
         onClick = {
             NavigationState.goForward()?.let { entry ->
-                PlayerState.isExpanded = false
+                PlayerState.exitFullscreen()
                 UiState.showSignIn = false
                 UiState.showSettings = false
                 UiState.showIntegrations = false
@@ -1052,7 +1053,12 @@ fun rememberIsWindowFullscreen(window: java.awt.Window): Boolean {
                 } catch (_: Exception) {
                     false
                 }
-            val currentFullscreen = placementFullscreen || isNativeSpaceFullscreen
+            val awtFullscreen = window.graphicsConfiguration?.device?.fullScreenWindow === window
+            val currentFullscreen =
+                placementFullscreen ||
+                    awtFullscreen ||
+                    isNativeSpaceFullscreen ||
+                    MacWindowUtils.isNativeFullscreen(window)
             if (isFullscreen != currentFullscreen) {
                 isFullscreen = currentFullscreen
             }
@@ -1226,7 +1232,7 @@ fun M3ExpressiveSearchBar(
 
                                 Key.Enter -> {
                                     if (isSearchFocused) {
-                                        PlayerState.isExpanded = false
+                                        PlayerState.exitFullscreen()
                                         val targetQuery = if (selectedIndex in history.indices) history[selectedIndex] else searchText
                                         if (targetQuery.isNotBlank()) {
                                             SearchState.addSearchQuery(targetQuery)
@@ -1263,7 +1269,7 @@ fun M3ExpressiveSearchBar(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions =
                 KeyboardActions(onSearch = {
-                    PlayerState.isExpanded = false
+                    PlayerState.exitFullscreen()
                     SearchState.addSearchQuery(searchText)
                     if (SearchState.search(searchText)) onSearchChange("")
                     focusManager.clearFocus()
@@ -1356,7 +1362,7 @@ fun M3ExpressiveSearchBar(
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(bg)
                                     .clickable {
-                                        PlayerState.isExpanded = false
+                                        PlayerState.exitFullscreen()
                                         onSearchChange(query)
                                         SearchState.addSearchQuery(query)
                                         if (SearchState.search(query)) onSearchChange("")

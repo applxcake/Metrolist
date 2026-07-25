@@ -201,7 +201,7 @@ private fun SidebarSearchField(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions =
                             KeyboardActions(onSearch = {
-                                PlayerState.isExpanded = false
+                                PlayerState.exitFullscreen()
                                 SearchState.addSearchQuery(searchText)
                                 if (SearchState.search(searchText)) onSearchChange("")
                                 focusManager.clearFocus()
@@ -241,7 +241,7 @@ private fun SidebarSearchField(
                         DropdownMenuItem(
                             text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
                             onClick = {
-                                PlayerState.isExpanded = false
+                                PlayerState.exitFullscreen()
                                 onSearchChange(query)
                                 SearchState.addSearchQuery(query)
                                 if (SearchState.search(query)) onSearchChange("")

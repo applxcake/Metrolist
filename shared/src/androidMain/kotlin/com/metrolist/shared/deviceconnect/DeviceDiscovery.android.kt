@@ -11,7 +11,11 @@ package com.metrolist.shared.deviceconnect
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Build
 import android.util.Log
+import androidx.annotation.RequiresApi
+import java.net.Inet4Address
+import java.util.concurrent.ConcurrentHashMap
 
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
@@ -23,6 +27,7 @@ actual class DeviceDiscoveryController actual constructor(
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
+    private val serviceInfoCallbacks = ConcurrentHashMap<String, Any>()
 
     actual fun registerService(
         instanceName: String,
@@ -84,45 +89,116 @@ actual class DeviceDiscoveryController actual constructor(
                 override fun onDiscoveryStopped(serviceType: String?) {}
 
                 override fun onServiceFound(service: NsdServiceInfo) {
-                    nsd.resolveService(service, makeResolveListener(onFound))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        registerServiceInfoCallback(service, onFound, onLost)
+                    } else {
+                        resolveServiceLegacy(service, onFound)
+                    }
                 }
 
                 override fun onServiceLost(service: NsdServiceInfo) {
-                    val lost = byName.remove(service.serviceName)
-                    onLost(lost ?: DiscoveredDevice(service.serviceName, service.serviceName, "", "", 0))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        unregisterServiceInfoCallback(service.serviceName)
+                    }
+                    byName.remove(service.serviceName)?.let(onLost)
                 }
             }
         discoveryListener = listener
         nsd.discoverServices(DeviceConnectManager.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
     }
 
-    private fun makeResolveListener(onFound: (DiscoveredDevice) -> Unit): NsdManager.ResolveListener =
-        object : NsdManager.ResolveListener {
-            override fun onResolveFailed(
-                serviceInfo: NsdServiceInfo?,
-                errorCode: Int,
-            ) {}
+    @Suppress("DEPRECATION")
+    private fun resolveServiceLegacy(
+        service: NsdServiceInfo,
+        onFound: (DiscoveredDevice) -> Unit,
+    ) {
+        nsd.resolveService(
+            service,
+            object : NsdManager.ResolveListener {
+                override fun onResolveFailed(
+                    serviceInfo: NsdServiceInfo?,
+                    errorCode: Int,
+                ) {}
 
-            override fun onServiceResolved(service: NsdServiceInfo) {
-                val host = service.host?.hostAddress ?: return
-                val deviceId = attr(service, "deviceId")
-                val deviceName = attr(service, "deviceName")
-                if (deviceId.isBlank() || deviceId == localDeviceId) return
-                val device = DiscoveredDevice(service.serviceName, deviceId, deviceName, host, service.port)
-                byName[service.serviceName] = device
-                onFound(device)
+                override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                    handleResolvedService(serviceInfo, onFound)
+                }
+            },
+        )
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun registerServiceInfoCallback(
+        service: NsdServiceInfo,
+        onFound: (DiscoveredDevice) -> Unit,
+        onLost: (DiscoveredDevice) -> Unit,
+    ) {
+        val serviceName = service.serviceName
+        val callback =
+            object : NsdManager.ServiceInfoCallback {
+                override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                    serviceInfoCallbacks.remove(serviceName, this)
+                }
+
+                override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
+                    handleResolvedService(serviceInfo, onFound)
+                }
+
+                override fun onServiceLost() {
+                    byName.remove(serviceName)?.let(onLost)
+                }
+
+                override fun onServiceInfoCallbackUnregistered() {
+                    serviceInfoCallbacks.remove(serviceName, this)
+                }
             }
+        if (serviceInfoCallbacks.putIfAbsent(serviceName, callback) != null) return
+        runCatching { nsd.registerServiceInfoCallback(service, ctx.mainExecutor, callback) }
+            .onFailure { serviceInfoCallbacks.remove(serviceName, callback) }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun unregisterServiceInfoCallback(serviceName: String) {
+        val callback = serviceInfoCallbacks.remove(serviceName) as? NsdManager.ServiceInfoCallback ?: return
+        runCatching { nsd.unregisterServiceInfoCallback(callback) }
+    }
+
+    private fun handleResolvedService(
+        service: NsdServiceInfo,
+        onFound: (DiscoveredDevice) -> Unit,
+    ) {
+        val host = hostAddress(service) ?: return
+        val deviceId = attr(service, "deviceId")
+        val deviceName = attr(service, "deviceName")
+        if (deviceId.isBlank() || deviceId == localDeviceId) return
+        val device = DiscoveredDevice(service.serviceName, deviceId, deviceName, host, service.port)
+        byName[service.serviceName] = device
+        onFound(device)
+    }
+
+    private fun hostAddress(service: NsdServiceInfo): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            service.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress
+                ?: service.hostAddresses.firstOrNull()?.hostAddress
+        } else {
+            legacyHostAddress(service)
         }
+
+    @Suppress("DEPRECATION")
+    private fun legacyHostAddress(service: NsdServiceInfo): String? = service.host?.hostAddress
 
     private fun attr(
         service: NsdServiceInfo,
         key: String,
     ): String {
         val bytes = service.attributes[key] ?: return ""
-        return (bytes as? ByteArray)?.toString(Charsets.UTF_8) ?: bytes.contentToString()
+        return bytes.toString(Charsets.UTF_8)
     }
 
     actual fun stopDiscovery() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            serviceInfoCallbacks.keys.toList().forEach(::unregisterServiceInfoCallback)
+        }
         discoveryListener?.let { nsd.stopServiceDiscovery(it) }
         discoveryListener = null
     }

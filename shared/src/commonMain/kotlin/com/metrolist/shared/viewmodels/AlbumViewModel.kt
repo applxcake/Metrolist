@@ -7,8 +7,10 @@ import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -35,6 +37,8 @@ class AlbumViewModel(
 
     private val _errorMessage = mutableStateOf<String?>(null)
     val errorMessage: State<String?> = _errorMessage
+    private var loadJob: Job? = null
+    private var loadGeneration = 0L
 
     init {
         scope.launch {
@@ -47,19 +51,26 @@ class AlbumViewModel(
 
     fun loadAlbum(albumId: String? = _albumId.value) {
         if (albumId == null) return
+        val generation = ++loadGeneration
         _albumId.value = albumId
-        scope.launch {
-            _isLoading.value = true
-            _errorMessage.value = null
-            try {
-                val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
-                setAlbumPage(albumPage)
-            } catch (t: Throwable) {
-                _errorMessage.value = t.message ?: "Unknown error"
-            } finally {
-                _isLoading.value = false
+        loadJob?.cancel()
+        loadJob =
+            scope.launch {
+                _isLoading.value = true
+                _errorMessage.value = null
+                try {
+                    val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
+                    if (generation == loadGeneration) setAlbumPage(albumPage)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    if (generation == loadGeneration) {
+                        _errorMessage.value = t.message ?: "Unknown error"
+                    }
+                } finally {
+                    if (generation == loadGeneration) _isLoading.value = false
+                }
             }
-        }
     }
 
     fun refresh() {

@@ -137,7 +137,7 @@ fun ExpandedPlayerView(
                     }
 
                     // Close button
-                    IconButton(onClick = { PlayerState.isExpanded = false }) {
+                    IconButton(onClick = PlayerState::exitFullscreen) {
                         Icon(MetrolistIcons.Default.Close, contentDescription = "Close")
                     }
                 }

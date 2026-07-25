@@ -1,6 +1,5 @@
 package com.metrolist.android.ui.components
 
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,11 +76,11 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
+import com.metrolist.android.constants.AnchoredMiniPlayerHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -110,14 +109,10 @@ fun AnchoredMiniPlayer(
     if (currentSong == null) return
     val song = currentSong!!
 
-    val channelId = song.artists.firstOrNull { it.id?.startsWith("UC") == true }?.id
     val isLiked = SongLikeState.isLiked(song.id)
     val buttonBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
     val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
     val context = LocalContext.current
-    val subscribedMessage = stringResource(R.string.subscribed)
-    val subscribeFailedMessage = stringResource(R.string.subscribe_failed)
-    var subscribedChannelId by remember { mutableStateOf<String?>(null) }
 
     val layoutDirection = LocalLayoutDirection.current
     val coroutineScope = rememberCoroutineScope()
@@ -147,7 +142,7 @@ fun AnchoredMiniPlayer(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(120.dp)
+                .height(AnchoredMiniPlayerHeight)
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                 .offset(y = 9.dp)
                 .pointerInput(Unit) {
@@ -278,7 +273,7 @@ fun AnchoredMiniPlayer(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
+                    .height(AnchoredMiniPlayerHeight)
                     .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                     .clip(
                         RoundedCornerShape(
@@ -303,7 +298,7 @@ fun AnchoredMiniPlayer(
             // and draw the artwork behind the content so it is cropped to the miniplayer.
             colors =
                 CardDefaults.cardColors(
-                    containerColor = if (useBlurMiniPlayer || useGradientMiniPlayer) Color.Transparent else backgroundColor,
+                    containerColor = backgroundColor,
                 ),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -402,36 +397,6 @@ fun AnchoredMiniPlayer(
                             .size(40.dp)
                             .clip(CircleShape)
                             .border(1.dp, buttonBorderColor, CircleShape)
-
-                    if (channelId != null) {
-                        val isSubscribed = channelId == subscribedChannelId
-                        Box(
-                            modifier =
-                                btnModifier
-                                    .clickable(enabled = !isSubscribed) {
-                                        coroutineScope.launch {
-                                            val subscribed = GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
-                                            if (subscribed) subscribedChannelId = channelId
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    if (subscribed) subscribedMessage else subscribeFailedMessage,
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                        }
-                                    },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Default.Add,
-                                contentDescription = stringResource(R.string.subscribe),
-                                modifier = Modifier.size(20.dp),
-                                tint = iconTint,
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
 
                     Box(
                         modifier =

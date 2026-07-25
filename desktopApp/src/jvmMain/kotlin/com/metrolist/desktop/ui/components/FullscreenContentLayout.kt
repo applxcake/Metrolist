@@ -129,7 +129,7 @@ fun FullscreenContentLayout(
                     Spacer(Modifier.height(24.dp))
 
                     IconButton(
-                        onClick = { PlayerState.isExpanded = false },
+                        onClick = PlayerState::exitFullscreen,
                         modifier =
                             Modifier
                                 .align(Alignment.End)
@@ -156,12 +156,14 @@ fun FullscreenContentLayout(
 
                     AnimatedVisibility(
                         visible = UiState.showLyricsDrawer,
-                        enter = expandVertically(
-                            animationSpec = tween(400, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
-                        ) + fadeIn(tween(350)),
-                        exit = shrinkVertically(
-                            animationSpec = tween(300, easing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)),
-                        ) + fadeOut(tween(250)),
+                        enter =
+                            expandVertically(
+                                animationSpec = tween(400, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
+                            ) + fadeIn(tween(350)),
+                        exit =
+                            shrinkVertically(
+                                animationSpec = tween(300, easing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)),
+                            ) + fadeOut(tween(250)),
                     ) {
                         Box(
                             modifier =

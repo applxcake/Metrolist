@@ -362,9 +362,7 @@ class LibraryViewModel(
                     }
                 }
 
-                is PodcastItem, is EpisodeItem, is BrowseItem -> {
-                    Unit
-                }
+                is PodcastItem, is EpisodeItem, is BrowseItem -> {}
             }
         }
         if (reconcile) {

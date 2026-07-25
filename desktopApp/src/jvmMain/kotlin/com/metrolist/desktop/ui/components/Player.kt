@@ -812,6 +812,10 @@ fun PlayerSlider(
     modifier: Modifier = Modifier,
     isFocused: Boolean = false,
 ) {
+    val trackThickness =
+        Settings.shared.sliderTrackThicknessDp
+            .coerceIn(2f, 10f)
+            .dp
     val sliderColors =
         SliderDefaults.colors(
             activeTrackColor = color,
@@ -819,13 +823,14 @@ fun PlayerSlider(
             inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
         )
     when (style) {
-        SliderStyle.WAVY -> {
+        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
             WavySlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 isPlaying = isPlaying,
                 colors = sliderColors,
+                strokeWidth = trackThickness,
                 modifier = modifier,
             )
         }
@@ -837,11 +842,12 @@ fun PlayerSlider(
                 onValueChangeFinished = onValueChangeFinished,
                 isPlaying = isPlaying,
                 colors = sliderColors,
+                strokeWidth = trackThickness,
                 modifier = modifier,
             )
         }
 
-        SliderStyle.SLIM -> {
+        SliderStyle.SLIM, SliderStyle.LINEAR -> {
             Slider(
                 value = value,
                 onValueChange = onValueChange,
@@ -855,7 +861,7 @@ fun PlayerSlider(
                     PlayerSliderTrack(
                         sliderState = sliderState,
                         colors = sliderColors,
-                        trackHeight = if (isFocused) 10.dp else 6.dp,
+                        trackHeight = if (isFocused) trackThickness + 4.dp else trackThickness,
                     )
                 },
                 modifier = modifier.height(if (isFocused) 48.dp else 32.dp),
@@ -869,6 +875,13 @@ fun PlayerSlider(
                 onValueChangeFinished = onValueChangeFinished,
                 colors = sliderColors,
                 modifier = modifier,
+                track = { sliderState ->
+                    PlayerSliderTrack(
+                        sliderState = sliderState,
+                        colors = sliderColors,
+                        trackHeight = trackThickness,
+                    )
+                },
             )
         }
     }
@@ -1266,7 +1279,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         null
                                     },
                                 showMiniplayer = PlayerState.showMiniplayer,
-                                onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                                onFullscreenClick = PlayerState::toggleFullscreen,
                                 isFullscreen = PlayerState.isExpanded,
                                 onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
                                 isShuffled = PlayerState.shuffleEnabled,
@@ -1289,7 +1302,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 compact = true,
                                 volume = PlayerState.volume,
                                 onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                                onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                                onFullscreenClick = PlayerState::toggleFullscreen,
                                 isFullscreen = PlayerState.isExpanded,
                             )
                         } else if (isCompact) {
@@ -1375,7 +1388,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                     isLyricsActive = UiState.showLyricsDrawer,
                                     onToggleFullscreen =
                                         if (!showAllActions) {
-                                            { PlayerState.isExpanded = !PlayerState.isExpanded }
+                                            PlayerState::toggleFullscreen
                                         } else {
                                             null
                                         },

@@ -7,6 +7,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
@@ -125,6 +126,9 @@ class ExoMusicPlayer {
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _isPlaybackRequested = MutableStateFlow(false)
+    val isPlaybackRequested: StateFlow<Boolean> = _isPlaybackRequested.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -266,6 +270,7 @@ class ExoMusicPlayer {
                 .apply {
                     setHandleAudioBecomingNoisy(true)
                     applyAudioPreferences(this)
+                    playbackParameters = PlaybackParameters(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
                     addListener(
                         object : Player.Listener {
                             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -273,6 +278,7 @@ class ExoMusicPlayer {
                             }
 
                             override fun onPlaybackStateChanged(playbackState: Int) {
+                                _isPlaybackRequested.value = shouldPresentPlaying(playWhenReady, playbackState)
                                 updateInitialBufferRecovery(playbackState)
                                 when (playbackState) {
                                     Player.STATE_ENDED -> {
@@ -280,7 +286,7 @@ class ExoMusicPlayer {
                                     }
 
                                     Player.STATE_READY -> {
-                                        _duration.value = duration.coerceAtLeast(0L)
+                                        updateResolvedDuration(duration)
                                     }
 
                                     else -> {}
@@ -291,6 +297,7 @@ class ExoMusicPlayer {
                                 playWhenReady: Boolean,
                                 reason: Int,
                             ) {
+                                _isPlaybackRequested.value = shouldPresentPlaying(playWhenReady, playbackState)
                                 updateInitialBufferRecovery(playbackState)
                             }
 
@@ -397,7 +404,7 @@ class ExoMusicPlayer {
             while (isActive) {
                 exoPlayer?.let { player ->
                     if (player.duration > 0) {
-                        _duration.value = player.duration.coerceAtLeast(0L)
+                        updateResolvedDuration(player.duration)
                     }
                     _currentPosition.value = player.currentPosition.coerceAtLeast(0L)
                     updateCrossfade(player)
@@ -481,6 +488,24 @@ class ExoMusicPlayer {
         _duration.value = songs.getOrNull(startIndex.coerceIn(0, songs.lastIndex))?.duration?.times(1000L) ?: 0L
     }
 
+    private fun updateResolvedDuration(durationMs: Long) {
+        val resolvedDurationMs = durationMs.coerceAtLeast(0L)
+        _duration.value = resolvedDurationMs
+        if (resolvedDurationMs <= 0L) return
+
+        val index = currentMediaItemIndex
+        val current = _songQueue.value.getOrNull(index) ?: return
+        val knownDuration = current.duration
+        if (knownDuration != null && knownDuration > 0L) return
+
+        val updated = current.copy(duration = (resolvedDurationMs + 500L) / 1_000L)
+        val songs = _songQueue.value.toMutableList()
+        songs[index] = updated
+        knownSongsByVideoId[updated.id] = updated
+        _songQueue.value = songs
+        if (_currentSong.value?.id == updated.id) _currentSong.value = updated
+    }
+
     fun pause() {
         cancelCrossfade()
         exoPlayer?.pause()
@@ -499,6 +524,7 @@ class ExoMusicPlayer {
         _effectiveArtworkSongId = null
         _currentSong.value = null
         _isPlaying.value = false
+        _isPlaybackRequested.value = false
         _currentPosition.value = 0L
         _duration.value = 0L
         currentResource = null

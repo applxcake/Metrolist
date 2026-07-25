@@ -23,7 +23,8 @@ class LyricsMultipleSpacesTest {
             title=Test
             artist=Test
 
-            <00:01.000>Hello  <00:02.000><00:02.000>World   <00:03.000>
+            [lyrics]
+            [00:01.000~00:03.000]<00:01.000>Hello  <00:02.000><00:02.000>World   <00:03.000>
         """.trimIndent()
 
         val parsed = MlxParser.parse(mlx)

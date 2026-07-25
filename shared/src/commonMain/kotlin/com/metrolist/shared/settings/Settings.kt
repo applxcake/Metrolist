@@ -28,6 +28,8 @@ import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
+import com.metrolist.shared.constants.PlaybackSpeedKey
+import com.metrolist.shared.constants.PlayerArtworkBlurStrengthKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
@@ -36,6 +38,7 @@ import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.ShowBottomNavHomeKey
 import com.metrolist.shared.constants.ShowBottomNavLibraryKey
 import com.metrolist.shared.constants.ShowBottomNavSearchKey
+import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
@@ -110,8 +113,11 @@ class Settings(
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
-    var playerBackgroundStyle by preference(PlayerBackgroundStyle.BLURRED_ARTWORK)
-    var sliderStyle by preference(SliderStyle.DEFAULT)
+    var playerBackgroundStyle by preference(PlayerBackgroundStyle.SOLID)
+    var sliderStyle by preference(SliderStyle.SQUIGGLY)
+    var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey.name, 5f)
+    var playbackSpeed by preference(PlaybackSpeedKey.name, 1f)
+    var playerArtworkBlurStrength by preference(PlayerArtworkBlurStrengthKey.name, 1f)
     var playerType by preference(PlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
     var hidePlayerThumbnail by preference(false)
@@ -517,7 +523,15 @@ class Settings(
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =
             "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
 
-        val shared by lazy { Settings(defaultKmpSettings()) }
+        private val defaultShared by lazy { Settings(defaultKmpSettings()) }
+        private var sharedOverride: Settings? = null
+
+        val shared: Settings
+            get() = sharedOverride ?: defaultShared
+
+        internal fun replaceSharedForTest(settings: Settings?) {
+            sharedOverride = settings
+        }
 
         private val settingTypes by lazy {
             PreferenceTypeRecordingSettings().also(::Settings).types.toMap()

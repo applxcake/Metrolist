@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,12 +23,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.ui.components.EnumDialog
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadePreview
 
 @Composable
 fun PlayerSettingsScreen(colorScheme: ColorScheme) {
+    val isInListenTogetherRoom by ListenTogetherState.listenTogetherManager.isInRoom.collectAsState()
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
     ) {
@@ -90,8 +94,26 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Crossfade",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("crossfade", "fade", "transition", "duration"),
+                searchKeywords = listOf("crossfade", "fade", "transition", "duration", "playback speed", "speed"),
             ) {
+                Text(
+                    text =
+                        if (isInListenTogetherRoom) {
+                            "Playback speed: 1.00x (fixed during Listen Together)"
+                        } else {
+                            "Playback speed: %.2fx".format(Settings.shared.playbackSpeed)
+                        },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                if (!isInListenTogetherRoom) {
+                    Slider(
+                        value = Settings.shared.playbackSpeed.coerceIn(0.5f, 2f),
+                        onValueChange = { PlayerState.setPlaybackSpeed((it * 20).toInt() / 20f) },
+                        valueRange = 0.5f..2f,
+                        steps = 29,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
                 SettingsToggle(
                     title = "Crossfade",
                     subtitle = "Smoothly fades between the current and next track",

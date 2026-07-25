@@ -53,9 +53,7 @@ internal fun buildLyricsItemIndex(
                 gaps.add(LyricsGapIndex(listIndex, item.gapStartMs, item.gapEndMs, item.afterLineIndex))
             }
 
-            is LyricsListItem.Provider -> {
-                Unit
-            }
+            is LyricsListItem.Provider -> {}
         }
     }
 

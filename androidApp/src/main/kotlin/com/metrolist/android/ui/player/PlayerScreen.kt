@@ -7,10 +7,10 @@ package com.metrolist.android.ui.player
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
@@ -73,6 +73,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +92,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -143,11 +145,9 @@ import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
-import com.metrolist.android.ui.component.BottomSheet
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.SleepTimerDialog
-import com.metrolist.android.ui.component.collapsedAnchor
-import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet
@@ -186,7 +186,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun PlayerScreen(
     bottomSheetState: BottomSheetState,
@@ -335,7 +335,11 @@ fun PlayerScreen(
     val textBackgroundColor by animateColorAsState(
         targetValue =
             when (playerBackground) {
-                PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Color.White
+                PlayerBackgroundStyle.BLURRED_ARTWORK,
+                PlayerBackgroundStyle.GRADIENT,
+                PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                -> Color.White
+
                 PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
             },
         label = "TextBackgroundColor",
@@ -364,7 +368,11 @@ fun PlayerScreen(
 
     val backgroundColor =
         when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.surfaceContainer
+            PlayerBackgroundStyle.BLURRED_ARTWORK,
+            PlayerBackgroundStyle.GRADIENT,
+            PlayerBackgroundStyle.ANIMATED_GRADIENT,
+            PlayerBackgroundStyle.SOLID,
+            -> MaterialTheme.colorScheme.surfaceContainer
         }
 
     val (textButtonColor, iconButtonColor) =
@@ -464,21 +472,13 @@ fun PlayerScreen(
         val maxHeight = this.maxHeight
         val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + navigationBarBottomPadding
-
         LaunchedEffect(useLandscapeLayout, uiState.isLyricsExpanded) {
             if (useLandscapeLayout && uiState.isLyricsExpanded) {
                 viewModel.setLyricsExpanded(false)
             }
         }
 
-        val queueSheetState =
-            rememberBottomSheetState(
-                dismissedBound = queuePeekHeight,
-                collapsedBound = queuePeekHeight + 1.dp,
-                expandedBound = maxHeight,
-                initialAnchor = collapsedAnchor,
-            )
+        var showQueue by rememberSaveable { mutableStateOf(false) }
 
         var playerRootHeightPx by remember { mutableFloatStateOf(0f) }
         var songTitleTopPx by remember { mutableFloatStateOf(Float.NaN) }
@@ -537,7 +537,9 @@ fun PlayerScreen(
                 )
             } else if (isImmersive && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
-                val blurRadiusPx = if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
+                val blurRadiusPx =
+                    (if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx) *
+                        Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
@@ -592,7 +594,9 @@ fun PlayerScreen(
                 }
             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
-                val blurRadiusPx = if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
+                val blurRadiusPx =
+                    (if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx) *
+                        Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
@@ -669,7 +673,7 @@ fun PlayerScreen(
                         onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                         onToggleShuffle = viewModel::toggleShuffle,
                         onToggleRepeat = viewModel::toggleRepeat,
-                        onOpenQueue = { queueSheetState.expandSoft() },
+                        onOpenQueue = { showQueue = true },
                         onShowPlayerMenu = { showPlayerMenu = true },
                         onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                         onShareSong = viewModel::shareSong,
@@ -1046,52 +1050,54 @@ fun PlayerScreen(
                 }
             }
 
-            // Nested Queue BottomSheet
             AnimatedVisibility(
                 visible = !uiState.isLyricsExpanded,
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                BottomSheet(
-                    state = queueSheetState,
-                    modifier = Modifier.fillMaxSize(),
-                    background = {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Transparent),
-                        )
-                    },
-                    onDismiss = null,
-                    collapsedContent = {
-                        if (!useLandscapeLayout) {
-                            BottomControlButtons(
-                                sleepTimerState = sleepTimerState,
-                                onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
-                                isShuffleOn = isShuffleOn,
-                                onToggleShuffle = viewModel::toggleShuffle,
-                                repeatMode = repeatMode,
-                                onToggleRepeat = viewModel::toggleRepeat,
-                                navigationBarBottomPadding = navigationBarBottomPadding,
-                                onOpenQueue = { queueSheetState.expandSoft() },
-                                onShowPlayerMenu = { showPlayerMenu = true },
-                                isLyricsVisible = uiState.isLyricsVisible,
-                                onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                                isListenTogetherGuest = isListenTogetherGuest,
-                                playerType = playerType,
-                            )
-                        }
-                    },
+                if (!useLandscapeLayout) {
+                    BottomControlButtons(
+                        sleepTimerState = sleepTimerState,
+                        onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
+                        isShuffleOn = isShuffleOn,
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        repeatMode = repeatMode,
+                        onToggleRepeat = viewModel::toggleRepeat,
+                        navigationBarBottomPadding = navigationBarBottomPadding,
+                        onOpenQueue = { showQueue = true },
+                        onShowPlayerMenu = { showPlayerMenu = true },
+                        isLyricsVisible = uiState.isLyricsVisible,
+                        onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                        isListenTogetherGuest = isListenTogetherGuest,
+                        playerType = playerType,
+                    )
+                }
+            }
+
+            if (showQueue) {
+                AdaptiveModalBottomSheet(
+                    onDismissRequest = { showQueue = false },
+                    sheetMaxWidth = screenWidth,
+                    dragHandle = { QueueSheetDragHandle() },
                 ) {
                     QueueScreen(
-                        onClose = { queueSheetState.collapseSoft() },
-                        onNavigateToAlbum = onNavigateToAlbum,
-                        onNavigateToArtist = onNavigateToArtist,
-                        onNavigateToListenTogether = onNavigateToListenTogether,
-                        modifier = Modifier.fillMaxSize(),
-                        nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
-                        backHandlerEnabled = isPlayerBackHandlerEnabled && queueSheetState.progress > 0.2f,
+                        onClose = { showQueue = false },
+                        onShowSleepTimer = { showSleepTimerDialog = true },
+                        onNavigateToAlbum = { albumId ->
+                            showQueue = false
+                            onNavigateToAlbum(albumId)
+                        },
+                        onNavigateToArtist = { artistId ->
+                            showQueue = false
+                            onNavigateToArtist(artistId)
+                        },
+                        onNavigateToListenTogether = {
+                            showQueue = false
+                            onNavigateToListenTogether()
+                        },
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        backHandlerEnabled = true,
                     )
                 }
             }
@@ -1099,10 +1105,13 @@ fun PlayerScreen(
             if (showPlayerMenu) {
                 val pc = LocalPlayerConnection.current
                 val volume by pc?.volume?.collectAsState() ?: remember { mutableStateOf(1f) }
+                val playbackSpeed by pc?.playbackSpeed?.collectAsState() ?: remember { mutableStateOf(1f) }
                 PlayerMenu(
                     playerViewModel = viewModel,
                     volume = volume,
                     onVolumeChange = { pc?.setVolume(it) },
+                    playbackSpeed = playbackSpeed,
+                    onPlaybackSpeedChange = { pc?.setPlaybackSpeed(it) },
                     onDismiss = { showPlayerMenu = false },
                     onNavigateToAlbum = onNavigateToAlbum,
                     onNavigateToArtist = onNavigateToArtist,
@@ -1506,6 +1515,8 @@ private fun PlayerActionButtons(
                     onShareSong()
                 },
                 likeIconTint = if (isLiked) MaterialTheme.colorScheme.error else null,
+                groupHeight = 56.dp,
+                iconSize = 24.dp,
             )
         }
     }
@@ -1636,6 +1647,8 @@ private fun PlayerActionRow(
             onLikeClick = onLikeClick,
             onShareClick = onShareClick,
             likeIconTint = likeIconTint,
+            groupHeight = 56.dp,
+            iconSize = 24.dp,
             modifier = modifier,
         )
     }
@@ -1679,6 +1692,12 @@ private fun BottomControlButtons(
                 .fillMaxWidth()
                 .height(controlHeight + navigationBarBottomPadding),
     ) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .clickable(onClick = onOpenQueue),
+        )
         Row(
             modifier =
                 Modifier
@@ -1956,7 +1975,7 @@ private fun PlayerProgressSlider(
     val sliderStyle =
         if (reduceVisualEffects) {
             when (requestedSliderStyle) {
-                SliderStyle.LINEAR_WAVY, SliderStyle.SQUIGGLY -> SliderStyle.LINEAR
+                SliderStyle.WAVY, SliderStyle.LINEAR_WAVY, SliderStyle.SQUIGGLY -> SliderStyle.SLIM
                 else -> requestedSliderStyle
             }
         } else {
@@ -1968,6 +1987,10 @@ private fun PlayerProgressSlider(
             activeTrackColor = MaterialTheme.colorScheme.primary,
             inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
         )
+    val trackThickness =
+        Settings.shared.sliderTrackThicknessDp
+            .coerceIn(2f, 10f)
+            .dp
     val onValueChange: (Float) -> Unit = { newValue ->
         if (canSeek) {
             if (!isDraggingSlider) isDraggingSlider = true
@@ -1991,7 +2014,7 @@ private fun PlayerProgressSlider(
     }
 
     when (sliderStyle) {
-        SliderStyle.LINEAR -> {
+        SliderStyle.LINEAR, SliderStyle.SLIM -> {
             Slider(
                 value = sliderDisplayValue,
                 onValueChange = onValueChange,
@@ -2004,13 +2027,13 @@ private fun PlayerProgressSlider(
                     PlayerSliderTrack(
                         sliderState = sliderState,
                         colors = sliderColors,
-                        trackHeight = 4.dp,
+                        trackHeight = trackThickness,
                     )
                 },
             )
         }
 
-        SliderStyle.LINEAR_WAVY -> {
+        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
             WavySlider(
                 value = sliderDisplayValue,
                 onValueChange = onValueChange,
@@ -2019,6 +2042,7 @@ private fun PlayerProgressSlider(
                 colors = sliderColors,
                 modifier = Modifier.fillMaxWidth(),
                 isPlaying = isPlaying,
+                strokeWidth = trackThickness,
             )
         }
 
@@ -2029,19 +2053,26 @@ private fun PlayerProgressSlider(
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
                 isPlaying = isPlaying,
+                strokeWidth = trackThickness,
                 colors = sliderColors,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        SliderStyle.DEFAULT, SliderStyle.WAVY, SliderStyle.SLIM -> {
+        SliderStyle.DEFAULT -> {
+            val defaultSliderColors =
+                SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
             Slider(
                 value = sliderDisplayValue,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
                 modifier = Modifier.fillMaxWidth(),
-                colors = sliderColors,
+                colors = defaultSliderColors,
             )
         }
     }
@@ -2290,13 +2321,10 @@ private fun FullscreenThumbnailBackground(
                 }
             }
 
-            PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> {
-                Unit
-            }
-
-            PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                Unit
-            }
+            PlayerBackgroundStyle.ANIMATED_GRADIENT,
+            PlayerBackgroundStyle.SOLID,
+            PlayerBackgroundStyle.BLURRED_ARTWORK,
+            -> {}
         }
 
         Crossfade(
@@ -2621,7 +2649,11 @@ private fun FullscreenBlurredBackdropCanvas(
                     dstHeight = fullHeightPx,
                 )
             }
-        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
+        val effectiveBlurRadius =
+            (
+                (if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius).value *
+                    Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
+            ).dp
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
         val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 
@@ -2666,7 +2698,11 @@ private fun FullscreenMirroredBlurCanvas(
                     zoneHeight = seamPx,
                 )
             }
-        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
+        val effectiveBlurRadius =
+            (
+                (if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius).value *
+                    Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
+            ).dp
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
         val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 

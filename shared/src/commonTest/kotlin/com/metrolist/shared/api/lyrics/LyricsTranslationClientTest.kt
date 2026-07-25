@@ -8,6 +8,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -104,6 +107,49 @@ class LyricsTranslationClientTest {
 
             assertEquals(listOf("Hola", "Mundo"), result.translatedLines)
             kotlin.test.assertFalse(capturedBody.contains("additionalProperties"))
+        }
+
+    @Test
+    fun anthropicRequestUsesToolSchemaAndAnthropicHeaders() =
+        runBlocking {
+            var capturedBody = ""
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        assertEquals("test-key", request.headers["x-api-key"])
+                        assertEquals("2023-06-01", request.headers["anthropic-version"])
+                        capturedBody = (request.body as io.ktor.http.content.TextContent).text
+                        respond(
+                            """{"content":[{"type":"tool_use","input":{"lines":["Hola"]}}]}""",
+                            HttpStatusCode.OK,
+                            JSON_HEADERS,
+                        )
+                    },
+                )
+
+            val result =
+                LyricsTranslationClient(client)
+                    .translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "Anthropic",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://api.anthropic.com/v1/messages",
+                        model = "claude-test",
+                    ).getOrThrow()
+
+            val body = Json.parseToJsonElement(capturedBody).jsonObject
+            assertEquals("claude-test", body["model"]?.jsonPrimitive?.content)
+            assertEquals(
+                "return_lyrics_translation",
+                body["tool_choice"]
+                    ?.jsonObject
+                    ?.get("name")
+                    ?.jsonPrimitive
+                    ?.content,
+            )
+            assertEquals(listOf("Hola"), result.translatedLines)
         }
 
     private companion object {

@@ -66,6 +66,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import coil3.compose.AsyncImage
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalPlayerConnection
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.discord.openDiscordUrl
 import com.metrolist.android.playback.PlayerConnection
@@ -250,6 +251,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
     val yeahStr = stringResource(R.string.yeah)
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -286,7 +288,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                    .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 24.dp + miniPlayerInset),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // App Header Section

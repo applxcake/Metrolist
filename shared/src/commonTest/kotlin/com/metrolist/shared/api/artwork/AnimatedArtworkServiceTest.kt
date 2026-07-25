@@ -1,6 +1,7 @@
 package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CancellationException
@@ -12,8 +13,7 @@ class AnimatedArtworkServiceTest {
     @Test
     fun propagatesRequestCancellation(): Unit =
         runBlocking {
-            val wasEnabled = Settings.shared.enableAnimatedCovers
-            Settings.shared.enableAnimatedCovers = true
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { enableAnimatedCovers = true })
             val client = HttpClient(MockEngine { throw CancellationException("cancelled") })
 
             try {
@@ -22,7 +22,7 @@ class AnimatedArtworkServiceTest {
                 }
             } finally {
                 client.close()
-                Settings.shared.enableAnimatedCovers = wasEnabled
+                Settings.replaceSharedForTest(null)
             }
         }
 }

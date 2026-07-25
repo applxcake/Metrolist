@@ -9,6 +9,7 @@ plugins {
 }
 
 val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
+val appVersion = providers.gradleProperty("appVersion").get()
 
 sentry {
     includeProguardMapping.set(true)
@@ -42,7 +43,7 @@ android {
         minSdk = 23
         targetSdk = 37
         versionCode = 200 // high version code, since legacy android operates on <200 version codes
-        versionName = "14.0.0-a2"
+        versionName = appVersion
 
         androidResources.localeFilters += listOf("en")
 
@@ -116,42 +117,54 @@ android {
 }
 
 // Protobuf compilation: generate Java classes from listentogether.proto
-val protocConfiguration = configurations.detachedConfiguration(
-    dependencies.create("com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" +
-        org.gradle.internal.os.OperatingSystem.current().let { os ->
-            val arch = System.getProperty("os.arch").lowercase()
-            when {
-                os.isWindows -> "windows-x86_64"
-                os.isMacOsX -> "osx-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
-                else -> "linux-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
-            }
-        } + "@exe")
-)
-
-val generateProto = tasks.register<Exec>("generateProto") {
-    val protoSourceDir = rootProject.file("metroproto")
-    val outputDir = layout.buildDirectory.dir("generated/source/proto/main/java").get().asFile
-
-    inputs.file(protoSourceDir.resolve("listentogether.proto"))
-    outputs.dir(outputDir)
-
-    val protocPath = protocConfiguration.singleFile.absolutePath
-    File(protocPath).setExecutable(true)
-
-    commandLine(
-        protocPath,
-        "--java_out=$outputDir",
-        "--proto_path=$protoSourceDir",
-        "$protoSourceDir/listentogether.proto",
+val protocConfiguration =
+    configurations.detachedConfiguration(
+        dependencies.create(
+            "com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" +
+                org.gradle.internal.os.OperatingSystem.current().let { os ->
+                    val arch = System.getProperty("os.arch").lowercase()
+                    when {
+                        os.isWindows -> "windows-x86_64"
+                        os.isMacOsX -> "osx-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+                        else -> "linux-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+                    }
+                } + "@exe",
+        ),
     )
 
-    doFirst {
-        outputDir.mkdirs()
+val generateProto =
+    tasks.register<Exec>("generateProto") {
+        val protoSourceDir = rootProject.file("metroproto")
+        val outputDir =
+            layout.buildDirectory
+                .dir("generated/source/proto/main/java")
+                .get()
+                .asFile
+
+        inputs.file(protoSourceDir.resolve("listentogether.proto"))
+        outputs.dir(outputDir)
+
+        val protocPath = protocConfiguration.singleFile.absolutePath
+        File(protocPath).setExecutable(true)
+
+        commandLine(
+            protocPath,
+            "--java_out=$outputDir",
+            "--proto_path=$protoSourceDir",
+            "$protoSourceDir/listentogether.proto",
+        )
+
+        doFirst {
+            outputDir.mkdirs()
+        }
     }
-}
 
 // Wire proto generation into the Android build
-val protoOutputDir = layout.buildDirectory.dir("generated/source/proto/main/java").get().asFile
+val protoOutputDir =
+    layout.buildDirectory
+        .dir("generated/source/proto/main/java")
+        .get()
+        .asFile
 android.sourceSets.getByName("main") {
     java.directories.add(protoOutputDir.absolutePath)
 }

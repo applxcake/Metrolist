@@ -20,6 +20,12 @@ internal fun speedDialRecommendations(
     (apiQuickPicks + allApiSongs + keepListening + quickPicks + allApiItems)
         .distinctBy { it.id }
 
+internal fun <T> personalizedSection(
+    apiItems: List<T>,
+    localFallback: List<T>,
+    isFiltered: Boolean,
+): List<T> = apiItems.takeIf { it.isNotEmpty() } ?: localFallback.takeUnless { isFiltered }.orEmpty()
+
 internal fun mergeSpeedDialItems(
     pinned: List<YTItem>,
     recommendations: List<YTItem>,

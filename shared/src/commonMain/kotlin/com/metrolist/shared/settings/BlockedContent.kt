@@ -91,10 +91,24 @@ object BlockedContent {
 
     fun isBlocked(item: YTItem): Boolean =
         when (item) {
-            is SongItem -> isBlocked(item)
-            is ArtistItem -> isArtistBlocked(item.id) || AiSlopBlocklist.matches(item)
-            is AlbumItem -> item.artists.any { artist -> isArtistBlocked(artist.id) } || AiSlopBlocklist.matches(item)
-            else -> (Settings.shared.hidePodcasts && item.isPodcast) || AiSlopBlocklist.matches(item)
+            is SongItem -> {
+                isBlocked(item)
+            }
+
+            is ArtistItem -> {
+                isArtistBlocked(item.id) || AiSlopBlocklist.matches(item)
+            }
+
+            is AlbumItem -> {
+                item.artists.any { artist -> isArtistBlocked(artist.id) } ||
+                    (!Settings.shared.explicitOnly && Settings.shared.hideExplicit && item.isExplicit) ||
+                    (Settings.shared.explicitOnly && !item.isExplicit) ||
+                    AiSlopBlocklist.matches(item)
+            }
+
+            else -> {
+                (Settings.shared.hidePodcasts && item.isPodcast) || AiSlopBlocklist.matches(item)
+            }
         }
 
     fun filterSongs(songs: List<SongItem>): List<SongItem> = songs.filterNot(::isBlocked)

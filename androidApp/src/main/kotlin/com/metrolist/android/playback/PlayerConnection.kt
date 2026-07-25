@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
@@ -16,8 +17,10 @@ import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +45,7 @@ class PlayerConnection(
     private var pendingArtworkSongId: String? = null
     private var pendingArtworkUrl: String? = null
     private var radioJob: Job? = null
+    private var radioGeneration = 0L
 
     val isConnected = MutableStateFlow(false)
 
@@ -65,7 +69,10 @@ class PlayerConnection(
     val queueSongs: StateFlow<List<SongItem>> = _queueSongs
 
     private val _isQueueLoading = MutableStateFlow(false)
-    val isQueueLoading: StateFlow<Boolean> = _isQueueLoading
+    private val _isRadioLoading = MutableStateFlow(false)
+    val isQueueLoading: StateFlow<Boolean> =
+        combine(_isQueueLoading, _isRadioLoading) { queueLoading, radioLoading -> queueLoading || radioLoading }
+            .stateIn(scope, SharingStarted.Eagerly, false)
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
     val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState
@@ -89,6 +96,7 @@ class PlayerConnection(
     val shuffleModeEnabled = MutableStateFlow(false)
 
     val volume = MutableStateFlow(1f)
+    val playbackSpeed = MutableStateFlow(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
 
     init {
         bindService()
@@ -147,7 +155,7 @@ class PlayerConnection(
 
         stateCollectionJobs =
             listOf(
-                scope.launch { player.isPlaying.collect { _isPlaying.value = it } },
+                scope.launch { player.isPlaybackRequested.collect { _isPlaying.value = it } },
                 scope.launch { player.currentSong.collect { _currentSong.value = it } },
                 scope.launch { player.currentPosition.collect { _currentPosition.value = it } },
                 scope.launch { player.duration.collect { _duration.value = it } },
@@ -173,6 +181,10 @@ class PlayerConnection(
                 ) {
                     currentMediaItemIndex.value = player.currentMediaItemIndex
                     updateCanSkip()
+                }
+
+                override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                    playbackSpeed.value = playbackParameters.speed
                 }
 
                 override fun onTimelineChanged(
@@ -221,6 +233,7 @@ class PlayerConnection(
         resource: PlaybackResource,
     ) {
         if (isGuestPlaybackLocked()) return
+        cancelPendingRadio()
         service?.playSong(song, resource)
     }
 
@@ -229,6 +242,7 @@ class PlayerConnection(
         url: String,
     ) {
         if (isGuestPlaybackLocked()) return
+        cancelPendingRadio()
         service?.playSong(song, url)
     }
 
@@ -237,29 +251,66 @@ class PlayerConnection(
         startIndex: Int = 0,
         queueTitle: String? = null,
         finite: Boolean = false,
+        transientMix: Boolean = false,
     ) {
         if (isGuestPlaybackLocked()) return
-        service?.playQueue(songs, startIndex, queueTitle, finite)
+        cancelPendingRadio()
+        service?.playQueue(songs, startIndex, queueTitle, finite, transientMix)
     }
 
     fun startRadio(song: SongItem) {
         if (isGuestPlaybackLocked()) return
         radioJob?.cancel()
+        val generation = ++radioGeneration
+        _isRadioLoading.value = true
         radioJob =
             scope.launch {
-                val songs = runCatching { GlobalYouTubeRepository.instance.startRadio(song.id) }.getOrNull().orEmpty()
-                if (songs.isEmpty()) return@launch
-                val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-                withContext(Dispatchers.Main.immediate) {
-                    playQueue(songs, seedIndex, context.getString(R.string.song_radio_title, song.title))
+                try {
+                    val songs = GlobalYouTubeRepository.instance.startRadio(song.id)
+                    if (generation != radioGeneration) return@launch
+                    if (songs.isEmpty()) error(context.getString(R.string.radio_empty_error))
+                    val seedIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                    withContext(Dispatchers.Main.immediate) {
+                        if (generation == radioGeneration) {
+                            val mixSongs =
+                                songs.map { radioSong ->
+                                    if (radioSong.id == song.id) {
+                                        radioSong
+                                    } else {
+                                        radioSong.copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX)
+                                    }
+                                }
+                            service?.playQueue(
+                                mixSongs,
+                                seedIndex,
+                                context.getString(R.string.song_mix_title, song.title),
+                                transientMix = true,
+                            )
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (generation == radioGeneration) {
+                        Toast.makeText(context, e.message ?: context.getString(R.string.radio_load_error), Toast.LENGTH_LONG).show()
+                    }
+                } finally {
+                    if (generation == radioGeneration) _isRadioLoading.value = false
                 }
             }
+    }
+
+    private fun cancelPendingRadio() {
+        radioGeneration++
+        radioJob?.cancel()
+        radioJob = null
+        _isRadioLoading.value = false
     }
 
     fun togglePlayPause() {
         if (isGuestPlaybackLocked()) return
         val player = service?.player ?: return
-        if (player.isPlaying.value) {
+        if (_isPlaying.value) {
             player.pause()
         } else {
             player.resume()
@@ -317,6 +368,13 @@ class PlayerConnection(
 
     fun setPlaybackSpeedFromRemote(speed: Float) {
         service?.player?.exoPlayerInstance?.playbackParameters = PlaybackParameters(speed)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val normalizedSpeed = speed.coerceIn(0.5f, 2f)
+        Settings.shared.playbackSpeed = normalizedSpeed
+        playbackSpeed.value = normalizedSpeed
+        service?.player?.exoPlayerInstance?.playbackParameters = PlaybackParameters(normalizedSpeed)
     }
 
     fun skipToNext() {

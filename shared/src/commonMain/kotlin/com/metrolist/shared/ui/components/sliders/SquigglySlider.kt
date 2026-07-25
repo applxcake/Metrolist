@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -65,6 +66,7 @@ fun SquigglySlider(
     onValueChangeFinished: (() -> Unit)? = null,
     colors: SliderColors = SliderDefaults.colors(),
     isPlaying: Boolean = true,
+    strokeWidth: Dp = 5.dp,
 ) {
     val hasValidRange =
         valueRange.start.isFinite() &&
@@ -233,7 +235,7 @@ fun SquigglySlider(
                         scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
                     },
         ) {
-            val strokeWidth = 5.dp.toPx()
+            val strokeWidth = strokeWidth.toPx()
             val progress = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f
             val totalWidth = size.width
             val totalProgressPx = totalWidth * progress

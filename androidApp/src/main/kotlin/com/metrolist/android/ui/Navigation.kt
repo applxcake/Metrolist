@@ -246,44 +246,6 @@ sealed class Screen(
     ) : Screen()
 }
 
-/** True when the bottom mini player strip should be hidden so it does not cover the screen. */
-fun NavKey.shouldHideMiniPlayerOverlay(): Boolean {
-    if (this !is Screen) return false
-    return when (this) {
-        Screen.Settings,
-        Screen.Appearance,
-        Screen.Style,
-        Screen.PlayerStyle,
-        Screen.PlayerAudio,
-        Screen.Integrations,
-        Screen.TokenLogin,
-        Screen.Discord,
-        Screen.LastFm,
-        Screen.ListenBrainz,
-        Screen.ListenTogetherSettings,
-        Screen.ListenTogetherServer,
-        Screen.ListenTogetherBlockedUsers,
-        Screen.ListenTogetherLogs,
-        Screen.AndroidAuto,
-        Screen.ContentFilters,
-        Screen.Lyrics,
-        Screen.LyricsSource,
-        Screen.LyricsAiTranslation,
-        Screen.LyricsRomanization,
-        Screen.Privacy,
-        Screen.HiddenPlaylists,
-        Screen.BlockedSongs,
-        Screen.BlockedArtists,
-        Screen.Storage,
-        Screen.BackupRestore,
-        Screen.Updates,
-        Screen.About,
-        -> true
-
-        else -> false
-    }
-}
-
 /**
  * Handles navigation events (forward and back) by updating the navigation state.
  */
@@ -292,10 +254,16 @@ class Navigator(
 ) {
     fun navigate(route: NavKey) {
         if (route in state.backStacks.keys) {
-            // This is a top level route, just switch to it.
+            if (route == state.topLevelRoute) {
+                val stack = state.backStacks.getValue(route)
+                while (stack.size > 1) stack.removeLastOrNull()
+            }
             state.topLevelRoute = route
         } else {
-            state.backStacks[state.topLevelRoute]?.add(route)
+            val stack = state.backStacks[state.topLevelRoute] ?: return
+            if (stack.lastOrNull() != route) {
+                stack.add(route)
+            }
         }
     }
 
@@ -386,12 +354,6 @@ fun BottomBar(
                         Modifier.graphicsLayer {
                             scaleX = 0.9f + motionProgress * 0.1f
                             scaleY = scaleX
-                            rotationZ =
-                                when (screen) {
-                                    Screen.Search -> (1f - motionProgress) * -18f
-                                    Screen.Library -> (1f - motionProgress) * 8f
-                                    else -> 0f
-                                }
                             translationY = if (screen == Screen.Home) (1f - motionProgress) * 5f else 0f
                         },
                 )
@@ -540,12 +502,6 @@ fun SideNavigationRail(
                         Modifier.graphicsLayer {
                             scaleX = 0.9f + motionProgress * 0.1f
                             scaleY = scaleX
-                            rotationZ =
-                                when (screen) {
-                                    Screen.Search -> (1f - motionProgress) * -18f
-                                    Screen.Library -> (1f - motionProgress) * 8f
-                                    else -> 0f
-                                }
                             translationY = if (screen == Screen.Home) (1f - motionProgress) * 5f else 0f
                         },
                 )

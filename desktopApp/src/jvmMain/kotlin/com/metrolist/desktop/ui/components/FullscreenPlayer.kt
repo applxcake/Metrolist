@@ -80,9 +80,6 @@ fun FullscreenPlayerView(
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
     val fullscreenFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        UiState.showLyricsDrawer = true
-    }
     LaunchedEffect(PlayerState.isExpanded) {
         if (PlayerState.isExpanded) fullscreenFocusRequester.requestFocus()
     }
@@ -96,11 +93,10 @@ fun FullscreenPlayerView(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                )
-                .focusRequester(fullscreenFocusRequester)
+                ).focusRequester(fullscreenFocusRequester)
                 .onPreviewKeyEvent {
                     if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                        PlayerState.isExpanded = false
+                        PlayerState.exitFullscreen()
                         true
                     } else {
                         false
@@ -124,7 +120,9 @@ fun FullscreenPlayerView(
                 animationSpec =
                     androidx.compose.animation.core.tween(
                         durationMillis = 400,
-                        easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
+                        easing =
+                            androidx.compose.animation.core
+                                .CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
                     ),
                 label = "animatedArtworkSize",
             )
@@ -141,7 +139,7 @@ fun FullscreenPlayerView(
             val closeButton = @Composable {
                 if (isWide) {
                     IconButton(
-                        onClick = { PlayerState.isExpanded = false },
+                        onClick = PlayerState::exitFullscreen,
                         modifier =
                             Modifier
                                 .align(Alignment.TopEnd)

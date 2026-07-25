@@ -144,7 +144,7 @@ class DesktopTokenProvider : TokenProvider {
                 }
             }
             if (started) {
-                YtLogger.d(TAG, "PO token sidecar started from path=$path")
+                YtLogger.d(TAG, "PO token sidecar started")
                 return
             } else {
                 p.destroyForcibly()

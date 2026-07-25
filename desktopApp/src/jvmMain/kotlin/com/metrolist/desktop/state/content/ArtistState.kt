@@ -156,7 +156,7 @@ object ArtistState {
     ) {
         PodcastState.clear()
         if (addToHistory) NavigationState.navigateTo(artistId = id)
-        PlayerState.isExpanded = false
+        PlayerState.exitFullscreen()
         selectedArtistId = id
         PlaylistAlbumState.selectedPlaylistId = null
         PlaylistAlbumState.selectedAlbumId = null

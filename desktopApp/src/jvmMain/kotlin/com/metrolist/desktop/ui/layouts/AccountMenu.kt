@@ -5,6 +5,13 @@
 
 package com.metrolist.desktop.ui.layouts
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,23 +46,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -70,6 +71,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.sanitizeAuthUser
+import kotlinx.coroutines.launch
 
 @Composable
 fun AccountMenu(
@@ -80,7 +82,10 @@ fun AccountMenu(
     var showLoginDialog by remember { mutableStateOf(false) }
     var loginToken by remember { mutableStateOf("") }
     var loginError by remember { mutableStateOf("") }
+    var logoutError by remember { mutableStateOf<String?>(null) }
+    var isLoggingOut by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         isVisible = true
@@ -100,10 +105,10 @@ fun AccountMenu(
     Popup(
         alignment = Alignment.BottomEnd,
         offset = IntOffset(0, 4),
-        onDismissRequest = animateDismiss,
+        onDismissRequest = { if (!isLoggingOut) animateDismiss() },
         properties =
             androidx.compose.ui.window
-                .PopupProperties(focusable = false),
+                .PopupProperties(focusable = true),
     ) {
         AnimatedVisibility(
             visible = isVisible,
@@ -127,335 +132,378 @@ fun AccountMenu(
                     Modifier
                         .width(360.dp)
                         .heightIn(max = 640.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .padding(12.dp)
-                        .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                Column(
+                    modifier =
+                        Modifier
+                            .padding(12.dp)
+                            .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        "Metrolist",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.primary,
-                    )
-                    IconButton(onClick = animateDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            MetrolistIcons.Default.Close,
-                            null,
-                            modifier = Modifier.size(16.dp),
-                            tint = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainerHighest) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        if (AuthState.isSignedIn && AuthState.profilePicUrl != null) {
-                            AsyncImage(
-                                url = AuthState.profilePicUrl ?: "",
-                                modifier = Modifier.size(46.dp).clip(CircleShape),
-                                shape = CircleShape,
+                        Text(
+                            "Metrolist",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.primary,
+                        )
+                        IconButton(onClick = animateDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                MetrolistIcons.Default.Close,
+                                null,
+                                modifier = Modifier.size(16.dp),
+                                tint = colorScheme.onSurfaceVariant,
                             )
-                        } else {
-                            Box(
-                                modifier = Modifier.size(46.dp).background(colorScheme.surfaceVariant, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.AccountCircle,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                            }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            if (AuthState.isSignedIn) {
-                                Text(
-                                    text = GlobalYouTubeRepository.instance.lastAccountInfo?.name ?: "User",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                    }
+
+                    Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainerHighest) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (AuthState.isSignedIn && AuthState.profilePicUrl != null) {
+                                AsyncImage(
+                                    url = AuthState.profilePicUrl ?: "",
+                                    modifier = Modifier.size(46.dp).clip(CircleShape),
+                                    shape = CircleShape,
                                 )
-                                val email = GlobalYouTubeRepository.instance.lastAccountInfo?.email
-                                if (email != null) {
+                            } else {
+                                Box(
+                                    modifier = Modifier.size(46.dp).background(colorScheme.surfaceVariant, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Outlined.AccountCircle,
+                                        null,
+                                        tint = colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(32.dp),
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (AuthState.isSignedIn) {
                                     Text(
-                                        text = email,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant,
+                                        text = GlobalYouTubeRepository.instance.lastAccountInfo?.name ?: "User",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    val email = GlobalYouTubeRepository.instance.lastAccountInfo?.email
+                                    if (email != null) {
+                                        Text(
+                                            text = email,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        "Not signed in",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (AuthState.isSignedIn) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (!isLoggingOut) {
+                                            isLoggingOut = true
+                                            scope.launch {
+                                                val failure = AuthState.signOut()
+                                                isLoggingOut = false
+                                                if (failure == null) {
+                                                    animateDismiss()
+                                                } else {
+                                                    logoutError = failure.message ?: "The WebView login profile could not be removed."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = !isLoggingOut,
+                                    modifier = Modifier.height(32.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                ) {
+                                    Text(if (isLoggingOut) "Logging out..." else "Log out", style = MaterialTheme.typography.labelMedium)
                                 }
                             } else {
+                                FilledTonalButton(
+                                    onClick = {
+                                        animateDismiss()
+                                        UiState.showSignIn = true
+                                        UiState.showSettings = false
+                                        UiState.showIntegrations = false
+                                        PlayerState.exitFullscreen()
+                                    },
+                                    modifier = Modifier.height(32.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                ) {
+                                    Text("Sign in", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+
+                    logoutError?.let { error ->
+                        Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.errorContainer) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "Not signed in",
+                                    "Signed out, but the WebView login profile could not be removed.",
+                                    color = colorScheme.onErrorContainer,
+                                )
+                                Text(error, style = MaterialTheme.typography.bodySmall, color = colorScheme.onErrorContainer)
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (!isLoggingOut) {
+                                            isLoggingOut = true
+                                            scope.launch {
+                                                val failure = AuthState.signOut()
+                                                isLoggingOut = false
+                                                if (failure == null) {
+                                                    logoutError = null
+                                                    animateDismiss()
+                                                } else {
+                                                    logoutError = failure.message ?: "The WebView login profile could not be removed."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = !isLoggingOut,
+                                ) {
+                                    Text(if (isLoggingOut) "Cleaning up..." else "Retry cleanup")
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
+                        Column {
+                            var showTokenEditor by remember { mutableStateOf(false) }
+
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onDismiss()
+                                            UiState.showTokenLogin = true
+                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.VpnKey,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = if (!AuthState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+
+                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
+                                Icon(
+                                    MetrolistIcons.Outlined.Cached,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    "More content",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                    color = colorScheme.onSurface.copy(alpha = enabledAlpha),
+                                )
+                                Switch(
+                                    checked = Settings.shared.useLoginForBrowse,
+                                    onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.useLoginForBrowse = it },
+                                    enabled = AuthState.isSignedIn,
+                                    thumbContent = {
+                                        Icon(
+                                            imageVector = if (Settings.shared.useLoginForBrowse) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
+                                )
+                            }
+                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
+                                Icon(
+                                    MetrolistIcons.Outlined.Extension,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    "Auto sync with account",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                    color = colorScheme.onSurface.copy(alpha = enabledAlpha),
+                                )
+                                Switch(
+                                    checked = Settings.shared.ytmSync,
+                                    onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.ytmSync = it },
+                                    enabled = AuthState.isSignedIn,
+                                    thumbContent = {
+                                        Icon(
+                                            imageVector = if (Settings.shared.ytmSync) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
                                 )
                             }
                         }
-                        if (AuthState.isSignedIn) {
-                            OutlinedButton(
-                                onClick = {
-                                    animateDismiss()
-                                    AuthState.signOut()
-                                },
-                                modifier = Modifier.height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            ) {
-                                Text("Log out", style = MaterialTheme.typography.labelMedium)
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = {
-                                    animateDismiss()
-                                    UiState.showSignIn = true
-                                    UiState.showSettings = false
-                                    UiState.showIntegrations = false
-                                    PlayerState.isExpanded = false
-                                },
-                                modifier = Modifier.height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            ) {
-                                Text("Sign in", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
                     }
-                }
 
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                    Column {
-                        var showTokenEditor by remember { mutableStateOf(false) }
-
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        UiState.showTokenLogin = true
-                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Outlined.VpnKey,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                text = if (!AuthState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
-                            Icon(
-                                MetrolistIcons.Outlined.Cached,
-                                null,
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "More content",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                                color = colorScheme.onSurface.copy(alpha = enabledAlpha),
-                            )
-                            Switch(
-                                checked = Settings.shared.useLoginForBrowse,
-                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.useLoginForBrowse = it },
-                                enabled = AuthState.isSignedIn,
-                                thumbContent = {
-                                    Icon(
-                                        imageVector = if (Settings.shared.useLoginForBrowse) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
-                            )
-                        }
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
-                            Icon(
-                                MetrolistIcons.Outlined.Extension,
-                                null,
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "Auto sync with account",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                                color = colorScheme.onSurface.copy(alpha = enabledAlpha),
-                            )
-                            Switch(
-                                checked = Settings.shared.ytmSync,
-                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.ytmSync = it },
-                                enabled = AuthState.isSignedIn,
-                                thumbContent = {
-                                    Icon(
-                                        imageVector = if (Settings.shared.ytmSync) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                    Column {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        animateDismiss()
-                                        UiState.showIntegrationsSettings = true
-                                        UiState.showSettings =
-                                            false
-                                        UiState.showSignIn = false
-                                        PlayerState.isExpanded = false
-                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Outlined.Extension,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "Integrations",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        animateDismiss()
-                                        UiState.showSettings = true
-                                        UiState.showSignIn =
-                                            false
-                                        UiState.showIntegrations = false
-                                        PlayerState.isExpanded = false
-                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Outlined.Settings,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "Settings",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-
-                val pendingUpdate = UiState.availableUpdate
-                if (pendingUpdate != null) {
                     Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        animateDismiss()
-                                        try {
-                                            java.awt.Desktop
-                                                .getDesktop()
-                                                .browse(
-                                                    java.net.URI(
-                                                        "https://github.com/MetrolistGroup/Metrolist/releases/latest",
-                                                    ),
-                                                )
-                                        } catch (_: Exception) {
-                                        }
-                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Outlined.Upgrade,
-                                null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "v$pendingUpdate available",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-                                null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                        Column {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            animateDismiss()
+                                            UiState.showIntegrationsSettings = true
+                                            UiState.showSettings =
+                                                false
+                                            UiState.showSignIn = false
+                                            PlayerState.exitFullscreen()
+                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.Extension,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    "Integrations",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            animateDismiss()
+                                            UiState.showSettings = true
+                                            UiState.showSignIn =
+                                                false
+                                            UiState.showIntegrations = false
+                                            PlayerState.exitFullscreen()
+                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.Settings,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    "Settings",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    val pendingUpdate = UiState.availableUpdate
+                    if (pendingUpdate != null) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            animateDismiss()
+                                            try {
+                                                java.awt.Desktop
+                                                    .getDesktop()
+                                                    .browse(
+                                                        java.net.URI(
+                                                            "https://github.com/MetrolistGroup/Metrolist-KMP/releases",
+                                                        ),
+                                                    )
+                                            } catch (_: Exception) {
+                                            }
+                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.Upgrade,
+                                    null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    "v$pendingUpdate available",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
+                                    null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
-}
 
     if (showLoginDialog) {
         AlertDialog(

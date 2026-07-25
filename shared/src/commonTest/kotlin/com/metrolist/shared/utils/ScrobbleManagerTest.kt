@@ -2,8 +2,12 @@ package com.metrolist.shared.utils
 
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlin.test.Test
@@ -11,6 +15,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
 class ScrobbleManagerTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun pausedTimeIsNotCountedWhenSongStops() {
         var now = 1_000L

@@ -169,7 +169,7 @@ private fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F) -> {
-            PlayerState.isExpanded = !PlayerState.isExpanded
+            PlayerState.toggleFullscreen()
             true
         }
 

@@ -18,9 +18,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object AuthState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
+    private var accountInfoJob: Job? = null
+    private var accountInfoGeneration = 0L
 
     var callbacks: AuthCallbacks? = null
 
@@ -80,24 +83,31 @@ object AuthState {
     }
 
     fun fetchAccountInfo() {
-        scope.launch {
-            try {
-                val info = GlobalYouTubeRepository.instance.getAccountInfo()
-                if (info != null) {
-                    profilePicUrl = info.thumbnailUrl
-                    Settings.shared.accountName = info.name.takeUnless { it == "Unknown" }.orEmpty()
-                    Settings.shared.accountEmail = info.email.orEmpty()
-                    Settings.shared.accountChannelHandle = info.channelHandle.orEmpty()
-                    Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
+        val generation = ++accountInfoGeneration
+        accountInfoJob?.cancel()
+        accountInfoJob =
+            scope.launch {
+                try {
+                    val info = GlobalYouTubeRepository.instance.getAccountInfo()
+                    if (info != null && generation == accountInfoGeneration && isSignedIn) {
+                        profilePicUrl = info.thumbnailUrl
+                        Settings.shared.accountName = info.name.takeUnless { it == "Unknown" }.orEmpty()
+                        Settings.shared.accountEmail = info.email.orEmpty()
+                        Settings.shared.accountChannelHandle = info.channelHandle.orEmpty()
+                        Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
+                    }
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
             }
-        }
     }
 
-    fun signOut() {
-        AuthManager().clearAllCredentials()
+    suspend fun signOut(): Throwable? {
+        accountInfoGeneration++
+        accountInfoJob?.cancel()
+        accountInfoJob = null
+        val cleanupFailure = withContext(Dispatchers.IO) { AuthManager().clearAllCredentials().exceptionOrNull() }
         profilePicUrl = null
         callbacks?.onSignOut()
+        return cleanupFailure
     }
 }

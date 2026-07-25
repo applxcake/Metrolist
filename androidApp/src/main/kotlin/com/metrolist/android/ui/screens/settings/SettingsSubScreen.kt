@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalIsTv
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.ui.screens.SettingsSearchHighlightState
@@ -82,6 +83,7 @@ fun SettingsSubScreen(
 ) {
     // Use exit-until-collapsed scroll behavior for a collapsing large top app bar
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -105,7 +107,11 @@ fun SettingsSubScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
-        floatingActionButton = floatingActionButton,
+        floatingActionButton = {
+            Box(modifier = Modifier.padding(bottom = miniPlayerInset)) {
+                floatingActionButton()
+            }
+        },
     ) { paddingValues ->
         Column(
             modifier =
@@ -119,7 +125,7 @@ fun SettingsSubScreen(
                             Modifier
                         },
                     ).focusGroup()
-                    .padding(PaddingValues(top = 16.dp, bottom = 16.dp)),
+                    .padding(PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             content()

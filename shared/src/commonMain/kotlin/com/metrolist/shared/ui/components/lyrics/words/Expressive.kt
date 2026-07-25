@@ -498,35 +498,6 @@ internal fun ExpressiveWordAnimation(
 
         val animState = remember(mainText) { LyricAnimationState() }
 
-        val sylSungFactors = remember(alignedSyllables) { alignedSyllables.map { Animatable(0f) } }
-        if (isActiveLine) {
-            alignedSyllables.forEachIndexed { idx, s ->
-                val ssMs = (s.syllable.startTime * 1000).toLong()
-                val seMs = (s.syllable.endTime * 1000).toLong()
-                val isActive = currentPosition in ssMs..seMs
-                val isSung = currentPosition > seMs
-                LaunchedEffect(isActive, isSung) {
-                    val anim = sylSungFactors[idx]
-                    when {
-                        isSung -> {
-                            anim.snapTo(1f)
-                        }
-
-                        isActive -> {
-                            val startProgress = ((currentPosition - ssMs).toFloat() / (seMs - ssMs).coerceAtLeast(1)).coerceIn(0f, 1f)
-                            anim.snapTo(startProgress)
-                            val remainingMs = (seMs - currentPosition).coerceAtLeast(16L)
-                            anim.animateTo(1f, tween(remainingMs.toInt(), easing = LinearEasing))
-                        }
-
-                        else -> {
-                            anim.snapTo(0f)
-                        }
-                    }
-                }
-            }
-        }
-
         val activeSylIdx =
             remember(currentPosition, alignedSyllables) {
                 var lo = 0
@@ -582,36 +553,6 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
-            if (activeSylIdx == -1) {
-                if (animState.isFirstRun) {
-                    animState.globalX.snapTo(0f)
-                } else {
-                    animState.globalX.animateTo(0f, spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy))
-                }
-            } else {
-                val s = alignedSyllables[activeSylIdx]
-                val ssMs = (s.syllable.startTime * 1000).toLong()
-                val seMs = (s.syllable.endTime * 1000).toLong()
-                val sgStart = globalX(s.startOffset)
-                val sgEnd = globalX(s.endOffset)
-                val dur = maxOf(1L, seMs - ssMs)
-                val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
-                val progress = elapsed.toFloat() / dur.toFloat()
-                val startValue = sgStart + (sgEnd - sgStart) * progress
-
-                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
-                if (animState.isFirstRun || jumpedFar) {
-                    animState.globalX.snapTo(startValue)
-                }
-
-                val remainingMs = (dur - elapsed).toInt()
-                if (remainingMs > 0) {
-                    animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
-                }
-            }
-        }
-
         val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
         val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
 
@@ -633,10 +574,25 @@ internal fun ExpressiveWordAnimation(
 
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
-        val curGX by animState.globalX.asState()
+        val curGX =
+            activeS?.let { syllable ->
+                val startMs = (syllable.syllable.startTime * 1000).toLong()
+                val endMs = (syllable.syllable.endTime * 1000).toLong()
+                val startX = globalX(syllable.startOffset)
+                val endX = globalX(syllable.endOffset)
+                startX + (endX - startX) * playbackTimestampProgress(currentPosition, startMs, endMs)
+            } ?: 0f
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
-        val sylSungFactorValues = FloatArray(sylSungFactors.size) { i -> sylSungFactors[i].value }
+        val sylSungFactorValues =
+            FloatArray(alignedSyllables.size) { index ->
+                val syllable = alignedSyllables[index].syllable
+                playbackTimestampProgress(
+                    currentPosition = currentPosition,
+                    startTimeMs = (syllable.startTime * 1000).toLong(),
+                    endTimeMs = (syllable.endTime * 1000).toLong(),
+                )
+            }
         val isArabicOrRtl = remember(mainText) { isRtlText(mainText) || containsJoiningScript(mainText) }
 
         val clusterGroupPos = remember(clusters) { IntArray(clusters.size) }

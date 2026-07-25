@@ -1,7 +1,11 @@
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,18 +13,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
+import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
@@ -30,26 +41,93 @@ fun LoginDialog(
     onDismissRequest: () -> Unit,
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
 ) {
+    var loginCompleted by remember { mutableStateOf(false) }
+    var cleanupRequested by remember { mutableStateOf(false) }
+    var cleanupError by remember { mutableStateOf<String?>(null) }
+    var cleanupAttempt by remember { mutableStateOf(0) }
+    val requestDismiss: () -> Unit = {
+        if (loginCompleted) {
+            onDismissRequest()
+        } else {
+            cleanupRequested = true
+            cleanupError = null
+            cleanupAttempt += 1
+        }
+    }
+
     DialogWindow(
-        onCloseRequest = onDismissRequest,
+        onCloseRequest = requestDismiss,
         title = "Sign In - YouTube Music",
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
-        WebViewContent(onAuthDataExtracted)
+        if (cleanupRequested) {
+            LaunchedEffect(cleanupAttempt) {
+                delay(250L)
+                val result = withContext(Dispatchers.IO) { runCatching { clearWebCookies() } }
+                result.onSuccess { onDismissRequest() }
+                result.onFailure {
+                    cleanupError = it.message ?: "The WebView login profile could not be removed."
+                }
+            }
+            Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement =
+                    androidx.compose.foundation.layout.Arrangement
+                        .spacedBy(12.dp),
+            ) {
+                Text(if (cleanupError == null) "Clearing the unfinished sign-in session..." else "Sign-in session cleanup failed.")
+                cleanupError?.let { Text(it) }
+                if (cleanupError != null) {
+                    Button(
+                        onClick = {
+                            cleanupError = null
+                            cleanupAttempt++
+                        },
+                    ) {
+                        Text("Retry cleanup")
+                    }
+                }
+            }
+        } else {
+            WebViewContent(
+                onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                    loginCompleted = true
+                    onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                },
+                onDismissRequest = requestDismiss,
+            )
+        }
     }
 }
 
 @Composable
-private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit) {
+private fun WebViewContent(
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val webViewDataDirectory =
+        remember {
+            runCatching { prepareDesktopWebViewDataDirectory().absolutePath }
+        }
+    webViewDataDirectory.exceptionOrNull()?.let { error ->
+        Column(Modifier.fillMaxSize().padding(24.dp)) {
+            Text("YouTube login cannot start because its WebView data directory is not writable.")
+            Text(error.message ?: error::class.simpleName.orEmpty())
+            Button(onClick = onDismissRequest) { Text("Close") }
+        }
+        return
+    }
     val webViewState =
         rememberWebViewState("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com").apply {
+            webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
             webSettings.customUserAgentString = buildBrowserUserAgent()
         }
     val navigator = rememberWebViewNavigator()
     var hasCompletedLogin by remember { mutableStateOf(false) }
+    var completionAttempt by remember { mutableStateOf(0) }
 
-    LaunchedEffect(webViewState, navigator) {
+    LaunchedEffect(webViewState, navigator, completionAttempt) {
         snapshotFlow { webViewState.loadingState }
             .filterIsInstance<LoadingState.Finished>()
             .collect {
@@ -58,120 +136,70 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
                 val lastLoadedUrl = webViewState.lastLoadedUrl ?: return@collect
                 if (!lastLoadedUrl.startsWith("https://music.youtube.com/") && lastLoadedUrl != "https://music.youtube.com") return@collect
 
-                var musicCookies: List<Cookie> = emptyList()
-                var youtubeCookies: List<Cookie> = emptyList()
-                var rootYoutubeCookies: List<Cookie> = emptyList()
-                var hasSapisid = false
+                val maxAttempts = 8
+                repeat(maxAttempts) { attempt ->
+                    if (hasCompletedLogin) return@repeat
+                    if (attempt > 0) delay(500L)
 
-                val maxAttempts = if (OsUtil.isWindows) 6 else 2
-                for (attempt in 1..maxAttempts) {
-                    kotlinx.coroutines.delay(500.milliseconds)
-
-                    try {
-                        musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
-                        youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
-                        rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
-                    } catch (e: Exception) {
-                        println("cookieManager attempt $attempt/$maxAttempts failed: ${e.message}")
-                    }
-
-                    hasSapisid =
-                        buildCookieString(
-                            primaryCookies = musicCookies,
-                            fallbackCookies = youtubeCookies + rootYoutubeCookies,
-                        ).contains("SAPISID")
-
-                    if (hasSapisid) break
-                }
-
-                if (OsUtil.isWindows && !hasSapisid) {
-                    try {
-                        val iWebView =
-                            webViewState.javaClass.getMethod("getWebView").invoke(webViewState)
-                                ?: throw Exception("getWebView returned null")
-                        val nativeWebView =
-                            iWebView.javaClass.getMethod("getNativeWebView").invoke(iWebView)
-                                ?: throw Exception("getNativeWebView returned null")
-                        val getCookiesForUrl = nativeWebView.javaClass.getMethod("getCookiesForUrl", String::class.java)
-                        musicCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://music.youtube.com")
-                        youtubeCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://www.youtube.com")
-                        rootYoutubeCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://youtube.com")
-                    } catch (e: Exception) {
-                        println("nativeWebView fallback failed: ${e.message}")
-                    }
-                }
-
-                var cookieString =
-                    buildCookieString(
-                        primaryCookies = musicCookies,
-                        fallbackCookies = youtubeCookies + rootYoutubeCookies,
-                    )
-
-                if (cookieString.isBlank() || !cookieString.contains("SAPISID")) {
-                    val jsCookie =
+                    val urlCookies =
+                        try {
+                            val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
+                            val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
+                            val rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
+                            buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies)
+                        } catch (e: Exception) {
+                            println("Cookie manager failed (${e::class.simpleName})")
+                            emptyList()
+                        }
+                    val nativeCookies =
+                        if (OsUtil.isWindows && !hasAuthCookie(buildCookieString(urlCookies))) {
+                            readNativeCookiePairs(webViewState.cookieManager)
+                        } else {
+                            emptyList()
+                        }
+                    val cookieString = buildCookieString(urlCookies + nativeCookies)
+                    val visitorData =
                         normalizeJsValue(
-                            evaluateJs(navigator, "document.cookie"),
-                        )
+                            evaluateJs(
+                                navigator,
+                                "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
+                            ),
+                        ).ifBlank { cookieValue(cookieString, "VISITOR_INFO1_LIVE") }
+                    val dataSyncId =
+                        normalizeJsValue(
+                            evaluateJs(
+                                navigator,
+                                "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
+                            ),
+                        ).substringBefore("||")
+                    val authUser =
+                        normalizeJsValue(
+                            evaluateJs(
+                                navigator,
+                                "(window.yt && window.yt.config_ && window.yt.config_.SESSION_INDEX) || '0'",
+                            ),
+                        ).ifBlank { "0" }
 
-                    if (jsCookie.isNotBlank()) {
-                        cookieString = jsCookie
+                    if (hasAuthCookie(cookieString) && visitorData.isNotBlank()) {
+                        hasCompletedLogin = true
+                        onAuthDataExtracted(cookieString, visitorData, dataSyncId, authUser)
                     }
-                }
-
-                val visitorData =
-                    normalizeJsValue(
-                        evaluateJs(
-                            navigator,
-                            "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
-                        ),
-                    )
-
-                val dataSyncId =
-                    normalizeJsValue(
-                        evaluateJs(
-                            navigator,
-                            "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
-                        ),
-                    ).substringBefore("||")
-                val authUser =
-                    normalizeJsValue(
-                        evaluateJs(
-                            navigator,
-                            "(window.yt && window.yt.config_ && window.yt.config_.SESSION_INDEX) || '0'",
-                        ),
-                    ).ifBlank { "0" }
-
-                val hasAuth =
-                    cookieString.contains("SAPISID=") &&
-                        cookieString.contains(Regex("\\bSID=")) &&
-                        cookieString.contains("__Secure-3PAPISID=") &&
-                        visitorData.isNotBlank()
-
-                val stillValid =
-                    cookieString.contains("SAPISID=") &&
-                        cookieString.contains(Regex("\\bSID="))
-
-                if (hasAuth && stillValid) {
-                    kotlinx.coroutines.delay(100.milliseconds)
-
-                    hasCompletedLogin = true
-
-                    onAuthDataExtracted(
-                        cookieString,
-                        visitorData,
-                        dataSyncId,
-                        authUser,
-                    )
                 }
             }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         WebView(
             state = webViewState,
             navigator = navigator,
             modifier = Modifier.fillMaxSize(),
         )
+        Button(
+            onClick = { completionAttempt++ },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        ) {
+            Text("Complete sign-in")
+        }
     }
 }
 
@@ -211,10 +239,10 @@ private fun buildBrowserUserAgent(): String {
     return "Mozilla/5.0 ($platformToken) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 
-private fun buildCookieString(
+private fun buildCookiePairs(
     primaryCookies: List<Cookie>,
     fallbackCookies: List<Cookie>,
-): String {
+): List<Pair<String, String>> {
     val cookieByName = LinkedHashMap<String, String>()
     for (cookie in primaryCookies) {
         if (cookie.name.isNotBlank()) {
@@ -226,28 +254,38 @@ private fun buildCookieString(
             cookieByName[cookie.name] = cookie.value
         }
     }
-    return cookieByName.entries.joinToString(separator = "; ") { "${it.key}=${it.value}" }
+    return cookieByName.map { it.key to it.value }
 }
 
-private fun invokeCookieGetter(
-    method: java.lang.reflect.Method,
-    target: Any,
-    url: String,
-): List<Cookie> {
-    val result = method.invoke(target, url) as? List<*> ?: return emptyList()
-    return result.mapNotNull { item ->
-        if (item == null) return@mapNotNull null
-        if (item is Cookie) return@mapNotNull item
-        try {
-            val nameProp = item.javaClass.getMethod("getName").invoke(item) as? String ?: ""
-            val valueProp = item.javaClass.getMethod("getValue").invoke(item) as? String ?: ""
-            if (nameProp.isNotBlank()) {
-                Cookie(name = nameProp, value = valueProp)
-            } else {
-                null
+private fun buildCookieString(cookies: List<Pair<String, String>>): String =
+    cookies
+        .filter { it.first.isNotBlank() }
+        .distinctBy { it.first }
+        .joinToString(separator = "; ") { "${it.first}=${it.second}" }
+
+private fun cookieValue(
+    cookieString: String,
+    name: String,
+): String =
+    cookieString
+        .split(';')
+        .asSequence()
+        .map(String::trim)
+        .firstOrNull { it.startsWith("$name=") }
+        ?.substringAfter('=')
+        .orEmpty()
+
+private suspend fun readNativeCookiePairs(cookieManager: Any): List<Pair<String, String>> =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val panelField = cookieManager.javaClass.getDeclaredField("panel").apply { isAccessible = true }
+            val panel = panelField.get(cookieManager) ?: return@runCatching emptyList()
+            val cookies = panel.javaClass.getMethod("getCookies").invoke(panel) as? List<*> ?: return@runCatching emptyList()
+            cookies.mapNotNull { cookie ->
+                cookie ?: return@mapNotNull null
+                val name = cookie.javaClass.getMethod("getName").invoke(cookie) as? String ?: return@mapNotNull null
+                val value = cookie.javaClass.getMethod("getValue").invoke(cookie) as? String ?: return@mapNotNull null
+                name to value
             }
-        } catch (e: Exception) {
-            null
-        }
+        }.getOrDefault(emptyList())
     }
-}

@@ -215,6 +215,7 @@ class MusicService :
     private var mediaSessionQueueRequestId = 0L
     private var isPopulatingInitialQueue = false
     private var isFiniteQueue = false
+    private var recommendationQueueSource = QUEUE_SOURCE_RECOMMENDED
     private var queueLoadingCount = 0
     private var playbackListenerAttached = false
     private var lastBlockedAutoSkipSongId: String? = null
@@ -2044,7 +2045,12 @@ class MusicService :
         }
         Settings.shared.androidMiniPlayerVisible = true
         resetShuffleForNewQueue()
-        val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
+        val sessionId =
+            resetQueueSession(
+                seedSongId = song.id,
+                queueTitle = getString(R.string.song_mix_title, song.title),
+                recommendationSource = QUEUE_SOURCE_AUTO_MIX,
+            )
         registerQueuedSong(song.id)
         maybeCachePlaybackResource(song, resource)
         player.play(song, resource)
@@ -2052,6 +2058,7 @@ class MusicService :
             sessionId = sessionId,
             seedSongId = song.id,
             reason = "playSong(resource)",
+            initializeFullMix = true,
         )
     }
 
@@ -2065,7 +2072,12 @@ class MusicService :
         }
         Settings.shared.androidMiniPlayerVisible = true
         resetShuffleForNewQueue()
-        val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
+        val sessionId =
+            resetQueueSession(
+                seedSongId = song.id,
+                queueTitle = getString(R.string.song_mix_title, song.title),
+                recommendationSource = QUEUE_SOURCE_AUTO_MIX,
+            )
         if (url.isBlank()) {
             val showPendingPlayback = player.currentSong.value == null
             if (showPendingPlayback) {
@@ -2082,6 +2094,7 @@ class MusicService :
                         sessionId = sessionId,
                         seedSongId = song.id,
                         reason = "playSong(resolve)",
+                        initializeFullMix = true,
                     )
                 } else {
                     if (showPendingPlayback && sessionId == queueSessionId) {
@@ -2120,6 +2133,7 @@ class MusicService :
                 sessionId = sessionId,
                 seedSongId = song.id,
                 reason = "playSong(legacyUrl)",
+                initializeFullMix = true,
             )
         }
     }
@@ -2129,6 +2143,7 @@ class MusicService :
         startIndex: Int = 0,
         queueTitle: String? = null,
         finite: Boolean = false,
+        transientMix: Boolean = false,
     ) {
         val startSongId = songs.getOrNull(startIndex)?.id
         val initialQueueSource =
@@ -2154,7 +2169,12 @@ class MusicService :
         Timber.tag(TAG).d("playQueue start size=%d playable=%d startIndex=%d", songs.size, playableSongs.size, startIndex)
         Settings.shared.androidMiniPlayerVisible = true
         resetShuffleForNewQueue()
-        val sessionId = resetQueueSession(queueTitle = queueTitle, finite = finite)
+        val sessionId =
+            resetQueueSession(
+                queueTitle = queueTitle,
+                finite = finite,
+                recommendationSource = if (transientMix) QUEUE_SOURCE_AUTO_MIX else QUEUE_SOURCE_RECOMMENDED,
+            )
         val showPendingPlayback = player.currentSong.value == null
         if (showPendingPlayback) {
             player.showPendingPlayback(playableSongs, adjustedStartIndex)
@@ -2174,9 +2194,16 @@ class MusicService :
             if (sessionId != queueSessionId) return@launch
 
             recommendationSeedSongId = seed.song.id
-            registerQueuedSong(seed.song.id)
             player.rememberPlaybackResource(seed.resource)
-            player.playQueueItems(listOf(seed.mediaItem), listOf(seed.song), 0)
+            val queueItems =
+                buildQueueInSourceOrder(
+                    sourceItems = playableSongs,
+                    resolvedIndex = seed.originalIndex,
+                    resolvedItem = checkNotNull(seed.mediaItem),
+                    placeholder = ::buildQueuePlaceholderMediaItem,
+                )
+            playableSongs.forEach { registerQueuedSong(it.id) }
+            player.playQueueItems(queueItems, playableSongs, seed.originalIndex)
 
             val seedResolveElapsed = SystemClock.elapsedRealtime() - queueStart
             Timber.tag(TAG).d(
@@ -2188,26 +2215,11 @@ class MusicService :
             )
 
             queuePopulationJob?.cancel()
-            queuePopulationJob =
-                serviceScope.launch {
-                    withQueueLoading {
-                        isPopulatingInitialQueue = true
-                        try {
-                            appendRemainingQueueItems(
-                                songs = playableSongs,
-                                seedOriginalIndex = seed.originalIndex,
-                                queueStartTimeMs = queueStart,
-                                sessionId = sessionId,
-                            )
-                        } finally {
-                            isPopulatingInitialQueue = false
-                        }
-                    }
-                    maybeRequestQueuePrefetch(
-                        sessionId = sessionId,
-                        reason = "playQueue-initial-population",
-                    )
-                }
+            queuePopulationJob = null
+            maybeRequestQueuePrefetch(
+                sessionId = sessionId,
+                reason = "playQueue-initial-population",
+            )
 
             if (!finite) {
                 bootstrapRecommendationsForSession(
@@ -2860,6 +2872,7 @@ class MusicService :
         seedSongId: String? = null,
         queueTitle: String? = null,
         finite: Boolean = false,
+        recommendationSource: String = QUEUE_SOURCE_RECOMMENDED,
     ): Long {
         queuePopulationJob?.cancel()
         recommendationBootstrapJob?.cancel()
@@ -2874,6 +2887,7 @@ class MusicService :
         isPopulatingInitialQueue = false
         isRecommendationPrefetchRunning = false
         isFiniteQueue = finite
+        recommendationQueueSource = recommendationSource
         queuedSongIds.clear()
         queueLoadingCount = 0
         _isQueueLoading.value = false
@@ -2902,6 +2916,7 @@ class MusicService :
         sessionId: Long,
         seedSongId: String,
         reason: String,
+        initializeFullMix: Boolean = false,
     ) {
         recommendationBootstrapJob?.cancel()
         recommendationBootstrapJob =
@@ -2930,10 +2945,27 @@ class MusicService :
                         .toList()
                 recommendationCursor = 0
 
-                maybeRequestQueuePrefetch(
-                    sessionId = sessionId,
-                    reason = "bootstrap:$reason",
-                )
+                if (initializeFullMix) {
+                    val exoPlayer = player.exoPlayerInstance
+                    if (exoPlayer != null && shouldAutoLoadMore(exoPlayer)) {
+                        appendRecommendedSongs(
+                            sessionId = sessionId,
+                            candidates =
+                                takeRecommendationCandidates(
+                                    recommendationPrefetchCount(
+                                        initializeFullMix = true,
+                                        availableRecommendations = recommendationPool.size,
+                                    ),
+                                ),
+                            reason = "bootstrap:$reason",
+                        )
+                    }
+                } else {
+                    maybeRequestQueuePrefetch(
+                        sessionId = sessionId,
+                        reason = "bootstrap:$reason",
+                    )
+                }
             }
     }
 
@@ -2962,7 +2994,12 @@ class MusicService :
         isRecommendationPrefetchRunning = true
         try {
             var candidates = takeRecommendationCandidates(limit = 1)
-            if (candidates.isEmpty()) {
+            if (
+                shouldReloadRecommendations(
+                    hasRecommendations = candidates.isNotEmpty(),
+                    isBootstrapActive = recommendationBootstrapJob?.isActive == true,
+                )
+            ) {
                 val reloaded = reloadRecommendations(sessionId)
                 if (!reloaded) return
                 candidates = takeRecommendationCandidates(limit = 1)
@@ -3063,22 +3100,25 @@ class MusicService :
         if (sessionId != queueSessionId || candidates.isEmpty()) return
 
         withQueueLoading {
-            for (candidate in candidates) {
-                val song =
-                    if (candidate.queueSourceTitle == null) {
-                        candidate.copy(queueSourceTitle = QUEUE_SOURCE_RECOMMENDED)
-                    } else {
-                        candidate
-                    }
-                if (sessionId != queueSessionId) return@withQueueLoading
-                if (queuedSongIds.contains(song.id) || isSongBlocked(song)) continue
+            val additions =
+                candidates
+                    .asSequence()
+                    .map { candidate ->
+                        if (candidate.queueSourceTitle == null) {
+                            candidate.copy(queueSourceTitle = recommendationQueueSource)
+                        } else {
+                            candidate
+                        }
+                    }.filterNot { queuedSongIds.contains(it.id) || isSongBlocked(it) }
+                    .distinctBy { it.id }
+                    .toList()
+            if (sessionId != queueSessionId || additions.isEmpty()) return@withQueueLoading
 
-                player.addToQueue(
-                    item = buildQueuePlaceholderMediaItem(song),
-                    song = song,
-                )
-                registerQueuedSong(song.id)
-            }
+            player.addToQueue(
+                items = additions.map(::buildQueuePlaceholderMediaItem),
+                songs = additions,
+            )
+            additions.forEach { registerQueuedSong(it.id) }
             player.exoPlayerInstance?.nextMediaItemIndex?.takeIf { it >= 0 }?.let { nextIndex ->
                 ensureQueueItemResolved(nextIndex, showError = false)
             }

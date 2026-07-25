@@ -184,7 +184,7 @@ fun PlayerCoreContent(
                         isQueueActive = UiState.showPersistentPlayerDrawer,
                         volume = PlayerState.volume,
                         onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                        onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                        onFullscreenClick = PlayerState::toggleFullscreen,
                         isFullscreen = PlayerState.isExpanded,
                         onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
                         isShuffled = PlayerState.shuffleEnabled,

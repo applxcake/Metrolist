@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens.settings
 
+import android.content.ClipData
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -62,15 +63,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -82,6 +84,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metrolist.android.R
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.discord.DiscordActivity
 import com.metrolist.android.discord.DiscordActivityBuilder
 import com.metrolist.android.discord.DiscordAuthSession
@@ -127,7 +130,12 @@ object DiscordLoginFlow {
     val callbackIntent = mutableStateOf<Intent?>(null)
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalComposeUiApi::class,
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
     val coroutineScope = rememberCoroutineScope()
@@ -404,6 +412,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -435,7 +444,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
-                    .padding(PaddingValues(top = 16.dp, bottom = 16.dp)),
+                    .padding(PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // ── Error Card ──
@@ -476,14 +485,17 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
                             Spacer(Modifier.height(8.dp))
-                            val clipboardManager = LocalClipboardManager.current
+                            val clipboard = LocalClipboard.current
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                             ) {
                                 TextButton(
                                     onClick = {
-                                        clipboardManager.setText(AnnotatedString(lastErrorInfo!!.message))
+                                        val message = lastErrorInfo!!.message
+                                        coroutineScope.launch {
+                                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Discord error", message)))
+                                        }
                                     },
                                 ) {
                                     Text(stringResource(R.string.copy))

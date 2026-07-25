@@ -529,36 +529,6 @@ internal fun AppleWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
-            if (activeSylIdx == -1) {
-                if (animState.isFirstRun) {
-                    animState.globalX.snapTo(0f)
-                } else {
-                    animState.globalX.animateTo(0f, spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy))
-                }
-            } else {
-                val s = alignedSyllables[activeSylIdx]
-                val ssMs = (s.syllable.startTime * 1000).toLong()
-                val seMs = (s.syllable.endTime * 1000).toLong()
-                val sgStart = globalX(s.startOffset)
-                val sgEnd = globalX(s.endOffset)
-                val dur = maxOf(1L, seMs - ssMs)
-                val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
-                val progress = elapsed.toFloat() / dur.toFloat()
-                val startValue = sgStart + (sgEnd - sgStart) * progress
-
-                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
-                if (animState.isFirstRun || jumpedFar) {
-                    animState.globalX.snapTo(startValue)
-                }
-
-                val remainingMs = (dur - elapsed).toInt()
-                if (remainingMs > 0) {
-                    animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
-                }
-            }
-        }
-
         val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
         val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
 
@@ -615,58 +585,30 @@ internal fun AppleWordAnimation(
             }
         }
 
-        val lastLinePosition = remember { mutableStateOf(-1L) }
-        val seekGeneration = remember { mutableStateOf(0) }
-        run {
-            val prev = lastLinePosition.value
-            if (prev >= 0L && kotlin.math.abs(currentPosition - prev) > 250L) {
-                seekGeneration.value += 1
-            }
-            lastLinePosition.value = currentPosition
-        }
-
-        val clusterGrowStates: List<State<Float>> =
-            clusters.mapIndexed { idx, vc ->
+        val clusterGrowFractions =
+            FloatArray(clusters.size) { idx ->
+                val vc = clusters[idx]
                 val growDuration = maxOf(1L, ((vc.wordEndMs - vc.wordStartMs) * 1.2f).toLong())
                 val charDelayMs = vc.charDelayMs.coerceIn(0L, growDuration - 1)
-                val wordActive = isActiveLine && vc.isHeavy && currentPosition >= vc.wordStartMs
-                val growAnim = animState.growAnimFor(idx)
-
-                LaunchedEffect(wordActive, seekGeneration.value) {
-                    if (!wordActive) {
-                        if (growAnim.value < 0.05f) {
-                            growAnim.snapTo(0f)
-                        } else {
-                            val remaining = ((1f - growAnim.value) * growDuration).toInt()
-                            growAnim.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
-                        }
-                    } else {
-                        val elapsedSinceWordStart = currentPosition - vc.wordStartMs
-                        val elapsedSinceOwnStart = elapsedSinceWordStart - charDelayMs
-                        if (elapsedSinceOwnStart < 0L) {
-                            growAnim.snapTo(0f)
-                            growAnim.animateTo(
-                                1f,
-                                tween(
-                                    durationMillis = growDuration.toInt(),
-                                    delayMillis = (-elapsedSinceOwnStart).toInt(),
-                                    easing = LinearEasing,
-                                ),
-                            )
-                        } else {
-                            val progress = (elapsedSinceOwnStart.toFloat() / growDuration.toFloat()).coerceIn(0f, 1f)
-                            growAnim.snapTo(progress)
-                            val remainingMs = ((1f - progress) * growDuration).toInt()
-                            if (remainingMs > 0) {
-                                growAnim.animateTo(1f, tween(durationMillis = remainingMs, easing = LinearEasing))
-                            }
-                        }
-                    }
+                if (vc.isHeavy) {
+                    playbackTimestampProgress(
+                        currentPosition = currentPosition,
+                        startTimeMs = vc.wordStartMs + charDelayMs,
+                        endTimeMs = vc.wordStartMs + charDelayMs + growDuration,
+                    )
+                } else {
+                    0f
                 }
-                growAnim.asState()
             }
 
-        val curGX by animState.globalX.asState()
+        val curGX =
+            activeS?.let { syllable ->
+                val startMs = (syllable.syllable.startTime * 1000).toLong()
+                val endMs = (syllable.syllable.endTime * 1000).toLong()
+                val startX = globalX(syllable.startOffset)
+                val endX = globalX(syllable.endOffset)
+                startX + (endX - startX) * playbackTimestampProgress(currentPosition, startMs, endMs)
+            } ?: 0f
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
 
@@ -730,7 +672,7 @@ internal fun AppleWordAnimation(
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
-                val growFraction = clusterGrowStates[idx].value
+                val growFraction = clusterGrowFractions[idx]
                 val elevValue = clusterElevAnims[idx].value
 
                 var scale = 1.0f

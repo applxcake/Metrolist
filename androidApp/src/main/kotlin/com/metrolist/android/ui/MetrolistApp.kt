@@ -100,6 +100,7 @@ import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.constants.AnchoredMiniPlayerHeight
 import com.metrolist.android.constants.MiniPlayerBottomSpacing
 import com.metrolist.android.constants.MiniPlayerHeight
 import com.metrolist.android.constants.NavigationBarAnimationSpec
@@ -416,7 +417,7 @@ fun MetrolistApp(
             shouldShowNavigationBar &&
                 (isAndroidTv || windowWidth >= 600.dp)
         val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
-        val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
+        val shouldShowMiniPlayer = hasMedia && showMiniPlayer
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
@@ -447,28 +448,19 @@ fun MetrolistApp(
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val navPadding = if (shouldShowNavigationBar && !useNavigationRail) navigationBarContentHeight else 0.dp
 
-        // Ensure enough space below the mini player for the swipe-down dismiss gesture,
-        // even when the navigation bar is hidden (e.g. settings screens).
         val anchorToNavBar = Settings.shared.androidMiniPlayerAnchorToNavBar
-        val miniPlayerGestureClearance = if (isAndroidTv || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
-        val miniPlayerBottomOffset =
-            if (anchorToNavBar && shouldShowNavigationBar && !useNavigationRail) {
-                navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing
-            } else {
-                maxOf(
-                    navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing,
-                    miniPlayerGestureClearance,
-                )
-            }
+        val useAnchoredMiniPlayer = anchorToNavBar && shouldShowNavigationBar && !useNavigationRail
+        val miniPlayerBottomOffset = navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing
+        val miniPlayerHeight = if (useAnchoredMiniPlayer) AnchoredMiniPlayerHeight else MiniPlayerHeight
         val miniPlayerCollapsedBound =
-            if (!hasMedia || !showMiniPlayer || hideMiniPlayer) {
+            if (!shouldShowMiniPlayer) {
                 0.dp
             } else {
-                MiniPlayerHeight + miniPlayerBottomOffset
+                miniPlayerHeight + miniPlayerBottomOffset
             }
 
         val miniPlayerContentInset =
-            if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
+            if (shouldShowMiniPlayer) {
                 miniPlayerCollapsedBound
             } else {
                 0.dp
@@ -532,9 +524,7 @@ fun MetrolistApp(
                         pendingSearchQuery = null
                     }
                     when (destination) {
-                        null -> {
-                            Unit
-                        }
+                        null -> {}
 
                         IncomingDestination.Home -> {
                             navigationState.topLevelRoute = Screen.Home
@@ -637,12 +627,12 @@ fun MetrolistApp(
                 // isCollapsed is false (old value ≠ new bound), which would
                 // briefly reveal the player screen.
                 LaunchedEffect(miniPlayerCollapsedBound) {
-                    if (hasMedia && showMiniPlayer && !hideMiniPlayer && !playerBottomSheetState.isExpanded) {
+                    if (shouldShowMiniPlayer && !playerBottomSheetState.isExpanded) {
                         playerBottomSheetState.snapTo(miniPlayerCollapsedBound)
                     }
                 }
 
-                LaunchedEffect(currentSong?.id, showMiniPlayer, hideMiniPlayer) {
+                LaunchedEffect(currentSong?.id, showMiniPlayer) {
                     when {
                         !hasMedia -> {
                             playerBottomSheetState.dismiss()
@@ -650,12 +640,6 @@ fun MetrolistApp(
 
                         !showMiniPlayer -> {
                             playerBottomSheetState.dismiss()
-                        }
-
-                        hasMedia && hideMiniPlayer -> {
-                            if (!playerBottomSheetState.isExpanded) {
-                                playerBottomSheetState.snapTo(0.dp)
-                            }
                         }
 
                         else -> {
@@ -675,6 +659,7 @@ fun MetrolistApp(
                                     .graphicsLayer { translationX = -sideMenuDirection * menuWidthPx * sideMenuProgress },
                         ) {
                             Scaffold(
+                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                                 contentWindowInsets = WindowInsets(0),
                                 topBar = {
                                     AnimatedVisibility(
@@ -785,11 +770,9 @@ fun MetrolistApp(
                                                     .then(
                                                         if (useNavigationRail) {
                                                             Modifier.focusProperties {
-                                                                exit = { direction ->
-                                                                    if (direction == FocusDirection.Left) {
-                                                                        selectedRailFocusRequester
-                                                                    } else {
-                                                                        FocusRequester.Default
+                                                                onExit = {
+                                                                    if (requestedFocusDirection == FocusDirection.Left) {
+                                                                        selectedRailFocusRequester.requestFocus()
                                                                     }
                                                                 }
                                                             }
@@ -917,23 +900,13 @@ fun MetrolistApp(
                                                 navigationState = navigationState,
                                                 selectedItemFocusRequester = selectedRailFocusRequester,
                                                 bottomExitFocusRequester =
-                                                    if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
+                                                    if (shouldShowMiniPlayer) {
                                                         miniPlayerFocusRequester
                                                     } else {
                                                         FocusRequester.Default
                                                     },
                                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                                 modifier = Modifier.align(Alignment.CenterStart),
-                                            )
-                                        } else {
-                                            BottomBar(
-                                                navigator = navigator,
-                                                navigationState = navigationState,
-                                                playerBottomSheetState = playerBottomSheetState,
-                                                navigationBarHeight = navigationBarHeight,
-                                                navigationBarContentHeight = navigationBarContentHeight,
-                                                onSearchLongClick = { navigator.navigate(Screen.Recognition) },
-                                                modifier = Modifier.align(Alignment.BottomCenter),
                                             )
                                         }
                                     }
@@ -959,7 +932,7 @@ fun MetrolistApp(
                                 isExpandable = !playerBottomSheetState.isCollapsed,
                                 preserveContentWhenCollapsed = true,
                                 collapsedContent = {
-                                    if (hasMedia && showMiniPlayer && !hideMiniPlayer) {
+                                    if (shouldShowMiniPlayer) {
                                         Box(
                                             modifier =
                                                 Modifier
@@ -967,7 +940,7 @@ fun MetrolistApp(
                                                     .padding(start = navigationRailWidth)
                                                     .padding(bottom = miniPlayerBottomOffset),
                                         ) {
-                                            if (anchorToNavBar && shouldShowNavigationBar && !useNavigationRail) {
+                                            if (useAnchoredMiniPlayer) {
                                                 AnchoredMiniPlayer(
                                                     onExpand = {
                                                         focusPlayPauseOnPlayerExpand = false
@@ -1038,6 +1011,18 @@ fun MetrolistApp(
                                 CompositionLocalProvider(LocalMenuState provides menuState) {
                                     BottomSheetMenu(state = menuState)
                                 }
+                            }
+
+                            if (!useNavigationRail) {
+                                BottomBar(
+                                    navigator = navigator,
+                                    navigationState = navigationState,
+                                    playerBottomSheetState = playerBottomSheetState,
+                                    navigationBarHeight = navigationBarHeight,
+                                    navigationBarContentHeight = navigationBarContentHeight,
+                                    onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
                             }
                         }
                     }
@@ -1400,9 +1385,7 @@ private fun Intent.toIncomingDestination(): IncomingDestination? {
             }
         }
 
-        null -> {
-            Unit
-        }
+        null -> {}
     }
 
     return when (uri.pathSegments.firstOrNull()) {
@@ -1658,6 +1641,7 @@ fun getEntryProvider(
 
         entry<Screen.TokenLogin>(metadata = navTabMetadata) {
             val resources = LocalResources.current
+            val miniPlayerInset = LocalMiniPlayerBottomInset.current
             TokenLoginScreen(
                 text =
                     TokenLoginText(
@@ -1678,6 +1662,7 @@ fun getEntryProvider(
                         saveChanges = stringResource(R.string.save_changes),
                     ),
                 onNavigateBack = { navigator.goBack() },
+                bottomContentPadding = miniPlayerInset,
             )
         }
 
@@ -1742,6 +1727,7 @@ fun getEntryProvider(
             PlaylistScreen(
                 playlistId = playlist.id,
                 onBackClick = { navigator.goBack() },
+                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
             )
         }
 
