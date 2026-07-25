@@ -186,7 +186,7 @@ internal fun parseTtmlToMlx(
                 val bg = bgWords?.map { MlxWord(it.text, (it.startSec * 1000).toLong(), (it.endSec * 1000).toLong(), it.hasTrailingSpace) }
                 builder.line(startMs, endMs, agentId, mainWords, bg)
             } else if (endMs != null) {
-                val bgText = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim()
+                val bgText = bgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim()
                 builder.line(startMs, endMs, line.text, agentId, bgText)
             } else {
                 builder.line(startMs, line.text)
@@ -366,10 +366,17 @@ private fun parseWordSpan(
     if (begin.isEmpty() || end.isEmpty()) return
     val text = span.textContent ?: ""
     val next = span.nextSibling
-    val hasTrailingSpace =
-        (text.isNotEmpty() && text.last().isWhitespace()) ||
-            (next?.nodeType == Node.TEXT_NODE && next.textContent?.firstOrNull()?.isWhitespace() == true)
-    out.add(TtmlWord(text.trim(), parseTime(begin) + offset, parseTime(end) + offset, hasTrailingSpace))
+    val nextText = if (next?.nodeType == Node.TEXT_NODE) next.textContent.orEmpty() else ""
+    val extraWhitespace =
+        if (nextText.startsWith("\n") || nextText.startsWith("\r")) {
+            if (nextText.trim().isEmpty()) "" else " "
+        } else {
+            nextText.takeWhile { it == ' ' || it == '\t' }
+        }
+    val fullText = text + extraWhitespace
+    val hasTrailingSpace = fullText.isNotEmpty() && fullText.last().isWhitespace()
+    val wordText = if (hasTrailingSpace && fullText.endsWith(' ')) fullText.dropLast(1) else fullText
+    out.add(TtmlWord(wordText, parseTime(begin) + offset, parseTime(end) + offset, hasTrailingSpace))
 }
 
 private fun parseBackgroundSpan(

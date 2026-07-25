@@ -552,12 +552,13 @@ private fun contentToMlx(
 
 private fun List<PaxsenixLyricText>.toMlxWords(): List<MlxWord> =
     mapIndexedNotNull { index, word ->
-        val text = word.text.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+        val rawText = word.text.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+        val hasSpace = rawText.endsWith(' ')
         MlxWord(
-            text = text.trimEnd(),
+            text = if (hasSpace) rawText.dropLast(1) else rawText,
             startMs = word.timestamp,
             endMs = word.endtime,
-            hasTrailingSpace = text.endsWith(' '),
+            hasTrailingSpace = hasSpace,
         )
     }
 
@@ -615,15 +616,16 @@ private fun parsePaxsenixWords(content: String): List<MlxWord> {
             val segmentStart = match.range.last + 1
             val segmentEnd = timestampMatches.getOrNull(index + 1)?.range?.first ?: content.length
             val raw = content.substring(segmentStart, segmentEnd)
-            val text = raw.trimEnd()
-            if (text.isBlank()) return@mapIndexedNotNull null
+            val hasSpace = raw.endsWith(' ')
+            val text = if (hasSpace) raw.dropLast(1) else raw
+            if (text.isEmpty() && !hasSpace) return@mapIndexedNotNull null
             val end =
                 timestampMatches
                     .getOrNull(index + 1)
                     ?.groupValues
                     ?.get(1)
                     ?.let { MlxParser.tsToMs(it) } ?: (start + 500L)
-            MlxWord(text, start, end, raw.endsWith(' '))
+            MlxWord(text, start, end, hasSpace)
         }
     }
 
@@ -633,7 +635,8 @@ private fun parsePaxsenixWords(content: String): List<MlxWord> {
             val text = match.groupValues[1]
             val start = (match.groupValues[2].toDoubleOrNull()?.times(1000))?.toLong() ?: return@mapNotNull null
             val end = (match.groupValues[3].toDoubleOrNull()?.times(1000))?.toLong() ?: return@mapNotNull null
-            MlxWord(text.trimEnd(), start, end, text.endsWith(' '))
+            val hasSpace = text.endsWith(' ')
+            MlxWord(if (hasSpace) text.dropLast(1) else text, start, end, hasSpace)
         }.toList()
 }
 

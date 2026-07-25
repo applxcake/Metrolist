@@ -185,7 +185,7 @@ internal fun InlineLyricsLine(
 
     val bgText =
         remember(bgWords) {
-            bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+            bgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
         }
 
     val hAlign =

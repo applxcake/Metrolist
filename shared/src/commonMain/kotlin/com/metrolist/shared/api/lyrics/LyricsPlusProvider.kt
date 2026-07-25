@@ -169,21 +169,23 @@ class LyricsPlusProvider(
             if (isWordSync && mainSyls.isNotEmpty()) {
                 val mainWords =
                     mainSyls.map { w ->
+                        val hasSpace = w.text.endsWith(' ')
                         MlxWord(
-                            text = w.text.trimEnd(),
+                            text = if (hasSpace) w.text.dropLast(1) else w.text,
                             startMs = w.time,
                             endMs = w.time + w.duration,
-                            hasTrailingSpace = w.text.endsWith(' '),
+                            hasTrailingSpace = hasSpace,
                         )
                     }
                 val bgWords =
                     if (bgSyls.isNotEmpty()) {
                         bgSyls.map { w ->
+                            val hasSpace = w.text.endsWith(' ')
                             MlxWord(
-                                text = w.text.trimEnd(),
+                                text = if (hasSpace) w.text.dropLast(1) else w.text,
                                 startMs = w.time,
                                 endMs = w.time + w.duration,
-                                hasTrailingSpace = w.text.endsWith(' '),
+                                hasTrailingSpace = hasSpace,
                             )
                         }
                     } else {
@@ -212,21 +214,23 @@ class LyricsPlusProvider(
                 if (isWordSync && transSyls.isNotEmpty()) {
                     val mainTransWords =
                         transSyls.map { w ->
+                            val hasSpace = w.text.endsWith(' ')
                             MlxWord(
-                                text = w.text.trimEnd(),
+                                text = if (hasSpace) w.text.dropLast(1) else w.text,
                                 startMs = w.time,
                                 endMs = w.time + w.duration,
-                                hasTrailingSpace = w.text.endsWith(' '),
+                                hasTrailingSpace = hasSpace,
                             )
                         }
                     val bgTransWords =
                         if (transBgSyls.isNotEmpty()) {
                             transBgSyls.map { w ->
+                                val hasSpace = w.text.endsWith(' ')
                                 MlxWord(
-                                    text = w.text.trimEnd(),
+                                    text = if (hasSpace) w.text.dropLast(1) else w.text,
                                     startMs = w.time,
                                     endMs = w.time + w.duration,
-                                    hasTrailingSpace = w.text.endsWith(' '),
+                                    hasTrailingSpace = hasSpace,
                                 )
                             }
                         } else {
