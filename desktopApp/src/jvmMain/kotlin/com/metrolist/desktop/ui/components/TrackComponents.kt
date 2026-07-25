@@ -5,7 +5,9 @@
 
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.constants.ListItemHeight
 import com.metrolist.desktop.constants.ListThumbnailSize
 import com.metrolist.desktop.constants.ThumbnailCornerRadius
@@ -118,14 +122,6 @@ fun SongMetadataRow(
                 modifier = Modifier.size(10.dp),
             )
         }
-        if (LibraryState.downloadStates[song.id] == DownloadState.DOWNLOADED) {
-            Icon(
-                imageVector = SongStatusIcons.Downloaded,
-                contentDescription = "Downloaded",
-                tint = Color.Unspecified,
-                modifier = Modifier.size(11.dp),
-            )
-        }
         if (song.isExplicit) {
             ExplicitBadge()
         }
@@ -144,6 +140,65 @@ fun SongMetadataRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.basicMarquee(),
         )
+
+        val downloadState = LibraryState.downloadStates[song.id]
+        val rawProgress = LibraryState.downloadProgress[song.id] ?: 0f
+        val animatedProgress by animateFloatAsState(
+            targetValue = rawProgress,
+            animationSpec = spring(stiffness = Spring.StiffnessLow),
+        )
+
+        when (downloadState) {
+            DownloadState.DOWNLOADING -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colorScheme.primaryContainer.copy(alpha = 0.7f))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                ) {
+                    CircularProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier.size(10.dp),
+                        color = colorScheme.primary,
+                        strokeWidth = 1.5.dp,
+                        trackColor = colorScheme.primary.copy(alpha = 0.2f),
+                    )
+                    Text(
+                        text = "${(animatedProgress * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                        color = colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            DownloadState.QUEUED -> {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                ) {
+                    Text(
+                        text = "Queued",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                        color = colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                }
+            }
+
+            DownloadState.DOWNLOADED -> {
+                Icon(
+                    imageVector = SongStatusIcons.Downloaded,
+                    contentDescription = "Downloaded",
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+
+            else -> {}
+        }
     }
 }
 

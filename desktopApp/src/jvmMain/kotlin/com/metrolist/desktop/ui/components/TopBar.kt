@@ -6,11 +6,18 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.metrolist.desktop.ui.components
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -29,16 +36,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -63,10 +73,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -77,6 +85,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -87,9 +96,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -97,12 +103,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
+import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.AccountMenu
+import com.metrolist.desktop.utils.DownloadManager
+import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
 import com.metrolist.shared.model.RepeatMode
@@ -211,10 +220,9 @@ fun WindowScope.CustomTitleBar(
                                 if (!isTrafficLightZone) {
                                     onMaximize()
                                 }
-                            }
+                            },
                         )
-                    }
-                    .padding(horizontal = 8.dp),
+                    }.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Start Content
@@ -276,6 +284,7 @@ fun WindowScope.CustomTitleBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
             ) {
+                ExpressiveDownloadIndicatorPill(colorScheme)
                 if (isMacOS) {
                     navItems()
                 } else if (!Settings.shared.enableSystemWindowFrame) {
@@ -286,7 +295,6 @@ fun WindowScope.CustomTitleBar(
             }
         }
     }
-
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
         WindowRestore.WindowDragHandle(
@@ -444,10 +452,9 @@ fun WindowScope.TopBarWithPlayer(
                                 if (!isTrafficLightZone) {
                                     onMaximize()
                                 }
-                            }
+                            },
                         )
-                    }
-                    .let { mod ->
+                    }.let { mod ->
                         if (!useWaylandDrag2 && !(isMacOS && Settings.shared.enableSystemWindowFrame)) {
                             mod.then(
                                 WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize),
@@ -533,7 +540,12 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    initialDelayMillis = 1500,
+                                                    velocity = 30.dp,
+                                                ),
                                         )
                                         Text(
                                             currentTrack.artists.joinToString { it.name },
@@ -541,7 +553,12 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    initialDelayMillis = 1500,
+                                                    velocity = 30.dp,
+                                                ),
                                         )
                                     }
                                 }
@@ -783,7 +800,12 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    initialDelayMillis = 1500,
+                                                    velocity = 30.dp,
+                                                ),
                                         )
                                         Text(
                                             currentTrack.artists.joinToString { it.name },
@@ -791,7 +813,12 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    initialDelayMillis = 1500,
+                                                    velocity = 30.dp,
+                                                ),
                                         )
                                     }
                                 }
@@ -867,6 +894,7 @@ fun WindowScope.TopBarWithPlayer(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                ExpressiveDownloadIndicatorPill(colorScheme)
                 if (isMacOS) {
                     navItems()
                 } else if (!Settings.shared.enableSystemWindowFrame) {
@@ -888,7 +916,6 @@ fun WindowScope.TopBarWithPlayer(
             }
         }
     }
-
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
         WindowRestore.WindowDragHandle(
@@ -926,10 +953,11 @@ fun TactileIconButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        modifier = modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+        modifier =
+            modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         content = content,
     )
 }
@@ -1012,17 +1040,18 @@ fun rememberIsWindowFullscreen(window: java.awt.Window): Boolean {
     androidx.compose.runtime.DisposableEffect(window, composeWindow?.placement) {
         fun updateFullscreenState() {
             val placementFullscreen = composeWindow?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
-            val isNativeSpaceFullscreen = try {
-                val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-                val device = window.graphicsConfiguration?.device ?: ge.defaultScreenDevice
-                val bounds = device.defaultConfiguration.bounds
-                window.x == bounds.x &&
-                window.y == bounds.y &&
-                window.width >= bounds.width - 20 &&
-                window.height >= bounds.height - 60
-            } catch (_: Exception) {
-                false
-            }
+            val isNativeSpaceFullscreen =
+                try {
+                    val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                    val device = window.graphicsConfiguration?.device ?: ge.defaultScreenDevice
+                    val bounds = device.defaultConfiguration.bounds
+                    window.x == bounds.x &&
+                        window.y == bounds.y &&
+                        window.width >= bounds.width - 20 &&
+                        window.height >= bounds.height - 60
+                } catch (_: Exception) {
+                    false
+                }
             val currentFullscreen = placementFullscreen || isNativeSpaceFullscreen
             if (isFullscreen != currentFullscreen) {
                 isFullscreen = currentFullscreen
@@ -1031,13 +1060,16 @@ fun rememberIsWindowFullscreen(window: java.awt.Window): Boolean {
 
         updateFullscreenState()
 
-        val componentListener = object : java.awt.event.ComponentAdapter() {
-            override fun componentResized(e: java.awt.event.ComponentEvent?) = updateFullscreenState()
-            override fun componentMoved(e: java.awt.event.ComponentEvent?) = updateFullscreenState()
-        }
-        val windowStateListener = java.awt.event.WindowStateListener {
-            updateFullscreenState()
-        }
+        val componentListener =
+            object : java.awt.event.ComponentAdapter() {
+                override fun componentResized(e: java.awt.event.ComponentEvent?) = updateFullscreenState()
+
+                override fun componentMoved(e: java.awt.event.ComponentEvent?) = updateFullscreenState()
+            }
+        val windowStateListener =
+            java.awt.event.WindowStateListener {
+                updateFullscreenState()
+            }
 
         window.addComponentListener(componentListener)
         window.addWindowStateListener(windowStateListener)
@@ -1121,7 +1153,14 @@ fun M3ExpressiveSearchBar(
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
     )
     val borderColor by animateColorAsState(
-        targetValue = if (isSearchFocused) colorScheme.outlineVariant.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.25f),
+        targetValue =
+            if (isSearchFocused) {
+                colorScheme.outlineVariant.copy(
+                    alpha = 0.5f,
+                )
+            } else {
+                colorScheme.outlineVariant.copy(alpha = 0.25f)
+            },
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
     )
 
@@ -1136,7 +1175,7 @@ fun M3ExpressiveSearchBar(
                     detectTapGestures(
                         onDoubleTap = {
                             // Swallow double-tap on search bar to prevent titlebar maximize
-                        }
+                        },
                     )
                 },
         contentAlignment = Alignment.Center,
@@ -1163,8 +1202,7 @@ fun M3ExpressiveSearchBar(
                             onSearchFocusChange(it.isFocused)
                             UiState.isSearchFocused = it.isFocused
                         }
-                    }
-                    .onPreviewKeyEvent { event ->
+                    }.onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown) {
                             val history = SearchState.searchHistory
                             when (event.key) {
@@ -1176,6 +1214,7 @@ fun M3ExpressiveSearchBar(
                                         false
                                     }
                                 }
+
                                 Key.DirectionUp -> {
                                     if (isSearchFocused && history.isNotEmpty()) {
                                         selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
@@ -1184,6 +1223,7 @@ fun M3ExpressiveSearchBar(
                                         false
                                     }
                                 }
+
                                 Key.Enter -> {
                                     if (isSearchFocused) {
                                         PlayerState.isExpanded = false
@@ -1199,6 +1239,7 @@ fun M3ExpressiveSearchBar(
                                         false
                                     }
                                 }
+
                                 Key.Escape -> {
                                     if (isSearchFocused) {
                                         isSearchFocused = false
@@ -1208,7 +1249,10 @@ fun M3ExpressiveSearchBar(
                                         false
                                     }
                                 }
-                                else -> false
+
+                                else -> {
+                                    false
+                                }
                             }
                         } else {
                             false
@@ -1286,7 +1330,9 @@ fun M3ExpressiveSearchBar(
                 focusManager.clearFocus()
             },
             offset = DpOffset(0.dp, 4.dp),
-            properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+            properties =
+                androidx.compose.ui.window
+                    .PopupProperties(focusable = false),
             modifier = Modifier.width(animatedWidth).background(colorScheme.surfaceContainerHigh),
         ) {
             Box(
@@ -1297,68 +1343,67 @@ fun M3ExpressiveSearchBar(
             ) {
                 Column {
                     SearchState.searchHistory.forEachIndexed { index, query ->
-                val isSelected = index == selectedIndex
-                val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
-                val contentColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface
-                val iconColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                        val isSelected = index == selectedIndex
+                        val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
+                        val contentColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                        val iconColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
 
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(bg)
-                            .clickable {
-                                PlayerState.isExpanded = false
-                                onSearchChange(query)
-                                SearchState.addSearchQuery(query)
-                                if (SearchState.search(query)) onSearchChange("")
-                                isSearchFocused = false
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(bg)
+                                    .clickable {
+                                        PlayerState.isExpanded = false
+                                        onSearchChange(query)
+                                        SearchState.addSearchQuery(query)
+                                        if (SearchState.search(query)) onSearchChange("")
+                                        isSearchFocused = false
+                                    }.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.History,
+                                    null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = iconColor,
+                                )
+                                Text(
+                                    query,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.History,
-                            null,
-                            modifier = Modifier.size(18.dp),
-                            tint = iconColor,
-                        )
-                        Text(
-                            query,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            SearchState.removeSearchQuery(query)
-                        },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.Close,
-                            "Remove $query from search history",
-                            modifier = Modifier.size(16.dp),
-                            tint = iconColor.copy(alpha = 0.7f),
-                        )
+                            IconButton(
+                                onClick = {
+                                    SearchState.removeSearchQuery(query)
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.Close,
+                                    "Remove $query from search history",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = iconColor.copy(alpha = 0.7f),
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
-}
-}
 }
 
 @Composable
@@ -1371,19 +1416,21 @@ private fun ExpressiveMeatballsButton(
     var isHovered by remember { mutableStateOf(false) }
 
     val buttonBgColor by animateColorAsState(
-        targetValue = when {
-            isSelected -> colorScheme.surfaceContainerHighest
-            isHovered -> colorScheme.surfaceContainerHigh
-            else -> Color.Transparent
-        },
+        targetValue =
+            when {
+                isSelected -> colorScheme.surfaceContainerHighest
+                isHovered -> colorScheme.surfaceContainerHigh
+                else -> Color.Transparent
+            },
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
     )
     val iconTint by animateColorAsState(
-        targetValue = when {
-            isSelected -> colorScheme.primary
-            isHovered -> colorScheme.onSurface
-            else -> colorScheme.onSurfaceVariant
-        },
+        targetValue =
+            when {
+                isSelected -> colorScheme.primary
+                isHovered -> colorScheme.onSurface
+                else -> colorScheme.onSurfaceVariant
+            },
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
     )
 
@@ -1397,8 +1444,7 @@ private fun ExpressiveMeatballsButton(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
-                )
-                .onPointerEvent(PointerEventType.Enter) { isHovered = true }
+                ).onPointerEvent(PointerEventType.Enter) { isHovered = true }
                 .onPointerEvent(PointerEventType.Exit) { isHovered = false },
         contentAlignment = Alignment.Center,
     ) {
@@ -1408,5 +1454,257 @@ private fun ExpressiveMeatballsButton(
             tint = iconTint,
             modifier = Modifier.size(20.dp),
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveDownloadIndicatorPill(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
+    val states = LibraryState.downloadStates
+    val progresses = LibraryState.downloadProgress
+    val activeDownloads =
+        remember(states) {
+            states.filter { it.value == DownloadState.DOWNLOADING || it.value == DownloadState.QUEUED }
+        }
+
+    val isVisible = activeDownloads.isNotEmpty()
+
+    val totalInQueue = activeDownloads.size
+    val downloadingItems = activeDownloads.filter { it.value == DownloadState.DOWNLOADING }
+    val currentSongProgress =
+        if (downloadingItems.isNotEmpty()) {
+            downloadingItems.keys
+                .map { progresses[it] ?: 0f }
+                .average()
+                .toFloat()
+        } else {
+            0f
+        }
+
+    val sessionCompleted = LibraryState.sessionCompletedCount
+    val sessionTotalRaw = LibraryState.sessionTotalCount
+    val sessionTotal = sessionTotalRaw.coerceAtLeast(sessionCompleted + totalInQueue).coerceAtLeast(1)
+    val completedCount = sessionCompleted.coerceAtLeast(sessionTotal - totalInQueue)
+
+    val overallFraction = ((completedCount.toFloat() + currentSongProgress.coerceIn(0f, 1f)) / sessionTotal.toFloat()).coerceIn(0f, 1f)
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = overallFraction,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+    )
+
+    var showMenu by remember { mutableStateOf(false) }
+
+    AnimatedVisibility(
+        visible = isVisible,
+        enter =
+            fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                expandHorizontally(
+                    expandFrom = Alignment.End,
+                    animationSpec =
+                        spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                ) +
+                scaleIn(
+                    initialScale = 0.8f,
+                    animationSpec =
+                        spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                ),
+        exit =
+            fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                shrinkHorizontally(
+                    shrinkTowards = Alignment.End,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                ) +
+                scaleOut(
+                    targetScale = 0.8f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                ),
+    ) {
+        Box(modifier = modifier) {
+            Surface(
+                onClick = { showMenu = !showMenu },
+                shape = RoundedCornerShape(20.dp),
+                color = colorScheme.primaryContainer.copy(alpha = 0.85f),
+                tonalElevation = 2.dp,
+                modifier = Modifier.height(32.dp).padding(horizontal = 4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                ) {
+                    Icon(
+                        MetrolistIcons.Outlined.Download,
+                        contentDescription = "Downloading",
+                        tint = colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .width(48.dp)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(animatedProgress)
+                                    .clip(CircleShape)
+                                    .background(colorScheme.primary),
+                        )
+                    }
+                    Text(
+                        text = "$completedCount/$sessionTotal",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                        color = colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+                modifier =
+                    Modifier
+                        .width(300.dp)
+                        .heightIn(max = 320.dp)
+                        .background(colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
+                        .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .padding(12.dp),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Downloading ($totalInQueue)",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colorScheme.onSurface,
+                        )
+                        IconButton(
+                            onClick = { showMenu = false },
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Default.Close,
+                                contentDescription = "Close",
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        activeDownloads.entries.forEach { entry ->
+                            val songId = entry.key
+                            val state = entry.value
+                            val songTitle = LibraryState.downloadTitles[songId] ?: songId
+                            val progress = progresses[songId] ?: 0f
+                            val animatedItemProgress by animateFloatAsState(
+                                targetValue = progress,
+                                animationSpec = spring(stiffness = Spring.StiffnessLow),
+                            )
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colorScheme.surfaceContainer)
+                                        .padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        songTitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        if (state == DownloadState.QUEUED) "Queued" else "${(animatedItemProgress * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = colorScheme.primary,
+                                    )
+                                }
+                                if (state == DownloadState.DOWNLOADING) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(4.dp)
+                                                .clip(CircleShape)
+                                                .background(colorScheme.primary.copy(alpha = 0.2f)),
+                                    ) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxHeight()
+                                                    .fillMaxWidth(animatedItemProgress)
+                                                    .clip(CircleShape)
+                                                    .background(colorScheme.primary),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            DownloadManager.stopActiveDownloads()
+                            showMenu = false
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = colorScheme.errorContainer.copy(alpha = 0.85f),
+                        modifier = Modifier.fillMaxWidth().height(34.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                MetrolistIcons.Default.Close,
+                                contentDescription = null,
+                                tint = colorScheme.onErrorContainer,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Stop Downloading",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

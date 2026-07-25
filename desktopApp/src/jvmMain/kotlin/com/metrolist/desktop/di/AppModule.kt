@@ -19,6 +19,7 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.NavigationState
@@ -27,6 +28,7 @@ import org.koin.dsl.module
 val composeStateModule =
     module {
         single<MusicDatabase> { getDatabaseBuilder().build() }
+        single<DatabaseDao> { get<MusicDatabase>().dao() }
         single { PlayerState }
         single { AuthState }
         single { AlbumLikeState }

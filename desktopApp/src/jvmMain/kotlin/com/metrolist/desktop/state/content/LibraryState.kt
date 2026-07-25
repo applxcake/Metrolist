@@ -30,6 +30,9 @@ object LibraryState {
     var downloadProgress by mutableStateOf(DownloadManager.downloadProgress.value)
     var downloadedFiles by mutableStateOf<List<DownloadedFile>>(emptyList())
     var isDownloadManagerLoaded by mutableStateOf(false)
+    var sessionCompletedCount by mutableStateOf(DownloadManager.sessionCompletedCount.value)
+    var sessionTotalCount by mutableStateOf(DownloadManager.sessionTotalCount.value)
+    var downloadTitles by mutableStateOf(DownloadManager.downloadTitles.value)
 
     init {
         // Collect DownloadManager states
@@ -41,6 +44,21 @@ object LibraryState {
         AppState.scope.launch {
             DownloadManager.downloadProgress.collectLatest { progress ->
                 downloadProgress = progress
+            }
+        }
+        AppState.scope.launch {
+            DownloadManager.downloadTitles.collectLatest { titles ->
+                downloadTitles = titles
+            }
+        }
+        AppState.scope.launch {
+            DownloadManager.sessionCompletedCount.collectLatest { count ->
+                sessionCompletedCount = count
+            }
+        }
+        AppState.scope.launch {
+            DownloadManager.sessionTotalCount.collectLatest { count ->
+                sessionTotalCount = count
             }
         }
         AppState.scope.launch {

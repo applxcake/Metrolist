@@ -138,26 +138,29 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
     var isLoading by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val ytmPlaylist =
-            HomeState.librarySections["Library"]
-                ?.filterIsInstance<PlaylistItem>()
-                ?.find { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) }
+        val canManageRemote = runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)
+        if (canManageRemote) {
+            val ytmPlaylist =
+                HomeState.librarySections["Library"]
+                    ?.filterIsInstance<PlaylistItem>()
+                    ?.find { (it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true)) && it.id != "liked" }
 
-        if (ytmPlaylist != null) {
-            isLoading = true
-            try {
-                val playlistData = GlobalYouTubeRepository.instance.getPlaylist(ytmPlaylist.id)
-                val songs = playlistData.playlistSongs()
-                if (songs.isNotEmpty()) {
-                    val distinctSongs = songs.distinctBy { it.id }
-                    ytmSongs = distinctSongs
-                    PlayerState.likedSongs = distinctSongs
-                    PlayerState.saveLikedSongs()
+            if (ytmPlaylist != null) {
+                isLoading = true
+                try {
+                    val playlistData = GlobalYouTubeRepository.instance.getPlaylist(ytmPlaylist.id)
+                    val songs = playlistData.playlistSongs()
+                    if (songs.isNotEmpty()) {
+                        val distinctSongs = songs.distinctBy { it.id }
+                        ytmSongs = distinctSongs
+                        PlayerState.likedSongs = distinctSongs
+                        PlayerState.saveLikedSongs()
+                    }
+                } catch (_: Exception) {
+                    ytmSongs = null
+                } finally {
+                    isLoading = false
                 }
-            } catch (_: Exception) {
-                ytmSongs = null
-            } finally {
-                isLoading = false
             }
         }
     }
@@ -529,13 +532,22 @@ private fun LocalPlaylistDesktopLayout(
                             shape = RoundedCornerShape(12.dp),
                             color = iconBackground,
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(120.dp),
-                                    tint = iconTint,
+                            val headerThumb = songs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail
+                            if (!headerThumb.isNullOrBlank()) {
+                                AsyncImage(
+                                    url = headerThumb,
+                                    contentDescription = title,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
+                            } else {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    Icon(
+                                        icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(120.dp),
+                                        tint = iconTint,
+                                    )
+                                }
                             }
                         }
 

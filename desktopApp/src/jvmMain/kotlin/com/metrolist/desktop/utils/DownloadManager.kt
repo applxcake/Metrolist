@@ -17,6 +17,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
+import io.ktor.client.request.headers
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.toInputStream
@@ -26,7 +27,10 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,10 +43,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 enum class DownloadState { NOT_DOWNLOADED, QUEUED, DOWNLOADING, DOWNLOADED, FAILED }
 
@@ -57,8 +63,15 @@ data class DownloadedFile(
     val duration: Long?,
     val downloadDate: Long,
 ) {
-    fun toSongItem(): SongItem =
-        SongItem(
+    fun toSongItem(): SongItem {
+        val localThumb =
+            thumbnailFilePath?.takeIf { DownloadManager.safePersistedFile(it)?.isFile == true }?.let {
+                java.io
+                    .File(it)
+                    .toURI()
+                    .toString()
+            }
+        return SongItem(
             id = songId,
             title = title,
             artists =
@@ -66,10 +79,11 @@ data class DownloadedFile(
                     com.metrolist.shared.model
                         .ArtistTiny(id = null, name = artist),
                 ),
-            thumbnail = thumbnailUrl,
+            thumbnail = localThumb ?: thumbnailUrl ?: "https://i.ytimg.com/vi/$songId/hqdefault.jpg",
             duration = duration,
             album = null,
         )
+    }
 }
 
 object DownloadManager {
@@ -101,6 +115,14 @@ object DownloadManager {
     private val _downloadedFiles = MutableStateFlow<List<DownloadedFile>>(emptyList())
     val downloadedFiles: StateFlow<List<DownloadedFile>> = _downloadedFiles.asStateFlow()
 
+    private val _sessionCompletedCount = MutableStateFlow(0)
+    val sessionCompletedCount: StateFlow<Int> = _sessionCompletedCount.asStateFlow()
+    private val _sessionTotalCount = MutableStateFlow(0)
+    val sessionTotalCount: StateFlow<Int> = _sessionTotalCount.asStateFlow()
+    private val _downloadTitles = MutableStateFlow<Map<String, String>>(emptyMap())
+    val downloadTitles: StateFlow<Map<String, String>> = _downloadTitles.asStateFlow()
+    private val sessionSongIds = ConcurrentHashMap.newKeySet<String>()
+
     private val downloadBaseDir: File by lazy {
         File(XdgUtils.getXdgDataHome(), "metrolist/downloads").also { check(it.mkdirs() || it.isDirectory) }
     }
@@ -129,7 +151,7 @@ object DownloadManager {
         return file
     }
 
-    private fun safePersistedFile(path: String): File? =
+    fun safePersistedFile(path: String): File? =
         runCatching {
             val base = downloadBaseDir.canonicalFile.toPath()
             File(path).canonicalFile.takeIf { it.toPath().startsWith(base) && it.parentFile?.toPath() == base }
@@ -171,24 +193,120 @@ object DownloadManager {
         }
     }
 
+    private const val RANGE_CHUNK_BYTES = 1024L * 1024L // 1 MB chunks per parallel request
+
     private suspend fun downloadUrl(
         url: String,
         baseName: String,
         isImage: Boolean,
         headers: Map<String, String> = emptyMap(),
-        onProgress: (
-            (written: Long, total: Long?) -> Unit
-        )? = null,
+        onProgress: ((written: Long, total: Long?) -> Unit)? = null,
     ): String? =
         withContext(Dispatchers.IO) {
             if (url.isBlank()) return@withContext null
+            if (!isImage) {
+                val parallelResult =
+                    runCatching {
+                        downloadUrlParallel(url, baseName, headers, onProgress)
+                    }.getOrNull()
+                if (parallelResult != null) return@withContext parallelResult
+            }
+            downloadUrlSingle(url, baseName, isImage, headers, onProgress)
+        }
+
+    private suspend fun downloadUrlParallel(
+        url: String,
+        baseName: String,
+        headers: Map<String, String>,
+        onProgress: ((written: Long, total: Long?) -> Unit)?,
+    ): String? =
+        coroutineScope {
+            val headResponse =
+                client.get(url) {
+                    headers.forEach { (key, value) -> this.headers.append(key, value) }
+                    this.headers.append("Range", "bytes=0-0")
+                }
+            if (!headResponse.status.isSuccess() && headResponse.status.value != 206) {
+                if (headResponse.status.value == 403 || headResponse.status.value == 410) {
+                    throw IOException("HTTP ${headResponse.status.value}: Stream URL expired")
+                }
+                return@coroutineScope null
+            }
+            val contentRange = headResponse.headers["Content-Range"]
+            val totalBytes =
+                contentRange?.substringAfterLast('/')?.toLongOrNull()
+                    ?: headResponse.headers["Content-Length"]?.toLongOrNull()
+                    ?: return@coroutineScope null
+            if (totalBytes <= 0L || totalBytes > MAX_AUDIO_BYTES) return@coroutineScope null
+            if (downloadBaseDir.usableSpace <= totalBytes + 1024 * 1024L) return@coroutineScope null
+
+            val destination = fileInDownloadDir(baseName + mimeToExtension(headResponse.headers["Content-Type"], false))
+            val temp = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp")
+
+            try {
+                RandomAccessFile(temp, "rw").use { it.setLength(totalBytes) }
+                val numChunks = ((totalBytes + RANGE_CHUNK_BYTES - 1) / RANGE_CHUNK_BYTES).toInt()
+                val writtenBytes = AtomicLong(0L)
+                var lastReported = 0L
+
+                val chunkSem = Semaphore(4)
+                val jobs =
+                    (0 until numChunks).map { index ->
+                        val start = index * RANGE_CHUNK_BYTES
+                        val end = (start + RANGE_CHUNK_BYTES - 1).coerceAtMost(totalBytes - 1)
+                        async(Dispatchers.IO) {
+                            chunkSem.withPermit {
+                                val response =
+                                    client.get(url) {
+                                        headers.forEach { (key, value) -> this.headers.append(key, value) }
+                                        this.headers.append("Range", "bytes=$start-$end")
+                                    }
+                                if (!response.status.isSuccess() && response.status.value != 206) {
+                                    throw IOException("Chunk HTTP ${response.status.value}")
+                                }
+                                val bytes = response.bodyAsChannel().toInputStream().use { it.readBytes() }
+                                RandomAccessFile(temp, "rw").use { raf ->
+                                    raf.seek(start)
+                                    raf.write(bytes)
+                                }
+                                val newWritten = writtenBytes.addAndGet(bytes.size.toLong())
+                                if (newWritten - lastReported >= PROGRESS_STEP_BYTES) {
+                                    lastReported = newWritten
+                                    onProgress?.invoke(newWritten, totalBytes)
+                                }
+                            }
+                        }
+                    }
+                jobs.awaitAll()
+                onProgress?.invoke(totalBytes, totalBytes)
+
+                if (!promoteTempFile(temp, destination, MIN_AUDIO_BYTES)) return@coroutineScope null
+                destination.absolutePath
+            } finally {
+                temp.delete()
+            }
+        }
+
+    private suspend fun downloadUrlSingle(
+        url: String,
+        baseName: String,
+        isImage: Boolean,
+        headers: Map<String, String>,
+        onProgress: ((written: Long, total: Long?) -> Unit)?,
+    ): String? =
+        withContext(Dispatchers.IO) {
             var temp: File? = null
             try {
                 val response =
                     client.get(url) {
                         headers.forEach { (key, value) -> this.headers.append(key, value) }
                     }
-                if (!response.status.isSuccess()) return@withContext null
+                if (!response.status.isSuccess()) {
+                    if (response.status.value == 403 || response.status.value == 410) {
+                        throw IOException("HTTP ${response.status.value}: Stream URL expired")
+                    }
+                    return@withContext null
+                }
                 val limit = if (isImage) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
                 val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
                 totalBytes?.let { if (it > limit) return@withContext null }
@@ -198,9 +316,10 @@ object DownloadManager {
                     return@withContext null
                 }
                 var written = 0L
+                val bufferSize = if (isImage) DEFAULT_BUFFER_SIZE else 64 * 1024
                 temp.outputStream().use { output ->
                     response.bodyAsChannel().toInputStream().use { input ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        val buffer = ByteArray(bufferSize)
                         while (true) {
                             val count = input.read(buffer)
                             if (count < 0) break
@@ -220,8 +339,8 @@ object DownloadManager {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                println("[DownloadManager] Download failed: ${e.message}")
-                null
+                println("[DownloadManager] Download attempt failed: ${e.message}")
+                throw e
             } finally {
                 temp?.delete()
             }
@@ -306,8 +425,35 @@ object DownloadManager {
         }
     }
 
+    fun downloadAll(songs: List<SongItem>) {
+        val valid = songs.filter { isValidSongId(it.id) && !isDownloaded(it.id) }
+        if (valid.isEmpty()) return
+        synchronized(metadataLock) {
+            if (activeJobs.isEmpty()) {
+                sessionSongIds.clear()
+                _sessionCompletedCount.value = 0
+                _sessionTotalCount.value = valid.size
+            } else {
+                _sessionTotalCount.update { it + valid.size }
+            }
+            sessionSongIds.addAll(valid.map { it.id })
+        }
+        valid.forEach { download(it) }
+    }
+
     fun download(song: SongItem) {
         if (!isValidSongId(song.id) || isDownloaded(song.id)) return
+        _downloadTitles.update { it + (song.id to song.title) }
+        synchronized(metadataLock) {
+            if (activeJobs.isEmpty()) {
+                sessionSongIds.clear()
+                _sessionCompletedCount.value = 0
+                _sessionTotalCount.value = 1
+            } else {
+                _sessionTotalCount.update { it + 1 }
+            }
+            sessionSongIds.add(song.id)
+        }
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
                 var audioPath: String? = null
@@ -317,30 +463,49 @@ object DownloadManager {
                     downloadSemaphore.withPermit {
                         updateState(song.id, DownloadState.DOWNLOADING)
                         updateProgress(song.id, 0f)
-                        val resource =
-                            resolvePlaybackResource(song)
-                                ?: throw IOException("Failed to resolve stream URL")
-                        var lastProgressBytes = 0L
-                        audioPath = downloadUrl(resource.url, song.id, false, resource.headers) { written, total ->
-                            if (written - lastProgressBytes >= PROGRESS_STEP_BYTES) {
-                                lastProgressBytes = written
-                                if (total != null && total > 0) {
-                                    updateProgress(song.id, (written.toFloat() / total).coerceIn(0f, 0.7f))
+
+                        var downloadedAudioPath: String? = null
+                        var maxRetries = 3
+                        var attempt = 0
+
+                        while (attempt < maxRetries && downloadedAudioPath == null) {
+                            attempt++
+                            try {
+                                val resource =
+                                    resolvePlaybackResource(song)
+                                        ?: throw IOException("Failed to resolve stream URL")
+                                var lastProgressBytes = 0L
+                                downloadedAudioPath =
+                                    downloadUrl(resource.url, song.id, false, resource.headers) { written, total ->
+                                        if (written - lastProgressBytes >= PROGRESS_STEP_BYTES) {
+                                            lastProgressBytes = written
+                                            if (total != null && total > 0) {
+                                                updateProgress(song.id, (written.toFloat() / total).coerceIn(0f, 0.7f))
+                                            }
+                                        }
+                                    }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                if (attempt >= maxRetries) {
+                                    throw e
                                 }
+                                kotlinx.coroutines.delay(1000L * attempt)
                             }
-                        } ?: throw IOException("Failed to download audio")
-                        updateProgress(song.id, 0.7f)
-                        thumbnailPath = song.thumbnail?.takeIf { it.isNotBlank() }?.let { downloadUrl(it, "${song.id}-thumb", true) }
+                        }
+
+                        audioPath = downloadedAudioPath ?: throw IOException("Failed to download audio after $maxRetries attempts")
+
                         val entry =
                             DownloadedFile(
-                                song.id,
-                                song.title,
-                                song.artists.firstOrNull()?.name ?: "Unknown Artist",
-                                song.thumbnail,
-                                audioPath,
-                                thumbnailPath,
-                                song.duration,
-                                System.currentTimeMillis(),
+                                songId = song.id,
+                                title = song.title,
+                                artist = song.artists.firstOrNull()?.name ?: "Unknown Artist",
+                                thumbnailUrl = song.thumbnail,
+                                audioFilePath = audioPath,
+                                thumbnailFilePath = null,
+                                duration = song.duration,
+                                downloadDate = System.currentTimeMillis(),
                             )
                         synchronized(metadataLock) {
                             if (activeJobs[song.id] !== coroutineContext[Job]) throw CancellationException("Download removed")
@@ -349,8 +514,51 @@ object DownloadManager {
                                 files.add(entry)
                             }
                             updateProgress(song.id, 1f)
-                            updateState(song.id, DownloadState.DOWNLOADED)
                         }
+
+                        // Enrich thumbnail & lyrics in background without slowing down the download queue
+                        val targetSongId = song.id
+                        val targetSongTitle = song.title
+                        val targetSongArtists = song.artists
+                        val targetSongThumbnail = song.thumbnail
+                        val targetSongDuration = song.duration
+                        val targetSongAlbum = song.album?.name
+
+                        scope.launch(Dispatchers.IO) {
+                            // 1. Download thumbnail image file asynchronously
+                            val downloadedThumbPath =
+                                targetSongThumbnail?.takeIf { it.isNotBlank() }?.let { url ->
+                                    runCatching { downloadUrl(url, "$targetSongId-thumb", true) }.getOrNull()
+                                }
+                            if (downloadedThumbPath != null) {
+                                mutateMetadata { files ->
+                                    val index = files.indexOfFirst { it.songId == targetSongId }
+                                    if (index >= 0) {
+                                        files[index] = files[index].copy(thumbnailFilePath = downloadedThumbPath)
+                                    }
+                                }
+                                LibraryState.downloadedFiles = _downloadedFiles.value
+                            }
+
+                            // 2. Fetch & cache lyrics into SQLite asynchronously
+                            runCatching {
+                                val lyricsRepo =
+                                    org.koin.core.context.GlobalContext
+                                        .get()
+                                        .getOrNull<com.metrolist.shared.repository.LyricsRepository>()
+                                lyricsRepo?.getLyrics(
+                                    videoId = targetSongId,
+                                    title = targetSongTitle,
+                                    artist = targetSongArtists.joinToString(", ") { it.name },
+                                    duration = targetSongDuration,
+                                    album = targetSongAlbum,
+                                )
+                            }
+                        }
+
+                        updateState(song.id, DownloadState.DOWNLOADED)
+                        _sessionCompletedCount.update { it + 1 }
+
                         withContext(Dispatchers.Main) {
                             LibraryState.downloadedFiles = _downloadedFiles.value
                             LibraryState.downloadStates = _downloadStates.value
@@ -364,7 +572,7 @@ object DownloadManager {
                     audioPath?.let { safePersistedFile(it)?.delete() }
                     thumbnailPath?.let { safePersistedFile(it)?.delete() }
                     updateState(song.id, DownloadState.FAILED)
-                    println("[DownloadManager] ${e.message}")
+                    println("[DownloadManager] Download failed for ${song.id}: ${e.message}")
                 } finally {
                     activeJobs.remove(song.id, coroutineContext[Job])
                     updateProgress(song.id, null)
@@ -387,6 +595,23 @@ object DownloadManager {
         LibraryState.downloadStates = _downloadStates.value
     }
 
+    fun stopActiveDownloads() {
+        synchronized(metadataLock) {
+            activeJobs.values.forEach { it.cancel() }
+            activeJobs.clear()
+            sessionSongIds.clear()
+        }
+        _downloadStates.update { map ->
+            map.filterValues { it == DownloadState.DOWNLOADED }
+        }
+        _downloadProgress.value = emptyMap()
+        _downloadTitles.value = emptyMap()
+        _sessionCompletedCount.value = 0
+        _sessionTotalCount.value = 0
+        LibraryState.downloadedFiles = _downloadedFiles.value
+        LibraryState.downloadStates = _downloadStates.value
+    }
+
     fun clearAllDownloads() {
         synchronized(metadataLock) {
             activeJobs.values.forEach { it.cancel() }
@@ -400,6 +625,7 @@ object DownloadManager {
         }
         _downloadStates.value = emptyMap()
         _downloadProgress.value = emptyMap()
+        _downloadTitles.value = emptyMap()
         LibraryState.downloadedFiles = emptyList()
         LibraryState.downloadStates = emptyMap()
     }

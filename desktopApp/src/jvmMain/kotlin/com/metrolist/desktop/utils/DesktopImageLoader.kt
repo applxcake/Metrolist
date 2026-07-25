@@ -2,22 +2,26 @@ package com.metrolist.desktop.utils
 
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.disk.DiskCache
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
 import coil3.size.Dimension
+import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.sizedArtworkUrl
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.ForwardingSource
+import okio.Path.Companion.toPath
 import okio.buffer
+import java.io.File
 import java.io.IOException
 import okhttp3.Interceptor as OkHttpInterceptor
 
-private const val MaxRemoteArtworkBytes = 12L * 1024 * 1024
+private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
 
 object DesktopImageLoader {
     private var imageLoader: ImageLoader? = null
@@ -25,6 +29,7 @@ object DesktopImageLoader {
     fun create(context: PlatformContext): ImageLoader {
         val maxMemory = Runtime.getRuntime().maxMemory()
         val cacheSize = (maxMemory * 0.15).toLong()
+        val cacheDir = File(XdgUtils.getXdgCacheHome(), "metrolist/image_cache").also { check(it.mkdirs() || it.isDirectory) }
 
         val loader =
             ImageLoader
@@ -46,7 +51,14 @@ object DesktopImageLoader {
                         .Builder()
                         .maxSizeBytes(cacheSize)
                         .build()
+                }.diskCache {
+                    DiskCache
+                        .Builder()
+                        .directory(cacheDir.absolutePath.toPath())
+                        .maxSizeBytes(512L * 1024 * 1024)
+                        .build()
                 }.memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
                 .build()
 
         imageLoader = loader
@@ -55,6 +67,7 @@ object DesktopImageLoader {
 
     fun release() {
         imageLoader?.memoryCache?.clear()
+        imageLoader?.diskCache?.clear()
         imageLoader = null
     }
 }
@@ -80,7 +93,7 @@ private object ResponseSizeLimitInterceptor : OkHttpInterceptor {
     override fun intercept(chain: OkHttpInterceptor.Chain): okhttp3.Response {
         val response = chain.proceed(chain.request())
         val body = response.body
-        if (body.contentLength() > MaxRemoteArtworkBytes) {
+        if (body.contentLength() > MAX_REMOTE_ARTWORK_BYTES) {
             response.close()
             throw IOException("Remote artwork exceeds the response size limit")
         }
@@ -92,9 +105,9 @@ private object ResponseSizeLimitInterceptor : OkHttpInterceptor {
                     sink: Buffer,
                     byteCount: Long,
                 ): Long {
-                    val read = super.read(sink, minOf(byteCount, MaxRemoteArtworkBytes + 1 - bytesRead))
+                    val read = super.read(sink, minOf(byteCount, MAX_REMOTE_ARTWORK_BYTES + 1 - bytesRead))
                     if (read > 0L) bytesRead += read
-                    if (bytesRead > MaxRemoteArtworkBytes) {
+                    if (bytesRead > MAX_REMOTE_ARTWORK_BYTES) {
                         response.close()
                         throw IOException("Remote artwork exceeds the response size limit")
                     }

@@ -343,13 +343,14 @@ class HomeViewModel(
                 emptyList()
             }
 
-        // Prefer YouTube's Liked Music item so the count and browse id match the user's remote library.
-        val ytLikedMusic = ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() }
+        // Prefer YouTube's Liked Music item ONLY when authenticated with YTM, otherwise use local Liked Songs.
+        val canManageRemote = runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)
+        val ytLikedMusic = if (canManageRemote) ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() } else null
         playlists.add(
             ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)
                 ?: UserPlaylist(
-                    id = "LM",
-                    name = "Liked Music",
+                    id = "liked",
+                    name = "Liked Songs",
                     thumbnailUrl = null,
                     songCount = likedSongsCount,
                     isAutoPlaylist = true,
