@@ -450,16 +450,20 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 var sliderStyleExpanded by remember { mutableStateOf(false) }
+                val sliderStyle =
+                    when (Settings.shared.sliderStyle) {
+                        SliderStyle.LINEAR -> SliderStyle.SLIM
+                        SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
+                        else -> Settings.shared.sliderStyle
+                    }
                 SettingsExpandableActionRow(
                     title = "Slider Style",
                     subtitle =
-                        when (Settings.shared.sliderStyle) {
+                        when (sliderStyle) {
                             SliderStyle.DEFAULT -> "Default"
-                            SliderStyle.WAVY -> "Wavy"
-                            SliderStyle.SLIM -> "Slim"
+                            SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> "Wavy"
+                            SliderStyle.SLIM, SliderStyle.LINEAR -> "Slim"
                             SliderStyle.SQUIGGLY -> "Squiggly"
-                            SliderStyle.LINEAR -> "Linear"
-                            SliderStyle.LINEAR_WAVY -> "Linear wavy"
                         },
                     colorScheme = colorScheme,
                     expanded = sliderStyleExpanded,
@@ -475,7 +479,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                         ) {
                             SliderStyleOption(
                                 style = SliderStyle.DEFAULT,
-                                isSelected = Settings.shared.sliderStyle == SliderStyle.DEFAULT,
+                                isSelected = sliderStyle == SliderStyle.DEFAULT,
                                 colorScheme = colorScheme,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
@@ -485,7 +489,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                             )
                             SliderStyleOption(
                                 style = SliderStyle.WAVY,
-                                isSelected = Settings.shared.sliderStyle == SliderStyle.WAVY,
+                                isSelected = sliderStyle == SliderStyle.WAVY,
                                 colorScheme = colorScheme,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
@@ -501,7 +505,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                         ) {
                             SliderStyleOption(
                                 style = SliderStyle.SLIM,
-                                isSelected = Settings.shared.sliderStyle == SliderStyle.SLIM,
+                                isSelected = sliderStyle == SliderStyle.SLIM,
                                 colorScheme = colorScheme,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
@@ -512,7 +516,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                             if (SliderStyle.entries.contains(SliderStyle.SQUIGGLY)) {
                                 SliderStyleOption(
                                     style = SliderStyle.SQUIGGLY,
-                                    isSelected = Settings.shared.sliderStyle == SliderStyle.SQUIGGLY,
+                                    isSelected = sliderStyle == SliderStyle.SQUIGGLY,
                                     colorScheme = colorScheme,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
@@ -523,31 +527,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                             } else {
                                 Spacer(Modifier.weight(1f))
                             }
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            SliderStyleOption(
-                                style = SliderStyle.LINEAR,
-                                isSelected = Settings.shared.sliderStyle == SliderStyle.LINEAR,
-                                colorScheme = colorScheme,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    Settings.shared.sliderStyle = SliderStyle.LINEAR
-                                    sliderStyleExpanded = false
-                                },
-                            )
-                            SliderStyleOption(
-                                style = SliderStyle.LINEAR_WAVY,
-                                isSelected = Settings.shared.sliderStyle == SliderStyle.LINEAR_WAVY,
-                                colorScheme = colorScheme,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    Settings.shared.sliderStyle = SliderStyle.LINEAR_WAVY
-                                    sliderStyleExpanded = false
-                                },
-                            )
                         }
                     }
                 }

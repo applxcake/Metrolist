@@ -868,20 +868,13 @@ fun PlayerSlider(
             )
         }
 
-        else -> {
+        SliderStyle.DEFAULT -> {
             Slider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 colors = sliderColors,
                 modifier = modifier,
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = sliderColors,
-                        trackHeight = trackThickness,
-                    )
-                },
             )
         }
     }
