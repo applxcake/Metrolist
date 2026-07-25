@@ -183,6 +183,15 @@ internal fun InlineLyricsLine(
             )
         }
 
+    val romanBgStyle =
+        remember(bgStyle, lyricsTextSize, lyricsLineSpacing) {
+            bgStyle.copy(
+                fontSize = (lyricsTextSize * 0.7f * 0.7f).sp,
+                lineHeight = (lyricsTextSize * 0.7f * 0.7f * lyricsLineSpacing).sp,
+                fontStyle = FontStyle.Italic,
+            )
+        }
+
     val bgText =
         remember(bgWords) {
             bgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
@@ -316,14 +325,6 @@ internal fun InlineLyricsLine(
                 }
             }
 
-            if (bgBeforeMain) {
-                bgContent()
-                mainContent()
-            } else {
-                mainContent()
-                bgContent()
-            }
-
             val romanizeAsMainSetting = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain
             val roman =
                 remember(entry.romanizedText, entry.text, isRomanizationEnabled) {
@@ -338,73 +339,166 @@ internal fun InlineLyricsLine(
                     entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
                 }
 
-            if (romanizeAsMainSetting && roman != null) {
-                val origWords = remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
-                if (isActive && isWordAnimEnabled && !isSelectionMode && !origWords.isNullOrEmpty()) {
-                    WordLevelLyrics(
-                        mainText = entry.text,
-                        words = origWords,
-                        isActiveLine = true,
-                        currentPosition = currentPosition,
-                        adjustedEndTimeMs = adjustedEndTimeMs,
-                        lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor = lineColor,
-                        expressiveAccent = textColor,
-                        isBackground = false,
-                        focusedAlpha = focusedAlpha,
-                        alignment = alignment,
-                        textMeasurer = textMeasurer,
-                        animationStyle = animStyle,
-                    )
-                } else {
-                    Text(
-                        text = entry.text,
-                        style =
-                            bgStyle.copy(
-                                color = lineColor,
-                                fontStyle = FontStyle.Normal,
-                            ),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                    )
+            val romanMainWords =
+                remember(roman, entry.romanizedWords) {
+                    entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
                 }
-            } else if (roman != null) {
-                val romanSecondaryWords =
-                    remember(roman, entry.romanizedWords) {
-                        entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
+            val romanBgWords =
+                remember(roman, entry.romanizedWords) {
+                    entry.romanizedWords
+                        ?.filter { it.isBackground }
+                        ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
+                        ?.takeIf { !it.isNullOrEmpty() }
+                }
+            val romanMainText =
+                remember(roman, romanMainWords) {
+                    if (!romanMainWords.isNullOrEmpty()) {
+                        romanMainWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
+                    } else {
+                        roman.orEmpty()
                     }
-                if (isActive && isWordAnimEnabled && !isSelectionMode && !romanSecondaryWords.isNullOrEmpty()) {
-                    WordLevelLyrics(
-                        mainText = roman,
-                        words = romanSecondaryWords,
-                        isActiveLine = true,
-                        currentPosition = currentPosition,
-                        adjustedEndTimeMs = adjustedEndTimeMs,
-                        lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor = lineColor,
-                        expressiveAccent = textColor,
-                        isBackground = false,
-                        focusedAlpha = focusedAlpha,
-                        alignment = alignment,
-                        textMeasurer = textMeasurer,
-                        animationStyle = animStyle,
-                    )
-                } else {
-                    Text(
-                        text = roman,
-                        style =
-                            bgStyle.copy(
-                                color = lineColor,
-                                fontStyle = FontStyle.Normal,
-                            ),
+                }
+            val romanBgText =
+                remember(romanBgWords) {
+                    romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+                }
+
+            val romanMainContent: @Composable () -> Unit = {
+                if (romanizeAsMainSetting && roman != null) {
+                    val origWords = remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+                    Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
-                    )
+                    ) {
+                        if (isActive && isWordAnimEnabled && !isSelectionMode && !origWords.isNullOrEmpty()) {
+                            WordLevelLyrics(
+                                mainText = entry.text,
+                                words = origWords,
+                                isActiveLine = true,
+                                currentPosition = currentPosition,
+                                adjustedEndTimeMs = adjustedEndTimeMs,
+                                lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
+                                lineColor = lineColor,
+                                expressiveAccent = textColor,
+                                isBackground = false,
+                                focusedAlpha = focusedAlpha,
+                                alignment = alignment,
+                                textMeasurer = textMeasurer,
+                                animationStyle = animStyle,
+                            )
+                        } else {
+                            Text(
+                                text = entry.text,
+                                style =
+                                    bgStyle.copy(
+                                        color = lineColor,
+                                        fontStyle = FontStyle.Normal,
+                                    ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                } else if (roman != null && romanMainText.isNotBlank()) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                    ) {
+                        if (isActive && isWordAnimEnabled && !isSelectionMode && !romanMainWords.isNullOrEmpty()) {
+                            WordLevelLyrics(
+                                mainText = romanMainText,
+                                words = romanMainWords,
+                                isActiveLine = true,
+                                currentPosition = currentPosition,
+                                adjustedEndTimeMs = adjustedEndTimeMs,
+                                lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
+                                lineColor = lineColor,
+                                expressiveAccent = textColor,
+                                isBackground = false,
+                                focusedAlpha = focusedAlpha,
+                                alignment = alignment,
+                                textMeasurer = textMeasurer,
+                                animationStyle = animStyle,
+                            )
+                        } else {
+                            Text(
+                                text = romanMainText,
+                                style =
+                                    bgStyle.copy(
+                                        color = lineColor,
+                                        fontStyle = FontStyle.Normal,
+                                    ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
+            }
+
+            val romanBgContent: @Composable () -> Unit = {
+                if (!romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()) {
+                    val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
+                    AnimatedVisibility(
+                        visible = isActive || isSelectionMode,
+                        enter =
+                            fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                                expandVertically(
+                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                ),
+                        exit =
+                            fadeOut(tween(300, easing = FastOutSlowInEasing)) +
+                                shrinkVertically(
+                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                                ),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .graphicsLayer { alpha = targetBgAlpha },
+                        ) {
+                            if (isActive && isWordAnimEnabled && !isSelectionMode && !romanBgWords.isNullOrEmpty()) {
+                                WordLevelLyrics(
+                                    mainText = romanBgText,
+                                    words = romanBgWords,
+                                    isActiveLine = true,
+                                    currentPosition = currentPosition,
+                                    adjustedEndTimeMs = adjustedEndTimeMs,
+                                    lyricStyle = romanBgStyle,
+                                    lineColor = lineColor,
+                                    expressiveAccent = textColor,
+                                    isBackground = true,
+                                    focusedAlpha = focusedAlpha,
+                                    alignment = alignment,
+                                    textMeasurer = textMeasurer,
+                                    animationStyle = animStyle,
+                                )
+                            } else {
+                                Text(
+                                    text = romanBgText,
+                                    style = romanBgStyle.copy(color = lineColor),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (bgBeforeMain) {
+                bgContent()
+                romanBgContent()
+                mainContent()
+                romanMainContent()
+            } else {
+                mainContent()
+                romanMainContent()
+                bgContent()
+                romanBgContent()
             }
 
             if (translated != null) {
