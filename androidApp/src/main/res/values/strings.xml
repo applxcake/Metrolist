@@ -776,6 +776,8 @@
     <string name="ai_translation_mode_literal">Translation</string>
     <string name="ai_translation_mode_romanized">Romanized</string>
     <string name="ai_translation_mode_transcribed">Transcription</string>
+    <string name="ai_translation_mode_literal_romanized">Translation &amp; Romanization</string>
+    <string name="device_language">Device language</string>
     <string name="ai_translation_trigger">Trigger</string>
     <string name="ai_translation_trigger_automatic_description">Detect language, then translate only when needed</string>
     <string name="ai_translation_trigger_manual_description">Use the lyrics menu switch per track</string>

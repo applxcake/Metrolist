@@ -90,14 +90,13 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     ),
                     ListChooserSettingsItem(
                         title = stringResource(R.string.mode),
-                        options = listOf("Literal", "Transcribed", "Romanized"),
-                        selectedOption = mode,
+                        options = listOf("Literal", "Transcribed"),
+                        selectedOption = mode.takeIf { it in listOf("Literal", "Transcribed") } ?: "Literal",
                         enabled = !isDirectTranslationProvider(provider),
                         optionToString = {
                             stringResource(
                                 when (it) {
                                     "Transcribed" -> R.string.ai_translation_mode_transcribed
-                                    "Romanized" -> R.string.ai_translation_mode_romanized
                                     else -> R.string.ai_translation_mode_literal
                                 },
                             )
@@ -110,7 +109,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
                     ListChooserSettingsItem(
                         title = stringResource(R.string.ai_target_language),
                         description = localizedLanguageName(language),
-                        options = languageNames.keys.toList(),
+                        options = targetLanguageCodes,
                         selectedOption = language,
                         optionToString = { localizedLanguageName(it) },
                         onOptionSelected = {
@@ -261,6 +260,7 @@ fun LyricsAiTranslationSettingsScreen(onNavigateBack: () -> Unit) {
 @Composable
 fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
     var enabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
+    var provider by remember { mutableStateOf(Settings.shared.lyricsRomanizationProvider) }
     var asMain by remember { mutableStateOf(Settings.shared.lyricsRomanizeAsMain) }
     var cyrillicByLine by remember { mutableStateOf(Settings.shared.lyricsRomanizeCyrillicByLine) }
     var languages by remember { mutableStateOf(parseRomanizationLanguages(Settings.shared.lyricsRomanizeLanguages)) }
@@ -285,6 +285,16 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                         onCheckedChange = {
                             enabled = it
                             Settings.shared.lyricsRomanizationEnabled = it
+                        },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.ai_provider),
+                        options = listOf("Local", "Google Translate", "Gemini", "OpenAI", "OpenRouter"),
+                        selectedOption = provider,
+                        optionToString = { if (it == "Local") "Built-in / Local" else it },
+                        onOptionSelected = {
+                            provider = it
+                            Settings.shared.lyricsRomanizationProvider = it
                         },
                     ),
                     SwitchSettingsItem(
@@ -362,13 +372,13 @@ private fun localizedAiProvider(provider: String): String =
 
 private val defaultModels =
     mapOf(
-        "OpenRouter" to listOf("google/gemini-2.5-flash-lite", "openai/gpt-5-nano", "openai/gpt-4o-mini", "anthropic/claude-3.5-haiku"),
+        "OpenRouter" to listOf("google/gemini-flash-latest", "google/gemini-flash-lite-latest", "google/gemini-pro-latest", "openai/gpt-5-nano", "openai/gpt-4o-mini", "anthropic/claude-3.5-haiku"),
         "OpenAI" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
         "OpenAI-compatible" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
         "Anthropic" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
         "Anthropic-compatible" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
-        "Gemini" to listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"),
-        "Gemini-compatible" to listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"),
+        "Gemini" to listOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest", "gemini-2.0-flash"),
+        "Gemini-compatible" to listOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest", "gemini-2.0-flash"),
         "Perplexity" to listOf("sonar", "sonar-pro"),
         "Mistral" to listOf("mistral-small-latest", "mistral-large-latest"),
         "XAi" to listOf("grok-4-1-fast"),
@@ -376,13 +386,13 @@ private val defaultModels =
 
 private val defaultDetectorModels =
     mapOf(
-        "OpenRouter" to "google/gemini-2.5-flash-lite",
+        "OpenRouter" to "google/gemini-flash-latest",
         "OpenAI" to "gpt-5-nano",
         "OpenAI-compatible" to "gpt-5-nano",
         "Anthropic" to "claude-3-5-haiku-latest",
         "Anthropic-compatible" to "claude-3-5-haiku-latest",
-        "Gemini" to "gemini-2.5-flash-lite",
-        "Gemini-compatible" to "gemini-2.5-flash-lite",
+        "Gemini" to "gemini-flash-latest",
+        "Gemini-compatible" to "gemini-flash-latest",
         "Perplexity" to "sonar",
         "Mistral" to "mistral-small-latest",
         "XAi" to "grok-4-1-fast",
@@ -397,6 +407,14 @@ private fun modelOptionsFor(
         if (currentModel.isNotBlank() && currentModel !in this) add(currentModel)
         add("Custom")
     }.distinct()
+
+private val targetLanguageCodes: List<String> =
+    listOf(
+        "device", "en", "id", "es", "fr", "de", "it", "pt", "ru", "ja", "ko", "zh", "zh-TW", "ar", "hi", "pa",
+        "tr", "vi", "uk", "ms", "tl", "th", "pl", "nl", "sv", "el", "cs", "hu", "ro", "da", "fi", "no", "he",
+        "bn", "ta", "te", "mr", "gu", "kn", "ml", "sw", "fa", "ur", "ne", "si", "km", "lo", "my", "kk", "uz",
+        "bg", "sr", "hr", "sk", "sl", "lt", "lv", "et", "sq", "mk", "hy", "ka", "az",
+    )
 
 private val languageNames: LinkedHashMap<String, Int> =
     linkedMapOf(
@@ -419,7 +437,17 @@ private val languageNames: LinkedHashMap<String, Int> =
     )
 
 @Composable
-private fun localizedLanguageName(code: String): String = languageNames[code]?.let { stringResource(it) } ?: code
+private fun localizedLanguageName(code: String): String =
+    if (code == "device") {
+        stringResource(R.string.device_language)
+    } else {
+        languageNames[code]?.let { stringResource(it) }
+            ?: runCatching {
+                java.util.Locale(code).getDisplayName(java.util.Locale.getDefault()).replaceFirstChar {
+                    if (it.isLowerCase()) it.titlecase(java.util.Locale.getDefault()) else it.toString()
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: code
+    }
 
 @Composable
 private fun localizedRomanizationLanguage(language: String): String =
