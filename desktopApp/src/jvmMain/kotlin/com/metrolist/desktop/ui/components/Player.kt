@@ -932,29 +932,22 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 )
 
                 // Slider in the middle
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(4.dp),
-                ) {
-                    PlayerSlider(
-                        value = sliderValue,
-                        onValueChange = {
-                            if (!isDragging) isDragging = true
-                            sliderValue = it
-                        },
-                        onValueChangeFinished = {
-                            PlayerState.seekTo(sliderValue)
-                            isDragging = false
-                        },
-                        style = Settings.shared.sliderStyle,
-                        isPlaying = PlayerState.isPlaying,
-                        color = colorScheme.primary,
-                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                        isFocused = false,
-                    )
-                }
+                PlayerSlider(
+                    value = sliderValue,
+                    onValueChange = {
+                        if (!isDragging) isDragging = true
+                        sliderValue = it
+                    },
+                    onValueChangeFinished = {
+                        PlayerState.seekTo(sliderValue)
+                        isDragging = false
+                    },
+                    style = Settings.shared.sliderStyle,
+                    isPlaying = PlayerState.isPlaying,
+                    color = colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                    isFocused = false,
+                )
 
                 // Duration time - right aligned
                 Text(
@@ -1150,22 +1143,22 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         )
                         Spacer(Modifier.width(8.dp))
 
-                        // Title and artists - sizes naturally, bounded by Row constraint
-                        Column {
+                        // Title and artists - weight(1f, fill = false) bounds width so marquee activates smoothly
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 PlayerState.currentTrack?.title ?: "Not Playing",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 color = colorScheme.onSurface,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
                             )
 
                             Row(
                                 modifier =
                                     Modifier.basicMarquee(
                                         iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 2000,
+                                        initialDelayMillis = 1500,
                                         velocity = 30.dp,
                                     ),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1173,7 +1166,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 artists.forEachIndexed { idx, artist ->
                                     Text(
                                         text = artist.name,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         modifier =
@@ -1188,7 +1181,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                     if (idx < artists.lastIndex) {
                                         Text(
                                             ", ",
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -1196,9 +1189,11 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             }
                         }
 
+                        // Flexible space between title info and action buttons
+                        Spacer(Modifier.width(16.dp))
+
                         // LikeShare - vertically centered alongside title AND artists
                         if (showLikeShare) {
-                            Spacer(Modifier.width(4.dp))
                             PlayerLikeShareButtons(
                                 isLiked = isLiked,
                                 onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
@@ -1207,6 +1202,8 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                     }
                                 },
+                                groupHeight = 34.dp,
+                                iconSize = 16.dp,
                             )
                         }
 

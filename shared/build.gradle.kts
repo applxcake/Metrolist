@@ -1,7 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
-import java.util.Properties
 import org.gradle.api.tasks.testing.Test
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -135,49 +135,50 @@ if (localPropertiesFile.exists()) {
 }
 
 // Generate a Config file for Last.FM API keys
-val generateBuildConfig = tasks.register("generateBuildConfig") {
-    val outputDir =
-        layout.buildDirectory
-            .dir("generated/source/config/main/kotlin")
-            .get()
-            .asFile
+val generateBuildConfig =
+    tasks.register("generateBuildConfig") {
+        val outputDir =
+            layout.buildDirectory
+                .dir("generated/source/config/main/kotlin")
+                .get()
+                .asFile
 
-    val lastFmKeyProvider =
-        providers
-            .gradleProperty("LASTFM_API_KEY")
-            .filter { it.isNotEmpty() }
-            .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
-            .orElse(localProperties.getProperty("LASTFM_API_KEY").orEmpty())
-    val lastFmSecretProvider =
-        providers
-            .gradleProperty("LASTFM_SECRET")
-            .filter { it.isNotEmpty() }
-            .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
-            .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
-    inputs.property("lastFmKey", lastFmKeyProvider)
-    inputs.property("lastFmSecret", lastFmSecretProvider)
-    outputs.dir(outputDir)
-    outputs.cacheIf { false }
+        val lastFmKeyProvider =
+            providers
+                .gradleProperty("LASTFM_API_KEY")
+                .filter { it.isNotEmpty() }
+                .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
+                .orElse(localProperties.getProperty("LASTFM_API_KEY").orEmpty())
+        val lastFmSecretProvider =
+            providers
+                .gradleProperty("LASTFM_SECRET")
+                .filter { it.isNotEmpty() }
+                .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
+                .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
+        inputs.property("lastFmKey", lastFmKeyProvider)
+        inputs.property("lastFmSecret", lastFmSecretProvider)
+        outputs.dir(outputDir)
+        outputs.cacheIf { false }
 
-    doLast {
-        val lastFmKey = lastFmKeyProvider.get().trim()
-        val lastFmSecret = lastFmSecretProvider.get().trim()
+        doLast {
+            val lastFmKey = lastFmKeyProvider.get().trim()
+            val lastFmSecret = lastFmSecretProvider.get().trim()
 
-        val configFile = outputDir.resolve("com/metrolist/shared/BuildConfig.kt")
-        configFile.parentFile.mkdirs()
-        configFile.writeText(
-            """
-            package com.metrolist.shared
+            val configFile = outputDir.resolve("com/metrolist/shared/BuildConfig.kt")
+            configFile.parentFile.mkdirs()
+            configFile.writeText(
+                """
+                package com.metrolist.shared
 
-            object BuildConfig {
-                const val LASTFM_API_KEY = "$lastFmKey"
-                const val LASTFM_SECRET = "$lastFmSecret"
-                const val APP_VERSION = "14.0.0-a1"
-            }
-            """.trimIndent(),
-        )
+                object BuildConfig {
+                    const val LASTFM_API_KEY = "$lastFmKey"
+                    const val LASTFM_SECRET = "$lastFmSecret"
+                    const val APP_VERSION = "14.0.0-a1"
+                }
+                """.trimIndent(),
+            )
+        }
     }
-}
 
 kotlin {
     sourceSets {
@@ -198,34 +199,41 @@ ksp {
 }
 
 val runLiveLyricsTests =
-    providers.systemProperty("runLiveLyricsTests")
+    providers
+        .systemProperty("runLiveLyricsTests")
         .orElse(providers.environmentVariable("RUN_LIVE_LYRICS_TESTS"))
         .orElse("false")
 
 val runLiveInnerTubeClientTests =
-    providers.systemProperty("runLiveInnerTubeClientTests")
+    providers
+        .systemProperty("runLiveInnerTubeClientTests")
         .orElse(providers.environmentVariable("RUN_LIVE_INNERTUBE_CLIENT_TESTS"))
         .orElse("false")
 
 val runLiveInnerTubeClientBenchmarks =
-    providers.systemProperty("runLiveInnerTubeClientBenchmarks")
+    providers
+        .systemProperty("runLiveInnerTubeClientBenchmarks")
         .orElse(providers.environmentVariable("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS"))
         .orElse("false")
 
 val failLiveInnerTubeClientFailures =
-    providers.systemProperty("failLiveInnerTubeClientFailures")
+    providers
+        .systemProperty("failLiveInnerTubeClientFailures")
         .orElse(providers.environmentVariable("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES"))
         .orElse("false")
 
 val localInnerTubeBenchmarkIterations =
-    providers.provider { localProperties.getProperty("innerTubeBenchmarkIterations").orEmpty() }
+    providers
+        .provider { localProperties.getProperty("innerTubeBenchmarkIterations").orEmpty() }
         .filter { it.isNotBlank() }
 val localInnerTubeBenchmarkIterationsUpper =
-    providers.provider { localProperties.getProperty("INNERTUBE_BENCHMARK_ITERATIONS").orEmpty() }
+    providers
+        .provider { localProperties.getProperty("INNERTUBE_BENCHMARK_ITERATIONS").orEmpty() }
         .filter { it.isNotBlank() }
 
 val innerTubeBenchmarkIterations =
-    providers.systemProperty("innerTubeBenchmarkIterations")
+    providers
+        .systemProperty("innerTubeBenchmarkIterations")
         .filter { it.isNotBlank() }
         .orElse(providers.gradleProperty("innerTubeBenchmarkIterations").filter { it.isNotBlank() })
         .orElse(providers.environmentVariable("INNERTUBE_BENCHMARK_ITERATIONS").filter { it.isNotBlank() })
@@ -234,7 +242,8 @@ val innerTubeBenchmarkIterations =
         .orElse("3")
 
 val innerTubeStreamDelaySeconds =
-    providers.systemProperty("innerTubeStreamDelaySeconds")
+    providers
+        .systemProperty("innerTubeStreamDelaySeconds")
         .filter { it.isNotBlank() }
         .orElse(providers.environmentVariable("INNERTUBE_STREAM_DELAY_SECONDS").filter { it.isNotBlank() })
         .orElse(providers.provider { localProperties.getProperty("innerTubeStreamDelaySeconds").orEmpty() }.filter { it.isNotBlank() })
@@ -242,7 +251,8 @@ val innerTubeStreamDelaySeconds =
         .orElse("10")
 
 val innerTubeGroupDelaySeconds =
-    providers.systemProperty("innerTubeGroupDelaySeconds")
+    providers
+        .systemProperty("innerTubeGroupDelaySeconds")
         .filter { it.isNotBlank() }
         .orElse(providers.environmentVariable("INNERTUBE_GROUP_DELAY_SECONDS").filter { it.isNotBlank() })
         .orElse(providers.provider { localProperties.getProperty("innerTubeGroupDelaySeconds").orEmpty() }.filter { it.isNotBlank() })
@@ -250,7 +260,8 @@ val innerTubeGroupDelaySeconds =
         .orElse("20")
 
 val innerTubeClientFilter =
-    providers.systemProperty("innerTubeClientFilter")
+    providers
+        .systemProperty("innerTubeClientFilter")
         .filter { it.isNotBlank() }
         .orElse(providers.environmentVariable("INNERTUBE_CLIENT_FILTER").filter { it.isNotBlank() })
         .orElse(providers.provider { localProperties.getProperty("innerTubeClientFilter").orEmpty() }.filter { it.isNotBlank() })
@@ -273,7 +284,13 @@ tasks.withType<Test>().configureEach {
     systemProperty("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds.get())
     systemProperty("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds.get())
     systemProperty("innerTubeClientFilter", innerTubeClientFilter.get())
-    systemProperty("liveInnerTubeBenchmarkReportDir", layout.buildDirectory.dir("reports/live-innertube").get().asFile.absolutePath)
+    systemProperty(
+        "liveInnerTubeBenchmarkReportDir",
+        layout.buildDirectory
+            .dir("reports/live-innertube")
+            .get()
+            .asFile.absolutePath,
+    )
     environment("RUN_LIVE_LYRICS_TESTS", runLiveLyricsTests.get())
     environment("RUN_LIVE_INNERTUBE_CLIENT_TESTS", runLiveInnerTubeClientTests.get())
     environment("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS", runLiveInnerTubeClientBenchmarks.get())

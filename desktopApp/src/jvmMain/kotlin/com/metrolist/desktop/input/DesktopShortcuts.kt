@@ -12,11 +12,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
 import java.awt.Dialog
 import java.awt.KeyboardFocusManager
 import javax.swing.text.JTextComponent
 import java.awt.event.KeyEvent as AwtKeyEvent
+
+private fun triggerSearchShortcut() {
+    if (Settings.shared.floatingSearch) {
+        UiState.showFloatingSearch = !UiState.showFloatingSearch
+    } else {
+        if (UiState.isInlineSearchAvailable && !PlayerState.isExpanded) {
+            UiState.focusInlineSearchTrigger++
+        } else {
+            UiState.showFloatingSearch = !UiState.showFloatingSearch
+        }
+    }
+}
 
 @Composable
 fun DesktopShortcutLayer(
@@ -88,12 +101,12 @@ private fun handleShortcut(
     }
 
     if (primary && keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K)) {
-        UiState.showFloatingSearch = !UiState.showFloatingSearch
+        triggerSearchShortcut()
         return true
     }
 
     if (primary && keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F)) {
-        UiState.showFloatingSearch = !UiState.showFloatingSearch
+        triggerSearchShortcut()
         return true
     }
 
@@ -111,7 +124,7 @@ private fun handleShortcut(
 
     return when {
         keyCodeMatches(keyCode, Key.Slash, AwtKeyEvent.VK_SLASH) -> {
-            UiState.showFloatingSearch = true
+            triggerSearchShortcut()
             true
         }
 

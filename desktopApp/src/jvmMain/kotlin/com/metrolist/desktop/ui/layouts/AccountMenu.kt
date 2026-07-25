@@ -39,7 +39,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,20 +80,53 @@ fun AccountMenu(
     var showLoginDialog by remember { mutableStateOf(false) }
     var loginToken by remember { mutableStateOf("") }
     var loginError by remember { mutableStateOf("") }
+    var isVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        isVisible = true
+    }
+
+    LaunchedEffect(isVisible) {
+        if (!isVisible) {
+            kotlinx.coroutines.delay(160L)
+            onDismiss()
+        }
+    }
+
+    val animateDismiss: () -> Unit = {
+        isVisible = false
+    }
 
     Popup(
         alignment = Alignment.BottomEnd,
         offset = IntOffset(0, 4),
-        onDismissRequest = onDismiss,
+        onDismissRequest = animateDismiss,
         properties =
             androidx.compose.ui.window
                 .PopupProperties(focusable = false),
     ) {
-        Card(
-            modifier =
-                Modifier
-                    .width(360.dp)
-                    .heightIn(max = 640.dp),
+        AnimatedVisibility(
+            visible = isVisible,
+            enter =
+                fadeIn(animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f)) +
+                    scaleIn(
+                        animationSpec = spring(dampingRatio = 0.7f, stiffness = 350f),
+                        initialScale = 0.88f,
+                        transformOrigin = TransformOrigin(1f, 0f),
+                    ),
+            exit =
+                fadeOut(animationSpec = tween(150)) +
+                    scaleOut(
+                        animationSpec = tween(150),
+                        targetScale = 0.90f,
+                        transformOrigin = TransformOrigin(1f, 0f),
+                    ),
+        ) {
+            Card(
+                modifier =
+                    Modifier
+                        .width(360.dp)
+                        .heightIn(max = 640.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
@@ -107,7 +149,7 @@ fun AccountMenu(
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.primary,
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = animateDismiss, modifier = Modifier.size(32.dp)) {
                         Icon(
                             MetrolistIcons.Default.Close,
                             null,
@@ -172,7 +214,7 @@ fun AccountMenu(
                         if (AuthState.isSignedIn) {
                             OutlinedButton(
                                 onClick = {
-                                    onDismiss()
+                                    animateDismiss()
                                     AuthState.signOut()
                                 },
                                 modifier = Modifier.height(32.dp),
@@ -183,7 +225,7 @@ fun AccountMenu(
                         } else {
                             FilledTonalButton(
                                 onClick = {
-                                    onDismiss()
+                                    animateDismiss()
                                     UiState.showSignIn = true
                                     UiState.showSettings = false
                                     UiState.showIntegrations = false
@@ -300,7 +342,7 @@ fun AccountMenu(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        onDismiss()
+                                        animateDismiss()
                                         UiState.showIntegrationsSettings = true
                                         UiState.showSettings =
                                             false
@@ -334,7 +376,7 @@ fun AccountMenu(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        onDismiss()
+                                        animateDismiss()
                                         UiState.showSettings = true
                                         UiState.showSignIn =
                                             false
@@ -373,7 +415,7 @@ fun AccountMenu(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        onDismiss()
+                                        animateDismiss()
                                         try {
                                             java.awt.Desktop
                                                 .getDesktop()
@@ -413,6 +455,7 @@ fun AccountMenu(
             }
         }
     }
+}
 
     if (showLoginDialog) {
         AlertDialog(

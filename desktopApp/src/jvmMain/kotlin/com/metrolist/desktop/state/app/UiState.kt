@@ -45,6 +45,8 @@ object UiState {
 
     var showTokenLogin by mutableStateOf(false)
     var showFloatingSearch by mutableStateOf(false)
+    var isInlineSearchAvailable by mutableStateOf(false)
+    var focusInlineSearchTrigger by mutableStateOf(0)
     var isRefreshingApp by mutableStateOf(false)
     var appRefreshKey by mutableStateOf(0)
 

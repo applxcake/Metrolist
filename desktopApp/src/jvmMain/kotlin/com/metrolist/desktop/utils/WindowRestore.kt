@@ -85,12 +85,6 @@ object WindowRestore {
         content: @Composable () -> Unit,
     ) {
         var titlebarHeight by remember { mutableStateOf(0) }
-        // isDragging means the slop threshold has been exceeded and we are actively moving the window
-        var isDragging by remember { mutableStateOf(false) }
-        // isPressing means the button is held down but we haven't confirmed a drag yet
-        var isPressing by remember { mutableStateOf(false) }
-        var dragStartScreen by remember { mutableStateOf<Point?>(null) }
-        var windowOriginOnDrag by remember { mutableStateOf<Point?>(null) }
         val isWayland = remember { WaylandScale.isWayland() }
 
         Box(
@@ -103,6 +97,15 @@ object WindowRestore {
         }
 
         DisposableEffect(window) {
+            if (OsUtil.isMac && com.metrolist.shared.settings.Settings.shared.enableSystemWindowFrame) {
+                return@DisposableEffect onDispose {}
+            }
+
+            var isDragging = false
+            var isPressing = false
+            var dragStartScreen: Point? = null
+            var windowOriginOnDrag: Point? = null
+
             val pressAdapter =
                 object : MouseAdapter() {
                     override fun mousePressed(e: MouseEvent) {
@@ -116,22 +119,10 @@ object WindowRestore {
                             if (tryStartNativeMove(window)) return
                         }
 
-                        if (isMaximized) {
-                            onRestoreFromMaximized()
-                            val pointer = MouseInfo.getPointerInfo()?.location ?: return
-                            dragStartScreen = pointer
-                            windowOriginOnDrag =
-                                Point(
-                                    pointer.x - (window.width * 0.5f).roundToInt(),
-                                    pointer.y - 20,
-                                )
-                            isDragging = true
-                        } else {
-                            dragStartScreen = Point(e.xOnScreen, e.yOnScreen)
-                            windowOriginOnDrag = Point(e.xOnScreen - e.getX(), e.yOnScreen - e.getY())
-                            isPressing = true   // don't start drag until slop exceeded
-                            isDragging = false
-                        }
+                        dragStartScreen = Point(e.xOnScreen, e.yOnScreen)
+                        windowOriginOnDrag = Point(window.x, window.y)
+                        isPressing = true // don't start drag until slop exceeded
+                        isDragging = false
                     }
 
                     override fun mouseReleased(e: MouseEvent) {
@@ -146,25 +137,36 @@ object WindowRestore {
             val moveAdapter =
                 object : MouseMotionAdapter() {
                     override fun mouseDragged(e: MouseEvent) {
-                        val current = MouseInfo.getPointerInfo()?.location ?: return
-                        val start = dragStartScreen ?: return
-                        val origin = windowOriginOnDrag ?: return
+                        var start = dragStartScreen ?: return
 
                         if (!isDragging) {
                             if (!isPressing) return
                             // Only commit to dragging once movement exceeds slop threshold.
                             // This prevents microscopic mouse jitter from moving the window
-                            // and cancelling AppKit traffic-light click recognition.
-                            val dx = current.x - start.x
-                            val dy = current.y - start.y
+                            // and cancelling AppKit traffic-light click recognition or button presses.
+                            val dx = e.xOnScreen - start.x
+                            val dy = e.yOnScreen - start.y
                             val slopPx = if (OsUtil.isMac && com.metrolist.shared.settings.Settings.shared.enableSystemWindowFrame) 8 else 4
                             if (dx * dx + dy * dy < slopPx * slopPx) return
+
+                            if (isMaximized) {
+                                onRestoreFromMaximized()
+                                val newStart = Point(e.xOnScreen, e.yOnScreen)
+                                dragStartScreen = newStart
+                                start = newStart
+                                windowOriginOnDrag =
+                                    Point(
+                                        e.xOnScreen - (window.width * 0.5f).roundToInt(),
+                                        e.yOnScreen - 20,
+                                    )
+                            }
                             isDragging = true
                         }
 
+                        val origin = windowOriginOnDrag ?: return
                         window.setLocation(
-                            origin.x + current.x - start.x,
-                            origin.y + current.y - start.y,
+                            origin.x + (e.xOnScreen - start.x),
+                            origin.y + (e.yOnScreen - start.y),
                         )
                     }
                 }

@@ -118,15 +118,20 @@ fun FloatingSearchOverlay(
             delay(100.milliseconds) // Small delay to ensure TextField is ready for focus
             focusRequester.requestFocus()
         } else {
-            delay(150.milliseconds) // Wait for exit animation duration
+            delay(220.milliseconds) // Wait for scrim + card exit animations to fully complete
             onDismiss()
         }
     }
 
-    // Handle dismissal with animation
     val animateDismiss = {
         isVisible = false
     }
+
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (isVisible) 0.5f else 0f,
+        animationSpec = tween(if (isVisible) 250 else 200),
+        label = "scrimAlpha",
+    )
 
     Box(
         modifier =
@@ -138,41 +143,34 @@ fun FloatingSearchOverlay(
                 },
         contentAlignment = Alignment.Center,
     ) {
-        // Scrim / Background Dim
-        AnimatedVisibility(
-            visible = isVisible,
-            enter = fadeIn(tween(300)),
-            exit = fadeOut(tween(200)),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClickLabel = "Close search",
-                            onClick = animateDismiss,
-                        ),
-            )
-        }
+        // Scrim / Background Dim (Full screen stationary opacity fade, zero scale/contraction)
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = scrimAlpha))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = "Close search",
+                        onClick = animateDismiss,
+                    ),
+        )
 
         // Spotlight Card
         AnimatedVisibility(
             visible = isVisible,
             enter =
-                fadeIn(tween(300)) +
+                fadeIn(animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f)) +
                     scaleIn(
-                        animationSpec = tween(300, easing = EaseOutBack),
-                        initialScale = 0.92f,
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
+                        initialScale = 0.90f,
+                    ) +
+                    slideInVertically(
+                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 400f),
+                        initialOffsetY = { -it / 10 },
                     ),
-            exit =
-                fadeOut(tween(150)) +
-                    scaleOut(
-                        animationSpec = tween(150),
-                        targetScale = 0.95f,
-                    ),
+            exit = fadeOut(animationSpec = tween(180, easing = LinearOutSlowInEasing)),
         ) {
             Surface(
                 modifier =

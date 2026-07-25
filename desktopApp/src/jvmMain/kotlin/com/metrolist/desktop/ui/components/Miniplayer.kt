@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -116,6 +117,12 @@ private fun StandardMiniplayer(
     isNightMode: Boolean,
 ) {
     var progressFocused by remember { mutableStateOf(false) }
+    var isDragging by remember { mutableStateOf(false) }
+    var sliderValue by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(PlayerState.progress, isDragging) {
+        if (!isDragging) sliderValue = PlayerState.progress
+    }
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(16.dp),
@@ -245,8 +252,15 @@ private fun StandardMiniplayer(
             // Playbar at the bottom with enough height to prevent wavy/squiggles from clipping
             Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)) {
                 PlayerSlider(
-                    value = PlayerState.progress,
-                    onValueChange = { PlayerState.seekTo(it) },
+                    value = sliderValue,
+                    onValueChange = {
+                        if (!isDragging) isDragging = true
+                        sliderValue = it
+                    },
+                    onValueChangeFinished = {
+                        PlayerState.seekTo(sliderValue)
+                        isDragging = false
+                    },
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
@@ -256,7 +270,7 @@ private fun StandardMiniplayer(
                             .onFocusChanged { progressFocused = it.isFocused }
                             .semantics {
                                 contentDescription = "Playback position"
-                                progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
+                                progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
                                 setProgress { target ->
                                     PlayerState.seekTo(target.coerceIn(0f, 1f))
                                     true
@@ -278,6 +292,12 @@ private fun FocusModeMiniplayer(
     val isHovered by interactionSource.collectIsHoveredAsState()
     var hasFocus by remember { mutableStateOf(false) }
     val showControls = isHovered || hasFocus
+    var isDragging by remember { mutableStateOf(false) }
+    var sliderValue by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(PlayerState.progress, isDragging) {
+        if (!isDragging) sliderValue = PlayerState.progress
+    }
 
     Surface(
         modifier =
@@ -406,8 +426,15 @@ private fun FocusModeMiniplayer(
                     }
 
                     PlayerSlider(
-                        value = PlayerState.progress,
-                        onValueChange = { PlayerState.seekTo(it) },
+                        value = sliderValue,
+                        onValueChange = {
+                            if (!isDragging) isDragging = true
+                            sliderValue = it
+                        },
+                        onValueChangeFinished = {
+                            PlayerState.seekTo(sliderValue)
+                            isDragging = false
+                        },
                         style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
@@ -418,7 +445,7 @@ private fun FocusModeMiniplayer(
                                 .height(24.dp)
                                 .semantics {
                                     contentDescription = "Playback position"
-                                    progressBarRangeInfo = ProgressBarRangeInfo(PlayerState.progress.coerceIn(0f, 1f), 0f..1f, 99)
+                                    progressBarRangeInfo = ProgressBarRangeInfo(sliderValue.coerceIn(0f, 1f), 0f..1f, 99)
                                     setProgress { target ->
                                         PlayerState.seekTo(target.coerceIn(0f, 1f))
                                         true

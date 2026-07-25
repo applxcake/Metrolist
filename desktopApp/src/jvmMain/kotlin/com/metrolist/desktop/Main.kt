@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.metrolist.desktop.ui.components.rememberIsWindowFullscreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -362,7 +363,7 @@ private fun saveWindowState(
 ) {
     val placement =
         if (state.placement == WindowPlacement.Fullscreen) {
-            placementBeforeFullscreen ?: WindowPlacement.Maximized
+            placementBeforeFullscreen ?: WindowPlacement.Floating
         } else {
             state.placement
         }
@@ -375,12 +376,12 @@ private fun saveWindowState(
         Settings.shared.windowY =
             state.position.y.value
                 .toInt()
-        Settings.shared.savedWidth =
-            state.size.width.value
-                .toInt()
-        Settings.shared.savedHeight =
-            state.size.height.value
-                .toInt()
+        if (state.size.width.value >= 800) {
+            Settings.shared.savedWidth = state.size.width.value.toInt()
+        }
+        if (state.size.height.value >= 600) {
+            Settings.shared.savedHeight = state.size.height.value.toInt()
+        }
     }
 }
 
@@ -482,6 +483,10 @@ fun main() {
         }
     }
 
+    if (OsUtil.isMac) {
+        com.metrolist.desktop.utils.MacMediaManager.initialize()
+    }
+
     AppLogger.info("Main", "Metrolist starting up")
     AppLogger.info("Main", "OS: ${OsUtil.name}")
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
@@ -548,6 +553,10 @@ fun main() {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true
     }
+    if (OsUtil.isMac && !Settings.shared.macDefaultFrameApplied) {
+        Settings.shared.enableSystemWindowFrame = true
+        Settings.shared.macDefaultFrameApplied = true
+    }
     val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
     // Initialize system theme detection for auto dark/light mode
@@ -582,8 +591,8 @@ fun main() {
     application {
         val savedX = Settings.shared.windowX
         val savedY = Settings.shared.windowY
-        val savedWidth = Settings.shared.savedWidth
-        val savedHeight = Settings.shared.savedHeight
+        val savedWidth = maxOf(1024, Settings.shared.savedWidth)
+        val savedHeight = maxOf(680, Settings.shared.savedHeight)
 
         val targetScreenBounds: Rectangle? =
             try {
@@ -607,9 +616,8 @@ fun main() {
 
         val windowPlacement =
             when (Settings.shared.windowPlacement) {
-                WindowPlacement.Maximized.name -> WindowPlacement.Maximized
                 WindowPlacement.Floating.name -> WindowPlacement.Floating
-                WindowPlacement.Fullscreen.name -> WindowPlacement.Fullscreen
+                WindowPlacement.Maximized.name -> WindowPlacement.Maximized
                 else -> WindowPlacement.Maximized
             }
         UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
@@ -617,7 +625,7 @@ fun main() {
             remember {
                 mutableStateOf(
                     if (windowPlacement == WindowPlacement.Fullscreen) {
-                        WindowPlacement.Maximized
+                        WindowPlacement.Floating
                     } else {
                         windowPlacement
                     },
@@ -686,15 +694,26 @@ fun main() {
             transparent = !useSystemWindowFrame,
             icon = dynamicIcon,
         ) {
-            LaunchedEffect(Unit) {
+            LaunchedEffect(window) {
                 try {
-                    window.minimumSize = java.awt.Dimension(640, 480)
+                    window.minimumSize = java.awt.Dimension(800, 500)
+                    val config = window.graphicsConfiguration ?: java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
+                    val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                    val bounds = config.bounds
+                    val targetX = bounds.x + insets.left
+                    val targetY = bounds.y + insets.top
+                    val targetW = bounds.width - insets.left - insets.right
+                    val targetH = bounds.height - insets.top - insets.bottom
+                    javax.swing.SwingUtilities.invokeLater {
+                        window.setBounds(targetX, targetY, targetW, targetH)
+                        UiState.isMaximized = true
+                        windowState.placement = WindowPlacement.Floating
+                    }
                 } catch (_: Exception) {
                 }
             }
 
             DisposableEffect(useSystemWindowFrame) {
-                var cleanup: (() -> Unit)? = null
                 if (OsUtil.isMac && useSystemWindowFrame) {
                     try {
                         val rootPane = window.rootPane
@@ -704,35 +723,8 @@ fun main() {
                         rootPane.putClientProperty("apple.awt.draggableWindowBackground", false)
                     } catch (_: Exception) {
                     }
-                    // Intercept physical hardware clicks in the traffic-light zone.
-                    // AWTView.mouseDown: consumes those before AppKit can deliver
-                    // them to NSWindowButton, so we handle them ourselves.
-                    cleanup =
-                        MacWindowUtils.installTrafficLightFocusFix(
-                            window = window,
-                            onClose = {
-                                AppLogger.info("Main", "Application shutting down")
-                                shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
-                            },
-                            onMinimize = {
-                                windowState.isMinimized = true
-                            },
-                            onMaximize = {
-                                windowState.placement =
-                                    if (windowState.placement == WindowPlacement.Maximized ||
-                                        windowState.placement == WindowPlacement.Fullscreen
-                                    ) {
-                                        WindowPlacement.Floating
-                                    } else {
-                                        WindowPlacement.Maximized
-                                    }
-                                UiState.isMaximized =
-                                    windowState.placement == WindowPlacement.Maximized ||
-                                    windowState.placement == WindowPlacement.Fullscreen
-                            },
-                        )
                 }
-                onDispose { cleanup?.invoke() }
+                onDispose { }
             }
 
             val placementBeforeMinimize = remember { mutableStateOf<WindowPlacement?>(null) }
@@ -748,61 +740,8 @@ fun main() {
                 }
             }
 
-            LaunchedEffect(PlayerState.isExpanded) {
-                if (PlayerState.isExpanded) {
-                    if (windowState.placement != WindowPlacement.Fullscreen) {
-                        placementBeforeFullscreen.value = windowState.placement
-                    }
-                    if (OsUtil.isMac && !useSystemWindowFrame) {
-                        try {
-                            val config = window.graphicsConfiguration
-                            if (config != null) {
-                                if (preMaximizeBounds.value == null || !UiState.isMaximized) {
-                                    preMaximizeBounds.value =
-                                        Rectangle(window.x, window.y, window.width, window.height)
-                                }
-                                val insets =
-                                    java.awt.Toolkit
-                                        .getDefaultToolkit()
-                                        .getScreenInsets(config)
-                                val bounds = config.bounds
-                                window.setBounds(
-                                    bounds.x + insets.left,
-                                    bounds.y + insets.top,
-                                    bounds.width - insets.left - insets.right,
-                                    bounds.height - insets.top - insets.bottom,
-                                )
-                            }
-                        } catch (_: Exception) {
-                        }
-                    } else if (!useSystemWindowFrame) {
-                        windowState.placement = WindowPlacement.Fullscreen
-                    }
-                } else {
-                    if (OsUtil.isMac && !useSystemWindowFrame) {
-                        if (windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
-                            preMaximizeBounds.value?.let { prev ->
-                                window.setBounds(prev.x, prev.y, prev.width, prev.height)
-                            }
-                        }
-                    }
-                    if (!useSystemWindowFrame && windowState.placement == WindowPlacement.Fullscreen) {
-                        val restorePlacement = placementBeforeFullscreen.value
-                        try {
-                            window.graphicsConfiguration?.device?.fullScreenWindow = null
-                        } catch (_: Exception) {
-                        }
-                        windowState.placement = restorePlacement
-                    }
-                }
-            }
-
             LaunchedEffect(windowState.placement) {
-                if (windowState.placement != WindowPlacement.Fullscreen && windowState.placement != WindowPlacement.Maximized &&
-                    PlayerState.isExpanded
-                ) {
-                    PlayerState.isExpanded = false
-                }
+                UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
             }
 
             DisposableEffect(window) {
@@ -832,9 +771,32 @@ fun main() {
                     }
                 window.addWindowListener(listener)
 
+                fun updateMaximizedState() {
+                    try {
+                        if (windowState.placement == WindowPlacement.Fullscreen || PlayerState.isExpanded) return
+                        val config = window.graphicsConfiguration ?: return
+                        val bounds = config.bounds
+                        val maxW = bounds.width - 10
+                        val maxH = bounds.height - 40
+                        val isMax = window.width >= maxW && window.height >= maxH
+                        if (!isMax && windowState.placement == WindowPlacement.Floating) {
+                            UiState.isMaximized = false
+                            preMaximizeBounds.value = Rectangle(window.x, window.y, window.width, window.height)
+                        } else if (isMax && windowState.placement == WindowPlacement.Maximized) {
+                            UiState.isMaximized = true
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+
                 val componentListener =
                     object : java.awt.event.ComponentAdapter() {
+                        override fun componentResized(e: java.awt.event.ComponentEvent?) {
+                            updateMaximizedState()
+                        }
+
                         override fun componentMoved(e: java.awt.event.ComponentEvent?) {
+                            updateMaximizedState()
                             if (OsUtil.isMac && !useSystemWindowFrame && windowState.placement == WindowPlacement.Floating &&
                                 !UiState.isMaximized
                             ) {

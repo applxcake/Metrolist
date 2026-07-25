@@ -24,7 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ColorScheme
@@ -184,7 +188,9 @@ private fun SidebarSearchField(
                                 .semantics { contentDescription = "Search music" }
                                 .onFocusChanged {
                                     if (Settings.shared.floatingSearch && it.isFocused) {
-                                        UiState.showFloatingSearch = true
+                                        if (!UiState.showFloatingSearch) {
+                                            UiState.showFloatingSearch = true
+                                        }
                                     } else {
                                         onSearchFocusChange(it.isFocused)
                                         UiState.isSearchFocused = it.isFocused
@@ -220,29 +226,39 @@ private fun SidebarSearchField(
         DropdownMenu(
             expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
             onDismissRequest = { onSearchFocusChange(false) },
+            offset = DpOffset(0.dp, 4.dp),
             properties = PopupProperties(focusable = false),
             modifier = Modifier.width(280.dp).padding(start = 12.dp),
         ) {
-            SearchState.searchHistory.forEach { query ->
-                DropdownMenuItem(
-                    text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
-                    onClick = {
-                        PlayerState.isExpanded = false
-                        onSearchChange(query)
-                        SearchState.addSearchQuery(query)
-                        if (SearchState.search(query)) onSearchChange("")
-                        focusManager.clearFocus()
-                    },
-                    leadingIcon = { Icon(MetrolistIcons.Default.History, null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { SearchState.removeSearchQuery(query) },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(MetrolistIcons.Default.Close, "Remove $query from search history", modifier = Modifier.size(14.dp))
-                        }
-                    },
-                )
+            Box(
+                modifier =
+                    Modifier
+                        .heightIn(max = 200.dp)
+                        .verticalScroll(rememberScrollState()),
+            ) {
+                Column {
+                    SearchState.searchHistory.forEach { query ->
+                        DropdownMenuItem(
+                            text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
+                            onClick = {
+                                PlayerState.isExpanded = false
+                                onSearchChange(query)
+                                SearchState.addSearchQuery(query)
+                                if (SearchState.search(query)) onSearchChange("")
+                                focusManager.clearFocus()
+                            },
+                            leadingIcon = { Icon(MetrolistIcons.Default.History, null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { SearchState.removeSearchQuery(query) },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(MetrolistIcons.Default.Close, "Remove $query from search history", modifier = Modifier.size(14.dp))
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
