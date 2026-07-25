@@ -1,8 +1,10 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class ArtistViewModel(
     private val artistId: String?,
@@ -46,6 +52,10 @@ class ArtistViewModel(
                         artistInfo = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
                         isLoading = false,
                     )
+                }
+                val artistName = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()?.title
+                if (artistName != null) {
+                    fetchLastFmPhoto(artistName)
                 }
             } catch (t: Throwable) {
                 _uiState.update { it.copy(errorMessage = t.message ?: "Unknown error", isLoading = false) }
@@ -84,6 +94,35 @@ class ArtistViewModel(
         }
     }
 
+    private fun fetchLastFmPhoto(artistName: String) {
+        scope.launch(Dispatchers.Default) {
+            try {
+                println("ArtistVM-LastFm: fetching photo for '$artistName'")
+                val info = LastFM.getArtistInfo(GlobalInnerTube.client, artistName)
+                println("ArtistVM-LastFm: getArtistInfo returned ${if (info != null) "data" else "null"}")
+                val images = info?.get("image")?.jsonArray
+                println("ArtistVM-LastFm: found ${images?.size ?: 0} images")
+                val rawUrls = images
+                    ?.mapNotNull { element ->
+                        element.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
+                    } ?: emptyList()
+                println("ArtistVM-LastFm: raw URLs: $rawUrls")
+                val largeImage = rawUrls
+                    .filter { url ->
+                        url.isNotBlank() && !url.contains(LASTFM_PLACEHOLDER_HASH)
+                    }
+                    .lastOrNull()
+                    ?.let { toFullResolution(it) }
+                println("ArtistVM-LastFm: resolved photo: $largeImage")
+                if (!largeImage.isNullOrBlank()) {
+                    _uiState.update { it.copy(lastFmPhotoUrl = largeImage) }
+                }
+            } catch (e: Exception) {
+                println("ArtistVM-LastFm: error: ${e.message}")
+            }
+        }
+    }
+
     data class ArtistUiState(
         val artistInfo: ArtistItem? = null,
         val unfilteredSections: Map<String, List<YTItem>> = emptyMap(),
@@ -91,5 +130,18 @@ class ArtistViewModel(
         val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
         val isLoading: Boolean = false,
         val errorMessage: String? = null,
+        val lastFmPhotoUrl: String? = null,
     )
+
+    companion object {
+        /** Last.fm's default "no image" placeholder hash. */
+        const val LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f"
+
+        /**
+         * Converts a Last.fm image URL to its full-resolution variant
+         * by replacing the size segment with `ar0`.
+         */
+        fun toFullResolution(url: String): String =
+            url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
+    }
 }

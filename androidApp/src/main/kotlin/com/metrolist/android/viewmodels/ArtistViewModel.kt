@@ -30,6 +30,9 @@ class ArtistViewModel(
     private val _errorMessage = mutableStateOf<String?>(null)
     val errorMessage: State<String?> = _errorMessage
 
+    private val _lastFmPhotoUrl = mutableStateOf<String?>(null)
+    val lastFmPhotoUrl: State<String?> = _lastFmPhotoUrl
+
     init {
         viewModelScope.launch {
             sharedViewModel.uiState.collectLatest { state ->
@@ -38,6 +41,7 @@ class ArtistViewModel(
                 _sectionBrowseIds.value = state.sectionBrowseIds
                 _isLoading.value = state.isLoading
                 _errorMessage.value = state.errorMessage
+                _lastFmPhotoUrl.value = state.lastFmPhotoUrl
             }
         }
     }

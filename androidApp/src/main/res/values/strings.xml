@@ -1351,6 +1351,13 @@
     <string name="about_artist">About</string>
     <string name="show_more">Show more</string>
     <string name="show_less">Show less</string>
+    <string name="genres">Genres</string>
+    <string name="total_views">Total views</string>
+    <string name="could_not_load_info">Couldn\'t load artist info</string>
+    <string name="lastfm_profile_hint">You can help by adding information to their Last.fm profile.</string>
+    <string name="no_bio_title">No bio available</string>
+    <string name="no_bio_hint">This artist doesn\'t have a bio yet, but you can help by editing their Last.fm profile.</string>
+    <string name="lastfm_link_text">Last.fm profile</string>
 
     <!-- Menu descriptions -->
     <string name="select">Select all</string>

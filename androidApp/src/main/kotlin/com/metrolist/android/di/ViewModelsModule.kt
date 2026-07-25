@@ -2,6 +2,7 @@ package com.metrolist.android.di
 
 import android.app.Application
 import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.AccountViewModel
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
@@ -43,6 +44,13 @@ val viewModelsModule =
         viewModel { params ->
             ArtistViewModel(
                 params.getOrNull(),
+            )
+        }
+
+        viewModel { params ->
+            AboutArtistViewModel(
+                params.get(),
+                params.get(),
             )
         }
 

@@ -119,6 +119,7 @@ import com.metrolist.android.ui.components.AnchoredMiniPlayer
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.components.SideMenu
 import com.metrolist.android.ui.player.PlayerScreen
+import com.metrolist.android.ui.screens.AboutArtistScreen
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreen
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
@@ -1704,6 +1705,17 @@ fun getEntryProvider(
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
+                onNavigateToAboutArtist = { artistId, artistName ->
+                    navigator.navigate(Screen.AboutArtist(artistId, artistName))
+                },
+            )
+        }
+
+        entry<Screen.AboutArtist>(metadata = navTabMetadata) { aboutArtist ->
+            AboutArtistScreen(
+                artistId = aboutArtist.id,
+                artistName = aboutArtist.name,
+                onBackClick = { navigator.goBack() },
             )
         }
 

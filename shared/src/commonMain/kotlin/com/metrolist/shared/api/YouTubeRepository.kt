@@ -1262,11 +1262,7 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("runs")
                     ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
+                    ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
                     ?.takeIf { it.isNotBlank() }
 
             val title =

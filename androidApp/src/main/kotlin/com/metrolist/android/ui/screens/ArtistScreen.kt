@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -51,11 +52,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +84,6 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.component.ExpandableText
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.components.handleItemClick
@@ -96,13 +98,23 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
+
+private const val TAG = "ArtistScreen"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -118,6 +130,7 @@ fun ArtistScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToAboutArtist: (String, String) -> Unit = { _, _ -> },
     onBackClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -140,6 +153,82 @@ fun ArtistScreen(
                 .filterIsInstance<SongItem>()
                 .distinctBy { it.id }
         }
+
+    // Fetch Last.fm data directly for the About card (image + bio fallback)
+    var lastFmPhotoUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastFmBio by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(info?.title) {
+        val artistName = info?.title ?: return@LaunchedEffect
+        Log.d(TAG, "Fetching Last.fm data for artist: $artistName")
+        withContext(Dispatchers.Default) {
+            try {
+                val client = GlobalInnerTube.client
+
+                // Try getArtistInfo first (gives photo + bio)
+                Log.d(TAG, "Last.fm: calling getArtistInfo for '$artistName'")
+                val artistInfo = LastFM.getArtistInfo(client, artistName)
+                Log.d(TAG, "Last.fm: getArtistInfo returned ${if (artistInfo != null) "data" else "null"}")
+
+                if (artistInfo != null) {
+                    // Extract photo from API
+                    val images = artistInfo["image"]?.jsonArray
+                    val rawImageUrls = images
+                        ?.mapNotNull { it.jsonObject["#text"]?.jsonPrimitive?.contentOrNull }
+                        ?: emptyList()
+                    Log.d(TAG, "Last.fm: API images: ${rawImageUrls.size}")
+                    val photo = rawImageUrls
+                        .filter { it.isNotBlank() && !it.contains("2a96cbd8b46e442fc41c2b86b821562f") }
+                        .lastOrNull()
+                        ?.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
+                    Log.d(TAG, "Last.fm: API photo: $photo")
+
+                    // Extract bio, strip HTML tags
+                    val bioSummary = artistInfo["bio"]?.jsonObject?.get("summary")?.jsonPrimitive?.contentOrNull
+                    val strippedBio = bioSummary
+                        ?.replace(Regex("<[^>]+>"), "")
+                        ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
+                        ?.trim()
+                        ?.ifBlank { null }
+                    Log.d(TAG, "Last.fm: bio length: ${strippedBio?.length ?: 0}")
+
+                    withContext(Dispatchers.Main) {
+                        if (photo != null) lastFmPhotoUrl = photo
+                        if (strippedBio != null) lastFmBio = strippedBio
+                    }
+                }
+
+                // If no photo or bio from API, fall back to scraping the artist page
+                if (lastFmPhotoUrl == null || lastFmBio == null) {
+                    Log.d(TAG, "Last.fm: missing photo=$lastFmPhotoUrl bio=${lastFmBio != null}, scraping page for '$artistName'")
+                    val scraped = try {
+                        LastFM.scrapeArtistPage(client, artistName)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Last.fm: scrapeArtistPage failed: ${e.message}")
+                        LastFM.ScrapedArtistPage()
+                    }
+                    Log.d(TAG, "Last.fm: scraped page - bio=${scraped.bio?.length}, listeners=${scraped.listeners}, gallery=${scraped.galleryPhotos.size}")
+                    withContext(Dispatchers.Main) {
+                        if (lastFmPhotoUrl == null) {
+                            val scrapedPhoto = scraped.galleryPhotos.firstOrNull()
+                            if (scrapedPhoto != null) {
+                                lastFmPhotoUrl = scrapedPhoto
+                                Log.d(TAG, "Last.fm: card photo set from scraping: $scrapedPhoto")
+                            }
+                        }
+                        val bio = scraped.bio
+                        if (lastFmBio == null && bio != null) {
+                            lastFmBio = bio
+                            Log.d(TAG, "Last.fm: card bio set from scraping: ${bio.take(80)}")
+                        }
+                    }
+                }
+
+                Log.d(TAG, "Last.fm: final card state - photo=$lastFmPhotoUrl, bio=${lastFmBio?.take(80)}")
+            } catch (e: Exception) {
+                Log.e(TAG, "Last.fm: error fetching data for '$artistName'", e)
+            }
+        }
+    }
 
     BackHandler {
         onBackClick()
@@ -302,7 +391,16 @@ fun ArtistScreen(
                                         }
                                     }
 
-                                    info?.let { ArtistAboutSection(it) }
+                                    info?.let {
+                                        ArtistAboutSection(
+                                            info = it,
+                                            lastFmPhotoUrl = lastFmPhotoUrl,
+                                            lastFmBio = lastFmBio,
+                                            onAboutClick = {
+                                                onNavigateToAboutArtist(artistId, it.title)
+                                            },
+                                        )
+                                    }
 
                                     Spacer(Modifier.height(32.dp))
                                 }
@@ -922,7 +1020,12 @@ private fun SimilarArtistItem(
 }
 
 @Composable
-private fun ArtistAboutSection(info: ArtistItem) {
+private fun ArtistAboutSection(
+    info: ArtistItem,
+    lastFmPhotoUrl: String?,
+    lastFmBio: String?,
+    onAboutClick: () -> Unit,
+) {
     Column(
         modifier =
             Modifier
@@ -937,48 +1040,66 @@ private fun ArtistAboutSection(info: ArtistItem) {
 
         Spacer(Modifier.height(12.dp))
 
-        val description = info.description
-        if (!description.isNullOrBlank()) {
-            ExpandableText(
-                text = description,
-                collapsedMaxLines = 3,
-            )
-            Spacer(Modifier.height(16.dp))
-        }
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.clickable(onClick = onAboutClick)) {
+                // Large hero image
+                val imageUrl = lastFmPhotoUrl ?: info.thumbnail
+                if (!imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        url = imageUrl,
+                        contentDescription = null,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(250.dp),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
 
-        val subscribers = info.subscribers
-        if (!subscribers.isNullOrBlank()) {
-            AboutStatItem(label = stringResource(R.string.artist_subscribers), value = subscribers)
-        }
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = info.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
 
-        val monthlyListeners = info.monthlyListeners
-        if (Settings.shared.showMonthlyListeners && !monthlyListeners.isNullOrBlank()) {
-            AboutStatItem(label = stringResource(R.string.artist_monthly_audience), value = monthlyListeners)
-        }
+                    val monthlyListeners = info.monthlyListeners
+                    if (Settings.shared.showMonthlyListeners && !monthlyListeners.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = monthlyListeners,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
 
-        val viewCount = info.viewCount
-        if (!viewCount.isNullOrBlank()) {
-            AboutStatItem(label = stringResource(R.string.views), value = viewCount)
+                    // Use YT description, fall back to Last.fm bio
+                    val description = info.description?.takeIf { it.isNotBlank() } ?: lastFmBio
+                    if (!description.isNullOrBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.show_more),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
         }
-    }
-}
-
-@Composable
-private fun AboutStatItem(
-    label: String,
-    value: String,
-) {
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
     }
 }
 
