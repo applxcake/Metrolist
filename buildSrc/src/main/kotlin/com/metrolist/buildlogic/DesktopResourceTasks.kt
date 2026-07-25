@@ -581,3 +581,42 @@ abstract class GenerateSidecarChecksums : DefaultTask() {
         }
     }
 }
+
+abstract class SetupWindowsGStreamer
+    @Inject
+    constructor(
+        private val fileSystemOperations: FileSystemOperations,
+    ) : DefaultTask() {
+        @get:InputFiles
+        @get:PathSensitive(PathSensitivity.RELATIVE)
+        abstract val sourceDirectories: ConfigurableFileCollection
+
+        @get:OutputDirectory
+        abstract val outputDirectory: DirectoryProperty
+
+        @TaskAction
+        fun prepare() {
+            val source = sourceDirectories.files.firstOrNull(File::isDirectory)
+            if (source == null) {
+                throw GradleException(
+                    "Windows packaging requires the official x64 GStreamer runtime via " +
+                        "GSTREAMER_ROOT_X86_64, -PwindowsGStreamerRoot, or a standard installation directory.",
+                )
+            }
+
+            fileSystemOperations.sync {
+                from(source)
+                into(outputDirectory)
+            }
+
+            val stagedRoot = outputDirectory.get().asFile
+            val scanner = File(stagedRoot, "libexec/gstreamer-1.0/gst-plugin-scanner.exe")
+            val pluginDirectory = File(stagedRoot, "lib/gstreamer-1.0")
+            val dllDirectory = File(stagedRoot, "bin")
+            if (!scanner.isFile || !pluginDirectory.isDirectory ||
+                dllDirectory.listFiles { file -> file.extension == "dll" }.isNullOrEmpty()
+            ) {
+                throw GradleException("The staged Windows GStreamer runtime is incomplete.")
+            }
+        }
+    }

@@ -1,6 +1,7 @@
 import com.metrolist.buildlogic.GenerateSidecarChecksums
 import com.metrolist.buildlogic.SetupGStreamerPlugins
 import com.metrolist.buildlogic.SetupMacGStreamer
+import com.metrolist.buildlogic.SetupWindowsGStreamer
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.nio.file.Files
 import java.util.Properties
@@ -313,7 +314,7 @@ val setupMacGStreamer =
         val isEnabled = platform == "mac" && gstreamerDir.exists()
         enabled = isEnabled
         if (isEnabled) {
-            sourceDirectory.set(layout.dir(macGStreamerRoot.map(::file)))
+            sourceDirectory.set(layout.dir(macGStreamerRoot.map(::File)))
         }
         outputDirectory.set(macGStreamerResourcesDir)
         targetArchitecture.set(if (platformClassifier == "mac-aarch64") "arm64" else "x86_64")
@@ -324,33 +325,18 @@ val windowsGStreamerRoot =
         .gradleProperty("windowsGStreamerRoot")
         .orElse(providers.environmentVariable("GSTREAMER_ROOT_X86_64"))
 val setupWindowsGStreamer =
-    tasks.register<Sync>("setupWindowsGStreamer") {
+    tasks.register<SetupWindowsGStreamer>("setupWindowsGStreamer") {
         group = "build"
         description = "Stages the official GStreamer MSVC x64 runtime for Windows packages."
         enabled = platform == "win"
-        into(windowsGStreamerResourcesDir)
         if (platform == "win") {
-            doFirst {
-                val source = windowsGStreamerRoot.orNull?.let(::file)
-                if (source == null || !source.isDirectory) {
-                    throw GradleException(
-                        "Windows packaging requires the official x64 GStreamer runtime via GSTREAMER_ROOT_X86_64 or -PwindowsGStreamerRoot.",
-                    )
-                }
-            }
-            from(windowsGStreamerRoot.map(::file))
-            doLast {
-                val stagedRoot = windowsGStreamerResourcesDir.get().asFile
-                val scanner = stagedRoot.resolve("libexec/gstreamer-1.0/gst-plugin-scanner.exe")
-                val pluginDirectory = stagedRoot.resolve("lib/gstreamer-1.0")
-                val dllDirectory = stagedRoot.resolve("bin")
-                if (!scanner.isFile || !pluginDirectory.isDirectory ||
-                    dllDirectory.listFiles { file -> file.extension == "dll" }.isNullOrEmpty()
-                ) {
-                    throw GradleException("The staged Windows GStreamer runtime is incomplete.")
-                }
-            }
+            sourceDirectories.from(
+                windowsGStreamerRoot.map(::File),
+                providers.environmentVariable("ProgramFiles").map { File(it, "gstreamer/1.0/msvc_x86_64") },
+                File("C:\\gstreamer\\1.0\\msvc_x86_64"),
+            )
         }
+        outputDirectory.set(windowsGStreamerResourcesDir)
     }
 
 val generateSidecarChecksums =
