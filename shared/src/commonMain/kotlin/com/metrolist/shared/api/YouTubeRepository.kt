@@ -1256,6 +1256,19 @@ class YouTubeRepository(
                     ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
                     ?.takeIf { it.isNotBlank() }
 
+            val monthlyListeners =
+                h
+                    ?.get("monthlyListenerCount")
+                    ?.jsonObject
+                    ?.get("runs")
+                    ?.jsonArray
+                    ?.getOrNull(0)
+                    ?.jsonObject
+                    ?.get("text")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.takeIf { it.isNotBlank() }
+
             val title =
                 h
                     ?.get("title")
@@ -1335,6 +1348,7 @@ class YouTubeRepository(
                     subscribers = subscribers,
                     banner = banner,
                     description = description,
+                    monthlyListeners = monthlyListeners,
                     isSubscribed = isSubscribed,
                 )
 

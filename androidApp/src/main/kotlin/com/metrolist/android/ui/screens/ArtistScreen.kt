@@ -96,6 +96,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -558,6 +559,16 @@ private fun ArtistHeaderInfo(
             overflow = TextOverflow.Ellipsis,
         )
 
+        val monthlyListeners = info?.monthlyListeners
+        if (Settings.shared.showMonthlyListeners && !monthlyListeners.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = monthlyListeners,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         Spacer(Modifier.height(12.dp))
 
         Row(
@@ -941,7 +952,7 @@ private fun ArtistAboutSection(info: ArtistItem) {
         }
 
         val monthlyListeners = info.monthlyListeners
-        if (!monthlyListeners.isNullOrBlank()) {
+        if (Settings.shared.showMonthlyListeners && !monthlyListeners.isNullOrBlank()) {
             AboutStatItem(label = stringResource(R.string.artist_monthly_audience), value = monthlyListeners)
         }
 
