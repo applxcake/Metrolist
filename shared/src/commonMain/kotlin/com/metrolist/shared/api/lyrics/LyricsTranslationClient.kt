@@ -27,8 +27,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
+data class LyricsAiResult(
+    val translatedLines: List<String>? = null,
+    val romanizedLines: List<String>? = null,
+)
+
 class LyricsTranslationClient(
-    private val httpClient: HttpClient,
+    private val httpClient: HttpClient = HttpClient(),
 ) {
     private val deepLInstanceId =
         Random.nextBytes(16).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }.let {
@@ -48,7 +53,7 @@ class LyricsTranslationClient(
         systemPrompt: String = "",
         deepLApiKey: String = "",
         deepLFormality: String = "default",
-    ): Result<List<String>> {
+    ): Result<LyricsAiResult> {
         val nonNullLines = lines.map { it.trimEnd() }
         if (nonNullLines.isEmpty() || nonNullLines.all { it.isBlank() }) {
             return Result.failure(IllegalArgumentException("No lyrics to translate"))
@@ -56,14 +61,20 @@ class LyricsTranslationClient(
         return when {
             provider.equals("DeepL", ignoreCase = true) -> {
                 translateWithDeepL(nonNullLines, targetLanguage, deepLApiKey, deepLFormality)
+                    .map { if (mode == "Romanized") LyricsAiResult(romanizedLines = it) else LyricsAiResult(translatedLines = it) }
             }
 
             provider.equals("DeepL (keyless)", ignoreCase = true) -> {
                 translateWithDeepLKeyless(nonNullLines, targetLanguage)
+                    .map { if (mode == "Romanized") LyricsAiResult(romanizedLines = it) else LyricsAiResult(translatedLines = it) }
             }
 
             provider.equals("Google Translate", ignoreCase = true) -> {
-                translateWithGoogle(nonNullLines, targetLanguage)
+                if (mode == "Romanized") {
+                    romanizeWithGoogle(nonNullLines)
+                } else {
+                    translateWithGoogle(nonNullLines, targetLanguage, mode)
+                }
             }
 
             else -> {
@@ -111,7 +122,7 @@ class LyricsTranslationClient(
                     provider = provider,
                     apiKey = apiKey,
                     baseUrl = baseUrl,
-                    model = model.ifBlank { "google/gemini-2.5-flash-lite" },
+                    model = model.ifBlank { "google/gemini-flash-latest" },
                     systemPrompt =
                         systemPrompt.takeIf { it.isNotBlank() }
                             ?: "You are a fast language detector. Return only the requested JSON object.",
@@ -141,7 +152,7 @@ class LyricsTranslationClient(
         baseUrl: String,
         model: String,
         systemPrompt: String,
-    ): Result<List<String>> =
+    ): Result<LyricsAiResult> =
         try {
             if (apiKey.isBlank()) return Result.failure(IllegalArgumentException("AI API key is required"))
             val lineCount = lines.size
@@ -177,10 +188,13 @@ class LyricsTranslationClient(
                     temperature = 0.1,
                 ).getOrThrow()
             val parsed = parseJsonLinePayload(content, lineCount)
-            if (parsed !=
-                null
-            ) {
-                Result.success(parsed)
+            if (parsed != null) {
+                val result = if (mode == "Romanized") {
+                    LyricsAiResult(romanizedLines = parsed)
+                } else {
+                    LyricsAiResult(translatedLines = parsed)
+                }
+                Result.success(result)
             } else {
                 Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
             }
@@ -371,7 +385,7 @@ class LyricsTranslationClient(
         maxTokens: Int,
         temperature: Double,
     ): Result<String> {
-        val effectiveModel = model.ifBlank { "gemini-2.5-flash-lite" }
+        val effectiveModel = model.ifBlank { "gemini-flash-latest" }
         val url =
             baseUrl
                 .ifBlank {
@@ -500,28 +514,116 @@ class LyricsTranslationClient(
     private suspend fun translateWithGoogle(
         lines: List<String>,
         targetLanguage: String,
-    ): Result<List<String>> =
+        mode: String,
+    ): Result<LyricsAiResult> =
         runCatching {
+            val isRomanizedOnly = mode == "Romanized"
+            var allTranslated = mutableListOf<String>()
+            var allRomanized = mutableListOf<String>()
             translateInBatches(lines, maxBatchCharacters = 1_200) { batch ->
                 val markers = List((batch.size - 1).coerceAtLeast(0)) { "__METROLIST_LINE_${it + 1}__" }
                 val input =
                     batch
-                        .mapIndexed {
-                            index,
-                            line,
-                            ->
+                        .mapIndexed { index, line ->
                             line + markers.getOrNull(index)?.let { "\n$it\n" }.orEmpty()
                         }.joinToString("")
-                val translated = translateGoogleText(input, targetLanguage)
-                val split = splitByMarkers(translated, markers)
-                if (split != null) split else batch.map { translateGoogleText(it, targetLanguage) }
+                val (translatedText, romanizedText) = translateGoogleText(input, targetLanguage)
+                val splitTranslated = splitByMarkers(translatedText, markers) ?: batch.map { translateGoogleText(it, targetLanguage).first }
+                val splitRomanized = romanizedText?.let { splitByMarkers(it, markers) }
+                allTranslated.addAll(splitTranslated)
+                if (splitRomanized != null) {
+                    allRomanized.addAll(splitRomanized)
+                }
+                splitTranslated
+            }
+            if (isRomanizedOnly) {
+                LyricsAiResult(romanizedLines = allRomanized.ifEmpty { allTranslated })
+            } else {
+                LyricsAiResult(
+                    translatedLines = allTranslated,
+                    romanizedLines = allRomanized.takeIf { it.size == lines.size },
+                )
             }
         }
+
+    private suspend fun romanizeWithGoogle(lines: List<String>): Result<LyricsAiResult> =
+        runCatching {
+            val resultsMap = mutableMapOf<Int, String>()
+            val validIndices = mutableListOf<Int>()
+            val textsToFetch = mutableListOf<String>()
+
+            lines.forEachIndexed { index, text ->
+                if (text.isNotBlank() && !isPurelyLatinScript(text)) {
+                    validIndices.add(index)
+                    textsToFetch.add(text)
+                }
+            }
+
+            if (textsToFetch.isEmpty()) {
+                return@runCatching LyricsAiResult(romanizedLines = lines)
+            }
+
+            val BATCH_SIZE = 50
+            for (i in 0 until textsToFetch.size step BATCH_SIZE) {
+                val batchEnd = (i + BATCH_SIZE).coerceAtMost(textsToFetch.size)
+                val batch = textsToFetch.subList(i, batchEnd)
+                val batchText = batch.joinToString("|")
+                try {
+                    val response =
+                        httpClient.post("https://translate.googleapis.com/translate_a/single") {
+                            setBody(
+                                FormDataContent(
+                                    Parameters.build {
+                                        append("client", "gtx")
+                                        append("sl", "auto")
+                                        append("tl", "en")
+                                        append("dt", "rm")
+                                        append("q", batchText)
+                                    },
+                                ),
+                            )
+                        }
+                    if (response.status.isSuccess()) {
+                        val root = Json.parseToJsonElement(response.bodyAsText()).jsonArray
+                        val firstArr = root.firstOrNull()?.jsonArray
+                        val fullRomanizedString =
+                            firstArr?.mapNotNull { segment ->
+                                runCatching {
+                                    val arr = segment.jsonArray
+                                    arr.getOrNull(3)?.jsonPrimitive?.contentOrNull
+                                        ?: arr.getOrNull(2)?.jsonPrimitive?.contentOrNull
+                                        ?: arr.getOrNull(0)?.jsonPrimitive?.contentOrNull
+                                }.getOrNull()
+                            }?.joinToString("").orEmpty()
+
+                        if (fullRomanizedString.isNotBlank()) {
+                            val split = fullRomanizedString.replace(Regex("\\s*\\|\\s*"), "|").split("|")
+                            batch.forEachIndexed { batchIndex, originalText ->
+                                val rom = split.getOrNull(batchIndex)?.trim()?.ifBlank { originalText } ?: originalText
+                                resultsMap[validIndices[i + batchIndex]] = rom
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Fallback to original text
+                }
+            }
+
+            val finalRomanized = lines.mapIndexed { index, text -> resultsMap[index] ?: text }
+            LyricsAiResult(romanizedLines = finalRomanized)
+        }
+
+    private fun isPurelyLatinScript(text: String): Boolean {
+        if (text.isBlank()) return true
+        return text.all { char ->
+            char.isWhitespace() || char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+        }
+    }
 
     private suspend fun translateGoogleText(
         text: String,
         targetLanguage: String,
-    ): String {
+    ): Pair<String, String?> {
         val response =
             httpClient.post("https://translate.googleapis.com/translate_a/single") {
                 setBody(
@@ -531,24 +633,31 @@ class LyricsTranslationClient(
                             append("sl", "auto")
                             append("tl", targetLanguage)
                             append("dt", "t")
+                            append("dt", "rm")
                             append("q", text)
                         },
                     ),
                 )
             }
         check(response.status.isSuccess()) { "Google Translate request failed (${response.status.value})" }
-        return Json
-            .parseToJsonElement(response.bodyAsText())
-            .jsonArray
-            .first()
-            .jsonArray
-            .mapNotNull { segment ->
-                runCatching {
-                    segment.jsonArray
-                        .first()
-                        .jsonPrimitive.contentOrNull
-                }.getOrNull()
-            }.joinToString("")
+        val root = Json.parseToJsonElement(response.bodyAsText()).jsonArray
+        val firstArr = root.firstOrNull()?.jsonArray ?: return Pair("", null)
+        val translated = firstArr.mapNotNull { segment ->
+            runCatching { segment.jsonArray.firstOrNull()?.jsonPrimitive?.contentOrNull }.getOrNull()
+        }.joinToString("")
+
+        var romanized: String? = null
+        for (element in firstArr) {
+            val arr = runCatching { element.jsonArray }.getOrNull() ?: continue
+            if (arr.size >= 3 && arr.getOrNull(0)?.jsonPrimitive?.contentOrNull == null) {
+                val candidate = arr.getOrNull(2)?.jsonPrimitive?.contentOrNull ?: arr.getOrNull(3)?.jsonPrimitive?.contentOrNull
+                if (!candidate.isNullOrBlank()) {
+                    romanized = candidate
+                    break
+                }
+            }
+        }
+        return Pair(translated, romanized)
     }
 
     private suspend fun translateWithDeepL(
@@ -742,6 +851,45 @@ class LyricsTranslationClient(
             put("required", JsonArray(listOf(JsonPrimitive("lines"))))
             put("additionalProperties", JsonPrimitive(false))
         }
+
+    private fun lyricsTranslationAndRomanizationSchema(): JsonObject =
+        buildJsonObject {
+            put("type", JsonPrimitive("object"))
+            put(
+                "properties",
+                buildJsonObject {
+                    put(
+                        "lines",
+                        buildJsonObject {
+                            put("type", JsonPrimitive("array"))
+                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
+                        },
+                    )
+                    put(
+                        "romanized_lines",
+                        buildJsonObject {
+                            put("type", JsonPrimitive("array"))
+                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
+                        },
+                    )
+                },
+            )
+            put("required", JsonArray(listOf(JsonPrimitive("lines"), JsonPrimitive("romanized_lines"))))
+            put("additionalProperties", JsonPrimitive(false))
+        }
+
+    private fun parseJsonBothLinesPayload(
+        content: String,
+        expectedLines: Int,
+    ): Pair<List<String>, List<String>>? {
+        val json = parseJsonObjectPayload(content) ?: return null
+        val lines = json["lines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() } ?: return null
+        val romanized = json["romanized_lines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+            ?: json["romanizedLines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() } ?: return null
+        val normLines = normalizeLineCount(lines, expectedLines) ?: return null
+        val normRomanized = normalizeLineCount(romanized, expectedLines) ?: return null
+        return Pair(normLines, normRomanized)
+    }
 
     private fun detectionSchema(): JsonObject =
         buildJsonObject {

@@ -296,6 +296,19 @@ object LyricsRomanizer {
             '੍' to "",
         )
 
+    fun romanizeIsolatedWord(text: String): String {
+        if (text.isBlank()) return text
+        return when {
+            text.any { it in '\u3040'..'\u30ff' } -> romanizeKana(text)
+            text.any { it in '\u3400'..'\u9fff' } -> romanizeMandarin(text)
+            text.any { it in '\uac00'..'\ud7a3' } -> romanizeHangul(text)
+            text.any { it in '\u0900'..'\u097f' } -> transliterate(text, devanagari)
+            text.any { it in '\u0a00'..'\u0a7f' } -> transliterate(text, gurmukhi)
+            text.any { it in '\u0400'..'\u04ff' } -> transliterate(text, cyrillic)
+            else -> text
+        }.ifBlank { text }
+    }
+
     suspend fun romanize(
         fullText: String,
         line: String,
@@ -357,20 +370,24 @@ object LyricsRomanizer {
             val isPunjabi = "Punjabi" in enabledLanguages && line.any { it in '\u0a00'..'\u0a7f' }
             val isCyrillic = enabledLanguages.any { it in cyrillicLanguages } && detectionText.any { it in '\u0400'..'\u04ff' }
 
-            val romanWords =
+            val isolatedGuides =
                 words.map { word ->
-                    val romanText =
-                        when {
-                            isJapanese -> romanizeKana(word.text)
-                            isChinese -> romanizeMandarin(word.text)
-                            isKorean -> romanizeHangul(word.text)
-                            isHindi -> transliterate(word.text, devanagari)
-                            isPunjabi -> transliterate(word.text, gurmukhi)
-                            isCyrillic -> transliterate(word.text, cyrillic)
-                            else -> word.text
-                        }.ifBlank { word.text }
+                    when {
+                        isJapanese -> romanizeKana(word.text)
+                        isChinese -> romanizeMandarin(word.text)
+                        isKorean -> romanizeHangul(word.text)
+                        isHindi -> transliterate(word.text, devanagari)
+                        isPunjabi -> transliterate(word.text, gurmukhi)
+                        isCyrillic -> transliterate(word.text, cyrillic)
+                        else -> word.text
+                    }.ifBlank { word.text }
+                }
 
-                    word.copy(text = romanText)
+            val aligned = alignRomanizationAnchors(lineRoman, isolatedGuides, words)
+            val romanWords =
+                words.mapIndexed { index, word ->
+                    val text = aligned.getOrNull(index)?.takeIf { it.isNotBlank() } ?: isolatedGuides[index]
+                    word.copy(text = text)
                 }
 
             val mainRomanWords = romanWords.filter { !it.isBackground }
@@ -379,6 +396,140 @@ object LyricsRomanizer {
 
             Pair(finalRomanText, romanWords)
         }
+
+    fun alignRomanizationAnchors(
+        fullText: String,
+        romanizedGuides: List<String>,
+        words: List<WordTimestamp>,
+    ): List<String> {
+        val target = fullText
+        val n = target.length
+        val m = romanizedGuides.size
+
+        if (m == 0) return emptyList()
+        if (n == 0) return romanizedGuides.map { "" }
+
+        val dp = Array(m + 1) { DoubleArray(n + 1) { Double.MAX_VALUE } }
+        val path = Array(m + 1) { IntArray(n + 1) { -1 } }
+
+        dp[0][0] = 0.0
+
+        for (i in 1..m) {
+            val guideRom = romanizedGuides[i - 1]
+            val origWordText = words.getOrNull(i - 1)?.text.orEmpty()
+            val isLatin = isPurelyLatinScript(origWordText)
+            val guideLen = guideRom.length
+
+            val minLen = if (isLatin) (guideLen - 1).coerceAtLeast(1) else 1
+            val maxLen = if (isLatin) guideLen + 3 else (guideLen * 3 + 3).coerceAtLeast(15)
+
+            for (j in 1..n) {
+                var bestLocalCost = Double.MAX_VALUE
+                var bestPrevJ = -1
+
+                for (len in minLen..maxLen) {
+                    val k = j - len
+                    if (k < 0) break
+
+                    if (dp[i - 1][k] == Double.MAX_VALUE) continue
+
+                    val candidate = target.substring(k, j)
+                    val segmentCost = calculateMatchCost(candidate, guideRom, isLatin)
+                    val totalCost = dp[i - 1][k] + segmentCost
+
+                    if (totalCost < bestLocalCost) {
+                        bestLocalCost = totalCost
+                        bestPrevJ = k
+                    }
+                }
+
+                dp[i][j] = bestLocalCost
+                path[i][j] = bestPrevJ
+            }
+        }
+
+        val results = MutableList(m) { "" }
+        var currJ = n
+
+        if (dp[m][n] == Double.MAX_VALUE) {
+            var minEndCost = Double.MAX_VALUE
+            for (k in n downTo 0) {
+                if (dp[m][k] < minEndCost) {
+                    minEndCost = dp[m][k]
+                    currJ = k
+                }
+            }
+        }
+
+        for (i in m downTo 1) {
+            val prevJ = path[i][currJ]
+            if (prevJ == -1) {
+                results[i - 1] = ""
+            } else {
+                results[i - 1] = target.substring(prevJ, currJ)
+                currJ = prevJ
+            }
+        }
+
+        if (currJ > 0 && results.isNotEmpty()) {
+            results[0] = target.substring(0, currJ) + results[0]
+        }
+        val totalLen = results.sumOf { it.length }
+        if (totalLen < n && results.isNotEmpty()) {
+            results[results.lastIndex] += target.substring(totalLen)
+        }
+
+        return results
+    }
+
+    private fun calculateMatchCost(candidate: String, guide: String, isLatin: Boolean): Double {
+        val cTrim = candidate.trim()
+        val gTrim = guide.trim()
+
+        if (cTrim.isEmpty() && gTrim.isNotEmpty()) return 50.0
+
+        val cLower = cTrim.lowercase()
+        val gLower = gTrim.lowercase()
+        val dist = levenshteinDistance(cLower, gLower).toDouble()
+
+        if (isLatin) {
+            return dist * 50.0 + (kotlin.math.abs(candidate.length - guide.length) * 0.5)
+        }
+
+        val lenDiff = kotlin.math.abs(cTrim.length - gTrim.length)
+        val hasTrailingSpace = candidate.endsWith(" ")
+        val bonus = if (hasTrailingSpace) -0.5 else 0.0
+
+        return dist + (lenDiff * 0.8) + bonus
+    }
+
+    private fun levenshteinDistance(s1: String, s2: String): Int {
+        val m = s1.length
+        val n = s2.length
+        val dp = Array(m + 1) { IntArray(n + 1) }
+
+        for (i in 0..m) dp[i][0] = i
+        for (j in 0..n) dp[0][j] = j
+
+        for (i in 1..m) {
+            for (j in 1..n) {
+                val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
+                dp[i][j] = minOf(
+                    dp[i - 1][j] + 1,
+                    dp[i][j - 1] + 1,
+                    dp[i - 1][j - 1] + cost,
+                )
+            }
+        }
+        return dp[m][n]
+    }
+
+    private fun isPurelyLatinScript(text: String): Boolean {
+        if (text.isBlank()) return true
+        return text.all { char ->
+            char.isWhitespace() || char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+        }
+    }
 
     private val cyrillicLanguages = setOf("Russian", "Ukrainian", "Serbian", "Bulgarian", "Belarusian", "Kyrgyz", "Macedonian")
 

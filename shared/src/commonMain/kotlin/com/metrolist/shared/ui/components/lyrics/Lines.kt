@@ -407,47 +407,20 @@ internal fun InlineLyricsLine(
                 }
             }
 
-            if (translated != null && !romanizeAsMainSetting) {
-                val translatedWords =
-                    remember(translated, entry.words, entry.time, entry.endTime) {
-                        if (!entry.words.isNullOrEmpty()) {
-                            buildFakeTranslatedWords(translated, entry)
-                                ?.filter {
-                                    !it.isBackground
-                                }?.takeIf { !it.isNullOrEmpty() }
-                        } else {
-                            null
-                        }
-                    }
-                if (isActive && isWordAnimEnabled && !isSelectionMode && !translatedWords.isNullOrEmpty()) {
-                    WordLevelLyrics(
-                        mainText = translated,
-                        words = translatedWords,
-                        isActiveLine = true,
-                        currentPosition = currentPosition,
-                        adjustedEndTimeMs = adjustedEndTimeMs,
-                        lyricStyle = bgStyle.copy(fontStyle = FontStyle.Normal),
-                        lineColor = lineColor,
-                        expressiveAccent = textColor,
-                        isBackground = false,
-                        focusedAlpha = focusedAlpha,
-                        alignment = alignment,
-                        textMeasurer = textMeasurer,
-                    )
-                } else {
-                    Text(
-                        text = translated,
-                        style =
-                            bgStyle.copy(
-                                color = lineColor,
-                                fontStyle = FontStyle.Normal,
-                            ),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                    )
-                }
+            if (translated != null) {
+                Text(
+                    text = translated,
+                    style =
+                        bgStyle.copy(
+                            color = lineColor,
+                            fontStyle = FontStyle.Normal,
+                        ),
+                    textAlign = alignment,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                )
             }
         }
     }
@@ -484,57 +457,7 @@ fun WordLevelLyrics(
     )
 }
 
-private fun buildFakeTranslatedWords(
-    translatedText: String,
-    entry: LyricsEntry,
-): List<WordTimestamp>? {
-    val chunks = splitTranslatedLyricChunks(translatedText)
-    if (chunks.isEmpty()) return null
 
-    val sourceWords = entry.words?.filter { !it.isBackground }.orEmpty()
-    val startTime = sourceWords.firstOrNull()?.startTime ?: (entry.time / 1000.0)
-    val endTime =
-        sourceWords.lastOrNull()?.endTime
-            ?: entry.endTime?.let { it / 1000.0 }
-            ?: (startTime + (chunks.size * 0.24).coerceAtLeast(1.2))
-    val duration = (endTime - startTime).coerceAtLeast(0.4)
-    val totalWeight = chunks.sumOf { (_, clean) -> clean.length.coerceAtLeast(1) }.toDouble().coerceAtLeast(1.0)
-
-    var elapsedWeight = 0.0
-    return chunks.map { (raw, clean) ->
-        val weight = clean.length.coerceAtLeast(1).toDouble()
-        val chunkStart = startTime + duration * (elapsedWeight / totalWeight)
-        elapsedWeight += weight
-        val chunkEnd = startTime + duration * (elapsedWeight / totalWeight)
-        WordTimestamp(
-            text = clean,
-            startTime = chunkStart,
-            endTime = chunkEnd.coerceAtLeast(chunkStart + 0.04),
-            hasTrailingSpace = raw.lastOrNull()?.isWhitespace() == true,
-        )
-    }
-}
-
-private fun splitTranslatedLyricChunks(text: String): List<Pair<String, String>> {
-    val matches =
-        Regex("\\S+\\s*")
-            .findAll(text)
-            .mapNotNull { match ->
-                val raw = match.value
-                val clean = raw.trimEnd()
-                clean.takeIf { it.isNotBlank() }?.let { raw to it }
-            }.toList()
-    if (matches.size > 1) return matches
-
-    return text.mapIndexedNotNull { index, char ->
-        if (char.isWhitespace()) {
-            null
-        } else {
-            val trailingSpace = index + 1 < text.length && text[index + 1].isWhitespace()
-            (char.toString() + if (trailingSpace) " " else "") to char.toString()
-        }
-    }
-}
 
 internal class LyricAnimationState {
     val globalX = Animatable(0f)

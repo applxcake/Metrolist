@@ -40,7 +40,7 @@ class LyricsTranslationClientTest {
                         model = "",
                     ).getOrThrow()
 
-            assertEquals(listOf("Hola", "Mundo"), result)
+            assertEquals(listOf("Hola", "Mundo"), result.translatedLines)
         }
 
     @Test
@@ -71,7 +71,7 @@ class LyricsTranslationClientTest {
                         model = "",
                     ).getOrThrow()
 
-            assertEquals(listOf("Hola", "Mundo"), result)
+            assertEquals(listOf("Hola", "Mundo"), result.translatedLines)
         }
 
     private companion object {
