@@ -6,24 +6,11 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.metrolist.desktop.ui.components
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,74 +23,58 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
-import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
@@ -115,6 +86,7 @@ import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.desktop.utils.MacWindowUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
+import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.NavigationState
@@ -128,8 +100,6 @@ fun WindowScope.CustomTitleBar(
     searchText: String,
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
     onMaximize: () -> Unit,
     isSidebarExpanded: Boolean = true,
     onToggleSidebar: () -> Unit = {},
@@ -148,7 +118,6 @@ fun WindowScope.CustomTitleBar(
 
     val useWaylandDrag = remember { OsUtil.isLinux && WaylandScale.isWayland() }
     val isMacOS = OsUtil.isMac
-    val isWindowFullscreen = rememberIsWindowFullscreen(window)
 
     val navItems: @Composable () -> Unit = {
         Row(
@@ -156,11 +125,17 @@ fun WindowScope.CustomTitleBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                ExpressiveMeatballsButton(
-                    isSelected = showAccountPanel,
+                IconButton(
                     onClick = { showAccountPanel = !showAccountPanel },
-                    colorScheme = colorScheme,
-                )
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        MetrolistIcons.Filled.MoreHoriz,
+                        contentDescription = "Menu",
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
 
                 if (showAccountPanel) {
                     AccountMenu(
@@ -214,16 +189,7 @@ fun WindowScope.CustomTitleBar(
                     .fillMaxWidth()
                     .height(48.dp)
                     .background(colorScheme.surfaceContainer)
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onDoubleTap = { offset ->
-                                val isTrafficLightZone = isMacOS && offset.x <= 120.dp.toPx()
-                                if (!isTrafficLightZone) {
-                                    onMaximize()
-                                }
-                            },
-                        )
-                    }.padding(horizontal = 8.dp),
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Start Content
@@ -233,17 +199,7 @@ fun WindowScope.CustomTitleBar(
                 horizontalArrangement = Arrangement.Start,
             ) {
                 if (isMacOS) {
-                    if (Settings.shared.enableSystemWindowFrame) {
-                        Spacer(Modifier.width(if (isWindowFullscreen) 0.dp else 78.dp))
-                    } else {
-                        WindowControls(
-                            onClose = onClose,
-                            onMinimize = onMinimize,
-                            onMaximize = onMaximize,
-                            colorScheme = colorScheme,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                    }
+                    Spacer(Modifier.width(12.dp))
                     sidebarItems()
                 } else {
                     navItems()
@@ -267,13 +223,144 @@ fun WindowScope.CustomTitleBar(
                     modifier = Modifier.weight(2f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    M3ExpressiveSearchBar(
-                        searchText = searchText,
-                        onSearchChange = onSearchChange,
-                        onSearchFocusChange = onSearchFocusChange,
-                        colorScheme = colorScheme,
-                        searchWidth = searchWidth,
-                    )
+                    Box(modifier = Modifier.widthIn(max = searchWidth).fillMaxWidth()) {
+                        BasicTextField(
+                            value = searchText,
+                            onValueChange = onSearchChange,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(32.dp)
+                                    .semantics { contentDescription = "Search music" }
+                                    .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                    .onFocusChanged {
+                                        if (Settings.shared.floatingSearch && it.isFocused) {
+                                            UiState.showFloatingSearch = true
+                                        } else {
+                                            isSearchFocused = it.isFocused
+                                            onSearchFocusChange(it.isFocused)
+                                            UiState.isSearchFocused = it.isFocused
+                                        }
+                                    }.onKeyEvent {
+                                        if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
+                                            PlayerState.isExpanded = false
+                                            SearchState.addSearchQuery(searchText)
+                                            if (SearchState.search(searchText)) onSearchChange("")
+                                            focusManager.clearFocus()
+                                            false
+                                        } else {
+                                            false
+                                        }
+                                    },
+                            singleLine = true,
+                            cursorBrush = SolidColor(colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions =
+                                KeyboardActions(onSearch = {
+                                    PlayerState.isExpanded = false
+                                    SearchState.addSearchQuery(searchText)
+                                    if (SearchState.search(searchText)) onSearchChange("")
+                                    focusManager.clearFocus()
+                                }),
+                            decorationBox = { innerTextField ->
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Default.Search,
+                                        null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                        if (searchText.isEmpty()) {
+                                            Text(
+                                                "Search music...",
+                                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                    if (searchText.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = {
+                                                onSearchChange("")
+                                                SearchState.reset()
+                                            },
+                                            modifier = Modifier.size(32.dp),
+                                        ) {
+                                            Icon(
+                                                MetrolistIcons.Default.Close,
+                                                "Clear search",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                        )
+
+                        DropdownMenu(
+                            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
+                            onDismissRequest = { isSearchFocused = false },
+                            properties =
+                                androidx.compose.ui.window
+                                    .PopupProperties(focusable = false),
+                            modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh),
+                        ) {
+                            SearchState.searchHistory.forEach { query ->
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        modifier =
+                                            Modifier
+                                                .weight(1f)
+                                                .clickable {
+                                                    PlayerState.isExpanded = false
+                                                    onSearchChange(query)
+                                                    SearchState.addSearchQuery(query)
+                                                    if (SearchState.search(query)) onSearchChange("")
+                                                    isSearchFocused = false
+                                                }.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.Default.History,
+                                            null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(query, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            SearchState.removeSearchQuery(query)
+                                        },
+                                        modifier = Modifier.size(40.dp),
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.Default.Close,
+                                            "Remove $query from search history",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 Spacer(Modifier.weight(2f))
@@ -285,25 +372,26 @@ fun WindowScope.CustomTitleBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
             ) {
-                ExpressiveDownloadIndicatorPill(colorScheme)
                 if (isMacOS) {
                     navItems()
-                } else if (!Settings.shared.enableSystemWindowFrame) {
-                    WindowControlButton(MetrolistIcons.Default.HorizontalRule, "Minimize window", onMinimize, colorScheme.onSurfaceVariant)
-                    WindowControlButton(MetrolistIcons.Default.CropSquare, "Maximize window", onMaximize, colorScheme.onSurfaceVariant)
-                    WindowControlButton(MetrolistIcons.Default.Close, "Close window", onClose, colorScheme.error, isClose = true)
                 }
             }
         }
     }
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
-        WindowRestore.WindowDragHandle(
-            window = window,
-            isMaximized = UiState.isMaximized,
-            onRestoreFromMaximized = onMaximize,
-            content = titlebarContent,
-        )
+        // In native macOS fullscreen the traffic lights are hidden by the OS, so no offset is needed there.
+        val isWindowFullscreen = (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+        val trafficLightOffset = if (isWindowFullscreen) 0.dp else 78.dp
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (trafficLightOffset > 0.dp) Spacer(Modifier.width(trafficLightOffset))
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                titlebarContent()
+            }
+        }
     } else if (useWaylandDrag) {
         WindowRestore.WindowDragHandle(
             window = window,
@@ -312,7 +400,20 @@ fun WindowScope.CustomTitleBar(
             content = titlebarContent,
         )
     } else {
-        WindowDraggableArea(content = titlebarContent)
+        // On macOS with system window frame, use WindowDragHandle which has a 120px dead zone
+        // and an 8px slop threshold protecting native traffic lights from AWT interference.
+        // WindowDraggableArea installs a raw AWT mousePressed listener with no exclusion zone,
+        // which cancels AppKit's click recognition on notch Macs.
+        if (isMacOS && Settings.shared.enableSystemWindowFrame) {
+            WindowRestore.WindowDragHandle(
+                window = window,
+                isMaximized = UiState.isMaximized,
+                onRestoreFromMaximized = onMaximize,
+                content = titlebarContent,
+            )
+        } else {
+            titlebarContent()
+        }
     }
 }
 
@@ -358,9 +459,7 @@ fun WindowScope.TopBarWithPlayer(
     searchText: String,
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit,
     showSearchInTopBar: Boolean = true,
     showAccountPanel: Boolean = false,
     onShowAccountPanel: () -> Unit = {},
@@ -374,7 +473,6 @@ fun WindowScope.TopBarWithPlayer(
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
     val isMacOS = OsUtil.isMac
-    val isWindowFullscreen = rememberIsWindowFullscreen(window)
     val navItems: @Composable () -> Unit = {
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -445,25 +543,7 @@ fun WindowScope.TopBarWithPlayer(
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(bgColor)
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onDoubleTap = { offset ->
-                                val isTrafficLightZone = isMacOS && offset.x <= 120.dp.toPx()
-                                if (!isTrafficLightZone) {
-                                    onMaximize()
-                                }
-                            },
-                        )
-                    }.let { mod ->
-                        if (!useWaylandDrag2 && !(isMacOS && Settings.shared.enableSystemWindowFrame)) {
-                            mod.then(
-                                WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize),
-                            )
-                        } else {
-                            mod
-                        }
-                    }.padding(horizontal = 8.dp),
+                    .background(bgColor).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -471,18 +551,7 @@ fun WindowScope.TopBarWithPlayer(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (isMacOS) {
-                    if (Settings.shared.enableSystemWindowFrame) {
-                        Spacer(Modifier.width(if (isWindowFullscreen) 0.dp else 78.dp))
-                    } else {
-                        WindowControls(
-                            onClose = onClose,
-                            onMinimize = onMinimize,
-                            onMaximize = onMaximize,
-                            colorScheme = colorScheme,
-                        )
-                    }
-                } else {
+                if (!isMacOS) {
                     navItems()
                 }
                 onRefresh?.let { refresh ->
@@ -536,30 +605,20 @@ fun WindowScope.TopBarWithPlayer(
                                     ) {
                                         Text(
                                             currentTrack.title,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer,
-                                            modifier =
-                                                Modifier.basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    initialDelayMillis = 1500,
-                                                    velocity = 30.dp,
-                                                ),
+                                            modifier = Modifier.basicMarquee(),
                                         )
                                         Text(
                                             currentTrack.artists.joinToString { it.name },
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier =
-                                                Modifier.basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    initialDelayMillis = 1500,
-                                                    velocity = 30.dp,
-                                                ),
+                                            modifier = Modifier.basicMarquee(),
                                         )
                                     }
                                 }
@@ -796,30 +855,20 @@ fun WindowScope.TopBarWithPlayer(
                                     ) {
                                         Text(
                                             currentTrack.title,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer,
-                                            modifier =
-                                                Modifier.basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    initialDelayMillis = 1500,
-                                                    velocity = 30.dp,
-                                                ),
+                                            modifier = Modifier.basicMarquee(),
                                         )
                                         Text(
                                             currentTrack.artists.joinToString { it.name },
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier =
-                                                Modifier.basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    initialDelayMillis = 1500,
-                                                    velocity = 30.dp,
-                                                ),
+                                            modifier = Modifier.basicMarquee(),
                                         )
                                     }
                                 }
@@ -895,41 +944,31 @@ fun WindowScope.TopBarWithPlayer(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ExpressiveDownloadIndicatorPill(colorScheme)
                 if (isMacOS) {
                     navItems()
-                } else if (!Settings.shared.enableSystemWindowFrame) {
-                    Spacer(Modifier.weight(1f))
-                    WindowControlButton(
-                        MetrolistIcons.Default.HorizontalRule,
-                        "Minimize window",
-                        onMinimize,
-                        colorScheme.onSurfaceVariant,
-                    )
-                    WindowControlButton(
-                        MetrolistIcons.Default.CropSquare,
-                        "Maximize window",
-                        onMaximize,
-                        colorScheme.onSurfaceVariant,
-                    )
-                    WindowControlButton(MetrolistIcons.Default.Close, "Close window", onClose, colorScheme.error, isClose = true)
                 }
             }
         }
     }
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
-        WindowRestore.WindowDragHandle(
-            window = window,
-            isMaximized = UiState.isMaximized,
-            onRestoreFromMaximized = onMaximize,
-            content = titlebarContent2,
-        )
+        // Traffic lights are hidden in macOS native fullscreen — use no offset there.
+        val isWindowFullscreen = (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+        val trafficLightOffset = if (isWindowFullscreen) 0.dp else 78.dp
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (trafficLightOffset > 0.dp) Spacer(Modifier.width(trafficLightOffset))
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                titlebarContent2()
+            }
+        }
     } else if (useWaylandDrag2) {
         WindowRestore.WindowDragHandle(
             window = window,
             isMaximized = UiState.isMaximized,
-            onRestoreFromMaximized = onMaximize,
+            onRestoreFromMaximized = onMaximized,
             content = titlebarContent2,
         )
     } else {
@@ -938,34 +977,8 @@ fun WindowScope.TopBarWithPlayer(
 }
 
 @Composable
-fun TactileIconButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    content: @Composable () -> Unit,
-) {
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-    )
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        modifier =
-            modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-        content = content,
-    )
-}
-
-@Composable
 fun NavigationButtons(colorScheme: ColorScheme) {
-    TactileIconButton(
+    IconButton(
         onClick = {
             NavigationState.goBack()?.let { entry ->
                 PlayerState.exitFullscreen()
@@ -997,7 +1010,7 @@ fun NavigationButtons(colorScheme: ColorScheme) {
             modifier = Modifier.size(20.dp),
         )
     }
-    TactileIconButton(
+    IconButton(
         onClick = {
             NavigationState.goForward()?.let { entry ->
                 PlayerState.exitFullscreen()

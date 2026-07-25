@@ -24,6 +24,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -98,6 +99,7 @@ import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
+import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -120,9 +122,7 @@ import kotlin.system.exitProcess
 
 @Composable
 fun WindowScope.App(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit,
     isLinux: Boolean = false,
 ) {
     MetrolistTheme(seedColor = UiState.seedColor) {
@@ -147,12 +147,10 @@ fun WindowScope.App(
         }
         LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
         val windowCornerRadius =
-            if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) {
-                0.dp
-            } else if (OsUtil.isMac) {
+            if (OsUtil.isMac) {
                 16.dp
             } else {
-                12.dp
+                0.dp
             }
         val outlineColor =
             if (!UiState.isMaximized) {
@@ -220,7 +218,7 @@ fun WindowScope.App(
                     text = {
                         Text(
                             "Sign in again to restore YouTube account features. " +
-                                "You can continue using downloaded and cached content offline.",
+                                    "You can continue using downloaded and cached content offline.",
                         )
                     },
                     confirmButton = {
@@ -252,12 +250,12 @@ fun WindowScope.App(
                     },
                 )
             }
-            Surface(
+            Box(
                 modifier =
                     Modifier
-                        .fillMaxSize(),
-                shape = RoundedCornerShape(windowCornerRadius),
-                color = colorScheme.background,
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(windowCornerRadius))
+                        .background(colorScheme.background)
             ) {
                 DesktopShortcutLayer(
                     modifier = Modifier.fillMaxSize(),
@@ -279,23 +277,19 @@ fun WindowScope.App(
                             androidx.compose.runtime.key(UiState.appRefreshKey) {
                                 when (Settings.shared.appLayout) {
                                     com.metrolist.shared.settings.AppLayout.COMFORTABLE -> {
-                                        ComfortableLayout(
-                                            onClose,
-                                            onMinimize,
-                                            onMaximize,
-                                        )
+                                        ComfortableLayout(onMaximized)
                                     }
 
                                     com.metrolist.shared.settings.AppLayout.FOCUSED -> {
-                                        FocusedLayout(onClose, onMinimize, onMaximize)
+                                        FocusedLayout(onMaximized)
                                     }
 
                                     com.metrolist.shared.settings.AppLayout.DYNAMIC -> {
-                                        DynamicLayout(onClose, onMinimize, onMaximize)
+                                        DynamicLayout(onMaximized)
                                     }
 
                                     else -> {
-                                        ExpressLayout(onClose, onMinimize, onMaximize)
+                                        ExpressLayout(onMaximized)
                                     }
                                 }
                             }
@@ -319,12 +313,6 @@ fun WindowScope.App(
                 Box(modifier = Modifier.fillMaxSize()) {
                     FullscreenPlayerView(
                         seedColor = UiState.seedColor,
-                        onMinimize = {
-                            onMinimize()
-                        },
-                        onMaximize = {
-                            onMaximize()
-                        },
                         onFocus = {
                             window.requestFocus()
                         },
@@ -346,7 +334,7 @@ fun WindowScope.App(
             visible = UiState.showFloatingSearch,
             enter =
                 fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
+                        scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
             exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.95f, animationSpec = tween(120)),
         ) {
             FloatingSearchOverlay(
@@ -404,9 +392,9 @@ private fun startupRuntimeAvailable(): Boolean {
         val location = System.getProperty("java.io.tmpdir")
         val message =
             "Metrolist cannot initialize its native runtime or temporary storage.\n\n" +
-                "Location: $location\n" +
-                "Error: ${error.message ?: error::class.simpleName}\n\n" +
-                "Free disk space or adjust the temporary directory, then restart Metrolist."
+                    "Location: $location\n" +
+                    "Error: ${error.message ?: error::class.simpleName}\n\n" +
+                    "Free disk space or adjust the temporary directory, then restart Metrolist."
         System.err.println(message)
         error.printStackTrace(System.err)
         if (!GraphicsEnvironment.isHeadless()) {
@@ -431,10 +419,6 @@ private fun shutdownApp(
     onComplete: () -> Unit,
 ) {
     if (!isShuttingDown.compareAndSet(false, true)) return
-    if (UiState.isPlayerFullscreen) {
-        UiState.isPlayerFullscreen = false
-        PlayerState.isExpanded = false
-    }
     if (windowState != null) saveWindowState(windowState, placementBeforeFullscreen)
     persistDesktopLayoutState()
     shutdownScope.launch {
@@ -694,8 +678,8 @@ fun main() {
             },
             title = "Metrolist",
             state = windowState,
-            undecorated = !useSystemWindowFrame,
-            transparent = !useSystemWindowFrame && !OsUtil.isWindows,
+            undecorated = false,
+            transparent = false,
             icon = dynamicIcon,
         ) {
             LaunchedEffect(window) {
@@ -746,55 +730,6 @@ fun main() {
 
             LaunchedEffect(windowState.placement) {
                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
-            }
-
-            LaunchedEffect(UiState.isPlayerFullscreen) {
-                if (UiState.isPlayerFullscreen) {
-                    if (windowState.placement != WindowPlacement.Fullscreen) {
-                        placementBeforeFullscreen.value = windowState.placement
-                    }
-                    if (OsUtil.isMac && !useSystemWindowFrame) {
-                        try {
-                            val config = window.graphicsConfiguration
-                            if (config != null) {
-                                if (preMaximizeBounds.value == null || !UiState.isMaximized) {
-                                    preMaximizeBounds.value =
-                                        Rectangle(window.x, window.y, window.width, window.height)
-                                }
-                                val insets =
-                                    java.awt.Toolkit
-                                        .getDefaultToolkit()
-                                        .getScreenInsets(config)
-                                val bounds = config.bounds
-                                window.setBounds(
-                                    bounds.x + insets.left,
-                                    bounds.y + insets.top,
-                                    bounds.width - insets.left - insets.right,
-                                    bounds.height - insets.top - insets.bottom,
-                                )
-                            }
-                        } catch (_: Exception) {
-                        }
-                    } else if (!useSystemWindowFrame) {
-                        windowState.placement = WindowPlacement.Fullscreen
-                    }
-                } else {
-                    if (OsUtil.isMac && !useSystemWindowFrame) {
-                        if (windowState.placement == WindowPlacement.Floating && !UiState.isMaximized) {
-                            preMaximizeBounds.value?.let { prev ->
-                                window.setBounds(prev.x, prev.y, prev.width, prev.height)
-                            }
-                        }
-                    }
-                    if (!useSystemWindowFrame && windowState.placement == WindowPlacement.Fullscreen) {
-                        val restorePlacement = placementBeforeFullscreen.value
-                        try {
-                            window.graphicsConfiguration?.device?.fullScreenWindow = null
-                        } catch (_: Exception) {
-                        }
-                        windowState.placement = restorePlacement
-                    }
-                }
             }
 
             DisposableEffect(window) {
@@ -1031,73 +966,17 @@ fun main() {
                 }
             }
 
-            App(
-                onClose = {
-                    AppLogger.info("Main", "Application shutting down")
-                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
-                },
-                onMinimize = {
-                    windowState.isMinimized = true
-                },
-                onMaximize = {
-                    if (OsUtil.isMac && !useSystemWindowFrame) {
-                        try {
-                            val config = window.graphicsConfiguration ?: return@App
-                            val insets =
-                                java.awt.Toolkit
-                                    .getDefaultToolkit()
-                                    .getScreenInsets(config)
-                            val bounds = config.bounds
-                            val targetX = bounds.x + insets.left
-                            val targetY = bounds.y + insets.top
-                            val targetW = bounds.width - insets.left - insets.right
-                            val targetH = bounds.height - insets.top - insets.bottom
+            fun onClose() {
+                AppLogger.info("Main", "Application shutting down")
+                shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
+            }
 
-                            if (!UiState.isMaximized) {
-                                // Save current floating window bounds before maximizing
-                                preMaximizeBounds.value =
-                                    Rectangle(window.x, window.y, window.width, window.height)
-                                UiState.isMaximized = true
-                                windowState.placement = WindowPlacement.Floating
-                                window.setBounds(targetX, targetY, targetW, targetH)
-                            } else {
-                                UiState.isMaximized = false
-                                windowState.placement = WindowPlacement.Floating
-                                val prev = preMaximizeBounds.value
-                                if (prev != null && (prev.width != targetW || prev.height != targetH)) {
-                                    window.setBounds(prev.x, prev.y, prev.width, prev.height)
-                                } else {
-                                    val defaultW = 1280
-                                    val defaultH = 800
-                                    val defaultX = bounds.x + (bounds.width - defaultW) / 2
-                                    val defaultY = bounds.y + (bounds.height - defaultH) / 2
-                                    window.setBounds(defaultX, defaultY, defaultW, defaultH)
-                                }
-                            }
-                        } catch (_: Exception) {
-                            windowState.placement =
-                                if (windowState.placement ==
-                                    WindowPlacement.Maximized
-                                ) {
-                                    WindowPlacement.Floating
-                                } else {
-                                    WindowPlacement.Maximized
-                                }
-                            UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
-                        }
-                    } else {
-                        windowState.placement =
-                            if (windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen) {
-                                WindowPlacement.Floating
-                            } else {
-                                WindowPlacement.Maximized
-                            }
-                        UiState.isMaximized =
-                            windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
-                    }
-                },
-                isLinux = isLinux,
-            )
+            WindowFrame(
+                onCloseRequest = { onClose() },
+                state = windowState,
+            ) { windowInset, contentInset, onMaximized ->
+                App(onMaximized = { onMaximized() }, isLinux = isLinux)
+            }
 
             MiniplayerWindow()
         }

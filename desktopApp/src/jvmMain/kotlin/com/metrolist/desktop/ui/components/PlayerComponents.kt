@@ -115,12 +115,6 @@ fun TopBarWithPlayer(
                 }
 
                 Spacer(Modifier.weight(1f))
-                WindowControls(
-                    onClose = onClose,
-                    onMinimize = onMinimize,
-                    onMaximize = onMaximize,
-                    colorScheme = colorScheme,
-                )
             }
             StandardBottomPlayer(colorScheme)
         }

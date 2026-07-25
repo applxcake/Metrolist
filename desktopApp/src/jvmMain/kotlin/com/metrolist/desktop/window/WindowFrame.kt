@@ -1,0 +1,91 @@
+package com.metrolist.desktop.window
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.FrameWindowScope
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.zIndex
+import com.metrolist.desktop.state.UiState
+import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
+import com.metrolist.shared.utils.OsUtil
+import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinUser
+
+@Composable
+fun FrameWindowScope.WindowFrame(
+    onCloseRequest: () -> Unit,
+    state: WindowState,
+    captionBarHeight: Dp = 32.dp,
+    content: @Composable (windowInset: WindowInsets, captionBarInset: WindowInsets, onMaximized: () -> Unit) -> Unit
+) {
+    when {
+        OsUtil.isWindows && isWindows10OrLater() -> {
+            WindowsWindowFrame(
+                onCloseRequest = onCloseRequest,
+                content = content,
+                state = state,
+                captionBarHeight = captionBarHeight
+            )
+        }
+
+        OsUtil.isMac -> {
+            //Mac goes here.
+            content(WindowInsets(0), WindowInsets(0), {  })
+        }
+        //Linux
+        else -> {
+            Box {
+                fun onMaximized() {
+                    state.placement =
+                        if (state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen) {
+                            WindowPlacement.Floating
+                        } else {
+                            WindowPlacement.Maximized
+                        }
+                    UiState.isMaximized =
+                        state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen
+                }
+                content(WindowInsets(0), WindowInsets(0), { onMaximized() })
+                Row(modifier = Modifier.fillMaxWidth().height(32.dp)) {
+                    CaptionButton(
+                        onClick = {
+                            state.isMinimized = true
+                        },
+                        icon = CaptionButtonIcon.Minimize,
+                        isActive = true,
+                        isCloseButton = false
+                    )
+                    CaptionButton(
+                        onClick = { onMaximized() },
+                        icon = if (state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen) {
+                            CaptionButtonIcon.Restore
+                        } else {
+                            CaptionButtonIcon.Maximize
+                        },
+                        isActive = true,
+                        isCloseButton = false
+                    )
+                    CaptionButton(
+                        icon = CaptionButtonIcon.Close,
+                        onClick = onCloseRequest,
+                        isActive = true,
+                        isCloseButton = true
+                    )
+                }
+            }
+        }
+    }
+}

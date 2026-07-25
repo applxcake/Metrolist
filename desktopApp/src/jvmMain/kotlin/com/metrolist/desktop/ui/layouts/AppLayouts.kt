@@ -63,7 +63,6 @@ import com.metrolist.desktop.ui.components.PersistentPlayerDrawer
 import com.metrolist.desktop.ui.components.SidebarContent
 import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
-import com.metrolist.desktop.ui.components.WindowControls
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.Settings
@@ -191,9 +190,7 @@ private fun sidebarWidth(expanded: Boolean) = if (expanded) SideRailWidth else S
 
 @Composable
 fun WindowScope.ExpressLayout(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
@@ -230,9 +227,7 @@ fun WindowScope.ExpressLayout(
     StandardLayoutWithSidebar(
         layoutState = layoutState,
         colorScheme = colorScheme,
-        onClose = onClose,
-        onMinimize = onMinimize,
-        onMaximize = onMaximize,
+        onMaximized = onMaximized,
         pageKey = pageKey,
         currentTitle = currentTitle,
         isSidebarExpanded = isSidebarExpanded,
@@ -247,36 +242,28 @@ fun WindowScope.ExpressLayout(
 
 @Composable
 fun WindowScope.ComfortableLayout(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit
 ) {
-    SidebarPriorityLayout(onClose, onMinimize, onMaximize)
+    SidebarPriorityLayout(onMaximized)
 }
 
 @Composable
 fun WindowScope.FocusedLayout(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit
 ) {
-    TopBarPlayerLayout(onClose, onMinimize, onMaximize)
+    TopBarPlayerLayout(onMaximized)
 }
 
 @Composable
 fun WindowScope.DynamicLayout(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit
 ) {
-    TopBarPlayerLayout(onClose, onMinimize, onMaximize)
+    TopBarPlayerLayout(onMaximized)
 }
 
 @Composable
 private fun WindowScope.SidebarPriorityLayout(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -353,9 +340,7 @@ private fun WindowScope.SidebarPriorityLayout(
                         searchText = "",
                         onSearchChange = {},
                         onSearchFocusChange = {},
-                        onClose = onClose,
-                        onMinimize = onMinimize,
-                        onMaximize = onMaximize,
+                        onMaximize = onMaximized,
                         isSidebarExpanded = effectiveSidebarExpanded,
                         onToggleSidebar = {
                             toggleSidebarExpanded()
@@ -435,9 +420,7 @@ private fun WindowScope.SidebarPriorityLayout(
 
 @Composable
 private fun WindowScope.TopBarPlayerLayout(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -485,9 +468,7 @@ private fun WindowScope.TopBarPlayerLayout(
                 searchText = "",
                 onSearchChange = {},
                 onSearchFocusChange = {},
-                onClose = onClose,
-                onMinimize = onMinimize,
-                onMaximize = onMaximize,
+                onMaximized = onMaximized,
                 showSearchInTopBar = false,
                 showAccountPanel = layoutState.showAccountPanel,
                 onShowAccountPanel = layoutState.onShowAccountPanel,
@@ -584,9 +565,7 @@ private fun WindowScope.TopBarPlayerLayout(
 
 @Composable
 private fun WindowScope.SidebarSearchLayout(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -632,9 +611,7 @@ private fun WindowScope.SidebarSearchLayout(
                 searchText = "",
                 onSearchChange = {},
                 onSearchFocusChange = {},
-                onClose = onClose,
-                onMinimize = onMinimize,
-                onMaximize = onMaximize,
+                onMaximize = onMaximized,
                 isSidebarExpanded = effectiveSidebarExpanded,
                 onToggleSidebar = {
                     toggleSidebarExpanded()
@@ -807,9 +784,7 @@ private fun rememberLayoutState(): LayoutState {
 private fun WindowScope.StandardLayoutWithSidebar(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
+    onMaximized: () -> Unit,
     pageKey: String,
     currentTitle: String,
     isSidebarExpanded: Boolean,
@@ -832,9 +807,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
                     searchText = layoutState.searchText,
                     onSearchChange = layoutState.onSearchChange,
                     onSearchFocusChange = layoutState.onSearchFocusChange,
-                    onClose = onClose,
-                    onMinimize = onMinimize,
-                    onMaximize = onMaximize,
+                    onMaximize = onMaximized,
                     isSidebarExpanded = effectiveSidebarExpanded,
                     onToggleSidebar = onToggleSidebar,
                     isEditingSidebar = LibraryState.isEditingSidebar,
@@ -1162,12 +1135,6 @@ private fun FloatingControlsRow(
                 modifier = Modifier.size(20.dp),
             )
         }
-        WindowControls(
-            onClose = onClose,
-            onMinimize = onMinimize,
-            onMaximize = onMaximize,
-            colorScheme = colorScheme,
-        )
     }
 }
 

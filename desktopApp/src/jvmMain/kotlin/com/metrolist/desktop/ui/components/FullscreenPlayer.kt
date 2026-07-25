@@ -72,8 +72,6 @@ import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 @Composable
 fun FullscreenPlayerView(
     seedColor: Color,
-    onMinimize: (() -> Unit)? = null,
-    onMaximize: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
 ) {
     val playerBackgroundStyle = Settings.shared.playerBackgroundStyle
