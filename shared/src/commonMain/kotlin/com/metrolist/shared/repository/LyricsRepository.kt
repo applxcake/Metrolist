@@ -222,9 +222,25 @@ class LyricsRepository(
                         nonEmpty.forEachIndexed { translationIndex, (entryIndex, entry) ->
                             val translated = aiResult.translatedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
                             val romanized = aiResult.romanizedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
+                            val aiWords = aiResult.romanizedWordsPerLine?.getOrNull(translationIndex)
+                            val wordRom =
+                                if (!romanized.isNullOrBlank() && !entry.words.isNullOrEmpty()) {
+                                    val guides = if (!aiWords.isNullOrEmpty() && aiWords.size == entry.words.size) {
+                                        aiWords.map { LyricsRomanizer.stripAccents(it) }
+                                    } else {
+                                        entry.words.map { LyricsRomanizer.romanizeIsolatedWord(it.text) }
+                                    }
+                                    val aligned = LyricsRomanizer.alignRomanizationAnchors(romanized, guides, entry.words)
+                                    entry.words.mapIndexed { i, w ->
+                                        w.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: guides[i])
+                                    }
+                                } else {
+                                    null
+                                }
                             mutable[entryIndex] = entry.copy(
                                 translatedText = translated ?: entry.translatedText,
                                 romanizedText = if (!entry.romanizedText.isNullOrBlank()) entry.romanizedText else (romanized ?: entry.romanizedText),
+                                romanizedWords = if (!entry.romanizedWords.isNullOrEmpty()) entry.romanizedWords else wordRom,
                             )
                         }
                     }
@@ -233,65 +249,105 @@ class LyricsRepository(
 
         val romanizationProvider = Settings.shared.lyricsRomanizationProvider
         if (romanizationProvider != "Local") {
-            val unromanizedLines = nonEmpty.map { it.second.text }
-            val existingCache = loadCachedTranslation(videoId, targetLanguage, translationStyle, sourceHash, configKey)
-            val romanResult =
-                existingCache?.takeIf { !it.romanizedLines.isNullOrEmpty() }
-                    ?: lyricsTranslationClient
-                        .translateLyricsLines(
-                            lines = unromanizedLines,
-                            provider = romanizationProvider,
-                            targetLanguage = resolveTargetLanguage(Settings.shared.lyricsAiTargetLanguage),
-                            mode = "Romanized",
-                            apiKey = Settings.shared.lyricsAiApiKey,
-                            baseUrl = Settings.shared.lyricsAiBaseUrl,
-                            model = Settings.shared.lyricsAiModel,
-                            systemPrompt = Settings.shared.lyricsAiSystemPrompt,
-                            deepLApiKey = Settings.shared.lyricsDeepLApiKey,
-                            deepLFormality = Settings.shared.lyricsDeepLFormality,
-                        ).getOrNull()
-                        ?.also { res ->
-                            val roman = res.romanizedLines ?: res.translatedLines
-                            if (!roman.isNullOrEmpty()) {
-                                val merged =
-                                    LyricsAiResult(
-                                        translatedLines = existingCache?.translatedLines,
-                                        romanizedLines = roman,
-                                    )
-                                updateTranslationCache(videoId, merged, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
+            val nonLatinEntries = nonEmpty.filter { (_, entry) ->
+                entry.romanizedText.isNullOrBlank() && !LyricsRomanizer.isPurelyLatinScript(entry.text)
+            }
+
+            if (nonLatinEntries.isNotEmpty()) {
+                val uniqueEntries = mutableListOf<LyricsEntry>()
+                val lineKeyToUniqueIndex = mutableMapOf<String, Int>()
+
+                for ((_, entry) in nonLatinEntries) {
+                    val key = entry.text.trim() + "|" + (entry.words?.joinToString(",") { it.text } ?: "")
+                    if (key !in lineKeyToUniqueIndex) {
+                        lineKeyToUniqueIndex[key] = uniqueEntries.size
+                        uniqueEntries.add(entry)
+                    }
+                }
+
+                val unromanizedLines = uniqueEntries.map { it.text }
+                val wordsPerLine = uniqueEntries.map { entry -> entry.words?.map { it.text } }
+                val existingCache = loadCachedTranslation(videoId, targetLanguage, translationStyle, sourceHash, configKey)
+                val romanResult =
+                    existingCache?.takeIf { !it.romanizedLines.isNullOrEmpty() && it.romanizedLines.size == uniqueEntries.size }
+                        ?: lyricsTranslationClient
+                            .translateLyricsLines(
+                                lines = unromanizedLines,
+                                provider = romanizationProvider,
+                                targetLanguage = resolveTargetLanguage(Settings.shared.lyricsAiTargetLanguage),
+                                mode = "Romanized",
+                                apiKey = Settings.shared.lyricsAiApiKey,
+                                baseUrl = Settings.shared.lyricsAiBaseUrl,
+                                model = Settings.shared.lyricsAiModel,
+                                systemPrompt = Settings.shared.lyricsAiSystemPrompt,
+                                deepLApiKey = Settings.shared.lyricsDeepLApiKey,
+                                deepLFormality = Settings.shared.lyricsDeepLFormality,
+                                wordsPerLine = wordsPerLine,
+                            ).getOrNull()
+                            ?.also { res ->
+                                val roman = res.romanizedLines ?: res.translatedLines
+                                if (!roman.isNullOrEmpty()) {
+                                    val merged =
+                                        LyricsAiResult(
+                                            translatedLines = existingCache?.translatedLines,
+                                            romanizedLines = roman,
+                                            romanizedWordsPerLine = res.romanizedWordsPerLine ?: existingCache?.romanizedWordsPerLine,
+                                        )
+                                    updateTranslationCache(videoId, merged, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
+                                }
+                            }
+
+                if (romanResult != null) {
+                    val romanLines = romanResult.romanizedLines ?: romanResult.translatedLines
+                    if (!romanLines.isNullOrEmpty()) {
+                        val keyToRomanLine = mutableMapOf<String, String>()
+                        val keyToAiWords = mutableMapOf<String, List<String>?>()
+
+                        uniqueEntries.forEachIndexed { i, entry ->
+                            val key = entry.text.trim() + "|" + (entry.words?.joinToString(",") { it.text } ?: "")
+                            val lineRoman = romanLines.getOrNull(i)?.takeIf { it.isNotBlank() }
+                            if (lineRoman != null) {
+                                keyToRomanLine[key] = lineRoman
+                                keyToAiWords[key] = romanResult.romanizedWordsPerLine?.getOrNull(i)
                             }
                         }
 
-            if (romanResult != null) {
-                val romanLines = romanResult.romanizedLines ?: romanResult.translatedLines
-                if (!romanLines.isNullOrEmpty()) {
-                    enriched =
-                        enriched.toMutableList().also { mutable ->
-                            nonEmpty.forEachIndexed { translationIndex, (entryIndex, entry) ->
-                                if (!mutable[entryIndex].romanizedText.isNullOrBlank()) {
-                                    // Preserve official / native provider transliteration
-                                    return@forEachIndexed
-                                }
-                                val roman = romanLines.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
-                                if (roman != null) {
-                                    if (!entry.words.isNullOrEmpty()) {
-                                        val isolatedGuides = entry.words.map { LyricsRomanizer.romanizeIsolatedWord(it.text) }
-                                        val aligned = LyricsRomanizer.alignRomanizationAnchors(roman, isolatedGuides, entry.words)
-                                        val wordRom =
-                                            entry.words.mapIndexed { i, w ->
-                                                w.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: w.text)
+                        enriched =
+                            enriched.toMutableList().also { mutable ->
+                                nonEmpty.forEach { (entryIndex, entry) ->
+                                    if (!mutable[entryIndex].romanizedText.isNullOrBlank() && !mutable[entryIndex].romanizedWords.isNullOrEmpty()) {
+                                        return@forEach
+                                    }
+                                    if (LyricsRomanizer.isPurelyLatinScript(entry.text)) {
+                                        return@forEach
+                                    }
+                                    val key = entry.text.trim() + "|" + (entry.words?.joinToString(",") { it.text } ?: "")
+                                    val roman = keyToRomanLine[key]
+                                    val aiWords = keyToAiWords[key]
+                                    if (roman != null) {
+                                        if (!entry.words.isNullOrEmpty()) {
+                                            val guides = if (!aiWords.isNullOrEmpty() && aiWords.size == entry.words.size) {
+                                                aiWords.map { LyricsRomanizer.stripAccents(it) }
+                                            } else {
+                                                entry.words.map { LyricsRomanizer.romanizeIsolatedWord(it.text) }
                                             }
-                                        mutable[entryIndex] =
-                                            mutable[entryIndex].copy(
-                                                romanizedText = roman,
-                                                romanizedWords = wordRom,
-                                            )
-                                    } else {
-                                        mutable[entryIndex] = mutable[entryIndex].copy(romanizedText = roman)
+                                            val aligned = LyricsRomanizer.alignRomanizationAnchors(roman, guides, entry.words)
+                                            val wordRom =
+                                                entry.words.mapIndexed { i, w ->
+                                                    w.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: guides[i])
+                                                }
+                                            mutable[entryIndex] =
+                                                mutable[entryIndex].copy(
+                                                    romanizedText = roman,
+                                                    romanizedWords = wordRom,
+                                                )
+                                        } else {
+                                            mutable[entryIndex] = mutable[entryIndex].copy(romanizedText = roman)
+                                        }
                                     }
                                 }
                             }
-                        }
+                    }
                 }
             }
         }
@@ -468,6 +524,7 @@ class LyricsRepository(
                 .hashCode()
                 .toString(),
             Settings.shared.lyricsDeepLFormality,
+            Settings.shared.lyricsRomanizationProvider,
         ).joinToString("|")
 
     private fun decodeCachedTranslation(value: String): LyricsAiResult? =

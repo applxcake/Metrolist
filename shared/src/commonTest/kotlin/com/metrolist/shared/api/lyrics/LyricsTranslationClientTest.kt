@@ -74,6 +74,38 @@ class LyricsTranslationClientTest {
             assertEquals(listOf("Hola", "Mundo"), result.translatedLines)
         }
 
+    @Test
+    fun geminiRequestStripsAdditionalProperties() =
+        runBlocking {
+            var capturedBody = ""
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        capturedBody = (request.body as io.ktor.http.content.TextContent).text
+                        respond(
+                            """{"candidates":[{"content":{"parts":[{"text":"{\"lines\":[\"Hola\",\"Mundo\"]}"}]}}]}""",
+                            HttpStatusCode.OK,
+                            JSON_HEADERS,
+                        )
+                    },
+                )
+
+            val result =
+                LyricsTranslationClient(client)
+                    .translateLyricsLines(
+                        lines = listOf("Hello", "World"),
+                        provider = "Gemini",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://generativelanguage.googleapis.com",
+                        model = "gemini-2.5-flash",
+                    ).getOrThrow()
+
+            assertEquals(listOf("Hola", "Mundo"), result.translatedLines)
+            kotlin.test.assertFalse(capturedBody.contains("additionalProperties"))
+        }
+
     private companion object {
         val JSON_HEADERS = headersOf(HttpHeaders.ContentType, "application/json")
     }

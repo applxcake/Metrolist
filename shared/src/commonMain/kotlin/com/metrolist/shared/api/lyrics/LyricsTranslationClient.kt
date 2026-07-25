@@ -30,6 +30,7 @@ import kotlin.time.Duration.Companion.milliseconds
 data class LyricsAiResult(
     val translatedLines: List<String>? = null,
     val romanizedLines: List<String>? = null,
+    val romanizedWordsPerLine: List<List<String>?>? = null,
 )
 
 class LyricsTranslationClient(
@@ -53,6 +54,7 @@ class LyricsTranslationClient(
         systemPrompt: String = "",
         deepLApiKey: String = "",
         deepLFormality: String = "default",
+        wordsPerLine: List<List<String>?>? = null,
     ): Result<LyricsAiResult> {
         val nonNullLines = lines.map { it.trimEnd() }
         if (nonNullLines.isEmpty() || nonNullLines.all { it.isBlank() }) {
@@ -87,6 +89,7 @@ class LyricsTranslationClient(
                     baseUrl = baseUrl,
                     model = model,
                     systemPrompt = systemPrompt,
+                    wordsPerLine = wordsPerLine,
                 )
             }
         }
@@ -152,6 +155,7 @@ class LyricsTranslationClient(
         baseUrl: String,
         model: String,
         systemPrompt: String,
+        wordsPerLine: List<List<String>?>? = null,
     ): Result<LyricsAiResult> =
         try {
             if (apiKey.isBlank()) return Result.failure(IllegalArgumentException("AI API key is required"))
@@ -159,14 +163,33 @@ class LyricsTranslationClient(
             val effectiveSystemPrompt =
                 systemPrompt.takeIf { it.isNotBlank() }
                     ?: defaultLyricsSystemPrompt(lineCount)
-            val inputJson = JsonArray(lines.map { JsonPrimitive(it) }).toString()
+            val hasWords = mode == "Romanized" && wordsPerLine != null && wordsPerLine.any { !it.isNullOrEmpty() }
+            val inputJson = if (hasWords) {
+                JsonArray(lines.mapIndexed { i, line ->
+                    val words = wordsPerLine?.getOrNull(i)
+                    buildJsonObject {
+                        put("line", JsonPrimitive(line))
+                        if (!words.isNullOrEmpty()) {
+                            put("words", JsonArray(words.map { JsonPrimitive(it) }))
+                        }
+                    }
+                }).toString()
+            } else {
+                JsonArray(lines.map { JsonPrimitive(it) }).toString()
+            }
             val userPrompt =
-                when (mode) {
-                    "Transcribed" -> {
+                when {
+                    mode == "Transcribed" -> {
                         "Transliterate the `lines` JSON array phonetically into $targetLanguage script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
                     }
 
-                    "Romanized" -> {
+                    mode == "Romanized" && hasWords -> {
+                        "Romanize each item in the `lines` JSON array into simple ASCII Latin script. Do not translate meaning. " +
+                            "For items with a `words` array, preserve full line context for pronunciation, return `romanizedLine` for the full line, and return `romanizedWords` with exact 1-to-1 ASCII Latin romanization for each word in `words`. " +
+                            "Return exactly $lineCount output items in `lines`.\n\n{\"lines\":$inputJson}"
+                    }
+
+                    mode == "Romanized" -> {
                         "Romanize the `lines` JSON array into simple ASCII Latin script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
                     }
 
@@ -174,6 +197,8 @@ class LyricsTranslationClient(
                         "Translate the `lines` JSON array to $targetLanguage for synced song lyrics. Keep line order, repeated hooks, names, punctuation, and empty lines. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
                     }
                 }
+            val schema = if (hasWords) lyricsRomanizedLinesWithWordsSchema() else lyricsLinesSchema()
+            val schemaName = if (hasWords) "lyrics_romanization_words" else "lyrics_translation"
             val content =
                 requestStructuredAi(
                     provider = provider,
@@ -182,21 +207,35 @@ class LyricsTranslationClient(
                     model = model,
                     systemPrompt = effectiveSystemPrompt.replace("{lineCount}", lineCount.toString()),
                     userPrompt = userPrompt,
-                    schemaName = "lyrics_translation",
-                    schema = lyricsLinesSchema(),
-                    maxTokens = (lineCount * 128 + 2048).coerceAtLeast(768),
+                    schemaName = schemaName,
+                    schema = schema,
+                    maxTokens = (lineCount * 192 + 2048).coerceAtLeast(768),
                     temperature = 0.1,
                 ).getOrThrow()
-            val parsed = parseJsonLinePayload(content, lineCount)
-            if (parsed != null) {
-                val result = if (mode == "Romanized") {
-                    LyricsAiResult(romanizedLines = parsed)
+            if (hasWords) {
+                val parsedWithWords = parseJsonRomanizedLinesWithWordsPayload(content, lineCount)
+                if (parsedWithWords != null) {
+                    Result.success(LyricsAiResult(romanizedLines = parsedWithWords.first, romanizedWordsPerLine = parsedWithWords.second))
                 } else {
-                    LyricsAiResult(translatedLines = parsed)
+                    val fallbackLines = parseJsonLinePayload(content, lineCount)
+                    if (fallbackLines != null) {
+                        Result.success(LyricsAiResult(romanizedLines = fallbackLines))
+                    } else {
+                        Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
+                    }
                 }
-                Result.success(result)
             } else {
-                Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
+                val parsed = parseJsonLinePayload(content, lineCount)
+                if (parsed != null) {
+                    val result = if (mode == "Romanized") {
+                        LyricsAiResult(romanizedLines = parsed)
+                    } else {
+                        LyricsAiResult(translatedLines = parsed)
+                    }
+                    Result.success(result)
+                } else {
+                    Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
+                }
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -852,6 +891,81 @@ class LyricsTranslationClient(
             put("additionalProperties", JsonPrimitive(false))
         }
 
+    private fun lyricsRomanizedLinesWithWordsSchema(): JsonObject =
+        buildJsonObject {
+            put("type", JsonPrimitive("object"))
+            put(
+                "properties",
+                buildJsonObject {
+                    put(
+                        "lines",
+                        buildJsonObject {
+                            put("type", JsonPrimitive("array"))
+                            put(
+                                "items",
+                                buildJsonObject {
+                                    put("type", JsonPrimitive("object"))
+                                    put(
+                                        "properties",
+                                        buildJsonObject {
+                                            put("romanizedLine", buildJsonObject { put("type", JsonPrimitive("string")) })
+                                            put(
+                                                "romanizedWords",
+                                                buildJsonObject {
+                                                    put("type", JsonPrimitive("array"))
+                                                    put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
+                                                },
+                                            )
+                                        },
+                                    )
+                                    put("required", JsonArray(listOf(JsonPrimitive("romanizedLine"))))
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+            put("required", JsonArray(listOf(JsonPrimitive("lines"))))
+            put("additionalProperties", JsonPrimitive(false))
+        }
+
+    private fun parseJsonRomanizedLinesWithWordsPayload(
+        content: String,
+        expectedLines: Int,
+    ): Pair<List<String>, List<List<String>?>>? {
+        val json = parseJsonObjectPayload(content) ?: return null
+        val linesArray = json["lines"]?.jsonArray ?: return null
+        val parsedLines = mutableListOf<String>()
+        val parsedWords = mutableListOf<List<String>?>()
+
+        for (elem in linesArray) {
+            if (elem is JsonObject) {
+                val line = elem["romanizedLine"]?.jsonPrimitive?.contentOrNull
+                    ?: elem["line"]?.jsonPrimitive?.contentOrNull
+                    ?: ""
+                val words = elem["romanizedWords"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+                    ?: elem["words"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+                parsedLines.add(line)
+                parsedWords.add(words)
+            } else if (elem is JsonPrimitive) {
+                parsedLines.add(elem.content)
+                parsedWords.add(null)
+            } else {
+                parsedLines.add("")
+                parsedWords.add(null)
+            }
+        }
+        val normLines = normalizeLineCount(parsedLines, expectedLines) ?: return null
+        val normWords = if (parsedWords.size == expectedLines) {
+            parsedWords
+        } else if (parsedWords.size > expectedLines) {
+            parsedWords.take(expectedLines)
+        } else {
+            parsedWords + List((expectedLines - parsedWords.size).coerceAtLeast(0)) { null }
+        }
+        return Pair(normLines, normWords)
+    }
+
     private fun lyricsTranslationAndRomanizationSchema(): JsonObject =
         buildJsonObject {
             put("type", JsonPrimitive("object"))
@@ -908,7 +1022,9 @@ class LyricsTranslationClient(
     private fun geminiSchema(schema: JsonObject): JsonObject =
         buildJsonObject {
             schema.forEach { (key, value) ->
-                put(key, if (key == "type") JsonPrimitive(value.jsonPrimitive.content.uppercase()) else value.toGeminiSchemaValue())
+                if (key != "additionalProperties") {
+                    put(key, if (key == "type") JsonPrimitive(value.jsonPrimitive.content.uppercase()) else value.toGeminiSchemaValue())
+                }
             }
         }
 

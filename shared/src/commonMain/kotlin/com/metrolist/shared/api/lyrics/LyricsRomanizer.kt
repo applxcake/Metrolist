@@ -296,9 +296,32 @@ object LyricsRomanizer {
             '੍' to "",
         )
 
+    fun stripAccents(text: String): String =
+        buildString(text.length) {
+            for (char in text) {
+                val replaced =
+                    when (char) {
+                        'ā', 'á', 'ǎ', 'à', 'ä', 'â', 'ã', 'å' -> 'a'
+                        'Ā', 'Á', 'Ǎ', 'À', 'Ä', 'Â', 'Ã', 'Å' -> 'A'
+                        'ē', 'é', 'ě', 'è', 'ë', 'ê' -> 'e'
+                        'Ē', 'É', 'Ě', 'È', 'Ë', 'Ê' -> 'E'
+                        'ī', 'í', 'ǐ', 'ì', 'ï', 'î' -> 'i'
+                        'Ī', 'Í', 'Ǐ', 'Ì', 'Ï', 'Î' -> 'I'
+                        'ō', 'ó', 'ǒ', 'ò', 'ö', 'ô', 'õ', 'ø' -> 'o'
+                        'Ō', 'Ó', 'Ǒ', 'Ò', 'Ö', 'Ô', 'Õ', 'Ø' -> 'O'
+                        'ū', 'ú', 'ǔ', 'ù', 'ü', 'ǘ', 'ǚ', 'ǜ', 'û' -> 'u'
+                        'Ū', 'Ú', 'Ǔ', 'Ù', 'Ü', 'Ǚ', 'Ǜ', 'Û' -> 'U'
+                        'ñ' -> 'n'
+                        'Ñ' -> 'N'
+                        else -> char
+                    }
+                append(replaced)
+            }
+        }
+
     fun romanizeIsolatedWord(text: String): String {
         if (text.isBlank()) return text
-        return when {
+        val raw = when {
             text.any { it in '\u3040'..'\u30ff' } -> romanizeKana(text)
             text.any { it in '\u3400'..'\u9fff' } -> romanizeMandarin(text)
             text.any { it in '\uac00'..'\ud7a3' } -> romanizeHangul(text)
@@ -307,6 +330,7 @@ object LyricsRomanizer {
             text.any { it in '\u0400'..'\u04ff' } -> transliterate(text, cyrillic)
             else -> text
         }.ifBlank { text }
+        return stripAccents(raw)
     }
 
     suspend fun romanize(
@@ -488,18 +512,33 @@ object LyricsRomanizer {
 
         if (cTrim.isEmpty() && gTrim.isNotEmpty()) return 50.0
 
-        val cLower = cTrim.lowercase()
-        val gLower = gTrim.lowercase()
-        val dist = levenshteinDistance(cLower, gLower).toDouble()
+        val cLower = stripAccents(cTrim.lowercase())
+        val gLower = stripAccents(gTrim.lowercase())
 
         if (isLatin) {
+            val dist = levenshteinDistance(cLower, gLower).toDouble()
             return dist * 50.0 + (kotlin.math.abs(candidate.length - guide.length) * 0.5)
         }
 
-        val lenDiff = kotlin.math.abs(cTrim.length - gTrim.length)
+        val gLatin = gLower.filter { char -> char.isWhitespace() || char in 'a'..'z' || char in '0'..'9' }
+        val cjkCount = gLower.count { char -> char.code >= 0x3000 }
         val hasTrailingSpace = candidate.endsWith(" ")
         val bonus = if (hasTrailingSpace) -0.5 else 0.0
 
+        if (cjkCount > 0) {
+            val expectedLen = (gLatin.length + cjkCount * 2).coerceAtLeast(1)
+            val lenDiff = kotlin.math.abs(cTrim.length - expectedLen)
+            val latinDist = if (gLatin.isNotEmpty()) {
+                val cLatin = cLower.filter { char -> char.isWhitespace() || char in 'a'..'z' || char in '0'..'9' }
+                levenshteinDistance(cLatin, gLatin).toDouble()
+            } else {
+                0.0
+            }
+            return latinDist * 5.0 + (lenDiff * 0.8) + bonus
+        }
+
+        val dist = levenshteinDistance(cLower, gLower).toDouble()
+        val lenDiff = kotlin.math.abs(cTrim.length - gTrim.length)
         return dist + (lenDiff * 0.8) + bonus
     }
 
@@ -524,7 +563,7 @@ object LyricsRomanizer {
         return dp[m][n]
     }
 
-    private fun isPurelyLatinScript(text: String): Boolean {
+    fun isPurelyLatinScript(text: String): Boolean {
         if (text.isBlank()) return true
         return text.all { char ->
             char.isWhitespace() || char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
