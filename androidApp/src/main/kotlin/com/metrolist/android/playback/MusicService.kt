@@ -10,9 +10,11 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Binder
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -22,12 +24,14 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
@@ -37,6 +41,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.discord.DiscordActivity
 import com.metrolist.android.discord.DiscordActivityBuilder
 import com.metrolist.android.discord.DiscordDefaults
@@ -686,7 +691,29 @@ class MusicService :
             MediaLibrarySession
                 .Builder(this, exoPlayer, AutomotiveSessionCallback())
                 .setSessionActivity(sessionActivityPendingIntent)
+                .setMediaButtonPreferences(ImmutableList.of(createLikeButton()))
                 .build()
+
+        serviceScope.launch {
+            combine(
+                player.currentSong,
+                snapshotFlow { SongLikeState.likedSongs },
+            ) { song, likedSongs ->
+                song?.id to (song != null && likedSongs.any { it.id == song.id })
+            }.distinctUntilChanged()
+                .collect { mediaSession?.setMediaButtonPreferences(ImmutableList.of(createLikeButton())) }
+        }
+    }
+
+    private fun createLikeButton(): CommandButton {
+        val song = player.currentSong.value
+        val isLiked = song?.id?.let(SongLikeState::isLiked) == true
+        return CommandButton
+            .Builder(if (isLiked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+            .setDisplayName(getString(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites))
+            .setSessionCommand(MediaSessionConstants.CommandToggleLike)
+            .setEnabled(song != null)
+            .build()
     }
 
     private inner class AutomotiveSessionCallback : MediaLibrarySession.Callback {
@@ -697,10 +724,28 @@ class MusicService :
             if (controller.isTrusted) {
                 MediaSession.ConnectionResult
                     .AcceptedResultBuilder(session)
-                    .build()
+                    .setAvailableSessionCommands(
+                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                            .buildUpon()
+                            .add(MediaSessionConstants.CommandToggleLike)
+                            .build(),
+                    ).build()
             } else {
                 Timber.tag(TAG).w("Rejected untrusted media controller package=%s", controller.packageName)
                 MediaSession.ConnectionResult.reject()
+            }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> =
+            if (customCommand.customAction == MediaSessionConstants.ACTION_TOGGLE_LIKE) {
+                toggleWidgetLike()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            } else {
+                super.onCustomCommand(session, controller, customCommand, args)
             }
 
         override fun onGetLibraryRoot(
