@@ -121,6 +121,7 @@ fun AlbumScreen(
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
     val songs = albumPage?.songs ?: emptyList()
+    val selectedAlbumId by viewModel.selectedAlbumId
     var galleryItems by remember(initialGallery) {
         mutableStateOf(initialGallery.map { DetailGalleryItem(it.id, it.title, it.thumbnail) })
     }
@@ -278,7 +279,7 @@ fun AlbumScreen(
                                     galleryItems.ifEmpty {
                                         albumInfo?.let { listOf(DetailGalleryItem(it.id, it.title, it.thumbnail)) } ?: emptyList()
                                     },
-                                selectedId = albumInfo?.id,
+                                selectedId = selectedAlbumId,
                                 onItemSelected = { viewModel.loadAlbum(it.id) },
                             )
                         }

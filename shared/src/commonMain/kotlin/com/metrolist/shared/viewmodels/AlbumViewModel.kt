@@ -20,6 +20,7 @@ class AlbumViewModel(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) {
     private val _albumId = mutableStateOf(albumId)
+    val selectedAlbumId: State<String?> = _albumId
 
     private val _albumPage = mutableStateOf<AlbumPage?>(null)
     val albumPage: State<AlbumPage?> = _albumPage

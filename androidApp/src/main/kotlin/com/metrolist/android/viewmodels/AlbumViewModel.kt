@@ -28,6 +28,7 @@ class AlbumViewModel(
     val songs = sharedViewModel.songs
     val isLoading = sharedViewModel.isLoading
     val errorMessage = sharedViewModel.errorMessage
+    val selectedAlbumId = sharedViewModel.selectedAlbumId
     private val _isFavorite = MutableStateFlow(false)
     val isFavorite = _isFavorite.asStateFlow()
 
