@@ -467,7 +467,7 @@
     <string name="lyrics_upstream_providers">Lyrics sources</string>
     <string name="lyrics_upstream_providers_desc">Drag to set priority. Toggle to enable or disable each source. The app tries enabled sources in this order.</string>
     <string name="lyrics_provider_better_lyrics_description">Word-synced TTML with singer roles, background vocals, and transliterations when available.</string>
-    <string name="lyrics_provider_unison_description">Matches by YouTube ID or metadata and can return word-synced, line-synced, or plain lyrics.</string>
+    <string name="lyrics_provider_unison_description">Crowdsourced source matching by YouTube ID or metadata that can return word-synced, line-synced, or plain lyrics.</string>
     <string name="lyrics_provider_lrclib_description">Community database with line-synced or plain lyrics.</string>
     <string name="lyrics_provider_kugou_description">Line-synced LRC with duration matching, especially useful for Chinese and Asian music.</string>
     <string name="lyrics_provider_paxsenix_description">Searches Apple Music and retrieves word-synced lyrics, background vocals, and transliterations.</string>

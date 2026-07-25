@@ -422,7 +422,7 @@ fun lyricsProviderDescription(provider: LyricsProvider) =
         }
 
         LyricsProvider.UNISON -> {
-            "Matches by YouTube ID or track metadata and can return word-synced, line-synced, or plain lyrics."
+            "Crowdsourced source matching by YouTube ID or track metadata that can return word-synced, line-synced, or plain lyrics."
         }
 
         LyricsProvider.LRCLIB -> {
