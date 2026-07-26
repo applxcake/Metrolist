@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,8 @@ import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.onboarding.OnboardingPage
+import com.metrolist.shared.ui.onboarding.OnboardingPageContent
 import kotlinx.coroutines.launch
 
 @Composable
@@ -47,11 +50,11 @@ internal fun OnboardingScreen(
         }
     var currentPageName by rememberSaveable { mutableStateOf(OnboardingPage.WELCOME.name) }
     var sendCrashReports by rememberSaveable { mutableStateOf(false) }
-    var isWorking by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val migrationInProgress by migration.operationInProgress.collectAsState()
-    val working = isWorking || migrationInProgress
+    val migrationResult by migration.operationResult.collectAsState()
+    val working = migrationInProgress
 
     fun nextPage() {
         error = null
@@ -64,17 +67,9 @@ internal fun OnboardingScreen(
     }
 
     fun runMigration() {
-        isWorking = true
+        migration.clearResult()
         error = null
-        scope.launch {
-            val result = migration.migrate()
-            result
-                .onSuccess { nextPage() }
-                .onFailure {
-                    error = it.message ?: "Migration failed. Your original data was restored."
-                }
-            isWorking = false
-        }
+        scope.launch { migration.migrate() }
     }
 
     val notificationsLauncher =
@@ -83,6 +78,16 @@ internal fun OnboardingScreen(
         }
     val safePageIndex = pages.indexOfFirst { it.name == currentPageName }.coerceAtLeast(0)
     val page = pages[safePageIndex]
+    LaunchedEffect(page, migrationResult, migrationInProgress) {
+        val result = migrationResult ?: return@LaunchedEffect
+        if (page != OnboardingPage.MIGRATION || migrationInProgress) return@LaunchedEffect
+        migration.clearResult()
+        result
+            .onSuccess { nextPage() }
+            .onFailure {
+                error = it.message ?: "Migration failed. Your original data was restored."
+            }
+    }
     val accounts = savedAccounts()
     BackHandler(enabled = working) {}
     BackHandler(enabled = safePageIndex > 0 && !working) {
@@ -159,12 +164,7 @@ internal fun OnboardingScreen(
                 },
             isWorking = working,
             error = error,
-            accounts =
-                if (page == OnboardingPage.MIGRATION || page == OnboardingPage.MIGRATION_COMPLETE) {
-                    accounts
-                } else {
-                    emptyList()
-                },
+            backLabel = stringResource(R.string.back),
             onPrimary = {
                 when (page) {
                     OnboardingPage.WELCOME -> {
@@ -227,12 +227,20 @@ internal fun OnboardingScreen(
 
                     else -> null
                 },
-            onLogin = { onComplete(sendCrashReports, OnboardingDestination.LOGIN) },
-            onRestore = { onComplete(sendCrashReports, OnboardingDestination.BACKUP_RESTORE) },
         )
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        OnboardingContent(content)
+        OnboardingContent(
+            content = content,
+            accounts =
+                if (page == OnboardingPage.MIGRATION || page == OnboardingPage.MIGRATION_COMPLETE) {
+                    accounts
+                } else {
+                    emptyList()
+                },
+            onLogin = { onComplete(sendCrashReports, OnboardingDestination.LOGIN) },
+            onRestore = { onComplete(sendCrashReports, OnboardingDestination.BACKUP_RESTORE) },
+        )
     }
 }
 

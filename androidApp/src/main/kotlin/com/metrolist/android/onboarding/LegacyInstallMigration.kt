@@ -25,6 +25,8 @@ class LegacyInstallMigration(
     private var completedResult: Result<Unit>? = null
     private val _operationInProgress = MutableStateFlow(false)
     val operationInProgress = _operationInProgress.asStateFlow()
+    private val _operationResult = MutableStateFlow<Result<Unit>?>(null)
+    val operationResult = _operationResult.asStateFlow()
 
     init {
         recoverInterruptedMigration()
@@ -46,8 +48,12 @@ class LegacyInstallMigration(
 
     suspend fun migrate(): Result<Unit> =
         operationMutex.withLock {
-            completedResult ?: runOperation { migrateBlocking() }
+            (completedResult ?: runOperation { migrateBlocking() }).also { _operationResult.value = it }
         }
+
+    fun clearResult() {
+        _operationResult.value = null
+    }
 
     private suspend fun runOperation(block: () -> Unit): Result<Unit> {
         _operationInProgress.value = true
@@ -55,7 +61,10 @@ class LegacyInstallMigration(
             withContext(NonCancellable + Dispatchers.IO) {
                 runCatching {
                     block()
-                }.also { if (it.isSuccess) completedResult = it }
+                }.also {
+                    if (it.isSuccess) completedResult = it
+                    _operationResult.value = it
+                }
             }
         } finally {
             _operationInProgress.value = false

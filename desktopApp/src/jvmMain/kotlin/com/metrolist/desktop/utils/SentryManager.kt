@@ -18,6 +18,9 @@ object SentryManager {
     @Synchronized
     fun setEnabled(enabled: Boolean) {
         Settings.shared.sentryEnabled = enabled
+        if (Settings.shared.desktopPendingOnboardingSentryConsent.isNotBlank()) {
+            Settings.shared.desktopPendingOnboardingSentryConsent = enabled.toString()
+        }
         applyEnabled(enabled)
     }
 

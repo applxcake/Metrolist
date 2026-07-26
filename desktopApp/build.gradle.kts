@@ -613,8 +613,14 @@ compose.desktop {
     }
 }
 
+val cleanStaleLinuxGStreamerAppResources =
+    tasks.register<Delete>("cleanStaleLinuxGStreamerAppResources") {
+        enabled = platform == "linux"
+        delete(layout.buildDirectory.dir("compose/tmp/prepareAppResources/gstreamer"))
+    }
+
 tasks.matching { it.name == "prepareAppResources" }.configureEach {
-    dependsOn(syncExternalResources)
+    dependsOn(syncExternalResources, cleanStaleLinuxGStreamerAppResources)
 }
 
 tasks.register<Sync>("copyKotlinToDesktop") {

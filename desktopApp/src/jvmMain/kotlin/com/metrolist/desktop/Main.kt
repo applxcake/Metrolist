@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.metrolist.desktop.ui.components.rememberIsWindowFullscreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +85,7 @@ import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.layouts.persistDesktopLayoutState
+import com.metrolist.desktop.ui.screens.DesktopOnboarding
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
@@ -105,6 +107,7 @@ import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +118,7 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
+import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicBoolean
@@ -126,6 +130,19 @@ fun WindowScope.App(
     isLinux: Boolean = false,
 ) {
     MetrolistTheme(seedColor = UiState.seedColor) {
+        var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
+        if (!onboardingComplete) {
+            DesktopOnboarding { sendCrashReports, openLogin ->
+                Settings.shared.desktopOnboardingComplete = true
+                if (Settings.shared.desktopPendingOnboardingSentryConsent.isNotBlank()) {
+                    Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
+                }
+                SentryManager.setEnabled(sendCrashReports)
+                if (openLogin) UiState.showSignIn = true
+                onboardingComplete = true
+            }
+            return@MetrolistTheme
+        }
         val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
@@ -450,6 +467,14 @@ fun main() {
         .applyPendingRestore(Settings.shared)
     // Complete one-time preference migration before DBus/logging initialize locale providers on other threads.
     val settings = Settings.shared
+    if (!settings.desktopOnboardingInitialized) {
+        settings.desktopOnboardingComplete = File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db").isFile
+        settings.desktopOnboardingInitialized = true
+    }
+    settings.desktopPendingOnboardingSentryConsent.takeIf(String::isNotBlank)?.let { consent ->
+        settings.sentryEnabled = consent.toBooleanStrict()
+        settings.desktopPendingOnboardingSentryConsent = ""
+    }
     val isLinux = OsUtil.isLinux
 
     // Apply Wayland scale detection for Linux
@@ -461,7 +486,7 @@ fun main() {
     // Initialize logging only after settings migration to avoid java.util.prefs/JUL class-init deadlocks.
     AppLogger.initialize(applicationScope)
     AppLogger.setEnabled(settings.enableLogging)
-    SentryManager.initialize()
+    if (settings.desktopOnboardingComplete) SentryManager.initialize()
 
     if (isLinux) {
         MprisManager.initialize()

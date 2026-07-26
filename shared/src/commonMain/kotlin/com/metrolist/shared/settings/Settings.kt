@@ -378,6 +378,9 @@ class Settings(
     var savedWidth by preference(1200)
     var savedHeight by preference(800)
     var desktopSidebarExpanded by preference(false)
+    var desktopOnboardingComplete by preference(false)
+    var desktopOnboardingInitialized by preference(false)
+    var desktopPendingOnboardingSentryConsent by preference("")
     var sidebarNavItems by preference(
         listOf(
             NavItem("home", "Home"),
@@ -516,6 +519,9 @@ class Settings(
                 "aiSlopBlocklistUpdatedAt",
                 "knownUploadIdsJson",
                 "hasNewUploads",
+                "desktopOnboardingComplete",
+                "desktopOnboardingInitialized",
+                "desktopPendingOnboardingSentryConsent",
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

@@ -139,6 +139,20 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun desktopOnboardingCompletionIsInstallLocal() {
+        val settings =
+            Settings(FakeSettings()).apply {
+                desktopOnboardingComplete = true
+                desktopOnboardingInitialized = true
+                desktopPendingOnboardingSentryConsent = "false"
+            }
+
+        assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopOnboardingComplete" })
+        assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopOnboardingInitialized" })
+        assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopPendingOnboardingSentryConsent" })
+    }
+
+    @Test
     fun malformedPortableSettingsAreRejectedBeforeMutation() {
         val backing = FakeSettings()
         val settings = Settings(backing).apply { contentCountry = "US" }
