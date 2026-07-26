@@ -445,7 +445,7 @@ private fun PlayButtonWithProgress(
                     val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
 
                     drawArc(
-                        color = trackColor.copy(alpha = arcAlpha),
+                        color = trackColor.copy(alpha = trackColor.alpha * arcAlpha),
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -454,7 +454,7 @@ private fun PlayButtonWithProgress(
                         style = stroke,
                     )
                     drawArc(
-                        color = primaryColor.copy(alpha = arcAlpha),
+                        color = primaryColor.copy(alpha = primaryColor.alpha * arcAlpha),
                         startAngle = startAngle,
                         sweepAngle = sweepAngle,
                         useCenter = false,
