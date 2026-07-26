@@ -5,3 +5,8 @@
 # Ktor's optional IntelliJ debugger detector references desktop-only JMX APIs.
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
+
+# pinyin uses Class.newInstance() for its segment and dictionary implementations.
+-keep,allowobfuscation class com.github.houbb.pinyin.** {
+    public <init>();
+}

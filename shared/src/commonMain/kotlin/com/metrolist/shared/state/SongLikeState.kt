@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.logging.YtLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 object SongLikeState {
+    private const val TAG = "SongLikeState"
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val _newLikes = MutableSharedFlow<SongItem>(extraBufferCapacity = 16)
     val newLikes = _newLikes.asSharedFlow()
@@ -152,7 +155,7 @@ object SongLikeState {
         songId: String,
         liked: Boolean,
     ) {
-        scope.launch {
+        syncVote {
             if (liked) {
                 GlobalYouTubeRepository.instance.likeVideo(songId)
             } else {
@@ -165,11 +168,24 @@ object SongLikeState {
         songId: String,
         disliked: Boolean,
     ) {
-        scope.launch {
+        syncVote {
             if (disliked) {
                 GlobalYouTubeRepository.instance.dislikeVideo(songId)
             } else {
                 GlobalYouTubeRepository.instance.unlikeVideo(songId)
+            }
+        }
+    }
+
+    private fun syncVote(request: suspend () -> Unit) {
+        scope.launch {
+            if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) return@launch
+            try {
+                request()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                YtLogger.w(TAG, "Unable to sync song vote")
             }
         }
     }

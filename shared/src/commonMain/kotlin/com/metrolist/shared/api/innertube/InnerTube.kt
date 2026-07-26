@@ -122,6 +122,19 @@ class InnerTube(
 
     internal fun sessionSnapshot(): SessionSnapshot = session.load()
 
+    internal fun clearSessionIfMatches(expected: SessionSnapshot): Boolean =
+        session.compareAndSet(
+            expected,
+            expected.copy(
+                visitorData = null,
+                dataSyncId = null,
+                authUser = "0",
+                cookie = null,
+                sapisid = null,
+                useLoginForBrowse = false,
+            ),
+        )
+
     internal fun replaceSession(
         cookie: String?,
         visitorData: String?,
@@ -162,7 +175,9 @@ class InnerTube(
     }
 
     /** SAPISID present so SAPISIDHASH auth can be sent for [YouTubeClient.loginSupported] clients. */
-    fun hasSapCookieAuth(): Boolean = session.load().let { !it.cookie.isNullOrBlank() && !it.sapisid.isNullOrBlank() }
+    fun hasSapCookieAuth(): Boolean = hasSapCookieAuth(session.load())
+
+    internal fun hasSapCookieAuth(session: SessionSnapshot): Boolean = !session.cookie.isNullOrBlank() && !session.sapisid.isNullOrBlank()
 
     private fun HttpRequestBuilder.uploadAuthHeaders(session: SessionSnapshot) {
         userAgent(YouTubeClient.WEB_REMIX.userAgent)
@@ -283,13 +298,12 @@ class InnerTube(
 
     private suspend fun executeMutation(
         operation: String,
+        requestSession: SessionSnapshot = sessionSnapshot(),
         block: suspend (SessionSnapshot) -> HttpResponse,
-    ): HttpResponse {
-        val requestSession = sessionSnapshot()
-        return executeRequest(operation = operation, retryTransientFailures = false, requireSuccess = false) {
+    ): HttpResponse =
+        executeRequest(operation = operation, retryTransientFailures = false, requireSuccess = false) {
             block(requestSession)
         }
-    }
 
     suspend fun browse(
         client: YouTubeClient,
@@ -638,7 +652,13 @@ class InnerTube(
     suspend fun likeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = executeMutation("likeVideo") { requestSession ->
+    ) = likeVideo(client, videoId, sessionSnapshot())
+
+    internal suspend fun likeVideo(
+        client: YouTubeClient,
+        videoId: String,
+        requestSession: SessionSnapshot,
+    ) = executeMutation("likeVideo", requestSession) { requestSession ->
         httpClient.post("like/like") {
             ytClient(client, requestSession, setLogin = true)
             setBody(
@@ -653,7 +673,13 @@ class InnerTube(
     suspend fun unlikeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = executeMutation("unlikeVideo") { requestSession ->
+    ) = unlikeVideo(client, videoId, sessionSnapshot())
+
+    internal suspend fun unlikeVideo(
+        client: YouTubeClient,
+        videoId: String,
+        requestSession: SessionSnapshot,
+    ) = executeMutation("unlikeVideo", requestSession) { requestSession ->
         httpClient.post("like/removelike") {
             ytClient(client, requestSession, setLogin = true)
             setBody(
@@ -668,7 +694,13 @@ class InnerTube(
     suspend fun dislikeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = executeMutation("dislikeVideo") { requestSession ->
+    ) = dislikeVideo(client, videoId, sessionSnapshot())
+
+    internal suspend fun dislikeVideo(
+        client: YouTubeClient,
+        videoId: String,
+        requestSession: SessionSnapshot,
+    ) = executeMutation("dislikeVideo", requestSession) { requestSession ->
         httpClient.post("like/dislike") {
             ytClient(client, requestSession, setLogin = true)
             setBody(

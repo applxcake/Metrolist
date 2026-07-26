@@ -10,6 +10,7 @@ import com.metrolist.shared.api.innertube.models.response.GetQueueResponse
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.invalidateYouTubeSession
+import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
@@ -38,8 +39,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.StreamResolver
 import io.ktor.client.call.body
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -749,10 +752,17 @@ class YouTubeRepository(
             null
         }
 
-    private fun invalidateExpiredSession() {
-        YtLogger.w(TAG, "account_menu returned 401; invalidating expired YouTube session")
+    private fun invalidateExpiredSession(expectedSession: InnerTube.SessionSnapshot? = null) {
+        val invalidated =
+            if (expectedSession == null) {
+                invalidateYouTubeSession(innerTube)
+                true
+            } else {
+                invalidateYouTubeSessionIfCurrent(innerTube, expectedSession)
+            }
+        if (!invalidated) return
+        YtLogger.w(TAG, "YouTube returned 401/403; invalidating expired session")
         lastAccountInfo = null
-        invalidateYouTubeSession(innerTube)
         YouTubeSessionState.notifyExpiredSession()
     }
 
@@ -3136,19 +3146,30 @@ class YouTubeRepository(
             null
         }
 
-    suspend fun likeVideo(videoId: String) {
-        val response = innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId)
-        check(response.status.isSuccess()) { "Like failed with HTTP ${response.status.value}" }
-    }
+    suspend fun likeVideo(videoId: String) = runSongVote { session -> innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
 
-    suspend fun dislikeVideo(videoId: String) {
-        val response = innerTube.dislikeVideo(YouTubeClient.WEB_REMIX, videoId)
-        check(response.status.isSuccess()) { "Dislike failed with HTTP ${response.status.value}" }
-    }
+    suspend fun dislikeVideo(videoId: String) = runSongVote { session -> innerTube.dislikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
 
-    suspend fun unlikeVideo(videoId: String) {
-        val response = innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId)
-        check(response.status.isSuccess()) { "Unlike failed with HTTP ${response.status.value}" }
+    suspend fun unlikeVideo(videoId: String) = runSongVote { session -> innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
+
+    private suspend fun runSongVote(request: suspend (InnerTube.SessionSnapshot) -> HttpResponse) {
+        val requestSession = innerTube.sessionSnapshot()
+        if (!innerTube.hasSapCookieAuth(requestSession)) return
+        val response =
+            try {
+                request(requestSession)
+            } catch (error: ResponseException) {
+                if (isExpiredYouTubeSessionResponse(error.response.status.value, hasAuthenticatedSession = true)) {
+                    invalidateExpiredSession(requestSession)
+                    return
+                }
+                throw error
+            }
+        if (isExpiredYouTubeSessionResponse(response.status.value, hasAuthenticatedSession = true)) {
+            invalidateExpiredSession(requestSession)
+            return
+        }
+        check(response.status.isSuccess()) { "Song vote failed with HTTP ${response.status.value}" }
     }
 
     fun isYouTubeHistoryAvailable(): Boolean = innerTube.hasSapCookieAuth()

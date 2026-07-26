@@ -82,12 +82,15 @@ class LegacyInstallMigration(
                     database = emptyDatabase,
                     applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                 )
-            emptyDatabase.close()
-
-            converter.convertLegacyDatabase(snapshot, current)
-            check(context.deleteDatabase(DATABASE_NAME) || !current.exists()) { "Could not replace the temporary database" }
-            check(snapshot.copyTo(current, overwrite = true).isFile) { "Could not install the migrated library" }
-            converter.verifyRestoredDatabaseOpens()
+            try {
+                converter.convertLegacyDatabase(snapshot, current)
+                emptyDatabase.close()
+                check(context.deleteDatabase(DATABASE_NAME) || !current.exists()) { "Could not replace the temporary database" }
+                check(snapshot.copyTo(current, overwrite = true).isFile) { "Could not install the migrated library" }
+                converter.verifyRestoredDatabaseOpens()
+            } finally {
+                emptyDatabase.close()
+            }
             migrationMarker.writeText(MARKER_INSTALLED)
             backups.forEach { it.second.delete() }
             snapshot.delete()

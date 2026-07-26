@@ -1,0 +1,115 @@
+package com.metrolist.shared.api
+
+import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+class YouTubeVoteAuthenticationTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun loggedOutVotesStayLocal() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("{}", HttpStatusCode.OK, JSON_HEADERS)
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+
+            repository.likeVideo("liked")
+            repository.dislikeVideo("disliked")
+            repository.unlikeVideo("unliked")
+
+            assertEquals(0, requests)
+            client.close()
+        }
+
+    @Test
+    fun rejectedVoteClearsStaleSession() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("{}", HttpStatusCode.Unauthorized, JSON_HEADERS)
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            Settings.shared.innerTubeCookie = "SAPISID=test"
+            val innerTube = InnerTube(client).apply { cookie = Settings.shared.innerTubeCookie }
+
+            YouTubeRepository(innerTube).likeVideo("liked")
+
+            assertEquals(1, requests)
+            assertFalse(innerTube.hasSapCookieAuth())
+            assertEquals("", Settings.shared.innerTubeCookie)
+            client.close()
+        }
+
+    @Test
+    fun delayedRejectionDoesNotClearNewSession() =
+        runBlocking {
+            val requestStarted = CompletableDeferred<Unit>()
+            val respondToRequest = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestStarted.complete(Unit)
+                        respondToRequest.await()
+                        respond("{}", HttpStatusCode.Unauthorized, JSON_HEADERS)
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            Settings.shared.innerTubeCookie = "SAPISID=old"
+            val innerTube = InnerTube(client).apply { cookie = Settings.shared.innerTubeCookie }
+            val vote = async { YouTubeRepository(innerTube).likeVideo("liked") }
+
+            requestStarted.await()
+            Settings.shared.innerTubeCookie = "SAPISID=new"
+            innerTube.cookie = Settings.shared.innerTubeCookie
+            respondToRequest.complete(Unit)
+            vote.await()
+
+            assertEquals("SAPISID=new", innerTube.cookie)
+            assertEquals("SAPISID=new", Settings.shared.innerTubeCookie)
+            client.close()
+        }
+
+    private companion object {
+        val JSON_HEADERS = headersOf(HttpHeaders.ContentType, "application/json")
+    }
+}

@@ -924,11 +924,6 @@ fun PlayerScreen(
                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                     viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
                                 },
-                                onShowLyricsMenu = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen lyrics menu click")
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                    showLyricsMenu = true
-                                },
                                 isLiked = isLiked,
                                 onLikeClick = {
                                     Timber.tag("Haptics").d("Trigger PlayerScreen like click liked=%s", isLiked)
@@ -940,7 +935,6 @@ fun PlayerScreen(
                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                     viewModel.shareSong()
                                 },
-                                likeIconTint = if (isLiked) MaterialTheme.colorScheme.error else null,
                             )
                         }
 
@@ -1512,9 +1506,9 @@ private fun PlayerActionButtons(
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     onShareSong()
                 },
-                likeIconTint = if (isLiked) MaterialTheme.colorScheme.error else null,
-                groupHeight = 56.dp,
-                iconSize = 24.dp,
+                groupHeight = 40.dp,
+                buttonWidth = 48.dp,
+                iconSize = 20.dp,
             )
         }
     }
@@ -1551,23 +1545,21 @@ private fun PlayerActionRow(
     isLyricsVisible: Boolean,
     isLyricsExpanded: Boolean,
     onToggleLyricsExpanded: () -> Unit,
-    onShowLyricsMenu: () -> Unit,
     isLiked: Boolean,
     onLikeClick: () -> Unit,
     onShareClick: () -> Unit,
-    likeIconTint: Color?,
     modifier: Modifier = Modifier,
 ) {
     if (isLyricsVisible) {
         val expandInteractionSource = remember { MutableInteractionSource() }
-        val menuInteractionSource = remember { MutableInteractionSource() }
+        val shareInteractionSource = remember { MutableInteractionSource() }
 
         ButtonGroup(
             overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
             expandedRatio = 1f,
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier.height(48.dp),
+            modifier = modifier.height(40.dp),
         ) {
             customItem(
                 buttonGroupContent = {
@@ -1580,7 +1572,7 @@ private fun PlayerActionRow(
                         interactionSource = expandInteractionSource,
                         modifier =
                             Modifier
-                                .size(width = 48.dp, height = 48.dp)
+                                .size(width = 48.dp, height = 40.dp)
                                 .semantics { contentDescription = "Expand" },
                     ) {
                         Icon(
@@ -1610,18 +1602,18 @@ private fun PlayerActionRow(
                 buttonGroupContent = {
                     ToggleButton(
                         checked = false,
-                        onCheckedChange = { onShowLyricsMenu() },
+                        onCheckedChange = { onShareClick() },
                         shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        interactionSource = menuInteractionSource,
+                        interactionSource = shareInteractionSource,
                         modifier =
                             Modifier
-                                .size(width = 48.dp, height = 48.dp)
-                                .semantics { contentDescription = "More lyrics options" },
+                                .size(width = 48.dp, height = 40.dp)
+                                .semantics { contentDescription = "Share" },
                     ) {
                         Icon(
-                            MetrolistIcons.Default.MoreHoriz,
+                            MetrolistIcons.Outlined.Share,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
@@ -1629,10 +1621,10 @@ private fun PlayerActionRow(
                 },
                 menuContent = { menuState ->
                     DropdownMenuItem(
-                        leadingIcon = { Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = null) },
-                        text = { Text("Lyrics options") },
+                        leadingIcon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                        text = { Text("Share") },
                         onClick = {
-                            onShowLyricsMenu()
+                            onShareClick()
                             menuState.dismiss()
                         },
                     )
@@ -1644,9 +1636,9 @@ private fun PlayerActionRow(
             isLiked = isLiked,
             onLikeClick = onLikeClick,
             onShareClick = onShareClick,
-            likeIconTint = likeIconTint,
-            groupHeight = 56.dp,
-            iconSize = 24.dp,
+            groupHeight = 40.dp,
+            buttonWidth = 48.dp,
+            iconSize = 20.dp,
             modifier = modifier,
         )
     }

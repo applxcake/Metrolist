@@ -134,6 +134,18 @@ private data class QueuedYouTubeHistoryRequest(
     val attempts: Int = 0,
 )
 
+internal fun isBlockedMediaButtonForegroundStart(
+    action: String?,
+    errorClassName: String,
+    isSecurityException: Boolean,
+    errorMessage: String?,
+): Boolean =
+    action == Intent.ACTION_MEDIA_BUTTON &&
+        (
+            errorClassName == "android.app.ForegroundServiceStartNotAllowedException" ||
+                (isSecurityException && errorMessage?.contains("startForeground", ignoreCase = true) == true)
+        )
+
 @UnstableApi
 class MusicService :
     MediaLibraryService(),
@@ -614,7 +626,23 @@ class MusicService :
         flags: Int,
         startId: Int,
     ): Int {
-        super.onStartCommand(intent, flags, startId)
+        try {
+            super.onStartCommand(intent, flags, startId)
+        } catch (error: RuntimeException) {
+            if (
+                !isBlockedMediaButtonForegroundStart(
+                    action = intent?.action,
+                    errorClassName = error.javaClass.name,
+                    isSecurityException = error is SecurityException,
+                    errorMessage = error.message,
+                )
+            ) {
+                throw error
+            }
+            Timber.tag(TAG).w("Ignoring media control because playback notifications are blocked")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_PLAY -> {
                 player.resume()

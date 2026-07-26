@@ -25,6 +25,28 @@ internal fun isExpiredYouTubeSessionResponse(
 ): Boolean = statusCode == 401 && hasAuthenticatedSession
 
 internal fun invalidateYouTubeSession(innerTube: InnerTube) {
+    clearStoredYouTubeSession()
+    innerTube.replaceSession(
+        cookie = null,
+        visitorData = null,
+        dataSyncId = null,
+        authUser = "0",
+        useLoginForBrowse = false,
+    )
+}
+
+internal fun invalidateYouTubeSessionIfCurrent(
+    innerTube: InnerTube,
+    expectedSession: InnerTube.SessionSnapshot,
+): Boolean {
+    if (!innerTube.clearSessionIfMatches(expectedSession)) return false
+    if (Settings.shared.innerTubeCookie.trim() == expectedSession.cookie.orEmpty()) {
+        clearStoredYouTubeSession()
+    }
+    return true
+}
+
+private fun clearStoredYouTubeSession() {
     Settings.shared.innerTubeCookie = ""
     Settings.shared.visitorData = ""
     Settings.shared.dataSyncId = ""
@@ -39,12 +61,4 @@ internal fun invalidateYouTubeSession(innerTube: InnerTube) {
     Settings.shared.lastRemoteLibraryItemKeysJson = "[]"
     Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]"
     Settings.shared.queuedYouTubeHistoryJson = ""
-
-    innerTube.replaceSession(
-        cookie = null,
-        visitorData = null,
-        dataSyncId = null,
-        authUser = "0",
-        useLoginForBrowse = false,
-    )
 }

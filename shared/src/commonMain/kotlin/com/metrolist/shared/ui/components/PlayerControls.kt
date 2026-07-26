@@ -512,9 +512,9 @@ fun PlayerLikeShareButtons(
     onLikeClick: () -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
-    likeIconTint: Color? = null,
-    groupHeight: Dp = 48.dp,
-    iconSize: Dp = 20.dp,
+    groupHeight: Dp = 34.dp,
+    buttonWidth: Dp = groupHeight,
+    iconSize: Dp = 16.dp,
 ) {
     var isCopied by remember { mutableStateOf(false) }
     var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -555,7 +555,7 @@ fun PlayerLikeShareButtons(
                     interactionSource = shareInteractionSource,
                     modifier =
                         Modifier
-                            .fillMaxSize()
+                            .size(width = buttonWidth, height = groupHeight)
                             .clearAndSetSemantics {
                                 contentDescription = if (isCopied) "Link copied to clipboard" else "Share"
                                 role = Role.Button
@@ -602,14 +602,13 @@ fun PlayerLikeShareButtons(
                     interactionSource = likeInteractionSource,
                     modifier =
                         Modifier
-                            .fillMaxSize()
+                            .size(width = buttonWidth, height = groupHeight)
                             .semantics { contentDescription = "Like" },
                 ) {
                     Icon(
                         if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                         contentDescription = null,
                         modifier = Modifier.size(iconSize),
-                        tint = if (isLiked && likeIconTint != null) likeIconTint else LocalContentColor.current,
                     )
                 }
             },

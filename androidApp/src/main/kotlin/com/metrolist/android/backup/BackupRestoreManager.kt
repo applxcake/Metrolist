@@ -9,11 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Build
 import android.os.Process
 import androidx.core.database.sqlite.transaction
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.execSQL
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.android.playback.MusicService
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
@@ -250,10 +250,37 @@ class BackupRestoreManager(
         destination: File,
     ) {
         destination.delete()
-        BundledSQLiteDriver().open(source.absolutePath).use { connection ->
-            connection.execSQL("VACUUM main INTO '${destination.absolutePath.sqliteLiteral()}'")
+        val writableDatabase = database.openHelper.writableDatabase
+        val openPath = writableDatabase.path ?: error("Database path unavailable")
+        check(File(openPath).canonicalFile == source.canonicalFile) { "Unexpected database snapshot source" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            writableDatabase.execSQL("VACUUM main INTO '${destination.absolutePath.sqliteLiteral()}'")
+        } else {
+            copyLockedDatabaseSnapshot(writableDatabase, source, destination)
         }
         readDatabaseVersion(destination)
+    }
+
+    private fun copyLockedDatabaseSnapshot(
+        writableDatabase: SupportSQLiteDatabase,
+        source: File,
+        destination: File,
+    ) {
+        val wasWriteAheadLoggingEnabled = writableDatabase.isWriteAheadLoggingEnabled
+        if (wasWriteAheadLoggingEnabled) writableDatabase.disableWriteAheadLogging()
+        try {
+            writableDatabase.beginTransaction()
+            try {
+                source.copyTo(destination, overwrite = true)
+                writableDatabase.setTransactionSuccessful()
+            } finally {
+                writableDatabase.endTransaction()
+            }
+        } finally {
+            if (wasWriteAheadLoggingEnabled) {
+                check(writableDatabase.enableWriteAheadLogging()) { "Could not restore write-ahead logging" }
+            }
+        }
     }
 
     private fun java.io.InputStream.copyTo(

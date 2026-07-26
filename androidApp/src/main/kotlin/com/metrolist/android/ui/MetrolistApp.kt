@@ -81,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -196,6 +197,27 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
+
+internal fun shouldUseAnchoredMiniPlayer(
+    anchorToNavBar: Boolean,
+    useNavigationRail: Boolean,
+): Boolean = anchorToNavBar && !useNavigationRail
+
+internal fun calculateMiniPlayerBottomOffset(
+    useAnchoredMiniPlayer: Boolean,
+    isAndroidTv: Boolean,
+    useNavigationRail: Boolean,
+    navigationBarBottomPadding: Dp,
+    navPadding: Dp,
+): Dp {
+    if (useAnchoredMiniPlayer) return navigationBarBottomPadding + navPadding
+
+    val gestureClearance = if (isAndroidTv || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
+    return maxOf(
+        navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing,
+        gestureClearance,
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -450,8 +472,15 @@ fun MetrolistApp(
         val navPadding = if (shouldShowNavigationBar && !useNavigationRail) navigationBarContentHeight else 0.dp
 
         val anchorToNavBar = Settings.shared.androidMiniPlayerAnchorToNavBar
-        val useAnchoredMiniPlayer = anchorToNavBar && shouldShowNavigationBar && !useNavigationRail
-        val miniPlayerBottomOffset = navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing
+        val useAnchoredMiniPlayer = shouldUseAnchoredMiniPlayer(anchorToNavBar, useNavigationRail)
+        val miniPlayerBottomOffset =
+            calculateMiniPlayerBottomOffset(
+                useAnchoredMiniPlayer = useAnchoredMiniPlayer,
+                isAndroidTv = isAndroidTv,
+                useNavigationRail = useNavigationRail,
+                navigationBarBottomPadding = navigationBarBottomPadding,
+                navPadding = navPadding,
+            )
         val miniPlayerHeight = if (useAnchoredMiniPlayer) AnchoredMiniPlayerHeight else MiniPlayerHeight
         val miniPlayerCollapsedBound =
             if (!shouldShowMiniPlayer) {
