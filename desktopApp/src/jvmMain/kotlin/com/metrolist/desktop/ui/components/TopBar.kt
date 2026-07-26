@@ -138,9 +138,7 @@ fun WindowScope.CustomTitleBar(
     hideSearch: Boolean = false,
     onRefresh: (() -> Unit)? = null,
 ) {
-    var isSearchFocused by remember { mutableStateOf(false) }
     var showAccountPanel by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
 
     val searchWidth = 420.dp
 
@@ -251,144 +249,13 @@ fun WindowScope.CustomTitleBar(
                     modifier = Modifier.weight(2f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(modifier = Modifier.widthIn(max = searchWidth).fillMaxWidth()) {
-                        BasicTextField(
-                            value = searchText,
-                            onValueChange = onSearchChange,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(32.dp)
-                                    .semantics { contentDescription = "Search music" }
-                                    .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                    .onFocusChanged {
-                                        if (Settings.shared.floatingSearch && it.isFocused) {
-                                            UiState.showFloatingSearch = true
-                                        } else {
-                                            isSearchFocused = it.isFocused
-                                            onSearchFocusChange(it.isFocused)
-                                            UiState.isSearchFocused = it.isFocused
-                                        }
-                                    }.onKeyEvent {
-                                        if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
-                                            PlayerState.isExpanded = false
-                                            SearchState.addSearchQuery(searchText)
-                                            if (SearchState.search(searchText)) onSearchChange("")
-                                            focusManager.clearFocus()
-                                            false
-                                        } else {
-                                            false
-                                        }
-                                    },
-                            singleLine = true,
-                            cursorBrush = SolidColor(colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions =
-                                KeyboardActions(onSearch = {
-                                    PlayerState.isExpanded = false
-                                    SearchState.addSearchQuery(searchText)
-                                    if (SearchState.search(searchText)) onSearchChange("")
-                                    focusManager.clearFocus()
-                                }),
-                            decorationBox = { innerTextField ->
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Default.Search,
-                                        null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = colorScheme.onSurfaceVariant,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                        if (searchText.isEmpty()) {
-                                            Text(
-                                                "Search music...",
-                                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                            )
-                                        }
-                                        innerTextField()
-                                    }
-                                    if (searchText.isNotEmpty()) {
-                                        IconButton(
-                                            onClick = {
-                                                onSearchChange("")
-                                                SearchState.reset()
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(
-                                                MetrolistIcons.Default.Close,
-                                                "Clear search",
-                                                modifier = Modifier.size(16.dp),
-                                                tint = colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                        )
-
-                        DropdownMenu(
-                            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
-                            onDismissRequest = { isSearchFocused = false },
-                            properties =
-                                androidx.compose.ui.window
-                                    .PopupProperties(focusable = false),
-                            modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh),
-                        ) {
-                            SearchState.searchHistory.forEach { query ->
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        modifier =
-                                            Modifier
-                                                .weight(1f)
-                                                .clickable {
-                                                    PlayerState.isExpanded = false
-                                                    onSearchChange(query)
-                                                    SearchState.addSearchQuery(query)
-                                                    if (SearchState.search(query)) onSearchChange("")
-                                                    isSearchFocused = false
-                                                }.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.Default.History,
-                                            null,
-                                            modifier = Modifier.size(18.dp),
-                                            tint = colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(query, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            SearchState.removeSearchQuery(query)
-                                        },
-                                        modifier = Modifier.size(40.dp),
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.Default.Close,
-                                            "Remove $query from search history",
-                                            modifier = Modifier.size(18.dp),
-                                            tint = colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    M3ExpressiveSearchBar(
+                        searchText = searchText,
+                        onSearchChange = onSearchChange,
+                        onSearchFocusChange = onSearchFocusChange,
+                        colorScheme = colorScheme,
+                        searchWidth = searchWidth,
+                    )
                 }
             } else {
                 Spacer(Modifier.weight(2f))
@@ -409,7 +276,8 @@ fun WindowScope.CustomTitleBar(
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
         // In native macOS fullscreen the traffic lights are hidden by the OS, so no offset is needed there.
-        val isWindowFullscreen = (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+        val isWindowFullscreen =
+            (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
         val trafficLightOffset = if (isWindowFullscreen) 0.dp else 78.dp
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),
@@ -571,7 +439,8 @@ fun WindowScope.TopBarWithPlayer(
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(bgColor).padding(horizontal = 8.dp),
+                    .background(bgColor)
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -981,7 +850,8 @@ fun WindowScope.TopBarWithPlayer(
 
     if (isMacOS && Settings.shared.enableSystemWindowFrame) {
         // Traffic lights are hidden in macOS native fullscreen — use no offset there.
-        val isWindowFullscreen = (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
+        val isWindowFullscreen =
+            (window as? androidx.compose.ui.awt.ComposeWindow)?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
         val trafficLightOffset = if (isWindowFullscreen) 0.dp else 78.dp
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp).background(colorScheme.surfaceContainer),

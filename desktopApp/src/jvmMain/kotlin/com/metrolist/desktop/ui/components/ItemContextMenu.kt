@@ -5,6 +5,15 @@
 
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +43,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -135,7 +145,7 @@ fun Modifier.cursorContextMenu(
         var windowOrigin by remember(state) { mutableStateOf(Offset.Zero) }
         onGloballyPositioned { coordinates -> windowOrigin = coordinates.localToWindow(Offset.Zero) }
             .onPreviewKeyEvent { event ->
-                val opensMenu = event.key == Key.Menu || event.key == Key.F10 && event.isShiftPressed
+                val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
                 if (event.type == KeyEventType.KeyDown && opensMenu) {
                     state.openAnchored()
                     true
@@ -175,7 +185,8 @@ fun CursorDropdownMenu(
         )
         return
     }
-    if (!expanded) return
+    val transition = updateTransition(targetState = expanded, label = "MenuTransition")
+    if (!transition.currentState && !transition.targetState) return
 
     val density = LocalDensity.current
     val cursor = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
@@ -211,21 +222,33 @@ fun CursorDropdownMenu(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
-        Surface(
-            shape = ComponentShapes.MenuExteriorShape,
-            color = MenuDefaults.containerColor,
-            tonalElevation = MenuDefaults.TonalElevation,
-            shadowElevation = MenuDefaults.ShadowElevation,
+        transition.AnimatedVisibility(
+            visible = { it },
+            enter =
+                fadeIn(animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) +
+                    scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) +
+                    expandVertically(expandFrom = Alignment.Top, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)),
+            exit =
+                fadeOut(animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)) +
+                    scaleOut(targetScale = 0.85f, animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)) +
+                    shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)),
         ) {
-            Column(
-                modifier =
-                    Modifier
-                        .widthIn(min = 220.dp, max = 400.dp)
-                        .heightIn(max = 720.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp),
-                content = content,
-            )
+            Surface(
+                shape = ComponentShapes.MenuExteriorShape,
+                color = MenuDefaults.containerColor,
+                tonalElevation = MenuDefaults.TonalElevation,
+                shadowElevation = MenuDefaults.ShadowElevation,
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .widthIn(min = 220.dp, max = 400.dp)
+                            .heightIn(max = 720.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp),
+                    content = content,
+                )
+            }
         }
     }
 }

@@ -931,6 +931,27 @@ object MetrolistIconsOutlined {
                 .also { _m_Outlined_KeyboardArrowDown = it }
     private var _m_Outlined_KeyboardArrowDown: ImageVector? = null
 
+    val KeyboardArrowUp: ImageVector
+        get() =
+            _m_Outlined_KeyboardArrowUp ?: ImageVector
+                .Builder(
+                    name = "KeyboardArrowUp",
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 24f,
+                    viewportHeight = 24f,
+                ).apply {
+                    addPath(
+                        pathData =
+                            PathParser()
+                                .parsePathString("M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6 1.41 1.41z")
+                                .toNodes(),
+                        fill = SolidColor(Color.Black),
+                    )
+                }.build()
+                .also { _m_Outlined_KeyboardArrowUp = it }
+    private var _m_Outlined_KeyboardArrowUp: ImageVector? = null
+
     val Language: ImageVector
         get() =
             _m_Outlined_Language ?: ImageVector

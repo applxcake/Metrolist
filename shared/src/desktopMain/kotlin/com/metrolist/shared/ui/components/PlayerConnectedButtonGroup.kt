@@ -3,16 +3,24 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -43,11 +51,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -92,6 +106,7 @@ actual fun PlayerConnectedButtonGroup(
     var showSlider by remember { mutableStateOf(false) }
     var isInteracting by remember { mutableStateOf(false) }
     var previousVolume by remember { mutableStateOf(0.5f) }
+    var showFabMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(isHovered, isSliderHovered) {
         if (isHovered || isSliderHovered) {
@@ -127,14 +142,6 @@ actual fun PlayerConnectedButtonGroup(
         listOfNotNull(
             PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
             PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
-            onMiniplayerClick?.let {
-                PlayerControlAction(
-                    PictureInPictureIcon,
-                    if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
-                    it,
-                    showMiniplayer,
-                )
-            },
             onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
             onRepeatClick?.let {
                 PlayerControlAction(
@@ -142,6 +149,14 @@ actual fun PlayerConnectedButtonGroup(
                     "Repeat",
                     it,
                     repeatMode != RepeatMode.OFF,
+                )
+            },
+            onMiniplayerClick?.let {
+                PlayerControlAction(
+                    PictureInPictureIcon,
+                    if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
+                    it,
+                    showMiniplayer,
                 )
             },
             onFullscreenClick?.let {
@@ -158,7 +173,10 @@ actual fun PlayerConnectedButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
         expandedRatio = 1f,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        modifier = modifier.height(groupHeight),
+        modifier =
+            modifier
+                .height(groupHeight)
+                .animateContentSize(animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)),
     ) {
         customItem(
             buttonGroupContent = {
@@ -200,26 +218,56 @@ actual fun PlayerConnectedButtonGroup(
                     }
 
                     if (showSlider) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset(y = -(popupHeight + 4.dp))
-                                    .requiredSize(width = popupWidth, height = popupHeight)
-                                    .shadow(8.dp, RoundedCornerShape(12.dp))
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        RoundedCornerShape(12.dp),
-                                    ).hoverable(sliderInteractionSource),
-                            contentAlignment = Alignment.Center,
+                        val positionProvider =
+                            remember {
+                                object : PopupPositionProvider {
+                                    override fun calculatePosition(
+                                        anchorBounds: androidx.compose.ui.unit.IntRect,
+                                        windowSize: androidx.compose.ui.unit.IntSize,
+                                        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                                        popupContentSize: androidx.compose.ui.unit.IntSize,
+                                    ): IntOffset {
+                                        val x = anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
+                                        val y = anchorBounds.top - popupContentSize.height - 8
+                                        return IntOffset(x, y)
+                                    }
+                                }
+                            }
+
+                        Popup(
+                            popupPositionProvider = positionProvider,
+                            onDismissRequest = { showSlider = false },
+                            properties = PopupProperties(focusable = false),
                         ) {
-                            MetrolistVerticalVolumeSlider(
-                                value = volume,
-                                onVolumeChange = onVolumeChange,
-                                modifier = Modifier.requiredSize(width = popupContentWidth, height = sliderHeight),
-                                isInteracting = isInteracting,
-                                onInteractionChange = { isInteracting = it },
-                            )
+                            AnimatedVisibility(
+                                visible = showSlider,
+                                enter =
+                                    fadeIn(animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)) +
+                                        scaleIn(initialScale = 0.8f, animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)),
+                                exit =
+                                    fadeOut(animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f)) +
+                                        scaleOut(targetScale = 0.8f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f)),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .requiredSize(width = popupWidth, height = popupHeight)
+                                            .shadow(8.dp, RoundedCornerShape(12.dp))
+                                            .background(
+                                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                RoundedCornerShape(12.dp),
+                                            ).hoverable(sliderInteractionSource),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    MetrolistVerticalVolumeSlider(
+                                        value = volume,
+                                        onVolumeChange = onVolumeChange,
+                                        modifier = Modifier.requiredSize(width = popupContentWidth, height = sliderHeight),
+                                        isInteracting = isInteracting,
+                                        onInteractionChange = { isInteracting = it },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -241,14 +289,28 @@ actual fun PlayerConnectedButtonGroup(
                             actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         }
+                    val iconInteractionSource = remember { MutableInteractionSource() }
+                    val isPressed by iconInteractionSource.collectIsPressedAsState()
+                    val buttonScale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.82f else 1f,
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                    )
+
                     ToggleButton(
                         checked = action.checked == true,
                         onCheckedChange = { action.onClick() },
                         enabled = action.enabled,
                         shapes = shapes,
+                        interactionSource = iconInteractionSource,
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = buttonScale
+                                    scaleY = buttonScale
+                                },
                     ) {
                         Icon(
                             imageVector = action.icon,

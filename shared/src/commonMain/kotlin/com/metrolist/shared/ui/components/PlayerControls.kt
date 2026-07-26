@@ -223,15 +223,18 @@ fun PlayerPrimaryControls(
     val isNextPressed by nextInteractionSource.collectIsPressedAsState()
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
+    val compactFactor = if (buttonHeight < 48.dp) 0.55f else 1f
     val playPauseWeight by animateFloatAsState(
         targetValue =
-            if (isPlayPausePressed) {
-                2.2f
-            } else if (isPrevPressed || isNextPressed) {
-                1.3f
-            } else {
-                1.9f
-            },
+            (
+                if (isPlayPausePressed) {
+                    if (showLabels) 2.2f else 1.4f
+                } else if (isPrevPressed || isNextPressed) {
+                    if (showLabels) 1.3f else 0.8f
+                } else {
+                    if (showLabels) 1.9f else 1.2f
+                }
+            ) * compactFactor,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val backButtonWeight by animateFloatAsState(
@@ -261,8 +264,28 @@ fun PlayerPrimaryControls(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
 
-    val effectiveButtonHeight = buttonHeight.coerceAtLeast(48.dp)
-    val isCompact = effectiveButtonHeight < 56.dp
+    val effectiveButtonHeight = buttonHeight
+    val isCompact = effectiveButtonHeight < 52.dp
+    val minPlayWidth =
+        if (showLabels) {
+            if (effectiveButtonHeight < 40.dp) {
+                44.dp
+            } else if (effectiveButtonHeight < 48.dp) {
+                80.dp
+            } else if (isCompact) {
+                100.dp
+            } else {
+                160.dp
+            }
+        } else {
+            if (effectiveButtonHeight < 40.dp) {
+                44.dp
+            } else if (effectiveButtonHeight < 48.dp) {
+                64.dp
+            } else {
+                80.dp
+            }
+        }
     val sideShape = if (isCompact) RoundedCornerShape(24.dp) else RoundedCornerShape(48.dp)
     val playShape =
         if (useRoundedRect) {
@@ -312,7 +335,7 @@ fun PlayerPrimaryControls(
             modifier =
                 Modifier
                     .height(effectiveButtonHeight)
-                    .widthIn(min = if (isCompact) 100.dp else 160.dp)
+                    .widthIn(min = minPlayWidth)
                     .weight(playPauseWeight)
                     .then(
                         if (playPauseFocusRequester != null) {

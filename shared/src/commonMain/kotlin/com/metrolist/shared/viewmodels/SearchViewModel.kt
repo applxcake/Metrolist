@@ -86,6 +86,19 @@ class SearchViewModel(
                             )
                         }
                     }
+                    try {
+                        val summary = GlobalYouTubeRepository.instance.getSearchSummary(newQuery)
+                        if (isCurrentSearchRequest(_uiState.value, newQuery, filter = null, submitted = false)) {
+                            _uiState.update { state ->
+                                state.copy(
+                                    unfilteredSearchSummary = summary,
+                                    searchSummary = summary.withoutBlockedSongs(),
+                                    isSearching = false,
+                                )
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
                 }
         } else {
             _uiState.update { it.copy(searchSuggestions = null) }
@@ -132,7 +145,6 @@ class SearchViewModel(
                             )
                         }
                     }
-                    if (_uiState.value.query == currentQuery) addSearchHistory(currentQuery)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

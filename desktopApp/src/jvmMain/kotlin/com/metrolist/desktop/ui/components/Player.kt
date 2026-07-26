@@ -9,6 +9,7 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInBack
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutBack
@@ -47,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -91,6 +93,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,21 +137,24 @@ fun PersistentPlayerDrawer(
     val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
     val preferredWidth =
         if (widthClass < 600) {
-            240.dp
+            320.dp
         } else if (widthClass < 840) {
-            280.dp
+            360.dp
         } else {
-            380.dp
+            420.dp
         }
     val lyricsRequested = UiState.showLyricsDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
     val drawerWidth =
-        minOf(preferredWidth, if (lyricsRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+        if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
+            availableWidth.coerceAtLeast(320.dp)
+        } else {
+            minOf(preferredWidth, if (lyricsRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+        }
     val drawerOpen =
         UiState.showPersistentPlayerDrawer &&
             PlayerState.currentTrack != null &&
-            availableWidth >= LayoutConstants.MinimumSupportingPaneWidth &&
-            (!lyricsRequested || canShareSupportingSpace)
+            (!lyricsRequested || canShareSupportingSpace || availableWidth < LayoutConstants.MinimumSupportingPaneWidth)
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -214,20 +220,23 @@ fun LyricsDrawer(
     val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
     val preferredWidth =
         if (widthClass < 600) {
-            260.dp
+            340.dp
         } else if (widthClass < 840) {
-            300.dp
+            380.dp
         } else {
-            420.dp
+            460.dp
         }
     val queueRequested = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
     val drawerWidth =
-        minOf(preferredWidth, if (queueRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+        if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
+            availableWidth.coerceAtLeast(340.dp)
+        } else {
+            minOf(preferredWidth, if (queueRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
+        }
     val drawerOpen =
         UiState.showLyricsDrawer &&
-            PlayerState.currentTrack != null &&
-            availableWidth >= LayoutConstants.MinimumSupportingPaneWidth
+            PlayerState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -1086,9 +1095,22 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                         // Three dots menu
                         Box {
+                            val arrowRotation by animateFloatAsState(
+                                targetValue = if (playerMenu.expanded) 180f else 0f,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                            )
+                            val containerColor by animateColorAsState(
+                                targetValue = if (playerMenu.expanded) colorScheme.primaryContainer else colorScheme.secondaryContainer,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                            )
+                            val iconColor by animateColorAsState(
+                                targetValue = if (playerMenu.expanded) colorScheme.onPrimaryContainer else colorScheme.onSecondaryContainer,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                            )
+
                             Surface(
                                 shape = CircleShape,
-                                color = colorScheme.secondaryContainer,
+                                color = containerColor,
                                 modifier = Modifier.size(36.dp),
                             ) {
                                 IconButton(
@@ -1096,38 +1118,39 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Outlined.MoreVert,
+                                        MetrolistIcons.Outlined.KeyboardArrowUp,
                                         contentDescription = "More",
-                                        tint = colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(18.dp),
+                                        tint = iconColor,
+                                        modifier =
+                                            Modifier
+                                                .size(20.dp)
+                                                .graphicsLayer { rotationZ = arrowRotation },
                                     )
                                 }
                             }
 
-                            if (playerMenu.expanded) {
-                                PlayerMenuPanel(
-                                    expanded = playerMenu.expanded,
-                                    offset = playerMenu.offset,
-                                    anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
-                                    animated = false,
-                                    onDismiss = playerMenu::dismiss,
-                                    onShowAddToPlaylistDialog = {
-                                        playerMenu.dismiss()
-                                        PlayerState.currentTrack?.let { song ->
-                                            PlayerState.showAddToPlaylistSong = song
-                                            PlayerState.fetchUserPlaylists()
-                                        }
-                                    },
-                                    onShowDetailsDialog = {
-                                        playerMenu.dismiss()
-                                        showDetailsDialog = true
-                                    },
-                                    onShowSleepTimerDialog = {
-                                        playerMenu.dismiss()
-                                        showSleepDialog = true
-                                    },
-                                )
-                            }
+                            PlayerMenuPanel(
+                                expanded = playerMenu.expanded,
+                                offset = playerMenu.offset,
+                                anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
+                                animated = true,
+                                onDismiss = playerMenu::dismiss,
+                                onShowAddToPlaylistDialog = {
+                                    playerMenu.dismiss()
+                                    PlayerState.currentTrack?.let { song ->
+                                        PlayerState.showAddToPlaylistSong = song
+                                        PlayerState.fetchUserPlaylists()
+                                    }
+                                },
+                                onShowDetailsDialog = {
+                                    playerMenu.dismiss()
+                                    showDetailsDialog = true
+                                },
+                                onShowSleepTimerDialog = {
+                                    playerMenu.dismiss()
+                                    showSleepDialog = true
+                                },
+                            )
                         }
                     }
                 }
@@ -1199,23 +1222,23 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         Spacer(Modifier.width(16.dp))
 
                         // LikeShare - vertically centered alongside title AND artists
-                        if (showLikeShare) {
-                            PlayerLikeShareButtons(
-                                isLiked = isLiked,
-                                onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                                onShareClick = {
-                                    PlayerState.currentTrack?.let { track ->
-                                        AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                                    }
-                                },
-                                groupHeight = 34.dp,
-                                iconSize = 16.dp,
-                            )
-                        }
+                        PlayerLikeShareButtons(
+                            isLiked = isLiked,
+                            onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                            onShareClick = {
+                                PlayerState.currentTrack?.let { track ->
+                                    AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                }
+                            },
+                            groupHeight = 36.dp,
+                            iconSize = 18.dp,
+                        )
 
                         // Fill remaining space in left section
                         Spacer(Modifier.weight(1f))
                     }
+
+                    Spacer(Modifier.width(20.dp))
 
                     // CENTER: Playback controls (always visible)
                     PlayerPrimaryControls(
@@ -1230,7 +1253,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         showLabels = showTimeLabels,
                     )
 
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(20.dp))
 
                     // RIGHT: Actions (balanced weight to center controls)
                     Row(
@@ -1238,156 +1261,103 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        if (!showLikeShare) {
-                            PlayerLikeShareButtons(
-                                isLiked = isLiked,
-                                onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                                onShareClick = {
-                                    PlayerState.currentTrack?.let { track ->
-                                        AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                                    }
-                                },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
+                        PlayerConnectedButtonGroup(
+                            onQueueClick = {
+                                UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+                            },
+                            onVolumeClick = { },
+                            onLyricsClick = {
+                                UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                            },
+                            isLyricsActive = UiState.showLyricsDrawer,
+                            isQueueActive = UiState.showPersistentPlayerDrawer,
+                            modifier = Modifier.weight(1f, fill = false),
+                            compact = true,
+                            volume = PlayerState.volume,
+                            onVolumeChange = { PlayerState.setVolumeLevel(it) },
+                            onMiniplayerClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
+                            showMiniplayer = PlayerState.showMiniplayer,
+                            onFullscreenClick = PlayerState::toggleFullscreen,
+                            isFullscreen = PlayerState.isExpanded,
+                            onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
+                            isShuffled = PlayerState.shuffleEnabled,
+                            onRepeatClick = {
+                                PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
+                            },
+                            repeatMode = PlayerState.repeatMode,
+                        )
 
-                        if (showAllActions) {
-                            PlayerConnectedButtonGroup(
-                                onQueueClick = {
-                                    UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                                },
-                                onVolumeClick = { },
-                                onLyricsClick = {
-                                    UiState.showLyricsDrawer = !UiState.showLyricsDrawer
-                                },
-                                isLyricsActive = UiState.showLyricsDrawer,
-                                isQueueActive = UiState.showPersistentPlayerDrawer,
-                                compact = true,
-                                volume = PlayerState.volume,
-                                onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                                onMiniplayerClick =
-                                    if (isLargeOrExtraLarge) {
-                                        { PlayerState.showMiniplayer = !PlayerState.showMiniplayer }
+                        Spacer(Modifier.width(8.dp))
+
+                        // Three dot meatballs menu (always visible, 36.dp matching connected buttons height)
+                        Box(modifier = Modifier.requiredSize(36.dp)) {
+                            val arrowRotation by animateFloatAsState(
+                                targetValue = if (playerMenu.expanded) 180f else 0f,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                            )
+                            val containerColor by animateColorAsState(
+                                targetValue =
+                                    if (playerMenu.expanded) {
+                                        MaterialTheme.colorScheme.primaryContainer
                                     } else {
-                                        null
+                                        MaterialTheme.colorScheme.secondaryContainer
                                     },
-                                showMiniplayer = PlayerState.showMiniplayer,
-                                onFullscreenClick = PlayerState::toggleFullscreen,
-                                isFullscreen = PlayerState.isExpanded,
-                                onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
-                                isShuffled = PlayerState.shuffleEnabled,
-                                onRepeatClick = {
-                                    PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
-                                },
-                                repeatMode = PlayerState.repeatMode,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                             )
-                        } else if (isMedium) {
-                            PlayerConnectedButtonGroup(
-                                onQueueClick = {
-                                    UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                                },
-                                onVolumeClick = { },
-                                onLyricsClick = {
-                                    UiState.showLyricsDrawer = !UiState.showLyricsDrawer
-                                },
-                                isLyricsActive = UiState.showLyricsDrawer,
-                                isQueueActive = UiState.showPersistentPlayerDrawer,
-                                compact = true,
-                                volume = PlayerState.volume,
-                                onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                                onFullscreenClick = PlayerState::toggleFullscreen,
-                                isFullscreen = PlayerState.isExpanded,
+                            val iconColor by animateColorAsState(
+                                targetValue =
+                                    if (playerMenu.expanded) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                             )
-                        } else if (isCompact) {
-                            PlayerConnectedButtonGroup(
-                                onQueueClick = {
-                                    UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                                },
-                                onVolumeClick = { },
-                                onLyricsClick = {
-                                    UiState.showLyricsDrawer = !UiState.showLyricsDrawer
-                                },
-                                isLyricsActive = UiState.showLyricsDrawer,
-                                isQueueActive = UiState.showPersistentPlayerDrawer,
-                                compact = true,
-                                volume = PlayerState.volume,
-                                onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                                onFullscreenClick = null,
-                                isFullscreen = PlayerState.isExpanded,
-                            )
-                        }
 
-                        Spacer(Modifier.width(4.dp))
-
-                        // Three dot menu (always visible)
-                        Box {
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.size(28.dp),
+                                color = containerColor,
+                                modifier = Modifier.fillMaxSize(),
                             ) {
                                 IconButton(
                                     onClick = playerMenu::openAnchored,
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Outlined.MoreVert,
+                                        MetrolistIcons.Outlined.KeyboardArrowUp,
                                         contentDescription = "More",
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(18.dp),
+                                        tint = iconColor,
+                                        modifier =
+                                            Modifier
+                                                .size(20.dp)
+                                                .graphicsLayer { rotationZ = arrowRotation },
                                     )
                                 }
                             }
 
                             // Player Menu Panel
-                            if (playerMenu.expanded) {
-                                PlayerMenuPanel(
-                                    expanded = playerMenu.expanded,
-                                    offset = playerMenu.offset,
-                                    anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
-                                    animated = false,
-                                    onDismiss = playerMenu::dismiss,
-                                    onShowAddToPlaylistDialog = {
-                                        playerMenu.dismiss()
-                                        PlayerState.currentTrack?.let { song ->
-                                            PlayerState.showAddToPlaylistSong = song
-                                            PlayerState.fetchUserPlaylists()
-                                        }
-                                    },
-                                    onShowDetailsDialog = {
-                                        playerMenu.dismiss()
-                                        showDetailsDialog = true
-                                    },
-                                    onShowSleepTimerDialog = {
-                                        playerMenu.dismiss()
-                                        showSleepDialog = true
-                                    },
-                                    onToggleQueue =
-                                        if (!showAllActions) {
-                                            {
-                                                UiState.showPersistentPlayerDrawer =
-                                                    !UiState.showPersistentPlayerDrawer
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                    isQueueActive = UiState.showPersistentPlayerDrawer,
-                                    onToggleLyrics =
-                                        if (!showAllActions) {
-                                            { UiState.showLyricsDrawer = !UiState.showLyricsDrawer }
-                                        } else {
-                                            null
-                                        },
-                                    isLyricsActive = UiState.showLyricsDrawer,
-                                    onToggleFullscreen =
-                                        if (!showAllActions) {
-                                            PlayerState::toggleFullscreen
-                                        } else {
-                                            null
-                                        },
-                                    isFullscreen = PlayerState.isExpanded,
-                                )
-                            }
+                            PlayerMenuPanel(
+                                expanded = playerMenu.expanded,
+                                offset = playerMenu.offset,
+                                anchorOffset = DpOffset((-6).dp, -(BottomPlayerHeight - 16.dp)),
+                                animated = true,
+                                onDismiss = playerMenu::dismiss,
+                                onShowAddToPlaylistDialog = {
+                                    playerMenu.dismiss()
+                                    PlayerState.currentTrack?.let { song ->
+                                        PlayerState.showAddToPlaylistSong = song
+                                        PlayerState.fetchUserPlaylists()
+                                    }
+                                },
+                                onShowDetailsDialog = {
+                                    playerMenu.dismiss()
+                                    showDetailsDialog = true
+                                },
+                                onShowSleepTimerDialog = {
+                                    playerMenu.dismiss()
+                                    showSleepDialog = true
+                                },
+                            )
                         }
                     }
                 }
