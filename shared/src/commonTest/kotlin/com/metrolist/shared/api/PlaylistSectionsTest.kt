@@ -18,6 +18,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PlaylistSectionsTest {
     @BeforeTest
@@ -112,6 +113,96 @@ class PlaylistSectionsTest {
             client.close()
         }
 
+    @Test
+    fun playlistReadsTrackAndSuggestionContinuationBranches() =
+        runBlocking {
+            val responses =
+                ArrayDeque(
+                    listOf(
+                        MULTI_BRANCH_PLAYLIST_RESPONSE,
+                        TRACKS_CONTINUATION_RESPONSE,
+                        NESTED_SUGGESTIONS_CONTINUATION_RESPONSE,
+                        TITLELESS_SUGGESTIONS_CONTINUATION_RESPONSE,
+                    ),
+                )
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = responses.removeFirst(),
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
+                }
+
+            val sections = YouTubeRepository(InnerTube(client)).getPlaylist("PLtest")
+
+            assertEquals(listOf("track"), sections.playlistSongs().map { it.id })
+            assertEquals(listOf("suggestion", "suggestion-2"), sections.playlistSuggestions().map { it.id })
+            client.close()
+        }
+
+    @Test
+    fun suggestionReloadTokenDoesNotBecomeForwardPagination() =
+        runBlocking {
+            val responses =
+                ArrayDeque(
+                    listOf(
+                        PLAYLIST_WITH_SUGGESTION_PAGE_RESPONSE,
+                        REFRESHABLE_SUGGESTIONS_RESPONSE,
+                        EMPTY_CONTINUATION_RESPONSE,
+                    ),
+                )
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = responses.removeFirst(),
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
+                }
+
+            val sections = YouTubeRepository(InnerTube(client)).getPlaylist("PLtest")
+
+            assertEquals(listOf("track"), sections.playlistSongs().map { it.id })
+            assertEquals(listOf("suggestion"), sections.playlistSuggestions().map { it.id })
+            assertEquals(0, responses.size)
+            client.close()
+        }
+
+    @Test
+    fun contextOnlyResponseDoesNotCreatePlaceholderPlaylist() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = CONTEXT_ONLY_PLAYLIST_RESPONSE,
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
+                }
+
+            assertTrue(YouTubeRepository(InnerTube(client)).getPlaylist("LP-local-only").isEmpty())
+            client.close()
+        }
+
     private fun song(id: String) =
         SongItem(
             id = id,
@@ -127,6 +218,43 @@ class PlaylistSectionsTest {
 
         const val SUGGESTIONS_CONTINUATION_RESPONSE =
             """{"continuationContents":{"sectionListContinuation":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Suggestions"}]},"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Suggested song"}]}}}],"playlistItemData":{"videoId":"suggestion"}}}]}}]}}}"""
+
+        const val MULTI_BRANCH_PLAYLIST_RESPONSE =
+            """{"header":{"musicDetailHeaderRenderer":{"title":{"runs":[{"text":"hi"}]}}},"contents":{"twoColumnBrowseResultsRenderer":{"secondaryContents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"title":{"runs":[{"text":"Tracks"}]},"contents":[],"continuations":[{"nextContinuationData":{"continuation":"tracks"}}]}},{"musicShelfRenderer":{"title":{"runs":[{"text":"Suggestions"}]},"contents":[],"continuations":[{"nextContinuationData":{"continuation":"suggestions"}}]}}]}}}}}"""
+
+        const val TRACKS_CONTINUATION_RESPONSE =
+            """{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Track"}]}}}],"playlistItemData":{"videoId":"track"}}}]}}}"""
+
+        const val TITLELESS_SUGGESTIONS_CONTINUATION_RESPONSE =
+            """{"continuationContents":{"sectionListContinuation":{"contents":[{"musicShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Suggested song 2"}]}}}],"playlistItemData":{"videoId":"suggestion-2"}}}]}}]}}}"""
+
+        const val NESTED_SUGGESTIONS_CONTINUATION_RESPONSE =
+            """{"continuationContents":{"sectionListContinuation":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Suggestions"}]},"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Suggested song"}]}}}],"playlistItemData":{"videoId":"suggestion"}}}],"continuations":[{"nextContinuationData":{"continuation":"suggestions-2"}}]}}]}}}"""
+
+        const val PLAYLIST_WITH_SUGGESTION_PAGE_RESPONSE =
+            """
+            {
+              "header": {"musicDetailHeaderRenderer": {"title": {"runs": [{"text": "hi"}]}}},
+              "contents": {"twoColumnBrowseResultsRenderer": {"secondaryContents": {"sectionListRenderer": {
+                "contents": [{"musicPlaylistShelfRenderer": {
+                  "title": {"runs": [{"text": "Tracks"}]},
+                  "contents": [{"musicResponsiveListItemRenderer": {
+                    "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}}],
+                    "playlistItemData": {"videoId": "track"}
+                  }}]
+                }}],
+                "continuations": [{"nextContinuationData": {"continuation": "suggestions-page"}}]
+              }}}}
+            }
+            """
+
+        const val REFRESHABLE_SUGGESTIONS_RESPONSE =
+            """{"continuationContents":{"sectionListContinuation":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Suggestions"}]},"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Suggested song"}]}}}],"playlistItemData":{"videoId":"suggestion"}}}],"continuations":[{"reloadContinuationData":{"continuation":"refresh-suggestions"}}],"autoReloadWhenEmpty":true}}],"continuations":[{"nextContinuationData":{"continuation":"done"}}]}}}"""
+
+        const val EMPTY_CONTINUATION_RESPONSE = """{"trackingParams":"done"}"""
+
+        const val CONTEXT_ONLY_PLAYLIST_RESPONSE =
+            """{"responseContext":{},"microformat":{"microformatDataRenderer":{"noindex":true}}}"""
 
         const val ACTIONS_CONTINUATION_RESPONSE =
             """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"First"}]}}}],"playlistItemData":{"videoId":"first"}}}]}},{"appendContinuationItemsAction":{"continuationItems":[{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"page-2"}}}}]}}]}"""

@@ -29,7 +29,6 @@ import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
-import com.metrolist.shared.constants.PlayerArtworkBlurStrengthKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
@@ -117,7 +116,6 @@ class Settings(
     var sliderStyle by preference(SliderStyle.SQUIGGLY)
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey.name, 5f)
     var playbackSpeed by preference(PlaybackSpeedKey.name, 1f)
-    var playerArtworkBlurStrength by preference(PlayerArtworkBlurStrengthKey.name, 1f)
     var playerType by preference(PlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
     var hidePlayerThumbnail by preference(false)

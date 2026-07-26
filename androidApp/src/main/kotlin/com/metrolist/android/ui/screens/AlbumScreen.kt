@@ -13,6 +13,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -311,7 +312,6 @@ fun AlbumScreen(
                         itemsIndexed(songs) { index, song ->
                             val isCurrentSong = song.id == currentSong?.id
                             val isLiked = SongLikeState.isLiked(song.id)
-
                             val shape =
                                 when {
                                     songs.size == 1 -> {
@@ -563,6 +563,7 @@ private fun AlbumHeaderInfo(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
+                contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
                 Icon(
                     MetrolistIcons.Rounded.PlayArrow,
@@ -588,6 +589,7 @@ private fun AlbumHeaderInfo(
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                     ),
+                contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
                 Icon(
                     MetrolistIcons.Default.Shuffle,
@@ -599,6 +601,7 @@ private fun AlbumHeaderInfo(
                     text = stringResource(R.string.shuffle),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                 )
             }
 
@@ -733,7 +736,7 @@ private fun TrackListItem(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier =
                                             artist.id?.let { artistId ->
-                                                Modifier.minimumInteractiveComponentSize().clickable { onArtistClick(artistId) }
+                                                Modifier.clickable { onArtistClick(artistId) }
                                             } ?: Modifier,
                                     )
                                 }

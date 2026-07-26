@@ -44,6 +44,22 @@ class ContinuationPagerTest {
     }
 
     @Test
+    fun ignoresSuggestionReloadTokens() {
+        val json =
+            Json.parseToJsonElement(
+                """
+                {
+                  "continuations": [
+                    {"reloadContinuationData": {"continuation": "refresh-suggestions"}}
+                  ]
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(emptySet(), json.findContinuationTokens())
+    }
+
+    @Test
     fun ambiguousContinuationMarksPageIncomplete() =
         runBlocking {
             val result = collectPages(ParsedPage(listOf(1), null, continuationAmbiguous = true)) { error("unused") }
@@ -106,5 +122,78 @@ class ContinuationPagerTest {
 
             assertEquals((0 until 600).toList(), result.items)
             assertTrue(result.complete)
+        }
+
+    @Test
+    fun collectsEveryContinuationBranch() =
+        runBlocking {
+            val result =
+                collectPageBranches(
+                    BranchingParsedPage(
+                        listOf("initial"),
+                        setOf(ContinuationBranch("tracks", "Tracks"), ContinuationBranch("suggestions", "Suggestions")),
+                    ),
+                ) { branch ->
+                    when (branch.token) {
+                        "tracks" -> BranchingParsedPage(listOf("track-1"), setOf(ContinuationBranch("tracks-2", branch.sectionTitle)))
+                        "tracks-2" -> BranchingParsedPage(listOf("track-2"), emptySet())
+                        "suggestions" -> BranchingParsedPage(listOf("suggestion"), emptySet())
+                        else -> error("Unexpected token: ${branch.token}")
+                    }
+                }
+
+            assertEquals(listOf("initial", "track-1", "suggestion", "track-2"), result.items)
+            assertTrue(result.complete)
+        }
+
+    @Test
+    fun repeatedBranchTokenMarksResultIncomplete() =
+        runBlocking {
+            val result =
+                collectPageBranches(BranchingParsedPage(emptyList(), setOf(ContinuationBranch("first")))) {
+                    BranchingParsedPage(listOf(1), setOf(ContinuationBranch("first")))
+                }
+
+            assertEquals(listOf(1), result.items)
+            assertFalse(result.complete)
+        }
+
+    @Test
+    fun convergingBranchesReuseAlreadyLoadedPage() =
+        runBlocking {
+            val result =
+                collectPageBranches(
+                    BranchingParsedPage(
+                        emptyList(),
+                        setOf(ContinuationBranch("shared"), ContinuationBranch("other")),
+                    ),
+                ) { branch ->
+                    when (branch.token) {
+                        "shared" -> BranchingParsedPage(listOf("shared"), emptySet())
+                        "other" -> BranchingParsedPage(listOf("other"), setOf(ContinuationBranch("shared")))
+                        else -> error("Unexpected token: ${branch.token}")
+                    }
+                }
+
+            assertEquals(listOf("shared", "other"), result.items)
+            assertTrue(result.complete)
+        }
+
+    @Test
+    fun cycleBetweenInitialBranchesMarksResultIncomplete() =
+        runBlocking {
+            val result =
+                collectPageBranches(
+                    BranchingParsedPage(
+                        emptyList(),
+                        setOf(ContinuationBranch("first"), ContinuationBranch("second")),
+                    ),
+                ) { branch ->
+                    val next = if (branch.token == "first") "second" else "first"
+                    BranchingParsedPage(listOf(branch.token), setOf(ContinuationBranch(next)))
+                }
+
+            assertEquals(listOf("first", "second"), result.items)
+            assertFalse(result.complete)
         }
 }

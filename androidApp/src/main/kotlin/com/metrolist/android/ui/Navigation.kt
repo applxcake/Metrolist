@@ -141,6 +141,7 @@ sealed class Screen(
     @Serializable
     data class Playlist(
         val id: String,
+        val galleryEnabled: Boolean = false,
     ) : Screen()
 
     @Serializable

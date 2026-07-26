@@ -26,7 +26,6 @@ val AndroidMiniPlayerVisibleKey = booleanPreferencesKey("androidMiniPlayerVisibl
 val AndroidMiniPlayerAnchorToNavBarKey = booleanPreferencesKey("androidMiniPlayerAnchorToNavBar")
 val SliderTrackThicknessDpKey = floatPreferencesKey("sliderTrackThicknessDp")
 val PlaybackSpeedKey = floatPreferencesKey("playbackSpeed")
-val PlayerArtworkBlurStrengthKey = floatPreferencesKey("playerArtworkBlurStrength")
 val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
 val SpeedDialSurprisePinnedKey = booleanPreferencesKey("speedDialSurprisePinned")

@@ -112,6 +112,13 @@ class PlaylistViewModel(
                             return@launch
                         }
 
+                        val localEntity = database.dao().findPlaylistEntity(id)
+                        if (localEntity != null && localEntity.browseId == null) {
+                            loadLocalPlaylist(localEntity.id)
+                            _suggestions.value = emptyList()
+                            return@launch
+                        }
+
                         val hadCachedPlaylist = loadLocalPlaylist(id, preferBrowseId = true)
                         if (!hadCachedPlaylist) {
                             _isLoading.value = true
@@ -549,6 +556,7 @@ class PlaylistViewModel(
     ) {
         if (playlistInfo == null) return
         val existing = localPlaylistFor(requestedId)?.playlist
+        if (existing != null && existing.browseId == null) return
         val localId = existing?.id ?: requestedId
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         val entity =
@@ -634,6 +642,7 @@ class PlaylistViewModel(
                     .getLibrary()
                     .items
                     .filterIsInstance<PlaylistItem>()
+                    .filter { it.isEditable }
                     .filterNot { it.isHiddenLibraryPlaylist() }
         }.onSuccess { playlists ->
             _libraryPlaylists.value = playlists.distinctBy { it.id }

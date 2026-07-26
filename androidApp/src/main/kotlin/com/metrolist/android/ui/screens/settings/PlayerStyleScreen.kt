@@ -112,14 +112,6 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                         optionToString = { stringResource(it.labelRes()) },
                         onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
                     ),
-                    IntegerChooserSettingsItem(
-                        title = stringResource(R.string.artwork_blur_strength),
-                        value = (Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f) * 100).roundToInt(),
-                        valueRange = 0f..100f,
-                        steps = 19,
-                        isPercentage = true,
-                        onValueChange = { Settings.shared.playerArtworkBlurStrength = it / 100f },
-                    ),
                     ListChooserSettingsItem(
                         title = stringResource(R.string.appearance_mini_player),
                         options = MiniPlayerBg.entries,
@@ -341,7 +333,15 @@ private fun SliderStylePreview(
 ) {
     var value by remember { mutableFloatStateOf(0.6f) }
     val thickness = trackThickness.dp
-    val colors = SliderDefaults.colors()
+    val defaultColors = SliderDefaults.colors()
+    val colors =
+        SliderDefaults.colors(
+            disabledThumbColor = defaultColors.thumbColor,
+            disabledActiveTrackColor = defaultColors.activeTrackColor,
+            disabledActiveTickColor = defaultColors.activeTickColor,
+            disabledInactiveTrackColor = defaultColors.inactiveTrackColor,
+            disabledInactiveTickColor = defaultColors.inactiveTickColor,
+        )
     val previewModifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp)
     when (style) {
         SliderStyle.LINEAR_WAVY, SliderStyle.WAVY -> {

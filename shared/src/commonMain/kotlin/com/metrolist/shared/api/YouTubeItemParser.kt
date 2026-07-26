@@ -151,15 +151,11 @@ internal object YouTubeItemParser {
         val thumbnail = item.musicThumbnail()
 
         if (videoId != null) {
-            var artists = emptyList<ArtistTiny>()
-            var album: AlbumTiny? = null
-            var duration: Long? = null
-            flexColumns.drop(1).forEach { column ->
-                val metadata = extractMetadata(column.flexColumnRuns())
-                if (metadata.artists.isNotEmpty()) artists = metadata.artists
-                if (metadata.album != null) album = metadata.album
-                if (metadata.duration != null) duration = metadata.duration
-            }
+            val metadataRuns = flexColumns.drop(1).flatMap { it.flexColumnRuns().orEmpty() }
+            val metadata = extractMetadata(JsonArray(metadataRuns))
+            val artists = metadata.artists
+            val album = metadata.album
+            var duration = metadata.duration
             if (duration == null) {
                 duration =
                     parseDurationSeconds(
@@ -309,7 +305,7 @@ internal object YouTubeItemParser {
 
     private fun extractMetadata(runs: JsonArray?): Metadata {
         val artists = mutableListOf<ArtistTiny>()
-        val potentialAlbums = mutableListOf<AlbumTiny>()
+        val ambiguousLinks = mutableListOf<Pair<String, String>>()
         val unlinked = mutableListOf<String>()
         var album: AlbumTiny? = null
         var duration: Long? = null
@@ -333,7 +329,7 @@ internal object YouTubeItemParser {
                 }
 
                 browseId != null -> {
-                    potentialAlbums += AlbumTiny(browseId, text)
+                    ambiguousLinks += browseId to text
                 }
 
                 parseDurationSeconds(text) != null -> {
@@ -345,11 +341,20 @@ internal object YouTubeItemParser {
                 }
             }
         }
-        if (album == null) album = potentialAlbums.firstOrNull()
         val names = unlinked.filterNot { it.matches(yearRegex) || it.firstOrNull()?.isDigit() == true }
-        val hadArtists = artists.isNotEmpty()
-        if (!hadArtists && names.isNotEmpty()) artists += ArtistTiny(null, names[0])
-        if (album == null) album = names.getOrNull(if (hadArtists) 0 else 1)?.let { AlbumTiny(null, it) }
+        val usedAmbiguousArtist = artists.isEmpty() && ambiguousLinks.isNotEmpty() && (ambiguousLinks.size > 1 || names.isEmpty())
+        val usedUnlinkedArtist = artists.isEmpty() && !usedAmbiguousArtist && names.isNotEmpty()
+        if (usedAmbiguousArtist) {
+            ambiguousLinks.firstOrNull()?.let { (id, name) -> artists += ArtistTiny(id, name) }
+        } else if (usedUnlinkedArtist) {
+            artists += ArtistTiny(null, names[0])
+        }
+        if (album == null) {
+            val albumIndex = if (usedAmbiguousArtist) 1 else 0
+            album = ambiguousLinks.getOrNull(albumIndex)?.let { (id, title) -> AlbumTiny(id, title) }
+        }
+        if (artists.isEmpty() && names.isNotEmpty()) artists += ArtistTiny(null, names[0])
+        if (album == null) album = names.getOrNull(if (usedUnlinkedArtist) 1 else 0)?.let { AlbumTiny(null, it) }
         return Metadata(artists, album, duration)
     }
 

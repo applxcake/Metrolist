@@ -518,7 +518,10 @@ class ExoMusicPlayer {
     fun stop() {
         cancelCrossfade()
         playbackGeneration++
-        exoPlayer?.stop()
+        exoPlayer?.apply {
+            stop()
+            clearMediaItems()
+        }
         _songQueue.value = emptyList()
         _effectiveArtworkUrl.value = null
         _effectiveArtworkSongId = null

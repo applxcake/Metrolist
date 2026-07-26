@@ -19,6 +19,16 @@ internal data class PaginationResult<T>(
     val complete: Boolean,
 )
 
+internal data class BranchingParsedPage<T>(
+    val items: List<T>,
+    val continuations: Set<ContinuationBranch>,
+)
+
+internal data class ContinuationBranch(
+    val token: String,
+    val sectionTitle: String? = null,
+)
+
 internal fun String?.normalizedContinuation(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
 
 internal suspend fun <T> collectPages(
@@ -51,6 +61,61 @@ internal suspend fun <T> collectPages(
     return PaginationResult(items, complete = true)
 }
 
+internal suspend fun <T> collectPageBranches(
+    initial: BranchingParsedPage<T>,
+    maxRequests: Int = 50,
+    loadNext: suspend (ContinuationBranch) -> BranchingParsedPage<T>,
+): PaginationResult<T> {
+    val items = initial.items.toMutableList()
+    val pending = ArrayDeque<ContinuationBranch>()
+    val scheduled = mutableSetOf<String>()
+    val edges = mutableMapOf<String, MutableSet<String>>()
+    initial.continuations.forEach { branch ->
+        branch.token.normalizedContinuation()?.let { token ->
+            if (scheduled.add(token)) pending.addLast(branch.copy(token = token))
+        }
+    }
+    val seen = mutableSetOf<String>()
+    var requests = 0
+
+    while (pending.isNotEmpty()) {
+        val branch = pending.removeFirst()
+        val continuation = branch.token
+        if (!seen.add(continuation) || requests >= maxRequests) {
+            return PaginationResult(items, complete = false)
+        }
+        val page =
+            try {
+                loadNext(branch)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return PaginationResult(items, complete = false)
+            }
+        requests++
+        items += page.items
+        for (nextBranch in page.continuations) {
+            val next = nextBranch.token.normalizedContinuation() ?: continue
+            edges.getOrPut(continuation) { mutableSetOf() } += next
+            if (scheduled.add(next)) pending.addLast(nextBranch.copy(token = next))
+        }
+    }
+
+    val visited = mutableSetOf<String>()
+    val visiting = mutableSetOf<String>()
+
+    fun hasCycle(token: String): Boolean {
+        if (token in visiting) return true
+        if (!visited.add(token)) return false
+        visiting += token
+        val cycleFound = edges[token].orEmpty().any(::hasCycle)
+        visiting -= token
+        return cycleFound
+    }
+
+    return PaginationResult(items, complete = scheduled.none(::hasCycle))
+}
+
 internal fun JsonElement?.findContinuationToken(): String? = findContinuationTokens().singleOrNull()
 
 internal fun JsonElement?.findContinuationTokens(): Set<String> {
@@ -72,11 +137,6 @@ private fun JsonElement?.collectContinuationTokens(tokens: MutableSet<String>) {
         is JsonObject -> {
             listOfNotNull(
                 this["nextContinuationData"]
-                    ?.jsonObject
-                    ?.get("continuation")
-                    ?.jsonPrimitive
-                    ?.contentOrNull,
-                this["reloadContinuationData"]
                     ?.jsonObject
                     ?.get("continuation")
                     ?.jsonPrimitive

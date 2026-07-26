@@ -415,6 +415,7 @@ internal fun MiniPlayerCard(
         !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
     val useGradientMiniPlayer =
         !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && artworkUrl != null
+    val useSolidBlackMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
     val nativeBlur = supportsNativeBlur(reduceVisualEffects)
     val context = LocalContext.current
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
@@ -460,7 +461,10 @@ internal fun MiniPlayerCard(
             }
         }
     }
-    val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
+    val backgroundColor = if (useSolidBlackMiniPlayer) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    val contentColor = if (useSolidBlackMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryContentColor = contentColor.copy(alpha = 0.7f)
+    val buttonBorderColor = contentColor.copy(alpha = 0.3f)
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
@@ -546,6 +550,9 @@ internal fun MiniPlayerCard(
                 isPlaying = isPlaying,
                 progress = progress,
                 arcAlpha = arcAlpha,
+                contentColor = contentColor,
+                secondaryContentColor = secondaryContentColor,
+                buttonBorderColor = buttonBorderColor,
                 onTogglePlayPause = onTogglePlayPause,
                 onLike = onLike,
             )
@@ -560,12 +567,13 @@ private fun MiniPlayerContent(
     isPlaying: Boolean,
     progress: Float,
     arcAlpha: Float,
+    contentColor: Color,
+    secondaryContentColor: Color,
+    buttonBorderColor: Color,
     onTogglePlayPause: () -> Unit,
     onLike: (songId: String) -> Unit,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
-    val buttonBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-    val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
 
     val isLiked = SongLikeState.isLiked(currentSong.id)
 
@@ -594,7 +602,7 @@ private fun MiniPlayerContent(
         ) {
             Text(
                 text = currentSong.title,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = contentColor,
                 fontSize = 13.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
@@ -605,7 +613,7 @@ private fun MiniPlayerContent(
 
             Text(
                 text = currentSong.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                color = secondaryContentColor,
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
                 maxLines = 1,
@@ -634,7 +642,7 @@ private fun MiniPlayerContent(
                 imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                 contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
                 modifier = Modifier.size(20.dp),
-                tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
+                tint = if (isLiked) MaterialTheme.colorScheme.error else secondaryContentColor,
             )
         }
     }

@@ -1694,7 +1694,7 @@ fun getEntryProvider(
                     )
                 },
                 onNavigateToPlaylist = { playlistId ->
-                    navigator.navigate(Screen.Playlist(playlistId))
+                    navigator.navigate(Screen.Playlist(playlistId, galleryEnabled = true))
                 },
                 onNavigateToArtist = { artistId ->
                     navigator.navigate(Screen.Artist(artistId))
@@ -1736,11 +1736,19 @@ fun getEntryProvider(
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
-            PlaylistScreen(
-                playlistId = playlist.id,
-                onBackClick = { navigator.goBack() },
-                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-            )
+            if (playlist.id.isLikedMusicPlaylistId()) {
+                AutoPlaylistScreen(
+                    type = "liked",
+                    onBackClick = { navigator.goBack() },
+                )
+            } else {
+                PlaylistScreen(
+                    playlistId = playlist.id,
+                    galleryEnabled = playlist.galleryEnabled,
+                    onBackClick = { navigator.goBack() },
+                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                )
+            }
         }
 
         entry<Screen.Podcast>(metadata = navTabMetadata) { podcast ->
@@ -1968,3 +1976,9 @@ fun getEntryProvider(
             LyricsRomanizationSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
     }
+
+internal fun String.isLikedMusicPlaylistId(): Boolean =
+    equals("liked", ignoreCase = true) ||
+        equals("LM", ignoreCase = true) ||
+        equals("VLLM", ignoreCase = true) ||
+        startsWith("LM:", ignoreCase = true)

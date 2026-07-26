@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
@@ -673,9 +674,9 @@ private fun ArtistHeaderInfo(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
+            FilledTonalButton(
                 onClick = {
-                    val id = info?.id ?: return@Surface
+                    val id = info?.id ?: return@FilledTonalButton
                     val subscribe = !isSubscribed
                     viewModel.subscribe(id, subscribe)
                     isSubscribed = subscribe
@@ -685,12 +686,9 @@ private fun ArtistHeaderInfo(
                         .heightIn(min = 48.dp)
                         .semantics { selected = isSubscribed },
                 shape = RoundedCornerShape(100.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Text(
                     text = stringResource(if (isSubscribed) R.string.subscribed else R.string.subscribe),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )

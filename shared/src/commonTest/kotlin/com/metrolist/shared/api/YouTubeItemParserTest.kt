@@ -64,5 +64,60 @@ class YouTubeItemParserTest {
         assertEquals("Artist", album.artists.single().name)
     }
 
+    @Test
+    fun treatsFirstAmbiguousSongLinkAsArtistAndSecondAsAlbum() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "Artist", "navigationEndpoint": {"browseEndpoint": {"browseId": "artist-id"}}}
+                    ]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "Album", "navigationEndpoint": {"browseEndpoint": {"browseId": "album-id"}}}
+                    ]}}}
+                  ],
+                  "playlistItemData": {"videoId": "video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("Artist", song.artists.single().name)
+        assertEquals("artist-id", song.artists.single().id)
+        assertEquals("Album", song.album?.name)
+        assertEquals("album-id", song.album?.id)
+    }
+
+    @Test
+    fun keepsUnlinkedArtistWhenOnlyAmbiguousLinkIsAlbum() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "Unknown artist"},
+                      {"text": " • "},
+                      {"text": "Album", "navigationEndpoint": {"browseEndpoint": {"browseId": "album-id"}}}
+                    ]}}}
+                  ],
+                  "playlistItemData": {"videoId": "video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("Unknown artist", song.artists.single().name)
+        assertNull(song.artists.single().id)
+        assertEquals("Album", song.album?.name)
+        assertEquals("album-id", song.album?.id)
+    }
+
     private fun renderer(json: String) = Json.parseToJsonElement(json.trimIndent()).jsonObject
 }

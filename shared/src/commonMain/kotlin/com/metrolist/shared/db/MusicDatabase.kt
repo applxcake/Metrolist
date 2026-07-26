@@ -33,7 +33,22 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 45
+const val DATABASE_VERSION = 46
+
+internal const val REMOVE_CORRUPTED_LOCAL_PLAYLISTS_SQL =
+    """
+    DELETE FROM playlist
+    WHERE id GLOB 'LP????????'
+      AND browseId IS NULL
+      AND name = 'Playlist'
+      AND isEditable = 0
+      AND isLocal = 0
+      AND remoteSongCount = 0
+      AND thumbnailUrl IS NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM playlist_song_map WHERE playlistId = playlist.id
+      )
+    """
 
 @Database(
     entities = [

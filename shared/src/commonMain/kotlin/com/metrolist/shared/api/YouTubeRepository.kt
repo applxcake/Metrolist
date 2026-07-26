@@ -1339,16 +1339,30 @@ class YouTubeRepository(
             val viewCount =
                 response.contents
                     ?.singleColumnBrowseResultsRenderer
-                    ?.get("tabs")?.jsonArray?.getOrNull(0)?.jsonObject
-                    ?.get("tabRenderer")?.jsonObject
-                    ?.get("content")?.jsonObject
-                    ?.get("sectionListRenderer")?.jsonObject
-                    ?.get("contents")?.jsonArray
+                    ?.get("tabs")
+                    ?.jsonArray
+                    ?.getOrNull(0)
+                    ?.jsonObject
+                    ?.get("tabRenderer")
+                    ?.jsonObject
+                    ?.get("content")
+                    ?.jsonObject
+                    ?.get("sectionListRenderer")
+                    ?.jsonObject
+                    ?.get("contents")
+                    ?.jsonArray
                     ?.firstNotNullOfOrNull { element ->
-                        element.jsonObject["musicDescriptionShelfRenderer"]?.jsonObject
-                            ?.get("subheader")?.jsonObject
-                            ?.get("runs")?.jsonArray?.getOrNull(0)?.jsonObject
-                            ?.get("text")?.jsonPrimitive?.contentOrNull
+                        element.jsonObject["musicDescriptionShelfRenderer"]
+                            ?.jsonObject
+                            ?.get("subheader")
+                            ?.jsonObject
+                            ?.get("runs")
+                            ?.jsonArray
+                            ?.getOrNull(0)
+                            ?.jsonObject
+                            ?.get("text")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
                     }
 
             val artistInfo =
@@ -1672,6 +1686,10 @@ class YouTubeRepository(
                 }
             }
 
+            if (title == null && parsed.sections.values.all(List<YTItem>::isEmpty) && parsed.continuationBranches.isEmpty()) {
+                return emptyMap()
+            }
+
             val playlistInfo =
                 PlaylistItem(
                     id = playlistId,
@@ -1686,20 +1704,35 @@ class YouTubeRepository(
             sections["header"] = listOf(playlistInfo)
 
             val continuationPages =
-                collectPages(
-                    initial = ParsedPage(emptyList<ParsedBrowse>(), parsed.continuation, parsed.continuationAmbiguous),
-                ) { continuation ->
+                collectPageBranches(
+                    initial = BranchingParsedPage(emptyList<ParsedBrowse>(), parsed.continuationBranches),
+                ) { branch ->
                     val contResponse =
                         innerTube.browse(
                             YouTubeClient.WEB_REMIX,
-                            continuation = continuation,
+                            continuation = branch.token,
                             setLogin = true,
                         )
                     check(contResponse.status.isSuccess()) {
                         "Playlist continuation failed with HTTP ${contResponse.status.value}"
                     }
                     val contParsed = parseBrowseResponse(contResponse.body<BrowseResponse>())
-                    ParsedPage(listOf(contParsed), contParsed.continuation, contParsed.continuationAmbiguous)
+                    val inheritedTitle = branch.sectionTitle
+                    val normalizedSections =
+                        if (inheritedTitle != null && "Continuation" in contParsed.sections) {
+                            contParsed.sections.toMutableMap().apply {
+                                val inheritedItems = remove("Continuation").orEmpty()
+                                this[inheritedTitle] = this[inheritedTitle].orEmpty() + inheritedItems
+                            }
+                        } else {
+                            contParsed.sections
+                        }
+                    val normalizedParsed = contParsed.copy(sections = normalizedSections)
+                    val nextBranches =
+                        contParsed.continuationBranches.mapTo(linkedSetOf()) { next ->
+                            if (next.sectionTitle == null) next.copy(sectionTitle = inheritedTitle) else next
+                        }
+                    BranchingParsedPage(listOf(normalizedParsed), nextBranches)
                 }
             check(continuationPages.complete) { "Playlist pagination ended before the final page" }
             continuationPages.items.forEach { continuationPage ->
@@ -3732,6 +3765,7 @@ class YouTubeRepository(
         val sections: Map<String, List<YTItem>>,
         val continuation: String?,
         val continuationAmbiguous: Boolean = false,
+        val continuationBranches: Set<ContinuationBranch> = emptySet(),
         val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
     )
 
@@ -3741,13 +3775,26 @@ class YouTubeRepository(
     ): ParsedBrowse {
         val sections = mutableMapOf<String, List<YTItem>>()
         val continuationTokens = mutableSetOf<String>()
+        val continuationBranches = linkedMapOf<String, ContinuationBranch>()
 
-        fun recordContinuation(element: JsonElement?) {
-            continuationTokens += element.findContinuationTokens()
+        fun recordContinuation(
+            element: JsonElement?,
+            sectionTitle: String? = null,
+        ) {
+            element.findContinuationTokens().forEach { token ->
+                continuationTokens += token
+                continuationBranches.putIfAbsent(token, ContinuationBranch(token, sectionTitle))
+            }
         }
 
-        fun recordContinuation(token: String?) {
-            token?.takeIf(String::isNotBlank)?.let(continuationTokens::add)
+        fun recordContinuation(
+            token: String?,
+            sectionTitle: String? = null,
+        ) {
+            token?.takeIf(String::isNotBlank)?.let { normalizedToken ->
+                continuationTokens += normalizedToken
+                continuationBranches.putIfAbsent(normalizedToken, ContinuationBranch(normalizedToken, sectionTitle))
+            }
         }
 
         fun processContinuationItems(continuationItems: JsonArray) {
@@ -3769,14 +3816,14 @@ class YouTubeRepository(
 
         fun processContinuationShelf(shelf: JsonObject) {
             val itemsArray = shelf["contents"]?.jsonArray ?: shelf["items"]?.jsonArray
+            val sectionTitle = shelf.shelfTitle(default = "Continuation")
             if (itemsArray != null) {
                 val items = itemsArray.mapNotNull { parseItem(it.jsonObject) }
                 if (items.isNotEmpty()) {
-                    val title = shelf.shelfTitle(default = "Continuation")
-                    sections[title] = sections[title].orEmpty() + items
+                    sections[sectionTitle] = sections[sectionTitle].orEmpty() + items
                 }
             }
-            recordContinuation(shelf)
+            recordContinuation(shelf, sectionTitle.takeUnless { it == "Continuation" })
         }
 
         val contents = response.contents
@@ -3839,7 +3886,7 @@ class YouTubeRepository(
                             val subObj = subElement.jsonObject
                             val tempSections = mutableMapOf<String, List<YTItem>>()
                             processShelf(subObj, tempSections, browseIds)
-                            recordContinuation(extractShelfContinuation(subObj))
+                            recordContinuation(subObj, subObj.continuationSectionTitle())
                             if (tempSections.isNotEmpty()) {
                                 tempSections.forEach { (title, items) ->
                                     sections[title] = sections[title].orEmpty() + items
@@ -3853,7 +3900,7 @@ class YouTubeRepository(
                         }
                     } else {
                         processShelf(sectionObj, sections, browseIds)
-                        recordContinuation(extractShelfContinuation(sectionObj))
+                        recordContinuation(sectionObj, sectionObj.continuationSectionTitle())
                     }
                 }
 
@@ -3875,7 +3922,8 @@ class YouTubeRepository(
                         itemSection["contents"]?.jsonArray?.forEach { child ->
                             val childObject = child.jsonObject
                             val before = sections.values.sumOf { it.size }
-                            processShelf(childObject, sections, browseIds)
+                            processShelf(childObject, sections, browseIds, defaultTitle = "Continuation")
+                            recordContinuation(childObject, childObject.continuationSectionTitle())
                             if (sections.values.sumOf { it.size } == before) {
                                 parseItem(childObject)?.let { item ->
                                     sections["Continuation"] = sections["Continuation"].orEmpty() + item
@@ -3884,7 +3932,8 @@ class YouTubeRepository(
                         }
                     } else {
                         val before = sections.values.sumOf { it.size }
-                        processShelf(section, sections, browseIds)
+                        processShelf(section, sections, browseIds, defaultTitle = "Continuation")
+                        recordContinuation(section, section.continuationSectionTitle())
                         if (sections.values.sumOf { it.size } == before) {
                             parseItem(section)?.let { item ->
                                 sections["Continuation"] = sections["Continuation"].orEmpty() + item
@@ -3892,7 +3941,7 @@ class YouTubeRepository(
                         }
                     }
                 }
-                recordContinuation(sectionList)
+                recordContinuation(sectionList["continuations"])
             }
         }
 
@@ -3921,10 +3970,11 @@ class YouTubeRepository(
         }
 
         return ParsedBrowse(
-            sections,
-            continuationTokens.singleOrNull(),
-            continuationTokens.size > 1,
-            browseIds ?: emptyMap(),
+            sections = sections,
+            continuation = continuationTokens.singleOrNull(),
+            continuationAmbiguous = continuationTokens.size > 1,
+            continuationBranches = continuationBranches.values.toSet(),
+            sectionBrowseIds = browseIds ?: emptyMap(),
         )
     }
 
@@ -3957,6 +4007,7 @@ class YouTubeRepository(
         shelfObj: JsonObject,
         sections: MutableMap<String, List<YTItem>>,
         browseIds: MutableMap<String, Pair<String?, String?>>? = null,
+        defaultTitle: String = "Tracks",
     ) {
         val shelf =
             shelfObj["musicShelfRenderer"]?.jsonObject
@@ -3965,7 +4016,7 @@ class YouTubeRepository(
                 ?: shelfObj["gridRenderer"]?.jsonObject
                 ?: return
 
-        val title = shelf.shelfTitle(default = "Tracks")
+        val title = shelf.shelfTitle(default = defaultTitle)
 
         if (browseIds != null) {
             val endpoint = shelf.shelfNavigationEndpoint()
@@ -3992,6 +4043,16 @@ class YouTubeRepository(
         }
     }
 
+    private fun JsonObject.continuationSectionTitle(): String? {
+        val shelf =
+            this["musicShelfRenderer"]?.jsonObject
+                ?: this["musicCarouselShelfRenderer"]?.jsonObject
+                ?: this["musicPlaylistShelfRenderer"]?.jsonObject
+                ?: this["gridRenderer"]?.jsonObject
+                ?: return null
+        return shelf.shelfTitle(default = "Continuation").takeUnless { it == "Continuation" }
+    }
+
     private fun JsonObject.shelfTitle(default: String): String =
         this["title"].asObject().runText()
             ?: this["header"]
@@ -4009,40 +4070,6 @@ class YouTubeRepository(
                 .asObject()
                 .runText()
             ?: default
-
-    private fun extractShelfContinuation(shelfObj: JsonObject): String? {
-        val shelf =
-            shelfObj["musicShelfRenderer"]?.jsonObject
-                ?: shelfObj["musicCarouselShelfRenderer"]?.jsonObject
-                ?: shelfObj["musicPlaylistShelfRenderer"]?.jsonObject
-                ?: shelfObj["gridRenderer"]?.jsonObject
-                ?: return null
-        return shelf["continuations"]
-            ?.jsonArray
-            ?.firstOrNull()
-            ?.jsonObject
-            ?.get("nextContinuationData")
-            ?.jsonObject
-            ?.get("continuation")
-            ?.jsonPrimitive
-            ?.contentOrNull
-            ?: shelf["contents"]
-                ?.jsonArray
-                ?.lastOrNull()
-                ?.jsonObject
-                ?.let(::extractContinuationItemToken)
-    }
-
-    private fun extractContinuationItemToken(item: JsonObject): String? =
-        item["continuationItemRenderer"]
-            ?.jsonObject
-            ?.get("continuationEndpoint")
-            ?.jsonObject
-            ?.get("continuationCommand")
-            ?.jsonObject
-            ?.get("token")
-            ?.jsonPrimitive
-            ?.contentOrNull
 
     private fun parseSearchResponse(response: JsonObject): List<YTItem> {
         val items = mutableListOf<YTItem>()

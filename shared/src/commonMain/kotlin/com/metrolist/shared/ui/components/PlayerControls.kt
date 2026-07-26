@@ -546,7 +546,10 @@ fun PlayerLikeShareButtons(
                 ToggleButton(
                     checked = isCopied,
                     onCheckedChange = { handleShareClick() },
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    shapes =
+                        ButtonGroupDefaults.connectedLeadingButtonShapes(
+                            checkedShape = ButtonGroupDefaults.connectedLeadingButtonShape,
+                        ),
                     contentPadding = PaddingValues(0.dp),
                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                     interactionSource = shareInteractionSource,
@@ -590,7 +593,10 @@ fun PlayerLikeShareButtons(
                 ToggleButton(
                     checked = isLiked,
                     onCheckedChange = { onLikeClick() },
-                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    shapes =
+                        ButtonGroupDefaults.connectedTrailingButtonShapes(
+                            checkedShape = ButtonGroupDefaults.connectedTrailingButtonShape,
+                        ),
                     contentPadding = PaddingValues(0.dp),
                     colors = ToggleButtonDefaults.tonalToggleButtonColors(),
                     interactionSource = likeInteractionSource,

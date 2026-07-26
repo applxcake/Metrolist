@@ -141,7 +141,6 @@ class TvFocusTest {
     fun miniPlayerElementsAreIndependentTvTargets() {
         var expandCount = 0
         var playCount = 0
-        var subscribeCount = 0
         var likeCount = 0
         composeRule.setContent {
             CompositionLocalProvider(LocalIsTv provides true) {
@@ -168,7 +167,6 @@ class TvFocusTest {
                         onExpand = { expandCount++ },
                         onDpadExpand = { expandCount++ },
                         onTogglePlayPause = { playCount++ },
-                        onSubscribe = { subscribeCount++ },
                         onLike = { likeCount++ },
                         focusRequester = null,
                     )
@@ -187,11 +185,6 @@ class TvFocusTest {
         play.assertIsFocused()
         play.performKeyInput { pressKey(Key.DirectionCenter) }
 
-        val subscribe = composeRule.onNodeWithTag("mini_player_subscribe")
-        subscribe.performSemanticsAction(SemanticsActions.RequestFocus)
-        subscribe.assertIsFocused()
-        subscribe.performKeyInput { pressKey(Key.DirectionCenter) }
-
         val like = composeRule.onNodeWithTag("mini_player_like")
         like.performSemanticsAction(SemanticsActions.RequestFocus)
         like.assertIsFocused()
@@ -200,7 +193,6 @@ class TvFocusTest {
         composeRule.runOnIdle {
             org.junit.Assert.assertEquals(1, expandCount)
             org.junit.Assert.assertEquals(1, playCount)
-            org.junit.Assert.assertEquals(1, subscribeCount)
             org.junit.Assert.assertEquals(1, likeCount)
         }
     }
@@ -227,6 +219,7 @@ class TvFocusTest {
                             navigationState = navigationState,
                             selectedItemFocusRequester = railFocusRequester,
                             bottomExitFocusRequester = miniPlayerFocusRequester,
+                            onSearchLongClick = {},
                             modifier = Modifier.align(Alignment.CenterStart),
                         )
                         Button(
@@ -263,7 +256,6 @@ class TvFocusTest {
                                 onExpand = { expandCount++ },
                                 onDpadExpand = { expandCount++ },
                                 onTogglePlayPause = {},
-                                onSubscribe = {},
                                 onLike = {},
                                 focusRequester = miniPlayerFocusRequester,
                             )

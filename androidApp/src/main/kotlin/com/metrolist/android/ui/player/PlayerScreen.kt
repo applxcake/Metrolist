@@ -538,8 +538,7 @@ fun PlayerScreen(
             } else if (isImmersive && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                 val blurRadiusPx =
-                    (if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx) *
-                        Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
+                    if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
@@ -595,8 +594,7 @@ fun PlayerScreen(
             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                 val blurRadiusPx =
-                    (if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx) *
-                        Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
+                    if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
@@ -2649,11 +2647,7 @@ private fun FullscreenBlurredBackdropCanvas(
                     dstHeight = fullHeightPx,
                 )
             }
-        val effectiveBlurRadius =
-            (
-                (if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius).value *
-                    Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
-            ).dp
+        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
         val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 
@@ -2698,11 +2692,7 @@ private fun FullscreenMirroredBlurCanvas(
                     zoneHeight = seamPx,
                 )
             }
-        val effectiveBlurRadius =
-            (
-                (if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius).value *
-                    Settings.shared.playerArtworkBlurStrength.coerceIn(0f, 1f)
-            ).dp
+        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
         val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
         val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 

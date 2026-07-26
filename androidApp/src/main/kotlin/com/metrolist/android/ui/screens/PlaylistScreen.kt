@@ -123,6 +123,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 fun PlaylistScreen(
     playlistId: String,
+    galleryEnabled: Boolean = false,
     viewModel: PlaylistViewModel =
         koinViewModel(
             key = playlistId,
@@ -232,13 +233,17 @@ fun PlaylistScreen(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(libraryPlaylists, playlistInfo) {
+    androidx.compose.runtime.LaunchedEffect(galleryEnabled, libraryPlaylists, playlistInfo) {
         val currentPlaylist = playlistInfo ?: return@LaunchedEffect
         val nextGalleryItems =
-            (listOf(currentPlaylist) + libraryPlaylists)
+            (listOf(currentPlaylist) + libraryPlaylists.takeIf { galleryEnabled }.orEmpty())
                 .distinctBy { it.id }
                 .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
-        if (galleryItems.isEmpty() || galleryItems.none { it.id == currentPlaylist.id }) {
+        if (
+            galleryItems.isEmpty() ||
+            galleryItems.none { it.id == currentPlaylist.id } ||
+            (galleryEnabled && galleryItems.size == 1 && nextGalleryItems.size > 1)
+        ) {
             galleryItems = nextGalleryItems
         }
     }

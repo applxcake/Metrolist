@@ -110,8 +110,10 @@ fun AnchoredMiniPlayer(
     val song = currentSong!!
 
     val isLiked = SongLikeState.isLiked(song.id)
-    val buttonBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-    val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    val useSolidBlackMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
+    val contentColor = if (useSolidBlackMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryContentColor = contentColor.copy(alpha = 0.7f)
+    val buttonBorderColor = contentColor.copy(alpha = 0.3f)
     val context = LocalContext.current
 
     val layoutDirection = LocalLayoutDirection.current
@@ -126,9 +128,9 @@ fun AnchoredMiniPlayer(
 
     val swipeThreshold = 100f
 
-    val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
+    val backgroundColor = if (useSolidBlackMiniPlayer) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     val primaryColor = MaterialTheme.colorScheme.primary
-    val outlineColor = MaterialTheme.colorScheme.outline
+    val outlineColor = buttonBorderColor
 
     val arcAlpha by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.5f,
@@ -144,7 +146,6 @@ fun AnchoredMiniPlayer(
                 .fillMaxWidth()
                 .height(AnchoredMiniPlayerHeight)
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                .offset(y = 9.dp)
                 .pointerInput(Unit) {
                     var accumulatedX = 0f
                     var accumulatedY = 0f
@@ -366,7 +367,7 @@ fun AnchoredMiniPlayer(
                     ) {
                         Text(
                             text = currentSong?.title ?: "",
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = contentColor,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
@@ -379,7 +380,7 @@ fun AnchoredMiniPlayer(
                         if (currentSong?.artists?.isNotEmpty() == true) {
                             Text(
                                 text = currentSong?.artists?.joinToString { it.name } ?: "",
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                color = secondaryContentColor,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -408,7 +409,7 @@ fun AnchoredMiniPlayer(
                             imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                             contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
                             modifier = Modifier.size(20.dp),
-                            tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
+                            tint = if (isLiked) MaterialTheme.colorScheme.error else secondaryContentColor,
                         )
                     }
                 }

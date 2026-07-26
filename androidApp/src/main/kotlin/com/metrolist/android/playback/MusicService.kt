@@ -222,6 +222,7 @@ class MusicService :
     private var isFiniteQueue = false
     private var recommendationQueueSource = QUEUE_SOURCE_RECOMMENDED
     private var queueLoadingCount = 0
+    private var queueLoadingGeneration = 0L
     private var playbackListenerAttached = false
     private var lastBlockedAutoSkipSongId: String? = null
     private var blockedAutoSkipRunning = false
@@ -2124,14 +2125,12 @@ class MusicService :
                 recommendationSource = QUEUE_SOURCE_AUTO_MIX,
             )
         if (url.isBlank()) {
-            val showPendingPlayback = player.currentSong.value == null
-            if (showPendingPlayback) {
-                player.showPendingPlayback(listOf(song))
-            }
+            player.stop()
+            player.showPendingPlayback(listOf(song))
             serviceScope.launch {
                 val result = withQueueLoading { fetchPlaybackResource(song) }
+                if (sessionId != queueSessionId) return@launch
                 if (result.resource != null) {
-                    if (sessionId != queueSessionId) return@launch
                     maybeCachePlaybackResource(song, result.resource)
                     player.play(song, result.resource)
                     registerQueuedSong(song.id)
@@ -2142,9 +2141,7 @@ class MusicService :
                         initializeFullMix = true,
                     )
                 } else {
-                    if (showPendingPlayback && sessionId == queueSessionId) {
-                        stopPlayback()
-                    }
+                    stopPlayback()
                     Timber.tag(TAG).w("playSong resolve failed songId=%s", song.id)
                     result.failure?.let { failure ->
                         PlaybackErrorReporter.report(
@@ -2220,7 +2217,7 @@ class MusicService :
                 finite = finite,
                 recommendationSource = if (transientMix) QUEUE_SOURCE_AUTO_MIX else QUEUE_SOURCE_RECOMMENDED,
             )
-        val showPendingPlayback = player.currentSong.value == null
+        val showPendingPlayback = player.currentSong.value == null || player.currentPlaybackResource == null
         if (showPendingPlayback) {
             player.showPendingPlayback(playableSongs, adjustedStartIndex)
         }
@@ -2934,6 +2931,7 @@ class MusicService :
         isFiniteQueue = finite
         recommendationQueueSource = recommendationSource
         queuedSongIds.clear()
+        queueLoadingGeneration += 1
         queueLoadingCount = 0
         _isQueueLoading.value = false
         _queueTitle.value = queueTitle
@@ -2947,13 +2945,16 @@ class MusicService :
     }
 
     private suspend fun <T> withQueueLoading(block: suspend () -> T): T {
+        val loadingGeneration = queueLoadingGeneration
         queueLoadingCount += 1
         _isQueueLoading.value = true
         return try {
             block()
         } finally {
-            queueLoadingCount = (queueLoadingCount - 1).coerceAtLeast(0)
-            _isQueueLoading.value = queueLoadingCount > 0
+            if (loadingGeneration == queueLoadingGeneration) {
+                queueLoadingCount = (queueLoadingCount - 1).coerceAtLeast(0)
+                _isQueueLoading.value = queueLoadingCount > 0
+            }
         }
     }
 
