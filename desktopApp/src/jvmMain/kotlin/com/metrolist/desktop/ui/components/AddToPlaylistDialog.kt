@@ -75,6 +75,7 @@ fun AddToPlaylistDialog() {
                         Button(onClick = {
                             PlayerState.showAddToPlaylistSong = null
                             UiState.showSignIn = true
+                            UiState.showSwitchChannel = false
                         }) {
                             Text("Sign in")
                         }

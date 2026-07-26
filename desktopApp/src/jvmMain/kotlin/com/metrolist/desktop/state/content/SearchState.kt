@@ -48,6 +48,7 @@ object SearchState {
         if (parsed != null) {
             UiState.showSettings = false
             UiState.showSignIn = false
+            UiState.showSwitchChannel = false
             UiState.showIntegrations = false
             PlaylistAlbumState.selectedLocalPlaylist = null
             controller.resetSearch()
@@ -65,6 +66,7 @@ object SearchState {
         PlaylistAlbumState.selectedAlbumId = null
         UiState.showSettings = false
         UiState.showSignIn = false
+        UiState.showSwitchChannel = false
         UiState.showIntegrations = false
         PlaylistAlbumState.selectedLocalPlaylist = null
         controller.searchQuery(normalized)

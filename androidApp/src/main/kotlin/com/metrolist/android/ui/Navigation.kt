@@ -120,6 +120,9 @@ sealed class Screen(
     @Serializable
     data object TokenLogin : Screen()
 
+    @Serializable
+    data object SwitchChannel : Screen()
+
     // Album, artist and the playlist screen
     @Serializable
     data class Album(

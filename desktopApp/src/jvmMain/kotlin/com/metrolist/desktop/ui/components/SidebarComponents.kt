@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,12 +26,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -64,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.ArtistState
@@ -357,7 +357,7 @@ private fun SidebarNavigationRail(
             val icons =
                 iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
             val selected =
-                selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
+                selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSwitchChannel && !UiState.showSettings &&
                     !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
                     PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
 

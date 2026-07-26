@@ -138,7 +138,10 @@ fun WindowScope.App(
                     Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
                 }
                 SentryManager.setEnabled(sendCrashReports)
-                if (openLogin) UiState.showSignIn = true
+                if (openLogin) {
+                    UiState.showSignIn = true
+                    UiState.showSwitchChannel = false
+                }
                 onboardingComplete = true
             }
             return@MetrolistTheme
@@ -213,12 +216,17 @@ fun WindowScope.App(
                     },
                 )
             }
-            if (UiState.showSignIn) {
+            if (UiState.showSignIn || UiState.showSwitchChannel) {
+                val isSwitchingChannel = UiState.showSwitchChannel
                 com.metrolist.desktop.ui.screens.LoginDialog(
-                    onDismissRequest = { UiState.showSignIn = false },
+                    onDismissRequest = {
+                        UiState.showSignIn = false
+                        UiState.showSwitchChannel = false
+                    },
                     onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
                         AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
                         UiState.showSignIn = false
+                        UiState.showSwitchChannel = false
                         UiState.isRefreshingApp = true
                         HomeState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
@@ -226,6 +234,7 @@ fun WindowScope.App(
                             UiState.isRefreshingApp = false
                         }
                     },
+                    isSwitchingChannel = isSwitchingChannel,
                 )
             }
             if (YouTubeSessionState.showExpiredSessionNotice) {
@@ -243,6 +252,7 @@ fun WindowScope.App(
                             onClick = {
                                 YouTubeSessionState.dismissExpiredSessionNotice()
                                 UiState.showSignIn = true
+                                UiState.showSwitchChannel = false
                             },
                         ) {
                             Text("Log in")
@@ -543,6 +553,7 @@ fun main() {
         object : AuthCallbacks {
             override fun onSignInRequested(show: Boolean) {
                 UiState.showSignIn = show
+                UiState.showSwitchChannel = false
             }
 
             override fun onAuthStateChanged(isAuthenticated: Boolean) {

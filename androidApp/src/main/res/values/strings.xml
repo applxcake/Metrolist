@@ -1149,6 +1149,9 @@
     <string name="shuffle_playlist">Shuffle playlist</string>
     <string name="sign_in_on_tv">Sign in on TV</string>
     <string name="sign_in_to_youtube_music">Sign in to YouTube Music</string>
+    <string name="choose_youtube_channel">Choose a YouTube channel</string>
+    <string name="choose_youtube_channel_description">This Google account has multiple channels. Pick the one you want to use.</string>
+    <string name="switch_youtube_channel">Switch YouTube channel</string>
     <string name="skip">Skip</string>
     <string name="skipped_duplicate">Skipped duplicate</string>
     <string name="slider">Slider</string>

@@ -3,6 +3,7 @@ package com.metrolist.shared.api.innertube
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.api.innertube.models.body.AccountMenuBody
+import com.metrolist.shared.api.innertube.models.body.AccountsListBody
 import com.metrolist.shared.api.innertube.models.body.Action
 import com.metrolist.shared.api.innertube.models.body.BrowseBody
 import com.metrolist.shared.api.innertube.models.body.CreatePlaylistBody
@@ -615,6 +616,20 @@ class InnerTube(
                 setBody(
                     AccountMenuBody(
                         client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
+                    ),
+                )
+            }
+        }
+    }
+
+    suspend fun accountsList(client: YouTubeClient): HttpResponse {
+        val requestSession = sessionSnapshot()
+        return executeRequest(operation = "accountsList", requireSuccess = false) {
+            httpClient.post("account/accounts_list") {
+                ytClient(client, requestSession, setLogin = true)
+                setBody(
+                    AccountsListBody(
+                        context = client.toContext(requestSession.locale, requestSession.visitorData, requestSession.dataSyncId),
                     ),
                 )
             }

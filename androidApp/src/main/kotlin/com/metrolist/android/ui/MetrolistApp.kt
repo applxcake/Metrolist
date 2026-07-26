@@ -1092,6 +1092,7 @@ fun MetrolistApp(
                             onClose = { sideMenuOpen = false },
                             onNavigateToLogin = { navigator.navigate(Screen.Login) },
                             onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                            onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
                             onLogout = {
@@ -1689,6 +1690,14 @@ fun getEntryProvider(
             )
         }
 
+        entry<Screen.SwitchChannel>(metadata = navTabMetadata) {
+            LoginScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                isSwitchingChannel = true,
+            )
+        }
+
         entry<Screen.TokenLogin>(metadata = navTabMetadata) {
             val resources = LocalResources.current
             val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -1930,6 +1939,9 @@ fun getEntryProvider(
                 },
                 onNavigateToTokenLogin = {
                     navigator.navigate(Screen.TokenLogin)
+                },
+                onNavigateToSwitchChannel = {
+                    navigator.navigate(Screen.SwitchChannel)
                 },
                 onNavigateToSettings = {
                     navigator.navigate(Screen.Settings)

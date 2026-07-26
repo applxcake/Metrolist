@@ -29,6 +29,7 @@ object UiState {
 
     var showSettings by mutableStateOf(false)
     var showSignIn by mutableStateOf(false)
+    var showSwitchChannel by mutableStateOf(false)
     var showIntegrations by mutableStateOf(false)
     var availableUpdate by mutableStateOf<String?>(null)
 

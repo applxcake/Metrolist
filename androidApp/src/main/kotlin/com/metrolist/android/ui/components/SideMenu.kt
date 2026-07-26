@@ -78,6 +78,7 @@ fun SideMenu(
     onClose: () -> Unit,
     onNavigateToLogin: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
+    onNavigateToSwitchChannel: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
@@ -296,6 +297,15 @@ fun SideMenu(
                 onClick = {
                     onClose()
                     onNavigateToTokenLogin()
+                },
+            )
+            SideMenuItem(
+                icon = MetrolistIcons.Outlined.AccountCircle,
+                iconTint = tonicColors.first,
+                label = stringResource(R.string.switch_youtube_channel),
+                onClick = {
+                    onClose()
+                    onNavigateToSwitchChannel()
                 },
             )
             Spacer(Modifier.height(12.dp))

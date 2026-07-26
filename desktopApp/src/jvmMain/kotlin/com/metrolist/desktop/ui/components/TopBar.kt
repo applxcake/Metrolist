@@ -881,6 +881,7 @@ fun NavigationButtons(colorScheme: ColorScheme) {
             NavigationState.goBack()?.let { entry ->
                 PlayerState.exitFullscreen()
                 UiState.showSignIn = false
+                UiState.showSwitchChannel = false
                 UiState.showSettings = false
                 UiState.showIntegrations = false
                 entry.browseId?.let { browseId ->
@@ -913,6 +914,7 @@ fun NavigationButtons(colorScheme: ColorScheme) {
             NavigationState.goForward()?.let { entry ->
                 PlayerState.exitFullscreen()
                 UiState.showSignIn = false
+                UiState.showSwitchChannel = false
                 UiState.showSettings = false
                 UiState.showIntegrations = false
                 entry.browseId?.let { browseId ->
@@ -925,7 +927,6 @@ fun NavigationButtons(colorScheme: ColorScheme) {
                 entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
             }
         },
-        enabled = NavigationState.canGoForward,
         modifier = Modifier.size(40.dp),
     ) {
         Icon(

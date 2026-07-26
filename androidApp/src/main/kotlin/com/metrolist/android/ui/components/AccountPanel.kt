@@ -62,6 +62,7 @@ fun AccountPanel(
     onDismiss: () -> Unit,
     onNavigateToLogin: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
+    onNavigateToSwitchChannel: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onLogout: () -> Unit,
@@ -251,6 +252,18 @@ fun AccountPanel(
                                             )
                                         },
                                         onClick = { Settings.shared.ytmSync = !Settings.shared.ytmSync },
+                                    ),
+                                )
+                                add(
+                                    Material3SettingsItem(
+                                        icon = MetrolistIcons.Outlined.AccountCircle,
+                                        iconContainerColor = tonicColors.second,
+                                        iconTint = tonicColors.first,
+                                        title = { Text(stringResource(R.string.switch_youtube_channel)) },
+                                        onClick = {
+                                            onDismiss()
+                                            onNavigateToSwitchChannel()
+                                        },
                                     ),
                                 )
                             }

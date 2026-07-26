@@ -16,4 +16,8 @@ object Strings {
     const val back = "Back"
     const val dismiss = "Dismiss"
     const val save_changes = "Save changes"
+
+    const val account_picker_title = "Choose a YouTube channel"
+    const val account_picker_subtitle = "This Google account has multiple channels. Pick the one you want to use."
+    const val account_picker_confirm = "Continue"
 }

@@ -12,9 +12,16 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +53,10 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.api.innertube.models.AccountInfo
+import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
@@ -55,12 +65,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
+private enum class LoginStage {
+    Authenticating,
+    CheckingAccounts,
+    SelectingAccount,
+    SwitchingAccount,
+    Completing,
+}
+
+private data class AuthData(
+    val cookie: String,
+    val visitorData: String,
+    val dataSyncId: String,
+    val authUser: String,
+)
+
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginScreen(
     onNavigateBack: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
+    isSwitchingChannel: Boolean = false,
 ) {
     BlockScreenshots()
 
@@ -68,7 +94,7 @@ fun LoginScreen(
     val resources = LocalResources.current
     val authManager = AuthManager()
     val coroutineScope = rememberCoroutineScope()
-    var hasCompletedLogin by remember { mutableStateOf(false) }
+    var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val isTv = LocalIsTv.current
@@ -77,11 +103,158 @@ fun LoginScreen(
     val jsInterface = remember { LoginJsInterface() }
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var pendingAccounts by remember { mutableStateOf<List<AccountsListResponse.Account>?>(null) }
+    var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
+
+    fun navigateToSignInUrl(signinUrl: String?) {
+        val url = signinUrl ?: return
+        val absoluteUrl =
+            when {
+                url.startsWith("http://") || url.startsWith("https://") -> url
+                url.startsWith("/") -> "https://music.youtube.com$url"
+                else -> "https://music.youtube.com/$url"
+            }
+        loginStage = LoginStage.SwitchingAccount
+        webViewRef?.loadUrl(absoluteUrl)
+    }
+
+    suspend fun extractAuthData(webView: WebView?): AuthData? {
+        val view = webView ?: return null
+        val cookie = CookieManager.getInstance().getCookie(view.url)
+
+        val visitorDataDeferred = CompletableDeferred<String?>()
+        val dataSyncIdDeferred = CompletableDeferred<String?>()
+        val authUserDeferred = CompletableDeferred<String?>()
+
+        jsInterface.onVisitorDataReceived = { vData ->
+            if (!visitorDataDeferred.isCompleted) visitorDataDeferred.complete(vData)
+        }
+        jsInterface.onDataSyncIdReceived = { dSyncId ->
+            if (!dataSyncIdDeferred.isCompleted) dataSyncIdDeferred.complete(dSyncId)
+        }
+        jsInterface.onAuthUserReceived = { authUser ->
+            if (!authUserDeferred.isCompleted) authUserDeferred.complete(authUser)
+        }
+
+        view.loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
+        view.loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
+        view.loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
+
+        val visitorData = visitorDataDeferred.await() ?: ""
+        val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
+        val authUser = authUserDeferred.await() ?: "0"
+
+        return if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
+            null
+        } else {
+            AuthData(cookie, visitorData, dataSyncId, authUser)
+        }
+    }
+
+    suspend fun finalizeLogin(authData: AuthData) {
+        try {
+            authManager.saveCredentials(
+                cookie = authData.cookie,
+                visitorData = authData.visitorData,
+                dataSyncId = authData.dataSyncId,
+                accountInfo = AccountInfo("", null, null, null),
+                authUser = authData.authUser,
+            )
+            authManager.fetchAndSaveAccountInfo()
+
+            delay(300.milliseconds)
+
+            webViewRef?.apply {
+                stopLoading()
+                clearHistory()
+                clearCache(true)
+                clearFormData()
+            }
+
+            if (isSwitchingChannel) {
+                onNavigateBack()
+            } else {
+                context.packageManager
+                    .getLaunchIntentForPackage(context.packageName)
+                    ?.apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    }?.let(context::startActivitySafely)
+            }
+        } catch (e: Exception) {
+            errorMessage = resources.getString(R.string.login_failed_with_error, e.message)
+            loginStage = LoginStage.Authenticating
+        }
+    }
+
+    suspend fun checkAvailableAccounts(authData: AuthData) {
+        loginStage = LoginStage.CheckingAccounts
+        authManager.saveCredentials(
+            cookie = authData.cookie,
+            visitorData = authData.visitorData,
+            dataSyncId = authData.dataSyncId,
+            accountInfo = AccountInfo("", null, null, null),
+            authUser = authData.authUser,
+        )
+
+        val accounts =
+            try {
+                GlobalYouTubeRepository.instance.getAccountsList()
+            } catch (e: Exception) {
+                emptyList()
+            }
+
+        if (accounts.size > 1) {
+            pendingAccounts = accounts
+            selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
+            loginStage = LoginStage.SelectingAccount
+        } else {
+            finalizeLogin(authData)
+        }
+    }
+
+    fun onPageFinishedForLogin(url: String?) {
+        val pageUri = url?.toUri() ?: return
+        if (pageUri.scheme != "https" || pageUri.host != "music.youtube.com") return
+
+        when (loginStage) {
+            LoginStage.Authenticating -> {
+                coroutineScope.launch {
+                    val authData =
+                        extractAuthData(webViewRef) ?: run {
+                            errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                            loginStage = LoginStage.Authenticating
+                            return@launch
+                        }
+                    checkAvailableAccounts(authData)
+                }
+            }
+
+            LoginStage.SwitchingAccount -> {
+                coroutineScope.launch {
+                    val authData =
+                        extractAuthData(webViewRef) ?: run {
+                            errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                            loginStage = LoginStage.Authenticating
+                            return@launch
+                        }
+                    finalizeLogin(authData)
+                }
+            }
+
+            else -> {
+                // Other stages do not react to page loads.
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.sign_in_to_youtube_music)) },
+                title = {
+                    Text(
+                        stringResource(if (isSwitchingChannel) R.string.switch_youtube_channel else R.string.sign_in_to_youtube_music),
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -122,82 +295,7 @@ fun LoginScreen(
                                         url: String?,
                                     ) {
                                         isLoading = false
-                                        val pageUri = url?.toUri()
-                                        if (
-                                            pageUri?.scheme == "https" &&
-                                            pageUri.host == "music.youtube.com" &&
-                                            !hasCompletedLogin
-                                        ) {
-                                            hasCompletedLogin = true
-
-                                            val cookie = CookieManager.getInstance().getCookie(url)
-
-                                            val visitorDataDeferred = CompletableDeferred<String?>()
-                                            val dataSyncIdDeferred = CompletableDeferred<String?>()
-                                            val authUserDeferred = CompletableDeferred<String?>()
-
-                                            jsInterface.onVisitorDataReceived = { vData ->
-                                                if (!visitorDataDeferred.isCompleted) {
-                                                    visitorDataDeferred.complete(vData)
-                                                }
-                                            }
-                                            jsInterface.onDataSyncIdReceived = { dSyncId ->
-                                                if (!dataSyncIdDeferred.isCompleted) {
-                                                    dataSyncIdDeferred.complete(dSyncId)
-                                                }
-                                            }
-                                            jsInterface.onAuthUserReceived = { authUser ->
-                                                if (!authUserDeferred.isCompleted) {
-                                                    authUserDeferred.complete(authUser)
-                                                }
-                                            }
-
-                                            loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
-                                            loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
-                                            loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
-
-                                            coroutineScope.launch {
-                                                val visitorData = visitorDataDeferred.await() ?: ""
-                                                val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
-                                                val authUser = authUserDeferred.await() ?: "0"
-
-                                                if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
-                                                    errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
-                                                    hasCompletedLogin = false
-                                                    return@launch
-                                                }
-
-                                                try {
-                                                    authManager.saveCredentials(
-                                                        cookie = cookie,
-                                                        visitorData = visitorData,
-                                                        dataSyncId = dataSyncId,
-                                                        accountInfo = AccountInfo("", null, null, null),
-                                                        authUser = authUser,
-                                                    )
-
-                                                    authManager.fetchAndSaveAccountInfo()
-
-                                                    delay(300.milliseconds)
-
-                                                    webViewRef?.apply {
-                                                        stopLoading()
-                                                        clearHistory()
-                                                        clearCache(true)
-                                                        clearFormData()
-                                                    }
-
-                                                    context.packageManager
-                                                        .getLaunchIntentForPackage(context.packageName)
-                                                        ?.apply {
-                                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                                        }?.let(context::startActivitySafely)
-                                                } catch (e: Exception) {
-                                                    errorMessage = resources.getString(R.string.login_failed_with_error, e.message)
-                                                    hasCompletedLogin = false
-                                                }
-                                            }
-                                        }
+                                        onPageFinishedForLogin(url)
                                     }
 
                                     override fun onReceivedError(
@@ -228,22 +326,8 @@ fun LoginScreen(
                                         url: String,
                                     ): Boolean = handleNavigation(url.toUri())
 
-                                    private fun handleNavigation(uri: android.net.Uri): Boolean {
-                                        val host = uri.host.orEmpty().lowercase()
-                                        val trusted =
-                                            uri.scheme == "https" &&
-                                                (
-                                                    host == "google.com" ||
-                                                        host.endsWith(".google.com") ||
-                                                        host == "youtube.com" ||
-                                                        host.endsWith(".youtube.com")
-                                                )
-                                        if (trusted) return false
-                                        if (uri.scheme == "http" || uri.scheme == "https") {
-                                            webViewContext.startActivitySafely(Intent(Intent.ACTION_VIEW, uri))
-                                        }
-                                        return true
-                                    }
+                                    private fun handleNavigation(uri: android.net.Uri): Boolean =
+                                        uri.scheme != "http" && uri.scheme != "https"
                                 }
                             settings.apply {
                                 javaScriptEnabled = true
@@ -260,7 +344,13 @@ fun LoginScreen(
                             webChromeClient = WebChromeClient()
                             addJavascriptInterface(jsInterface, "Android")
                             isLoading = true
-                            loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
+                            loadUrl(
+                                if (isSwitchingChannel) {
+                                    "https://music.youtube.com"
+                                } else {
+                                    "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
+                                },
+                            )
                         }
                     },
                 )
@@ -285,9 +375,7 @@ fun LoginScreen(
                     },
                     confirmButton = {
                         Button(
-                            onClick = {
-                                tvWarningAccepted = true
-                            },
+                            onClick = { tvWarningAccepted = true },
                             modifier =
                                 Modifier.tvFocusHighlight(
                                     RoundedCornerShape(100.dp),
@@ -297,7 +385,7 @@ fun LoginScreen(
                 )
             }
 
-            if (tvWarningAccepted && isLoading) {
+            if (tvWarningAccepted && isLoading && loginStage != LoginStage.SelectingAccount) {
                 ContainedLoadingIndicator(
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -319,7 +407,7 @@ fun LoginScreen(
                     Button(
                         onClick = {
                             errorMessage = null
-                            hasCompletedLogin = false
+                            loginStage = LoginStage.Authenticating
                             webViewRef?.reload()
                         },
                         modifier = Modifier.padding(top = 16.dp),
@@ -328,10 +416,64 @@ fun LoginScreen(
                     }
                 }
             }
+
+            if (loginStage == LoginStage.SelectingAccount) {
+                val accounts = pendingAccounts
+                if (accounts != null) {
+                    AlertDialog(
+                        onDismissRequest = { },
+                        title = { Text(stringResource(R.string.choose_youtube_channel)) },
+                        text = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.choose_youtube_channel_description),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                                ) {
+                                    AccountPickerList(
+                                        accounts = accounts,
+                                        selectedAccount = selectedAccount,
+                                        onAccountSelected = { selectedAccount = it },
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    val account = selectedAccount ?: return@Button
+                                    if (account.isSelected) {
+                                        loginStage = LoginStage.Completing
+                                        coroutineScope.launch {
+                                            val authData =
+                                                extractAuthData(webViewRef) ?: run {
+                                                    errorMessage = resources.getString(R.string.authentication_data_extraction_failed)
+                                                    loginStage = LoginStage.Authenticating
+                                                    return@launch
+                                                }
+                                            finalizeLogin(authData)
+                                        }
+                                    } else {
+                                        navigateToSignInUrl(account.signinUrl)
+                                    }
+                                },
+                            ) {
+                                Text(stringResource(R.string.continue_action))
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 
-    BackHandler(enabled = webViewRef?.canGoBack() == true && errorMessage == null) {
+    BackHandler(enabled = webViewRef?.canGoBack() == true && errorMessage == null && loginStage == LoginStage.Authenticating) {
         webViewRef?.goBack()
     }
 }

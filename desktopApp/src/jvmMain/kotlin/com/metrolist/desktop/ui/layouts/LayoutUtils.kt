@@ -110,6 +110,7 @@ object LayoutUtils {
         remember(
             searchText,
             UiState.showSignIn,
+            UiState.showSwitchChannel,
             UiState.showIntegrations,
             PlaylistAlbumState.selectedLocalPlaylist,
             ArtistState.selectedArtistId,
@@ -215,6 +216,7 @@ object LayoutUtils {
     ) {
         PlayerState.exitFullscreen()
         UiState.showSignIn = false
+        UiState.showSwitchChannel = false
         UiState.showSettings = false
         UiState.showIntegrations = false
         PlaylistAlbumState.selectedLocalPlaylist = null

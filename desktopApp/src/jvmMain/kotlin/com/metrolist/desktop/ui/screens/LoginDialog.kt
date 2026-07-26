@@ -1,16 +1,26 @@
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -19,6 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
+import com.metrolist.shared.api.innertube.models.AccountInfo
+import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
+import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.Strings
+import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.clearWebCookies
@@ -30,23 +46,33 @@ import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
+private enum class LoginStage {
+    Authenticating,
+    CheckingAccounts,
+    SelectingAccount,
+    SwitchingAccount,
+    Completing,
+}
+
 @Composable
 fun LoginDialog(
     onDismissRequest: () -> Unit,
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    isSwitchingChannel: Boolean = false,
 ) {
     var loginCompleted by remember { mutableStateOf(false) }
     var cleanupRequested by remember { mutableStateOf(false) }
     var cleanupError by remember { mutableStateOf<String?>(null) }
     var cleanupAttempt by remember { mutableStateOf(0) }
     val requestDismiss: () -> Unit = {
-        if (loginCompleted) {
+        if (loginCompleted || isSwitchingChannel) {
             onDismissRequest()
         } else {
             cleanupRequested = true
@@ -57,7 +83,7 @@ fun LoginDialog(
 
     DialogWindow(
         onCloseRequest = requestDismiss,
-        title = "Sign In - YouTube Music",
+        title = if (isSwitchingChannel) "Switch YouTube channel" else "Sign In - YouTube Music",
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
@@ -96,6 +122,7 @@ fun LoginDialog(
                     onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
                 },
                 onDismissRequest = requestDismiss,
+                isSwitchingChannel = isSwitchingChannel,
             )
         }
     }
@@ -105,6 +132,7 @@ fun LoginDialog(
 private fun WebViewContent(
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
     onDismissRequest: () -> Unit,
+    isSwitchingChannel: Boolean,
 ) {
     val webViewDataDirectory =
         remember {
@@ -118,14 +146,109 @@ private fun WebViewContent(
         }
         return
     }
+    val initialUrl =
+        if (isSwitchingChannel) {
+            "https://music.youtube.com"
+        } else {
+            "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
+        }
     val webViewState =
-        rememberWebViewState("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com").apply {
+        rememberWebViewState(initialUrl).apply {
             webSettings.desktopWebSettings.dataDirectory = webViewDataDirectory.getOrNull()
+            webSettings.desktopWebSettings.initScript = LOGIN_WEBVIEW_INIT_SCRIPT
             webSettings.customUserAgentString = buildBrowserUserAgent()
         }
     val navigator = rememberWebViewNavigator()
+    val coroutineScope = rememberCoroutineScope()
+    var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
+    var pendingAccounts by remember { mutableStateOf<List<AccountsListResponse.Account>?>(null) }
+    var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
     var hasCompletedLogin by remember { mutableStateOf(false) }
     var completionAttempt by remember { mutableStateOf(0) }
+    val authManager = remember { AuthManager() }
+
+    suspend fun extractAuthData(): AuthData? {
+        val maxAttempts = 8
+        repeat(maxAttempts) { attempt ->
+            if (hasCompletedLogin) return null
+            if (attempt > 0) delay(500L)
+
+            val urlCookies =
+                try {
+                    val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
+                    val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
+                    val rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
+                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies)
+                } catch (e: Exception) {
+                    println("Cookie manager failed (${e::class.simpleName})")
+                    emptyList()
+                }
+            val nativeCookies =
+                if (OsUtil.isWindows && !hasAuthCookie(buildCookieString(urlCookies))) {
+                    readNativeCookiePairs(webViewState.cookieManager)
+                } else {
+                    emptyList()
+                }
+            val cookieString = buildCookieString(urlCookies + nativeCookies)
+            val visitorData =
+                normalizeJsValue(
+                    evaluateJs(
+                        navigator,
+                        "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
+                    ),
+                ).ifBlank { cookieValue(cookieString, "VISITOR_INFO1_LIVE") }
+            val dataSyncId =
+                normalizeJsValue(
+                    evaluateJs(
+                        navigator,
+                        "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
+                    ),
+                ).substringBefore("||")
+            val authUser =
+                normalizeJsValue(
+                    evaluateJs(
+                        navigator,
+                        "(window.yt && window.yt.config_ && window.yt.config_.SESSION_INDEX) || '0'",
+                    ),
+                ).ifBlank { "0" }
+
+            if (hasAuthCookie(cookieString) && visitorData.isNotBlank()) {
+                return AuthData(cookieString, visitorData, dataSyncId, authUser)
+            }
+        }
+        return null
+    }
+
+    suspend fun finalizeLogin(authData: AuthData) {
+        hasCompletedLogin = true
+        onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
+    }
+
+    suspend fun checkAvailableAccounts(authData: AuthData) {
+        loginStage = LoginStage.CheckingAccounts
+        authManager.saveCredentials(
+            cookie = authData.cookie,
+            visitorData = authData.visitorData,
+            dataSyncId = authData.dataSyncId,
+            accountInfo = AccountInfo("", null, null, null),
+            authUser = authData.authUser,
+        )
+
+        val accounts =
+            try {
+                GlobalYouTubeRepository.instance.getAccountsList()
+            } catch (e: Exception) {
+                emptyList()
+            }
+
+        if (accounts.size > 1) {
+            pendingAccounts = accounts
+            selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
+            loginStage = LoginStage.SelectingAccount
+        } else {
+            finalizeLogin(authData)
+        }
+    }
 
     LaunchedEffect(webViewState, navigator, completionAttempt) {
         snapshotFlow { webViewState.loadingState }
@@ -134,55 +257,26 @@ private fun WebViewContent(
                 if (hasCompletedLogin) return@collect
 
                 val lastLoadedUrl = webViewState.lastLoadedUrl ?: return@collect
-                if (!lastLoadedUrl.startsWith("https://music.youtube.com/") && lastLoadedUrl != "https://music.youtube.com") return@collect
+                if (
+                    !lastLoadedUrl.startsWith("https://music.youtube.com/") &&
+                    lastLoadedUrl != "https://music.youtube.com"
+                ) {
+                    return@collect
+                }
 
-                val maxAttempts = 8
-                repeat(maxAttempts) { attempt ->
-                    if (hasCompletedLogin) return@repeat
-                    if (attempt > 0) delay(500L)
+                when (loginStage) {
+                    LoginStage.Authenticating -> {
+                        val authData = extractAuthData() ?: return@collect
+                        checkAvailableAccounts(authData)
+                    }
 
-                    val urlCookies =
-                        try {
-                            val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
-                            val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
-                            val rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
-                            buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies)
-                        } catch (e: Exception) {
-                            println("Cookie manager failed (${e::class.simpleName})")
-                            emptyList()
-                        }
-                    val nativeCookies =
-                        if (OsUtil.isWindows && !hasAuthCookie(buildCookieString(urlCookies))) {
-                            readNativeCookiePairs(webViewState.cookieManager)
-                        } else {
-                            emptyList()
-                        }
-                    val cookieString = buildCookieString(urlCookies + nativeCookies)
-                    val visitorData =
-                        normalizeJsValue(
-                            evaluateJs(
-                                navigator,
-                                "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
-                            ),
-                        ).ifBlank { cookieValue(cookieString, "VISITOR_INFO1_LIVE") }
-                    val dataSyncId =
-                        normalizeJsValue(
-                            evaluateJs(
-                                navigator,
-                                "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
-                            ),
-                        ).substringBefore("||")
-                    val authUser =
-                        normalizeJsValue(
-                            evaluateJs(
-                                navigator,
-                                "(window.yt && window.yt.config_ && window.yt.config_.SESSION_INDEX) || '0'",
-                            ),
-                        ).ifBlank { "0" }
+                    LoginStage.SwitchingAccount -> {
+                        val authData = extractAuthData() ?: return@collect
+                        finalizeLogin(authData)
+                    }
 
-                    if (hasAuthCookie(cookieString) && visitorData.isNotBlank()) {
-                        hasCompletedLogin = true
-                        onAuthDataExtracted(cookieString, visitorData, dataSyncId, authUser)
+                    else -> {
+                        // No action for other stages on page finish.
                     }
                 }
             }
@@ -194,14 +288,105 @@ private fun WebViewContent(
             navigator = navigator,
             modifier = Modifier.fillMaxSize(),
         )
-        Button(
-            onClick = { completionAttempt++ },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        ) {
-            Text("Complete sign-in")
+
+        if (loginStage == LoginStage.SelectingAccount) {
+            val accounts = pendingAccounts
+            if (accounts != null) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(
+                        text = Strings.account_picker_title,
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text(
+                        text = Strings.account_picker_subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                    ) {
+                        AccountPickerList(
+                            accounts = accounts,
+                            selectedAccount = selectedAccount,
+                            onAccountSelected = { selectedAccount = it },
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val account = selectedAccount ?: return@Button
+                            if (account.isSelected) {
+                                loginStage = LoginStage.Completing
+                                coroutineScope.launch {
+                                    val authData = extractAuthData() ?: return@launch
+                                    finalizeLogin(authData)
+                                }
+                            } else {
+                                val signinUrl = account.signinUrl ?: return@Button
+                                val absoluteUrl =
+                                    when {
+                                        signinUrl.startsWith("http://") || signinUrl.startsWith("https://") -> signinUrl
+                                        signinUrl.startsWith("/") -> "https://music.youtube.com$signinUrl"
+                                        else -> "https://music.youtube.com/$signinUrl"
+                                    }
+                                loginStage = LoginStage.SwitchingAccount
+                                navigator.loadUrl(absoluteUrl)
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.End),
+                    ) {
+                        Text(Strings.account_picker_confirm)
+                    }
+                }
+            }
+        } else if (loginStage != LoginStage.CheckingAccounts && loginStage != LoginStage.Completing) {
+            Button(
+                onClick = { completionAttempt++ },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            ) {
+                Text("Complete sign-in")
+            }
         }
     }
 }
+
+private data class AuthData(
+    val cookie: String,
+    val visitorData: String,
+    val dataSyncId: String,
+    val authUser: String,
+)
+
+private const val LOGIN_WEBVIEW_INIT_SCRIPT =
+    """
+    window.open = function(url) {
+        if (typeof url === 'string' && url.length > 0) {
+            window.location.assign(url);
+        }
+        return window;
+    };
+    document.addEventListener('click', function(event) {
+        var element = event.target;
+        while (element && element.tagName !== 'A') {
+            element = element.parentElement;
+        }
+        if (element && element.target === '_blank' && element.href) {
+            event.preventDefault();
+            window.location.assign(element.href);
+        }
+    }, true);
+    document.addEventListener('submit', function(event) {
+        if (event.target && event.target.target && event.target.target !== '_self') {
+            event.target.target = '_self';
+        }
+    }, true);
+    """
 
 private fun normalizeJsValue(value: String?): String {
     val raw = value?.trim()?.trim('"') ?: ""

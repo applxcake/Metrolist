@@ -243,6 +243,7 @@ fun AccountMenu(
                                     onClick = {
                                         animateDismiss()
                                         UiState.showSignIn = true
+                                        UiState.showSwitchChannel = false
                                         UiState.showSettings = false
                                         UiState.showIntegrations = false
                                         PlayerState.exitFullscreen()
@@ -380,6 +381,32 @@ fun AccountMenu(
                                     },
                                 )
                             }
+                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = AuthState.isSignedIn) {
+                                            animateDismiss()
+                                            UiState.showSwitchChannel = true
+                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
+                                Icon(
+                                    MetrolistIcons.Outlined.AccountCircle,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    "Switch YouTube channel",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                    color = colorScheme.onSurface.copy(alpha = enabledAlpha),
+                                )
+                            }
                         }
                     }
 
@@ -395,6 +422,7 @@ fun AccountMenu(
                                             UiState.showSettings =
                                                 false
                                             UiState.showSignIn = false
+                                            UiState.showSwitchChannel = false
                                             PlayerState.exitFullscreen()
                                         }.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -428,6 +456,7 @@ fun AccountMenu(
                                             UiState.showSettings = true
                                             UiState.showSignIn =
                                                 false
+                                            UiState.showSwitchChannel = false
                                             UiState.showIntegrations = false
                                             PlayerState.exitFullscreen()
                                         }.padding(horizontal = 16.dp, vertical = 14.dp),

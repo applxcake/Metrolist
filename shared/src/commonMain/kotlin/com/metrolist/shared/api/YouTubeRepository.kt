@@ -4,10 +4,12 @@ import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.api.innertube.models.response.AccountMenuResponse
+import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
 import com.metrolist.shared.api.innertube.models.response.BrowseResponse
 import com.metrolist.shared.api.innertube.models.response.CreatePlaylistResponse
 import com.metrolist.shared.api.innertube.models.response.GetQueueResponse
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.shared.api.innertube.models.response.parseAccountsListFallback
 import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
@@ -750,6 +752,40 @@ class YouTubeRepository(
                     .e(TAG, "getAccountInfo raw parse also failed: ${e2.message}", e2)
             }
             null
+        }
+
+    suspend fun getAccountsList(): List<AccountsListResponse.Account> =
+        try {
+            val httpResponse = innerTube.accountsList(YouTubeClient.WEB_REMIX)
+            if (httpResponse.status.value == 401) {
+                if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
+                    invalidateExpiredSession()
+                }
+                return emptyList()
+            }
+            val response = httpResponse.body<AccountsListResponse>()
+            response.extractAccounts()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "getAccountsList typed parse failed: ${e.message}", e)
+            try {
+                val httpResponse = innerTube.accountsList(YouTubeClient.WEB_REMIX)
+                if (httpResponse.status.value == 401) {
+                    if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
+                        invalidateExpiredSession()
+                    }
+                    return emptyList()
+                }
+                val rawBody = httpResponse.bodyAsText()
+                YtLogger.d(TAG, "getAccountsList raw response (first 500 chars): ${rawBody.take(500)}")
+                Json.parseToJsonElement(rawBody).jsonObject.parseAccountsListFallback()
+            } catch (e2: CancellationException) {
+                throw e2
+            } catch (e2: Exception) {
+                YtLogger.e(TAG, "getAccountsList raw parse also failed: ${e2.message}", e2)
+                emptyList()
+            }
         }
 
     private fun invalidateExpiredSession(expectedSession: InnerTube.SessionSnapshot? = null) {
