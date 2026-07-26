@@ -31,6 +31,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -312,7 +313,8 @@ internal fun SimpleWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying) {
+        val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
                 return@LaunchedEffect
@@ -339,7 +341,7 @@ internal fun SimpleWordAnimation(
                     animState.globalX.snapTo(startValue)
                 }
 
-                val remainingMs = (dur - elapsed).toInt()
+                val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
                     withContext(FixedMotionDurationScale) {
                         animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))

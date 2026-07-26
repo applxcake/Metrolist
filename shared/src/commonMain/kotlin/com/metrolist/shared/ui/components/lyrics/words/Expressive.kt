@@ -37,6 +37,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
@@ -501,13 +502,14 @@ internal fun ExpressiveWordAnimation(
         val animState = remember(mainText) { LyricAnimationState() }
 
         val sylSungFactors = remember(alignedSyllables) { alignedSyllables.map { Animatable(0f) } }
+        val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
         if (isActiveLine) {
             alignedSyllables.forEachIndexed { idx, s ->
                 val ssMs = (s.syllable.startTime * 1000).toLong()
                 val seMs = (s.syllable.endTime * 1000).toLong()
                 val isActive = currentPosition in ssMs..seMs
                 val isSung = currentPosition > seMs
-                LaunchedEffect(isActive, isSung, isPlaying) {
+                LaunchedEffect(isActive, isSung, isPlaying, playbackSpeed) {
                     if (!isPlaying) {
                         sylSungFactors[idx].stop()
                         return@LaunchedEffect
@@ -522,8 +524,8 @@ internal fun ExpressiveWordAnimation(
                             isActive -> {
                                 val startProgress = ((currentPosition - ssMs).toFloat() / (seMs - ssMs).coerceAtLeast(1)).coerceIn(0f, 1f)
                                 anim.snapTo(startProgress)
-                                val remainingMs = (seMs - currentPosition).coerceAtLeast(16L)
-                                anim.animateTo(1f, tween(remainingMs.toInt(), easing = LinearEasing))
+                                val remainingMs = (((seMs - currentPosition) / playbackSpeed).coerceAtLeast(16f)).toInt()
+                                anim.animateTo(1f, tween(remainingMs, easing = LinearEasing))
                             }
 
                             else -> {
@@ -590,7 +592,7 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying) {
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
                 return@LaunchedEffect
@@ -617,7 +619,7 @@ internal fun ExpressiveWordAnimation(
                     animState.globalX.snapTo(startValue)
                 }
 
-                val remainingMs = (dur - elapsed).toInt()
+                val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
                     withContext(FixedMotionDurationScale) {
                         animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))

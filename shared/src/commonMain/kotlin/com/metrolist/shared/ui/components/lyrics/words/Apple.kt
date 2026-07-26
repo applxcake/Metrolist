@@ -38,6 +38,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
@@ -531,7 +532,8 @@ internal fun AppleWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying) {
+        val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
             if (!isPlaying) {
                 animState.globalX.stop()
                 return@LaunchedEffect
@@ -558,7 +560,7 @@ internal fun AppleWordAnimation(
                     animState.globalX.snapTo(startValue)
                 }
 
-                val remainingMs = (dur - elapsed).toInt()
+                val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
                 if (remainingMs > 0) {
                     withContext(FixedMotionDurationScale) {
                         animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
@@ -640,7 +642,7 @@ internal fun AppleWordAnimation(
                 val wordActive = isActiveLine && vc.isHeavy && currentPosition >= vc.wordStartMs
                 val growAnim = animState.growAnimFor(idx)
 
-                LaunchedEffect(wordActive, seekGeneration.value, isPlaying) {
+                LaunchedEffect(wordActive, seekGeneration.value, isPlaying, playbackSpeed) {
                     if (!isPlaying) {
                         growAnim.stop()
                         return@LaunchedEffect
@@ -650,7 +652,7 @@ internal fun AppleWordAnimation(
                             if (growAnim.value < 0.05f) {
                                 growAnim.snapTo(0f)
                             } else {
-                                val remaining = ((1f - growAnim.value) * growDuration).toInt()
+                                val remaining = (((1f - growAnim.value) * growDuration) / playbackSpeed).toInt()
                                 growAnim.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
                             }
                         } else {
@@ -661,15 +663,15 @@ internal fun AppleWordAnimation(
                                 growAnim.animateTo(
                                     1f,
                                     tween(
-                                        durationMillis = growDuration.toInt(),
-                                        delayMillis = (-elapsedSinceOwnStart).toInt(),
+                                        durationMillis = (growDuration / playbackSpeed).toInt(),
+                                        delayMillis = ((-elapsedSinceOwnStart) / playbackSpeed).toInt(),
                                         easing = LinearEasing,
                                     ),
                                 )
                             } else {
                                 val progress = (elapsedSinceOwnStart.toFloat() / growDuration.toFloat()).coerceIn(0f, 1f)
                                 growAnim.snapTo(progress)
-                                val remainingMs = ((1f - progress) * growDuration).toInt()
+                                val remainingMs = (((1f - progress) * growDuration) / playbackSpeed).toInt()
                                 if (remainingMs > 0) {
                                     growAnim.animateTo(1f, tween(durationMillis = remainingMs, easing = LinearEasing))
                                 }
