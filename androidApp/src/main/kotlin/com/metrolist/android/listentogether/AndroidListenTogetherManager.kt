@@ -130,7 +130,6 @@ object AndroidListenTogetherManager {
     private const val MAX_DRIFT_SPEED_DELTA = 0.015f
     private const val MAX_DRIFT_CORRECTION_DURATION_MS = 60_000L
     private const val MAX_LOG_ENTRIES = 500
-    private const val MAX_FRAME_SIZE_BYTES = 256L * 1024
     private const val LIST_SEPARATOR = "\n"
     private val logTimestampFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
 
@@ -212,9 +211,8 @@ object AndroidListenTogetherManager {
 
     private val client =
         HttpClient(OkHttp) {
-            install(WebSockets) {
-                maxFrameSize = MAX_FRAME_SIZE_BYTES
-            }
+            // OkHttp rejects Ktor's maxFrameSize override; the codec enforces the envelope limit.
+            install(WebSockets)
             install(HttpTimeout) {
                 connectTimeoutMillis = 30_000
                 requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
