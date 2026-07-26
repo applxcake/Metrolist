@@ -2,7 +2,6 @@ package com.metrolist.android.ui.components
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -25,12 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalSharedTransitionScope
 import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.R
@@ -91,7 +89,6 @@ fun SideMenu(
     val accountImageUrl = authManager.accountThumbnail
     val isLoggedIn = authManager.isLoggedIn
     val palette = MaterialTheme.colorScheme
-    val tonicColors = Pair(palette.onPrimaryContainer, palette.primaryContainer)
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var horizontalSwipe by remember(isOpen) { mutableFloatStateOf(0f) }
@@ -138,7 +135,10 @@ fun SideMenu(
             modifier = Modifier.padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(modifier = Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
                 val sharedScope = LocalSharedTransitionScope.current
                 val menuVisibilityScope = LocalSideMenuVisibilityScope.current
                 val avatarSharedModifier =
@@ -153,32 +153,70 @@ fun SideMenu(
                     } else {
                         Modifier
                     }
-                Box(
-                    modifier =
-                        avatarSharedModifier
-                            .size(80.dp)
-                            .clip(CircleShape)
-                            .background(if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainer)
-                            .clickable {
-                                if (!isLoggedIn) {
-                                    onClose()
-                                    onNavigateToLogin()
-                                }
+                Box(modifier = Modifier.size(width = 104.dp, height = 88.dp)) {
+                    Box(
+                        modifier =
+                            avatarSharedModifier
+                                .align(Alignment.Center)
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(if (Settings.shared.pureBlack) Color.Black else palette.surfaceContainer)
+                                .clickable {
+                                    if (!isLoggedIn) {
+                                        onClose()
+                                        onNavigateToLogin()
+                                    }
+                                },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isLoggedIn && accountImageUrl.isNotEmpty()) {
+                            AsyncImage(
+                                url = accountImageUrl,
+                                contentDescription = accountName,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            )
+                        } else {
+                            Icon(
+                                MetrolistIcons.Outlined.AccountCircle,
+                                contentDescription = null,
+                                tint = palette.onSurfaceVariant,
+                                modifier = Modifier.size(48.dp),
+                            )
+                        }
+                    }
+                    if (isLoggedIn) {
+                        FilledTonalIconButton(
+                            onClick = {
+                                onClose()
+                                onNavigateToSwitchChannel()
                             },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isLoggedIn && accountImageUrl.isNotEmpty()) {
-                        AsyncImage(
-                            url = accountImageUrl,
-                            contentDescription = accountName,
-                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                        )
-                    } else {
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(40.dp)
+                                    .tvFocusHighlight(CircleShape),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Rounded.Shuffle,
+                                contentDescription = stringResource(R.string.switch_youtube_channel),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+                if (isLoggedIn) {
+                    IconButton(
+                        onClick = { showLogoutDialog = true },
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .focusRequester(initialFocusRequester)
+                                .tvFocusHighlight(CircleShape),
+                    ) {
                         Icon(
-                            MetrolistIcons.Outlined.AccountCircle,
-                            contentDescription = null,
-                            tint = palette.onSurfaceVariant,
-                            modifier = Modifier.size(48.dp),
+                            MetrolistIcons.AutoMirrored.Outlined.Logout,
+                            contentDescription = stringResource(R.string.action_logout),
+                            tint = palette.error,
                         )
                     }
                 }
@@ -206,27 +244,6 @@ fun SideMenu(
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                OutlinedButton(
-                    onClick = { showLogoutDialog = true },
-                    modifier = Modifier.focusRequester(initialFocusRequester).tvFocusHighlight(RoundedCornerShape(14.dp)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
-                    border = BorderStroke(1.dp, palette.error),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Outlined.Logout,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.action_logout),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
                     )
                 }
             } else {
@@ -292,20 +309,11 @@ fun SideMenu(
             SectionLabel(stringResource(R.string.account))
             SideMenuItem(
                 icon = MetrolistIconsBrand.Token,
-                iconTint = tonicColors.first,
+                iconTint = palette.onSurfaceVariant,
                 label = stringResource(R.string.token_login_title),
                 onClick = {
                     onClose()
                     onNavigateToTokenLogin()
-                },
-            )
-            SideMenuItem(
-                icon = MetrolistIcons.Outlined.AccountCircle,
-                iconTint = tonicColors.first,
-                label = stringResource(R.string.switch_youtube_channel),
-                onClick = {
-                    onClose()
-                    onNavigateToSwitchChannel()
                 },
             )
             Spacer(Modifier.height(12.dp))
@@ -318,7 +326,7 @@ fun SideMenu(
         SectionLabel(stringResource(R.string.side_menu_section_app))
         SideMenuItem(
             icon = MetrolistIcons.Outlined.Extension,
-            iconTint = tonicColors.first,
+            iconTint = palette.onSurfaceVariant,
             label = stringResource(R.string.integrations),
             onClick = {
                 onClose()
@@ -327,7 +335,7 @@ fun SideMenu(
         )
         SideMenuItem(
             icon = MetrolistIcons.Outlined.Settings,
-            iconTint = tonicColors.first,
+            iconTint = palette.onSurfaceVariant,
             label = stringResource(R.string.settings),
             onClick = {
                 onClose()
@@ -365,11 +373,10 @@ fun SideMenu(
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = 0.8.sp,
         modifier = Modifier.padding(start = 28.dp, bottom = 6.dp, top = 4.dp),
     )
 }

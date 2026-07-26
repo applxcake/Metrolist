@@ -46,7 +46,7 @@ fun TokenLoginDialog(
     var dataSyncId by remember { mutableStateOf("") }
     var authUser by remember { mutableStateOf("0") }
     var showToken by remember { mutableStateOf(false) }
-    var showSensitiveWarning by remember { mutableStateOf(false) }
+    var hasSavedToken by remember { mutableStateOf(Settings.shared.innerTubeCookie.isNotBlank()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -70,6 +70,7 @@ fun TokenLoginDialog(
         visitorData = savedVisitorData
         dataSyncId = savedDataSyncId
         authUser = savedAuthUser
+        hasSavedToken = savedCookie.isNotBlank()
         rawToken =
             buildTokenText(
                 savedCookie,
@@ -78,7 +79,6 @@ fun TokenLoginDialog(
                 savedAuthUser,
             )
         showToken = false
-        showSensitiveWarning = savedCookie.isNotBlank()
     }
 
     AlertDialog(
@@ -116,9 +116,8 @@ fun TokenLoginDialog(
                     },
                     showToken = showToken,
                     onShowTokenChange = { showToken = it },
-                    showSensitiveWarning = showSensitiveWarning,
-                    onDismissSensitiveWarning = { showSensitiveWarning = false },
                     errorMessage = errorMessage,
+                    primaryAction = if (hasSavedToken) Strings.save_changes else Strings.token_login_sign_in,
                     isSaving = isSaving,
                     onSave = {
                         val normalizedCookie = sanitizeCookie(cookie)
@@ -177,11 +176,11 @@ private val desktopTokenLoginText =
         loginFailed = { reason -> Strings.token_login_error_failed.format(reason) },
         sensitiveWarningTitle = Strings.token_login_sensitive_warning_title,
         sensitiveWarning = Strings.token_login_sensitive_warning,
-        dismiss = Strings.dismiss,
         description = Strings.token_adv_login_description,
-        doNotShare = Strings.token_login_do_not_share,
         showToken = Strings.token_login_show_token,
+        hideToken = Strings.token_login_hide_token,
         tokenLabel = Strings.token_login_token_label,
         tokenPlaceholder = Strings.token_login_token_placeholder,
+        signIn = Strings.token_login_sign_in,
         saveChanges = Strings.save_changes,
     )

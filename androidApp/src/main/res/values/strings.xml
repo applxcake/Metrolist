@@ -1384,15 +1384,16 @@
     <string name="skip_silence_instant">Instantly skip silence</string>
     <string name="skip_silence_instant_desc">Jump ahead during silent moments instead of speeding up playback</string>
 
-    <string name="advanced_login">Login token</string>
-    <string name="token_login_title">Login token</string>
+    <string name="advanced_login">Advanced sign-in</string>
+    <string name="token_login_title">Advanced sign-in</string>
     <string name="token_login_show_token">Show token</string>
-    <string name="token_login_do_not_share">Do not share the token.</string>
+    <string name="token_login_hide_token">Hide token</string>
     <string name="token_login_sensitive_warning_title">Sensitive data</string>
-    <string name="token_login_sensitive_warning">This token contains sensitive data. Do not share it. Screenshots are blocked on this screen for your safety.</string>
-    <string name="token_adv_login_description">This is an ADVANCED login method. As an alternative to the web portal, you may directly enter or update your login token here. For example, this can speed up logging in on multiple devices. Please note that any invalid token formats the app fails to parse will not be accepted</string>
-    <string name="token_login_token_label">Token</string>
-    <string name="token_login_token_placeholder">Paste your full token here…</string>
+    <string name="token_login_sensitive_warning">This token can grant access to your YouTube account. Keep it private. Screenshots are blocked while the token is visible.</string>
+    <string name="token_adv_login_description">Use this only if standard YouTube sign-in does not work. Paste a complete InnerTube token to sign in or replace the token saved on this device.</string>
+    <string name="token_login_token_label">Sign-in token</string>
+    <string name="token_login_token_placeholder">Paste your complete token here…</string>
+    <string name="token_login_sign_in">Sign in</string>
     <string name="token_login_error_parsed_missing_auth">Parsed cookie is missing SAPISID/APISID. Check your token.</string>
     <string name="token_login_error_empty_cookie">Cookie cannot be empty</string>
     <string name="token_login_error_missing_auth_cookie">Cookie is missing SAPISID/APISID auth fields. Make sure you copied the full cookie.</string>
