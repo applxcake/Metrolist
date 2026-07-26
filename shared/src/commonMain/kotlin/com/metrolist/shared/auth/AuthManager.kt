@@ -7,9 +7,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.clearWebCookies
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val supportedAuthCookieNames =
     setOf(
@@ -93,8 +92,8 @@ class AuthManager {
         }
     }
 
-    fun restoreSession() {
-        CoroutineScope(Dispatchers.Default).launch {
+    suspend fun restoreSession() {
+        withContext(Dispatchers.Default) {
             val cookie = Settings.shared.innerTubeCookie
             var vData = Settings.shared.visitorData
             val dSyncId = Settings.shared.dataSyncId

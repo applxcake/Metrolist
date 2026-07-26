@@ -531,7 +531,7 @@ fun main() {
         )
     }
 
-    CoroutineScope(Dispatchers.Default).launch {
+    applicationScope.launch(Dispatchers.Default) {
         runCatching {
             org.koin.core.context.GlobalContext
                 .get()

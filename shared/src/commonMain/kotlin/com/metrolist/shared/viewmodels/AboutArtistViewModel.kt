@@ -3,8 +3,6 @@ package com.metrolist.shared.viewmodels
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +25,7 @@ data class LastFmArtistData(
 class AboutArtistViewModel(
     private val artistId: String,
     private val artistName: String,
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
+    private val scope: CoroutineScope,
 ) {
     private val _uiState = MutableStateFlow(AboutArtistUiState())
     val uiState: StateFlow<AboutArtistUiState> = _uiState.asStateFlow()

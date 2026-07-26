@@ -20,8 +20,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,7 +44,7 @@ fun mergeLibraryItems(
 ): List<YTItem> = (remote + local).distinctBy(::libraryItemKey)
 
 class LibraryViewModel(
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
+    private val scope: CoroutineScope,
     private val database: MusicDatabase? = null,
 ) {
     private val _uiState = MutableStateFlow(LibraryUiState(isLoading = database != null))
