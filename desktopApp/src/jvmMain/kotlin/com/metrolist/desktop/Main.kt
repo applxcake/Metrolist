@@ -45,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.ui.components.rememberIsWindowFullscreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -80,6 +79,7 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.ui.components.MiniplayerWindow
+import com.metrolist.desktop.ui.components.rememberIsWindowFullscreen
 import com.metrolist.desktop.ui.layouts.ComfortableLayout
 import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
@@ -164,8 +164,8 @@ fun WindowScope.App(
         }
         LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
         val windowCornerRadius =
-            if (OsUtil.isMac) {
-                16.dp
+            if (OsUtil.isMac && !UiState.isMaximized) {
+                10.dp
             } else {
                 0.dp
             }
@@ -235,7 +235,7 @@ fun WindowScope.App(
                     text = {
                         Text(
                             "Sign in again to restore YouTube account features. " +
-                                    "You can continue using downloaded and cached content offline.",
+                                "You can continue using downloaded and cached content offline.",
                         )
                     },
                     confirmButton = {
@@ -272,7 +272,7 @@ fun WindowScope.App(
                     Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(windowCornerRadius))
-                        .background(colorScheme.background)
+                        .background(colorScheme.background),
             ) {
                 DesktopShortcutLayer(
                     modifier = Modifier.fillMaxSize(),
@@ -351,7 +351,7 @@ fun WindowScope.App(
             visible = UiState.showFloatingSearch,
             enter =
                 fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
+                    scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
             exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.95f, animationSpec = tween(120)),
         ) {
             FloatingSearchOverlay(
@@ -382,10 +382,14 @@ private fun saveWindowState(
             state.position.y.value
                 .toInt()
         if (state.size.width.value >= 800) {
-            Settings.shared.savedWidth = state.size.width.value.toInt()
+            Settings.shared.savedWidth =
+                state.size.width.value
+                    .toInt()
         }
         if (state.size.height.value >= 600) {
-            Settings.shared.savedHeight = state.size.height.value.toInt()
+            Settings.shared.savedHeight =
+                state.size.height.value
+                    .toInt()
         }
     }
 }
@@ -409,9 +413,9 @@ private fun startupRuntimeAvailable(): Boolean {
         val location = System.getProperty("java.io.tmpdir")
         val message =
             "Metrolist cannot initialize its native runtime or temporary storage.\n\n" +
-                    "Location: $location\n" +
-                    "Error: ${error.message ?: error::class.simpleName}\n\n" +
-                    "Free disk space or adjust the temporary directory, then restart Metrolist."
+                "Location: $location\n" +
+                "Error: ${error.message ?: error::class.simpleName}\n\n" +
+                "Free disk space or adjust the temporary directory, then restart Metrolist."
         System.err.println(message)
         error.printStackTrace(System.err)
         if (!GraphicsEnvironment.isHeadless()) {
@@ -497,7 +501,8 @@ fun main() {
     }
 
     if (OsUtil.isMac) {
-        com.metrolist.desktop.utils.MacMediaManager.initialize()
+        com.metrolist.desktop.utils.MacMediaManager
+            .initialize()
     }
 
     AppLogger.info("Main", "Metrolist starting up")
@@ -710,8 +715,15 @@ fun main() {
             LaunchedEffect(window) {
                 try {
                     window.minimumSize = java.awt.Dimension(800, 500)
-                    val config = window.graphicsConfiguration ?: java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
-                    val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
+                    val config =
+                        window.graphicsConfiguration
+                            ?: java.awt.GraphicsEnvironment
+                                .getLocalGraphicsEnvironment()
+                                .defaultScreenDevice.defaultConfiguration
+                    val insets =
+                        java.awt.Toolkit
+                            .getDefaultToolkit()
+                            .getScreenInsets(config)
                     val bounds = config.bounds
                     val targetX = bounds.x + insets.left
                     val targetY = bounds.y + insets.top
