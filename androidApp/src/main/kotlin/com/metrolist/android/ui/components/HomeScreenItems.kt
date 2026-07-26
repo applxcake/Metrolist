@@ -7,7 +7,6 @@ package com.metrolist.android.ui.components
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -86,7 +85,6 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
-import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -159,82 +157,6 @@ fun handleItemClick(
 
         is BrowseItem -> {
             onNavigateToBrowse(item.id, item.params, item.title)
-        }
-    }
-}
-
-@Composable
-fun ChipsRow(
-    chips: List<Chip>,
-    currentValue: Chip?,
-    onValueUpdate: (Chip?) -> Unit,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-    modifier: Modifier = Modifier,
-) {
-    LazyRow(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .background(MaterialTheme.colorScheme.surface),
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(chips) { _, chip ->
-            AnimatedChip(
-                text = chip.title,
-                selected = currentValue == chip,
-                onClick = { onValueUpdate(if (currentValue == chip) null else chip) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun AnimatedChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val backgroundColor by animateColorAsState(
-        targetValue =
-            if (selected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(
-                    alpha = 0.5f,
-                )
-            },
-        animationSpec = tween(durationMillis = 200),
-        label = "backgroundColor",
-    )
-
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-        animationSpec = tween(durationMillis = 200),
-        label = "contentColor",
-    )
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50.dp),
-        color = backgroundColor,
-        modifier = Modifier.height(36.dp).tvFocusHighlight(RoundedCornerShape(50.dp)),
-    ) {
-        Box(
-            modifier =
-                Modifier.padding(
-                    horizontal = 18.dp,
-                    vertical = 0.dp,
-                ),
-            // Adjust vertical padding for fixed height
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-            )
         }
     }
 }

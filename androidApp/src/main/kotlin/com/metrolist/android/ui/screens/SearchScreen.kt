@@ -60,8 +60,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -107,11 +105,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -146,6 +143,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -1336,96 +1334,6 @@ private fun searchListItemShape(
     }
 
 @Composable
-private fun SearchFilterChips(
-    selectedFilter: SearchFilter?,
-    onFilterSelected: (SearchFilter?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyRow(
-        modifier = modifier.focusGroup().focusRestorer().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-    ) {
-        item {
-            val isSelected = selectedFilter == null
-            Surface(
-                shape = RoundedCornerShape(100.dp),
-                color =
-                    if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                modifier = Modifier.heightIn(min = 40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
-            ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .selectable(
-                                selected = isSelected,
-                                onClick = { onFilterSelected(null) },
-                                role = Role.Tab,
-                            ).padding(horizontal = 16.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.filter_all),
-                        style = MaterialTheme.typography.labelLarge,
-                        color =
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
-                }
-            }
-        }
-
-        val filters =
-            searchFilterOptions
-                .filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs }
-        items(filters) { filter ->
-            val isSelected = selectedFilter == filter
-            Surface(
-                shape = RoundedCornerShape(100.dp),
-                color =
-                    if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                modifier = Modifier.heightIn(min = 40.dp).tvFocusHighlight(RoundedCornerShape(100.dp)),
-            ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .selectable(
-                                selected = isSelected,
-                                onClick = {
-                                    if (isSelected) onFilterSelected(null) else onFilterSelected(filter)
-                                },
-                                role = Role.Tab,
-                            ).padding(horizontal = 16.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        searchFilterLabel(filter),
-                        style = MaterialTheme.typography.labelLarge,
-                        color =
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SearchResultsList(
     selectedFilter: SearchFilter?,
     onFilterSelected: (SearchFilter?) -> Unit,
@@ -1474,10 +1382,12 @@ private fun SearchResultsList(
         contentPadding = PaddingValues(bottom = 24.dp + bottomContentPadding),
     ) {
         item(key = "search_filter_chips") {
-            SearchFilterChips(
-                selectedFilter = selectedFilter,
-                onFilterSelected = onFilterSelected,
-                modifier = Modifier.padding(vertical = 8.dp),
+            ChipShelf(
+                options = searchFilterOptions.filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs },
+                selectedOption = selectedFilter,
+                onSelectionChange = onFilterSelected,
+                label = ::searchFilterLabel,
+                allLabel = stringResource(R.string.filter_all),
             )
         }
 

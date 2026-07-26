@@ -30,8 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -275,25 +274,13 @@ private fun PeriodChips(
     selected: StatisticsPeriod,
     onSelected: (StatisticsPeriod) -> Unit,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(StatisticsPeriod.entries) { period ->
-            FilterChip(
-                selected = selected == period,
-                onClick = { onSelected(period) },
-                label = { Text(text.periodLabels.getValue(period)) },
-                shape = RoundedCornerShape(50),
-                border = null,
-                colors =
-                    FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-            )
-        }
-    }
+    ChipShelf(
+        options = StatisticsPeriod.entries,
+        selectedOption = selected,
+        onSelectionChange = { it?.let(onSelected) },
+        label = { text.periodLabels.getValue(it) },
+        selectionRequired = true,
+    )
 }
 
 @Composable

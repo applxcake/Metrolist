@@ -65,7 +65,6 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
-import com.metrolist.android.ui.components.ChipsRow
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.ForgottenFavoritesHorizontalGrid
 import com.metrolist.android.ui.components.KeepListeningGrid
@@ -113,6 +112,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CoroutineScope
@@ -240,11 +240,11 @@ fun HomeScreen(
 
                 else -> {
                     item {
-                        ChipsRow(
-                            chips = uiState.chips,
-                            currentValue = selectedChip,
-                            onValueUpdate = { chip -> viewModel.toggleChip(chip) },
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        ChipShelf(
+                            options = uiState.chips,
+                            selectedOption = selectedChip,
+                            onSelectionChange = viewModel::toggleChip,
+                            label = { it.title },
                         )
                     }
 
@@ -563,7 +563,7 @@ private fun LazyListScope.renderHomeContent(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, top = 10.dp, end = 16.dp),
+                        .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -629,7 +629,7 @@ private fun LazyListScope.renderHomeContent(
                 }
             }
         } else {
-            Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp)) {
                 SectionTitle(title = stringResource(R.string.speed_dial))
 
                 SpeedDialGrid(

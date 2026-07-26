@@ -21,11 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -35,7 +33,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
@@ -73,6 +70,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -261,20 +259,13 @@ private fun LibraryHeader(
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ChipShelf(
+            options = LibraryFilter.entries,
+            selectedOption = selectedFilter,
+            onSelectionChange = onFilterChange,
+            label = { text.filterLabels.getValue(it) },
             contentPadding = PaddingValues(vertical = 8.dp),
-        ) {
-            items(LibraryFilter.entries) { filter ->
-                val selected = selectedFilter == filter
-                FilterChip(
-                    selected = selected,
-                    onClick = { onFilterChange(filter.takeUnless { selected }) },
-                    label = { Text(text.filterLabels.getValue(filter)) },
-                )
-            }
-        }
+        )
         Row(
             Modifier.fillMaxWidth().heightIn(min = SplitButtonDefaults.MediumContainerHeight),
             verticalAlignment = Alignment.CenterVertically,
