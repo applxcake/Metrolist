@@ -47,6 +47,7 @@ internal fun SimpleWordAnimation(
     focusedAlpha: Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
 ) {
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
@@ -311,7 +312,11 @@ internal fun SimpleWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying) {
+            if (!isPlaying) {
+                animState.globalX.stop()
+                return@LaunchedEffect
+            }
             if (activeSylIdx == -1) {
                 if (animState.isFirstRun) {
                     animState.globalX.snapTo(0f)

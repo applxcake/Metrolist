@@ -550,6 +550,7 @@ fun LyricsView(
                                                     textSizeMultiplier = textSizeMultiplier,
                                                     textColor = textColor,
                                                     textMeasurer = textMeasurer,
+                                                    isPlaying = isPlaying,
                                                 )
                                             }
 

@@ -55,6 +55,7 @@ internal fun ExpressiveWordAnimation(
     focusedAlpha: Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
 ) {
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
@@ -506,7 +507,11 @@ internal fun ExpressiveWordAnimation(
                 val seMs = (s.syllable.endTime * 1000).toLong()
                 val isActive = currentPosition in ssMs..seMs
                 val isSung = currentPosition > seMs
-                LaunchedEffect(isActive, isSung) {
+                LaunchedEffect(isActive, isSung, isPlaying) {
+                    if (!isPlaying) {
+                        sylSungFactors[idx].stop()
+                        return@LaunchedEffect
+                    }
                     withContext(FixedMotionDurationScale) {
                         val anim = sylSungFactors[idx]
                         when {
@@ -585,7 +590,11 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying) {
+            if (!isPlaying) {
+                animState.globalX.stop()
+                return@LaunchedEffect
+            }
             if (activeSylIdx == -1) {
                 if (animState.isFirstRun) {
                     animState.globalX.snapTo(0f)

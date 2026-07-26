@@ -70,6 +70,7 @@ internal fun InlineLyricsLine(
     textColor: Color = Color.White,
     textMeasurer: TextMeasurer,
     isInteractive: Boolean = true,
+    isPlaying: Boolean = true,
 ) {
     val animStyle =
         remember(Settings.shared.lyricsAnimationStyle) {
@@ -261,6 +262,7 @@ internal fun InlineLyricsLine(
                         focusedAlpha = focusedAlpha,
                         alignment = alignment,
                         textMeasurer = textMeasurer,
+                        isPlaying = isPlaying,
                         animationStyle = animStyle,
                     )
                 } else {
@@ -311,6 +313,7 @@ internal fun InlineLyricsLine(
                                     focusedAlpha = focusedAlpha,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
+                                    isPlaying = isPlaying,
                                     animationStyle = animStyle,
                                 )
                             } else if (bgText.isNotBlank()) {
@@ -387,6 +390,7 @@ internal fun InlineLyricsLine(
                                 alignment = alignment,
                                 textMeasurer = textMeasurer,
                                 animationStyle = animStyle,
+                                isPlaying = isPlaying,
                             )
                         } else {
                             Text(
@@ -422,6 +426,7 @@ internal fun InlineLyricsLine(
                                 alignment = alignment,
                                 textMeasurer = textMeasurer,
                                 animationStyle = animStyle,
+                                isPlaying = isPlaying,
                             )
                         } else {
                             Text(
@@ -476,6 +481,7 @@ internal fun InlineLyricsLine(
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
+                                    isPlaying = isPlaying,
                                 )
                             } else {
                                 Text(
@@ -534,6 +540,7 @@ fun WordLevelLyrics(
     focusedAlpha: Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
 ) {
     DelegatedWordLevelLyrics(
         mainText = mainText,
@@ -548,6 +555,7 @@ fun WordLevelLyrics(
         focusedAlpha = focusedAlpha,
         alignment = alignment,
         textMeasurer = textMeasurer,
+        isPlaying = isPlaying,
     )
 }
 
@@ -733,6 +741,7 @@ fun WordLevelLyrics(
     focusedAlpha: Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
     animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle),
 ) {
     DelegatedWordLevelLyrics(
@@ -748,6 +757,7 @@ fun WordLevelLyrics(
         focusedAlpha = focusedAlpha,
         alignment = alignment,
         textMeasurer = textMeasurer,
+        isPlaying = isPlaying,
         animationStyle = animationStyle,
     )
 }

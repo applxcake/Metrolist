@@ -46,6 +46,7 @@ fun WordLevelLyrics(
     focusedAlpha: Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
     animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle),
 ) {
     when (animationStyle) {
@@ -63,6 +64,7 @@ fun WordLevelLyrics(
                 focusedAlpha = focusedAlpha,
                 alignment = alignment,
                 textMeasurer = textMeasurer,
+                isPlaying = isPlaying,
             )
         }
 
@@ -80,6 +82,7 @@ fun WordLevelLyrics(
                 focusedAlpha = focusedAlpha,
                 alignment = alignment,
                 textMeasurer = textMeasurer,
+                isPlaying = isPlaying,
             )
         }
 
@@ -97,6 +100,7 @@ fun WordLevelLyrics(
                 focusedAlpha = focusedAlpha,
                 alignment = alignment,
                 textMeasurer = textMeasurer,
+                isPlaying = isPlaying,
             )
         }
 

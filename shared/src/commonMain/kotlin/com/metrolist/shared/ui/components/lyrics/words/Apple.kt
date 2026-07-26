@@ -56,6 +56,7 @@ internal fun AppleWordAnimation(
     focusedAlpha: Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
 ) {
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
@@ -530,7 +531,11 @@ internal fun AppleWordAnimation(
                 }
             }
 
-        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying) {
+            if (!isPlaying) {
+                animState.globalX.stop()
+                return@LaunchedEffect
+            }
             if (activeSylIdx == -1) {
                 if (animState.isFirstRun) {
                     animState.globalX.snapTo(0f)
@@ -635,7 +640,11 @@ internal fun AppleWordAnimation(
                 val wordActive = isActiveLine && vc.isHeavy && currentPosition >= vc.wordStartMs
                 val growAnim = animState.growAnimFor(idx)
 
-                LaunchedEffect(wordActive, seekGeneration.value) {
+                LaunchedEffect(wordActive, seekGeneration.value, isPlaying) {
+                    if (!isPlaying) {
+                        growAnim.stop()
+                        return@LaunchedEffect
+                    }
                     withContext(FixedMotionDurationScale) {
                         if (!wordActive) {
                             if (growAnim.value < 0.05f) {
