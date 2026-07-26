@@ -101,13 +101,23 @@ class AnimatedArtworkService(
             val raw = Settings.shared.animatedCoverCacheJson
             if (raw.isBlank() || raw == "{}") return
             val obj = json.parseToJsonElement(raw).jsonObject
+            var hadStaleMp4 = false
             for ((key, value) in obj) {
-                cache[key] =
+                val url =
                     when (value) {
                         is JsonNull -> null
                         is JsonPrimitive -> value.content.ifBlank { null }
                         else -> null
                     }
+                if (url != null && url.endsWith(".mp4")) {
+                    hadStaleMp4 = true
+                    continue
+                }
+                cache[key] = url
+            }
+            if (hadStaleMp4) {
+                YtLogger.d(TAG, "Discarded stale mp4 cache entries, forcing re-fetch as HLS")
+                scope.launch { saveCacheToDisk() }
             }
             YtLogger.d(TAG, "Loaded ${cache.size} entries from disk cache")
         } catch (e: Exception) {
@@ -614,14 +624,34 @@ class AnimatedArtworkService(
         collectionId: Long,
         token: String,
     ): String? {
-        val url = "https://amp-api.music.apple.com/v1/catalog/us/albums/$collectionId?extend=editorialVideo"
         try {
             val response =
-                withTimeout(10_000.milliseconds) {
-                    httpClient.get(url) {
+                withTimeout(15_000.milliseconds) {
+                    httpClient.get("https://amp-api.music.apple.com/v1/catalog/us/albums/$collectionId") {
                         header("Authorization", "Bearer $token")
                         header("Origin", "https://music.apple.com")
                         header("Accept", "application/json")
+
+                        parameter("art[url]", "f")
+                        parameter(
+                            "extend",
+                            "editorialArtwork,editorialVideo,extendedAssetUrls,offers,seoDescription,seoTitle",
+                        )
+                        parameter("fields[artists]", "name,url")
+                        parameter("fields[curators]", "name")
+                        parameter("fields[record-labels]", "name,url")
+                        parameter("format[resources]", "map")
+                        parameter("include", "record-labels,artists")
+                        parameter("include[music-videos]", "artists")
+                        parameter("include[playlists]", "curator")
+                        parameter("include[songs]", "artists,composers,albums")
+                        parameter("l", "en-GB")
+                        parameter("meta[albums:tracks]", "popularity")
+                        parameter("platform", "web")
+                        parameter(
+                            "views",
+                            "appears-on,audio-extras,more-by-artist,other-versions,related-videos,video-extras,you-might-also-like",
+                        )
                     }
                 }
             val body = response.bodyAsText()
@@ -638,29 +668,50 @@ class AnimatedArtworkService(
             }
 
             val parsed = json.parseToJsonElement(body)
-            val ev =
-                parsed.jsonObject["data"]
-                    ?.jsonArray
-                    ?.firstOrNull()
+
+            val attributes =
+                parsed.jsonObject["resources"]
+                    ?.jsonObject
+                    ?.get("albums")
+                    ?.jsonObject
+                    ?.get(collectionId.toString())
                     ?.jsonObject
                     ?.get("attributes")
                     ?.jsonObject
-                    ?.get("editorialVideo")
-                    ?.jsonObject
+                    ?: parsed.jsonObject["data"]
+                        ?.jsonArray
+                        ?.firstOrNull()
+                        ?.jsonObject
+                        ?.get("attributes")
+                        ?.jsonObject
 
+            val ev = attributes?.get("editorialVideo")?.jsonObject
             if (ev == null) {
                 YtLogger.d(TAG, "No editorialVideo in AMP response")
                 return null
             }
 
             YtLogger.d(TAG, "editorialVideo keys: ${ev.keys}")
-            for ((key, value) in ev) {
-                val videoUrl = value.jsonObject["video"]?.jsonPrimitive?.content
+
+            val preferredKeys =
+                listOf("motionSquareVideo1x1", "motionTallVideo3x4", "motionDetailSquare", "motionDetailTall")
+            for (key in preferredKeys) {
+                val videoUrl = ev[key]?.jsonObject?.get("video")?.jsonPrimitive?.content
                 if (!videoUrl.isNullOrBlank()) {
                     YtLogger.d(TAG, "Found motion video variant: $key")
                     return videoUrl
                 }
             }
+
+            for ((key, value) in ev) {
+                if (key in preferredKeys) continue
+                val videoUrl = value.jsonObject["video"]?.jsonPrimitive?.content
+                if (!videoUrl.isNullOrBlank()) {
+                    YtLogger.d(TAG, "Found motion video variant: $key (fallback)")
+                    return videoUrl
+                }
+            }
+
             YtLogger.d(TAG, "No video URLs in editorialVideo")
             return null
         } catch (_: TimeoutCancellationException) {
@@ -686,7 +737,7 @@ class AnimatedArtworkService(
             val lines = playlist.lines()
 
             var currentInfo: String? = null
-            var bestMp4: String? = null
+            var bestVariant: String? = null
             var bestPixels = 0L
             val maxRes = maxResolutionForSetting()
 
@@ -702,13 +753,7 @@ class AnimatedArtworkService(
                         val pixels = width * height.toLong()
 
                         if (pixels in (bestPixels + 1)..maxRes) {
-                            val mp4 =
-                                if (trimmed.contains("_-.m3u8")) {
-                                    trimmed.replace("_-.m3u8", "_-.mp4")
-                                } else {
-                                    trimmed.replace(".m3u8", "-.mp4")
-                                }
-                            bestMp4 = mp4
+                            bestVariant = trimmed
                             bestPixels = pixels
                         }
                     }
@@ -716,7 +761,10 @@ class AnimatedArtworkService(
                 }
             }
 
-            return bestMp4
+            if (bestVariant == null) return null
+
+            YtLogger.d(TAG, "Selected HLS variant: $bestVariant")
+            return bestVariant
         } catch (_: TimeoutCancellationException) {
             YtLogger.w(TAG, "M3U8 request timed out")
             return null

@@ -533,7 +533,6 @@ fun PlayerScreen(
                     reduceVisualEffects = reduceVisualEffects,
                     isLandscape = useLandscapeLayout,
                     animatedCoverUrl = currentSong.displayAnimatedCover,
-                    showAnimatedCover = bottomSheetState.isExpanded,
                 )
             } else if (isImmersive && currentSong?.displayThumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
@@ -781,7 +780,6 @@ fun PlayerScreen(
                                             if (!uiState.isLyricsVisible) {
                                                 AnimatedCoverBackground(
                                                     coverUrl = currentSong.displayAnimatedCover,
-                                                    visible = bottomSheetState.isExpanded,
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
@@ -2238,7 +2236,6 @@ private fun FullscreenThumbnailBackground(
     reduceVisualEffects: Boolean,
     isLandscape: Boolean,
     animatedCoverUrl: String? = null,
-    showAnimatedCover: Boolean = true,
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -2341,7 +2338,6 @@ private fun FullscreenThumbnailBackground(
                 if (animatedCoverUrl != null) {
                     AnimatedCoverBackground(
                         coverUrl = animatedCoverUrl,
-                        visible = showAnimatedCover,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
