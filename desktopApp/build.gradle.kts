@@ -328,15 +328,20 @@ val setupWindowsGStreamer =
     tasks.register<SetupWindowsGStreamer>("setupWindowsGStreamer") {
         group = "build"
         description = "Stages the official GStreamer MSVC x64 runtime for Windows packages."
-        enabled = platform == "win"
-        if (platform == "win") {
+        enabled = platform == "win" || windowsGStreamerRoot.isPresent
+        if (enabled) {
             sourceDirectories.from(
                 windowsGStreamerRoot.map(::File),
-                providers.environmentVariable("ProgramFiles").map { File(it, "gstreamer/1.0/msvc_x86_64") },
-                File("C:\\gstreamer\\1.0\\msvc_x86_64"),
             )
+            if (platform == "win") {
+                sourceDirectories.from(
+                    providers.environmentVariable("ProgramFiles").map { File(it, "gstreamer/1.0/msvc_x86_64") },
+                    File("C:\\gstreamer\\1.0\\msvc_x86_64"),
+                )
+            }
         }
         outputDirectory.set(windowsGStreamerResourcesDir)
+        outputs.upToDateWhen { false }
     }
 
 val generateSidecarChecksums =
@@ -533,7 +538,7 @@ compose.desktop {
         nativeDistributions {
             val formats =
                 when (platform) {
-                    "win" -> arrayOf(TargetFormat.Msi, TargetFormat.Exe)
+                    "win" -> arrayOf(TargetFormat.Exe)
                     "mac" -> arrayOf(TargetFormat.Dmg)
                     else -> arrayOf(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
                 }
@@ -845,7 +850,7 @@ tasks.register("createWindowsPortable") {
     group = "distribution"
     description = "Creates a portable Windows zip package."
     notCompatibleWithConfigurationCache("This task creates a zip file and is intentionally untracked for local packaging runs.")
-    dependsOn("packageReleaseMsi", "packageReleaseExe")
+    dependsOn("createReleaseDistributable")
 
     val appDir = file("${layout.buildDirectory.get()}/compose/binaries/main-release/app/Metrolist")
     val outFile = rootProject.file("dist/Metrolist-Windows-Portable.zip")

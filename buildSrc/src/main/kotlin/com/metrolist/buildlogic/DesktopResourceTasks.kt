@@ -587,8 +587,7 @@ abstract class SetupWindowsGStreamer
     constructor(
         private val fileSystemOperations: FileSystemOperations,
     ) : DefaultTask() {
-        @get:InputFiles
-        @get:PathSensitive(PathSensitivity.RELATIVE)
+        @get:Internal
         abstract val sourceDirectories: ConfigurableFileCollection
 
         @get:OutputDirectory
@@ -604,9 +603,53 @@ abstract class SetupWindowsGStreamer
                 )
             }
 
+            val sourceBin = File(source, "bin")
+            val availableLibraries =
+                sourceBin
+                    .listFiles { file -> file.isFile && file.extension.equals("dll", ignoreCase = true) }
+                    .orEmpty()
+                    .associateBy { it.name.lowercase() }
+            val runtimeFiles = linkedSetOf<File>()
+
+            fun includeWithDependencies(file: File) {
+                if (!file.isFile) {
+                    throw GradleException("The GStreamer runtime is missing ${file.relativeTo(source).invariantSeparatorsPath}")
+                }
+                if (!runtimeFiles.add(file)) return
+                readPortableExecutableImports(file).forEach { dependency ->
+                    availableLibraries[dependency.lowercase()]?.let(::includeWithDependencies)
+                }
+            }
+
+            REQUIRED_RUNTIME_FILES
+                .map { File(source, it) }
+                .forEach(::includeWithDependencies)
+
+            val requiredResourceFiles =
+                REQUIRED_RESOURCE_FILES.map { relativePath ->
+                    File(source, relativePath).also { file ->
+                        if (!file.isFile) {
+                            throw GradleException("The GStreamer runtime is missing $relativePath")
+                        }
+                    }
+                }
+            val optionalResourceFiles =
+                OPTIONAL_RESOURCE_DIRECTORIES.flatMap { relativePath ->
+                    File(source, relativePath)
+                        .takeIf(File::isDirectory)
+                        ?.walkTopDown()
+                        ?.filter(File::isFile)
+                        ?.toList()
+                        .orEmpty()
+                }
+            val includedPaths =
+                (runtimeFiles + requiredResourceFiles + optionalResourceFiles)
+                    .map { it.relativeTo(source).invariantSeparatorsPath }
+
             fileSystemOperations.sync {
                 from(source)
                 into(outputDirectory)
+                include(includedPaths)
             }
 
             val stagedRoot = outputDirectory.get().asFile
@@ -618,5 +661,148 @@ abstract class SetupWindowsGStreamer
             ) {
                 throw GradleException("The staged Windows GStreamer runtime is incomplete.")
             }
+
+            val stagedFiles = stagedRoot.walkTopDown().filter(File::isFile).toList()
+            val stagedSize = stagedFiles.sumOf(File::length)
+            if (stagedSize > MAX_RUNTIME_SIZE_BYTES) {
+                throw GradleException(
+                    "The staged Windows GStreamer runtime is ${stagedSize / MIB} MiB; " +
+                        "the maximum is ${MAX_RUNTIME_SIZE_BYTES / MIB} MiB.",
+                )
+            }
+            logger.lifecycle(
+                "GStreamer: staged ${stagedFiles.size} Windows runtime files (${stagedSize / MIB} MiB)",
+            )
+        }
+
+        private fun readPortableExecutableImports(file: File): Set<String> {
+            val bytes = file.readBytes()
+
+            fun requireRange(
+                offset: Int,
+                length: Int,
+            ) {
+                if (offset < 0 || length < 0 || offset > bytes.size - length) {
+                    throw GradleException("Invalid PE data in ${file.absolutePath}")
+                }
+            }
+
+            fun uint16(offset: Int): Int {
+                requireRange(offset, 2)
+                return (bytes[offset].toInt() and 0xff) or
+                    ((bytes[offset + 1].toInt() and 0xff) shl 8)
+            }
+
+            fun uint32(offset: Int): Long {
+                requireRange(offset, 4)
+                return (bytes[offset].toLong() and 0xff) or
+                    ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+                    ((bytes[offset + 2].toLong() and 0xff) shl 16) or
+                    ((bytes[offset + 3].toLong() and 0xff) shl 24)
+            }
+
+            if (bytes.size < 64 || bytes[0] != 'M'.code.toByte() || bytes[1] != 'Z'.code.toByte()) {
+                throw GradleException("Not a Windows PE file: ${file.absolutePath}")
+            }
+            val peOffset = uint32(0x3c).toInt()
+            requireRange(peOffset, 24)
+            if (bytes.copyOfRange(peOffset, peOffset + 4).decodeToString() != "PE\u0000\u0000") {
+                throw GradleException("Invalid PE signature in ${file.absolutePath}")
+            }
+
+            val sectionCount = uint16(peOffset + 6)
+            val optionalHeaderSize = uint16(peOffset + 20)
+            val optionalHeaderOffset = peOffset + 24
+            val importDirectoryOffset =
+                when (uint16(optionalHeaderOffset)) {
+                    0x10b -> optionalHeaderOffset + 104
+                    0x20b -> optionalHeaderOffset + 120
+                    else -> throw GradleException("Unsupported PE format in ${file.absolutePath}")
+                }
+            val importTableRva = uint32(importDirectoryOffset)
+            if (importTableRva == 0L) return emptySet()
+
+            val sectionTableOffset = optionalHeaderOffset + optionalHeaderSize
+
+            fun rvaToOffset(rva: Long): Int {
+                repeat(sectionCount) { index ->
+                    val sectionOffset = sectionTableOffset + index * 40
+                    val virtualSize = uint32(sectionOffset + 8)
+                    val virtualAddress = uint32(sectionOffset + 12)
+                    val rawSize = uint32(sectionOffset + 16)
+                    val rawOffset = uint32(sectionOffset + 20)
+                    if (rva >= virtualAddress && rva < virtualAddress + maxOf(virtualSize, rawSize)) {
+                        return (rawOffset + rva - virtualAddress).toInt()
+                    }
+                }
+                throw GradleException("Invalid PE RVA in ${file.absolutePath}")
+            }
+
+            fun nullTerminatedAscii(offset: Int): String {
+                requireRange(offset, 1)
+                var end = offset
+                while (end < bytes.size && bytes[end] != 0.toByte()) end++
+                if (end == bytes.size) throw GradleException("Unterminated PE string in ${file.absolutePath}")
+                return bytes.copyOfRange(offset, end).decodeToString()
+            }
+
+            val imports = linkedSetOf<String>()
+            var descriptorOffset = rvaToOffset(importTableRva)
+            while (true) {
+                requireRange(descriptorOffset, 20)
+                val nameRva = uint32(descriptorOffset + 12)
+                if (nameRva == 0L) break
+                imports += nullTerminatedAscii(rvaToOffset(nameRva))
+                descriptorOffset += 20
+            }
+            return imports
+        }
+
+        companion object {
+            private const val MIB = 1024L * 1024L
+            private const val MAX_RUNTIME_SIZE_BYTES = 96L * MIB
+
+            private val REQUIRED_RESOURCE_FILES =
+                listOf("etc/ssl/certs/ca-certificates.crt")
+
+            private val OPTIONAL_RESOURCE_DIRECTORIES =
+                listOf(
+                    "share/glib-2.0/schemas",
+                )
+
+            private val REQUIRED_RUNTIME_FILES =
+                listOf(
+                    "bin/gstreamer-1.0-0.dll",
+                    "libexec/gstreamer-1.0/gst-plugin-scanner.exe",
+                    "lib/gio/modules/gioopenssl.dll",
+                    "lib/gstreamer-1.0/gstapp.dll",
+                    "lib/gstreamer-1.0/gstaudioconvert.dll",
+                    "lib/gstreamer-1.0/gstaudioparsers.dll",
+                    "lib/gstreamer-1.0/gstaudiorate.dll",
+                    "lib/gstreamer-1.0/gstaudioresample.dll",
+                    "lib/gstreamer-1.0/gstautodetect.dll",
+                    "lib/gstreamer-1.0/gstcoreelements.dll",
+                    "lib/gstreamer-1.0/gstdirectsound.dll",
+                    "lib/gstreamer-1.0/gstflac.dll",
+                    "lib/gstreamer-1.0/gstgio.dll",
+                    "lib/gstreamer-1.0/gsticydemux.dll",
+                    "lib/gstreamer-1.0/gstid3demux.dll",
+                    "lib/gstreamer-1.0/gstisomp4.dll",
+                    "lib/gstreamer-1.0/gstlibav.dll",
+                    "lib/gstreamer-1.0/gstmatroska.dll",
+                    "lib/gstreamer-1.0/gstmpg123.dll",
+                    "lib/gstreamer-1.0/gstogg.dll",
+                    "lib/gstreamer-1.0/gstopus.dll",
+                    "lib/gstreamer-1.0/gstopusparse.dll",
+                    "lib/gstreamer-1.0/gstplayback.dll",
+                    "lib/gstreamer-1.0/gstrawparse.dll",
+                    "lib/gstreamer-1.0/gstsoup.dll",
+                    "lib/gstreamer-1.0/gsttaglib.dll",
+                    "lib/gstreamer-1.0/gsttypefindfunctions.dll",
+                    "lib/gstreamer-1.0/gstvolume.dll",
+                    "lib/gstreamer-1.0/gstwasapi.dll",
+                    "lib/gstreamer-1.0/gstwasapi2.dll",
+                    "lib/gstreamer-1.0/gstwavparse.dll",
+                )
         }
     }
