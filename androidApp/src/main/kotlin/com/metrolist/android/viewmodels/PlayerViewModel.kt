@@ -326,6 +326,8 @@ class PlayerViewModel(
                         album = album,
                     )
                 if (artworkUrl != null && _uiState.value.currentSong?.id == songId) {
+                    preloadArtworkIntoCache(artworkUrl)
+                    if (_uiState.value.currentSong?.id != songId) return@launch
                     _uiState.value =
                         _uiState.value.copy(
                             currentSong =
@@ -337,6 +339,20 @@ class PlayerViewModel(
                     extractColors(songId, artworkUrl)
                 }
             }
+    }
+
+    private suspend fun preloadArtworkIntoCache(url: String) {
+        try {
+            val request =
+                ImageRequest
+                    .Builder(context)
+                    .data(url)
+                    .size(720, 720)
+                    .build()
+            imageLoader.execute(request)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
     }
 
     /**
