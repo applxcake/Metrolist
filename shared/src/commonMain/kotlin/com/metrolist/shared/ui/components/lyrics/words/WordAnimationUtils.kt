@@ -2,8 +2,19 @@ package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.MotionDurationScale
 import com.metrolist.shared.model.WordTimestamp
+
+internal object FixedMotionDurationScale : MotionDurationScale {
+    override val scaleFactor: Float get() = 1f
+}
 
 internal class LyricAnimationState {
     val globalX = Animatable(0f)
@@ -156,3 +167,93 @@ internal fun isRtlText(text: String): Boolean {
 }
 
 internal fun accelerateDecelerateInterpolation(input: Float): Float = (kotlin.math.cos((input + 1f) * kotlin.math.PI) / 2f + 0.5f).toFloat()
+
+internal fun DrawScope.drawWipeText(
+    vc: VisualCluster,
+    topLeft: Offset,
+    cdDrawX: Float,
+    isRtlLine: Boolean,
+    lineLeft: Float,
+    lineRight: Float,
+    lineStart: Float,
+    lineWidth: Float,
+    activeSylIdx: Int,
+    activeLineIdx: Int,
+    curGX: Float,
+    isActiveSylLastOfLine: Boolean,
+    activeSylProgress: Float,
+    gradientWidth: Float,
+    pastBrush: Brush,
+    unlitBrush: Brush,
+    litColor: Color,
+    unlitColor: Color,
+    shadow: Shadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f),
+) {
+    val halfGradientWidth = gradientWidth / 2f
+    val localStart = if (isRtlLine) lineRight - (vc.x + vc.width) else vc.x - lineLeft
+    val localEnd = localStart + vc.width
+
+    val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
+    val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
+
+    val rawLocalX = curGX - lineStart
+    val brushShift =
+        if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
+            activeSylProgress * halfGradientWidth
+        } else {
+            0f
+        }
+
+    val localX =
+        when {
+            isPartOfActiveSyl -> rawLocalX + brushShift
+            vc.lineIdx < activeLineIdx -> lineWidth + gradientWidth * 2f
+            vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
+            else -> rawLocalX + brushShift
+        }
+
+    if (localX >= localEnd + halfGradientWidth) {
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
+    } else if (localX <= localStart - halfGradientWidth) {
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
+    } else {
+        val translate = if (isRtlLine) lineRight - localX else lineLeft + localX
+        val bandStart: Float
+        val bandEnd: Float
+        if (localX < halfGradientWidth) {
+            val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
+            if (isRtlLine) {
+                bandStart = lineRight - gradientWidth * growProgress
+                bandEnd = lineRight
+            } else {
+                bandStart = lineLeft
+                bandEnd = lineLeft + gradientWidth * growProgress
+            }
+        } else {
+            bandStart = translate - halfGradientWidth
+            bandEnd = translate + halfGradientWidth
+        }
+
+        val brush =
+            if (isRtlLine) {
+                Brush.linearGradient(
+                    0.0f to litColor,
+                    0.1f to litColor,
+                    0.9f to unlitColor,
+                    1.0f to unlitColor,
+                    start = Offset(bandEnd - cdDrawX, 0f),
+                    end = Offset(bandStart - cdDrawX, 0f),
+                )
+            } else {
+                Brush.linearGradient(
+                    0.0f to litColor,
+                    0.1f to litColor,
+                    0.9f to unlitColor,
+                    1.0f to unlitColor,
+                    start = Offset(bandStart - cdDrawX, 0f),
+                    end = Offset(bandEnd - cdDrawX, 0f),
+                )
+            }
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = shadow)
+    }
+}

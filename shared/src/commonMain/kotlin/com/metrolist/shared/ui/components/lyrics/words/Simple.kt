@@ -31,6 +31,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun SimpleWordAnimation(
@@ -310,14 +311,41 @@ internal fun SimpleWordAnimation(
                 }
             }
 
-        val curGX =
-            activeS?.let { syllable ->
-                val startMs = (syllable.syllable.startTime * 1000).toLong()
-                val endMs = (syllable.syllable.endTime * 1000).toLong()
-                val startX = globalX(syllable.startOffset)
-                val endX = globalX(syllable.endOffset)
-                startX + (endX - startX) * playbackTimestampProgress(currentPosition, startMs, endMs)
-            } ?: 0f
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth) {
+            if (activeSylIdx == -1) {
+                if (animState.isFirstRun) {
+                    animState.globalX.snapTo(0f)
+                } else {
+                    animState.globalX.animateTo(0f, spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy))
+                }
+            } else {
+                val s = alignedSyllables[activeSylIdx]
+                val ssMs = (s.syllable.startTime * 1000).toLong()
+                val seMs = (s.syllable.endTime * 1000).toLong()
+                val sgStart = globalX(s.startOffset)
+                val sgEnd = globalX(s.endOffset)
+                val dur = maxOf(1L, seMs - ssMs)
+                val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
+                val progress = elapsed.toFloat() / dur.toFloat()
+                val startValue = sgStart + (sgEnd - sgStart) * progress
+
+                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                if (animState.isFirstRun || jumpedFar) {
+                    animState.globalX.snapTo(startValue)
+                }
+
+                val remainingMs = (dur - elapsed).toInt()
+                if (remainingMs > 0) {
+                    withContext(FixedMotionDurationScale) {
+                        animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(Unit) { animState.isFirstRun = false }
+
+        val curGX by animState.globalX.asState()
 
         Canvas(
             modifier =
@@ -374,73 +402,27 @@ internal fun SimpleWordAnimation(
                 if (!isActiveLine) {
                     drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, color = lineColor, shadow = clearShadow)
                 } else {
-                    val halfGradientWidth = gradientWidth / 2f
-                    val localStart = if (isRtlLine) lr - (vc.x + vc.width) else vc.x - ll
-                    val localEnd = localStart + vc.width
-
-                    val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
-                    val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
-
-                    val rawLocalX = curGX - lgs
-                    val brushShift =
-                        if (vc.lineIdx == effectiveLineIdx && isActiveSylLastOfLine) {
-                            activeSylProgress * halfGradientWidth
-                        } else {
-                            0f
-                        }
-
-                    val localX =
-                        when {
-                            isPartOfActiveSyl -> rawLocalX + brushShift
-                            vc.lineIdx < activeLineIdx -> lw + gradientWidth * 2f
-                            vc.lineIdx > activeLineIdx -> -gradientWidth * 2f
-                            else -> rawLocalX + brushShift
-                        }
-
-                    if (localX >= localEnd + halfGradientWidth) {
-                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = clearShadow)
-                    } else if (localX <= localStart - halfGradientWidth) {
-                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = clearShadow)
-                    } else {
-                        val translate = if (isRtlLine) lr - localX else ll + localX
-                        val bandStart: Float
-                        val bandEnd: Float
-                        if (localX < halfGradientWidth) {
-                            val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
-                            if (isRtlLine) {
-                                bandStart = lr - gradientWidth * growProgress
-                                bandEnd = lr
-                            } else {
-                                bandStart = ll
-                                bandEnd = ll + gradientWidth * growProgress
-                            }
-                        } else {
-                            bandStart = translate - halfGradientWidth
-                            bandEnd = translate + halfGradientWidth
-                        }
-
-                        val brush =
-                            if (isRtlLine) {
-                                Brush.linearGradient(
-                                    0.0f to litColor,
-                                    0.1f to litColor,
-                                    0.9f to unlitColor,
-                                    1.0f to unlitColor,
-                                    start = Offset(bandEnd - cdDrawX, 0f),
-                                    end = Offset(bandStart - cdDrawX, 0f),
-                                )
-                            } else {
-                                Brush.linearGradient(
-                                    0.0f to litColor,
-                                    0.1f to litColor,
-                                    0.9f to unlitColor,
-                                    1.0f to unlitColor,
-                                    start = Offset(bandStart - cdDrawX, 0f),
-                                    end = Offset(bandEnd - cdDrawX, 0f),
-                                )
-                            }
-                        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = clearShadow)
-                    }
+                    drawWipeText(
+                        vc = vc,
+                        topLeft = topLeft,
+                        cdDrawX = cdDrawX,
+                        isRtlLine = isRtlLine,
+                        lineLeft = ll,
+                        lineRight = lr,
+                        lineStart = lgs,
+                        lineWidth = lw,
+                        activeSylIdx = activeSylIdx,
+                        activeLineIdx = activeLineIdx,
+                        curGX = curGX,
+                        isActiveSylLastOfLine = isActiveSylLastOfLine,
+                        activeSylProgress = activeSylProgress,
+                        gradientWidth = gradientWidth,
+                        pastBrush = pastBrush,
+                        unlitBrush = unlitBrush,
+                        litColor = litColor,
+                        unlitColor = unlitColor,
+                        shadow = clearShadow,
+                    )
                 }
             }
         }

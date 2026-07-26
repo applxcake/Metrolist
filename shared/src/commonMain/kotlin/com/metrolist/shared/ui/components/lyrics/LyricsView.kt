@@ -286,16 +286,11 @@ fun LyricsView(
             calculateLyricsPlaybackListIndex(lyricsItemIndex, predictiveLineIndex, lyricsPosition, shouldFollowPlayback)
         }
 
-    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = playbackListIndex.coerceAtLeast(0))
-
     LaunchedEffect(lyrics) {
         if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
-        val targetIdx = playbackListIndex.coerceAtLeast(0)
-        try {
-            lazyListState.scrollToItem(targetIdx, 0)
-        } catch (_: Exception) {
-        }
     }
+
+    val lazyListState = rememberLazyListState()
 
     val scrollInCode = remember { mutableStateOf(false) }
     val isManualScrolling by remember {
