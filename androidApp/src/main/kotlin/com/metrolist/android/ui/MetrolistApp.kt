@@ -984,6 +984,10 @@ fun MetrolistApp(
                                                         focusPlayPauseOnPlayerExpand = false
                                                         playerBottomSheetState.expandSoft()
                                                     },
+                                                    onDismiss = {
+                                                        playerConnection.stop()
+                                                        playerBottomSheetState.dismiss()
+                                                    },
                                                     modifier = Modifier.align(Alignment.TopCenter),
                                                     bottomSheetState = playerBottomSheetState,
                                                 )
@@ -998,8 +1002,8 @@ fun MetrolistApp(
                                                         playerBottomSheetState.expandSoft()
                                                     },
                                                     onDismiss = {
-                                                        playerBottomSheetState.dismiss()
                                                         playerConnection.stop()
+                                                        playerBottomSheetState.dismiss()
                                                     },
                                                     modifier = Modifier.align(Alignment.TopCenter),
                                                     bottomSheetState = playerBottomSheetState,

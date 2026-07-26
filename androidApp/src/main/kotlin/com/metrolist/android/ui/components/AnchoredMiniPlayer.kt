@@ -95,6 +95,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AnchoredMiniPlayer(
     onExpand: () -> Unit = {},
+    onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
 ) {
@@ -138,7 +139,8 @@ fun AnchoredMiniPlayer(
     )
 
     val density = LocalDensity.current
-    val verticalThresholdPx = with(density) { 120.dp.toPx() }
+    val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
+    val verticalThresholdPx = with(density) { (48.dp * sensitivityFactor).toPx() }
 
     Box(
         modifier =
@@ -150,6 +152,7 @@ fun AnchoredMiniPlayer(
                     var accumulatedX = 0f
                     var accumulatedY = 0f
                     var directionLocked = 0 // 0 = unknown, 1 = vertical, 2 = horizontal
+                    var dismissTriggered = false
                     val touchSlopPx = 8f
                     val velocityTracker = VelocityTracker()
 
@@ -158,6 +161,7 @@ fun AnchoredMiniPlayer(
                             accumulatedX = 0f
                             accumulatedY = 0f
                             directionLocked = 0
+                            dismissTriggered = false
                             velocityTracker.resetTracking()
                         },
                         onDrag = { change, dragAmount ->
@@ -176,6 +180,10 @@ fun AnchoredMiniPlayer(
                             if (directionLocked == 1 && bottomSheetState != null) {
                                 // Vertical: forward to bottom sheet for interactive dragging
                                 bottomSheetState.dispatchRawDelta(dragAmount.y)
+                                if (!dismissTriggered && accumulatedY > verticalThresholdPx && onDismiss != null) {
+                                    dismissTriggered = true
+                                    onDismiss()
+                                }
                             } else {
                                 // Horizontal: update offset for skip gesture
                                 val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
@@ -188,8 +196,10 @@ fun AnchoredMiniPlayer(
                         },
                         onDragCancel = {
                             directionLocked = 0
-                            coroutineScope.launch {
-                                offsetXAnimatable.animateTo(0f, animationSpec)
+                            if (!dismissTriggered) {
+                                coroutineScope.launch {
+                                    offsetXAnimatable.animateTo(0f, animationSpec)
+                                }
                             }
                         },
                         onDragEnd = {
@@ -199,8 +209,8 @@ fun AnchoredMiniPlayer(
 
                             if (directionLocked == 1 && bottomSheetState != null) {
                                 // Let bottom sheet decide final anchor based on velocity and current position
-                                bottomSheetState.performFling(velocity, null)
-                            } else {
+                                if (!dismissTriggered) bottomSheetState.performFling(velocity, onDismiss)
+                            } else if (!dismissTriggered) {
                                 // horizontal end: treat as skip if large enough
                                 val currentOffset = offsetXAnimatable.value
 

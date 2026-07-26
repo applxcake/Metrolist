@@ -2740,6 +2740,7 @@ class MusicService :
                     ) {
                         finishSleepTimer()
                     }
+                    savePersistedPlaybackSnapshot()
                 }
             },
         )

@@ -185,7 +185,6 @@ fun MiniPlayer(
                     animationSpec = animationSpec,
                     swipeThreshold = swipeThreshold,
                     verticalThresholdPx = verticalThresholdPx,
-                    dismissDistancePx = dismissDistancePx,
                     canSkipNext = canSkipNext,
                     canSkipPrevious = canSkipPrevious,
                     bottomSheetState = bottomSheetState,
@@ -234,7 +233,6 @@ private fun Modifier.miniPlayerGestures(
     animationSpec: AnimationSpec<Float>,
     swipeThreshold: Float,
     verticalThresholdPx: Float,
-    dismissDistancePx: Float,
     canSkipNext: Boolean,
     canSkipPrevious: Boolean,
     bottomSheetState: BottomSheetState?,
@@ -245,6 +243,7 @@ private fun Modifier.miniPlayerGestures(
     var accumulatedX = 0f
     var accumulatedY = 0f
     var directionLocked = 0
+    var dismissTriggered = false
     val touchSlopPx = 8f
     val velocityTracker = VelocityTracker()
 
@@ -253,6 +252,7 @@ private fun Modifier.miniPlayerGestures(
             accumulatedX = 0f
             accumulatedY = 0f
             directionLocked = 0
+            dismissTriggered = false
             velocityTracker.resetTracking()
         },
         onDrag = { change, dragAmount ->
@@ -272,6 +272,12 @@ private fun Modifier.miniPlayerGestures(
                     coroutineScope.launch {
                         offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
                     }
+                    if (!dismissTriggered && accumulatedY > verticalThresholdPx && onDismiss != null) {
+                        dismissTriggered = true
+                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
+                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
+                        onDismiss()
+                    }
                 } else {
                     bottomSheetState?.dispatchRawDelta(dragAmount.y)
                 }
@@ -286,29 +292,27 @@ private fun Modifier.miniPlayerGestures(
         },
         onDragCancel = {
             directionLocked = 0
-            coroutineScope.launch {
-                offsetXAnimatable.animateTo(0f, animationSpec)
-                offsetYAnimatable.animateTo(0f, animationSpec)
+            if (!dismissTriggered) {
+                coroutineScope.launch {
+                    offsetXAnimatable.animateTo(0f, animationSpec)
+                    offsetYAnimatable.animateTo(0f, animationSpec)
+                }
             }
         },
         onDragEnd = {
             val velocity = -velocityTracker.calculateVelocity().y
             velocityTracker.resetTracking()
 
-            if (directionLocked == 1) {
+            if (directionLocked == 1 && !dismissTriggered) {
                 onVerticalDragEnd(
                     accumulatedY = accumulatedY,
                     velocity = velocity,
-                    verticalThresholdPx = verticalThresholdPx,
-                    dismissDistancePx = dismissDistancePx,
                     offsetYAnimatable = offsetYAnimatable,
                     animationSpec = animationSpec,
                     coroutineScope = coroutineScope,
-                    hapticManager = hapticManager,
                     bottomSheetState = bottomSheetState,
-                    onDismiss = onDismiss,
                 )
-            } else {
+            } else if (!dismissTriggered) {
                 onHorizontalDragEnd(
                     offsetXAnimatable = offsetXAnimatable,
                     animationSpec = animationSpec,
@@ -330,27 +334,12 @@ private fun Modifier.miniPlayerGestures(
 private fun onVerticalDragEnd(
     accumulatedY: Float,
     velocity: Float,
-    verticalThresholdPx: Float,
-    dismissDistancePx: Float,
     offsetYAnimatable: Animatable<Float, *>,
     animationSpec: AnimationSpec<Float>,
     coroutineScope: CoroutineScope,
-    hapticManager: HapticFeedbackManager,
     bottomSheetState: BottomSheetState?,
-    onDismiss: (() -> Unit)?,
 ) {
-    if (accumulatedY > verticalThresholdPx && onDismiss != null) {
-        Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
-        hapticManager.performHapticFeedback(HapticType.MEDIUM)
-        val startY = offsetYAnimatable.value
-        coroutineScope.launch {
-            offsetYAnimatable.animateTo(
-                targetValue = startY + dismissDistancePx,
-                animationSpec = tween(durationMillis = 200),
-            )
-            onDismiss()
-        }
-    } else if (accumulatedY < 0f && bottomSheetState != null) {
+    if (accumulatedY < 0f && bottomSheetState != null) {
         bottomSheetState.performFling(velocity, null)
         coroutineScope.launch {
             offsetYAnimatable.animateTo(0f, animationSpec)
