@@ -18,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.metrolist.android.BuildConfig
 import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -26,9 +25,9 @@ import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import kotlinx.coroutines.launch
 
 @Composable
-fun OnboardingScreen(
+internal fun OnboardingScreen(
     migration: LegacyInstallMigration,
-    onComplete: (sendCrashReports: Boolean) -> Unit,
+    onComplete: (sendCrashReports: Boolean, destination: OnboardingDestination) -> Unit,
     hasLegacyInstallationOverride: Boolean? = null,
 ) {
     val hasLegacyInstallation =
@@ -60,7 +59,7 @@ fun OnboardingScreen(
         if (currentIndex < pages.lastIndex) {
             currentPageName = pages[currentIndex + 1].name
         } else {
-            onComplete(sendCrashReports)
+            onComplete(sendCrashReports, OnboardingDestination.HOME)
         }
     }
 
@@ -93,12 +92,6 @@ fun OnboardingScreen(
     val content =
         OnboardingPageContent(
             page = page,
-            eyebrow =
-                if (page == OnboardingPage.WELCOME) {
-                    stringResource(R.string.onboarding_app_version, BuildConfig.VERSION_NAME)
-                } else {
-                    stringResource(R.string.onboarding_eyebrow)
-                },
             title = page.title(),
             description = page.description(),
             icon =
@@ -107,7 +100,7 @@ fun OnboardingScreen(
                     OnboardingPage.MIGRATION -> MetrolistIcons.Outlined.LibraryMusic
                     OnboardingPage.MIGRATION_COMPLETE -> MetrolistIcons.Filled.Check
                     OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
-                    OnboardingPage.NOTIFICATIONS -> MetrolistIcons.Filled.MusicNote
+                    OnboardingPage.NOTIFICATIONS -> MetrolistIcons.Outlined.NotificationsNone
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
                 },
             step = safePageIndex + 1,
@@ -200,7 +193,7 @@ fun OnboardingScreen(
                     }
 
                     OnboardingPage.FINISH -> {
-                        onComplete(sendCrashReports)
+                        onComplete(sendCrashReports, OnboardingDestination.HOME)
                     }
                 }
             },
@@ -234,6 +227,8 @@ fun OnboardingScreen(
 
                     else -> null
                 },
+            onLogin = { onComplete(sendCrashReports, OnboardingDestination.LOGIN) },
+            onRestore = { onComplete(sendCrashReports, OnboardingDestination.BACKUP_RESTORE) },
         )
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {

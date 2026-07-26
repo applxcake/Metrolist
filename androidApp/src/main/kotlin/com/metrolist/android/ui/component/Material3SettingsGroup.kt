@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
@@ -72,11 +73,13 @@ import kotlin.time.Duration.Companion.milliseconds
  * Android 16 style flat settings group component
  * @param title The title of the settings group
  * @param items List of settings items to display
+ * @param horizontalPadding Space around each grouped row
  */
 @Composable
 fun Material3SettingsGroup(
     title: String? = null,
     items: List<Material3SettingsItem>,
+    horizontalPadding: Dp = 16.dp,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -120,6 +123,7 @@ fun Material3SettingsGroup(
                                 item = item,
                                 isFirst = index == 0,
                                 isLast = index == currentItems.lastIndex,
+                                horizontalPadding = horizontalPadding,
                             )
                         }
                     }
@@ -138,6 +142,7 @@ private fun Material3SettingsItemRow(
     item: Material3SettingsItem,
     isFirst: Boolean = false,
     isLast: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
 ) {
     // Define corner radius based on position in group
     val cornerRadius = 20.dp
@@ -201,7 +206,7 @@ private fun Material3SettingsItemRow(
             item.modifier
                 .fillMaxWidth()
                 .bringIntoViewRequester(bringIntoViewRequester)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = horizontalPadding)
                 .clip(shape)
                 .background(color = backgroundColor)
                 .border(

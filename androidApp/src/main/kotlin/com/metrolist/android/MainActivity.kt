@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
@@ -23,6 +24,8 @@ class MainActivity : ComponentActivity() {
         const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
         const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
         const val ACTION_UPDATES = "com.metrolist.music.action.UPDATES"
+        const val ACTION_LOGIN = "com.metrolist.music.action.LOGIN"
+        const val ACTION_BACKUP_RESTORE = "com.metrolist.music.action.BACKUP_RESTORE"
         const val ACTION_OPEN_WIDGET_TARGET = "com.metrolist.music.action.OPEN_WIDGET_TARGET"
         const val EXTRA_WIDGET_TARGET_TYPE = "widget_target_type"
         const val EXTRA_WIDGET_TARGET_ID = "widget_target_id"
@@ -59,8 +62,14 @@ class MainActivity : ComponentActivity() {
                     OnboardingScreen(
                         migration = app.legacyInstallMigration,
                         hasLegacyInstallationOverride = app.hadLegacyInstallationAtStartup,
-                        onComplete = { sendCrashReports ->
+                        onComplete = { sendCrashReports, destination ->
                             app.completeOnboarding(sendCrashReports)
+                            incomingIntentState.value =
+                                when (destination) {
+                                    OnboardingDestination.HOME -> incomingIntentState.value
+                                    OnboardingDestination.LOGIN -> Intent(ACTION_LOGIN)
+                                    OnboardingDestination.BACKUP_RESTORE -> Intent(ACTION_BACKUP_RESTORE)
+                                }
                             onboardingComplete = true
                         },
                     )

@@ -568,6 +568,14 @@ fun MetrolistApp(
                             navigator.navigate(Screen.Updates)
                         }
 
+                        IncomingDestination.Login -> {
+                            navigator.navigate(Screen.Login)
+                        }
+
+                        IncomingDestination.BackupRestore -> {
+                            navigator.navigate(Screen.BackupRestore)
+                        }
+
                         IncomingDestination.Player -> {
                             pendingOpenPlayer = true
                         }
@@ -1290,6 +1298,10 @@ private sealed interface IncomingDestination {
 
     data object Updates : IncomingDestination
 
+    data object Login : IncomingDestination
+
+    data object BackupRestore : IncomingDestination
+
     data object Player : IncomingDestination
 
     data class Search(
@@ -1344,6 +1356,14 @@ private fun Intent.toIncomingDestination(): IncomingDestination? {
 
         MainActivity.ACTION_UPDATES -> {
             return IncomingDestination.Updates
+        }
+
+        MainActivity.ACTION_LOGIN -> {
+            return IncomingDestination.Login
+        }
+
+        MainActivity.ACTION_BACKUP_RESTORE -> {
+            return IncomingDestination.BackupRestore
         }
 
         MusicService.ACTION_OPEN_PLAYER -> {

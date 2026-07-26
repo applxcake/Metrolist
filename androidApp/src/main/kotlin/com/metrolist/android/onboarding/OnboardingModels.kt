@@ -11,6 +11,12 @@ internal enum class OnboardingPage {
     FINISH,
 }
 
+internal enum class OnboardingDestination {
+    HOME,
+    LOGIN,
+    BACKUP_RESTORE,
+}
+
 internal data class OnboardingAccount(
     val service: String,
     val displayName: String,
@@ -22,7 +28,6 @@ internal data class OnboardingAccount(
 
 internal data class OnboardingPageContent(
     val page: OnboardingPage,
-    val eyebrow: String,
     val title: String,
     val description: String,
     val icon: ImageVector,
@@ -36,4 +41,6 @@ internal data class OnboardingPageContent(
     val onPrimary: () -> Unit,
     val onSecondary: (() -> Unit)?,
     val onBack: (() -> Unit)?,
+    val onLogin: () -> Unit,
+    val onRestore: () -> Unit,
 )
