@@ -1,26 +1,20 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
 actual class MusicPlayer actual constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-
-    private val gstPlayer = GStreamerPlayer()
+    private val audioPlayer = AudioPlayer()
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     actual val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    actual val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
     actual val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -28,98 +22,92 @@ actual class MusicPlayer actual constructor() {
     private val _duration = MutableStateFlow(0L)
     actual val duration: StateFlow<Long> = _duration.asStateFlow()
 
-    actual val isPlaying: StateFlow<Boolean> = gstPlayer.isPlaying
-
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
-    actual val loadError: StateFlow<String?> = gstPlayer.loadError
-    val loadFailure: StateFlow<DesktopPlaybackFailure?> = gstPlayer.loadFailure
+    private val _loadError = MutableStateFlow<String?>(null)
+    actual val loadError: StateFlow<String?> = _loadError.asStateFlow()
+
+    private val _loadFailure = MutableStateFlow<DesktopPlaybackFailure?>(null)
+    val loadFailure: StateFlow<DesktopPlaybackFailure?> = _loadFailure.asStateFlow()
+
+    private val _streamError = MutableSharedFlow<String>()
+    val streamError: SharedFlow<String> = _streamError.asSharedFlow()
+
+    private val _streamFailure = MutableSharedFlow<DesktopPlaybackFailure>()
+    val streamFailure: SharedFlow<DesktopPlaybackFailure> = _streamFailure.asSharedFlow()
 
     var currentPlaybackResource: PlaybackResource? = null
         private set
 
-    val streamError: SharedFlow<String> = gstPlayer.streamError
-    val streamFailure: SharedFlow<DesktopPlaybackFailure> = gstPlayer.streamFailure
+    private var lastPlaybackSpeed = 1f
 
     init {
         scope.launch {
-            gstPlayer.currentPosition.collect { _currentPosition.value = it }
-        }
-        scope.launch {
-            gstPlayer.duration.collect { _duration.value = it }
-        }
-        scope.launch {
-            gstPlayer.onEOF.collect { _onEOF.emit(Unit) }
+            while (isActive) {
+                _isPlaying.value = audioPlayer.isPlaying()
+                _currentPosition.value = audioPlayer.getCurrentPosition()
+                _duration.value = audioPlayer.getDuration()
+                
+                if (audioPlayer.isRunning() && !audioPlayer.isPlaying() && audioPlayer.getCurrentPosition() >= audioPlayer.getDuration() && audioPlayer.getDuration() > 0) {
+                     _onEOF.emit(Unit)
+                     audioPlayer.close()
+                }
+                delay(20)
+            }
         }
     }
 
-    actual fun play(
-        song: SongItem,
-        url: String,
-    ) {
-        println("[MusicPlayer] play() called")
+    actual fun play(song: SongItem, url: String) {
+        _loadError.value = null
+        _loadFailure.value = null
         currentPlaybackResource = null
         _currentSong.value = song
-        _duration.value = (song.duration ?: 0L) * 1000L
-        _currentPosition.value = 0L
-        gstPlayer.play(url, song.id)
+        audioPlayer.loadFile(url, true)
     }
 
-    actual fun play(
-        song: SongItem,
-        resource: PlaybackResource,
-    ) {
-        println("[MusicPlayer] play() called")
+    actual fun play(song: SongItem, resource: PlaybackResource) {
+        _loadError.value = null
+        _loadFailure.value = null
         currentPlaybackResource = resource
         _currentSong.value = song
-        _duration.value = (song.duration ?: 0L) * 1000L
-        _currentPosition.value = 0L
-        gstPlayer.play(resource)
+        audioPlayer.loadFile(resource.url, resource.url.startsWith("http"))
     }
 
     actual fun pause() {
-        println("[MusicPlayer] pause() called")
-        gstPlayer.pause()
+        audioPlayer.pause()
     }
 
     actual fun resume() {
-        println("[MusicPlayer] resume() called")
-        gstPlayer.resume()
+        audioPlayer.resume()
     }
 
     actual fun stop() {
-        println("[MusicPlayer] stop() called")
-        gstPlayer.stop()
+        audioPlayer.close()
         currentPlaybackResource = null
         _currentSong.value = null
+        _isPlaying.value = false
     }
 
     actual fun seekTo(position: Long) {
-        gstPlayer.seekTo(position)
+        audioPlayer.seekTo(position)
     }
 
     actual fun setVolume(level: Int) {
-        gstPlayer.setVolume(level)
+        audioPlayer.setVolume(level / 100f)
     }
 
-    actual fun playbackSpeed(): Float = gstPlayer.playbackSpeed()
+    actual fun playbackSpeed(): Float = lastPlaybackSpeed
 
     actual fun setPlaybackSpeed(speed: Float) {
-        gstPlayer.setPlaybackSpeed(speed)
+        lastPlaybackSpeed = speed
     }
 
-    actual fun setQueue(
-        songs: List<SongItem>,
-        startPlaying: Boolean,
-    ) {
-        println("[MusicPlayer] setQueue called with ${songs.size} songs (handled by AppState.queue)")
+    actual fun setQueue(songs: List<SongItem>, startPlaying: Boolean) {
     }
 
     actual fun release() {
-        currentPlaybackResource = null
-        _currentSong.value = null
         scope.cancel()
-        gstPlayer.release()
+        audioPlayer.close()
     }
 }

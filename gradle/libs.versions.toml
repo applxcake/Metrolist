@@ -38,7 +38,7 @@ kotlinxSerialization = "1.11.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxDatetime = "0.8.0"
 jna = "5.19.1"
-gstreamer = "1.4.0"
+ffmpegPlatform = "8.0.1-1.5.13"
 dbusJava = "5.2.0"
 koin = "4.2.2"
 quickjs = "1.0.6"
@@ -118,7 +118,7 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 pinyin = { module = "com.github.houbb:pinyin", version.ref = "pinyin" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
-gstreamer = { module = "org.freedesktop.gstreamer:gst1-java-core", version.ref = "gstreamer" }
+ffmpeg-platform = { module = "org.bytedeco:ffmpeg-platform", version.ref = "ffmpegPlatform" }
 dbusJavaCore = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbusJava" }
 dbusJavaTransportNativeUnix = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbusJava" }
 quickjs-kt = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }

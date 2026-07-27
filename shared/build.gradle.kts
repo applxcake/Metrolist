@@ -108,7 +108,7 @@ kotlin {
                 implementation(libs.ktor.client.encoding)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
-                implementation(libs.gstreamer)
+                implementation("org.bytedeco:ffmpeg-platform:8.0.1-1.5.13")
                 implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)

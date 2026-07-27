@@ -1,7 +1,4 @@
 import com.metrolist.buildlogic.GenerateSidecarChecksums
-import com.metrolist.buildlogic.SetupGStreamerPlugins
-import com.metrolist.buildlogic.SetupMacGStreamer
-import com.metrolist.buildlogic.SetupWindowsGStreamer
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.nio.file.Files
 import java.util.Properties
@@ -146,96 +143,9 @@ kotlin {
     }
 }
 
-// GStreamer resources bundled only into the portable Linux AppImage.
-val gstreamerResourcesDir = layout.buildDirectory.dir("gstreamer-resources")
-val macGStreamerResourcesDir = layout.buildDirectory.dir("gstreamer-macos-resources")
-val windowsGStreamerResourcesDir = layout.buildDirectory.dir("gstreamer-windows-resources")
+// Sidecar and native resources.
 val sidecarChecksumResourcesDir = layout.buildDirectory.dir("sidecar-checksum-resources")
 val nativeResourcesDir = layout.buildDirectory.dir("native-resources")
-
-val gstreamerCandidatePluginDirectories =
-    listOf(
-        "/usr/lib64/gstreamer-1.0",
-        "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
-        "/usr/lib/gstreamer-1.0",
-        "/usr/lib/i386-linux-gnu/gstreamer-1.0",
-    )
-val gstreamerCandidateLibraryDirectories = listOf("/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib")
-val gstreamerCandidateGioModuleDirectories =
-    listOf("/usr/lib64/gio/modules", "/usr/lib/x86_64-linux-gnu/gio/modules", "/usr/lib/gio/modules")
-val gstreamerCandidateScannerDirectories =
-    listOf(
-        "/usr/libexec/gstreamer-1.0",
-        "/usr/lib/gstreamer-1.0",
-        "/usr/lib/x86_64-linux-gnu/gstreamer-1.0",
-        "/usr/lib/x86_64-linux-gnu/gstreamer1.0",
-        "/usr/lib/x86_64-linux-gnu/gstreamer1.0/gstreamer-1.0",
-    )
-val setupGStreamerPlugins =
-    tasks.register<SetupGStreamerPlugins>("setupGStreamerPlugins") {
-        group = "build"
-        description =
-            "Bundles GStreamer plugins, shared libraries, and GIO TLS modules into build/gstreamer-resources/ for self-contained Linux execution."
-        enabled = platform == "linux"
-        outputs.upToDateWhen { false }
-        outputDirectory.set(gstreamerResourcesDir)
-        candidatePluginDirectories.set(gstreamerCandidatePluginDirectories)
-        candidateLibraryDirectories.set(gstreamerCandidateLibraryDirectories)
-        candidateGioModuleDirectories.set(gstreamerCandidateGioModuleDirectories)
-        candidateScannerDirectories.set(gstreamerCandidateScannerDirectories)
-        systemFiles.from(
-            providers.provider {
-                SetupGStreamerPlugins.collectSystemFiles(
-                    gstreamerCandidatePluginDirectories,
-                    gstreamerCandidateLibraryDirectories,
-                    gstreamerCandidateGioModuleDirectories,
-                    gstreamerCandidateScannerDirectories,
-                )
-            },
-        )
-    }
-
-val macGStreamerRoot =
-    providers
-        .gradleProperty("macGStreamerRoot")
-        .orElse("/Library/Frameworks/GStreamer.framework/Versions/1.0")
-val setupMacGStreamer =
-    tasks.register<SetupMacGStreamer>("setupMacGStreamer") {
-        group = "build"
-        description = "Stages the official GStreamer macOS runtime for a self-contained app bundle."
-        val gstreamerDir = file(macGStreamerRoot.get())
-        val isEnabled = platform == "mac" && gstreamerDir.exists()
-        enabled = isEnabled
-        if (isEnabled) {
-            sourceDirectory.set(layout.dir(macGStreamerRoot.map(::File)))
-        }
-        outputDirectory.set(macGStreamerResourcesDir)
-        targetArchitecture.set(if (platformClassifier == "mac-aarch64") "arm64" else "x86_64")
-    }
-
-val windowsGStreamerRoot =
-    providers
-        .gradleProperty("windowsGStreamerRoot")
-        .orElse(providers.environmentVariable("GSTREAMER_ROOT_X86_64"))
-val setupWindowsGStreamer =
-    tasks.register<SetupWindowsGStreamer>("setupWindowsGStreamer") {
-        group = "build"
-        description = "Stages the official GStreamer MSVC x64 runtime for Windows packages."
-        enabled = platform == "win" || windowsGStreamerRoot.isPresent
-        if (enabled) {
-            sourceDirectories.from(
-                windowsGStreamerRoot.map(::File),
-            )
-            if (platform == "win") {
-                sourceDirectories.from(
-                    providers.environmentVariable("ProgramFiles").map { File(it, "gstreamer/1.0/msvc_x86_64") },
-                    File("C:\\gstreamer\\1.0\\msvc_x86_64"),
-                )
-            }
-        }
-        outputDirectory.set(windowsGStreamerResourcesDir)
-        outputs.upToDateWhen { false }
-    }
 
 val generateSidecarChecksums =
     tasks.register<GenerateSidecarChecksums>("generateSidecarChecksums") {
@@ -251,7 +161,7 @@ val generateSidecarChecksums =
 
 val syncExternalResources =
     tasks.register<Sync>("syncExternalResources") {
-        dependsOn(setupMacGStreamer, setupWindowsGStreamer, generateSidecarChecksums)
+        dependsOn(generateSidecarChecksums)
         into(nativeResourcesDir)
 
         from(rootProject.file("external")) {
@@ -281,17 +191,6 @@ val syncExternalResources =
             into("macos")
         }
 
-        // macOS and Windows do not provide GStreamer as an operating-system dependency.
-        if (platform == "mac") {
-            from(macGStreamerResourcesDir) {
-                into("macos/gstreamer")
-            }
-        }
-        if (platform == "win") {
-            from(windowsGStreamerResourcesDir) {
-                into("windows/gstreamer")
-            }
-        }
         from(sidecarChecksumResourcesDir)
     }
 
@@ -401,8 +300,7 @@ tasks.withType<JavaExec>().configureEach {
         jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
 
         val brewPath = if (System.getProperty("os.arch").lowercase().contains("aarch64")) "/opt/homebrew/lib" else "/usr/local/lib"
-        val gstFrameworkPath = "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib"
-        val macSearchPaths = "$gstFrameworkPath:$brewPath"
+        val macSearchPaths = brewPath
         val existing = System.getenv("DYLD_FALLBACK_LIBRARY_PATH") ?: ""
         environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) macSearchPaths else "$existing:$macSearchPaths")
     }
@@ -511,14 +409,8 @@ compose.desktop {
     }
 }
 
-val cleanStaleLinuxGStreamerAppResources =
-    tasks.register<Delete>("cleanStaleLinuxGStreamerAppResources") {
-        enabled = platform == "linux"
-        delete(layout.buildDirectory.dir("compose/tmp/prepareAppResources/gstreamer"))
-    }
-
 tasks.matching { it.name == "prepareAppResources" }.configureEach {
-    dependsOn(syncExternalResources, cleanStaleLinuxGStreamerAppResources)
+    dependsOn(syncExternalResources)
 }
 
 // Helper task: create a reproducible AppImage locally using appimagetool
@@ -526,7 +418,7 @@ tasks.register("createAppImageLocal") {
     group = "distribution"
     description = "Creates an AppImage using local appimagetool (downloads it if missing)."
     notCompatibleWithConfigurationCache("This task launches appimagetool directly and is intentionally untracked for local packaging runs.")
-    dependsOn("patchLinuxLauncher", setupGStreamerPlugins)
+    dependsOn("patchLinuxLauncher")
 
     val toolsDir = rootProject.file("tools")
     val appImageTool = rootProject.file("tools/appimagetool.AppImage")
@@ -546,7 +438,6 @@ tasks.register("createAppImageLocal") {
         if (!packageAppDir.isDirectory) {
             throw GradleException("Release application directory not found at ${packageAppDir.absolutePath}")
         }
-        file("${packageAppDir.absolutePath}/lib/app/resources/gstreamer").deleteRecursively()
         appDir.deleteRecursively()
         if (!packageAppDir.copyRecursively(appDir, overwrite = true)) {
             throw GradleException("Failed to create the AppImage staging directory")
@@ -555,15 +446,6 @@ tasks.register("createAppImageLocal") {
             .walkTopDown()
             .filter { it.isFile && it.canExecute() }
             .forEach { source -> File(appDir, source.relativeTo(packageAppDir).path).setExecutable(true, false) }
-
-        val gstreamerDestination = file("${appDir.absolutePath}/lib/app/resources/gstreamer")
-        if (!gstreamerResourcesDir.get().asFile.copyRecursively(gstreamerDestination, overwrite = true)) {
-            throw GradleException("Failed to add GStreamer to the AppImage resources")
-        }
-        val stagedPluginScanner = file("${gstreamerDestination.absolutePath}/scanner/gst-plugin-scanner")
-        if (!stagedPluginScanner.isFile || !stagedPluginScanner.setExecutable(true, false) || !stagedPluginScanner.canExecute()) {
-            throw GradleException("The AppImage GStreamer plugin scanner is missing or not executable")
-        }
 
         // ensure minimal desktop file (always overwrite to avoid Compose-generated variants that lack AudioVideo)
         val desktopFile = file("${appDir.absolutePath}/Metrolist.desktop")
@@ -585,11 +467,6 @@ Terminal=false
         appRunFile.writeText(
             "#!/bin/sh\n" +
                 $$"""
-export GST_PLUGIN_PATH="$APPDIR/lib/app/resources/gstreamer/plugins"
-export GST_PLUGIN_SCANNER="$APPDIR/lib/app/resources/gstreamer/scanner/gst-plugin-scanner"
-export GIO_EXTRA_MODULES="$APPDIR/lib/app/resources/gstreamer/gio-modules"
-export LD_LIBRARY_PATH="$APPDIR/lib/app/resources/gstreamer/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export GST_REGISTRY_FORK=no
 export MALLOC_ARENA_MAX=4
 exec "$APPDIR/bin/Metrolist" "$@"
                 """.trimIndent(),
