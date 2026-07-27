@@ -75,8 +75,11 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -194,7 +197,6 @@ fun PlayerScreen(
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToListenTogether: () -> Unit = {},
-    onNavigateToLyricsSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     requestPlayPauseFocus: Boolean = false,
     onPlayPauseFocusRequested: () -> Unit = {},
@@ -1149,7 +1151,6 @@ fun PlayerScreen(
                     manualAiTranslationEnabled =
                         uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
                     onDismiss = { showLyricsMenu = false },
-                    onNavigateToLyricsSettings = onNavigateToLyricsSettings,
                     onManualAiTranslationChange = { enabled ->
                         currentSong?.let { song ->
                             viewModel.loadLyrics(
@@ -1492,7 +1493,11 @@ private fun PlayerActionButtons(
                 },
                 shape = CircleShape,
             ) {
-                Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = stringResource(R.string.more_lyrics_options))
+                Icon(
+                    MetrolistIcons.Default.MoreHoriz,
+                    contentDescription = stringResource(R.string.more_lyrics_options),
+                    modifier = Modifier.size(24.dp),
+                )
             }
         } else {
             PlayerLikeShareButtons(
@@ -1505,9 +1510,9 @@ private fun PlayerActionButtons(
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     onShareSong()
                 },
-                groupHeight = 40.dp,
+                groupHeight = 48.dp,
                 buttonWidth = 48.dp,
-                iconSize = 20.dp,
+                iconSize = 24.dp,
             )
         }
     }
@@ -1522,20 +1527,16 @@ private fun FocusedPlayerActionIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    Surface(
+    FilledIconButton(
+        onClick = onClick,
         shape = shape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        border = if (isFocused) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
-        modifier = Modifier.size(48.dp),
-    ) {
-        IconButton(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = Modifier.fillMaxSize(),
-            content = content,
-        )
-    }
+        interactionSource = interactionSource,
+        modifier =
+            Modifier
+                .size(48.dp)
+                .focusedPlayerBorder(shape),
+        content = content,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1559,7 +1560,7 @@ private fun PlayerActionRow(
             expandedRatio = 1f,
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier.height(40.dp),
+            modifier = modifier.height(48.dp),
         ) {
             customItem(
                 buttonGroupContent = {
@@ -1572,13 +1573,13 @@ private fun PlayerActionRow(
                         interactionSource = expandInteractionSource,
                         modifier =
                             Modifier
-                                .size(width = 48.dp, height = 40.dp)
+                                .size(width = 48.dp, height = 48.dp)
                                 .semantics { contentDescription = "Expand" },
                     ) {
                         Icon(
                             if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 },
@@ -1615,7 +1616,7 @@ private fun PlayerActionRow(
                         Icon(
                             MetrolistIcons.Default.MoreHoriz,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 },
@@ -1638,7 +1639,7 @@ private fun PlayerActionRow(
             onShareClick = onShareClick,
             groupHeight = 48.dp,
             buttonWidth = 48.dp,
-            iconSize = 20.dp,
+            iconSize = 24.dp,
             modifier = modifier,
         )
     }
@@ -1667,8 +1668,8 @@ private fun BottomControlButtons(
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val btnSize = 42.dp
-    val groupHeight = 40.dp
+    val btnSize = 48.dp
+    val groupHeight = 48.dp
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
 
@@ -1797,36 +1798,35 @@ private fun BottomControlButtons(
                                 MetrolistIcons.AutoMirrored.Filled.VolumeUp
                             },
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(if (volume > 0.01f) R.string.mute else R.string.unmute))
                 }
             }
 
-            Surface(
+            FilledTonalIconButton(
+                onClick = {
+                    Timber.tag("Haptics").d("Trigger PlayerScreen more menu click")
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onShowPlayerMenu()
+                },
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier =
                     Modifier
                         .size(btnSize)
                         .focusedPlayerBorder(CircleShape),
+                colors =
+                    IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
             ) {
-                IconButton(
-                    onClick = {
-                        Timber.tag("Haptics").d("Trigger PlayerScreen more menu click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        onShowPlayerMenu()
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.more_options),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                Icon(
+                    MetrolistIcons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.more_options),
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
     }

@@ -47,7 +47,7 @@ actual fun PlayerConnectedButtonGroup(
     sleepTimerProgress: Float?,
     sleepTimerContentDescription: String?,
 ) {
-    val iconSize = if (compact) 20.dp else 22.dp
+    val iconSize = if (compact) 20.dp else 24.dp
     val buttonHeight = 48.dp
 
     val actions =

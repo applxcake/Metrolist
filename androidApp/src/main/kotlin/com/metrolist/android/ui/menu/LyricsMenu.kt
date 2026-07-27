@@ -71,7 +71,6 @@ fun LyricsMenu(
     providerResultsError: String? = null,
     manualAiTranslationEnabled: Boolean = false,
     onDismiss: () -> Unit,
-    onNavigateToLyricsSettings: (() -> Unit)? = null,
     onRefetchLyrics: (() -> Unit)? = null,
     onOpenProviderChooser: (() -> Unit)? = null,
     onSelectProviderResult: ((LyricsProviderResult) -> Unit)? = null,
@@ -315,41 +314,6 @@ fun LyricsMenu(
                                     },
                                 )
                             },
-                            onOpenProviderChooser?.let { openChooser ->
-                                NewAction(
-                                    icon = {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Outlined.AccountTree,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(28.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                    text = stringResource(R.string.lyrics_sources),
-                                    onClick = {
-                                        showProviderDialog = true
-                                        openChooser()
-                                    },
-                                )
-                            },
-                            onLyricsOffsetChange?.takeIf { lyrics.any { it.time > 0L } }?.let {
-                                NewAction(
-                                    icon = {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Default.Speed,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(28.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                    text = stringResource(R.string.lyrics_offset_short),
-                                    onClick = {
-                                        pendingOffsetMs = lyricsOffsetMs
-                                        pendingOffsetValid = true
-                                        showOffsetDialog = true
-                                    },
-                                )
-                            },
                             NewAction(
                                 icon = {
                                     Icon(
@@ -391,39 +355,13 @@ fun LyricsMenu(
                                     onDismiss()
                                 },
                             ),
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Share,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                                text = stringResource(R.string.share_lyrics),
-                                onClick = {
-                                    val text = lyrics.joinToString("\n") { it.text }.trim()
-                                    if (text.isNotEmpty()) {
-                                        val intent =
-                                            Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(Intent.EXTRA_SUBJECT, "$songTitle - $artistName")
-                                                putExtra(Intent.EXTRA_TEXT, text)
-                                            }
-                                        context.startActivity(
-                                            Intent.createChooser(intent, resources.getString(R.string.share_lyrics)),
-                                        )
-                                    }
-                                    onDismiss()
-                                },
-                            ),
                         ),
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
                     columns = 4,
                 )
             }
 
-            // Settings toggles
+            // Settings toggles and relocated actions
             item {
                 Material3MenuGroup(
                     items =
@@ -508,22 +446,62 @@ fun LyricsMenu(
                                     )
                                 },
                             ),
-                            onNavigateToLyricsSettings?.let { navigate ->
+                            onOpenProviderChooser?.let { openChooser ->
                                 Material3MenuItemData(
-                                    title = { Text(stringResource(R.string.lyrics_settings)) },
-                                    description = { Text(stringResource(R.string.lyrics_settings_description)) },
+                                    title = { Text(stringResource(R.string.lyrics_sources)) },
                                     icon = {
                                         Icon(
-                                            imageVector = MetrolistIcons.Outlined.Settings,
+                                            imageVector = MetrolistIcons.Outlined.AccountTree,
                                             contentDescription = null,
                                         )
                                     },
                                     onClick = {
-                                        navigate()
-                                        onDismiss()
+                                        showProviderDialog = true
+                                        openChooser()
                                     },
                                 )
                             },
+                            onLyricsOffsetChange?.takeIf { lyrics.any { it.time > 0L } }?.let {
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(R.string.lyrics_offset_short)) },
+                                    description = { Text("${lyricsOffsetMs}ms") },
+                                    icon = {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Default.Speed,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        pendingOffsetMs = lyricsOffsetMs
+                                        pendingOffsetValid = true
+                                        showOffsetDialog = true
+                                    },
+                                )
+                            },
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.share_lyrics)) },
+                                icon = {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Outlined.Share,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    val text = lyrics.joinToString("\n") { it.text }.trim()
+                                    if (text.isNotEmpty()) {
+                                        val intent =
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_SUBJECT, "$songTitle - $artistName")
+                                                putExtra(Intent.EXTRA_TEXT, text)
+                                            }
+                                        context.startActivity(
+                                            Intent.createChooser(intent, resources.getString(R.string.share_lyrics)),
+                                        )
+                                    }
+                                    onDismiss()
+                                },
+                            ),
                         ),
                 )
             }

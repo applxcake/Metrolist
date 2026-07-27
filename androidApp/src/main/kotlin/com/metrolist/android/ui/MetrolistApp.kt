@@ -110,7 +110,6 @@ import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountPanel
-
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.components.SideMenu
 import com.metrolist.android.ui.player.PlayerScreen
@@ -998,12 +997,6 @@ fun MetrolistApp(
                                     onNavigateToListenTogether = {
                                         playerBottomSheetState.collapseSoft()
                                         navigator.navigate(Screen.ListenTogether)
-                                    },
-                                    onNavigateToLyricsSettings = {
-                                        coroutineScope.launch {
-                                            playerBottomSheetState.collapseAndWait()
-                                            navigator.navigate(Screen.Lyrics)
-                                        }
                                     },
                                 )
 
