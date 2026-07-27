@@ -100,6 +100,7 @@ kotlin {
                 implementation(libs.jna.platform)
                 implementation("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
                 implementation(libs.discord.rpc)
+                implementation(libs.gson)
                 implementation(libs.slf4j.simple)
                 implementation(libs.sentry)
 
