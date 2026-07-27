@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import timber.log.Timber
 
 class MusicWidgetReceiver :
     AppWidgetProvider(),
@@ -27,7 +28,7 @@ class MusicWidgetReceiver :
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        requestWidgetRefresh(context)
+        requestWidgetRefresh(context, appWidgetIds)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -37,7 +38,7 @@ class MusicWidgetReceiver :
         newOptions: Bundle,
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        requestWidgetRefresh(context)
+        requestWidgetRefresh(context, intArrayOf(appWidgetId))
     }
 
     override fun onReceive(
@@ -47,37 +48,31 @@ class MusicWidgetReceiver :
         super.onReceive(context, intent)
     }
 
-    private fun requestWidgetRefresh(context: Context) {
-        if (MusicService.isRunning) {
-            startMusicService(context, ACTION_UPDATE_WIDGET)
-        } else {
-            val pendingResult = goAsync()
-            CoroutineScope(Dispatchers.Main).launch {
-                runCatching {
-                    widgetManager.updateWidgets(
-                        title = context.getString(com.metrolist.android.R.string.not_playing),
-                        artist = context.getString(com.metrolist.android.R.string.tap_to_play),
-                        artworkUri = null,
-                        isPlaying = false,
-                        isLiked = false,
-                    )
+    private fun requestWidgetRefresh(
+        context: Context,
+        appWidgetIds: IntArray,
+    ) {
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                if (MusicService.isRunning) {
+                    requestServiceSnapshot(context)
+                } else {
+                    widgetManager.updateIdleMusicWidgets(appWidgetIds)
+                    if (MusicService.isRunning) requestServiceSnapshot(context)
                 }
+            } catch (error: Exception) {
+                Timber.e(error, "Failed to refresh music widgets")
+            } finally {
                 pendingResult.finish()
             }
         }
     }
 
-    private fun startMusicService(
-        context: Context,
-        action: String,
-    ) {
-        runCatching {
-            context.startService(
-                Intent(context, MusicService::class.java).apply {
-                    this.action = action
-                },
-            )
-        }
+    private fun requestServiceSnapshot(context: Context) {
+        context.startService(
+            Intent(context, MusicService::class.java).setAction(ACTION_UPDATE_WIDGET),
+        )
     }
 
     companion object {

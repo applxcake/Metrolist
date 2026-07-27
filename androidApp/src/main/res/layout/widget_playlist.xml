@@ -2,14 +2,14 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="top"
+    android:gravity="center_vertical"
     android:background="@drawable/widget_background"
     android:paddingStart="14dp"
     android:paddingEnd="14dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
     android:theme="@style/Theme.Widget.Metrolist">
 
     <LinearLayout
@@ -58,15 +58,16 @@
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="36dp"
-                android:layout_marginTop="8dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
                 <FrameLayout
                     android:id="@+id/widget_playlist_prev_container"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp">
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/widget_transport_button_bg">
                     <ImageView
                         android:layout_width="22dp"
                         android:layout_height="22dp"
@@ -77,8 +78,8 @@
 
                 <FrameLayout
                     android:id="@+id/widget_playlist_play_pause_container"
-                    android:layout_width="48dp"
-                    android:layout_height="36dp"
+                    android:layout_width="56dp"
+                    android:layout_height="48dp"
                     android:layout_marginStart="4dp"
                     android:layout_marginEnd="4dp"
                     android:background="@drawable/widget_play_pill_bg">
@@ -93,8 +94,9 @@
 
                 <FrameLayout
                     android:id="@+id/widget_playlist_next_container"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp">
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/widget_transport_button_bg">
                     <ImageView
                         android:layout_width="22dp"
                         android:layout_height="22dp"
@@ -104,14 +106,15 @@
                 </FrameLayout>
 
                 <FrameLayout
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="6dp">
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_like_button_bg">
                     <ImageButton
                         android:id="@+id/widget_playlist_like_button"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:padding="8dp"
+                        android:padding="12dp"
                         android:scaleType="fitCenter"
                         android:background="@android:color/transparent"
                         android:src="@drawable/ic_widget_heart_outline_nav"
@@ -122,7 +125,7 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
-                android:layout_marginTop="8dp">
+                android:layout_marginTop="4dp">
                 <ImageView
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -144,7 +147,7 @@
         android:id="@+id/widget_playlist_quick_picks_section"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="8dp"
         android:orientation="vertical"
         android:visibility="gone">
 

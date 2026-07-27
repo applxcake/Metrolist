@@ -10,8 +10,8 @@
     <color name="widget_on_tertiary_container">@android:color/system_accent3_100</color>
 
     <!-- Play button colors (Low style) -->
-    <color name="widget_play_button_low_bg">@color/widget_primary_container</color>
-    <color name="widget_play_button_low_icon">@color/widget_on_primary_container</color>
+    <color name="widget_play_button_low_bg">@color/widget_on_primary_container</color>
+    <color name="widget_play_button_low_icon">@color/widget_primary_container</color>
 
     <!-- Music Recognizer Widget colors (Dark) - Dynamic variants -->
     <!-- Active mic button background – use dynamic primary -->

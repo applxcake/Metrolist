@@ -3,6 +3,7 @@ package com.metrolist.android.widget
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.playback.MusicService
 import timber.log.Timber
@@ -34,25 +35,23 @@ class WidgetActionReceiver : BroadcastReceiver() {
             } ?: return
 
         try {
-            context.startService(
+            val serviceIntent =
                 Intent(context, MusicService::class.java).apply {
                     action = serviceAction
                     if (serviceAction == PlaylistWidgetReceiver.ACTION_PLAY_TARGET) {
-                        putExtra(
-                            PlaylistWidgetReceiver.EXTRA_TARGET_TYPE,
-                            intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE),
-                        )
-                        putExtra(
-                            PlaylistWidgetReceiver.EXTRA_TARGET_ID,
-                            intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID),
-                        )
+                        putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE, intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE))
+                        putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID, intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID))
                         putExtra(
                             PlaylistWidgetReceiver.EXTRA_TARGET_TITLE,
                             intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TITLE),
                         )
                     }
-                },
-            )
+                }
+            when {
+                MusicService.isRunning -> context.startService(serviceIntent)
+                serviceAction == PlaylistWidgetReceiver.ACTION_PLAY_TARGET -> ContextCompat.startForegroundService(context, serviceIntent)
+                else -> return
+            }
         } catch (error: RuntimeException) {
             Timber.w(error, "Widget action could not start playback service")
             if (serviceAction == PlaylistWidgetReceiver.ACTION_PLAY_TARGET) {

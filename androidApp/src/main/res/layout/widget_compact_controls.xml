@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:padding="6dp"
+    android:theme="@style/Theme.Widget.Metrolist">
+
+    <FrameLayout
+        android:id="@+id/widget_controls_prev_container"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_transport_button_bg">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/previous"
+            android:src="@drawable/ic_widget_skip_previous" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/widget_controls_play_container"
+        android:layout_width="56dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/widget_play_pill_bg">
+
+        <ImageView
+            android:id="@+id/widget_controls_play_pause"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/play_pause"
+            android:src="@drawable/ic_widget_play" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/widget_controls_next_container"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_transport_button_bg">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/next"
+            android:src="@drawable/ic_widget_skip_next" />
+    </FrameLayout>
+</LinearLayout>

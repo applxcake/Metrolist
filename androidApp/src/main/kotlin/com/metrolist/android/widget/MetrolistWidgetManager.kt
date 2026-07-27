@@ -38,6 +38,18 @@ class MetrolistWidgetManager(
     private var cachedAlbumArt: Bitmap? = null
     private var cachedCircularAlbumArt: Bitmap? = null
 
+    @Volatile
+    private var lastWidgetState =
+        WidgetState(
+            title = context.getString(R.string.not_playing),
+            artist = context.getString(R.string.tap_to_play),
+            artworkUri = null,
+            isPlaying = false,
+            isLiked = false,
+            duration = 0,
+            currentPosition = 0,
+        )
+
     suspend fun updateWidgets(
         title: String,
         artist: String,
@@ -47,20 +59,10 @@ class MetrolistWidgetManager(
         duration: Long = 0,
         currentPosition: Long = 0,
     ) {
+        lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
         val appWidgetManager = AppWidgetManager.getInstance(context)
-        val albumArt: Bitmap?
-        val circularAlbumArt: Bitmap?
-
-        if (artworkUri != null && artworkUri == cachedArtworkUri && cachedAlbumArt != null) {
-            albumArt = cachedAlbumArt
-            circularAlbumArt = cachedCircularAlbumArt
-        } else {
-            albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
-            circularAlbumArt = albumArt?.let { getCircularBitmap(it) }
-            cachedArtworkUri = artworkUri
-            cachedAlbumArt = albumArt
-            cachedCircularAlbumArt = circularAlbumArt
-        }
+        val albumArt = getCachedAlbumArt(artworkUri)
+        val circularAlbumArt = cachedCircularAlbumArt
 
         val musicWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
         musicWidgetIds.forEach { widgetId ->
@@ -73,12 +75,64 @@ class MetrolistWidgetManager(
 
         val turntableWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
         if (turntableWidgetIds.isNotEmpty()) {
-            val turntableViews = createTurntableRemoteViews(circularAlbumArt, isPlaying)
+            val turntableViews = createTurntableRemoteViews(circularAlbumArt, isPlaying, isLiked)
             turntableWidgetIds.forEach { appWidgetManager.updateAppWidget(it, turntableViews) }
         }
 
         playlistWidgetManager.updateWidgets(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
     }
+
+    suspend fun updateIdleMusicWidgets(appWidgetIds: IntArray) {
+        updateMusicWidgets(appWidgetIds, idleWidgetState())
+    }
+
+    private suspend fun updateMusicWidgets(
+        appWidgetIds: IntArray,
+        state: WidgetState,
+    ) {
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val albumArt = getCachedAlbumArt(state.artworkUri)
+        appWidgetIds.forEach { widgetId ->
+            appWidgetManager.updateAppWidget(
+                widgetId,
+                createRemoteViewsForSize(
+                    appWidgetManager.getAppWidgetOptions(widgetId),
+                    state.title,
+                    state.artist,
+                    albumArt,
+                    state.isPlaying,
+                    state.isLiked,
+                    state.duration,
+                    state.currentPosition,
+                ),
+            )
+        }
+    }
+
+    suspend fun updateIdleTurntableWidgets(appWidgetIds: IntArray) {
+        updateTurntableWidgets(appWidgetIds, idleWidgetState())
+    }
+
+    private suspend fun updateTurntableWidgets(
+        appWidgetIds: IntArray,
+        state: WidgetState,
+    ) {
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        getCachedAlbumArt(state.artworkUri)
+        val views = createTurntableRemoteViews(cachedCircularAlbumArt, state.isPlaying, state.isLiked)
+        appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
+    }
+
+    private fun idleWidgetState() =
+        WidgetState(
+            title = context.getString(R.string.not_playing),
+            artist = context.getString(R.string.tap_to_play),
+            artworkUri = null,
+            isPlaying = false,
+            isLiked = false,
+            duration = 0,
+            currentPosition = 0,
+        )
 
     private fun createRemoteViewsForSize(
         options: Bundle,
@@ -93,8 +147,9 @@ class MetrolistWidgetManager(
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
         return when {
-            minWidth < 180 && minHeight < 100 -> createCompactSquareRemoteViews(albumArt, isPlaying)
-            minWidth >= 180 && minHeight < 100 -> createCompactWideRemoteViews(title, artist, albumArt, isPlaying, isLiked)
+            minHeight < 150 && minWidth < 280 -> createCompactControlsRemoteViews(isPlaying)
+            minHeight < 150 -> createCompactWideRemoteViews(title, artist, albumArt, isPlaying)
+            minWidth < 360 -> createCompactSquareRemoteViews(title, artist, albumArt, isPlaying)
             else -> createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
         }
     }
@@ -118,27 +173,68 @@ class MetrolistWidgetManager(
             if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
         )
         views.setInt(R.id.widget_progress_fill, "setImageLevel", progressLevel(duration, currentPosition))
+        views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_play_pause_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 1))
-        views.setOnClickPendingIntent(R.id.widget_like_button, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_LIKE, 2))
+        views.setOnClickPendingIntent(R.id.widget_prev_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PREVIOUS, 1))
+        views.setOnClickPendingIntent(R.id.widget_play_pause_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 2))
+        views.setOnClickPendingIntent(R.id.widget_next_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_NEXT, 3))
+        views.setOnClickPendingIntent(R.id.widget_like_button, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_LIKE, 4))
+        return views
+    }
+
+    private fun createCompactControlsRemoteViews(isPlaying: Boolean): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_compact_controls)
+        views.setImageViewResource(
+            R.id.widget_controls_play_pause,
+            if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+        )
+        views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
+        views.setOnClickPendingIntent(
+            R.id.widget_controls_prev_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PREVIOUS, 10),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_controls_play_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 11),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_controls_next_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_NEXT, 12),
+        )
         return views
     }
 
     private fun createCompactSquareRemoteViews(
+        title: String,
+        artist: String,
         albumArt: Bitmap?,
         isPlaying: Boolean,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_compact_square)
+        views.setTextViewText(R.id.widget_square_song_title, title)
+        views.setTextViewText(R.id.widget_square_artist_name, artist)
         views.setImageViewBitmap(
-            R.id.widget_compact_album_art,
+            R.id.widget_square_album_art,
             albumArt?.let { getRoundedCornerBitmap(it, 48f) } ?: getRoundedDefaultIcon(48f),
         )
         views.setImageViewResource(
-            R.id.widget_compact_play_pause,
-            if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low,
+            R.id.widget_square_play_pause,
+            if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
-        views.setOnClickPendingIntent(R.id.widget_compact_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_compact_play_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 3))
+        views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
+        views.setOnClickPendingIntent(R.id.widget_square_album_art, getOpenAppIntent())
+        views.setOnClickPendingIntent(
+            R.id.widget_square_prev_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PREVIOUS, 20),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_square_play_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 21),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_square_next_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_NEXT, 22),
+        )
         return views
     }
 
@@ -147,7 +243,6 @@ class MetrolistWidgetManager(
         artist: String,
         albumArt: Bitmap?,
         isPlaying: Boolean,
-        isLiked: Boolean,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_compact_wide)
         views.setTextViewText(R.id.widget_wide_song_title, title)
@@ -158,27 +253,39 @@ class MetrolistWidgetManager(
         )
         views.setImageViewResource(
             R.id.widget_wide_play_pause,
-            if (isPlaying) R.drawable.ic_widget_pause_low else R.drawable.ic_widget_play_low,
+            if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
-        views.setImageViewResource(
-            R.id.widget_wide_like_button,
-            if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
-        )
+        views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())
-        views.setOnClickPendingIntent(R.id.widget_wide_play_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 4))
-        views.setOnClickPendingIntent(R.id.widget_wide_like_button, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_LIKE, 5))
+        views.setOnClickPendingIntent(
+            R.id.widget_wide_prev_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PREVIOUS, 30),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_wide_play_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 31),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_wide_next_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_NEXT, 32),
+        )
         return views
     }
 
     private fun createTurntableRemoteViews(
         circularAlbumArt: Bitmap?,
         isPlaying: Boolean,
+        isLiked: Boolean,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_turntable)
         views.setImageViewBitmap(R.id.widget_turntable_album_art, circularAlbumArt ?: getCircularDefaultIcon())
         views.setImageViewResource(
             R.id.widget_turntable_play_pause,
             if (isPlaying) R.drawable.ic_widget_pause_secondary else R.drawable.ic_widget_play_secondary,
+        )
+        views.setImageViewResource(
+            R.id.widget_turntable_like_icon,
+            if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
         )
         views.setOnClickPendingIntent(R.id.widget_turntable_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(
@@ -193,7 +300,20 @@ class MetrolistWidgetManager(
             R.id.widget_turntable_next_button,
             getTurntableIntent(TurntableWidgetReceiver.ACTION_TURNTABLE_NEXT, 8),
         )
+        views.setOnClickPendingIntent(
+            R.id.widget_turntable_like_button,
+            getTurntableIntent(MusicWidgetReceiver.ACTION_LIKE, 9),
+        )
         return views
+    }
+
+    private suspend fun getCachedAlbumArt(artworkUri: String?): Bitmap? {
+        if (artworkUri != null && artworkUri == cachedArtworkUri && cachedAlbumArt != null) return cachedAlbumArt
+        val albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
+        cachedArtworkUri = artworkUri
+        cachedAlbumArt = albumArt
+        cachedCircularAlbumArt = albumArt?.let { getCircularBitmap(it) }
+        return albumArt
     }
 
     private suspend fun loadAlbumArt(
@@ -306,4 +426,14 @@ class MetrolistWidgetManager(
             Intent(context, WidgetActionReceiver::class.java).apply { this.action = action },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+
+    private data class WidgetState(
+        val title: String,
+        val artist: String,
+        val artworkUri: String?,
+        val isPlaying: Boolean,
+        val isLiked: Boolean,
+        val duration: Long,
+        val currentPosition: Long,
+    )
 }

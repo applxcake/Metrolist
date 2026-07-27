@@ -91,27 +91,6 @@ class PlaylistWidgetManager(
         )
     }
 
-    suspend fun updateIdleWidget(
-        appWidgetId: Int,
-        options: Bundle,
-    ) {
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-        val state = lastWidgetState
-        val views =
-            createRemoteViews(
-                options = options,
-                title = state.title,
-                artist = state.artist,
-                albumArt = getCachedAlbumArt(state.artworkUri),
-                isPlaying = state.isPlaying,
-                isLiked = state.isLiked,
-                duration = state.duration,
-                currentPosition = state.currentPosition,
-                quickPicks = buildQuickPicks(),
-            )
-        appWidgetManager.updateAppWidget(appWidgetId, views)
-    }
-
     suspend fun updateWidgets(
         title: String,
         artist: String,
@@ -197,6 +176,10 @@ class PlaylistWidgetManager(
         currentPosition: Long,
         quickPicks: List<QuickPick>,
     ): RemoteViews {
+        if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) < COMPACT_MAX_WIDTH_DP) {
+            return createCompactRemoteViews(title, artist, albumArt, isPlaying, quickPicks.firstOrNull())
+        }
+
         val views = RemoteViews(context.packageName, R.layout.widget_playlist)
         views.setTextViewText(R.id.widget_playlist_song_title, title)
         views.setTextViewText(R.id.widget_playlist_artist_name, artist)
@@ -210,6 +193,7 @@ class PlaylistWidgetManager(
             if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
         )
         views.setInt(R.id.widget_playlist_progress_fill, "setImageLevel", progressLevel(duration, currentPosition))
+        views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_playlist_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_playlist_prev_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PREVIOUS, 501))
         views.setOnClickPendingIntent(
@@ -219,6 +203,52 @@ class PlaylistWidgetManager(
         views.setOnClickPendingIntent(R.id.widget_playlist_next_container, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_NEXT, 503))
         views.setOnClickPendingIntent(R.id.widget_playlist_like_button, getMusicWidgetIntent(MusicWidgetReceiver.ACTION_LIKE, 504))
         bindQuickPicks(views, options, quickPicks)
+        return views
+    }
+
+    private suspend fun createCompactRemoteViews(
+        title: String,
+        artist: String,
+        albumArt: Bitmap?,
+        isPlaying: Boolean,
+        quickPick: QuickPick?,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_playlist_compact)
+        views.setTextViewText(R.id.widget_playlist_compact_song_title, title)
+        views.setTextViewText(R.id.widget_playlist_compact_artist_name, artist)
+        views.setImageViewBitmap(
+            R.id.widget_playlist_compact_album_art,
+            albumArt?.let { getRoundedAlbumArt(it) } ?: getRoundedAppIcon(28f),
+        )
+        views.setImageViewResource(
+            R.id.widget_playlist_compact_play_pause,
+            if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+        )
+        views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
+        views.setOnClickPendingIntent(R.id.widget_playlist_compact_album_art, getOpenAppIntent())
+        views.setOnClickPendingIntent(
+            R.id.widget_playlist_compact_play_container,
+            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 505),
+        )
+
+        if (quickPick == null) {
+            views.setViewVisibility(R.id.widget_playlist_compact_quick_pick, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.widget_playlist_compact_quick_pick, View.VISIBLE)
+            views.setTextViewText(R.id.widget_playlist_compact_quick_pick_title, quickPick.title)
+            views.setImageViewBitmap(
+                R.id.widget_playlist_compact_quick_pick_art,
+                quickPick.thumbnailUrl
+                    ?.let { loadBitmap(it, 180) }
+                    ?.let { getRoundedCornerBitmap(it, 24f) }
+                    ?: getFallbackArtwork(quickPick, 24f),
+            )
+            views.setOnClickPendingIntent(R.id.widget_playlist_compact_quick_pick, getOpenTargetIntent(quickPick))
+            views.setOnClickPendingIntent(
+                R.id.widget_playlist_compact_quick_pick_play_container,
+                getPlayTargetIntent(quickPick),
+            )
+        }
         return views
     }
 
@@ -689,4 +719,8 @@ class PlaylistWidgetManager(
                 R.id.widget_playlist_card_8_title,
             ),
         )
+
+    private companion object {
+        const val COMPACT_MAX_WIDTH_DP = 340
+    }
 }
