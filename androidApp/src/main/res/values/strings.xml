@@ -196,7 +196,7 @@
         <item quantity="one">%1$d track · %2$s</item>
         <item quantity="other">%1$d tracks · %2$s</item>
     </plurals>
-    <string name="suggested_tracks">Suggested tracks</string>
+    <string name="suggested_tracks">Suggested</string>
 
     <!-- Notification name -->
     <!-- Translators: Android notification-channel name for media playback. -->

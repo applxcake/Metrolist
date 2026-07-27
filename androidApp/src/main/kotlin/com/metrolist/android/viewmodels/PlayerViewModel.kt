@@ -18,7 +18,6 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.playback.isRecommendedQueueSource
 import com.metrolist.android.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
@@ -953,7 +952,6 @@ class PlayerViewModel(
         val isLiked: Boolean = false,
         val isSaved: Boolean = false,
         val sourceTitle: String? = null,
-        val isRecommended: Boolean = false,
         val isSuggested: Boolean = false,
     )
 
@@ -968,8 +966,7 @@ class PlayerViewModel(
             isLiked = SongLikeState.isLiked(id),
             isSaved = libraryRemoveToken != null,
             sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(context),
-            isRecommended = queueSourceTitle.isRecommendationGeneratedQueueSource(),
-            isSuggested = queueSourceTitle.isRecommendedQueueSource(),
+            isSuggested = queueSourceTitle.isRecommendationGeneratedQueueSource(),
         )
 
     private fun Long?.toDurationMillis(): Long? = this?.coerceAtLeast(0L)?.times(1000L)

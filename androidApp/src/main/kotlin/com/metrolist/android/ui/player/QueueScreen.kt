@@ -166,7 +166,6 @@ data class QueueTrack(
     val isActive: Boolean,
     val isPlaying: Boolean,
     val isDownloaded: Boolean = false,
-    val isRecommended: Boolean = false,
     val isSuggested: Boolean = false,
     val queueIndex: Int = -1,
     val sourceTitle: String? = null,
@@ -852,7 +851,12 @@ private fun TrackItem(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MetadataIcons(track = track)
-                    if (track.isRecommended || track.isLiked || track.isExplicit || track.isSaved || track.isDownloaded) {
+                    if (
+                        track.isLiked ||
+                        track.isExplicit ||
+                        track.isSaved ||
+                        track.isDownloaded
+                    ) {
                         Spacer(modifier = Modifier.width(3.dp))
                     }
                     Text(
@@ -937,14 +941,6 @@ private fun MetadataIcons(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(1.3.dp),
     ) {
-        if (track.isRecommended) {
-            Icon(
-                imageVector = MetrolistIcons.Filled.Star,
-                contentDescription = stringResource(R.string.recommended),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(13.dp),
-            )
-        }
         if (track.isLiked) {
             Icon(
                 imageVector = SongStatusIcons.Liked,
@@ -1056,7 +1052,6 @@ fun QueueScreen(
                     isActive = index == uiState.currentQueueIndex,
                     isPlaying = index == uiState.currentQueueIndex && uiState.isPlaying,
                     isDownloaded = item.id in downloadedSongIds,
-                    isRecommended = item.isRecommended,
                     isSuggested = item.isSuggested,
                     queueIndex = index,
                     sourceTitle = item.sourceTitle ?: defaultSourceTitle,
