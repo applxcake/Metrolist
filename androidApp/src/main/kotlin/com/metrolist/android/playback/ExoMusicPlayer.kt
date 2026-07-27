@@ -133,6 +133,9 @@ class ExoMusicPlayer {
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
 
+    private val _audioSessionId = MutableStateFlow(0)
+    val audioSessionId: StateFlow<Int> = _audioSessionId.asStateFlow()
+
     private val _duration = MutableStateFlow(0L)
     val duration: StateFlow<Long> = _duration.asStateFlow()
 
@@ -307,6 +310,10 @@ class ExoMusicPlayer {
                                 reason: Int,
                             ) {
                                 _currentPosition.value = newPosition.positionMs.coerceAtLeast(0L)
+                            }
+
+                            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                                _audioSessionId.value = audioSessionId
                             }
 
                             override fun onPlayerError(error: PlaybackException) {

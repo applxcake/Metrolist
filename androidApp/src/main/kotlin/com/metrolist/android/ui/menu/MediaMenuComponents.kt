@@ -17,10 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,7 +52,7 @@ internal fun MediaMenuBottomSheet(
     onDismissRequest: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val bottomPadding = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 
     AdaptiveModalBottomSheet(
@@ -202,10 +207,140 @@ internal fun MediaMenuHeader(
     }
 }
 
+@Composable
+internal fun ExpressiveMediaMenuHeader(
+    title: String,
+    subtitle: String?,
+    thumbnail: String?,
+    modifier: Modifier = Modifier,
+    fallbackIcon: ImageVector? = null,
+    isExplicit: Boolean = false,
+    actions: List<MediaMenuHeaderAction> = emptyList(),
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (thumbnail != null) {
+            AsyncImage(
+                url = thumbnail,
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Crop,
+            )
+        } else if (fallbackIcon != null) {
+            Icon(
+                imageVector = fallbackIcon,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isExplicit) {
+                    Icon(
+                        imageVector = SongStatusIcons.Explicit,
+                        contentDescription = stringResource(R.string.explicit),
+                        tint = androidx.compose.ui.graphics.Color.Unspecified,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                )
+            }
+            subtitle?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                )
+            }
+        }
+
+        if (actions.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                actions.forEach { action ->
+                    when {
+                        action.isToggle -> {
+                            FilledTonalIconToggleButton(
+                                checked = action.isChecked,
+                                onCheckedChange = { action.onClick() },
+                                modifier = Modifier.size(56.dp),
+                                shape = CircleShape,
+                                colors =
+                                    IconButtonDefaults.filledTonalIconToggleButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        checkedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    ),
+                            ) {
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
+                        }
+
+                        action.isPrimary -> {
+                            FilledIconButton(
+                                onClick = action.onClick,
+                                modifier = Modifier.size(56.dp),
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
+                        }
+
+                        else -> {
+                            FilledTonalIconButton(
+                                onClick = action.onClick,
+                                modifier = Modifier.size(56.dp),
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = action.contentDescription,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 internal data class MediaMenuHeaderAction(
     val icon: ImageVector,
     val contentDescription: String,
     val onClick: () -> Unit,
     val tint: androidx.compose.ui.graphics.Color? = null,
     val isPrimary: Boolean = false,
+    val isToggle: Boolean = false,
+    val isChecked: Boolean = false,
 )

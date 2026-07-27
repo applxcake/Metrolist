@@ -61,6 +61,8 @@ class PlayerConnection(
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition
+    
+    val audioSessionId = MutableStateFlow(0)
 
     private val _duration = MutableStateFlow(0L)
     val duration: StateFlow<Long> = _duration
@@ -158,6 +160,7 @@ class PlayerConnection(
                 scope.launch { player.isPlaybackRequested.collect { _isPlaying.value = it } },
                 scope.launch { player.currentSong.collect { _currentSong.value = it } },
                 scope.launch { player.currentPosition.collect { _currentPosition.value = it } },
+                scope.launch { currentService.player.audioSessionId.collect { audioSessionId.value = it } },
                 scope.launch { player.duration.collect { _duration.value = it } },
                 scope.launch { player.songQueue.collect { _queueSongs.value = it } },
                 scope.launch { currentService.isQueueLoading.collect { _isQueueLoading.value = it } },

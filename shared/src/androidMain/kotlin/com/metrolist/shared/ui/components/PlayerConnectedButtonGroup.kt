@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -48,7 +49,7 @@ actual fun PlayerConnectedButtonGroup(
     sleepTimerContentDescription: String?,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
-    val buttonHeight = 48.dp
+    val buttonHeight = 40.dp
 
     val actions =
         listOfNotNull(
@@ -116,6 +117,7 @@ actual fun PlayerConnectedButtonGroup(
                         shapes = shapes,
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        modifier = Modifier.width(42.dp),
                     ) {
                         if (action.progress != null) {
                             Box(contentAlignment = Alignment.Center) {

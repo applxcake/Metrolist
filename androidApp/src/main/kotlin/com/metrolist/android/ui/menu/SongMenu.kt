@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -220,10 +219,11 @@ fun SongMenu(
     }
 
     MediaMenuBottomSheet(onDismissRequest = onDismiss) {
-        MediaMenuHeader(
+        ExpressiveMediaMenuHeader(
             title = song.title,
             subtitle = artistName,
             thumbnail = song.thumbnail,
+            modifier = Modifier.padding(top = 12.dp),
             isExplicit = song.isExplicit,
             actions =
                 listOfNotNull(
@@ -231,13 +231,14 @@ fun SongMenu(
                         MediaMenuHeaderAction(
                             icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                             contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.action_like),
-                            tint = if (isLiked) MaterialTheme.colorScheme.primary else null,
                             onClick = action,
+                            isToggle = true,
+                            isChecked = isLiked,
                         )
                     },
                     onPlay?.let { action ->
                         MediaMenuHeaderAction(
-                            MetrolistIcons.Filled.PlayArrow,
+                            MetrolistIcons.Rounded.PlayArrow,
                             stringResource(R.string.play),
                             onClick = {
                                 action()
@@ -269,10 +270,9 @@ fun SongMenu(
                         }
                     },
                 ),
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
 
-        Spacer(Modifier.height(12.dp))
         PlayerMenuActionGroup(
             actions =
                 if (isGuest) {
@@ -307,10 +307,9 @@ fun SongMenu(
                         },
                     )
                 },
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         )
 
-        Spacer(Modifier.height(12.dp))
         PlayerMenuActionGroup(
             actions =
                 listOfNotNull(
@@ -338,10 +337,9 @@ fun SongMenu(
                         onDismiss()
                     },
                 ),
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         )
 
-        Spacer(Modifier.height(12.dp))
         PlayerMenuActionGroup(
             actions =
                 listOfNotNull(
@@ -388,7 +386,7 @@ fun SongMenu(
                         }
                     },
                 ),
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp),
         )
     }
 }

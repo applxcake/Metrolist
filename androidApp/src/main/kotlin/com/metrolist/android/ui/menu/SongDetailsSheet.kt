@@ -74,7 +74,7 @@ fun SongDetailsSheet(
     volume: Float? = null,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -318,7 +318,7 @@ private fun SongDetailsSection(
         shape = RoundedCornerShape(24.dp),
         colors =
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {

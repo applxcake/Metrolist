@@ -214,6 +214,7 @@ fun PlayerScreen(
     val isLiked = uiState.isLiked
     val gradientUiColors = uiState.gradientColors
     val playerConnection = LocalPlayerConnection.current
+    val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val sleepTimerState by playerConnection?.sleepTimerState?.collectAsState()
         ?: remember { mutableStateOf(SleepTimerState()) }
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -1144,10 +1145,11 @@ fun PlayerScreen(
                     rawLyrics = uiState.rawLyrics,
                     songTitle = currentSong?.title ?: stringResource(R.string.unknown),
                     artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),
+                    artworkUrl = currentSong?.displayThumbnail,
+                    isLiked = uiState.isLiked,
+                    isPlaying = uiState.isPlaying,
+                    volume = volume,
                     lyricsOffsetMs = uiState.lyricsOffsetMs,
-                    providerResults = uiState.lyricsProviderResults,
-                    isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
-                    providerResultsError = uiState.lyricsProviderResultsError,
                     manualAiTranslationEnabled =
                         uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
                     onDismiss = { showLyricsMenu = false },
@@ -1180,20 +1182,6 @@ fun PlayerScreen(
                             )
                         }
                     },
-                    onOpenProviderChooser = {
-                        currentSong?.let { song ->
-                            viewModel.loadLyricsProviderResults(
-                                songId = song.id,
-                                title = song.title,
-                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
-                                duration = song.duration,
-                                album = song.album,
-                            )
-                        }
-                    },
-                    onSelectProviderResult = { result ->
-                        currentSong?.let { song -> viewModel.selectLyricsProviderResult(song.id, result) }
-                    },
                     onLyricsOffsetChange = { offsetMs ->
                         currentSong?.let { song -> viewModel.setLyricsOffset(song.id, offsetMs) }
                     },
@@ -1202,6 +1190,30 @@ fun PlayerScreen(
                             viewModel.saveCustomLyrics(song.id, editedText)
                         }
                         showLyricsMenu = false
+                    },
+                    onToggleLike = {
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        viewModel.toggleLike()
+                    },
+                    onTogglePlayPause = {
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        viewModel.togglePlayPause()
+                    },
+                    onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
+                    onNewAiTranslation = {
+                        currentSong?.let { song ->
+                            viewModel.loadLyrics(
+                                songId = song.id,
+                                title = song.title,
+                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
+                                duration = song.duration,
+                                album = song.album,
+                                providerOrder = Settings.shared.lyricsProviderOrder,
+                                enabledProviders = Settings.shared.lyricsEnabledProviders,
+                                skipCache = true,
+                                forceAiTranslation = true,
+                            )
+                        }
                     },
                 )
             }
@@ -1510,9 +1522,9 @@ private fun PlayerActionButtons(
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     onShareSong()
                 },
-                groupHeight = 48.dp,
+                groupHeight = 40.dp,
                 buttonWidth = 48.dp,
-                iconSize = 24.dp,
+                iconSize = 20.dp,
             )
         }
     }
@@ -1560,7 +1572,7 @@ private fun PlayerActionRow(
             expandedRatio = 1f,
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier.height(48.dp),
+            modifier = modifier.height(40.dp),
         ) {
             customItem(
                 buttonGroupContent = {
@@ -1573,13 +1585,13 @@ private fun PlayerActionRow(
                         interactionSource = expandInteractionSource,
                         modifier =
                             Modifier
-                                .size(width = 48.dp, height = 48.dp)
+                                .size(width = 48.dp, height = 40.dp)
                                 .semantics { contentDescription = "Expand" },
                     ) {
                         Icon(
                             if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 },
@@ -1610,13 +1622,13 @@ private fun PlayerActionRow(
                         interactionSource = menuInteractionSource,
                         modifier =
                             Modifier
-                                .size(width = 48.dp, height = 48.dp)
+                                .size(width = 48.dp, height = 40.dp)
                                 .semantics { contentDescription = "More lyrics options" },
                     ) {
                         Icon(
                             MetrolistIcons.Default.MoreHoriz,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 },
@@ -1637,9 +1649,9 @@ private fun PlayerActionRow(
             isLiked = isLiked,
             onLikeClick = onLikeClick,
             onShareClick = onShareClick,
-            groupHeight = 48.dp,
+            groupHeight = 40.dp,
             buttonWidth = 48.dp,
-            iconSize = 24.dp,
+            iconSize = 20.dp,
             modifier = modifier,
         )
     }
@@ -1668,8 +1680,8 @@ private fun BottomControlButtons(
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val btnSize = 48.dp
-    val groupHeight = 48.dp
+    val btnSize = 40.dp
+    val groupHeight = 40.dp
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
 

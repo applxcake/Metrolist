@@ -57,7 +57,7 @@ fun Material3MenuGroup(
                 shape = shape,
                 colors =
                     item.cardColors ?: CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                     ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {

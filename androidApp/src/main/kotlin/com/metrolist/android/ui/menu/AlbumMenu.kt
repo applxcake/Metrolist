@@ -45,7 +45,7 @@ fun AlbumMenu(
                 listOfNotNull(
                     onPlay?.let {
                         MediaMenuHeaderAction(
-                            MetrolistIcons.Filled.PlayArrow,
+                            MetrolistIcons.Rounded.PlayArrow,
                             stringResource(R.string.play),
                             onClick = {
                                 it()

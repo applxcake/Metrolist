@@ -5,10 +5,11 @@
 
 package com.metrolist.android.ui.menu
 
+import android.content.Intent
+import android.media.audiofx.AudioEffect
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,13 +25,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -51,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -65,6 +65,7 @@ import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
@@ -83,7 +84,6 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
@@ -91,7 +91,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -112,7 +111,6 @@ fun PlayerMenu(
     val artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist)
     val thumbnail = currentSong?.displayThumbnail
     val firstArtistId = currentSong?.artists?.firstOrNull()?.id
-    val isDisliked = currentSong?.id?.let(SongLikeState::isDisliked) == true
     val context = LocalContext.current
     val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
@@ -125,6 +123,10 @@ fun PlayerMenu(
         ?: remember { mutableStateOf(AndroidListenTogetherManager.RoomRole.NONE) }
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
+
+    val playerConnection = LocalPlayerConnection.current
+    val audioSessionId by playerConnection?.audioSessionId?.collectAsState() ?: remember { mutableIntStateOf(0) }
+
     val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
 
     var showPlaylistChooser by remember { mutableStateOf(false) }
@@ -227,37 +229,89 @@ fun PlayerMenu(
             )
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding =
                     PaddingValues(
                         bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
                     ),
             ) {
+                // Header: Title, Artist, Thumbnail, Like, Play/Pause
                 item {
-                    PlayerMenuHeader(
-                        songTitle = songTitle,
-                        artistName = artistName,
+                    ExpressiveMediaMenuHeader(
+                        title = songTitle,
+                        subtitle = artistName,
                         thumbnail = thumbnail,
-                        onArtistClick =
-                            firstArtistId?.let { artistId ->
-                                {
-                                    onNavigateToArtist(artistId)
-                                    onDismiss()
-                                }
-                            },
+                        actions =
+                            listOf(
+                                MediaMenuHeaderAction(
+                                    icon = if (uiState.isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                                    contentDescription = stringResource(if (uiState.isLiked) R.string.unlike else R.string.action_like),
+                                    onClick = { playerViewModel.toggleLike() },
+                                    isToggle = true,
+                                    isChecked = uiState.isLiked,
+                                ),
+                                MediaMenuHeaderAction(
+                                    icon = if (uiState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(if (uiState.isPlaying) R.string.pause else R.string.play),
+                                    onClick = { playerViewModel.togglePlayPause(); onDismiss() },
+                                    isPrimary = true,
+                                ),
+                            ),
                     )
                 }
 
+                // Volume Section
                 item {
-                    VolumeCard(
-                        volume = volume,
-                        onVolumeChange = onVolumeChange,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        colors =
+                            CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.volume),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Slider(
+                                    value = volume,
+                                    onValueChange = onVolumeChange,
+                                    modifier = Modifier.weight(1f),
+                                    colors =
+                                        SliderDefaults.colors(
+                                            thumbColor = MaterialTheme.colorScheme.primary,
+                                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                                            inactiveTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                        ),
+                                )
+
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.MusicNote,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
 
+                // Action row: Start Radio, Add to Playlist, Share
                 item {
-                    Spacer(modifier = Modifier.height(12.dp))
                     PlayerMenuPrimaryActions(
                         actions =
                             listOfNotNull(
@@ -282,13 +336,11 @@ fun PlayerMenu(
                                     onDismiss()
                                 },
                             ),
-                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
 
                 if (isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST) {
                     item {
-                        Spacer(modifier = Modifier.height(12.dp))
                         PlayerMenuActionGroup(
                             actions =
                                 listOf(
@@ -307,13 +359,12 @@ fun PlayerMenu(
                                         },
                                     ),
                                 ),
-                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
                 }
 
+                // View Artist, View Album, Song Details
                 item {
-                    Spacer(modifier = Modifier.height(12.dp))
                     PlayerMenuActionGroup(
                         actions =
                             listOfNotNull(
@@ -345,21 +396,22 @@ fun PlayerMenu(
                                     onClick = onShowSongDetails,
                                 ),
                             ),
-                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
 
+                // Library/Remove Library, Download/Remove Download
                 item {
-                    Spacer(modifier = Modifier.height(12.dp))
                     PlayerMenuActionGroup(
                         actions =
                             buildList {
                                 add(
                                     PlayerMenuAction(
-                                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                        title = stringResource(R.string.add_to_playlist),
-                                        description = containingPlaylistName,
-                                        onClick = { showPlaylistChooser = true },
+                                        icon = MetrolistIcons.Outlined.LibraryAdd,
+                                        title = stringResource(R.string.remove_from_library),
+                                        onClick = {
+                                            // Handle remove from library logic if available
+                                            onDismiss()
+                                        },
                                     ),
                                 )
                                 add(
@@ -414,58 +466,55 @@ fun PlayerMenu(
                                         },
                                     ),
                                 )
-                                add(
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Filled.Remove,
-                                        title = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike_song),
-                                        onClick = {
-                                            playerViewModel.toggleDislikeCurrentSong()
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    resources.getString(
-                                                        if (isDisliked) R.string.removed_dislike else R.string.disliked_song,
-                                                    ),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            onDismiss()
-                                        },
-                                    ),
-                                )
-                                if (firstArtistId != null) {
-                                    add(
-                                        PlayerMenuAction(
-                                            icon = MetrolistIcons.Outlined.Block,
-                                            title = stringResource(R.string.block_artist),
-                                            description = artistName,
-                                            onClick = {
-                                                playerViewModel.blockCurrentArtist()
-                                                onDismiss()
-                                            },
-                                        ),
-                                    )
-                                }
                             },
-                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
 
-                if (!isInListenTogetherRoom) {
-                    item {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        PlayerMenuActionGroup(
-                            actions =
-                                listOf(
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Outlined.Tune,
-                                        title = stringResource(R.string.playback_speed_action),
-                                        description = stringResource(R.string.playback_speed_description),
-                                        onClick = { showPlaybackSpeed = true },
-                                    ),
+                item {
+                    PlayerMenuActionGroup(
+                        actions =
+                            listOf(
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Default.Groups,
+                                    title = stringResource(R.string.listen_together),
+                                    onClick = {
+                                        onDismiss()
+                                    },
                                 ),
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
+                            ),
+                    )
+                }
+
+                item {
+                    PlayerMenuActionGroup(
+                        actions =
+                            listOfNotNull(
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.BarChart,
+                                    title = stringResource(R.string.equalizer),
+                                    description = stringResource(R.string.adjust_audio_equalizer),
+                                    onClick = {
+                                        val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+                                            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
+                                            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                                            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                                        }
+                                        if (intent.resolveActivity(context.packageManager) != null) {
+                                            context.startActivity(intent)
+                                        } else {
+                                            Toast.makeText(context, R.string.equalizer_not_found, Toast.LENGTH_SHORT).show()
+                                        }
+                                        onDismiss()
+                                    },
+                                ),
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Tune,
+                                    title = stringResource(R.string.playback_speed_action),
+                                    description = stringResource(R.string.playback_speed_description),
+                                    onClick = { showPlaybackSpeed = true },
+                                ).takeUnless { isInListenTogetherRoom },
+                            ),
+                    )
                 }
             }
         }
@@ -483,145 +532,43 @@ private fun PlaybackSpeedPage(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
             Text(
                 text = stringResource(R.string.playback_speed),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
+            TextButton(onClick = onBack) {
+                Text(stringResource(R.string.done))
+            }
         }
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = speedDescription,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+
         Slider(
-            value = speed.coerceIn(0.5f, 2f),
-            onValueChange = { onSpeedChange((it * 20).roundToInt() / 20f) },
-            valueRange = 0.5f..2f,
+            value = speed,
+            onValueChange = onSpeedChange,
+            valueRange = 0.5f..2.0f,
             steps = 29,
             modifier = Modifier.fillMaxWidth().semantics { stateDescription = speedDescription },
         )
     }
 }
 
-@Composable
-private fun PlayerMenuHeader(
-    songTitle: String,
-    artistName: String,
-    thumbnail: String?,
-    onArtistClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(top = 12.dp, bottom = 28.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            if (thumbnail != null) {
-                AsyncImage(
-                    url = thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(18.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = songTitle,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(),
-            )
-            Text(
-                text = artistName,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .basicMarquee()
-                        .clickable(enabled = onArtistClick != null) { onArtistClick?.invoke() },
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VolumeCard(
-    volume: Float,
-    onVolumeChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val volumePercent = (volume.coerceIn(0f, 1f) * 100).roundToInt()
-
-    Surface(
-        modifier = modifier.fillMaxWidth().height(64.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Slider(
-                value = volume,
-                onValueChange = onVolumeChange,
-                valueRange = 0f..1f,
-                modifier = Modifier.fillMaxWidth().semantics { stateDescription = "$volumePercent%" },
-                colors =
-                    SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-            )
-        }
-    }
-}
-
 @Composable
 internal fun PlaylistChooser(
     playlists: List<Playlist>,
     onBack: () -> Unit,
     onChoosePlaylist: (Playlist) -> Unit,
-    onCreatePlaylist: (suspend (String) -> Result<Playlist>)? = null,
     modifier: Modifier = Modifier,
+    onCreatePlaylist: (suspend (String) -> Result<Playlist>)? = null,
 ) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var showCreateDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
@@ -648,110 +595,73 @@ internal fun PlaylistChooser(
                         scope.launch {
                             onCreatePlaylist(name)
                                 .onSuccess(onChoosePlaylist)
-                                .onFailure { error ->
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            resources.getString(
-                                                R.string.could_not_create_playlist,
-                                                error.message ?: resources.getString(R.string.error_unknown),
-                                            ),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                }
                         }
                     },
-                ) { Text(stringResource(R.string.create_playlist)) }
+                ) {
+                    Text(stringResource(R.string.save))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
 
     LazyColumn(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-        contentPadding =
-            PaddingValues(
-                bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-            ),
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(bottom = 16.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
     ) {
         item {
             Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.add_to_playlist),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
                 )
+                TextButton(onClick = onBack) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         }
 
         if (onCreatePlaylist != null) {
             item {
-                FilledTonalButton(
-                    onClick = { showCreateDialog = true },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                ) {
-                    Icon(MetrolistIcons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.create_playlist))
-                }
+                Material3MenuGroup(
+                    items = listOf(
+                        Material3MenuItemData(
+                            title = { Text(stringResource(R.string.create_playlist)) },
+                            icon = { Icon(imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null) },
+                            onClick = { showCreateDialog = true },
+                        ),
+                    ),
+                )
             }
         }
 
-        if (playlists.isEmpty()) {
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                ) {
-                    Text(
-                        text = stringResource(R.string.no_editable_playlists),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp),
-                    )
-                }
-            }
-        } else {
-            item {
-                Material3MenuGroup(
-                    items =
-                        playlists.map { playlist ->
-                            Material3MenuItemData(
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                title = { Text(playlist.title) },
-                                description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
-                                onClick = { onChoosePlaylist(playlist) },
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+            Material3MenuGroup(
+                items = playlists.map { playlist ->
+                    Material3MenuItemData(
+                        icon = {
+                            Icon(
+                                imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
                             )
                         },
-                )
-            }
+                        title = { Text(playlist.title) },
+                        description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
+                        onClick = { onChoosePlaylist(playlist) },
+                    )
+                },
+            )
         }
     }
 }

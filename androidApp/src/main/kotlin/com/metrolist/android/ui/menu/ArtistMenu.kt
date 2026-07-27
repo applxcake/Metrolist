@@ -39,7 +39,7 @@ fun ArtistMenu(
             actions =
                 listOfNotNull(
                     onPlay?.let {
-                        PlayerMenuAction(MetrolistIcons.Filled.PlayArrow, stringResource(R.string.play), onClick = {
+                        PlayerMenuAction(MetrolistIcons.Rounded.PlayArrow, stringResource(R.string.play), onClick = {
                             it()
                             onDismiss()
                         })
