@@ -8,6 +8,7 @@ package com.metrolist.shared.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -19,12 +20,15 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 object SongLikeState {
     private const val TAG = "SongLikeState"
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val _newLikes = MutableSharedFlow<SongItem>(extraBufferCapacity = 16)
+    private val remoteSyncMutex = Mutex()
     val newLikes = _newLikes.asSharedFlow()
 
     var likedSongs by mutableStateOf(loadLikedSongs())
@@ -71,6 +75,34 @@ object SongLikeState {
     fun replaceLikesFromRemote(songs: List<SongItem>) {
         likedSongs = songs.distinctBy { it.id }
         saveLikedSongs()
+    }
+
+    fun refreshLikesFromRemoteAsync() {
+        scope.launch {
+            if (!remoteSyncMutex.tryLock()) return@launch
+            try {
+                val remoteSongs =
+                    withContext(Dispatchers.Default) {
+                        if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
+                            null
+                        } else {
+                            GlobalYouTubeRepository.instance
+                                .getPlaylist("VLLM")
+                                .takeIf { it.isNotEmpty() }
+                                ?.playlistSongs()
+                        }
+                    }
+                if (remoteSongs != null) {
+                    replaceLikesFromRemote(remoteSongs)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                YtLogger.w(TAG, "Unable to refresh liked songs")
+            } finally {
+                remoteSyncMutex.unlock()
+            }
+        }
     }
 
     fun toggleLike(song: SongItem): Boolean {

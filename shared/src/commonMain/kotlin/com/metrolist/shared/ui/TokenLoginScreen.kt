@@ -49,6 +49,7 @@ import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
@@ -403,6 +404,7 @@ fun TokenLoginScreen(
                                     withTimeoutOrNull(10_000L.milliseconds) {
                                         authManager.fetchAndSaveAccountInfo()
                                     }
+                                    SongLikeState.refreshLikesFromRemoteAsync()
                                     isSaving = false
                                     onNavigateBack()
                                 } catch (e: Exception) {

@@ -56,6 +56,7 @@ import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -161,6 +162,7 @@ fun LoginScreen(
                 authUser = authData.authUser,
             )
             authManager.fetchAndSaveAccountInfo()
+            SongLikeState.refreshLikesFromRemoteAsync()
 
             delay(300.milliseconds)
 

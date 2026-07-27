@@ -88,14 +88,12 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -105,6 +103,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.toSongItem
 import com.valentinilk.shimmer.shimmer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -314,35 +313,49 @@ fun AutoPlaylistScreen(
         collectionEntries = emptyList()
         when (currentType) {
             "liked" -> {
-                val remoteSongs =
-                    runCatching {
-                        if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) return@runCatching null
-                        val likedPlaylist =
-                            GlobalYouTubeRepository.instance
-                                .getUserPlaylists()
-                                .firstOrNull { it.isLikedMusicPlaylist() }
-                        val playlistData =
-                            listOfNotNull(likedPlaylist?.id, "VLLM", "LM:", "LM")
-                                .distinct()
-                                .firstNotNullOfOrNull { id ->
-                                    GlobalYouTubeRepository.instance
-                                        .getPlaylist(id)
-                                        .takeIf { it.isNotEmpty() }
-                                } ?: return@runCatching null
-                        playlistData.playlistSongs()
-                    }.getOrNull()
-                if (remoteSongs != null) {
-                    SongLikeState.replaceLikesFromRemote(remoteSongs)
-                    songs = remoteSongs
-                } else {
-                    songs =
-                        SongLikeState.likedSongs.ifEmpty {
-                            database
-                                .dao()
-                                .likedSongsByCreateDateAsc()
-                                .first()
-                                .map { it.toSongItem() }
+                songs =
+                    SongLikeState.likedSongs.ifEmpty {
+                        database
+                            .dao()
+                            .likedSongsByCreateDateAsc()
+                            .first()
+                            .map { it.toSongItem() }
+                    }
+
+                if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
+                    try {
+                        val remoteSongs = mutableListOf<SongItem>()
+                        val seenContinuations = mutableSetOf<String>()
+                        var continuation: String? = null
+                        var pageCount = 0
+                        var complete: Boolean
+
+                        do {
+                            val page =
+                                withContext(Dispatchers.IO) {
+                                    GlobalYouTubeRepository.instance.getPlaylistPage("VLLM", continuation)
+                                }
+                            remoteSongs += page.items.filterIsInstance<SongItem>()
+                            songs = BlockedContent.filterSongs(remoteSongs.distinctBy { it.id })
+                            isLoading = false
+                            hasLoadedOnce = true
+
+                            continuation = page.continuation?.trim()?.takeIf(String::isNotEmpty)
+                            pageCount++
+                            complete =
+                                continuation == null ||
+                                !seenContinuations.add(continuation) ||
+                                pageCount >= MAX_LIKED_PLAYLIST_PAGES
+                        } while (!complete)
+
+                        if (continuation == null) {
+                            SongLikeState.replaceLikesFromRemote(remoteSongs)
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Keep locally cached likes when the remote playlist cannot be refreshed.
+                    }
                 }
             }
 
@@ -746,6 +759,8 @@ fun AutoPlaylistScreen(
     }
 }
 
+private const val MAX_LIKED_PLAYLIST_PAGES = 50
+
 @Composable
 private fun StoredCollectionControls(
     query: String,
@@ -873,12 +888,6 @@ private fun EmptyAutoPlaylistState(type: String) {
         modifier = Modifier.padding(24.dp),
     )
 }
-
-private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
-    id.equals("LM", ignoreCase = true) ||
-        id.equals("VLLM", ignoreCase = true) ||
-        id.startsWith("LM:") ||
-        title.equals("Liked Music", ignoreCase = true)
 
 @Composable
 private fun AutoPlaylistSongItem(
