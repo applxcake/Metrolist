@@ -512,7 +512,13 @@ class ExoMusicPlayer {
     }
 
     fun resume() {
-        exoPlayer?.play()
+        exoPlayer?.let { player ->
+            when (player.playbackState) {
+                Player.STATE_IDLE -> if (player.mediaItemCount > 0) player.prepare()
+                Player.STATE_ENDED -> player.seekToDefaultPosition()
+            }
+            player.play()
+        }
     }
 
     fun stop() {

@@ -977,11 +977,12 @@ class MusicService :
                     throw SecurityException("Playback is controlled by the Listen Together host")
                 }
                 val state = persistedPlaybackState() ?: throw UnsupportedOperationException("No playback to resume")
+                val resumePosition = restoredPlaybackPosition(state.currentPosition, state.playbackState)
                 if (!isForPlayback) {
                     MediaSession.MediaItemsWithStartPosition(
                         state.queueSongs.map(automotiveLibrary::playableItem),
                         state.currentMediaItemIndex.coerceIn(0, state.queueSongs.lastIndex),
-                        state.currentPosition,
+                        resumePosition,
                     )
                 } else {
                     val requestId = ++mediaSessionQueueRequestId
@@ -1002,7 +1003,7 @@ class MusicService :
                     MediaSession.MediaItemsWithStartPosition(
                         prepared.items,
                         prepared.startIndex,
-                        state.currentPosition,
+                        resumePosition,
                     )
                 }
             }
@@ -2046,7 +2047,8 @@ class MusicService :
             Settings.shared.persistentPlaybackState = ""
             return
         }
-        val shouldPromptBeforeResume = Settings.shared.promptContinuePlayback && state.playWhenReady
+        val shouldResumePlayback = shouldResumePersistedPlayback(state.playWhenReady, state.playbackState)
+        val shouldPromptBeforeResume = Settings.shared.promptContinuePlayback && shouldResumePlayback
         Settings.shared.pendingContinuePlayback = shouldPromptBeforeResume
 
         serviceScope.launch {
@@ -2069,8 +2071,13 @@ class MusicService :
                     items = listOf(seed.mediaItem),
                     songs = listOf(seed.song),
                     startIndex = 0,
-                    startPositionMs = if (seed.originalIndex == state.currentMediaItemIndex) state.currentPosition else 0L,
-                    playWhenReady = state.playWhenReady && !shouldPromptBeforeResume,
+                    startPositionMs =
+                        if (seed.originalIndex == state.currentMediaItemIndex) {
+                            restoredPlaybackPosition(state.currentPosition, state.playbackState)
+                        } else {
+                            0L
+                        },
+                    playWhenReady = shouldResumePlayback && !shouldPromptBeforeResume,
                 )
 
                 player.setVolume((state.volume.coerceIn(0f, 1f) * 100).toInt())
