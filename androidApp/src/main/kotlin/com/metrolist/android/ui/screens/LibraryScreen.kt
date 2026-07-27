@@ -154,7 +154,7 @@ fun LibraryScreen(
     val offlineSongsSubtitle = stringResource(R.string.library_offline_songs)
     val topTitle = stringResource(R.string.my_top_100)
     val topSongsSubtitle = stringResource(R.string.library_top_songs)
-    val cachedTitle = stringResource(R.string.cached_playlist_name)
+    val cachedTitle = stringResource(R.string.cached_playlist)
     val cachedSongsSubtitle = stringResource(R.string.library_cached_songs)
     val uploadedTitle = stringResource(R.string.uploaded_playlist_name)
     val uploadedSongsSubtitle = stringResource(R.string.library_uploaded_songs)

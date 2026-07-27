@@ -42,15 +42,16 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import sh.calvin.reorderable.ReorderableColumn
 
+@Composable
 private fun lyricsUpstreamDisplayLabel(canonicalName: String): String {
     val p = LyricsProvider.parseTokenFromSettings(canonicalName) ?: return canonicalName
     return when (p) {
-        LyricsProvider.LYRICSPLUS -> "LyricsPlus"
-        LyricsProvider.BETTERLYRICS -> "BetterLyrics"
-        LyricsProvider.UNISON -> "Unison"
-        LyricsProvider.LRCLIB -> "LrcLib"
-        LyricsProvider.KUGOU -> "KuGou"
-        LyricsProvider.PAXSENIX -> "Paxsenix"
+        LyricsProvider.LYRICSPLUS -> stringResource(R.string.brand_lyrics_plus)
+        LyricsProvider.BETTERLYRICS -> stringResource(R.string.brand_better_lyrics)
+        LyricsProvider.UNISON -> stringResource(R.string.brand_unison)
+        LyricsProvider.LRCLIB -> stringResource(R.string.brand_lrclib)
+        LyricsProvider.KUGOU -> stringResource(R.string.brand_kugou)
+        LyricsProvider.PAXSENIX -> stringResource(R.string.brand_paxsenix)
         else -> p.name
     }
 }
@@ -137,7 +138,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                         ) {
                             Icon(
                                 MetrolistIcons.Filled.DragIndicator,
-                                contentDescription = stringResource(R.string.lyrics_drag_to_reorder),
+                                contentDescription = stringResource(R.string.drag_to_reorder),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.size(24.dp).draggableHandle(),
                             )

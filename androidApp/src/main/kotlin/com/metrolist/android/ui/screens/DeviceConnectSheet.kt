@@ -191,7 +191,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     cm.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.device_connect_logs_clip_label), logText))
                     Toast.makeText(context, R.string.device_connect_logs_copied, Toast.LENGTH_SHORT).show()
                 }) {
-                    Text(stringResource(R.string.device_connect_copy_logs))
+                    Text(stringResource(R.string.copy_logs))
                 }
             }
 

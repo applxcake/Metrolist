@@ -114,7 +114,7 @@ fun HistoryScreen(
                 title = { Text(stringResource(R.string.history_listening_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button_desc))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -157,7 +157,7 @@ fun HistoryScreen(
                 uiState.isLoading && uiState.entries.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            stringResource(R.string.history_loading),
+                            stringResource(R.string.loading),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -233,7 +233,7 @@ fun HistoryScreen(
                                                 if (displayedIds.isNotEmpty() && displayedIds.all(uiState.selectedIds::contains)) {
                                                     R.string.deselect_all
                                                 } else {
-                                                    R.string.select
+                                                    R.string.select_all
                                                 },
                                             ),
                                         )

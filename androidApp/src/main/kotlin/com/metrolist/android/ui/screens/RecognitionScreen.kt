@@ -253,7 +253,7 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
                 TextButton(onClick = {
                     confirmClearHistory = false
                     scope.launch(Dispatchers.IO) { database.dao().clearRecognitionHistory() }
-                }) { Text(stringResource(R.string.listen_together_clear), color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.clear), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -330,7 +330,7 @@ private fun RecognitionHistoryContent(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onClose) { Text(stringResource(R.string.recognize)) }
-            TextButton(onClick = onClear, enabled = history.isNotEmpty()) { Text(stringResource(R.string.listen_together_clear)) }
+            TextButton(onClick = onClear, enabled = history.isNotEmpty()) { Text(stringResource(R.string.clear)) }
         }
         OutlinedTextField(
             value = query,

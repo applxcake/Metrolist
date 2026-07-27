@@ -272,9 +272,9 @@ private fun OnboardingPage.description(): String =
 
 @Composable
 private fun savedAccounts(): List<OnboardingAccount> {
-    val google = stringResource(R.string.onboarding_account_google)
-    val lastFm = stringResource(R.string.onboarding_account_lastfm)
-    val discord = stringResource(R.string.onboarding_account_discord)
+    val google = stringResource(R.string.brand_google)
+    val lastFm = stringResource(R.string.brand_lastfm)
+    val discord = stringResource(R.string.brand_discord)
     return buildList {
         if (
             Settings.shared.accountName.isNotBlank() ||

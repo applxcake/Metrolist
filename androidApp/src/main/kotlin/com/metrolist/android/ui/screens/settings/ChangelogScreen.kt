@@ -48,7 +48,7 @@ fun ReleaseNotesSheet(
             item { GitHubMarkdown(release.body.orEmpty()) }
             item {
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.updates_close))
+                    Text(stringResource(R.string.close))
                 }
             }
         }

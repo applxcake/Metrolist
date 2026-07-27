@@ -99,7 +99,7 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
             AutomotivePinnedPlaylist(
                 AutomotivePlaylistSource.AUTO,
                 AutomotiveAutoPlaylist.CACHED.id,
-                stringResource(R.string.cached_playlist_name),
+                stringResource(R.string.cached_playlist),
             ),
             AutomotivePinnedPlaylist(
                 AutomotivePlaylistSource.AUTO,

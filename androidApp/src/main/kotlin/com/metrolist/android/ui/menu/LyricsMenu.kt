@@ -384,7 +384,7 @@ fun LyricsMenu(
                                         Toast
                                             .makeText(
                                                 context,
-                                                resources.getString(R.string.copied_to_clipboard),
+                                                resources.getString(R.string.copied),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                     }

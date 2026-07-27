@@ -229,13 +229,13 @@ private fun UpdateStatusCard(state: AppUpdateState) {
         shape = RoundedCornerShape(28.dp),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text(stringResource(R.string.updates_status_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.updates_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 text =
                     if (available == null) {
                         stringResource(R.string.updates_status_current, AppUpdateManager.currentVersion)
                     } else {
-                        stringResource(R.string.updates_status_pending)
+                        stringResource(R.string.update_pending)
                     },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

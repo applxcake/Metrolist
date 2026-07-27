@@ -469,7 +469,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
                 onClick = { context.copyToClipboard(resources.getString(R.string.listen_together_logs), logText) },
                 modifier = Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
             ) {
-                Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(R.string.listen_together_copy_logs))
+                Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(R.string.copy_logs))
             }
         }
         Surface(
@@ -525,7 +525,7 @@ private fun ListenTogetherCreateJoinScreen(
         ) {
             item {
                 ListenTogetherHero(
-                    title = stringResource(R.string.listen_together_title),
+                    title = stringResource(R.string.listen_together),
                     subtitle = stringResource(R.string.listen_together_entry_subtitle),
                 )
             }
@@ -534,7 +534,7 @@ private fun ListenTogetherCreateJoinScreen(
                     ListenTogetherTextField(
                         value = username,
                         onValueChange = onUsernameChange,
-                        label = stringResource(R.string.listen_together_username),
+                        label = stringResource(R.string.username),
                         error = usernameError,
                         onClear = { onUsernameChange("") },
                     )
@@ -677,7 +677,7 @@ private fun ListenTogetherTextField(
         trailingIcon = {
             if (value.isNotBlank()) {
                 IconButton(onClick = onClear) {
-                    Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(R.string.listen_together_clear))
+                    Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(R.string.clear))
                 }
             }
         },
@@ -712,7 +712,7 @@ private fun ListenTogetherRoomScreen(
         ) {
             item {
                 Text(
-                    text = stringResource(R.string.listen_together_title),
+                    text = stringResource(R.string.listen_together),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.SemiBold,
                 )

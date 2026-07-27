@@ -414,7 +414,7 @@
         <receiver
             android:name="com.metrolist.android.widget.PlaylistWidgetReceiver"
             android:exported="true"
-            android:label="@string/widget_playlists">
+            android:label="@string/playlists">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

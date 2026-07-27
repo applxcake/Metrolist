@@ -789,7 +789,7 @@ private fun SearchBar(
                             ) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.Clear,
-                                    contentDescription = stringResource(R.string.listen_together_clear),
+                                    contentDescription = stringResource(R.string.clear),
                                 )
                             }
                         } else {

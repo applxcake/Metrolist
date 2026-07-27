@@ -90,7 +90,7 @@ fun AboutArtistScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back_button_desc),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },

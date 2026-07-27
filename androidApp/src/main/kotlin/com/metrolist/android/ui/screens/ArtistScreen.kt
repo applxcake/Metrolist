@@ -571,7 +571,7 @@ internal fun ArtistTopBar(
                 ) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back_button_desc),
+                        contentDescription = stringResource(R.string.back),
                         tint = if (transparent) Color.White else MaterialTheme.colorScheme.onSurface,
                     )
                 }

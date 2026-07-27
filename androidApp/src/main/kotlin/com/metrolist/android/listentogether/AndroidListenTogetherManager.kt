@@ -1346,7 +1346,7 @@ object AndroidListenTogetherManager {
         readinessRecoveryJob = null
         val playbackQueue = listOf(currentTrack) + queue.filterNot { it.id == currentTrack.id }
         val songs = playbackQueue.map { it.toSongItemFromRemote() }
-        player.playQueue(songs, startIndex = 0, queueTitle = applicationContext.getString(R.string.listen_together_title), finite = true)
+        player.playQueue(songs, startIndex = 0, queueTitle = applicationContext.getString(R.string.listen_together), finite = true)
         player.setPlayingFromRemote(false)
         if (!awaitPlayerReady(player, currentTrack.id)) return false
         player.seekToFromRemote(serverClock.positionAt(positionMs, effectiveAtServerTime, shouldPlay, player.duration.value))

@@ -62,7 +62,7 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = stringResource(R.string.scrobble_account),
+            title = stringResource(R.string.account),
             items =
                 listOf(
                     SettingsSubScreenItem(

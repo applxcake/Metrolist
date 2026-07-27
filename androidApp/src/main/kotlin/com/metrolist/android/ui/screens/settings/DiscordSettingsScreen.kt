@@ -504,7 +504,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
 
             // ── Account Category ──
             Material3SettingsGroup(
-                title = stringResource(R.string.discord_account),
+                title = stringResource(R.string.account),
                 items =
                     if (isLoggedIn) {
                         listOf(
@@ -563,9 +563,9 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                     } else {
                         listOf(
                             Material3SettingsItem(
-                                title = { Text(stringResource(R.string.discord_login)) },
+                                title = { Text(stringResource(R.string.action_login)) },
                                 description = { Text(stringResource(R.string.discord_login_description)) },
-                                searchTitle = stringResource(R.string.discord_login),
+                                searchTitle = stringResource(R.string.action_login),
                                 searchDescription = stringResource(R.string.discord_login_description),
                                 trailingContent = {
                                     Icon(
@@ -712,13 +712,13 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                             )
                             add(
                                 Material3SettingsItem(
-                                    title = { Text(stringResource(R.string.discord_activity_name_label)) },
+                                    title = { Text(stringResource(R.string.discord_activity_name)) },
                                     description = {
                                         Text(
-                                            activityName.ifEmpty { stringResource(R.string.discord_activity_name_placeholder) },
+                                            activityName.ifEmpty { stringResource(R.string.app_name) },
                                         )
                                     },
-                                    searchTitle = stringResource(R.string.discord_activity_name_label),
+                                    searchTitle = stringResource(R.string.discord_activity_name),
                                     onClick = { showActivityNameDialog = true },
                                 ),
                             )
@@ -1385,7 +1385,7 @@ fun RichPresencePreview(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = displayName.ifEmpty { stringResource(R.string.discord_guest) },
+                        text = displayName.ifEmpty { stringResource(R.string.guest) },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

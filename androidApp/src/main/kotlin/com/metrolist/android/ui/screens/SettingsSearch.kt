@@ -483,7 +483,7 @@ private fun SettingsSearchResultRow(
 
 @Composable
 internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<SettingsSearchEntry> {
-    val settings = stringResource(R.string.settings_title)
+    val settings = stringResource(R.string.settings)
     val interfaceSection = stringResource(R.string.settings_interface)
     val playbackSection = stringResource(R.string.settings_playback)
     val privacySection = stringResource(R.string.settings_privacy_security)
@@ -492,13 +492,16 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
     val appearance = stringResource(R.string.appearance_title)
     val style = stringResource(R.string.appearance_style)
     val player = stringResource(R.string.player_settings_title)
-    val playerAudio = stringResource(R.string.settings_player_audio_title)
+    val playerAudio = stringResource(R.string.player_settings_title)
     val content = stringResource(R.string.settings_content_title)
     val lyrics = stringResource(R.string.lyrics_settings_title)
     val privacy = stringResource(R.string.privacy_settings_title)
     val storage = stringResource(R.string.storage)
     val backupRestore = stringResource(R.string.backup_restore_title)
     val integrations = stringResource(R.string.integrations)
+    val discord = stringResource(R.string.brand_discord)
+    val lastFm = stringResource(R.string.brand_lastfm)
+    val listenTogether = stringResource(R.string.listen_together)
     val androidAuto = stringResource(R.string.android_auto_title)
     val updates = stringResource(R.string.updates_title)
     val about = stringResource(R.string.settings_about_title)
@@ -529,7 +532,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "root-appearance",
-                stringResource(R.string.settings_appearance_title),
+                appearance,
                 SettingsSearchDestination.Appearance,
                 settings,
                 interfaceSection,
@@ -620,7 +623,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "root-backup",
-                stringResource(R.string.settings_backup_restore_title),
+                backupRestore,
                 SettingsSearchDestination.BackupRestore,
                 settings,
                 storageSection,
@@ -663,7 +666,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 SettingsSearchDestination.Updates,
                 settings,
                 appSection,
-                stringResource(R.string.settings_updates_description),
+                stringResource(R.string.updates_no_updates),
                 keywords = "version check update",
                 icon = MetrolistIcons.Outlined.Update,
                 toneName = "neutral",
@@ -822,7 +825,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "appearance-voice-search",
-                stringResource(R.string.voice_search_setting),
+                stringResource(R.string.voice_search),
                 SettingsSearchDestination.Appearance,
                 appearance,
                 stringResource(R.string.appearance_misc),
@@ -2111,7 +2114,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "integration-discord",
-                stringResource(R.string.discord_integration_title),
+                discord,
                 SettingsSearchDestination.Discord,
                 integrations,
                 description = stringResource(R.string.discord_integration_description),
@@ -2123,7 +2126,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "integration-lastfm",
-                stringResource(R.string.lastfm_integration_title),
+                lastFm,
                 SettingsSearchDestination.LastFm,
                 integrations,
                 description = stringResource(R.string.lastfm_integration_description),
@@ -2135,7 +2138,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "integration-listen-together",
-                stringResource(R.string.listen_together_integration_title),
+                listenTogether,
                 SettingsSearchDestination.ListenTogether,
                 integrations,
                 description = stringResource(R.string.listen_together_integration_description),
@@ -2150,7 +2153,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 stringResource(R.string.lastfm_account),
                 SettingsSearchDestination.LastFm,
                 stringResource(R.string.lastfm_title),
-                stringResource(R.string.scrobble_account),
+                stringResource(R.string.account),
                 stringResource(R.string.lastfm_connect_account),
                 keywords = "login username password disconnect",
                 icon = MetrolistIconsBrand.LastFm,
@@ -2227,7 +2230,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-rich-presence",
                 stringResource(R.string.discord_enable_rich_presence),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "rpc status activity profile",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2236,10 +2239,10 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "discord-login",
-                stringResource(R.string.discord_login),
+                stringResource(R.string.action_login),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
-                stringResource(R.string.discord_account),
+                discord,
+                stringResource(R.string.account),
                 stringResource(R.string.discord_login_description),
                 keywords = "authorize account connect",
                 icon = MetrolistIconsBrand.Discord,
@@ -2251,7 +2254,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-advanced",
                 stringResource(R.string.discord_advanced_mode),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "templates buttons state details",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2262,7 +2265,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-activity-type",
                 stringResource(R.string.discord_activity_type),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 stringResource(R.string.discord_rich_presence),
                 keywords = "listening playing watching competing",
                 icon = MetrolistIconsBrand.Discord,
@@ -2272,9 +2275,9 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         add(
             entry(
                 "discord-activity-name",
-                stringResource(R.string.discord_activity_name_label),
+                stringResource(R.string.discord_activity_name),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 stringResource(R.string.discord_rich_presence),
                 keywords = "activity name metrolist",
                 icon = MetrolistIconsBrand.Discord,
@@ -2286,7 +2289,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-state",
                 stringResource(R.string.discord_state),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 stringResource(R.string.discord_rich_presence),
                 keywords = "template artist song status",
                 icon = MetrolistIconsBrand.Discord,
@@ -2298,7 +2301,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-details",
                 stringResource(R.string.discord_details),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 stringResource(R.string.discord_rich_presence),
                 keywords = "template album song details",
                 icon = MetrolistIconsBrand.Discord,
@@ -2310,7 +2313,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-button1",
                 stringResource(R.string.discord_button_1),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "rich presence button link",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2321,7 +2324,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-button1-label",
                 stringResource(R.string.discord_button1_label),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "button text label",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2332,7 +2335,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-button1-url",
                 stringResource(R.string.discord_button1_url),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "button link url",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2343,7 +2346,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-button2",
                 stringResource(R.string.discord_button_2),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "rich presence button link",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2354,7 +2357,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-button2-label",
                 stringResource(R.string.discord_button2_label),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "button text label",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2365,7 +2368,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-button2-url",
                 stringResource(R.string.discord_button2_url),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 keywords = "button link url",
                 icon = MetrolistIconsBrand.Discord,
                 toneName = "orange",
@@ -2376,7 +2379,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "discord-refresh",
                 stringResource(R.string.discord_refresh_rpc),
                 SettingsSearchDestination.Discord,
-                stringResource(R.string.discord_integration_title),
+                discord,
                 stringResource(R.string.discord_rich_presence),
                 stringResource(R.string.discord_refresh_rpc_description),
                 keywords = "presence refresh status",
@@ -2389,7 +2392,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-username",
                 stringResource(R.string.enter_username),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "name room friends",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2400,7 +2403,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-server",
                 stringResource(R.string.listen_together_server_url),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "websocket server url",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2411,7 +2414,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-room-code",
                 stringResource(R.string.enter_room_code),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "join room code",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2422,7 +2425,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-create-room",
                 stringResource(R.string.listen_together_create_room),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "host room",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2433,7 +2436,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-join-room",
                 stringResource(R.string.listen_together_join_room),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "room code friends",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2444,7 +2447,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-auto-join",
                 stringResource(R.string.listen_together_auto_join_paired_room),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "paired room",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2455,7 +2458,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-pair-room",
                 stringResource(R.string.listen_together_pair_this_room),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "paired room saved",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2466,7 +2469,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-resync",
                 stringResource(R.string.resync),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "sync room queue playback",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",
@@ -2477,7 +2480,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 "listen-leave-room",
                 stringResource(R.string.leave_room),
                 SettingsSearchDestination.ListenTogether,
-                stringResource(R.string.listen_together_title),
+                listenTogether,
                 keywords = "disconnect exit",
                 icon = MetrolistIcons.Outlined.PeopleOutline,
                 toneName = "cyan",

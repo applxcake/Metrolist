@@ -123,7 +123,7 @@ private val collaborators =
         ),
         Contributor(
             name = "Adriel O'Connel",
-            roleRes = R.string.credits_discord_rpc,
+            roleRes = R.string.discord_rpc_title,
             githubHandle = "adrielGGmotion",
             sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
             polygon = MaterialShapes.Cookie4Sided,
@@ -138,8 +138,8 @@ private val collaborators =
 
 private val communityLinks =
     listOf(
-        CommunityLink(R.string.credits_discord, MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
-        CommunityLink(R.string.credits_telegram, MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
+        CommunityLink(R.string.brand_discord, MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
+        CommunityLink(R.string.brand_telegram, MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
         CommunityLink(R.string.credits_view_repo, MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist"),
         CommunityLink(
             R.string.credits_license_name,
@@ -254,7 +254,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },
@@ -299,7 +299,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_launcher_monochrome),
-                        contentDescription = stringResource(R.string.metrolist),
+                        contentDescription = stringResource(R.string.app_name),
                         colorFilter =
                             ColorFilter.tint(
                                 color = MaterialTheme.colorScheme.primary,
@@ -312,7 +312,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
 
                     Column {
                         val metrolistName =
-                            stringResource(R.string.metrolist)
+                            stringResource(R.string.app_name)
                                 .lowercase(Locale.ROOT)
                                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
 

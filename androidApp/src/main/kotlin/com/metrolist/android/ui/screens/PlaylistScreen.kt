@@ -482,7 +482,7 @@ fun PlaylistScreen(
                                                 if (selectedSongKeys.size ==
                                                     displayedSongs.size
                                                 ) {
-                                                    R.string.listen_together_clear
+                                                    R.string.clear
                                                 } else {
                                                     R.string.select_all
                                                 },

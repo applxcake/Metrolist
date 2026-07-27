@@ -281,7 +281,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                 selectedDestinationPlaylist = null
                                 importAsSynced = true
                             },
-                            label = { Text(stringResource(R.string.synced_playlist)) },
+                            label = { Text(stringResource(R.string.youtube_music)) },
                         )
                     }
                     if (pending is PendingPlaylistImport.YouTube && editablePlaylists.isNotEmpty()) {

@@ -198,7 +198,7 @@ fun AccountPanel(
                                     title = {
                                         Text(
                                             when {
-                                                !isLoggedIn -> stringResource(R.string.advanced_login)
+                                                !isLoggedIn -> stringResource(R.string.token_login_title)
                                                 showToken -> stringResource(R.string.side_menu_view_token_confirm)
                                                 else -> stringResource(R.string.side_menu_view_token)
                                             },

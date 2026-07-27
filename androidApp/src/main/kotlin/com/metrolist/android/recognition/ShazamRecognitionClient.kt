@@ -81,7 +81,7 @@ object ShazamRecognitionClient {
                     delay((1000L * (attempt + 1)).milliseconds)
                 }
             }
-            Result.failure(IllegalStateException(context.getString(R.string.recognition_notification_failed)))
+            Result.failure(IllegalStateException(context.getString(R.string.recognition_failed)))
         }
 
     private fun performRecognition(

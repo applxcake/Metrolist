@@ -26,7 +26,7 @@ object DiscordDefaults {
     const val ACTIVITY_TYPE_COMPETING = "5"
 
     val UNKNOWN_ARTIST: String
-        get() = App.instance.getString(R.string.discord_unknown_artist)
+        get() = App.instance.getString(R.string.unknown_artist)
     val UNKNOWN_ALBUM: String
         get() = App.instance.getString(R.string.discord_unknown_album)
 
