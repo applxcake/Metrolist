@@ -309,9 +309,13 @@
     <string name="credits_desktop_lead">Main desktop developer</string>
     <string name="credits_creator">Creator of Metrolist</string>
     <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
-    <string name="credits_development_support">Development support</string>
+    <string name="credits_android_development">Android development</string>
+    <string name="credits_desktop_development">Desktop development</string>
     <string name="credits_macos_development">macOS development</string>
+    <string name="credits_windows_development">Windows development</string>
     <string name="credits_lyrics_ui_services">Lyrics UI and services</string>
+    <string name="credits_android_designer">Android designer</string>
+    <string name="credits_wearos_designer">WearOS designer</string>
     <string name="sponsor_android_development">Sponsor Android development</string>
     <string name="open_website">Open website</string>
     <string name="open_github_profile">Open GitHub profile</string>

@@ -42,12 +42,14 @@ actual fun AsyncImage(
     contentDescription: String?,
     contentScale: ContentScale,
     shape: Shape?,
+    error: Painter?,
 ) {
     val painter = rememberAsyncImagePainter(model = url)
     val state by painter.state.collectAsState()
     val previouslyLoaded = remember(url) { url != null && loadedUrls.contains(url) }
     val success = state is AsyncImagePainter.State.Success
-    val loaded = success || url.isNullOrBlank()
+    val errorPainter = error.takeIf { state is AsyncImagePainter.State.Error }
+    val loaded = success || errorPainter != null || url.isNullOrBlank()
     val skipFade = previouslyLoaded || url.isNullOrBlank()
 
     var cachedSuccessPainter by remember { mutableStateOf<Painter?>(null) }
@@ -82,7 +84,7 @@ actual fun AsyncImage(
             )
         }
         Image(
-            painter = painter,
+            painter = errorPainter ?: painter,
             contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize().alpha(crossfadeAlpha.value),
             contentScale = contentScale,

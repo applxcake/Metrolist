@@ -87,6 +87,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1072,6 +1073,7 @@ fun PlayerScreen(
             if (showQueue) {
                 AdaptiveModalBottomSheet(
                     onDismissRequest = { showQueue = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     sheetMaxWidth = screenWidth,
                     dragHandle = { QueueSheetDragHandle() },
                 ) {

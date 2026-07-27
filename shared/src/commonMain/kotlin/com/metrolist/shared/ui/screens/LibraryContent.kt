@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -267,7 +266,9 @@ private fun LibraryHeader(
             contentPadding = PaddingValues(vertical = 8.dp),
         )
         Row(
-            Modifier.fillMaxWidth().heightIn(min = SplitButtonDefaults.MediumContainerHeight),
+            // Fixed height: LazyVerticalGrid gives children infinite max height, and
+            // expressive ButtonGroup/SplitButton can inflate under release optimizations.
+            Modifier.fillMaxWidth().height(SplitButtonDefaults.MediumContainerHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {

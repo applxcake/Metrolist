@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.components.images
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 
 @Composable
@@ -12,4 +13,5 @@ expect fun AsyncImage(
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
     shape: Shape? = null,
+    error: Painter? = null,
 )

@@ -2,19 +2,19 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -38,7 +37,6 @@ import kotlinx.coroutines.launch
 
 private val ChipShape = RoundedCornerShape(50.dp)
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun <T> ChipShelf(
     options: List<T>,
@@ -50,27 +48,28 @@ fun <T> ChipShelf(
     selectionRequired: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
 ) {
-    LazyRow(
+    // Plain Row+scroll avoids nested-Lazy measurement bugs (phantom gaps) that show up
+    // under release optimizations when this sits inside LazyColumn/LazyVerticalGrid.
+    Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(52.dp)
                 .focusGroup()
-                .focusRestorer()
-                .selectableGroup(),
-        contentPadding = contentPadding,
+                .selectableGroup()
+                .horizontalScroll(rememberScrollState())
+                .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         allLabel?.let { text ->
-            item {
-                ShelfChip(
-                    text = text,
-                    selected = selectedOption == null,
-                    onClick = { onSelectionChange(null) },
-                )
-            }
+            ShelfChip(
+                text = text,
+                selected = selectedOption == null,
+                onClick = { onSelectionChange(null) },
+            )
         }
-        items(options) { option ->
+        options.forEach { option ->
             val selected = selectedOption == option
             ShelfChip(
                 text = label(option),
