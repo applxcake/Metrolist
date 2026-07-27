@@ -515,12 +515,20 @@ class FFmpegFrameGrabber : FrameGrabber {
                 filename = bis.toString()
                 inputStreams[oc!!] = bis
             }
+            val diagnosticFilename =
+                filename?.let {
+                    if (it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)) {
+                        "<remote media>"
+                    } else {
+                        it
+                    }
+                }
 
             var ret = avformat_open_input(oc, filename, f, options)
             if (ret < 0) {
                 av_dict_set(options, "pixel_format", null, 0)
                 ret = avformat_open_input(oc, filename, f, options)
-                if (ret < 0) throw Exception("avformat_open_input() error $ret: Could not open input \"$filename\". (Has setFormat() been called?)")
+                if (ret < 0) throw Exception("avformat_open_input() error $ret: Could not open input \"$diagnosticFilename\". (Has setFormat() been called?)")
             }
             FFmpegLogCallback.logRejectedOptions(options, "avformat_open_input")
             av_dict_free(options)
@@ -532,7 +540,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 if (ret < 0) throw Exception("avformat_find_stream_info() error $ret: Could not find stream information.")
             }
 
-            if (av_log_get_level() >= AV_LOG_INFO) av_dump_format(oc, 0, filename, 0)
+            if (av_log_get_level() >= AV_LOG_INFO) av_dump_format(oc, 0, diagnosticFilename, 0)
 
             val nb_streams = oc!!.nb_streams()
             for (i in 0 until nb_streams) {
@@ -566,7 +574,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             if (video_st == null && audio_st == null) {
-                throw Exception("Did not find a video or audio stream inside \"$filename\" for videoStream == $videoStream and audioStream == $audioStream.")
+                throw Exception("Did not find a video or audio stream inside \"$diagnosticFilename\" for videoStream == $videoStream and audioStream == $audioStream.")
             }
 
             video_st?.let { st ->

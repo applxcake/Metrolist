@@ -1,6 +1,20 @@
 package com.metrolist.shared.playback.ffmpeg
 
-class AudioPlayer {
+internal fun playDecodedFrames(
+    isRunning: () -> Boolean,
+    readFrame: () -> ByteArray?,
+    writeFrame: (ByteArray) -> Unit,
+): Boolean {
+    while (isRunning()) {
+        val data = readFrame() ?: return isRunning()
+        writeFrame(data)
+    }
+    return false
+}
+
+class AudioPlayer(
+    private val onPlaybackCompleted: () -> Unit = {},
+) {
     private var decoder: AudioDecoder? = null
     private var renderer: AudioRenderer? = null
     private var thread: Thread? = null
@@ -31,17 +45,17 @@ class AudioPlayer {
         isRunning = true
 
         thread = Thread {
+            var reachedEnd = false
             try {
-                while (isRunning) {
-                    val data = d.readPCMFrame() ?: break
-                    r.writePcmData(data)
-                }
+                reachedEnd = playDecodedFrames({ isRunning }, d::readPCMFrame, r::writePcmData)
+            } catch (_: InterruptedException) {
+                // Stopped
             } catch (e: Exception) {
                 e.printStackTrace()
-            } catch (e: InterruptedException) {
-                // Stopped
             } finally {
                 r.close()
+                isRunning = false
+                if (reachedEnd) onPlaybackCompleted()
             }
         }.apply {
             priority = Thread.MAX_PRIORITY
@@ -80,8 +94,6 @@ class AudioPlayer {
     fun getCurrentPosition(): Long = decoder?.getCurrentPosition() ?: 0L
 
     fun isPlaying(): Boolean = renderer?.isPlaying() ?: false
-
-    fun isRunning(): Boolean = isRunning
 
     fun close() {
         isRunning = false

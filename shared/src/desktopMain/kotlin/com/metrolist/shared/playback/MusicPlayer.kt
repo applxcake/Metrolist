@@ -8,7 +8,13 @@ import kotlinx.coroutines.flow.*
 
 actual class MusicPlayer actual constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private val audioPlayer = AudioPlayer()
+    private val audioPlayer: AudioPlayer =
+        AudioPlayer {
+            scope.launch {
+                _onEOF.emit(Unit)
+                audioPlayer.close()
+            }
+        }
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     actual val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
@@ -48,11 +54,6 @@ actual class MusicPlayer actual constructor() {
                 _isPlaying.value = audioPlayer.isPlaying()
                 _currentPosition.value = audioPlayer.getCurrentPosition()
                 _duration.value = audioPlayer.getDuration()
-                
-                if (audioPlayer.isRunning() && !audioPlayer.isPlaying() && audioPlayer.getCurrentPosition() >= audioPlayer.getDuration() && audioPlayer.getDuration() > 0) {
-                     _onEOF.emit(Unit)
-                     audioPlayer.close()
-                }
                 delay(20)
             }
         }
