@@ -136,7 +136,7 @@ fun AppContentHost(
                     }
 
                     "stats" -> {
-                        StatsScreen(colorScheme)
+                        StatsScreen()
                     }
 
                     "together" -> {

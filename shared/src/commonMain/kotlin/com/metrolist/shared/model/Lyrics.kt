@@ -112,8 +112,3 @@ data class LyricsProviderResult(
     val lyrics: String,
     val timingKind: LyricsTimingKind,
 )
-
-data class LyricsResult(
-    val providerName: String,
-    val lyrics: String,
-)

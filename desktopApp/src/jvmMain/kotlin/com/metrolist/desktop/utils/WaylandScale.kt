@@ -351,11 +351,6 @@ object WaylandScale {
             null
         }
 
-    private fun runNixCommand(vararg cmd: String): String? =
-        runCommand(*cmd)
-            ?: runCommand("/run/current-system/sw/bin/${cmd[0]}", *cmd.drop(1).toTypedArray())
-            ?: runCommand("${System.getenv("HOME")}/.nix-profile/bin/${cmd[0]}", *cmd.drop(1).toTypedArray())
-
     private fun detectScaleFromKScreen(): Float? {
         val output =
             runCommand("/usr/bin/kscreen-doctor")

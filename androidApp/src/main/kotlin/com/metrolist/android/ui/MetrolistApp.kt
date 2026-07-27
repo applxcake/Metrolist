@@ -102,11 +102,6 @@ import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.constants.AnchoredMiniPlayerHeight
-import com.metrolist.android.constants.MiniPlayerBottomSpacing
-import com.metrolist.android.constants.MiniPlayerHeight
-import com.metrolist.android.constants.NavigationBarAnimationSpec
-import com.metrolist.android.constants.NavigationBarHeight
-import com.metrolist.android.constants.SlimNavBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.component.BottomSheet
@@ -177,6 +172,11 @@ import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.constants.MiniPlayerBottomSpacing
+import com.metrolist.shared.constants.MiniPlayerHeight
+import com.metrolist.shared.constants.NavigationBarAnimationSpec
+import com.metrolist.shared.constants.NavigationBarHeight
+import com.metrolist.shared.constants.SlimNavBarHeight
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem

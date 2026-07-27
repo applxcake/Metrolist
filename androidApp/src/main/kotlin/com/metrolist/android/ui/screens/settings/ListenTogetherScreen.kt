@@ -1308,6 +1308,5 @@ private fun List<LogEntry>.toShareText(): String =
             append(entry.level.name)
             append(": ")
             append(entry.message)
-            entry.details?.let { append(" - ").append(it) }
         }
     }

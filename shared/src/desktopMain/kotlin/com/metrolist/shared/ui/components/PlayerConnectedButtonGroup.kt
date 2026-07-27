@@ -74,7 +74,6 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 actual fun PlayerConnectedButtonGroup(
     onQueueClick: () -> Unit,
-    onVolumeClick: () -> Unit,
     onLyricsClick: () -> Unit,
     isLyricsActive: Boolean,
     isQueueActive: Boolean,

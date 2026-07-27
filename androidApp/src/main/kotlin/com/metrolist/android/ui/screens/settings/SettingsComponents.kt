@@ -32,8 +32,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +56,7 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.components.ExpressiveSwitch as SharedExpressiveSwitch
 
 /**
  * Text input dialog item that opens a dialog with a text field.
@@ -315,37 +314,11 @@ internal fun ExpressiveSwitch(
     modifier: Modifier = Modifier,
 ) {
     val isTvRow = LocalSettingsRowIsTv.current
-    Switch(
+    SharedExpressiveSwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier.focusProperties { canFocus = !isTvRow },
         enabled = enabled,
-        colors =
-            SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            ),
-        thumbContent = {
-            if (checked) {
-                Icon(
-                    imageVector = MetrolistIcons.Filled.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    imageVector = MetrolistIcons.Filled.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
     )
 }
 

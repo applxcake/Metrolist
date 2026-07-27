@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
-import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -100,6 +99,7 @@ import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem

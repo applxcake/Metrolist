@@ -371,7 +371,5 @@ All trademarks, service marks, and intellectual property rights referenced in th
 ## Build and protobuf setup
 
 - Initialize submodules with `git submodule update --init --recursive`.
-- Install `protoc` first (`protobuf-compiler` on Debian/Ubuntu, `protobuf` on macOS, or the equivalent package on your platform).
-- Generate the protobuf Java sources locally with `bash ./generate_proto.sh`.
-- CI uses the reusable `.github/actions/setup-protobuf` action before desktop builds.
+- Gradle generates Listen Together protobuf Java sources in `listenTogetherCodec`; no system `protoc` installation is required.
 - Linux CI uploads one portable zip instead of distro installers.

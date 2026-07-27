@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.ui.screens
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,9 +36,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
-fun StatsScreen(colorScheme: ColorScheme) {
+fun StatsScreen() {
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
     var refreshKey by remember { mutableStateOf(0) }
     var topSongs by remember { mutableStateOf<List<HistoryStat>>(emptyList()) }

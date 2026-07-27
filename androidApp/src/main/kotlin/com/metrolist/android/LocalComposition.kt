@@ -8,15 +8,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.ui.component.BottomSheetPageState
-import com.metrolist.android.ui.component.MenuState
-import com.metrolist.shared.db.MusicDatabase
-
-/**
- * CompositionLocal for PlayerConnection
- */
-val LocalPlayerConnection: ProvidableCompositionLocal<PlayerConnection?> = compositionLocalOf { null }
 
 /**
  * Full bottom space occupied by the floating mini player and the area below it.
@@ -25,34 +16,9 @@ val LocalPlayerConnection: ProvidableCompositionLocal<PlayerConnection?> = compo
 val LocalMiniPlayerBottomInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 
 /**
- * CompositionLocal for Database
- */
-val LocalDatabase: ProvidableCompositionLocal<MusicDatabase?> = compositionLocalOf { null }
-
-/**
- * CompositionLocal for DownloadUtil
- */
-val LocalDownloadUtil: ProvidableCompositionLocal<Any?> = compositionLocalOf { null }
-
-/**
  * CompositionLocal for ListenTogetherManager
  */
 val LocalListenTogetherManager: ProvidableCompositionLocal<AndroidListenTogetherManager?> = compositionLocalOf { null }
-
-/**
- * CompositionLocal for PlayerAwareWindowInsets
- */
-val LocalPlayerAwareWindowInsets: ProvidableCompositionLocal<Any?> = compositionLocalOf { null }
-
-/**
- * CompositionLocal for BottomSheetPageState
- */
-val LocalBottomSheetPageState: ProvidableCompositionLocal<BottomSheetPageState?> = compositionLocalOf { null }
-
-/**
- * CompositionLocal for MenuState
- */
-val LocalMenuState: ProvidableCompositionLocal<MenuState?> = compositionLocalOf { null }
 
 /**
  * Controls whether settings icons should show their colored container backgrounds.

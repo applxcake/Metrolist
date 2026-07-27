@@ -9,7 +9,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -95,11 +94,11 @@ import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
@@ -114,8 +113,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
-
-private const val TAG = "ArtistScreen"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -160,37 +157,39 @@ fun ArtistScreen(
     var lastFmBio by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(info?.title) {
         val artistName = info?.title ?: return@LaunchedEffect
-        Log.d(TAG, "Fetching Last.fm data for artist: $artistName")
         withContext(Dispatchers.Default) {
             try {
                 val client = GlobalInnerTube.client
 
                 // Try getArtistInfo first (gives photo + bio)
-                Log.d(TAG, "Last.fm: calling getArtistInfo for '$artistName'")
                 val artistInfo = LastFM.getArtistInfo(client, artistName)
-                Log.d(TAG, "Last.fm: getArtistInfo returned ${if (artistInfo != null) "data" else "null"}")
 
                 if (artistInfo != null) {
                     // Extract photo from API
                     val images = artistInfo["image"]?.jsonArray
-                    val rawImageUrls = images
-                        ?.mapNotNull { it.jsonObject["#text"]?.jsonPrimitive?.contentOrNull }
-                        ?: emptyList()
-                    Log.d(TAG, "Last.fm: API images: ${rawImageUrls.size}")
-                    val photo = rawImageUrls
-                        .filter { it.isNotBlank() && !it.contains("2a96cbd8b46e442fc41c2b86b821562f") }
-                        .lastOrNull()
-                        ?.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
-                    Log.d(TAG, "Last.fm: API photo: $photo")
+                    val rawImageUrls =
+                        images
+                            ?.mapNotNull { it.jsonObject["#text"]?.jsonPrimitive?.contentOrNull }
+                            ?: emptyList()
+                    val photo =
+                        rawImageUrls
+                            .filter { it.isNotBlank() && !it.contains("2a96cbd8b46e442fc41c2b86b821562f") }
+                            .lastOrNull()
+                            ?.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
 
                     // Extract bio, strip HTML tags
-                    val bioSummary = artistInfo["bio"]?.jsonObject?.get("summary")?.jsonPrimitive?.contentOrNull
-                    val strippedBio = bioSummary
-                        ?.replace(Regex("<[^>]+>"), "")
-                        ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
-                        ?.trim()
-                        ?.ifBlank { null }
-                    Log.d(TAG, "Last.fm: bio length: ${strippedBio?.length ?: 0}")
+                    val bioSummary =
+                        artistInfo["bio"]
+                            ?.jsonObject
+                            ?.get("summary")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    val strippedBio =
+                        bioSummary
+                            ?.replace(Regex("<[^>]+>"), "")
+                            ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
+                            ?.trim()
+                            ?.ifBlank { null }
 
                     withContext(Dispatchers.Main) {
                         if (photo != null) lastFmPhotoUrl = photo
@@ -200,33 +199,26 @@ fun ArtistScreen(
 
                 // If no photo or bio from API, fall back to scraping the artist page
                 if (lastFmPhotoUrl == null || lastFmBio == null) {
-                    Log.d(TAG, "Last.fm: missing photo=$lastFmPhotoUrl bio=${lastFmBio != null}, scraping page for '$artistName'")
-                    val scraped = try {
-                        LastFM.scrapeArtistPage(client, artistName)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Last.fm: scrapeArtistPage failed: ${e.message}")
-                        LastFM.ScrapedArtistPage()
-                    }
-                    Log.d(TAG, "Last.fm: scraped page - bio=${scraped.bio?.length}, listeners=${scraped.listeners}, gallery=${scraped.galleryPhotos.size}")
+                    val scraped =
+                        try {
+                            LastFM.scrapeArtistPage(client, artistName)
+                        } catch (_: Exception) {
+                            LastFM.ScrapedArtistPage()
+                        }
                     withContext(Dispatchers.Main) {
                         if (lastFmPhotoUrl == null) {
                             val scrapedPhoto = scraped.galleryPhotos.firstOrNull()
                             if (scrapedPhoto != null) {
                                 lastFmPhotoUrl = scrapedPhoto
-                                Log.d(TAG, "Last.fm: card photo set from scraping: $scrapedPhoto")
                             }
                         }
                         val bio = scraped.bio
                         if (lastFmBio == null && bio != null) {
                             lastFmBio = bio
-                            Log.d(TAG, "Last.fm: card bio set from scraping: ${bio.take(80)}")
                         }
                     }
                 }
-
-                Log.d(TAG, "Last.fm: final card state - photo=$lastFmPhotoUrl, bio=${lastFmBio?.take(80)}")
-            } catch (e: Exception) {
-                Log.e(TAG, "Last.fm: error fetching data for '$artistName'", e)
+            } catch (_: Exception) {
             }
         }
     }

@@ -222,7 +222,7 @@ object DiscordRpcManager {
             conn.disconnect()
 
             if (responseCode !in 200..299) {
-                Timber.tag(TAG).w("fetchCurrentUser: HTTP $responseCode body=$responseBody")
+                Timber.tag(TAG).w("fetchCurrentUser: HTTP %d", responseCode)
                 return null
             }
 
@@ -239,8 +239,8 @@ object DiscordRpcManager {
                 }
 
             DiscordUser(id, username, name, avatar)
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "fetchCurrentUser: exception")
+        } catch (_: Exception) {
+            Timber.tag(TAG).e("fetchCurrentUser: exception")
             null
         }
     }
@@ -253,7 +253,7 @@ object DiscordRpcManager {
         status: PresenceStatus = PresenceStatus.Online,
     ) {
         if (!_ready) {
-            Timber.tag(TAG).w("setActivity: skipping — not ready (name=%s)", activity.name)
+            Timber.tag(TAG).w("setActivity: skipping — not ready")
             return
         }
 
@@ -306,11 +306,9 @@ object DiscordRpcManager {
 
         if (allCached && anyImages) {
             Timber.tag(TAG).d(
-                "setActivity: allCached — largeCached=%s, smallCached=%s, largeUrl=%s, smallUrl=%s",
-                largeCached?.take(40),
-                smallCached?.take(40),
-                largeImageUrl?.take(60),
-                smallImageUrl?.take(60),
+                "setActivity: allCached — hasLarge=%s, hasSmall=%s",
+                largeCached != null,
+                smallCached != null,
             )
 
             val payloadWithImages =
@@ -335,9 +333,8 @@ object DiscordRpcManager {
                         activities = listOf(payloadWithImages),
                     )
                 Timber.tag(TAG).i(
-                    "setActivity: sending with cached images (type=%d, name=%s, songId=%s, isPlaying=%s)",
+                    "setActivity: sending with cached images (type=%d, songId=%s, isPlaying=%s)",
                     activity.activityType,
-                    activity.name,
                     songId,
                     isPlaying,
                 )
@@ -372,9 +369,8 @@ object DiscordRpcManager {
                     activities = listOf(payloadNoImages),
                 )
             Timber.tag(TAG).i(
-                "setActivity: sending text-only (type=%d, name=%s, songId=%s, isPlaying=%s, buttons=%d)",
+                "setActivity: sending text-only (type=%d, songId=%s, isPlaying=%s, buttons=%d)",
                 activity.activityType,
-                activity.name,
                 songId,
                 isPlaying,
                 buttons.size,
@@ -393,9 +389,9 @@ object DiscordRpcManager {
         if (largeImageUrl.isNullOrEmpty() && smallImageUrl.isNullOrEmpty()) return
 
         Timber.tag(TAG).d(
-            "setActivity: resolving images — large=%s, small=%s",
-            largeImageUrl?.take(80),
-            smallImageUrl?.take(80),
+            "setActivity: resolving images — hasLarge=%s, hasSmall=%s",
+            largeImageUrl != null,
+            smallImageUrl != null,
         )
 
         val activityIdAtLaunch = currentActivityId.get()
@@ -475,10 +471,8 @@ object DiscordRpcManager {
                             activities = listOf(payloadWithImages),
                         )
                     Timber.tag(TAG).i(
-                        "setActivity: re-sending with images for songId=%s — large=%s, small=%s",
+                        "setActivity: re-sending with images for songId=%s",
                         songId,
-                        largeResolved?.take(40),
-                        smallResolved?.take(40),
                     )
                     gateway.presenceUpdate(presenceJson)
                     lastActivity = payloadWithImages
@@ -681,7 +675,7 @@ object DiscordRpcManager {
     private fun handleGatewayEvent(event: GatewayEvent) {
         when (event) {
             is GatewayEvent.Ready -> {
-                Timber.tag(TAG).i("gateway: READY (sessionId prefix=%s)", event.sessionId.take(8))
+                Timber.tag(TAG).i("gateway: READY")
                 _ready = true
                 _authorized = true
                 _connectionStatus.value = Status.Connected
@@ -691,9 +685,7 @@ object DiscordRpcManager {
                 scope.launch {
                     val user = fetchCurrentUser(token)
                     _currentUser.value = user
-                    if (user != null) {
-                        Timber.tag(TAG).i("gateway READY: fetched user %s", user.username)
-                    }
+                    if (user != null) Timber.tag(TAG).i("gateway READY: fetched user")
                 }
             }
 
@@ -835,7 +827,7 @@ object DiscordRpcManager {
             lastActivity = payload
             currentSongId = songId
             currentIsPlaying = isPlaying
-            Timber.tag(TAG).i("refreshPresence: sent (large=%s, small=%s)", largeCached?.take(40), smallCached?.take(40))
+            Timber.tag(TAG).i("refreshPresence: sent")
             RefreshResult.Success
         } catch (e: IllegalStateException) {
             Timber.tag(TAG).w(e, "refreshPresence: gateway not open")

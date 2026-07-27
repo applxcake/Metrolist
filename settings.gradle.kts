@@ -40,5 +40,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Metrolist"
 include(":shared")
+include(":listenTogetherCodec")
 include(":androidApp")
 include(":desktopApp")

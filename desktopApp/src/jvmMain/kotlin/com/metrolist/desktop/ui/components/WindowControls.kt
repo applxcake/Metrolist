@@ -41,23 +41,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import com.metrolist.desktop.state.LibraryState
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.utils.OsUtil
 
 enum class OperatingSystem {
     WINDOWS,
     MACOS,
     LINUX,
-}
-
-fun getEffectiveOS(): OperatingSystem {
-    if (Settings.shared.macosWindowButtons) return OperatingSystem.MACOS
-    return when {
-        OsUtil.isWindows -> OperatingSystem.WINDOWS
-        OsUtil.isMac -> OperatingSystem.MACOS
-        else -> OperatingSystem.LINUX
-    }
 }
 
 @Composable

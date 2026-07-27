@@ -1,7 +1,5 @@
 package com.metrolist.shared.recognition
 
-import com.metrolist.shared.model.AlbumTiny
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 
 data class RecognitionResult(
@@ -21,17 +19,7 @@ data class RecognitionResult(
     val youtubeVideoId: String? = null,
 )
 
-fun RecognitionResult.toSongItem(): SongItem? =
-    youtubeVideoId?.takeIf { it.isNotBlank() }?.let { videoId ->
-        SongItem(
-            id = videoId,
-            title = title,
-            thumbnail = coverArtHqUrl ?: coverArtUrl,
-            artists = listOf(ArtistTiny(id = null, name = artist)),
-            album = album?.let { AlbumTiny(id = null, name = it) },
-            genre = genre,
-        )
-    }
+fun RecognitionResult.toSongItem(): SongItem? = recognitionSongItem(youtubeVideoId, title, artist, album, coverArtUrl, coverArtHqUrl, genre)
 
 sealed interface RecognitionStatus {
     data object Ready : RecognitionStatus

@@ -83,8 +83,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.metrolist.android.R
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.R
 import com.metrolist.android.discord.DiscordActivity
 import com.metrolist.android.discord.DiscordActivityBuilder
 import com.metrolist.android.discord.DiscordAuthSession
@@ -94,7 +94,6 @@ import com.metrolist.android.discord.DiscordTemplateRenderer
 import com.metrolist.android.discord.openDiscordUrl
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection.PlaybackState
-import com.metrolist.android.ui.component.ExpressiveSwitch
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.PillToggleCard
@@ -106,6 +105,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -192,16 +192,9 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
     var resolvedArtistThumbnail by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(currentSong) {
         val artistTiny = currentSong?.artists?.firstOrNull()
-        Timber.tag("DiscordSvc").d(
-            "preview: artistTiny=%s, id=%s, thumbnail=%s",
-            artistTiny?.name,
-            artistTiny?.id,
-            artistTiny?.thumbnail,
-        )
 
         val inline = artistTiny?.thumbnail
         if (inline != null) {
-            Timber.tag("DiscordSvc").d("preview: using inline thumbnail")
             resolvedArtistThumbnail = inline
         } else {
             val artistId = artistTiny?.id
@@ -210,25 +203,12 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                     withContext(Dispatchers.IO) {
                         database.dao().getArtistById(artistId)
                     }
-                Timber.tag("DiscordSvc").d(
-                    "preview: db lookup by id=%s -> found=%s, thumbnailUrl=%s",
-                    artistId,
-                    dbEntry != null,
-                    dbEntry?.thumbnailUrl,
-                )
                 resolvedArtistThumbnail = dbEntry?.thumbnailUrl
                 if (dbEntry == null) {
-                    Timber.tag("DiscordSvc").d("preview: trying name lookup for %s", artistTiny.name)
                     val byName =
                         withContext(Dispatchers.IO) {
                             database.dao().artistByName(artistTiny.name)
                         }
-                    Timber.tag("DiscordSvc").d(
-                        "preview: name lookup -> found=%s, thumbnailUrl=%s, id=%s",
-                        byName != null,
-                        byName?.thumbnailUrl,
-                        byName?.id,
-                    )
                     resolvedArtistThumbnail = byName?.thumbnailUrl
                 }
                 if (resolvedArtistThumbnail == null) {
@@ -238,7 +218,6 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                             else -> null
                         }
                     if (browseId != null) {
-                        Timber.tag("DiscordSvc").d("preview: fetching artist thumbnail from API for browseId=%s", browseId)
                         try {
                             val artistPage =
                                 withContext(Dispatchers.IO) {
@@ -248,16 +227,13 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                             val artistItem = headerItem as? ArtistItem
                             val thumbnail = artistItem?.thumbnail?.resize()
                             if (thumbnail != null) {
-                                Timber.tag("DiscordSvc").d("preview: got thumbnail from API: %s", thumbnail.take(80))
                                 resolvedArtistThumbnail = thumbnail
                             }
-                        } catch (e: Exception) {
-                            Timber.tag("DiscordSvc").w(e, "preview: failed to fetch artist page for %s", browseId)
+                        } catch (_: Exception) {
                         }
                     }
                 }
             } else {
-                Timber.tag("DiscordSvc").d("preview: no artist id available")
                 resolvedArtistThumbnail = null
             }
         }

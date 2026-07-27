@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.listentogether
 
+import com.metrolist.listentogether.codec.MessageCodec
 import com.metrolist.shared.listentogether.network.*
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.settings.Settings
@@ -374,8 +375,11 @@ class ListenTogetherClient {
             -> details
 
             "Connection closed" -> details?.substringBefore(", Reason:")
+
             "Failed to send message", "Error encoding message", "Server error" -> details?.substringBefore(':')
+
             "Reconnected to room" -> details?.substringAfterLast(", ")
+
             else -> null
         }
 

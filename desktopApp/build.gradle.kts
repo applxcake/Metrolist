@@ -81,6 +81,7 @@ kotlin {
         getByName("jvmMain") {
             dependencies {
                 implementation(project(":shared"))
+                implementation(project(":listenTogetherCodec"))
                 implementation(compose.desktop.currentOs)
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
@@ -99,7 +100,6 @@ kotlin {
                 implementation(libs.jna.platform)
                 implementation("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
                 implementation(libs.discord.rpc)
-                implementation(libs.gson)
                 implementation(libs.slf4j.simple)
                 implementation(libs.sentry)
 
@@ -118,16 +118,12 @@ kotlin {
                 implementation(libs.koin.core)
                 implementation(libs.koin.compose)
 
-                implementation(libs.protobuf.java)
-
                 // System theme detection
                 implementation(libs.jsystemthemedetector)
 
                 // Better Linux system tray support with ComposeNativeTray
                 implementation(libs.composenativetray)
 
-                // Add proto bytecode for compilation
-                implementation(files(layout.buildDirectory.dir("generated/proto-bytecode")))
             }
         }
 
@@ -147,110 +143,6 @@ kotlin {
             }
         }
     }
-}
-
-val protocConfiguration =
-    configurations.detachedConfiguration(
-        dependencies.create(
-            "com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" +
-                org.gradle.internal.os.OperatingSystem.current().let { os ->
-                    val arch = System.getProperty("os.arch").lowercase()
-                    when {
-                        os.isWindows -> "windows-x86_64"
-                        os.isMacOsX -> "osx-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
-                        else -> "linux-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
-                    }
-                } + "@exe",
-        ),
-    )
-
-val generateProtobufClasses =
-    tasks.register<Exec>("generateProtobufClasses") {
-        val protoSourceDir = rootProject.file("metroproto")
-        val outputDir =
-            layout.buildDirectory
-                .dir("generated/proto")
-                .get()
-                .asFile
-
-        inputs.file(protoSourceDir.resolve("listentogether.proto"))
-        outputs.dir(outputDir)
-
-        val protocPath = protocConfiguration.singleFile.absolutePath
-        File(protocPath).setExecutable(true)
-
-        commandLine(
-            protocPath,
-            "--java_out=$outputDir",
-            "--proto_path=$protoSourceDir",
-            "$protoSourceDir/listentogether.proto",
-        )
-
-        doFirst {
-            outputDir.mkdirs()
-        }
-    }
-
-// Compile generated proto Java files to bytecode
-val compileProtobufClasses =
-    tasks.register<JavaCompile>("compileProtobufClasses") {
-        dependsOn(generateProtobufClasses)
-
-        val protoSourceDir =
-            layout.buildDirectory
-                .dir("generated/proto")
-                .get()
-                .asFile
-        val protoBytecodeDir =
-            layout.buildDirectory
-                .dir("generated/proto-bytecode")
-                .get()
-                .asFile
-
-        source(
-            fileTree(protoSourceDir) {
-                include("**/*.java")
-            },
-        )
-        classpath = files(configurations.getByName("jvmRuntimeClasspath"))
-        destinationDirectory.set(protoBytecodeDir)
-
-        doFirst {
-            protoBytecodeDir.mkdirs()
-        }
-    }
-
-// Copy compiled proto classes into Kotlin output so they're packaged in the JAR
-val copyProtoClasses =
-    tasks.register<Copy>("copyProtoClasses") {
-        dependsOn(compileProtobufClasses)
-        dependsOn("compileKotlinJvm")
-
-        val protoBytecodeDir =
-            layout.buildDirectory
-                .dir("generated/proto-bytecode")
-                .get()
-                .asFile
-        val kotlinOutputDir =
-            layout.buildDirectory
-                .dir("classes/kotlin/jvm/main")
-                .get()
-                .asFile
-
-        from(protoBytecodeDir)
-        into(kotlinOutputDir)
-    }
-
-tasks.getByName("jvmJar") {
-    dependsOn(copyProtoClasses)
-}
-
-tasks.getByName("jvmMainClasses") {
-    dependsOn(copyProtoClasses)
-}
-
-tasks.getByName("compileKotlinJvm") {
-    dependsOn(compileProtobufClasses)
 }
 
 // GStreamer resources bundled only into the portable Linux AppImage.
@@ -626,14 +518,6 @@ val cleanStaleLinuxGStreamerAppResources =
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach {
     dependsOn(syncExternalResources, cleanStaleLinuxGStreamerAppResources)
-}
-
-tasks.register<Sync>("copyKotlinToDesktop") {
-    from("src/commonMain/kotlin") {
-        include("**/*.kt")
-    }
-    into("src/jvmMain/kotlin")
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 // Helper task: create a reproducible AppImage locally using appimagetool

@@ -3,7 +3,6 @@
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,12 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.ClickableText
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.ExpandableText
 import com.metrolist.android.viewmodels.AboutArtistViewModel
@@ -53,8 +52,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
-
-private const val TAG = "AboutArtistScreen"
 
 @Composable
 fun AboutArtistScreen(
@@ -78,11 +75,6 @@ fun AboutArtistScreen(
     val lastFmData by aboutViewModel.lastFmData
     val isLoading by aboutViewModel.isLoading
     val errorMessage by aboutViewModel.errorMessage
-
-    Log.d(TAG, "Rendering: artistName=$artistName, ytInfo=${info?.title}, lastFmData=${lastFmData != null}, isLoading=$isLoading")
-    lastFmData?.let {
-        Log.d(TAG, "LastFm data: photos=${it.photos.size}, tags=${it.tags}, listeners=${it.listeners}, summary length=${it.summary?.length ?: 0}")
-    }
 
     Scaffold(
         topBar = {
@@ -178,10 +170,11 @@ fun AboutArtistScreen(
                 val description = info?.description?.takeIf { it.isNotBlank() } ?: lastFmSummary
                 val monthlyListeners = info?.monthlyListeners?.takeIf { it.isNotBlank() } ?: lastFmListeners
                 // Strip the label text if the API already includes it (e.g. "71.5M monthly audience")
-                val listenerNumber = monthlyListeners
-                    ?.replace(Regex("\\s*monthly (listeners?|audience)\\s*$", RegexOption.IGNORE_CASE), "")
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
+                val listenerNumber =
+                    monthlyListeners
+                        ?.replace(Regex("\\s*monthly (listeners?|audience)\\s*$", RegexOption.IGNORE_CASE), "")
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
                 val expandedListeners = listenerNumber?.let { expandAbbreviatedNumber(it) }
 
                 LazyColumn(
@@ -473,7 +466,8 @@ private fun LastfmHintCard(
                     annotatedText.getStringAnnotations("URL", offset, offset).firstOrNull()?.let {
                         try {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it.item)))
-                        } catch (_: Exception) { }
+                        } catch (_: Exception) {
+                        }
                     }
                 },
             )

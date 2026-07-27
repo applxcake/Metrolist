@@ -13,15 +13,6 @@ internal fun windowsWebViewDataDirectory(
     return File(baseDirectory, "Metrolist/WebView2")
 }
 
-internal fun prepareWindowsWebViewDataDirectory(): File {
-    val localAppData = System.getenv("LOCALAPPDATA")
-    val userHome = System.getProperty("user.home")
-    val directory = windowsWebViewDataDirectory(localAppData, userHome)
-    val root = localAppData?.takeIf(String::isNotBlank)?.let(::File) ?: File(userHome, "AppData/Local")
-    prepareAppOwnedDirectory(directory, root)
-    return directory
-}
-
 internal fun desktopWebViewDataDirectory(
     osName: String,
     localAppData: String?,

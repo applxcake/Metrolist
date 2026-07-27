@@ -176,7 +176,6 @@ fun PlayerCoreContent(
                         onQueueClick = {
                             UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
                         },
-                        onVolumeClick = { },
                         onLyricsClick = {
                             UiState.showLyricsDrawer = !UiState.showLyricsDrawer
                         },

@@ -1022,7 +1022,6 @@
     <string name="lyrics_sources">Sources</string>
     <string name="manual">Manual</string>
     <string name="matching">Matching</string>
-    <string name="media_info_video_id">Media info - video ID: %1$s</string>
     <string name="media_type_album">Album</string>
     <string name="media_type_artist">Artist</string>
     <string name="media_type_browse">Browse</string>
@@ -1613,7 +1612,6 @@
     <string name="upload_failed">Upload failed</string>
 
     <!-- Stats time transfer -->
-    <string name="song_dropdown_more_results">Type more to narrow results (remaining: %d)</string>
 
     <!-- Temporary onboarding design lab -->
     <string name="onboarding_tagline">Music without the noise</string>

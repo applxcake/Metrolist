@@ -37,7 +37,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -65,11 +64,9 @@ import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
 import coil3.compose.AsyncImage
 import com.metrolist.android.BuildConfig
-import com.metrolist.android.LocalPlayerConnection
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.discord.openDiscordUrl
-import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -156,7 +153,6 @@ private fun handleEasterEggClick(
     favoriteSongVideoId: String?,
     coroutineScope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
-    playerConnection: PlayerConnection?,
     wannaPlayStr: String,
     yeahStr: String,
     onCountUpdate: (Int) -> Unit,
@@ -167,16 +163,11 @@ private fun handleEasterEggClick(
         if (newCount >= 3) {
             onCountUpdate(0)
             coroutineScope.launch {
-                val result =
-                    snackbarHostState.showSnackbar(
-                        message = wannaPlayStr,
-                        actionLabel = yeahStr,
-                        duration = SnackbarDuration.Short,
-                    )
-                if (result == SnackbarResult.ActionPerformed) {
-                    // Not implemented in this version to avoid complex dependency matching
-                    // playerConnection?.playQueue(...)
-                }
+                snackbarHostState.showSnackbar(
+                    message = wannaPlayStr,
+                    actionLabel = yeahStr,
+                    duration = SnackbarDuration.Short,
+                )
             }
         }
     }
@@ -244,7 +235,6 @@ private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler
 fun AboutScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val playerConnection = LocalPlayerConnection.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val wannaPlayStr = stringResource(R.string.wanna_play_favorite_song)
@@ -419,7 +409,6 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                                     favoriteSongVideoId = leadDeveloper.favoriteSongVideoId,
                                     coroutineScope = coroutineScope,
                                     snackbarHostState = snackbarHostState,
-                                    playerConnection = playerConnection,
                                     wannaPlayStr = wannaPlayStr,
                                     yeahStr = yeahStr,
                                     onCountUpdate = { leadClickCount = it },
@@ -491,7 +480,6 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                                             favoriteSongVideoId = contributor.favoriteSongVideoId,
                                             coroutineScope = coroutineScope,
                                             snackbarHostState = snackbarHostState,
-                                            playerConnection = playerConnection,
                                             wannaPlayStr = wannaPlayStr,
                                             yeahStr = yeahStr,
                                             onCountUpdate = { clickCount = it },

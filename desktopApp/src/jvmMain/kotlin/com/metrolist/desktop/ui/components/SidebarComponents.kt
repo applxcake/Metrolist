@@ -431,52 +431,5 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
     }
 }
 
-@Composable
-fun SidebarWithPlayerAndSearch(
-    selectedNavIndex: Int,
-    colorScheme: ColorScheme,
-    onNavSelect: (Int) -> Unit,
-    onShowAccountPanel: () -> Unit = {},
-) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .height(40.dp),
-            shape = MaterialTheme.shapes.medium,
-            color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.Outlined.Search,
-                    contentDescription = "Search",
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    "Search...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        SidebarContent(
-            selectedNavIndex = selectedNavIndex,
-            colorScheme = colorScheme,
-            onNavSelect = onNavSelect,
-            onShowAccountPanel = onShowAccountPanel,
-        )
-    }
-}
-
 private val MyStatsIcon = MetrolistIcons.Outlined.Whatshot
 private val MyTogetherIcon = MetrolistIcons.Outlined.Group

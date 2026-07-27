@@ -7,12 +7,10 @@ package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,35 +55,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.CountryCodeToName
 import com.metrolist.desktop.state.LanguageCodeToName
-import com.metrolist.desktop.state.LyricsState
-import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.model.LyricsProvider
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import sh.calvin.reorderable.ReorderableColumn
 
 @Composable
 fun SettingsToggleWithIcon(
@@ -149,32 +132,6 @@ fun SettingsToggleWithIcon(
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                 )
             },
-        )
-    }
-}
-
-@Composable
-fun SettingsTextField(
-    title: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String? = null,
-    colorScheme: ColorScheme,
-) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-    ) {
-        androidx.compose.material3.OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { UiState.isTextInputFocused = it.isFocused },
-            label = { Text(title) },
-            placeholder = placeholder?.let { { Text(it) } },
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true,
         )
     }
 }
@@ -461,136 +418,6 @@ fun lyricsProviderDescription(provider: LyricsProvider) =
     }
 
 @Composable
-fun LyricsProviderPriorityDialog(
-    onDismiss: () -> Unit,
-    colorScheme: ColorScheme,
-) {
-    var localOrder by remember { mutableStateOf(LyricsState.lyricsProviderOrder) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    LyricsState.updateLyricsProviderOrder(localOrder)
-                    onDismiss()
-                },
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        title = {
-            Text("Lyrics Provider Priority")
-        },
-        text = {
-            Column {
-                Text(
-                    "Drag to reorder providers by preference. Higher position -> higher priority.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-
-                ReorderableColumn(
-                    list = localOrder,
-                    onSettle = { fromIndex, toIndex ->
-                        val newMutableList = localOrder.toMutableList()
-                        val item = newMutableList.removeAt(fromIndex)
-                        newMutableList.add(toIndex, item)
-                        localOrder = newMutableList
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) { index, provider, isDragging ->
-                    ReorderableItem {
-                        val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            shadowElevation = elevation,
-                            color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow,
-                        ) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .semantics {
-                                            customActions =
-                                                buildList {
-                                                    if (index > 0) {
-                                                        add(
-                                                            CustomAccessibilityAction("Move up") {
-                                                                localOrder =
-                                                                    localOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
-                                                                true
-                                                            },
-                                                        )
-                                                    }
-                                                    if (index < localOrder.lastIndex) {
-                                                        add(
-                                                            CustomAccessibilityAction("Move down") {
-                                                                localOrder =
-                                                                    localOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
-                                                                true
-                                                            },
-                                                        )
-                                                    }
-                                                }
-                                        }.onPreviewKeyEvent { event ->
-                                            if (event.type != KeyEventType.KeyDown || !event.isAltPressed) return@onPreviewKeyEvent false
-                                            when {
-                                                event.key == Key.DirectionUp && index > 0 -> {
-                                                    localOrder = localOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
-                                                    true
-                                                }
-
-                                                event.key == Key.DirectionDown && index < localOrder.lastIndex -> {
-                                                    localOrder = localOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
-                                                    true
-                                                }
-
-                                                else -> {
-                                                    false
-                                                }
-                                            }
-                                        }.focusable()
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Default.DragIndicator,
-                                    contentDescription = "Drag to reorder",
-                                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(20.dp).draggableHandle(),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        lyricsProviderLabel(provider),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                    Text(
-                                        lyricsProviderDescription(provider),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        containerColor = colorScheme.surface,
-        modifier = Modifier.widthIn(max = 400.dp),
-    )
-}
-
-@Composable
 fun LanguageDialog(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
@@ -634,64 +461,6 @@ fun LanguageDialog(
                         Text(name, style = MaterialTheme.typography.bodyMedium)
                     }
                     if (code != sortedLanguages.last().first) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            thickness = 0.5.dp,
-                            color = colorScheme.outline.copy(alpha = 0.3f),
-                        )
-                    }
-                }
-            }
-        },
-        containerColor = colorScheme.surface,
-        modifier = Modifier.widthIn(max = 500.dp),
-    )
-}
-
-@Composable
-fun CountryDialog(
-    onDismiss: () -> Unit,
-    onSelect: (String) -> Unit,
-    title: String,
-    current: String,
-    colorScheme: ColorScheme,
-) {
-    val sortedCountries = CountryCodeToName.toList().sortedBy { it.second }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        title = {
-            Text(title)
-        },
-        text = {
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 400.dp).semantics { selectableGroup() },
-            ) {
-                items(sortedCountries) { (code, name) ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = current == code,
-                                    role = Role.RadioButton,
-                                    onClick = { onSelect(code) },
-                                ).padding(vertical = 12.dp, horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = current == code,
-                            onClick = null,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(name, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    if (code != sortedCountries.last().first) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 8.dp),
                             thickness = 0.5.dp,
@@ -766,139 +535,6 @@ fun TopListLengthDialog(
         },
         containerColor = colorScheme.surface,
         modifier = Modifier.widthIn(max = 400.dp),
-    )
-}
-
-@Composable
-fun QuickPicksDialog(
-    onDismiss: () -> Unit,
-    onSelect: (String) -> Unit,
-    current: String,
-    colorScheme: ColorScheme,
-) {
-    val options =
-        listOf(
-            "QUICK_PICKS" to "Quick Picks",
-            "LAST_LISTEN" to "Last Listen",
-        )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        title = {
-            Text("Quick Picks Algorithm")
-        },
-        text = {
-            Column {
-                Text(
-                    "Choose the algorithm for home screen quick picks section",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-
-                options.forEach { (code, name) ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = current == code,
-                                    role = Role.RadioButton,
-                                    onClick = { onSelect(code) },
-                                ).padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = current == code,
-                            onClick = null,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(name, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    if (code != options.last().first) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = colorScheme.outline.copy(alpha = 0.3f),
-                        )
-                    }
-                }
-            }
-        },
-        containerColor = colorScheme.surface,
-        modifier = Modifier.widthIn(max = 400.dp),
-    )
-}
-
-@Composable
-fun SliderStyleDialog(
-    colorScheme: ColorScheme,
-    onDismiss: () -> Unit,
-    onStyleSelected: (SliderStyle) -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("Slider Style", style = MaterialTheme.typography.headlineSmall)
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // First row: Default and Wavy
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SliderStyleOption(
-                        style = SliderStyle.DEFAULT,
-                        isSelected = Settings.shared.sliderStyle == SliderStyle.DEFAULT,
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onStyleSelected(SliderStyle.DEFAULT) },
-                    )
-                    SliderStyleOption(
-                        style = SliderStyle.WAVY,
-                        isSelected = Settings.shared.sliderStyle == SliderStyle.WAVY,
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onStyleSelected(SliderStyle.WAVY) },
-                    )
-                }
-
-                // Second row: Slim and Squiggly
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SliderStyleOption(
-                        style = SliderStyle.SLIM,
-                        isSelected = Settings.shared.sliderStyle == SliderStyle.SLIM,
-                        colorScheme = colorScheme,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onStyleSelected(SliderStyle.SLIM) },
-                    )
-                    if (SliderStyle.entries.contains(SliderStyle.SQUIGGLY)) {
-                        SliderStyleOption(
-                            style = SliderStyle.SQUIGGLY,
-                            isSelected = Settings.shared.sliderStyle == SliderStyle.SQUIGGLY,
-                            colorScheme = colorScheme,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onStyleSelected(SliderStyle.SQUIGGLY) },
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done")
-            }
-        },
     )
 }
 
@@ -1005,72 +641,4 @@ fun SliderStyleOption(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-@Composable
-fun PlayerBackgroundStyleDialog(
-    colorScheme: ColorScheme,
-    onDismiss: () -> Unit,
-    onStyleSelected: (PlayerBackgroundStyle) -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("Player Background Style", style = MaterialTheme.typography.headlineSmall)
-        },
-        text = {
-            Column(
-                modifier = Modifier.semantics { selectableGroup() },
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PlayerBackgroundStyle.entries.forEach { style ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = Settings.shared.playerBackgroundStyle == style,
-                                    role = Role.RadioButton,
-                                    onClick = { onStyleSelected(style) },
-                                ).padding(vertical = 12.dp, horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(
-                            selected = Settings.shared.playerBackgroundStyle == style,
-                            onClick = null,
-                        )
-                        Column {
-                            Text(
-                                text =
-                                    when (style) {
-                                        PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred Artwork"
-                                        PlayerBackgroundStyle.SOLID -> "Solid"
-                                        PlayerBackgroundStyle.GRADIENT -> "Gradient"
-                                        PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated Gradient"
-                                    },
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text =
-                                    when (style) {
-                                        PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred album artwork as background"
-                                        PlayerBackgroundStyle.SOLID -> "Solid surface background"
-                                        PlayerBackgroundStyle.GRADIENT -> "Static gradient based on album color"
-                                        PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient based on album color"
-                                    },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done")
-            }
-        },
-    )
 }

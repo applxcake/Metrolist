@@ -1494,9 +1494,7 @@ class YouTubeRepository(
                     )
             check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
             val response = httpResponse.body<BrowseResponse>()
-            println("YouTubeRepository: getPlaylist response received for $id")
             val parsed = parseBrowseResponse(response)
-            println("YouTubeRepository: parseBrowseResponse returned ${parsed.sections.size} sections")
 
             val header = response.header
             var title: String? = null

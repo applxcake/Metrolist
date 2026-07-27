@@ -37,48 +37,40 @@ class AboutArtistViewModel(
     private fun loadLastFmData() {
         scope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            println("AboutArtistVM-LastFm: loading data for '$artistName'")
             try {
                 val client = GlobalInnerTube.client
                 // Fetch API info and scraped photos
-                println("AboutArtistVM-LastFm: calling getArtistInfo...")
                 val info = LastFM.getArtistInfo(client, artistName)
-                println("AboutArtistVM-LastFm: getArtistInfo returned ${if (info != null) "data (keys: ${info.keys})" else "null"}")
 
                 // If API returned null (no key, rate limited), fall back to scraping the artist page
                 if (info == null) {
-                    println("AboutArtistVM-LastFm: API unavailable, falling back to page scraping")
                     val scraped = LastFM.scrapeArtistPage(client, artistName)
-                    println("AboutArtistVM-LastFm: scraped page - bio=${scraped.bio?.length}, tags=${scraped.tags}, listeners=${scraped.listeners}, gallery=${scraped.galleryPhotos.size}")
                     _uiState.update {
                         it.copy(
-                            lastFmData = LastFmArtistData(
-                                photos = scraped.galleryPhotos,
-                                tags = scraped.tags,
-                                summary = scraped.bio,
-                                listeners = scraped.listeners,
-                                playcount = scraped.scrobbles,
-                            ),
+                            lastFmData =
+                                LastFmArtistData(
+                                    photos = scraped.galleryPhotos,
+                                    tags = scraped.tags,
+                                    summary = scraped.bio,
+                                    listeners = scraped.listeners,
+                                    playcount = scraped.scrobbles,
+                                ),
                             isLoading = false,
                         )
                     }
                     return@launch
                 }
 
-                println("AboutArtistVM-LastFm: calling getArtistPhotos...")
-                val scrapedPhotos = try {
-                    val photos = LastFM.getArtistPhotos(client, artistName)
-                    println("AboutArtistVM-LastFm: getArtistPhotos returned ${photos.size} photos: $photos")
-                    photos
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                    println("AboutArtistVM-LastFm: getArtistPhotos failed: ${e.message}")
-                    emptyList()
-                }
+                val scrapedPhotos =
+                    try {
+                        LastFM.getArtistPhotos(client, artistName)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
 
                 val lastFmData = parseLastFmResponse(info, scrapedPhotos)
-                println("AboutArtistVM-LastFm: parsed data - photos=${lastFmData.photos.size}, tags=${lastFmData.tags}, listeners=${lastFmData.listeners}")
 
                 _uiState.update {
                     it.copy(
@@ -87,13 +79,13 @@ class AboutArtistViewModel(
                     )
                 }
             } catch (e: Exception) {
-                println("AboutArtistVM-LastFm: error: ${e.message}")
-                val error = when {
-                    e.message?.contains("timeout", true) == true -> "network_timeout"
-                    e.message?.contains("resolve", true) == true -> "network_unavailable"
-                    e.message?.contains("rate", true) == true -> "rate_limited"
-                    else -> "unknown_error"
-                }
+                val error =
+                    when {
+                        e.message?.contains("timeout", true) == true -> "network_timeout"
+                        e.message?.contains("resolve", true) == true -> "network_unavailable"
+                        e.message?.contains("rate", true) == true -> "rate_limited"
+                        else -> "unknown_error"
+                    }
                 _uiState.update { it.copy(isLoading = false, errorMessage = error) }
             }
         }
@@ -110,14 +102,30 @@ class AboutArtistViewModel(
                 tagElement.jsonObject["name"]?.jsonPrimitive?.contentOrNull
             } ?: emptyList()
 
-        val rawSummary = info["bio"]?.jsonObject?.get("summary")?.jsonPrimitive?.contentOrNull
-        val summary = rawSummary
-            ?.replace(Regex("<[^>]+>"), "")
-            ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
-            ?.trim()
-            ?.ifBlank { null }
-        val listeners = info["stats"]?.jsonObject?.get("listeners")?.jsonPrimitive?.contentOrNull
-        val playcount = info["stats"]?.jsonObject?.get("playcount")?.jsonPrimitive?.contentOrNull
+        val rawSummary =
+            info["bio"]
+                ?.jsonObject
+                ?.get("summary")
+                ?.jsonPrimitive
+                ?.contentOrNull
+        val summary =
+            rawSummary
+                ?.replace(Regex("<[^>]+>"), "")
+                ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
+                ?.trim()
+                ?.ifBlank { null }
+        val listeners =
+            info["stats"]
+                ?.jsonObject
+                ?.get("listeners")
+                ?.jsonPrimitive
+                ?.contentOrNull
+        val playcount =
+            info["stats"]
+                ?.jsonObject
+                ?.get("playcount")
+                ?.jsonPrimitive
+                ?.contentOrNull
 
         val similarArtists =
             info["similar"]?.jsonObject?.get("artist")?.jsonArray?.mapNotNull { artistElement ->
@@ -126,18 +134,21 @@ class AboutArtistViewModel(
 
         // Extract the largest image from the API response, filter placeholder, convert to full-res
         val apiPhotos =
-            info["image"]?.jsonArray?.mapNotNull { imageElement ->
-                imageElement.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
-            }?.filter { url ->
-                url.isNotBlank() && !url.contains(ArtistViewModel.LASTFM_PLACEHOLDER_HASH)
-            }?.lastOrNull()
+            info["image"]
+                ?.jsonArray
+                ?.mapNotNull { imageElement ->
+                    imageElement.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
+                }?.filter { url ->
+                    url.isNotBlank() && !url.contains(ArtistViewModel.LASTFM_PLACEHOLDER_HASH)
+                }?.lastOrNull()
                 ?.let { listOf(ArtistViewModel.toFullResolution(it)) }
                 ?: emptyList()
 
         // Combine scraped photos (already full-res from scraping) with API photos
-        val allPhotos = (scrapedPhotos + apiPhotos)
-            .filter { it.isNotBlank() && !it.contains(ArtistViewModel.LASTFM_PLACEHOLDER_HASH) }
-            .distinct()
+        val allPhotos =
+            (scrapedPhotos + apiPhotos)
+                .filter { it.isNotBlank() && !it.contains(ArtistViewModel.LASTFM_PLACEHOLDER_HASH) }
+                .distinct()
 
         return LastFmArtistData(
             photos = allPhotos,

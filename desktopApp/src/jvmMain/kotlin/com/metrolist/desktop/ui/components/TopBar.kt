@@ -6,18 +6,10 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.metrolist.desktop.ui.components
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -86,8 +78,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -102,16 +92,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
-import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.layouts.AccountMenu
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.DownloadState
-import com.metrolist.desktop.utils.MacWindowUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
@@ -310,42 +296,6 @@ fun WindowScope.CustomTitleBar(
         } else {
             titlebarContent()
         }
-    }
-}
-
-@Composable
-fun WindowControlButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    color: Color,
-    isClose: Boolean = false,
-) {
-    var isHovered by remember { mutableStateOf(false) }
-    val backgroundColor =
-        if (isHovered) {
-            if (isClose) Color.Red.copy(alpha = 0.8f) else Color.LightGray.copy(alpha = 0.2f)
-        } else {
-            Color.Transparent
-        }
-    val contentColor = if (isHovered && isClose) Color.White else color
-
-    Box(
-        modifier =
-            Modifier
-                .size(46.dp, 32.dp)
-                .background(backgroundColor)
-                .clickable(onClick = onClick)
-                .onPointerEvent(PointerEventType.Enter) { isHovered = true }
-                .onPointerEvent(PointerEventType.Exit) { isHovered = false },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(16.dp),
-            tint = contentColor,
-        )
     }
 }
 
@@ -943,64 +893,6 @@ fun NavigationButtons(colorScheme: ColorScheme) {
     }
 }
 
-@Composable
-fun rememberIsWindowFullscreen(window: java.awt.Window): Boolean {
-    val composeWindow = window as? androidx.compose.ui.awt.ComposeWindow
-    var isFullscreen by remember(window) {
-        mutableStateOf(composeWindow?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen)
-    }
-
-    androidx.compose.runtime.DisposableEffect(window, composeWindow?.placement) {
-        fun updateFullscreenState() {
-            val placementFullscreen = composeWindow?.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen
-            val isNativeSpaceFullscreen =
-                try {
-                    val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-                    val device = window.graphicsConfiguration?.device ?: ge.defaultScreenDevice
-                    val bounds = device.defaultConfiguration.bounds
-                    window.x == bounds.x &&
-                        window.y == bounds.y &&
-                        window.width >= bounds.width - 20 &&
-                        window.height >= bounds.height - 60
-                } catch (_: Exception) {
-                    false
-                }
-            val awtFullscreen = window.graphicsConfiguration?.device?.fullScreenWindow === window
-            val currentFullscreen =
-                placementFullscreen ||
-                    awtFullscreen ||
-                    isNativeSpaceFullscreen ||
-                    MacWindowUtils.isNativeFullscreen(window)
-            if (isFullscreen != currentFullscreen) {
-                isFullscreen = currentFullscreen
-            }
-        }
-
-        updateFullscreenState()
-
-        val componentListener =
-            object : java.awt.event.ComponentAdapter() {
-                override fun componentResized(e: java.awt.event.ComponentEvent?) = updateFullscreenState()
-
-                override fun componentMoved(e: java.awt.event.ComponentEvent?) = updateFullscreenState()
-            }
-        val windowStateListener =
-            java.awt.event.WindowStateListener {
-                updateFullscreenState()
-            }
-
-        window.addComponentListener(componentListener)
-        window.addWindowStateListener(windowStateListener)
-
-        onDispose {
-            window.removeComponentListener(componentListener)
-            window.removeWindowStateListener(windowStateListener)
-        }
-    }
-
-    return isFullscreen
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun M3ExpressiveSearchBar(
@@ -1316,309 +1208,6 @@ fun M3ExpressiveSearchBar(
                                     tint = iconColor.copy(alpha = 0.7f),
                                 )
                             }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExpressiveMeatballsButton(
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    colorScheme: ColorScheme,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    var isHovered by remember { mutableStateOf(false) }
-
-    val buttonBgColor by animateColorAsState(
-        targetValue =
-            when {
-                isSelected -> colorScheme.surfaceContainerHighest
-                isHovered -> colorScheme.surfaceContainerHigh
-                else -> Color.Transparent
-            },
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
-    )
-    val iconTint by animateColorAsState(
-        targetValue =
-            when {
-                isSelected -> colorScheme.primary
-                isHovered -> colorScheme.onSurface
-                else -> colorScheme.onSurfaceVariant
-            },
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
-    )
-
-    Box(
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(buttonBgColor)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick,
-                ).onPointerEvent(PointerEventType.Enter) { isHovered = true }
-                .onPointerEvent(PointerEventType.Exit) { isHovered = false },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            MetrolistIcons.Filled.MoreHoriz,
-            contentDescription = "Menu",
-            tint = iconTint,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun ExpressiveDownloadIndicatorPill(
-    colorScheme: ColorScheme,
-    modifier: Modifier = Modifier,
-) {
-    val states = LibraryState.downloadStates
-    val progresses = LibraryState.downloadProgress
-    val activeDownloads =
-        remember(states) {
-            states.filter { it.value == DownloadState.DOWNLOADING || it.value == DownloadState.QUEUED }
-        }
-
-    val isVisible = activeDownloads.isNotEmpty()
-
-    val totalInQueue = activeDownloads.size
-    val downloadingItems = activeDownloads.filter { it.value == DownloadState.DOWNLOADING }
-    val currentSongProgress =
-        if (downloadingItems.isNotEmpty()) {
-            downloadingItems.keys
-                .map { progresses[it] ?: 0f }
-                .average()
-                .toFloat()
-        } else {
-            0f
-        }
-
-    val sessionCompleted = LibraryState.sessionCompletedCount
-    val sessionTotalRaw = LibraryState.sessionTotalCount
-    val sessionTotal = sessionTotalRaw.coerceAtLeast(sessionCompleted + totalInQueue).coerceAtLeast(1)
-    val completedCount = sessionCompleted.coerceAtLeast(sessionTotal - totalInQueue)
-
-    val overallFraction = ((completedCount.toFloat() + currentSongProgress.coerceIn(0f, 1f)) / sessionTotal.toFloat()).coerceIn(0f, 1f)
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = overallFraction,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-    )
-
-    var showMenu by remember { mutableStateOf(false) }
-
-    AnimatedVisibility(
-        visible = isVisible,
-        enter =
-            fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
-                expandHorizontally(
-                    expandFrom = Alignment.End,
-                    animationSpec =
-                        spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                ) +
-                scaleIn(
-                    initialScale = 0.8f,
-                    animationSpec =
-                        spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                ),
-        exit =
-            fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
-                shrinkHorizontally(
-                    shrinkTowards = Alignment.End,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                ) +
-                scaleOut(
-                    targetScale = 0.8f,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                ),
-    ) {
-        Box(modifier = modifier) {
-            Surface(
-                onClick = { showMenu = !showMenu },
-                shape = RoundedCornerShape(20.dp),
-                color = colorScheme.primaryContainer.copy(alpha = 0.85f),
-                tonalElevation = 2.dp,
-                modifier = Modifier.height(32.dp).padding(horizontal = 4.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.Download,
-                        contentDescription = "Downloading",
-                        tint = colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Box(
-                        modifier =
-                            Modifier
-                                .width(48.dp)
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(animatedProgress)
-                                    .clip(CircleShape)
-                                    .background(colorScheme.primary),
-                        )
-                    }
-                    Text(
-                        text = "$completedCount/$sessionTotal",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
-                        color = colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
-
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false },
-                modifier =
-                    Modifier
-                        .width(300.dp)
-                        .heightIn(max = 320.dp)
-                        .background(colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                        .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                        .padding(12.dp),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Downloading ($totalInQueue)",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colorScheme.onSurface,
-                        )
-                        IconButton(
-                            onClick = { showMenu = false },
-                            modifier = Modifier.size(24.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Default.Close,
-                                contentDescription = "Close",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        activeDownloads.entries.forEach { entry ->
-                            val songId = entry.key
-                            val state = entry.value
-                            val songTitle = LibraryState.downloadTitles[songId] ?: songId
-                            val progress = progresses[songId] ?: 0f
-                            val animatedItemProgress by animateFloatAsState(
-                                targetValue = progress,
-                                animationSpec = spring(stiffness = Spring.StiffnessLow),
-                            )
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(colorScheme.surfaceContainer)
-                                        .padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        songTitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        if (state == DownloadState.QUEUED) "Queued" else "${(animatedItemProgress * 100).toInt()}%",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = colorScheme.primary,
-                                    )
-                                }
-                                if (state == DownloadState.DOWNLOADING) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(4.dp)
-                                                .clip(CircleShape)
-                                                .background(colorScheme.primary.copy(alpha = 0.2f)),
-                                    ) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxHeight()
-                                                    .fillMaxWidth(animatedItemProgress)
-                                                    .clip(CircleShape)
-                                                    .background(colorScheme.primary),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Surface(
-                        onClick = {
-                            DownloadManager.stopActiveDownloads()
-                            showMenu = false
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = colorScheme.errorContainer.copy(alpha = 0.85f),
-                        modifier = Modifier.fillMaxWidth().height(34.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                MetrolistIcons.Default.Close,
-                                contentDescription = null,
-                                tint = colorScheme.onErrorContainer,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "Stop Downloading",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = colorScheme.onErrorContainer,
-                            )
                         }
                     }
                 }

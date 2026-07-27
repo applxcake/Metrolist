@@ -1265,7 +1265,6 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             onQueueClick = {
                                 UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
                             },
-                            onVolumeClick = { },
                             onLyricsClick = {
                                 UiState.showLyricsDrawer = !UiState.showLyricsDrawer
                             },

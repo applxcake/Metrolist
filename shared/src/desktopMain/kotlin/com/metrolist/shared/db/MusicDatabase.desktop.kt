@@ -12,81 +12,49 @@ import java.io.File
 val MIGRATION_45_46 =
     object : Migration(45, 46) {
         override fun migrate(connection: SQLiteConnection) {
-            connection.execSQL(REMOVE_CORRUPTED_LOCAL_PLAYLISTS_SQL)
+            MIGRATION_45_46_SQL.forEach { connection.execSQL(it) }
         }
     }
 
 val MIGRATION_44_45 =
     object : Migration(44, 45) {
         override fun migrate(connection: SQLiteConnection) {
-            connection.execSQL("ALTER TABLE lyrics ADD COLUMN offsetMs INTEGER NOT NULL DEFAULT 0")
-            connection.execSQL(
-                """
-                UPDATE lyrics
-                SET offsetMs = COALESCE(
-                    (SELECT lyricsOffset FROM song WHERE song.id = lyrics.id),
-                    0
-                )
-                """.trimIndent(),
-            )
-            connection.execSQL("UPDATE speed_dial SET type = 'PODCAST' WHERE type = 'PLAYLIST' AND id LIKE 'MPSP%'")
+            MIGRATION_44_45_SQL.forEach { connection.execSQL(it) }
         }
     }
 
 val MIGRATION_39_40 =
     object : Migration(39, 40) {
         override fun migrate(connection: SQLiteConnection) {
-            connection.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS cached_audio (
-                    songId TEXT NOT NULL PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    artist TEXT NOT NULL,
-                    album TEXT,
-                    thumbnailUrl TEXT,
-                    filePath TEXT NOT NULL,
-                    mimeType TEXT,
-                    fileSize INTEGER NOT NULL,
-                    cachedAt INTEGER NOT NULL,
-                    lastAccessedAt INTEGER NOT NULL,
-                    cacheLocation TEXT NOT NULL,
-                    kind TEXT NOT NULL DEFAULT 'CACHE'
-                )
-                """.trimIndent(),
-            )
+            MIGRATION_39_40_SQL.forEach { connection.execSQL(it) }
         }
     }
 
 val MIGRATION_40_41 =
     object : Migration(40, 41) {
         override fun migrate(connection: SQLiteConnection) {
-            connection.execSQL("ALTER TABLE cached_audio ADD COLUMN kind TEXT NOT NULL DEFAULT 'CACHE'")
+            MIGRATION_40_41_SQL.forEach { connection.execSQL(it) }
         }
     }
 
 val MIGRATION_41_42 =
     object : Migration(41, 42) {
         override fun migrate(connection: SQLiteConnection) {
-            connection.execSQL("ALTER TABLE event ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'")
-            connection.execSQL("ALTER TABLE event ADD COLUMN remoteFeedbackToken TEXT")
-            connection.execSQL("ALTER TABLE event ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT false")
-            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_event_remoteFeedbackToken ON event(remoteFeedbackToken)")
+            MIGRATION_41_42_SQL.forEach { connection.execSQL(it) }
         }
     }
 
 val MIGRATION_42_43 =
     object : Migration(42, 43) {
         override fun migrate(connection: SQLiteConnection) {
-            connection.execSQL("ALTER TABLE lyrics ADD COLUMN translationSourceHash TEXT NOT NULL DEFAULT ''")
-            connection.execSQL("ALTER TABLE lyrics ADD COLUMN translationConfigKey TEXT NOT NULL DEFAULT ''")
-            connection.execSQL("ALTER TABLE lyrics ADD COLUMN translationNotNeeded INTEGER NOT NULL DEFAULT false")
+            MIGRATION_42_43_SQL.forEach { connection.execSQL(it) }
         }
     }
 
 val MIGRATION_43_44 =
     object : Migration(43, 44) {
         override fun migrate(connection: SQLiteConnection) {
-            connection.execSQL("ALTER TABLE playlist ADD COLUMN description TEXT")
+            MIGRATION_43_44_SQL.forEach { connection.execSQL(it) }
         }
     }
 
