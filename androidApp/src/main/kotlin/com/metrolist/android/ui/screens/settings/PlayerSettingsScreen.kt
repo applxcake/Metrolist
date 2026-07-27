@@ -115,13 +115,13 @@ fun PlayerSettingsScreen(
 
         // Track transition section
         SettingsSubScreenGroup(
-            title = stringResource(R.string.track_transition_fade),
+            title = stringResource(R.string.crossfade),
             isBeta = true,
         ) {
             val items =
                 listOf(
                     SwitchSettingsItem(
-                        title = stringResource(R.string.track_transition_fade),
+                        title = stringResource(R.string.crossfade),
                         description = stringResource(R.string.track_transition_fade_desc),
                         checked = Settings.shared.crossfadeEnabled,
                         onCheckedChange = {
@@ -132,7 +132,7 @@ fun PlayerSettingsScreen(
                     ),
                     if (Settings.shared.crossfadeEnabled) {
                         IntegerChooserSettingsItem(
-                            title = stringResource(R.string.track_transition_fade_duration),
+                            title = stringResource(R.string.crossfade_duration),
                             value = Settings.shared.crossfadeDuration.toInt(),
                             valueRange = 1f..15f,
                             steps = 13,

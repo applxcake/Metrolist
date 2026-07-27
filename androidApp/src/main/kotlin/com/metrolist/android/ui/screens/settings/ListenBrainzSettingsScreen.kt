@@ -51,11 +51,11 @@ fun ListenBrainzSettingsScreen(onNavigateBack: () -> Unit) {
     val connectionFailed = stringResource(R.string.scrobble_connection_failed)
 
     SettingsSubScreen(
-        title = stringResource(R.string.listenbrainz_title),
+        title = stringResource(R.string.brand_listenbrainz),
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = stringResource(R.string.scrobble_account),
+            title = stringResource(R.string.account),
             items =
                 listOf(
                     SettingsSubScreenItem(

@@ -45,6 +45,9 @@ Metrolist-KMP/
 │   └── src/commonMain/      # Shared Kotlin code
 │       └── kotlin/          # Shared business logic, models, etc.
 │
+├── listenTogetherCodec/     # Shared JVM protobuf codec module
+│   └── src/main/kotlin/     # Listen Together message codec
+│
 └── metroproto/              # Protobuf definitions
     └── listentogether.proto # ListenTogether protocol definitions
 ```
@@ -54,6 +57,7 @@ Metrolist-KMP/
 - **androidApp**: Android UI, platform-specific features, Android lifecycle management
 - **desktopApp**: Desktop UI, desktop-specific features, window management
 - **shared**: Business logic, data models, API clients, database (shared between platforms)
+- **listenTogetherCodec**: Protobuf generation and wire codec shared by Android and desktop
 - **metroproto**: Protocol Buffer definitions for network communication
 
 ## Development Setup
@@ -62,7 +66,6 @@ Metrolist-KMP/
 
 - **JDK**: Version 21
 - **Android SDK**: For Android development (if building Android)
-- **protoc**: For protobuf compilation (used by ListenTogether feature)
 - **GStreamer**: For desktop audio playback. Linux development runs and distro packages use the
   system runtime; only AppImage builds bundle it. macOS package builds use the official universal
   runtime installed at `/Library/Frameworks/GStreamer.framework`; Homebrew remains supported for
@@ -175,22 +178,20 @@ androidApp/src/main/
     └── layout/
 ```
 
-#### Desktop (`desktopApp/src/desktopMain/`)
+#### Desktop (`desktopApp/src/jvmMain/`)
 
 ```
-desktopApp/src/desktopMain/
-├── kotlin/com/metrolist/desktopApp/
+desktopApp/src/jvmMain/
+├── kotlin/com/metrolist/desktop/
 │   ├── Main.kt                # Application entry point
 │   ├── ui/
 │   │   ├── components/
 │   │   ├── screens/
 │   │   └── theme/
 │   ├── listentogether/        # ListenTogether feature
-│   │   ├── Protocol.kt        # Protocol data classes
 │   │   ├── ListenTogetherClient.kt
 │   │   ├── ListenTogetherManager.kt
-│   │   ├── ListenTogetherServers.kt
-│   │   └── MessageCodec.kt
+│   │   └── ListenTogetherServers.kt
 │   └── state/                 # App state management
 │
 └── resources/                 # Desktop resources
@@ -221,6 +222,8 @@ shared/src/commonMain/
 ```
 androidApp ──depends on──► shared
 desktopApp   ──depends on──► shared
+androidApp ──depends on──► listenTogetherCodec ──depends on──► shared
+desktopApp ──depends on──► listenTogetherCodec
 ```
 
 Both platform modules depend on the shared module for common business logic and data models.
@@ -252,23 +255,20 @@ The proto file defines:
 
 #### Generated Code
 
-The desktopApp module includes custom Gradle tasks for protobuf compilation:
-
-1. **generateProtobufClasses**: Runs `protoc` to generate Java classes from `.proto` files
-2. **compileProtobufClasses**: Compiles generated Java files to bytecode
+The `listenTogetherCodec` module uses the protobuf Gradle plugin to generate Java classes and compile the shared codec.
 
 Generated files are placed in:
 
 ```
-desktopApp/build/generated/proto/
+listenTogetherCodec/build/generated/sources/proto/main/java/
 ```
 
 #### Protocol Classes (Kotlin)
 
-desktopApp maintains local Kotlin data classes in:
+Shared Kotlin protocol data classes live in:
 
 ```
-desktopApp/src/desktopMain/kotlin/com/metrolist/desktopApp/listentogether/Protocol.kt
+shared/src/commonMain/kotlin/com/metrolist/shared/listentogether/network/Protocol.kt
 ```
 
 These include:
@@ -403,8 +403,8 @@ This code must be platform-agnostic and compile for both Android and Desktop tar
 
 1. **Update proto file** in `metroproto/listentogether.proto`
 2. **Regenerate classes**: The build will automatically regenerate Java classes
-3. **Update Kotlin data classes** in `desktopApp/.../listentogether/Protocol.kt`
-4. **Update MessageCodec** if message format changes
+3. **Update Kotlin data classes** in `shared/.../listentogether/network/Protocol.kt`
+4. **Update MessageCodec** in `listenTogetherCodec` if message mapping changes
 
 ## Troubleshooting
 
@@ -417,14 +417,13 @@ This code must be platform-agnostic and compile for both Android and Desktop tar
 
 #### Protobuf compilation errors
 
-- Ensure `protoc` is installed on your system
 - Check that proto file syntax is valid
-- Verify generated Java classes are being compiled by the `compileProtobufClasses` task
+- Run `./gradlew :listenTogetherCodec:test` to regenerate, compile, and verify the protocol codec
 
 #### Import resolution issues
 
-- Use desktopApp's local Protocol classes: `com.metrolist.desktopApp.listentogether.*`
-- For shared classes: `com.metrolist.shared.*`
+- Use shared protocol classes: `com.metrolist.shared.listentogether.network.*`
+- Use the shared codec: `com.metrolist.listentogether.codec.MessageCodec`
 - Avoid mixing imports from different modules for the same types
 
 #### Build cache issues

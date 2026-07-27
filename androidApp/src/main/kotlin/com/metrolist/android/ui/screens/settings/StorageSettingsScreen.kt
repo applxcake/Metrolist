@@ -412,7 +412,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     },
                 ) {
                     Text(
-                        stringResource(R.string.cache_size_warning_confirm),
+                        stringResource(R.string.continue_action),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }

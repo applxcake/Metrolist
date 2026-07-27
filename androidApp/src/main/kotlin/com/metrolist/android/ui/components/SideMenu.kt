@@ -291,7 +291,7 @@ fun SideMenu(
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.advanced_login),
+                        text = stringResource(R.string.token_login_title),
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.onSurfaceVariant,
                     )

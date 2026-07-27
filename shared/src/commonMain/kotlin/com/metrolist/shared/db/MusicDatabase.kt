@@ -35,20 +35,75 @@ import com.metrolist.shared.db.entities.SpeedDialItem
 
 const val DATABASE_VERSION = 46
 
-internal const val REMOVE_CORRUPTED_LOCAL_PLAYLISTS_SQL =
-    """
-    DELETE FROM playlist
-    WHERE id GLOB 'LP????????'
-      AND browseId IS NULL
-      AND name = 'Playlist'
-      AND isEditable = 0
-      AND isLocal = 0
-      AND remoteSongCount = 0
-      AND thumbnailUrl IS NULL
-      AND NOT EXISTS (
-          SELECT 1 FROM playlist_song_map WHERE playlistId = playlist.id
-      )
-    """
+internal val MIGRATION_39_40_SQL =
+    listOf(
+        """
+        CREATE TABLE IF NOT EXISTS cached_audio (
+            songId TEXT NOT NULL PRIMARY KEY,
+            title TEXT NOT NULL,
+            artist TEXT NOT NULL,
+            album TEXT,
+            thumbnailUrl TEXT,
+            filePath TEXT NOT NULL,
+            mimeType TEXT,
+            fileSize INTEGER NOT NULL,
+            cachedAt INTEGER NOT NULL,
+            lastAccessedAt INTEGER NOT NULL,
+            cacheLocation TEXT NOT NULL
+        )
+        """.trimIndent(),
+    )
+
+internal val MIGRATION_40_41_SQL =
+    listOf("ALTER TABLE cached_audio ADD COLUMN kind TEXT NOT NULL DEFAULT 'CACHE'")
+
+internal val MIGRATION_41_42_SQL =
+    listOf(
+        "ALTER TABLE event ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'",
+        "ALTER TABLE event ADD COLUMN remoteFeedbackToken TEXT",
+        "ALTER TABLE event ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT false",
+        "CREATE UNIQUE INDEX IF NOT EXISTS index_event_remoteFeedbackToken ON event(remoteFeedbackToken)",
+    )
+
+internal val MIGRATION_42_43_SQL =
+    listOf(
+        "ALTER TABLE lyrics ADD COLUMN translationSourceHash TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE lyrics ADD COLUMN translationConfigKey TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE lyrics ADD COLUMN translationNotNeeded INTEGER NOT NULL DEFAULT false",
+    )
+
+internal val MIGRATION_43_44_SQL =
+    listOf("ALTER TABLE playlist ADD COLUMN description TEXT")
+
+internal val MIGRATION_44_45_SQL =
+    listOf(
+        "ALTER TABLE lyrics ADD COLUMN offsetMs INTEGER NOT NULL DEFAULT 0",
+        """
+        UPDATE lyrics
+        SET offsetMs = COALESCE(
+            (SELECT lyricsOffset FROM song WHERE song.id = lyrics.id),
+            0
+        )
+        """.trimIndent(),
+        "UPDATE speed_dial SET type = 'PODCAST' WHERE type = 'PLAYLIST' AND id LIKE 'MPSP%'",
+    )
+
+internal val MIGRATION_45_46_SQL =
+    listOf(
+        """
+        DELETE FROM playlist
+        WHERE id GLOB 'LP????????'
+          AND browseId IS NULL
+          AND name = 'Playlist'
+          AND isEditable = 0
+          AND isLocal = 0
+          AND remoteSongCount = 0
+          AND thumbnailUrl IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM playlist_song_map WHERE playlistId = playlist.id
+          )
+        """.trimIndent(),
+    )
 
 @Database(
     entities = [

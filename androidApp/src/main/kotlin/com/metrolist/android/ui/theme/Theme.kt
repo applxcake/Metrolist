@@ -15,10 +15,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
 import com.materialkolor.PaletteStyle
@@ -27,7 +24,6 @@ import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
-import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.pureBlack
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -79,9 +75,6 @@ fun MetrolistTheme(
     )
 }
 
-// Re-export shared ThemeColorExtractor for Android compatibility
-typealias AndroidThemeColorExtractor = ThemeColorExtractor
-
 fun Bitmap.extractThemeColor(): Color {
     val swatches =
         Palette
@@ -95,26 +88,3 @@ fun Bitmap.extractThemeColor(): Color {
     val rankedColors = Score.score(colorsToPopulation)
     return if (rankedColors.isNotEmpty()) Color(rankedColors.first()) else DefaultThemeColor
 }
-
-fun Bitmap.extractGradientColors(fallback: Color = DefaultThemeColor): List<Color> {
-    val palette = Palette.from(this).maximumColorCount(16).generate()
-    val colors = mutableListOf<Color>()
-
-    palette.vibrantSwatch?.let { colors.add(Color(it.rgb)) }
-    palette.darkVibrantSwatch?.let { colors.add(Color(it.rgb)) }
-    palette.mutedSwatch?.let { colors.add(Color(it.rgb)) }
-    palette.dominantSwatch?.let { colors.add(Color(it.rgb)) }
-
-    val result = colors.distinct().take(3).toMutableList()
-    while (result.size < 3) {
-        result.add(fallback)
-    }
-    return result
-}
-
-val ColorSaver =
-    object : Saver<Color, Int> {
-        override fun restore(value: Int): Color = Color(value)
-
-        override fun SaverScope.save(value: Color): Int = value.toArgb()
-    }

@@ -95,7 +95,7 @@ fun IntegrationsScreen(
                         listOf(
                             Material3SettingsItem(
                                 MetrolistIconsBrand.Discord,
-                                title = { Text(stringResource(R.string.discord_integration_title)) },
+                                title = { Text(stringResource(R.string.brand_discord)) },
                                 description = { Text(stringResource(R.string.discord_integration_description)) },
                                 iconContainerColor = tone("orange").second,
                                 iconTint = tone("orange").first,
@@ -103,7 +103,7 @@ fun IntegrationsScreen(
                             ),
                             Material3SettingsItem(
                                 MetrolistIconsBrand.LastFm,
-                                title = { Text(stringResource(R.string.lastfm_integration_title)) },
+                                title = { Text(stringResource(R.string.brand_lastfm)) },
                                 description = { Text(stringResource(R.string.lastfm_integration_description)) },
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
@@ -111,7 +111,7 @@ fun IntegrationsScreen(
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.MusicNote,
-                                title = { Text(stringResource(R.string.listenbrainz_integration_title)) },
+                                title = { Text(stringResource(R.string.brand_listenbrainz)) },
                                 description = { Text(stringResource(R.string.listenbrainz_integration_description)) },
                                 iconContainerColor = tone("purple").second,
                                 iconTint = tone("purple").first,
@@ -119,7 +119,7 @@ fun IntegrationsScreen(
                             ),
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.PeopleOutline,
-                                title = { Text(stringResource(R.string.listen_together_integration_title)) },
+                                title = { Text(stringResource(R.string.listen_together)) },
                                 description = { Text(stringResource(R.string.listen_together_integration_description)) },
                                 iconContainerColor = tone("cyan").second,
                                 iconTint = tone("cyan").first,

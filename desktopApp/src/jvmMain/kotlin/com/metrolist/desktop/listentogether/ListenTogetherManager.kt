@@ -8,8 +8,7 @@ package com.metrolist.desktop.listentogether
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.listentogether.network.*
-import com.metrolist.shared.model.AlbumTiny
-import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.listentogether.toSongItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
@@ -1288,15 +1287,4 @@ class ListenTogetherManager(
         AppState.copyToClipboard(roomCode)
         println("[$TAG] Room code copied")
     }
-
-    // Extension to convert TrackInfo to SongItem
-    private fun TrackInfo.toSongItem(): SongItem =
-        SongItem(
-            id = id,
-            title = title,
-            artists = listOf(ArtistTiny(id = null, name = artist)),
-            album = album?.let { AlbumTiny(id = null, name = it) },
-            duration = (duration / 1000).toInt().toLong(),
-            thumbnail = thumbnail,
-        )
 }

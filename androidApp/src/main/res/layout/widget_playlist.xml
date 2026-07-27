@@ -115,7 +115,7 @@
                         android:scaleType="fitCenter"
                         android:background="@android:color/transparent"
                         android:src="@drawable/ic_widget_heart_outline_nav"
-                        android:contentDescription="@string/like" />
+                        android:contentDescription="@string/action_like" />
                 </FrameLayout>
             </LinearLayout>
 

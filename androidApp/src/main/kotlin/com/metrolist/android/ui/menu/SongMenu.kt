@@ -230,7 +230,7 @@ fun SongMenu(
                     onLike?.let { action ->
                         MediaMenuHeaderAction(
                             icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.like),
+                            contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.action_like),
                             tint = if (isLiked) MaterialTheme.colorScheme.primary else null,
                             onClick = action,
                         )

@@ -172,7 +172,7 @@ fun SettingsScreen(
             LargeTopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.settings_title),
+                        text = stringResource(R.string.settings),
                     )
                 },
                 navigationIcon = {
@@ -216,7 +216,7 @@ fun SettingsScreen(
                                 add(
                                     Material3SettingsItem(
                                         MetrolistIcons.Outlined.Palette,
-                                        title = { Text(stringResource(R.string.settings_appearance_title)) },
+                                        title = { Text(stringResource(R.string.appearance_title)) },
                                         description = { Text(stringResource(R.string.settings_appearance_description)) },
                                         iconContainerColor = tone("orange").second,
                                         iconTint = tone("orange").first,
@@ -253,7 +253,7 @@ fun SettingsScreen(
                                                     )
                                                 }
                                             },
-                                            title = { Text(stringResource(R.string.settings_android_auto_title)) },
+                                            title = { Text(stringResource(R.string.android_auto_title)) },
                                             description = { Text(stringResource(R.string.settings_android_auto_description)) },
                                             onClick = onNavigateToAndroidAuto,
                                         ),
@@ -270,7 +270,7 @@ fun SettingsScreen(
                             listOf(
                                 Material3SettingsItem(
                                     MetrolistIcons.Outlined.PlayArrow,
-                                    title = { Text(stringResource(R.string.settings_player_audio_title)) },
+                                    title = { Text(stringResource(R.string.player_settings_title)) },
                                     description = { Text(stringResource(R.string.settings_player_audio_description)) },
                                     iconContainerColor = tone("rose").second,
                                     iconTint = tone("rose").first,
@@ -286,7 +286,7 @@ fun SettingsScreen(
                                 ),
                                 Material3SettingsItem(
                                     MetrolistIcons.Outlined.Lyrics,
-                                    title = { Text(stringResource(R.string.settings_lyrics_title)) },
+                                    title = { Text(stringResource(R.string.lyrics_settings_title)) },
                                     description = { Text(stringResource(R.string.settings_lyrics_description)) },
                                     iconContainerColor = tone("rose").second,
                                     iconTint = tone("rose").first,
@@ -303,7 +303,7 @@ fun SettingsScreen(
                             listOf(
                                 Material3SettingsItem(
                                     MetrolistIcons.Outlined.Security,
-                                    title = { Text(stringResource(R.string.settings_privacy_title)) },
+                                    title = { Text(stringResource(R.string.privacy_settings_title)) },
                                     description = { Text(stringResource(R.string.settings_privacy_description)) },
                                     iconContainerColor = tone("cyan").second,
                                     iconTint = tone("cyan").first,
@@ -336,7 +336,7 @@ fun SettingsScreen(
                                 ),
                                 Material3SettingsItem(
                                     MetrolistIcons.Outlined.SettingsBackupRestore,
-                                    title = { Text(stringResource(R.string.settings_backup_restore_title)) },
+                                    title = { Text(stringResource(R.string.backup_restore_title)) },
                                     description = { Text(stringResource(R.string.settings_backup_restore_description)) },
                                     iconContainerColor = tone("gold").second,
                                     iconTint = tone("gold").first,
@@ -372,7 +372,7 @@ fun SettingsScreen(
                                             ) {
                                                 stringResource(R.string.settings_updates_available_description)
                                             } else {
-                                                stringResource(R.string.settings_updates_description)
+                                                stringResource(R.string.updates_no_updates)
                                             },
                                         )
                                     },

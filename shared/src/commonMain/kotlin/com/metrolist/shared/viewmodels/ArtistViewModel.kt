@@ -96,28 +96,23 @@ class ArtistViewModel(
     private fun fetchLastFmPhoto(artistName: String) {
         scope.launch(Dispatchers.Default) {
             try {
-                println("ArtistVM-LastFm: fetching photo for '$artistName'")
                 val info = LastFM.getArtistInfo(GlobalInnerTube.client, artistName)
-                println("ArtistVM-LastFm: getArtistInfo returned ${if (info != null) "data" else "null"}")
                 val images = info?.get("image")?.jsonArray
-                println("ArtistVM-LastFm: found ${images?.size ?: 0} images")
-                val rawUrls = images
-                    ?.mapNotNull { element ->
-                        element.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
-                    } ?: emptyList()
-                println("ArtistVM-LastFm: raw URLs: $rawUrls")
-                val largeImage = rawUrls
-                    .filter { url ->
-                        url.isNotBlank() && !url.contains(LASTFM_PLACEHOLDER_HASH)
-                    }
-                    .lastOrNull()
-                    ?.let { toFullResolution(it) }
-                println("ArtistVM-LastFm: resolved photo: $largeImage")
+                val rawUrls =
+                    images
+                        ?.mapNotNull { element ->
+                            element.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
+                        } ?: emptyList()
+                val largeImage =
+                    rawUrls
+                        .filter { url ->
+                            url.isNotBlank() && !url.contains(LASTFM_PLACEHOLDER_HASH)
+                        }.lastOrNull()
+                        ?.let { toFullResolution(it) }
                 if (!largeImage.isNullOrBlank()) {
                     _uiState.update { it.copy(lastFmPhotoUrl = largeImage) }
                 }
-            } catch (e: Exception) {
-                println("ArtistVM-LastFm: error: ${e.message}")
+            } catch (_: Exception) {
             }
         }
     }
@@ -140,7 +135,6 @@ class ArtistViewModel(
          * Converts a Last.fm image URL to its full-resolution variant
          * by replacing the size segment with `ar0`.
          */
-        fun toFullResolution(url: String): String =
-            url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
+        fun toFullResolution(url: String): String = url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
     }
 }

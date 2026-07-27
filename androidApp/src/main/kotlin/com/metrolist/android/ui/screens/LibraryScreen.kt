@@ -54,7 +54,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
-import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -68,6 +67,7 @@ import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.loadMediaItemSongs
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
+import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.model.AlbumItem
@@ -154,7 +154,7 @@ fun LibraryScreen(
     val offlineSongsSubtitle = stringResource(R.string.library_offline_songs)
     val topTitle = stringResource(R.string.my_top_100)
     val topSongsSubtitle = stringResource(R.string.library_top_songs)
-    val cachedTitle = stringResource(R.string.cached_playlist_name)
+    val cachedTitle = stringResource(R.string.cached_playlist)
     val cachedSongsSubtitle = stringResource(R.string.library_cached_songs)
     val uploadedTitle = stringResource(R.string.uploaded_playlist_name)
     val uploadedSongsSubtitle = stringResource(R.string.library_uploaded_songs)

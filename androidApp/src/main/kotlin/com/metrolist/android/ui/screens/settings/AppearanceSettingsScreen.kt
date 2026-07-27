@@ -204,7 +204,7 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { Settings.shared.slimNavBar = it },
                     ),
                     SwitchSettingsItem(
-                        title = stringResource(R.string.voice_search_setting),
+                        title = stringResource(R.string.voice_search),
                         description = stringResource(R.string.voice_search_setting_desc),
                         checked = Settings.shared.voiceSearchEnabled,
                         onCheckedChange = { Settings.shared.voiceSearchEnabled = it },

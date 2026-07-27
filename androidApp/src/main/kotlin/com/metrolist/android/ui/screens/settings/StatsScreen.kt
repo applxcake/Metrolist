@@ -724,7 +724,7 @@ private fun String.toArtistTinyList(): List<ArtistTiny> =
     split(",")
         .map { it.trim() }
         .filter { it.isNotBlank() }
-        .ifEmpty { listOf(stringResource(R.string.widget_recognizer_unknown_artist)) }
+        .ifEmpty { listOf(stringResource(R.string.unknown_artist)) }
         .map { ArtistTiny(id = null, name = it) }
 
 @Composable

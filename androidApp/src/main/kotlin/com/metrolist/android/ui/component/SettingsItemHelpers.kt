@@ -23,58 +23,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
  * These functions provide common patterns for Material3SettingsItem configurations.
  */
 
-/**
- * Creates a settings item with a switch (toggle) trailing content.
- * Automatically handles click behavior to toggle the switch.
- *
- * @param title The main title text for the setting
- * @param description Optional description text below the title
- * @param checked Current state of the switch
- * @param onCheckedChange Callback when switch state changes
- * @param enabled Whether the setting is interactive
- * @param switchType Type of switch to use (Standard Material3 or Expressive)
- */
-@Composable
-fun SwitchSettingsItem(
-    title: String,
-    description: String? = null,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
-    switchType: SettingsSwitchType = SettingsSwitchType.Expressive,
-): Material3SettingsItem =
-    Material3SettingsItem(
-        title = { Text(title) },
-        description = description?.let { { Text(it) } },
-        trailingContent = {
-            when (switchType) {
-                SettingsSwitchType.Standard -> {
-                    Switch(
-                        checked = checked,
-                        onCheckedChange = null,
-                        enabled = enabled,
-                        modifier = Modifier.clearAndSetSemantics { },
-                    )
-                }
-
-                SettingsSwitchType.Expressive -> {
-                    InertExpressiveSwitch(
-                        checked = checked,
-                        enabled = enabled,
-                    )
-                }
-            }
-        },
-        enabled = enabled,
-        checked = checked,
-        onClick =
-            if (enabled) {
-                { onCheckedChange(!checked) }
-            } else {
-                null
-            },
-    )
-
 @Composable
 internal fun InertExpressiveSwitch(
     checked: Boolean,
@@ -191,15 +139,4 @@ fun rememberSettingsIconTones(): Map<String, Pair<Color, Color>> {
             Pair(palette.onPrimaryContainer, palette.primaryContainer)
         }
     }
-}
-
-/**
- * Enum to specify which type of switch component to use in settings items.
- */
-enum class SettingsSwitchType {
-    /** Standard Material3 Switch component */
-    Standard,
-
-    /** Custom ExpressiveSwitch component with enhanced styling */
-    Expressive,
 }

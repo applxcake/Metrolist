@@ -199,7 +199,7 @@ fun AutoPlaylistScreen(
                 "liked" -> R.string.liked_songs
                 "downloaded" -> R.string.offline
                 "top50" -> R.string.my_top_100
-                "cached" -> R.string.cached_playlist_name
+                "cached" -> R.string.cached_playlist
                 "uploaded" -> R.string.uploaded_playlist_name
                 "podcasts" -> R.string.podcasts
                 else -> R.string.songs
@@ -443,7 +443,7 @@ fun AutoPlaylistScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
                             ),
                     ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button_desc))
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -788,7 +788,7 @@ private fun StoredCollectionControls(
             }
             Spacer(Modifier.width(12.dp))
             TextButton(onClick = onSelectAll) {
-                Text(stringResource(if (allDisplayedSelected) R.string.deselect_all else R.string.select))
+                Text(stringResource(if (allDisplayedSelected) R.string.deselect_all else R.string.select_all))
             }
             if (selectedCount > 0) {
                 TextButton(onClick = onRemoveSelected) {

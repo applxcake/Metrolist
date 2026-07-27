@@ -7,7 +7,6 @@ import com.metrolist.shared.model.RepeatMode
 @Composable
 expect fun PlayerConnectedButtonGroup(
     onQueueClick: () -> Unit,
-    onVolumeClick: () -> Unit,
     onLyricsClick: () -> Unit,
     isLyricsActive: Boolean = false,
     isQueueActive: Boolean = false,

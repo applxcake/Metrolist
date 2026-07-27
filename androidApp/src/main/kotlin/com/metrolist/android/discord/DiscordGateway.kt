@@ -125,9 +125,9 @@ class DiscordGateway(
         webSocket = ws
         try {
             openDeferred.await()
-            Timber.tag(TAG).i("connect: WS opened (id=%d), gatewayUrl=%s", myId, gatewayUrl)
+            Timber.tag(TAG).i("connect: WS opened (id=%d)", myId)
         } catch (e: Throwable) {
-            Timber.tag(TAG).w(e, "connect: failed to open WS (id=%d)", myId)
+            Timber.tag(TAG).w("connect: failed to open WS (id=%d)", myId)
             runCatching { ws.cancel() }
             webSocket = null
             throw e
@@ -138,7 +138,7 @@ class DiscordGateway(
         code: Int = 1000,
         reason: String? = null,
     ) {
-        Timber.tag(TAG).i("close: code=%d, reason=%s", code, reason ?: "")
+        Timber.tag(TAG).i("close: code=%d", code)
         heartbeatJob?.cancel()
         heartbeatJob = null
         val ws = webSocket
@@ -155,7 +155,7 @@ class DiscordGateway(
     fun send(frameJson: String) {
         val ws = webSocket
         if (ws == null || !isOpen) {
-            Timber.tag(TAG).w("send: WebSocket not open (ws=%s, isOpen=%s)", ws, isOpen)
+            Timber.tag(TAG).w("send: WebSocket not open (isOpen=%s)", isOpen)
             throw IllegalStateException("DiscordGateway: WebSocket is not open")
         }
         Timber.tag(TAG).v("send: frame (length=%d)", frameJson.length)
@@ -183,7 +183,7 @@ class DiscordGateway(
     ) {
         val frame = buildResumeFrame(sessionId, seq, token)
         send(frame)
-        Timber.tag(TAG).i("resume: RESUME sent (sessionId prefix=%s, seq=%d)", sessionId.take(8), seq)
+        Timber.tag(TAG).i("resume: RESUME sent (seq=%d)", seq)
     }
 
     fun heartbeat(seq: Int) {
@@ -194,7 +194,7 @@ class DiscordGateway(
 
     fun setGatewayUrl(url: String) {
         gatewayUrl = url
-        Timber.tag(TAG).i("setGatewayUrl: %s", url)
+        Timber.tag(TAG).i("setGatewayUrl: updated")
     }
 
     internal fun resetForFreshIdentify() {
@@ -350,11 +350,7 @@ class DiscordGateway(
                                 .optString("resume_gateway_url", "")
                                 .takeIf { it.isNotEmpty() }
                         _sessionId = sessionId
-                        Timber.tag(TAG).d(
-                            "handleFrame: READY parsed (sessionId prefix=%s, resumeUrl=%s)",
-                            sessionId.take(8),
-                            resumeUrl?.take(60),
-                        )
+                        Timber.tag(TAG).d("handleFrame: READY parsed")
                         if (resumeUrl != null) setGatewayUrl(resumeUrl)
                         reconnectAttempts = 0
                         _events.emit(GatewayEvent.Ready(sessionId, resumeUrl))
@@ -362,7 +358,7 @@ class DiscordGateway(
 
                     "RESUMED" -> {
                         reconnectAttempts = 0
-                        Timber.tag(TAG).d("handleFrame: RESUMED parsed (sessionId prefix=%s)", _sessionId?.take(8))
+                        Timber.tag(TAG).d("handleFrame: RESUMED parsed")
                         _events.emit(GatewayEvent.Resumed(_sessionId.orEmpty()))
                     }
 

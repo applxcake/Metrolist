@@ -78,11 +78,8 @@ object DiscordPresence {
             buttons = buttons,
         ).also {
             Timber.tag(TAG).d(
-                "buildActivity: name=%s, type=%d, details=%s, state=%s, buttons=%d, hasLargeImage=%s, hasSmallImage=%s",
-                name,
+                "buildActivity: type=%d, buttons=%d, hasLargeImage=%s, hasSmallImage=%s",
                 type.code,
-                details?.take(40),
-                state?.take(40),
                 buttons.size,
                 largeImage != null,
                 smallImage != null,

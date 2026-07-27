@@ -46,7 +46,7 @@ fun ErrorBox(error: String) {
                 .clickable(
                     onClick = {
                         cm.setPrimaryClip(ClipData.newPlainText("text", error))
-                        Toast.makeText(context, resources.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.copied), Toast.LENGTH_SHORT).show()
                     },
                 ),
         ) {

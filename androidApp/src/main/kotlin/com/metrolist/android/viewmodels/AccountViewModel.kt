@@ -8,8 +8,8 @@ package com.metrolist.android.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.data.PlayHistoryRepository
-import com.metrolist.shared.viewmodels.AccountViewModel.ArtistStat
-import com.metrolist.shared.viewmodels.AccountViewModel.SongStat
+import com.metrolist.shared.model.ArtistStat
+import com.metrolist.shared.model.SongStat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

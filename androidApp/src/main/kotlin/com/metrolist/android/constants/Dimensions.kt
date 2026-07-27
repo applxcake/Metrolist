@@ -5,9 +5,6 @@
 
 package com.metrolist.android.constants
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 const val CONTENT_TYPE_HEADER = 0
@@ -54,3 +51,5 @@ val BottomSheetSoftAnimationSpec =
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessLow,
     )
+
+val AnchoredMiniPlayerHeight = 80.dp

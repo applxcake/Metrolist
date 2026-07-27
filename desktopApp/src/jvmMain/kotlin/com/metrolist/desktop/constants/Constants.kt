@@ -7,12 +7,6 @@ package com.metrolist.desktop.constants
 
 import androidx.compose.ui.unit.dp
 
-val ListItemHeight = 64.dp
-val ListThumbnailSize = 48.dp
-val ThumbnailCornerRadius = 3.dp
-val ExpandedThumbnailCornerRadius = 8.dp
-
 val SideRailWidth = 160.dp
 val SideRailCollapsedWidth = 80.dp
-val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp

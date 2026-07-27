@@ -70,7 +70,7 @@ object DiscordExternalAssets {
                     }
 
                     cached != null -> {
-                        Timber.tag(TAG).d("resolve: cache hit for %s -> %s", imageUrl.take(60), cached)
+                        Timber.tag(TAG).d("resolve: cache hit")
                         resolved[imageUrl] = cached
                     }
 
@@ -107,21 +107,20 @@ object DiscordExternalAssets {
                         val result = "mp:$assetPath"
                         cache[originalUrl] = result
                         resolved[originalUrl] = result
-                        Timber.tag(TAG).i("external-assets: resolved %s -> %s", originalUrl.take(60), result)
                     }
                 }
                 trimCache()
                 if (parsed.none { it.externalAssetPath != null }) {
-                    Timber.tag(TAG).w("external-assets: no paths in response for %d urls: %s", missing.size, responseBody.take(200))
+                    Timber.tag(TAG).w("external-assets: no paths in response for %d urls", missing.size)
                 }
             } else {
-                Timber.tag(TAG).w("external-assets: HTTP %d for %d urls: %s", statusCode, missing.size, responseBody.take(200))
+                Timber.tag(TAG).w("external-assets: HTTP %d for %d urls", statusCode, missing.size)
             }
             resolved
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Timber.tag(TAG).w(e, "external-assets: failed for %d urls", missing.size)
+        } catch (_: Exception) {
+            Timber.tag(TAG).w("external-assets: failed for %d urls", missing.size)
             resolved
         }
     }

@@ -5,30 +5,15 @@
 
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,15 +26,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.constants.ThumbnailCornerRadius
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -58,123 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URI
 import java.util.LinkedHashMap
-import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.skia.Image as SkiaImage
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MetrolistVolumeSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-    showIconInside: Boolean = false,
-) {
-    var isInteracting by remember { mutableStateOf(false) }
-
-    val volumeOffIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeOff)
-    val volumeMuteIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeMute)
-    val volumeDownIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeDown)
-    val volumeUpIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeUp)
-
-    val currentIcon =
-        when {
-            value <= 0f -> volumeOffIcon
-            value < 0.33f -> volumeMuteIcon
-            value < 0.66f -> volumeDownIcon
-            else -> volumeUpIcon
-        }
-
-    val iconColor = if (accentColor.luminance() > 0.5f) Color.Black else Color.White
-
-    LaunchedEffect(isInteracting) {
-        if (isInteracting) {
-            kotlinx.coroutines.delay(2000.milliseconds)
-            isInteracting = false
-        }
-    }
-
-    Box {
-        Slider(
-            value = value,
-            onValueChange = {
-                isInteracting = true
-                onValueChange(it)
-            },
-            onValueChangeFinished = {
-            },
-            modifier = modifier.height(40.dp),
-            enabled = enabled,
-            thumb = {
-                Box(
-                    Modifier
-                        .width(4.dp)
-                        .height(32.dp)
-                        .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(2.dp)),
-                )
-            },
-            track = { sliderState ->
-                val fraction =
-                    (sliderState.value - sliderState.valueRange.start) /
-                        (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
-
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accentColor.copy(alpha = 0.2f)),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(fraction)
-                                .fillMaxHeight()
-                                .background(accentColor),
-                    ) {
-                        if (showIconInside) {
-                            Icon(
-                                painter = currentIcon,
-                                contentDescription = null,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.CenterStart)
-                                        .padding(start = 12.dp)
-                                        .size(20.dp),
-                                tint = iconColor,
-                            )
-                        }
-                    }
-                }
-            },
-        )
-
-        // Volume percentage overlay
-        AnimatedVisibility(
-            visible = isInteracting,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
-            modifier = Modifier.align(Alignment.Center),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-                modifier = Modifier.padding(vertical = 4.dp),
-            ) {
-                Text(
-                    text = "${(value * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-        }
-    }
-}
 
 private val imageMemoryCache =
     object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
@@ -323,30 +188,6 @@ fun AsyncImage(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun MetrolistIconButton(
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    containerColor: Color = Color.Transparent,
-    contentColor: Color = LocalContentColor.current,
-    iconSize: Dp = 24.dp,
-    buttonSize: Dp = 48.dp,
-    enabled: Boolean = true,
-) {
-    Surface(
-        onClick = if (enabled) onClick else ({}),
-        modifier = modifier.size(buttonSize),
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor.copy(alpha = if (enabled) 1f else 0.38f),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(iconSize))
         }
     }
 }

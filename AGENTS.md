@@ -4,6 +4,7 @@
 |--------|---------|
 | `androidApp` | Android app |
 | `desktopApp` | Desktop app (`desktopMain` source set) |
+| `listenTogetherCodec` | Shared JVM protobuf generation and Listen Together codec |
 | `shared` | Shared KMP code (`commonMain`) |
 | `metroproto` | Protobuf definitions - **do not modify** |
 
@@ -34,7 +35,7 @@ Fix compile errors before finishing. Ask a human for device/emulator testing hel
 
 **Preferences:** Define keys in `PreferenceKeys.kt`, access via `Settings.shared.<name>`.
 
-**ListenTogether / protobuf:** Proto files live in `metroproto/`. Protocol Kotlin classes are in `desktopApp/.../listentogether/Protocol.kt` - keep proto and Kotlin in sync when touching protocol code.
+**ListenTogether / protobuf:** Proto files live in `metroproto/`, shared protocol models live in `shared/.../listentogether/network/Protocol.kt`, and protobuf generation plus the codec live in `listenTogetherCodec`. Keep them in sync when touching protocol code.
 
 **Strings:** Edit only `androidApp/src/main/res/values/strings.xml` (English-US).
 

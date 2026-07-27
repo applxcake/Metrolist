@@ -141,7 +141,6 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
-import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
@@ -159,6 +158,7 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
@@ -1712,7 +1712,6 @@ private fun BottomControlButtons(
 
             PlayerConnectedButtonGroup(
                 onQueueClick = onOpenQueue,
-                onVolumeClick = {},
                 onLyricsClick = {
                     Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)

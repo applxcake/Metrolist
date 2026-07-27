@@ -199,7 +199,7 @@ private fun CrashScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             MetrolistIcons.Outlined.Close,
-                            contentDescription = stringResource(R.string.crash_close),
+                            contentDescription = stringResource(R.string.close),
                         )
                     }
                 },

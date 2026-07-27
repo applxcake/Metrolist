@@ -60,9 +60,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.desktop.constants.ListItemHeight
-import com.metrolist.desktop.constants.ListThumbnailSize
-import com.metrolist.desktop.constants.ThumbnailCornerRadius
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.DiscordRpcState
 import com.metrolist.desktop.state.LibraryState
@@ -70,6 +67,9 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.utils.DownloadState
+import com.metrolist.shared.constants.ListItemHeight
+import com.metrolist.shared.constants.ListThumbnailSize
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource

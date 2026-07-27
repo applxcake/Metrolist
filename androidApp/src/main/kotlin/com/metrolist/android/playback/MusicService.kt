@@ -1348,7 +1348,7 @@ class MusicService :
             return
         }
 
-        Timber.tag("DiscordSvc").i("updateDiscordRPC: song=%s, isPlaying=%s", song.title, isPlaying)
+        Timber.tag("DiscordSvc").i("updateDiscordRPC: songId=%s, isPlaying=%s", song.id, isPlaying)
 
         val (currentPosition, speed) =
             withContext(Dispatchers.Main) {
@@ -1373,11 +1373,9 @@ class MusicService :
         val artistThumbnail = song.artists.firstOrNull()?.thumbnail
 
         Timber.tag("DiscordSvc").d(
-            "updateDiscordRPC: artistThumbnail=%s (null=%s), hasArtists=%d, firstArtist=%s",
-            artistThumbnail?.take(80),
-            artistThumbnail == null,
+            "updateDiscordRPC: hasArtistThumbnail=%s, artistCount=%d",
+            artistThumbnail != null,
             song.artists.size,
-            song.artists.firstOrNull()?.name,
         )
 
         val settings = Settings.shared
@@ -1483,17 +1481,17 @@ class MusicService :
     private suspend fun fetchArtistThumbnail(song: SongItem): ThumbnailResult? {
         val artist = song.artists.firstOrNull()
         if (artist == null) {
-            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: no artists on song %s", song.title)
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: no artists")
             return null
         }
         if (artist.thumbnail != null) {
-            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s already has thumbnail, skipping", artist.name)
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: inline thumbnail available")
             return null
         }
 
         val artistId = artist.id
         if (artistId == null) {
-            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s has no id", artist.name)
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: no artist id")
             return null
         }
         val browseId =
@@ -1503,21 +1501,21 @@ class MusicService :
                 }
 
                 else -> {
-                    Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s has LA/private id %s, skipping", artist.name, artistId)
+                    Timber.tag("DiscordSvc").d("fetchArtistThumbnail: local artist id, skipping")
                     null
                 }
             } ?: return null
 
         discordArtistThumbnailCache[browseId]?.let {
-            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: cache hit for artist=%s", artist.name)
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: cache hit")
             return it
         }
         if (discordArtistThumbnailMisses.contains(browseId)) {
-            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: cached miss for artist=%s", artist.name)
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: cached miss")
             return null
         }
 
-        Timber.tag("DiscordSvc").d("fetchArtistThumbnail: fetching for artist=%s, browseId=%s", artist.name, browseId)
+        Timber.tag("DiscordSvc").d("fetchArtistThumbnail: fetching")
 
         return try {
             val storedThumbnail =
@@ -1528,11 +1526,11 @@ class MusicService :
             if (!storedThumbnail.isNullOrEmpty()) {
                 val result = ThumbnailResult(storedThumbnail, artist.name)
                 cacheDiscordArtistThumbnail(browseId, result)
-                Timber.tag("DiscordSvc").d("fetchArtistThumbnail: using stored thumbnail for %s", artist.name)
+                Timber.tag("DiscordSvc").d("fetchArtistThumbnail: using stored thumbnail")
                 return result
             }
 
-            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: calling getArtist for browseId=%s", browseId)
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: calling artist endpoint")
             val artistPage =
                 withContext(Dispatchers.IO) {
                     GlobalYouTubeRepository.instance.getArtist(browseId)
@@ -1543,20 +1541,19 @@ class MusicService :
             if (thumbnail != null) {
                 val result = ThumbnailResult(thumbnail, artist.name)
                 cacheDiscordArtistThumbnail(browseId, result)
-                Timber.tag("DiscordSvc").i("fetchArtistThumbnail: got thumbnail for %s: %s", artist.name, thumbnail.take(80))
+                Timber.tag("DiscordSvc").i("fetchArtistThumbnail: got thumbnail")
                 result
             } else {
                 Timber.tag("DiscordSvc").d(
-                    "fetchArtistThumbnail: no thumbnail in artist page header for %s (header=%s, item=%s)",
-                    artist.name,
+                    "fetchArtistThumbnail: no thumbnail in artist page header (header=%s, item=%s)",
                     header?.javaClass?.simpleName,
                     artistItem?.javaClass?.simpleName,
                 )
                 cacheDiscordArtistThumbnailMiss(browseId)
                 null
             }
-        } catch (e: Exception) {
-            Timber.tag("DiscordSvc").w(e, "fetchArtistThumbnail: failed for artist=%s", artist.name)
+        } catch (_: Exception) {
+            Timber.tag("DiscordSvc").w("fetchArtistThumbnail: failed")
             null
         }
     }

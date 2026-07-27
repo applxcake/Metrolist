@@ -193,7 +193,7 @@ internal class AutomotiveMediaLibrary(
                 folder(AutomotiveMediaIds.LIKED, context.getString(R.string.liked_songs)),
                 folder(AutomotiveMediaIds.DOWNLOADS, context.getString(R.string.downloads)),
                 folder(AutomotiveMediaIds.TOP, context.getString(R.string.my_top_100)),
-                folder(AutomotiveMediaIds.CACHED, context.getString(R.string.cached_playlist_name)),
+                folder(AutomotiveMediaIds.CACHED, context.getString(R.string.cached_playlist)),
                 folder(AutomotiveMediaIds.UPLOADED, context.getString(R.string.uploaded_playlist_name)),
                 folder(AutomotiveMediaIds.SONGS, context.getString(R.string.songs)),
                 folder(AutomotiveMediaIds.ALBUMS, context.getString(R.string.albums), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),

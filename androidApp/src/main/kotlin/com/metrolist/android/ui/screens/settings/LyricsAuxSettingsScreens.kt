@@ -291,7 +291,7 @@ fun LyricsRomanizationSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.ai_provider),
                         options = listOf("Local", "Google Translate", "Gemini", "OpenAI", "OpenRouter"),
                         selectedOption = provider,
-                        optionToString = { if (it == "Local") "Built-in / Local" else it },
+                        optionToString = { localizedAiProvider(it) },
                         onOptionSelected = {
                             provider = it
                             Settings.shared.lyricsRomanizationProvider = it
@@ -363,16 +363,35 @@ private fun isDirectTranslationProvider(provider: String): Boolean = provider ==
 @Composable
 private fun localizedAiProvider(provider: String): String =
     when (provider) {
-        "OpenAI-compatible" -> stringResource(R.string.ai_provider_openai_compatible)
-        "Anthropic-compatible" -> stringResource(R.string.ai_provider_anthropic_compatible)
-        "Gemini-compatible" -> stringResource(R.string.ai_provider_gemini_compatible)
+        "OpenRouter" -> stringResource(R.string.brand_openrouter)
+        "OpenAI" -> stringResource(R.string.brand_openai)
+        "OpenAI-compatible" -> stringResource(R.string.ai_provider_compatible, stringResource(R.string.brand_openai))
+        "Anthropic" -> stringResource(R.string.brand_anthropic)
+        "Anthropic-compatible" -> stringResource(R.string.ai_provider_compatible, stringResource(R.string.brand_anthropic))
+        "Gemini" -> stringResource(R.string.brand_gemini)
+        "Gemini-compatible" -> stringResource(R.string.ai_provider_compatible, stringResource(R.string.brand_gemini))
+        "Perplexity" -> stringResource(R.string.brand_perplexity)
+        "Mistral" -> stringResource(R.string.brand_mistral)
+        "XAi" -> stringResource(R.string.brand_xai)
+        "DeepL" -> stringResource(R.string.brand_deepl)
+        "DeepL (keyless)" -> stringResource(R.string.ai_provider_keyless, stringResource(R.string.brand_deepl))
+        "Google Translate" -> stringResource(R.string.brand_google_translate)
+        "Local" -> stringResource(R.string.ai_provider_built_in_local)
         "Custom" -> stringResource(R.string.sleep_timer_custom)
         else -> provider
     }
 
 private val defaultModels =
     mapOf(
-        "OpenRouter" to listOf("google/gemini-flash-latest", "google/gemini-flash-lite-latest", "google/gemini-pro-latest", "openai/gpt-5-nano", "openai/gpt-4o-mini", "anthropic/claude-3.5-haiku"),
+        "OpenRouter" to
+            listOf(
+                "google/gemini-flash-latest",
+                "google/gemini-flash-lite-latest",
+                "google/gemini-pro-latest",
+                "openai/gpt-5-nano",
+                "openai/gpt-4o-mini",
+                "anthropic/claude-3.5-haiku",
+            ),
         "OpenAI" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
         "OpenAI-compatible" to listOf("gpt-5-nano", "gpt-4o-mini", "gpt-4o"),
         "Anthropic" to listOf("claude-3-5-haiku-latest", "claude-sonnet-4-5", "claude-3-7-sonnet-latest"),
@@ -410,10 +429,69 @@ private fun modelOptionsFor(
 
 private val targetLanguageCodes: List<String> =
     listOf(
-        "device", "en", "id", "es", "fr", "de", "it", "pt", "ru", "ja", "ko", "zh", "zh-TW", "ar", "hi", "pa",
-        "tr", "vi", "uk", "ms", "tl", "th", "pl", "nl", "sv", "el", "cs", "hu", "ro", "da", "fi", "no", "he",
-        "bn", "ta", "te", "mr", "gu", "kn", "ml", "sw", "fa", "ur", "ne", "si", "km", "lo", "my", "kk", "uz",
-        "bg", "sr", "hr", "sk", "sl", "lt", "lv", "et", "sq", "mk", "hy", "ka", "az",
+        "device",
+        "en",
+        "id",
+        "es",
+        "fr",
+        "de",
+        "it",
+        "pt",
+        "ru",
+        "ja",
+        "ko",
+        "zh",
+        "zh-TW",
+        "ar",
+        "hi",
+        "pa",
+        "tr",
+        "vi",
+        "uk",
+        "ms",
+        "tl",
+        "th",
+        "pl",
+        "nl",
+        "sv",
+        "el",
+        "cs",
+        "hu",
+        "ro",
+        "da",
+        "fi",
+        "no",
+        "he",
+        "bn",
+        "ta",
+        "te",
+        "mr",
+        "gu",
+        "kn",
+        "ml",
+        "sw",
+        "fa",
+        "ur",
+        "ne",
+        "si",
+        "km",
+        "lo",
+        "my",
+        "kk",
+        "uz",
+        "bg",
+        "sr",
+        "hr",
+        "sk",
+        "sl",
+        "lt",
+        "lv",
+        "et",
+        "sq",
+        "mk",
+        "hy",
+        "ka",
+        "az",
     )
 
 private val languageNames: LinkedHashMap<String, Int> =

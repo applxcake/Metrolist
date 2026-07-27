@@ -1,3 +1,0 @@
-package com.metrolist.shared.listentogether
-
-object AndroidListenTogetherManager

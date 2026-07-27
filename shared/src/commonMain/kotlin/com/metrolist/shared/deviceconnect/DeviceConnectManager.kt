@@ -7,8 +7,6 @@
  *  - LAN service discovery (finds peers),
  *  - the encrypted ECDH + account-proof handshake,
  *  - heartbeat + logging for the debug UI.
- *
- * Playback control/transfer (Phase 2) is delegated to [RemotePlaybackController].
  */
 
 package com.metrolist.shared.deviceconnect

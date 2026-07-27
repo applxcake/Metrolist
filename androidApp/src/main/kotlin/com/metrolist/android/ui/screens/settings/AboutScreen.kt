@@ -37,7 +37,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -65,11 +64,9 @@ import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
 import coil3.compose.AsyncImage
 import com.metrolist.android.BuildConfig
-import com.metrolist.android.LocalPlayerConnection
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.discord.openDiscordUrl
-import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -126,7 +123,7 @@ private val collaborators =
         ),
         Contributor(
             name = "Adriel O'Connel",
-            roleRes = R.string.credits_discord_rpc,
+            roleRes = R.string.discord_rpc_title,
             githubHandle = "adrielGGmotion",
             sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
             polygon = MaterialShapes.Cookie4Sided,
@@ -141,8 +138,8 @@ private val collaborators =
 
 private val communityLinks =
     listOf(
-        CommunityLink(R.string.credits_discord, MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
-        CommunityLink(R.string.credits_telegram, MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
+        CommunityLink(R.string.brand_discord, MetrolistIconsBrand.Discord, "https://discord.com/invite/zrdbeRG2Mt"),
+        CommunityLink(R.string.brand_telegram, MetrolistIconsBrand.Telegram, "https://t.me/metrolistapp"),
         CommunityLink(R.string.credits_view_repo, MetrolistIconsBrand.Github, "https://github.com/MetrolistGroup/Metrolist"),
         CommunityLink(
             R.string.credits_license_name,
@@ -156,7 +153,6 @@ private fun handleEasterEggClick(
     favoriteSongVideoId: String?,
     coroutineScope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
-    playerConnection: PlayerConnection?,
     wannaPlayStr: String,
     yeahStr: String,
     onCountUpdate: (Int) -> Unit,
@@ -167,16 +163,11 @@ private fun handleEasterEggClick(
         if (newCount >= 3) {
             onCountUpdate(0)
             coroutineScope.launch {
-                val result =
-                    snackbarHostState.showSnackbar(
-                        message = wannaPlayStr,
-                        actionLabel = yeahStr,
-                        duration = SnackbarDuration.Short,
-                    )
-                if (result == SnackbarResult.ActionPerformed) {
-                    // Not implemented in this version to avoid complex dependency matching
-                    // playerConnection?.playQueue(...)
-                }
+                snackbarHostState.showSnackbar(
+                    message = wannaPlayStr,
+                    actionLabel = yeahStr,
+                    duration = SnackbarDuration.Short,
+                )
             }
         }
     }
@@ -244,7 +235,6 @@ private fun DeveloperSocials(uriHandler: androidx.compose.ui.platform.UriHandler
 fun AboutScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val playerConnection = LocalPlayerConnection.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val wannaPlayStr = stringResource(R.string.wanna_play_favorite_song)
@@ -264,7 +254,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cd_back),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },
@@ -309,7 +299,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_launcher_monochrome),
-                        contentDescription = stringResource(R.string.metrolist),
+                        contentDescription = stringResource(R.string.app_name),
                         colorFilter =
                             ColorFilter.tint(
                                 color = MaterialTheme.colorScheme.primary,
@@ -322,7 +312,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
 
                     Column {
                         val metrolistName =
-                            stringResource(R.string.metrolist)
+                            stringResource(R.string.app_name)
                                 .lowercase(Locale.ROOT)
                                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
 
@@ -419,7 +409,6 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                                     favoriteSongVideoId = leadDeveloper.favoriteSongVideoId,
                                     coroutineScope = coroutineScope,
                                     snackbarHostState = snackbarHostState,
-                                    playerConnection = playerConnection,
                                     wannaPlayStr = wannaPlayStr,
                                     yeahStr = yeahStr,
                                     onCountUpdate = { leadClickCount = it },
@@ -491,7 +480,6 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                                             favoriteSongVideoId = contributor.favoriteSongVideoId,
                                             coroutineScope = coroutineScope,
                                             snackbarHostState = snackbarHostState,
-                                            playerConnection = playerConnection,
                                             wannaPlayStr = wannaPlayStr,
                                             yeahStr = yeahStr,
                                             onCountUpdate = { clickCount = it },

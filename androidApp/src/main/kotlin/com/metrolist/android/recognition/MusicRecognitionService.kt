@@ -62,7 +62,7 @@ object MusicRecognitionService {
                     RecognitionStatus.NoMatch(context.getString(R.string.recognition_no_match_try_clearer_section))
                 } else {
                     RecognitionStatus.Error(
-                        e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.recognition_notification_failed),
+                        e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.recognition_failed),
                     )
                 }.also { _status.value = it }
             }

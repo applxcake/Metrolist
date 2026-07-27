@@ -4,14 +4,16 @@
 <!-- Do not add new features here -->
 <!-- Try to re-use strings here, but be careful on its usage e.g. verb vs noun -->
 <!-- "InnerTune" is replaced with "Metrolist" -->
-<!-- Translators: Do not modify this file for translations, use InnerTune's Weblate instead. -->
+<!-- Translators: Do not modify this file for translations; use Metrolist's Weblate project instead. -->
 
 <resources>
     <!-- Bottom navigation -->
-    <string name="app_name">Metrolist</string>
+    <string name="app_name" translatable="false">Metrolist</string>
     <string name="home">Home</string>
     <string name="songs">Songs</string>
+    <!-- Translators: Bottom-navigation destination for the artist library. -->
     <string name="artists">Artists</string>
+    <!-- Translators: Bottom-navigation destination for the album library. -->
     <string name="albums">Albums</string>
     <string name="playlists">Playlists</string>
 
@@ -21,6 +23,7 @@
     </plurals>
 
     <!-- Home -->
+    <!-- Translators: Home-screen destination that opens listening history. -->
     <string name="history">History</string>
     <string name="mood_and_genres">Mood and Genres</string>
     <string name="account">Account</string>
@@ -44,11 +47,15 @@
     <!-- Search -->
     <string name="search">Search</string>
     <string name="filter_library">Library</string>
+    <!-- Translators: Search filter chip for liked results. -->
     <string name="filter_liked">Liked</string>
+    <!-- Translators: Search filter chip for downloaded results. -->
     <string name="filter_downloaded">Downloaded</string>
     <string name="filter_all">All</string>
     <string name="filter_videos">Videos</string>
+    <!-- Translators: Search filter chip that limits results to albums. -->
     <string name="filter_albums">Albums</string>
+    <!-- Translators: Search filter chip that limits results to artists. -->
     <string name="filter_artists">Artists</string>
     <string name="filter_community_playlists">Community playlists</string>
     <string name="filter_featured_playlists">Featured playlists</string>
@@ -66,10 +73,12 @@
 
     <!-- Button -->
     <string name="retry">Retry</string>
+    <!-- Translators: Imperative playback action shown on buttons and menus. -->
     <string name="shuffle">Shuffle</string>
     <string name="reset">Reset</string>
 
     <!-- Menu -->
+    <!-- Translators: Menu action that opens details for the selected media item. -->
     <string name="details">Details</string>
     <string name="edit">Edit</string>
     <string name="start_radio">Start radio</string>
@@ -78,6 +87,7 @@
     <string name="play_next">Play next</string>
     <string name="add_to_queue">Add to queue</string>
     <string name="remove_from_library">Remove from library</string>
+    <!-- Translators: Imperative action that downloads media for offline playback. -->
     <string name="action_download">Download</string>
     <string name="download_notification_title">Downloading songs</string>
     <string name="download_notification_paused">Downloads paused</string>
@@ -101,6 +111,7 @@
     <!-- Sort menu -->
     <string name="sort_by_create_date">Date added</string>
     <string name="sort_by_name">Name</string>
+    <!-- Translators: Artist-name criterion in a sort menu. -->
     <string name="sort_by_artist">Artist</string>
     <string name="sort_by_year">Year</string>
 
@@ -120,6 +131,7 @@
     <string name="search_lyrics">Search lyrics</string>
 
     <string name="edit_song">Edit song</string>
+    <!-- Translators: Field label in the edit-song dialog. -->
     <string name="song_title">Song title</string>
     <string name="song_artists">Song artists</string>
     <string name="save">Save</string>
@@ -187,6 +199,7 @@
     <string name="suggested_tracks">Suggested tracks</string>
 
     <!-- Notification name -->
+    <!-- Translators: Android notification-channel name for media playback. -->
     <string name="playback_notification_channel_name">Playback</string>
 
     <!-- Settings -->
@@ -205,9 +218,11 @@
     <string name="youtube_session_expired_message">Sign in again to restore YouTube account features. You can continue using downloaded and cached content offline.</string>
 
     <string name="audio_quality">Audio quality</string>
+    <!-- Translators: Audio-quality option that chooses quality automatically. -->
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_high">High</string>
     <string name="audio_quality_low">Low</string>
+    <!-- Translators: Name of the player's upcoming-track queue. -->
     <string name="queue">Queue</string>
     <string name="persistent_queue">Persistent queue</string>
     <string name="persistent_queue_desc">Restore your last queue when the app starts</string>
@@ -223,6 +238,7 @@
     <string name="github_n_transform_config_url_dialog_desc">Enter the URL of a zemer-style player_configs.json file.</string>
     <string name="stop_music_on_task_clear">Stop music on task clear</string>
 
+    <!-- Translators: Settings-home destination for cache and download storage. -->
     <string name="storage">Storage</string>
     <string name="image_cache">Image Cache</string>
     <string name="song_cache">Song Cache</string>
@@ -252,6 +268,7 @@
     <string name="animated_cover_resolution_low">Low (360p)</string>
     <string name="animated_cover_resolution_medium">Medium (720p)</string>
     <string name="animated_cover_resolution_high">High (1080p)</string>
+    <!-- Translators: Animated-cover resolution option that keeps the source resolution. -->
     <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Enable animated covers</string>
     <string name="enable_animated_covers_desc">Display animated album artwork from Apple Music when available. Uses more storage and mobile data.</string>
@@ -284,13 +301,14 @@
     <string name="dismiss">Dismiss</string>
     <string name="preview">Preview</string>
 
+    <!-- Translators: Settings destination containing app information and credits. -->
     <string name="about">About</string>
     <string name="app_version">App version</string>
     <string name="credits_lead_developer">Lead Developer</string>
     <string name="credits_android_lead">Main Android developer</string>
     <string name="credits_desktop_lead">Main desktop developer</string>
     <string name="credits_creator">Creator of Metrolist</string>
-    <string name="credits_discord_rpc">Discord Rich Presence</string>
+    <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
     <string name="credits_development_support">Development support</string>
     <string name="credits_macos_development">macOS development</string>
     <string name="credits_lyrics_ui_services">Lyrics UI and services</string>
@@ -299,8 +317,8 @@
     <string name="open_github_profile">Open GitHub profile</string>
     <string name="sponsor_developer">Sponsor developer</string>
     <string name="credits_collaborator">Collaborator</string>
-    <string name="credits_discord">Discord</string>
-    <string name="credits_telegram">Telegram</string>
+    <string name="brand_discord" translatable="false">Discord</string>
+    <string name="brand_telegram" translatable="false">Telegram</string>
     <string name="credits_view_repo">View Repository</string>
     <string name="credits_license_name">License</string>
     <string name="credits_license_desc">Metrolist is licensed under the GPL-3.0 license.</string>
@@ -309,26 +327,23 @@
     <string name="credits_collaborators_section">Contributors</string>
     <string name="community_and_info">Community &amp; Info</string>
     <string name="buy_mo_a_coffee">Buy Mo a coffee</string>
-    <string name="metrolist">Metrolist</string>
-    <string name="cd_back">Back</string>
 
     <!-- Discord Settings -->
     <string name="discord_enable_rich_presence">Enable Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Listen to Metrolist</string>
-    <string name="discord_account">Account</string>
-    <string name="discord_login">Log in</string>
     <string name="discord_login_description">Connect your Discord account</string>
     <string name="discord_rich_presence">Rich presence</string>
-    <string name="discord_activity_name_label">Activity name</string>
-    <string name="discord_activity_name_placeholder">Metrolist</string>
     <string name="discord_state">State</string>
+    <!-- Translators: Editable Discord Rich Presence "Details" field. -->
     <string name="discord_details">Details</string>
     <string name="discord_button1_text_default">Listen on YouTube Music</string>
     <string name="discord_button2_text_default">Visit Metrolist</string>
+    <!-- Translators: Discord account connection status. -->
     <string name="discord_status_connected">Connected</string>
     <string name="discord_status_authorizing">Authorizing…</string>
     <string name="discord_status_not_initialized">Not initialized</string>
     <string name="discord_status_authorized">Authorized</string>
+    <!-- Translators: Short status label for a Discord connection error. -->
     <string name="discord_error">Error</string>
     <string name="discord_error_denied">Authorization denied by Discord.</string>
     <string name="discord_error_connection_failed">Could not connect to Discord. Metrolist will retry automatically.</string>
@@ -350,45 +365,35 @@
 
     <!-- Integrations Screen -->
     <string name="integrations">Integrations</string>
-    <string name="discord_integration_title">Discord</string>
     <string name="discord_integration_description">Display your current track in your Discord profile</string>
-    <string name="lastfm_integration_title">Last.fm</string>
+    <string name="brand_lastfm" translatable="false">Last.fm</string>
     <string name="lastfm_integration_description">Connect Last.fm and submit played tracks</string>
-    <string name="listenbrainz_integration_title">ListenBrainz</string>
+    <string name="brand_listenbrainz" translatable="false">ListenBrainz</string>
     <string name="listenbrainz_integration_description">Connect ListenBrainz and submit played tracks</string>
-    <string name="listen_together_integration_title">Listen Together</string>
     <string name="listen_together_integration_description">Listen music with friends in real-time</string>
 
     <!-- Settings Screen -->
-    <string name="settings_title">Settings</string>
     <string name="settings_interface">Interface</string>
-    <string name="settings_appearance_title">Appearance</string>
     <string name="settings_appearance_description">Change the style of Metrolist</string>
-    <string name="settings_android_auto_title">Android Auto</string>
     <string name="settings_android_auto_description">Change the Android Auto interface</string>
+    <!-- Translators: Settings-home section containing playback-related destinations. -->
     <string name="settings_playback">Playback</string>
-    <string name="settings_player_audio_title">Player and audio</string>
     <string name="settings_player_audio_description">Audio, transitions, queue</string>
-    <string name="track_transition_fade">Crossfade</string>
     <string name="track_transition_fade_desc">Smoothly fades between the current and next track</string>
-    <string name="track_transition_fade_duration">Crossfade duration</string>
     <string name="settings_content_title">Content</string>
     <string name="settings_content_description">Language, feed, discovery</string>
-    <string name="settings_lyrics_title">Lyrics</string>
     <string name="settings_lyrics_description">Lyric fetching and translation</string>
     <string name="settings_privacy_security">Privacy &amp; Security</string>
-    <string name="settings_privacy_title">Privacy</string>
     <string name="settings_privacy_description">History, screenshot restrictions</string>
     <string name="settings_storage_data">Storage &amp; Data</string>
+    <!-- Translators: Settings-home row that opens cache and download storage controls. -->
     <string name="settings_storage_title">Storage</string>
     <string name="settings_storage_description">0.56%% used • 0.86 GB free</string>
-    <string name="settings_backup_restore_title">Backup and restore</string>
     <string name="settings_backup_restore_description">Backup &amp; restore, import playlists</string>
     <string name="settings_application_about">Application &amp; About</string>
     <string name="settings_open_supported_links_title">Open supported links</string>
     <string name="settings_open_supported_links_description">Allow the application to open supported links</string>
     <string name="settings_updates_title">Updates</string>
-    <string name="settings_updates_description">Your Metrolist is up to date</string>
     <string name="settings_updates_available_description">A new Metrolist update is available</string>
     <string name="settings_about_title">About Metrolist</string>
     <string name="settings_search_placeholder">Search settings</string>
@@ -403,8 +408,10 @@
     <string name="appearance_style">Style</string>
     <string name="appearance_style_description">App theme, colors</string>
     <string name="appearance_app_icon">App icon</string>
+    <!-- Translators: App-icon settings summary. %1$s is the icon name; %2$s is the icon style/status. Keep the separator. -->
     <string name="appearance_app_icon_description">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternate icons by Kayé (@thy_k on Discord)</string>
+    <!-- Translators: Name of the app's original icon in the icon picker. -->
     <string name="app_icon_original">Original</string>
     <string name="app_icon_arctic_haze">Arctic Haze</string>
     <string name="app_icon_lavender_leap">Lavender Leap</string>
@@ -415,18 +422,28 @@
     <string name="app_icon_zenith_white">Zenith White</string>
     <string name="app_font_choose">Choose font file</string>
     <string name="app_font_picker_desc">Select a TTF or OTF file. Metrolist copies it to private app storage.</string>
+    <!-- Translators: Font option that uses the Android system font. -->
     <string name="app_font_system">System default</string>
-    <string name="app_font_use_system">Use system font</string>
-    <string name="app_font_use_system_desc">Remove the imported font and restore the device font</string>
+
     <string name="app_font_applied">Using %1$s</string>
     <string name="app_font_invalid">Could not use that font. Choose a valid TTF or OTF file smaller than 20 MB.</string>
     <string name="app_font_downloads">Quick font downloads</string>
     <string name="app_font_open_google_fonts">Open Google Fonts, download the family, then choose its TTF or OTF file above</string>
     <string name="app_font_google_sans_flex">Google Sans Flex</string>
-    <string name="app_font_lato">Lato</string>
-    <string name="app_font_roboto">Roboto</string>
-    <string name="app_font_comic_neue">Comic Neue</string>
-    <string name="appearance_mini_player">Mini player background</string>
+    <!-- Translators: Supporting text for the system-font option in Appearance settings. -->
+    <string name="app_font_system_desc">System default</string>
+    <string name="app_font_google_sans" translatable="false">Google Sans</string>
+    <string name="app_font_google_sans_downloading">Downloading Google Sans…</string>
+    <string name="app_font_google_sans_active">Active</string>
+    <string name="app_font_google_sans_tap">Tap to download and use</string>
+    <string name="app_font_google_sans_error">Could not download Google Sans. Check your connection and try again.</string>
+    <string name="app_font_import_custom">Import a TTF or OTF file</string>
+    <string name="app_font_clear">Clear imported font</string>
+    <string name="app_font_clear_desc">Remove the imported font and restore the device default</string>
+    <string name="app_font_lato" translatable="false">Lato</string>
+    <string name="app_font_roboto" translatable="false">Roboto</string>
+    <string name="app_font_comic_neue" translatable="false">Comic Neue</string>
+    <string name="appearance_mini_player">Mini player</string>
     <string name="appearance_mini_player_type">Mini player type</string>
     <string name="appearance_player">Player</string>
     <string name="appearance_player_style">Player style</string>
@@ -464,6 +481,7 @@
     <string name="player_settings_title">Player and audio</string>
 
     <!-- Lyrics Settings -->
+    <!-- Translators: Title of the Lyrics settings screen. -->
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics sources</string>
     <string name="lyrics_upstream_providers_desc">Drag to set priority. Toggle to enable or disable each source. The app tries enabled sources in this order.</string>
@@ -474,7 +492,6 @@
     <string name="lyrics_provider_paxsenix_description">Searches Apple Music and retrieves word-synced lyrics, background vocals, and transliterations.</string>
     <string name="lyrics_provider_lyrics_plus_description">Multi-backend source with word or line timing, singer roles, background vocals, and transliterations.</string>
     <string name="lyrics_provider_unknown_description">Additional lyric source.</string>
-    <string name="lyrics_drag_to_reorder">Drag to reorder</string>
     <string name="lyrics_text_position_left">Left</string>
     <string name="lyrics_text_position_center">Center</string>
     <string name="lyrics_text_position_right">Right</string>
@@ -482,6 +499,7 @@
     <string name="lyrics_respect_agent_positioning_desc">Align lyrics based on the agent role (e.g. background vocals).</string>
     <string name="lyrics_alignment">Lyrics alignment</string>
     <string name="lyrics_behavior">Lyrics behavior</string>
+    <!-- Translators: Heading above additional lyric display and behavior options. -->
     <string name="lyrics_section_more">Lyrics</string>
     <string name="lyrics_source_preference">Lyrics source preference</string>
     <string name="lyrics_hide_status_bar_fullscreen">Hide media control on fullscreen</string>
@@ -490,10 +508,12 @@
     <string name="lyrics_change_on_tap_desc">When on, tapping a line seeks to the start of that line. When off, taps do nothing.</string>
     <string name="lyrics_auto_scroll">Auto-scroll lyrics</string>
     <string name="lyrics_auto_scroll_desc">Scroll synced lyrics automatically with playback.</string>
+    <!-- Translators: Heading for general lyric-display options. -->
     <string name="lyrics_display">Display</string>
 
     <!-- Privacy Settings -->
     <string name="privacy_settings_title">Privacy</string>
+    <!-- Translators: Heading for listening-history options in Privacy settings. -->
     <string name="privacy_history">History</string>
     <string name="privacy_diagnostics">Diagnostics</string>
     <string name="sentry_error_reporting">Sentry error and performance reporting</string>
@@ -518,7 +538,7 @@
     </plurals>
 
     <!-- Settings: Android Auto -->
-    <string name="android_auto_title">Android Auto</string>
+    <string name="android_auto_title" translatable="false">Android Auto</string>
     <string name="android_auto_pinned_playlists">Pinned driving playlists</string>
     <string name="android_auto_pinned_playlists_desc">Choose up to six playlists to show first on the car home screen for one-tap playback. Their selection order is preserved.</string>
     <string name="android_auto_pinned_playlists_count">Pinned: %1$d of %2$d</string>
@@ -526,14 +546,15 @@
     <string name="android_auto_pinned_playlist_mode">Playlist playback</string>
     <string name="android_auto_pinned_playlist_mode_desc">Choose how pinned driving playlists start.</string>
     <string name="android_auto_play_in_order">Play in order</string>
+    <!-- Translators: Android Auto playlist-start mode that shuffles tracks. -->
     <string name="android_auto_shuffle">Shuffle</string>
     <string name="android_auto_no_playlists">No playlists are available.</string>
     <string name="android_auto_local_playlist">Saved playlist</string>
     <string name="android_auto_youtube_playlist">YouTube playlist</string>
     <string name="android_auto_driving_playlists">Driving playlists</string>
     <string name="my_top_100">My top 100</string>
-    <string name="cached_playlist_name">Cached</string>
     <string name="uploaded_playlist_name">Uploaded</string>
+    <!-- Translators: Android Auto label for app-generated playlists such as Liked or Downloaded. -->
     <string name="android_auto_automatic_playlist">Automatic playlist</string>
     <string name="prompt_continue_playback">Ask before continuing playback</string>
     <string name="prompt_continue_playback_desc">Restore the previous queue paused and ask before playback continues when the app opens.</string>
@@ -544,7 +565,6 @@
     <string name="voice_search">Voice search</string>
     <string name="voice_search_prompt">What do you want to listen to?</string>
     <string name="voice_search_unavailable">Voice search is not available on this device.</string>
-    <string name="voice_search_setting">Voice search</string>
     <string name="voice_search_setting_desc">Use the microphone button to search by voice. Hold the Search navigation item to recognize music playing nearby.</string>
 
     <!-- Settings: Backup & Restore -->
@@ -557,8 +577,8 @@
     <string name="playlist_url">Playlist URL or ID</string>
     <string name="playlist_name">Playlist name</string>
     <string name="load_playlist">Load playlist</string>
+    <!-- Translators: Playlist-import destination that creates a local-only playlist. -->
     <string name="local_playlist">Local</string>
-    <string name="synced_playlist">YouTube Music</string>
     <string name="or_choose_existing_playlist">Or choose an existing playlist</string>
     <string name="playlist_import_success">Imported %1$d tracks</string>
     <string name="backup_restore_export_desc">Export settings, library database, playlists, likes, and history to a zip file.</string>
@@ -567,7 +587,7 @@
     <string name="backup_sensitive_title">Sensitive backup</string>
     <string name="backup_sensitive_message">Backups contain your API keys, account credentials, authentication cookies, session tokens, and other sensitive information. Anyone with this file WILL be able to access your accounts. Store it securely and NEVER SHARE IT.</string>
     <string name="restore_in_progress">Restoring your backup…\nMetrolist will restart automatically.</string>
-    <string name="scrobble_account">Account</string>
+    <!-- Translators: Section heading for scrobbling account and behavior settings. -->
     <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_not_connected">Not connected</string>
     <string name="scrobble_signed_in_as">Signed in as %1$s</string>
@@ -575,6 +595,7 @@
     <string name="scrobble_tap_to_disconnect">Tap to disconnect</string>
     <string name="scrobble_enable">Enable scrobbling</string>
     <string name="scrobble_now_playing">Now Playing updates</string>
+    <!-- Translators: Status while connecting a scrobbling service account. -->
     <string name="scrobble_connecting">Connecting…</string>
     <string name="scrobble_login_required_error">Please enter both username and password</string>
     <string name="scrobble_login_failed">Login failed</string>
@@ -592,7 +613,6 @@
     <string name="lastfm_connect_title">Connect Last.fm</string>
     <string name="lastfm_connect_description">Enter your Last.fm credentials to enable scrobbling</string>
     <string name="listenbrainz_connect_token">Connect with a ListenBrainz user token</string>
-    <string name="listenbrainz_title">ListenBrainz</string>
     <string name="listenbrainz_enable_description">Submit played tracks to ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Show the currently playing track on ListenBrainz</string>
     <string name="listenbrainz_connect_title">Connect ListenBrainz</string>
@@ -609,7 +629,6 @@
     <string name="restore_stage_verifying_database">opening the restored database</string>
     <string name="restore_stage_applying_settings">applying restored settings</string>
     <string name="restore_stage_restarting_app">restarting the app</string>
-    <string name="widget_playlists">Playlists</string>
     <string name="widget_playlists_description">Playlist shortcuts with mini-player controls</string>
     <string name="choose_something_below">Choose something below</string>
 
@@ -633,10 +652,10 @@
     <string name="show_monthly_listeners_desc">Show estimated monthly listeners on artist pages</string>
 
     <!-- Settings: Last.fm -->
+    <!-- Translators: Title of the settings screen for Last.fm and ListenBrainz scrobbling. -->
     <string name="lastfm_title">Scrobbling</string>
 
     <!-- Settings: Listen Together -->
-    <string name="listen_together_title">Listen Together</string>
     <string name="listen_together_create_room">Create room</string>
     <string name="listen_together_join_room">Join room</string>
     <string name="listen_together_entry_subtitle">Listen to music with friends in real-time.</string>
@@ -644,7 +663,6 @@
     <string name="listen_together_join_room_title">Join a room</string>
     <string name="listen_together_username_required">Username is required</string>
     <string name="listen_together_lobby_code">Lobby code</string>
-    <string name="listen_together_clear">Clear</string>
     <string name="listen_together_settings_description">Configure server, username, and more</string>
     <string name="listen_together_copy_link">Copy link</string>
     <string name="listen_together_copy_code">Copy code</string>
@@ -673,8 +691,8 @@
     <string name="share_lyrics">Share lyrics</string>
     <string name="queue_current_playing">Current track, playing</string>
     <string name="queue_current_paused">Current track, paused</string>
-    <string name="radio_empty_error">This radio did not return any playable tracks.</string>
-    <string name="radio_load_error">Could not load radio.</string>
+    <string name="radio_empty_error" translatable="false">This radio did not return any playable tracks.</string>
+    <string name="radio_load_error" translatable="false">Could not load radio.</string>
     <string name="lyrics_providers_loading">Searching lyrics providers…</string>
     <string name="use_rounded_rect_play_button">Use rounded rectangle play button</string>
     <string name="artwork">Artwork</string>
@@ -682,6 +700,7 @@
     <string name="apple_music_artwork_description">Use Apple Music\'s high-resolution artwork as the primary source. Falls back to default artwork when a match isn\'t found.</string>
 
     <!-- Settings: Stats -->
+    <!-- Translators: Settings-home row that opens listening statistics. -->
     <string name="statistics_title">Statistics</string>
 
     <!-- Settings: Updates -->
@@ -690,9 +709,7 @@
     <string name="updates_checking">Checking for updates…</string>
     <string name="updates_no_updates">Your Metrolist is up to date</string>
     <string name="updates_error">Couldn’t check for updates</string>
-    <string name="updates_status_title">App update</string>
     <string name="updates_status_current">Updated to Metrolist %1$s</string>
-    <string name="updates_status_pending">Update pending</string>
     <string name="updates_auto_check">Automatically check for updates</string>
     <string name="updates_notifications">Enable update notifications</string>
     <string name="updates_changelogs">Changelogs</string>
@@ -703,6 +720,7 @@
     <string name="updates_size">Update size</string>
     <string name="updates_date">Date</string>
     <string name="updates_changelog">Changelog</string>
+    <!-- Translators: Imperative action that downloads an available app update. -->
     <string name="updates_download">Download</string>
     <string name="updates_install">Install</string>
     <string name="updates_retry">Try again</string>
@@ -712,7 +730,6 @@
     <string name="updates_pending_parenthetical">(update pending)</string>
     <string name="update_pending">Update pending</string>
     <string name="updates_action">Update</string>
-    <string name="updates_not_now">Not now</string>
     <string name="updates_notification_title">Metrolist %1$s is ready</string>
     <string name="updates_notification_text">Tap to download and install the update</string>
     <string name="updates_channel_name">App updates</string>
@@ -722,19 +739,20 @@
     <string name="updates_installer_failed">Android’s package installer is unavailable or app installation is restricted on this device.</string>
     <string name="updates_release_unavailable">This release does not include a compatible APK.</string>
     <string name="updates_release_notes_title">What’s new in Metrolist %1$s</string>
-    <string name="updates_close">Close</string>
 
     <!-- Device Connect (LAN P2P, Spotify Connect-like) -->
     <string name="device_connect_title">Device Connect</string>
     <string name="device_connect_summary">Connect devices on your network signed in to the same account. Encrypted (ECDH + AES-GCM).</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Enable</string>
+    <!-- Translators: Imperative action that turns off the Device Connect server. -->
     <string name="device_connect_disable">Disable</string>
     <string name="device_connect_open_mode">Open mode: you\'re not signed in, so any nearby device can pair with this one.</string>
-    <string name="device_connect_copy_logs">Copy logs</string>
+    <string name="copy_logs">Copy logs</string>
     <string name="device_connect_logs_copied">Logs copied to clipboard</string>
     <string name="device_connect_running">Running · port %1$d · %2$s</string>
     <string name="device_connect_no_devices">No devices found on the network yet.</string>
+    <!-- Translators: Imperative action that connects to a discovered local device. -->
     <string name="device_connect_connect">Connect</string>
     <string name="device_connect_disconnect">Disconnect</string>
     <string name="device_connect_loopback">Run loopback self-test</string>
@@ -775,9 +793,24 @@
     <string name="ai_prompt">Prompt</string>
     <string name="ai_prompt_line_count_description">Optional. Use {lineCount} when you need the exact input line count in your prompt.</string>
     <string name="ai_provider_default">Provider default</string>
-    <string name="ai_provider_anthropic_compatible">Anthropic compatible</string>
-    <string name="ai_provider_gemini_compatible">Gemini compatible</string>
-    <string name="ai_provider_openai_compatible">OpenAI compatible</string>
+    <string name="ai_provider_compatible">%1$s compatible</string>
+    <string name="ai_provider_keyless">%1$s (keyless)</string>
+    <string name="ai_provider_built_in_local">Built-in / Local</string>
+    <string name="brand_openrouter" translatable="false">OpenRouter</string>
+    <string name="brand_openai" translatable="false">OpenAI</string>
+    <string name="brand_anthropic" translatable="false">Anthropic</string>
+    <string name="brand_gemini" translatable="false">Gemini</string>
+    <string name="brand_perplexity" translatable="false">Perplexity</string>
+    <string name="brand_mistral" translatable="false">Mistral</string>
+    <string name="brand_xai" translatable="false">xAI</string>
+    <string name="brand_deepl" translatable="false">DeepL</string>
+    <string name="brand_google_translate" translatable="false">Google Translate</string>
+    <string name="brand_lyrics_plus" translatable="false">LyricsPlus</string>
+    <string name="brand_better_lyrics" translatable="false">BetterLyrics</string>
+    <string name="brand_unison" translatable="false">Unison</string>
+    <string name="brand_lrclib" translatable="false">LrcLib</string>
+    <string name="brand_kugou" translatable="false">KuGou</string>
+    <string name="brand_paxsenix" translatable="false">Paxsenix</string>
     <string name="ai_recommended_model">Recommended model</string>
     <string name="ai_runtime">Runtime</string>
     <string name="ai_same_provider_default">Same provider default</string>
@@ -796,6 +829,7 @@
     <string name="ai_translation_trigger">Trigger</string>
     <string name="ai_translation_trigger_automatic_description">Detect language, then translate only when needed</string>
     <string name="ai_translation_trigger_manual_description">Use the lyrics menu switch per track</string>
+    <!-- Translators: Generic singular album label used in media metadata and menus. -->
     <string name="album">Album</string>
     <string name="album_default_genre">Pop</string>
     <string name="album_link">Album link</string>
@@ -804,13 +838,16 @@
     <string name="album_type_with_year">Album • %1$s</string>
     <string name="already_in_playlist_name">Already in %1$s</string>
     <string name="animated_gradient">Animated gradient</string>
+    <!-- Translators: Generic singular artist label used in media metadata and menus. -->
     <string name="artist">Artist</string>
+    <!-- Translators: Media-card subtitle. %1$s is the artist name; %2$s is the media type, such as Album. Keep the separator. -->
     <string name="artist_and_media_type">%1$s · %2$s</string>
     <string name="artist_latest_release">Latest release</string>
     <string name="artist_link">Artist link</string>
     <string name="artist_menu">Artist menu</string>
     <string name="artist_monthly_audience">Monthly audience</string>
     <string name="artist_refresh">Refresh artist</string>
+    <!-- Translators: Subscriber-count label on an artist page. -->
     <string name="artist_subscribers">Subscribers</string>
     <string name="authentication_data_extraction_failed">Failed to extract authentication data. Please try again.</string>
     <string name="automatic">Automatic</string>
@@ -823,6 +860,7 @@
     <string name="block">Block</string>
     <string name="block_artist">Block artist</string>
     <string name="blurred_artwork">Blurred artwork</string>
+    <!-- Translators: Generic label for a browsable YouTube Music result. -->
     <string name="browse">Browse</string>
     <string name="build_type_debug">Debug</string>
     <string name="cached_audio">Cached audio</string>
@@ -837,6 +875,7 @@
     <string name="client">Client</string>
     <string name="collection_sort_newest">Newest</string>
     <string name="collection_sort_oldest">Oldest</string>
+    <!-- Translators: Title/name criterion in collection sort menus. -->
     <string name="collection_sort_title">Title</string>
     <string name="compact_rounded">Compact rounded</string>
     <string name="configured">Configured</string>
@@ -854,6 +893,7 @@
     <string name="credits">Credits</string>
     <string name="decrease">Decrease</string>
     <string name="deepl_api_key">DeepL API key</string>
+    <!-- Translators: Generic option that restores or uses the default value. -->
     <string name="default_value">Default</string>
     <string name="delete_all_recent_from_searches_question">Delete all songs from recent from searches?</string>
     <string name="delete_all_recent_searches_question">Delete all recent searches?</string>
@@ -872,10 +912,11 @@
     <string name="device_connect_logs_clip_label">Device Connect logs</string>
     <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">This device does not provide a microphone.</string>
+    <!-- Translators: Placeholder artist name in the Discord Rich Presence preview. -->
     <string name="discord_preview_artist">Artist</string>
+    <!-- Translators: Placeholder track title in the Discord Rich Presence preview. -->
     <string name="discord_preview_song_title">Song title</string>
     <string name="discord_unknown_album">Unknown album</string>
-    <string name="discord_unknown_artist">Unknown artist</string>
     <string name="disliked_song">Disliked song</string>
     <string name="dislike_song">Dislike song</string>
     <string name="done">Done</string>
@@ -888,6 +929,7 @@
     <string name="dynamic_theme_unavailable_description">Dynamic theme is only available on Android 12 or higher :(</string>
     <string name="edit_song_description">Edit the song title and artist</string>
     <string name="endpoint_url">Endpoint URL</string>
+    <!-- Translators: Generic singular podcast-episode label. -->
     <string name="episode">Episode</string>
     <string name="episode_actions">Episode actions</string>
     <string name="episodes">Episodes</string>
@@ -897,6 +939,7 @@
     <string name="collapse">Collapse</string>
     <string name="expanded">Expanded</string>
     <string name="collapsed">Collapsed</string>
+    <!-- Translators: Content-rating badge shown on explicit media. -->
     <string name="explicit">Explicit</string>
     <string name="export_album">Export album</string>
     <string name="export_collection">Export %1$s</string>
@@ -908,11 +951,16 @@
     <string name="full_screen">Full screen</string>
     <string name="genre">Genre</string>
     <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <!-- Translators: Media-type label for a hidden album in Privacy settings. -->
     <string name="hidden_item_type_album">Album</string>
+    <!-- Translators: Media-type label for a hidden artist in Privacy settings. -->
     <string name="hidden_item_type_artist">Artist</string>
+    <!-- Translators: Media-type label for a hidden app-generated playlist in Privacy settings. -->
     <string name="hidden_item_type_auto">Automatic playlist</string>
     <string name="hidden_item_type_other">Other</string>
+    <!-- Translators: Media-type label for a hidden playlist in Privacy settings. -->
     <string name="hidden_item_type_playlist">Playlist</string>
+    <!-- Translators: Media-type label for a hidden podcast in Privacy settings. -->
     <string name="hidden_item_type_podcast">Podcast</string>
     <string name="history_delete_from_youtube">Delete from YouTube too</string>
     <string name="history_delete_item_title">Delete history item?</string>
@@ -923,7 +971,6 @@
     <string name="history_empty">No play history yet</string>
     <string name="history_just_now">just now</string>
     <string name="history_listening_title">Listening history</string>
-    <string name="history_loading">Loading…</string>
     <string name="history_no_search_results">No history matches your search</string>
     <string name="history_refresh">Refresh history</string>
     <string name="history_remote_delete_unavailable">Remote deletion is unavailable until this item has synced from YouTube while you are signed in.</string>
@@ -970,7 +1017,6 @@
     <string name="listen_together_add_custom_server">Add a custom server</string>
     <string name="listen_together_add_queue_title">Add %1$s?</string>
     <string name="listen_together_auto_join_paired_room">Auto-join paired room</string>
-    <string name="listen_together_copy_logs">Copy logs</string>
     <string name="listen_together_pair_this_room">Pair this room</string>
     <string name="listen_together_server">Server</string>
     <string name="listen_together_servers">Servers</string>
@@ -978,6 +1024,7 @@
     <string name="listen_together_users">Users</string>
     <string name="listen_together_android_user">Android user</string>
     <string name="listen_together_blocked_by_host">Blocked by host</string>
+    <!-- Translators: Listen Together server option for a user-supplied server. -->
     <string name="listen_together_custom">Custom</string>
     <string name="listen_together_log_auto_approved_join">Auto-approved join request</string>
     <string name="listen_together_log_auto_approved_suggestion">Auto-approved song suggestion</string>
@@ -1002,6 +1049,7 @@
     <string name="listen_together_user">User</string>
     <string name="listen_together_you_are_blocked">You are blocked</string>
     <string name="loading">Loading…</string>
+    <!-- Translators: Media-source label indicating content stored only on this device. -->
     <string name="local">Local</string>
     <string name="local_file">Local file</string>
     <string name="lock_queue">Lock queue</string>
@@ -1014,6 +1062,7 @@
     <string name="lyrics_romanization_as_main_short_description">Shows the original line underneath.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detect Cyrillic per line</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Useful for songs mixing several Cyrillic languages.</string>
+    <!-- Translators: Heading for romanized-lyrics display options. -->
     <string name="lyrics_romanization_display">Display</string>
     <string name="lyrics_romanization_enable">Romanize lyrics</string>
     <string name="lyrics_romanization_enable_description">Adds local romanization below matching lyric lines without network calls.</string>
@@ -1023,12 +1072,17 @@
     <string name="lyrics_sources">Sources</string>
     <string name="manual">Manual</string>
     <string name="matching">Matching</string>
-    <string name="media_info_video_id">Media info - video ID: %1$s</string>
+    <!-- Translators: Fallback media-type subtitle for album results. -->
     <string name="media_type_album">Album</string>
+    <!-- Translators: Fallback media-type subtitle for artist results. -->
     <string name="media_type_artist">Artist</string>
+    <!-- Translators: Fallback media-type subtitle for generic browse results. -->
     <string name="media_type_browse">Browse</string>
+    <!-- Translators: Fallback media-type subtitle for podcast episode results. -->
     <string name="media_type_episode">Episode</string>
+    <!-- Translators: Fallback media-type subtitle for playlist results. -->
     <string name="media_type_playlist">Playlist</string>
+    <!-- Translators: Fallback media-type subtitle for podcast results. -->
     <string name="media_type_podcast">Podcast</string>
     <string name="metadata_refreshed">Metadata refreshed</string>
     <string name="microphone_unavailable">Microphone unavailable</string>
@@ -1053,24 +1107,25 @@
     <string name="page_load_failed_with_error">Failed to load page: %1$s</string>
     <string name="pinned_to_speed_dial">Pinned to Speed dial</string>
     <string name="play_album">Play album</string>
-    <string name="playback_audio_network_error">Network I/O error while loading audio.</string>
-    <string name="playback_audio_timeout">Connection timed out while loading audio.</string>
-    <string name="playback_error_code">Code: %1$s (%2$d)</string>
-    <string name="playback_error_message">Playback error: %1$s</string>
-    <string name="playback_explicit_not_supported">Explicit content is not supported yet.</string>
-    <string name="playback_no_local_uri">No local URI found.</string>
-    <string name="playback_no_playable_songs">No playable songs found.</string>
-    <string name="playback_no_playable_stream">No playable audio stream was found.</string>
-    <string name="playback_no_stream_url">No stream URL returned for this track.</string>
-    <string name="playback_queue_no_playable_tracks">Unable to play this queue: no playable tracks were found.</string>
-    <string name="playback_track_age_restricted">This track is age-restricted.</string>
-    <string name="playback_track_unavailable">This track is unavailable.</string>
-    <string name="playback_unable_to_play_queued_track">Unable to play this queued track.</string>
-    <string name="playback_unable_to_play_track">Unable to play this track.</string>
-    <string name="playback_unknown_error">Unknown playback error.</string>
-    <string name="playback_unknown_stream_error">Unknown stream resolution error.</string>
-    <string name="playback_youtube_unreachable">Could not reach YouTube to fetch stream data.</string>
+    <string name="playback_audio_network_error" translatable="false">Network I/O error while loading audio.</string>
+    <string name="playback_audio_timeout" translatable="false">Connection timed out while loading audio.</string>
+    <string name="playback_error_code" translatable="false">Code: %1$s (%2$d)</string>
+    <string name="playback_error_message" translatable="false">Playback error: %1$s</string>
+    <string name="playback_explicit_not_supported" translatable="false">Explicit content is not supported yet.</string>
+    <string name="playback_no_local_uri" translatable="false">No local URI found.</string>
+    <string name="playback_no_playable_songs" translatable="false">No playable songs found.</string>
+    <string name="playback_no_playable_stream" translatable="false">No playable audio stream was found.</string>
+    <string name="playback_no_stream_url" translatable="false">No stream URL returned for this track.</string>
+    <string name="playback_queue_no_playable_tracks" translatable="false">Unable to play this queue: no playable tracks were found.</string>
+    <string name="playback_track_age_restricted" translatable="false">This track is age-restricted.</string>
+    <string name="playback_track_unavailable" translatable="false">This track is unavailable.</string>
+    <string name="playback_unable_to_play_queued_track" translatable="false">Unable to play this queued track.</string>
+    <string name="playback_unable_to_play_track" translatable="false">Unable to play this track.</string>
+    <string name="playback_unknown_error" translatable="false">Unknown playback error.</string>
+    <string name="playback_unknown_stream_error" translatable="false">Unknown stream resolution error.</string>
+    <string name="playback_youtube_unreachable" translatable="false">Could not reach YouTube to fetch stream data.</string>
     <string name="play_latest">Play latest</string>
+    <!-- Translators: Generic singular playlist label used in media metadata and menus. -->
     <string name="playlist">Playlist</string>
     <string name="playlist_link">Playlist link</string>
     <string name="playlist_metadata_unavailable">Playlist metadata is unavailable</string>
@@ -1078,13 +1133,16 @@
     <string name="playlist_update_failed">Playlist update failed</string>
     <string name="play_playlist">Play playlist</string>
     <string name="play_track_by_artist">Play %1$s by %2$s</string>
+    <!-- Translators: Generic singular podcast label used in media metadata and menus. -->
     <string name="podcast">Podcast</string>
     <string name="profile">Profile</string>
     <string name="profiles">Profiles</string>
     <string name="queued_song">Queued %1$s</string>
     <string name="queue_source_added_manually">Added manually</string>
+    <!-- Translators: Queue provenance label for a track added by recommendations. -->
     <string name="queue_source_recommended">Recommended</string>
     <string name="queue_source_added_to_mix">Added to mix</string>
+    <!-- Translators: Queue provenance label. %1$s is the title of the song or collection that started playback. -->
     <string name="queue_source_started_from">Started from %1$s</string>
     <string name="recent_from_searches">Recent from searches</string>
     <string name="recent_searches">Recent searches</string>
@@ -1097,6 +1155,7 @@
     <string name="recognition_too_many_requests">Too many recognition requests</string>
     <string name="recognize">Recognize</string>
     <string name="recognize_nearby_music">Recognize nearby music</string>
+    <!-- Translators: General recommendation badge or section label. -->
     <string name="recommended">Recommended</string>
     <string name="refresh">Refresh</string>
     <string name="refreshing">Refreshing</string>
@@ -1127,6 +1186,7 @@
     <string name="lyrics_offset_out_of_range">Offset must be between -3000 and 3000 milliseconds</string>
     <string name="saved">Saved</string>
     <string name="saved_to_library">Saved to library</string>
+    <!-- Translators: Confirmation message shown after saving a media item to the library. -->
     <string name="saved_to_your_library">Saved to your library</string>
     <string name="save_episode">Save episode</string>
     <string name="save_podcast_episodes">Save podcast episodes</string>
@@ -1161,19 +1221,24 @@
     <string name="solid_color">Solid color</string>
     <string name="song_already_in_playlist">%1$s is already in this playlist.</string>
     <string name="song_already_in_named_playlist">%1$s is already in %2$s.</string>
+    <!-- Translators: Compact artist-field label in song details and edit menus. -->
     <string name="song_artist_short">Artist</string>
     <string name="song_details">Song details</string>
+    <!-- Translators: Accessibility description for a song's explicit-content indicator. -->
     <string name="song_explicit_description">Explicit</string>
     <string name="song_liked">You liked this song</string>
     <string name="song_missing_youtube_playlist_identifier">This song is missing its YouTube playlist identifier</string>
     <string name="song_radio_title">%1$s radio</string>
     <string name="song_mix_title">%1$s Mix</string>
     <string name="song_recognition">Song recognition</string>
+    <!-- Translators: Accessibility description for a song's saved-library state. -->
     <string name="song_saved_to_library_description">Saved to your library</string>
+    <!-- Translators: Compact title-field label in song details and edit menus. -->
     <string name="song_title_short">Title</string>
     <string name="song_updated">Song updated</string>
     <string name="sort_value">Sort: %1$s</string>
     <string name="source">Source</string>
+    <!-- Translators: Queue-screen label. %1$s is the track that started the generated mix. -->
     <string name="started_from_track">Started from %1$s</string>
     <string name="start_listening">Start listening</string>
     <string name="start_typing_to_search_music">Start typing to search your music</string>
@@ -1181,17 +1246,20 @@
     <string name="statistics_detailed">Detailed</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="statistics_duration_minutes">%1$dm</string>
+    <!-- Translators: Statistics chart summary. %1$s is an hour/time label; %2$s is a localized track count. Keep the separator. -->
     <string name="statistics_hour_track_count">%1$s · %2$s</string>
     <string name="statistics_lifetime">Lifetime</string>
     <string name="statistics_listening_habits">Listening habits</string>
     <string name="statistics_overview">Overview</string>
     <string name="statistics_period_summary">In %1$s you listened through %2$s, %3$s.</string>
+    <!-- Translators: Statistics summary. %1$s is a localized play count; %2$s is a listening duration. Keep the separator. -->
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Refresh statistics</string>
     <string name="statistics_time">Time</string>
     <string name="statistics_top_albums">Top albums</string>
     <string name="statistics_top_artists">Top artists</string>
     <string name="statistics_top_tracks">Top tracks</string>
+    <!-- Translators: Axis or metric label for track counts on the Statistics screen. -->
     <string name="statistics_tracks_label">Tracks</string>
     <string name="statistics_view_all">View all %1$s</string>
     <string name="stored_clear_cache_title">Clear all cached songs?</string>
@@ -1202,18 +1270,22 @@
     <string name="stored_remove_selected_message">The selected stored audio files will be deleted.</string>
     <string name="stored_search_songs">Search stored songs</string>
     <string name="stored_sort_last_used">Last used</string>
+    <!-- Translators: Generic subscriber-count label outside an artist header. -->
     <string name="subscribers">Subscribers</string>
     <string name="subscribe_failed">Couldn\'t subscribe</string>
     <string name="suggest">Suggest</string>
     <string name="suggested_to_host">Suggested to host</string>
     <string name="suggestions">Suggestions</string>
+    <!-- Translators: Generic title field or column label. -->
     <string name="title">Title</string>
     <string name="token_login">Token login</string>
     <string name="top_results">Top results</string>
     <string name="total_listening">Total listening</string>
     <string name="total_time_listening">Total time listening</string>
     <string name="track">Track</string>
+    <!-- Translators: Generic plural label for audio tracks. -->
     <string name="tracks">Tracks</string>
+    <!-- Translators: Theme option that follows the device's light/dark mode automatically. -->
     <string name="theme_mode_auto">Auto</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="theme_mode_light">Light</string>
@@ -1231,7 +1303,7 @@
     <string name="use_suggestion">Use suggestion</string>
     <string name="video_id">Video ID</string>
     <string name="view_all">View all</string>
-    <string name="youtube_music">YouTube Music</string>
+    <string name="youtube_music" translatable="false">YouTube Music</string>
     <string name="you">You</string>
 
     <!-- Shared Compose UI -->
@@ -1342,14 +1414,16 @@
 
     <string name="enable_dynamic_theme">Enable dynamic theme</string>
     <string name="fonts">Fonts</string>
-    <string name="back_button_desc">Back</string>
+    <!-- Translators: Name of the automatic playlist containing liked songs. -->
     <string name="liked">Liked</string>
+    <!-- Translators: Name of the automatic playlist containing downloaded songs. -->
     <string name="offline">Downloaded</string>
     <string name="my_top">My top</string>
     <string name="cached_playlist">Cached</string>
     <string name="cancel">Cancel</string>
 
     <!-- Artist about section -->
+    <!-- Translators: Heading above an artist's biography on the artist page. -->
     <string name="about_artist">About</string>
     <string name="show_more">Show more</string>
     <string name="show_less">Show less</string>
@@ -1362,7 +1436,6 @@
     <string name="lastfm_link_text">Last.fm profile</string>
 
     <!-- Menu descriptions -->
-    <string name="select">Select all</string>
     <string name="link_copied">Link copied to clipboard</string>
     <string name="now_playing">Now Playing</string>
     <string name="close">Close</string>
@@ -1385,7 +1458,6 @@
     <string name="skip_silence_instant">Instantly skip silence</string>
     <string name="skip_silence_instant_desc">Jump ahead during silent moments instead of speeding up playback</string>
 
-    <string name="advanced_login">Advanced sign-in</string>
     <string name="token_login_title">Advanced sign-in</string>
     <string name="token_login_show_token">Show token</string>
     <string name="token_login_hide_token">Hide token</string>
@@ -1398,7 +1470,7 @@
     <string name="token_login_error_parsed_missing_auth">Parsed cookie is missing SAPISID/APISID. Check your token.</string>
     <string name="token_login_error_empty_cookie">Cookie cannot be empty</string>
     <string name="token_login_error_missing_auth_cookie">Cookie is missing SAPISID/APISID auth fields. Make sure you copied the full cookie.</string>
-    <string name="token_login_error_failed">Login failed: %1$s</string>
+    <!-- Translators: Title of the listening Statistics screen. -->
     <string name="statistics">Statistics</string>
     <string name="save_changes">Save changes</string>
 
@@ -1416,6 +1488,7 @@
     <string name="clear_song_cache_dialog">  Are you sure you want to clear all cached songs?</string>
     <string name="clear_image_cache_dialog">  Are you sure you want to clear all cached image?</string>
     <string name="clear_animated_cover_cache_dialog">Are you sure you want to clear all cached animated covers?</string>
+    <!-- Translators: Generic imperative action that turns a feature off. -->
     <string name="disable">Disable</string>
     <string name="current_version">Current version</string>
     <string name="history_duration">History duration</string>
@@ -1432,10 +1505,12 @@
     </plurals>
 
     <!-- Sleep timer -->
+    <!-- Translators: Sleep-timer option for entering a custom duration. -->
     <string name="sleep_timer_custom">Custom</string>
 
     <!-- Player Settings -->
     <string name="player_settings_category">Category</string>
+    <!-- Translators: Section heading for queue behavior in Player settings. -->
     <string name="player_settings_queue_section">Queue</string>
     <string name="disable_load_more_when_repeat_all">Disable auto-load in repeat all mode</string>
     <string name="disable_load_more_when_repeat_all_desc">Don\'t automatically load more songs or similar content when repeat all is enabled</string>
@@ -1464,7 +1539,7 @@
 
 
     <!-- Google Cast -->
-    <string name="google_cast">Google Cast</string>
+    <string name="google_cast" translatable="false">Google Cast</string>
     <string name="google_cast_description">Enable casting audio to Chromecast and other Cast-enabled devices</string>
     <string name="lyrics_romanize_as_main">Show romanized lyrics as main</string>
     <string name="username">Username</string>
@@ -1477,28 +1552,26 @@
     <string name="refetch_desc">Fetch the latest metadata from YouTube Music</string>
     <string name="cache_size_warning_title">Hold on!</string>
     <string name="cache_size_warning_message">You\'ve chosen a cache size limit smaller than what the app is currently using (%1$s). If you continue, the app may remove some cached %2$s to match the new limit. Proceed anyway?</string>
-    <string name="cache_size_warning_confirm">Continue</string>
 
     <!-- Lyrics Animation Styles -->
     <string name="lyrics_animation_style">Word-by-word animation style</string>
     <string name="none">None</string>
-    <string name="apple_music_style">Apple Music</string>
+    <string name="apple_music_style" translatable="false">Apple Music</string>
     <string name="expressive_style">Expressive</string>
     <string name="simple_style">Simple</string>
     <string name="lyrics_text_size">Lyrics text size</string>
     <string name="lyrics_line_spacing">Lyrics line spacing</string>
 
+    <!-- Translators: Generic error-dialog title used outside playback errors. -->
     <string name="error_title">Error</string>
     <string name="guest">Guest</string>
-    <string name="discord_guest">Guest</string>
-    <string name="error_playback_failed">Playback failed</string>
+    <string name="error_playback_failed" translatable="false">Playback failed</string>
 
     <!-- Widget strings -->
     <string name="album_art">Album art</string>
     <string name="previous">Previous</string>
     <string name="play_pause">Play/Pause</string>
     <string name="next">Next</string>
-    <string name="like">Like</string>
     <string name="not_playing">No song playing</string>
     <string name="tap_to_play">Tap to open Metrolist</string>
     <string name="widget_description">Music player widget with playback controls</string>
@@ -1507,16 +1580,16 @@
     <string name="widget_turntable">Turntable</string>
 
     <!-- Music Recognizer Widget strings -->
-    <string name="widget_recognizer_unknown_artist">Unknown artist</string>
 
     <!-- Listen Together -->
     <string name="listen_together">Listen Together</string>
     <string name="listen_together_server_url">Server URL</string>
     <string name="listen_together_custom_server">Custom server</string>
-    <string name="listen_together_username">Username</string>
+    <!-- Translators: Listen Together room connection status. -->
     <string name="listen_together_connected">Connected</string>
     <string name="listen_together_reconnecting">Reconnecting…</string>
     <string name="listen_together_disconnected">Disconnected</string>
+    <!-- Translators: Status while connecting to a Listen Together server. -->
     <string name="listen_together_connecting">Connecting…</string>
     <string name="listen_together_error">Connection error</string>
     <string name="listen_together_room_code">Room code</string>
@@ -1534,12 +1607,12 @@
     <string name="listen_together_room_created">Room created: %s</string>
     <string name="invalid_room_code">Invalid room code</string>
     <string name="leave_room">Leave room</string>
+    <!-- Translators: Imperative action that connects to a Listen Together server or room. -->
     <string name="connect">Connect</string>
     <string name="approve">Approve</string>
     <string name="reject">Reject</string>
     <string name="clear">Clear</string>
     <string name="copy">Copy</string>
-    <string name="copied_to_clipboard">Copied to clipboard</string>
     <string name="not_set">Not set</string>
     <string name="suggest_to_host">Suggest to host</string>
     <string name="kick_user">Kick</string>
@@ -1562,6 +1635,7 @@
     <string name="ai_translation_mode">Translation Mode</string>
     <string name="ai_target_language">Target Language</string>
     <string name="ai_deepl_formality">Formality</string>
+    <!-- Translators: DeepL formality option that lets the provider choose its default tone. -->
     <string name="ai_deepl_formality_default">Default</string>
     <string name="ai_deepl_formality_more">More Formal</string>
     <string name="ai_deepl_formality_less">Less Formal</string>
@@ -1573,7 +1647,6 @@
     <string name="crash_share_logs">Share Logs</string>
     <string name="crash_share_title">Share crash report</string>
     <string name="crash_report_subject">Metrolist Crash Report</string>
-    <string name="crash_close">Close</string>
     <string name="crash_no_log">No crash log available</string>
 
     <string name="play_all">Play all</string>
@@ -1583,7 +1656,6 @@
     <string name="listening">Listening…</string>
     <string name="recognition_history">Recognition History</string>
     <string name="recognition_notification_no_match">No match found</string>
-    <string name="recognition_notification_failed">Recognition failed</string>
 
     <string name="continue_action">Continue</string>
 
@@ -1614,7 +1686,6 @@
     <string name="upload_failed">Upload failed</string>
 
     <!-- Stats time transfer -->
-    <string name="song_dropdown_more_results">Type more to narrow results (remaining: %d)</string>
 
     <!-- Temporary onboarding design lab -->
     <string name="onboarding_tagline">Music without the noise</string>
@@ -1646,14 +1717,11 @@
     <string name="onboarding_restore_backup">Restore from backup</string>
     <string name="onboarding_settings_hint">Check out Settings from the menu in the top right to make Metrolist yours.</string>
     <string name="onboarding_no_saved_accounts">No linked accounts were found.</string>
-    <string name="onboarding_account_google">Google</string>
-    <string name="onboarding_account_lastfm">Last.fm</string>
-    <string name="onboarding_account_discord">Discord</string>
+    <string name="brand_google" translatable="false">Google</string>
     <string name="onboarding_account_picture">%1$s profile picture</string>
     <string name="migrated">Migrated</string>
     <string name="ready_to_migrate">Ready to migrate</string>
 
     <!-- Discord Rich Presence (Gateway) -->
-    <string name="discord_rpc_title">Discord Rich Presence</string>
     <string name="discord_logout">Logout</string>
 </resources>

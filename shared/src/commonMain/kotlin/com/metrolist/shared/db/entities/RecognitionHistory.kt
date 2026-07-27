@@ -8,9 +8,8 @@ package com.metrolist.shared.db.entities
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.metrolist.shared.model.AlbumTiny
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.recognition.recognitionSongItem
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -46,13 +45,4 @@ data class RecognitionHistory(
 )
 
 fun RecognitionHistory.toSongItem(): SongItem? =
-    youtubeVideoId?.takeIf { it.isNotBlank() }?.let { videoId ->
-        SongItem(
-            id = videoId,
-            title = title,
-            thumbnail = coverArtHqUrl ?: coverArtUrl,
-            artists = listOf(ArtistTiny(id = null, name = artist)),
-            album = album?.let { AlbumTiny(id = null, name = it) },
-            genre = genre,
-        )
-    }
+    recognitionSongItem(youtubeVideoId, title, artist, album, coverArtUrl, coverArtHqUrl, genre)

@@ -112,7 +112,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
-import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.Navigator
 import com.metrolist.android.ui.Screen
@@ -128,6 +127,7 @@ import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -789,7 +789,7 @@ private fun SearchBar(
                             ) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.Clear,
-                                    contentDescription = stringResource(R.string.listen_together_clear),
+                                    contentDescription = stringResource(R.string.clear),
                                 )
                             }
                         } else {

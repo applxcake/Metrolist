@@ -27,7 +27,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 @Composable
 actual fun PlayerConnectedButtonGroup(
     onQueueClick: () -> Unit,
-    onVolumeClick: () -> Unit,
     onLyricsClick: () -> Unit,
     isLyricsActive: Boolean,
     isQueueActive: Boolean,

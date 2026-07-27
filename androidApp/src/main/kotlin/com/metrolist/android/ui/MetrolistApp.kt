@@ -101,7 +101,7 @@ import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
-
+import com.metrolist.android.constants.AnchoredMiniPlayerHeight
 import com.metrolist.android.constants.MiniPlayerBottomSpacing
 import com.metrolist.android.constants.MiniPlayerHeight
 import com.metrolist.android.constants.NavigationBarAnimationSpec
@@ -177,6 +177,11 @@ import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.constants.MiniPlayerBottomSpacing
+import com.metrolist.shared.constants.MiniPlayerHeight
+import com.metrolist.shared.constants.NavigationBarAnimationSpec
+import com.metrolist.shared.constants.NavigationBarHeight
+import com.metrolist.shared.constants.SlimNavBarHeight
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -380,7 +385,7 @@ fun MetrolistApp(
                 },
                 dismissButton = {
                     TextButton(onClick = { updatePrompt = null }) {
-                        Text(stringResource(R.string.updates_not_now))
+                        Text(stringResource(R.string.action_not_now))
                     }
                 },
             )
@@ -1673,7 +1678,7 @@ fun getEntryProvider(
                         parsedCookieMissingAuthError = stringResource(R.string.token_login_error_parsed_missing_auth),
                         emptyCookieError = stringResource(R.string.token_login_error_empty_cookie),
                         missingAuthCookieError = stringResource(R.string.token_login_error_missing_auth_cookie),
-                        loginFailed = { reason -> resources.getString(R.string.token_login_error_failed, reason) },
+                        loginFailed = { reason -> resources.getString(R.string.login_failed_with_error, reason) },
                         sensitiveWarningTitle = stringResource(R.string.token_login_sensitive_warning_title),
                         sensitiveWarning = stringResource(R.string.token_login_sensitive_warning),
                         description = stringResource(R.string.token_adv_login_description),

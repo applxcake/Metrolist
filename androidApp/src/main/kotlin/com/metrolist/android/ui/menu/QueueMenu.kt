@@ -354,7 +354,7 @@ private fun QueueMenuHeader(
             IconButton(onClick = action) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = stringResource(R.string.like),
+                    contentDescription = stringResource(R.string.action_like),
                     tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

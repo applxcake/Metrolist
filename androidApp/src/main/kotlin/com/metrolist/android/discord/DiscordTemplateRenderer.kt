@@ -1,10 +1,6 @@
 package com.metrolist.android.discord
 
-import timber.log.Timber
-
 object DiscordTemplateRenderer {
-    private const val TAG = "DiscordSvc"
-
     fun render(
         template: String,
         title: String,
@@ -25,7 +21,6 @@ object DiscordTemplateRenderer {
                 .replace("{artist.url}", artistUrl)
                 .replace("{album.name}", album ?: DiscordDefaults.UNKNOWN_ALBUM)
                 .replace("{album.url}", albumUrl)
-        Timber.tag(TAG).v("render: template=%s -> result=%s", template, result)
         return result
     }
 

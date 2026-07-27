@@ -226,9 +226,6 @@ data class SearchSuggestions(
     val recommendedItems: List<YTItem>,
 )
 
-// Legacy Track for compatibility during migration
-typealias Track = SongItem
-
 // Filtering extensions for search results
 val SongItem.isVideoSong: Boolean
     get() {

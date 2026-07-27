@@ -318,7 +318,6 @@ object LastFM {
         artist: String,
     ): JsonObject? =
         try {
-            println("LastFM-API: getArtistInfo('$artist') apiKey=${apiKey.take(4)}...")
             val response =
                 httpClient.get("https://ws.audioscrobbler.com/2.0/") {
                     parameter("method", "artist.getInfo")
@@ -327,18 +326,15 @@ object LastFM {
                     parameter("format", "json")
                 }
             val body = response.bodyAsText()
-            println("LastFM-API: getArtistInfo status=${response.status}, body length=${body.length}, first 200: ${body.take(200)}")
             val parsed = json.parseToJsonElement(body).jsonObject
             // Check for API error
             if (parsed.containsKey("error")) {
-                println("LastFM-API: getArtistInfo ERROR: error=${parsed["error"]}, message=${parsed["message"]}")
                 return null
             }
             parsed["artist"]?.jsonObject
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            println("LastFM-API: getArtistInfo EXCEPTION: ${e.message}")
+        } catch (_: Exception) {
             null
         }
 
@@ -348,13 +344,8 @@ object LastFM {
     ): List<String> =
         try {
             val url = "https://www.last.fm/music/${artist.replace(" ", "+")}/+images"
-            println("LastFM-API: getArtistPhotos('$artist') URL=$url")
             val response = httpClient.get(url)
             val html = response.bodyAsText()
-            println("LastFM-API: getArtistPhotos status=${response.status}, html length=${html.length}")
-            if (html.length < 1000) {
-                println("LastFM-API: getArtistPhotos short HTML (may be rate limited): ${html.take(500)}")
-            }
 
             var photoUrls = extractGalleryPhotos(html)
 
@@ -367,15 +358,12 @@ object LastFM {
                 ).findAll(html).forEach { match ->
                     photoUrls = photoUrls + match.groupValues[1].replace(fullResUrl, "i/u/ar0/")
                 }
-                println("LastFM-API: getArtistPhotos header pattern found ${photoUrls.size} photos")
             }
 
-            println("LastFM-API: getArtistPhotos final result: ${photoUrls.distinct().size} photos")
             photoUrls.distinct()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            println("LastFM-API: getArtistPhotos EXCEPTION: ${e.message}")
+        } catch (_: Exception) {
             emptyList()
         }
 
@@ -419,66 +407,64 @@ object LastFM {
     ): ScrapedArtistPage =
         try {
             val url = "https://www.last.fm/music/${artist.replace(" ", "+")}"
-            println("LastFM-API: scrapeArtistPage('$artist') URL=$url")
-            val response = httpClient.get(url) {
-                headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
-            }
+            val response =
+                httpClient.get(url) {
+                    headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
+                }
             val html = response.bodyAsText()
-            println("LastFM-API: scrapeArtistPage status=${response.status}, html length=${html.length}")
 
             if (html.length < 10000 || html.contains("Rate Limited")) {
-                println("LastFM-API: scrapeArtistPage page too short or rate limited")
                 return ScrapedArtistPage()
             }
 
             // Bio from truncate-4-lines section
-            val bio = html
-                .let { page ->
-                    Regex("""truncate-4-lines[^>]*>(.*?)</(?:p|div)""", RegexOption.DOT_MATCHES_ALL)
-                        .find(page)
-                        ?.groupValues?.get(1)
-                }
-                ?.let { raw ->
-                    raw.replace(Regex("<[^>]+>"), "")
-                        .replace(Regex("\\s*read more\\s*$", RegexOption.IGNORE_CASE), "")
-                        .replace(Regex("\\s*…\\s*$"), "")
-                        .replace("&amp;", "&")
-                        .replace("&#x27;", "'")
-                        .replace("&quot;", "\"")
-                        .trim()
-                        .ifBlank { null }
-                }
-            println("LastFM-API: scrapeArtistPage bio length=${bio?.length ?: 0}")
-
+            val bio =
+                html
+                    .let { page ->
+                        Regex("""truncate-4-lines[^>]*>(.*?)</(?:p|div)""", RegexOption.DOT_MATCHES_ALL)
+                            .find(page)
+                            ?.groupValues
+                            ?.get(1)
+                    }?.let { raw ->
+                        raw
+                            .replace(Regex("<[^>]+>"), "")
+                            .replace(Regex("\\s*read more\\s*$", RegexOption.IGNORE_CASE), "")
+                            .replace(Regex("\\s*…\\s*$"), "")
+                            .replace("&amp;", "&")
+                            .replace("&#x27;", "'")
+                            .replace("&quot;", "\"")
+                            .trim()
+                            .ifBlank { null }
+                    }
             // Listeners and scrobbles from header-metadata-tnew items
-            val metadataItems = Regex(
-                """header-metadata-tnew-title[^>]*>\s*(\w+)\s*</h4.*?intabbr[^"]*"\s*title="([^"]+)""",
-                RegexOption.DOT_MATCHES_ALL,
-            ).findAll(html).associate { match ->
-                match.groupValues[1].lowercase() to match.groupValues[2]
-            }
+            val metadataItems =
+                Regex(
+                    """header-metadata-tnew-title[^>]*>\s*(\w+)\s*</h4.*?intabbr[^"]*"\s*title="([^"]+)""",
+                    RegexOption.DOT_MATCHES_ALL,
+                ).findAll(html).associate { match ->
+                    match.groupValues[1].lowercase() to match.groupValues[2]
+                }
             val listeners = metadataItems["listeners"]
             val scrobbles = metadataItems["scrobbles"]
-            println("LastFM-API: scrapeArtistPage listeners=$listeners, scrobbles=$scrobbles")
 
             // Tags from /tag/ links
-            val tags = Regex("""href="/tag/([^"]+)"""")
-                .findAll(html)
-                .map { it.groupValues[1].replace("+", " ") }
-                .distinct()
-                .toList()
-            println("LastFM-API: scrapeArtistPage tags=$tags")
+            val tags =
+                Regex("""href="/tag/([^"]+)"""")
+                    .findAll(html)
+                    .map { it.groupValues[1].replace("+", " ") }
+                    .distinct()
+                    .toList()
 
             // Avatar image
-            val avatar = Regex("""<img[^>]*src="([^"]*avatar[^"]+)" """)
-                .find(html)
-                ?.groupValues?.get(1)
-                ?.replace(Regex("""\d+s/"""), "300x300/")
-            println("LastFM-API: scrapeArtistPage avatar=$avatar")
+            val avatar =
+                Regex("""<img[^>]*src="([^"]*avatar[^"]+)" """)
+                    .find(html)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.replace(Regex("""\d+s/"""), "300x300/")
 
             // Gallery photos via shared helper
             val galleryPhotos = extractGalleryPhotos(html)
-            println("LastFM-API: scrapeArtistPage gallery=${galleryPhotos.size} photos")
 
             ScrapedArtistPage(
                 bio = bio,
@@ -490,8 +476,7 @@ object LastFM {
             )
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            println("LastFM-API: scrapeArtistPage EXCEPTION: ${e.message}")
+        } catch (_: Exception) {
             ScrapedArtistPage()
         }
 }

@@ -45,16 +45,6 @@ fun Song.toMediaItem() =
                 ).build(),
         ).build()
 
-fun SongItem.toMediaItem() =
-    MediaItem
-        .Builder()
-        .setMediaId(id)
-        .setUri(id)
-        .setCustomCacheKey(id)
-        .setTag(toMediaMetadata())
-        .setMediaMetadata(toPlatformMediaMetadata())
-        .build()
-
 fun SongItem.toPlatformMediaMetadata(artworkUrl: String? = thumbnail): androidx.media3.common.MediaMetadata {
     val artistText = artists.joinToString(", ") { it.name }
     return androidx.media3.common.MediaMetadata
