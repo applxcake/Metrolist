@@ -102,11 +102,6 @@ import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.constants.AnchoredMiniPlayerHeight
-import com.metrolist.android.constants.MiniPlayerBottomSpacing
-import com.metrolist.android.constants.MiniPlayerHeight
-import com.metrolist.android.constants.NavigationBarAnimationSpec
-import com.metrolist.android.constants.NavigationBarHeight
-import com.metrolist.android.constants.SlimNavBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.component.BottomSheet
