@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.metrolist.android.R
+import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
@@ -131,6 +132,13 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                         selectedOption = Settings.shared.playerType,
                         optionToString = { stringResource(it.labelRes()) },
                         onOptionSelected = { Settings.shared.playerType = it },
+                    ),
+                    ListChooserSettingsItem(
+                        title = stringResource(R.string.appearance_mini_player_type),
+                        options = MiniPlayerType.entries,
+                        selectedOption = Settings.shared.miniPlayerType,
+                        optionToString = { stringResource(it.labelRes()) },
+                        onOptionSelected = { Settings.shared.miniPlayerType = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.use_rounded_rect_play_button),
@@ -436,4 +444,11 @@ private fun PlayerType.labelRes(): Int =
     when (this) {
         PlayerType.MODERN -> R.string.player_type_modern
         PlayerType.VINTAGE -> R.string.player_type_vintage
+    }
+
+@StringRes
+private fun MiniPlayerType.labelRes(): Int =
+    when (this) {
+        MiniPlayerType.MODERN -> R.string.player_type_modern
+        MiniPlayerType.VINTAGE -> R.string.player_type_vintage
     }

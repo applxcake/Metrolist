@@ -101,7 +101,7 @@ import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.LocalSideMenuVisibilityScope
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
-import com.metrolist.android.constants.AnchoredMiniPlayerHeight
+
 import com.metrolist.android.constants.MiniPlayerBottomSpacing
 import com.metrolist.android.constants.MiniPlayerHeight
 import com.metrolist.android.constants.NavigationBarAnimationSpec
@@ -116,7 +116,7 @@ import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountPanel
-import com.metrolist.android.ui.components.AnchoredMiniPlayer
+
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.components.SideMenu
 import com.metrolist.android.ui.player.PlayerScreen
@@ -180,6 +180,7 @@ import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
@@ -197,27 +198,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
-
-internal fun shouldUseAnchoredMiniPlayer(
-    anchorToNavBar: Boolean,
-    useNavigationRail: Boolean,
-): Boolean = anchorToNavBar && !useNavigationRail
-
-internal fun calculateMiniPlayerBottomOffset(
-    useAnchoredMiniPlayer: Boolean,
-    isAndroidTv: Boolean,
-    useNavigationRail: Boolean,
-    navigationBarBottomPadding: Dp,
-    navPadding: Dp,
-): Dp {
-    if (useAnchoredMiniPlayer) return navigationBarBottomPadding + navPadding
-
-    val gestureClearance = if (isAndroidTv || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
-    return maxOf(
-        navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing,
-        gestureClearance,
-    )
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -471,17 +451,13 @@ fun MetrolistApp(
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val navPadding = if (shouldShowNavigationBar && !useNavigationRail) navigationBarContentHeight else 0.dp
 
-        val anchorToNavBar = Settings.shared.androidMiniPlayerAnchorToNavBar
-        val useAnchoredMiniPlayer = shouldUseAnchoredMiniPlayer(anchorToNavBar, useNavigationRail)
+        val gestureClearance = if (isAndroidTv || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
         val miniPlayerBottomOffset =
-            calculateMiniPlayerBottomOffset(
-                useAnchoredMiniPlayer = useAnchoredMiniPlayer,
-                isAndroidTv = isAndroidTv,
-                useNavigationRail = useNavigationRail,
-                navigationBarBottomPadding = navigationBarBottomPadding,
-                navPadding = navPadding,
+            maxOf(
+                navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing,
+                gestureClearance,
             )
-        val miniPlayerHeight = if (useAnchoredMiniPlayer) AnchoredMiniPlayerHeight else MiniPlayerHeight
+        val miniPlayerHeight = MiniPlayerHeight
         val miniPlayerCollapsedBound =
             if (!shouldShowMiniPlayer) {
                 0.dp
@@ -978,39 +954,23 @@ fun MetrolistApp(
                                                     .padding(start = navigationRailWidth)
                                                     .padding(bottom = miniPlayerBottomOffset),
                                         ) {
-                                            if (useAnchoredMiniPlayer) {
-                                                AnchoredMiniPlayer(
-                                                    onExpand = {
-                                                        focusPlayPauseOnPlayerExpand = false
-                                                        playerBottomSheetState.expandSoft()
-                                                    },
-                                                    onDismiss = {
-                                                        playerConnection.stop()
-                                                        playerBottomSheetState.dismiss()
-                                                    },
-                                                    modifier = Modifier.align(Alignment.TopCenter),
-                                                    bottomSheetState = playerBottomSheetState,
-                                                )
-                                            } else {
-                                                MiniPlayer(
-                                                    onExpand = {
-                                                        focusPlayPauseOnPlayerExpand = false
-                                                        playerBottomSheetState.expandSoft()
-                                                    },
-                                                    onDpadExpand = {
-                                                        focusPlayPauseOnPlayerExpand = true
-                                                        playerBottomSheetState.expandSoft()
-                                                    },
-                                                    onDismiss = {
-                                                        playerConnection.stop()
-                                                        playerBottomSheetState.dismiss()
-                                                    },
-                                                    modifier = Modifier.align(Alignment.TopCenter),
-                                                    bottomSheetState = playerBottomSheetState,
-                                                    bottomOffset = miniPlayerBottomOffset,
-                                                    cardFocusRequester = miniPlayerFocusRequester,
-                                                )
-                                            }
+                                            MiniPlayer(
+                                                onExpand = {
+                                                    focusPlayPauseOnPlayerExpand = false
+                                                    playerBottomSheetState.expandSoft()
+                                                },
+                                                onDpadExpand = {
+                                                    focusPlayPauseOnPlayerExpand = true
+                                                    playerBottomSheetState.expandSoft()
+                                                },
+                                                onDismiss = {
+                                                    playerConnection.stop()
+                                                    playerBottomSheetState.dismiss()
+                                                },
+                                                modifier = Modifier.align(Alignment.TopCenter),
+                                                bottomSheetState = playerBottomSheetState,
+                                                cardFocusRequester = miniPlayerFocusRequester,
+                                            )
                                         }
                                     }
                                 },

@@ -80,3 +80,8 @@ enum class PlayerType {
     MODERN,
     VINTAGE,
 }
+
+enum class MiniPlayerType {
+    MODERN,
+    VINTAGE,
+}

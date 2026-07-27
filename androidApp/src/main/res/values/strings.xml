@@ -426,7 +426,8 @@
     <string name="app_font_lato">Lato</string>
     <string name="app_font_roboto">Roboto</string>
     <string name="app_font_comic_neue">Comic Neue</string>
-    <string name="appearance_mini_player">Mini player</string>
+    <string name="appearance_mini_player">Mini player background</string>
+    <string name="appearance_mini_player_type">Mini player type</string>
     <string name="appearance_player">Player</string>
     <string name="appearance_player_style">Player style</string>
     <string name="appearance_player_style_description">Player, cover, backgrounds, slider, button colors</string>

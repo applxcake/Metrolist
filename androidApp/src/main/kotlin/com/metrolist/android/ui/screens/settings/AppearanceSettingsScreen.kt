@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
+
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 
 enum class DefaultOpenTab(
@@ -49,6 +50,7 @@ fun AppearanceSettingsScreen(
     var showHomeTab by remember { mutableStateOf(Settings.shared.showBottomNavHome) }
     var showSearchTab by remember { mutableStateOf(Settings.shared.showBottomNavSearch) }
     var showLibraryTab by remember { mutableStateOf(Settings.shared.showBottomNavLibrary) }
+
 
     fun normalizeStartupTab() {
         Settings.shared.defaultOpenTab =
@@ -142,12 +144,6 @@ fun AppearanceSettingsScreen(
                         title = stringResource(R.string.appearance_enable_swipe_to_change_track),
                         checked = Settings.shared.swipeThumbnail,
                         onCheckedChange = { Settings.shared.swipeThumbnail = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.appearance_anchor_mini_player_to_navbar),
-                        description = stringResource(R.string.appearance_anchor_mini_player_to_navbar_description),
-                        checked = Settings.shared.androidMiniPlayerAnchorToNavBar,
-                        onCheckedChange = { Settings.shared.androidMiniPlayerAnchorToNavBar = it },
                     ),
                     IntegerChooserSettingsItem(
                         title = stringResource(R.string.appearance_mini_player_swipe_sensitivity),

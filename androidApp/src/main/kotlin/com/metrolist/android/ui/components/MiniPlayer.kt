@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.android.ui.components
 
 import androidx.compose.animation.core.Animatable
@@ -15,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -104,6 +112,7 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -214,6 +223,10 @@ fun MiniPlayer(
             onTogglePlayPause = {
                 hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                 playerConnection.togglePlayPause()
+            },
+            onSkipNext = {
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                playerConnection.skipToNext()
             },
             onLike = { songId ->
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -396,6 +409,7 @@ internal fun MiniPlayerCard(
     onExpand: () -> Unit,
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
     focusRequester: FocusRequester?,
 ) {
@@ -456,6 +470,18 @@ internal fun MiniPlayerCard(
     val buttonBorderColor = contentColor.copy(alpha = 0.3f)
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val miniPlayerType = Settings.shared.miniPlayerType
+    val isModern = miniPlayerType == MiniPlayerType.MODERN
+
+    val animatedScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.98f else 1f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "miniPlayerScale",
+    )
+
+    val cornerRadius = if (isModern) 32.dp else 16.dp
 
     Card(
         modifier =
@@ -465,7 +491,9 @@ internal fun MiniPlayerCard(
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), offsetYAnimatable.value.roundToInt()) }
                 .graphicsLayer {
                     alpha = (1f - (offsetYAnimatable.value / dismissDistancePx)).coerceIn(0f, 1f)
-                }.clip(RoundedCornerShape(32.dp))
+                    scaleX = animatedScale
+                    scaleY = animatedScale
+                }.clip(RoundedCornerShape(cornerRadius))
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .testTag("mini_player_card")
                 .semantics { selected = isFocused }
@@ -481,17 +509,25 @@ internal fun MiniPlayerCard(
                     indication = null,
                     onClick = onExpand,
                 ),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(cornerRadius),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = backgroundColor,
             ),
         border =
-            BorderStroke(
-                width = if (isFocused) 4.dp else 1.dp,
-                color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-            ),
+            if (isModern) {
+                BorderStroke(
+                    width = if (isFocused) 4.dp else 1.dp,
+                    color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                )
+            } else {
+                if (isFocused) {
+                    BorderStroke(4.dp, MaterialTheme.colorScheme.primary)
+                } else {
+                    null
+                }
+            },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (useBlurMiniPlayer) {
@@ -542,15 +578,78 @@ internal fun MiniPlayerCard(
                 contentColor = contentColor,
                 secondaryContentColor = secondaryContentColor,
                 buttonBorderColor = buttonBorderColor,
+                miniPlayerType = miniPlayerType,
                 onTogglePlayPause = onTogglePlayPause,
+                onSkipNext = onSkipNext,
                 onLike = onLike,
             )
+
+            if (!isModern) {
+                // Vintage Linear Progress
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(contentColor.copy(alpha = 0.08f)),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                .fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun MiniPlayerContent(
+    currentSong: SongItem,
+    artworkUrl: String?,
+    isPlaying: Boolean,
+    progress: Float,
+    arcAlpha: Float,
+    contentColor: Color,
+    secondaryContentColor: Color,
+    buttonBorderColor: Color,
+    miniPlayerType: MiniPlayerType,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onLike: (songId: String) -> Unit,
+) {
+    if (miniPlayerType == MiniPlayerType.MODERN) {
+        ModernMiniPlayerContent(
+            currentSong = currentSong,
+            artworkUrl = artworkUrl,
+            isPlaying = isPlaying,
+            progress = progress,
+            arcAlpha = arcAlpha,
+            contentColor = contentColor,
+            secondaryContentColor = secondaryContentColor,
+            buttonBorderColor = buttonBorderColor,
+            onTogglePlayPause = onTogglePlayPause,
+            onLike = onLike,
+        )
+    } else {
+        VintageMiniPlayerContent(
+            currentSong = currentSong,
+            artworkUrl = artworkUrl,
+            isPlaying = isPlaying,
+            contentColor = contentColor,
+            secondaryContentColor = secondaryContentColor,
+            onTogglePlayPause = onTogglePlayPause,
+            onSkipNext = onSkipNext,
+        )
+    }
+}
+
+@Composable
+private fun ModernMiniPlayerContent(
     currentSong: SongItem,
     artworkUrl: String?,
     isPlaying: Boolean,
@@ -633,6 +732,89 @@ private fun MiniPlayerContent(
                 modifier = Modifier.size(20.dp),
                 tint = if (isLiked) MaterialTheme.colorScheme.error else secondaryContentColor,
             )
+        }
+    }
+}
+
+@Composable
+private fun VintageMiniPlayerContent(
+    currentSong: SongItem,
+    artworkUrl: String?,
+    isPlaying: Boolean,
+    contentColor: Color,
+    secondaryContentColor: Color,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp),
+    ) {
+        LoadingArtwork(
+            url = artworkUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = currentSong.title,
+                color = contentColor,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+            )
+
+            Text(
+                text = currentSong.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                color = secondaryContentColor,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onTogglePlayPause,
+                modifier = Modifier.testTag("mini_player_play"),
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                    modifier = Modifier.size(28.dp),
+                    tint = contentColor,
+                )
+            }
+
+            IconButton(
+                onClick = onSkipNext,
+                modifier = Modifier.testTag("mini_player_skip_next"),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.SkipNext,
+                    contentDescription = stringResource(R.string.next),
+                    modifier = Modifier.size(28.dp),
+                    tint = contentColor,
+                )
+            }
         }
     }
 }

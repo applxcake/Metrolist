@@ -11,7 +11,7 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
-import com.metrolist.shared.constants.AndroidMiniPlayerAnchorToNavBarKey
+
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
@@ -108,7 +108,7 @@ class Settings(
     var newPlayerDesign by preference(true)
     var showMiniplayer by preference(false)
     var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
-    var androidMiniPlayerAnchorToNavBar by preference(AndroidMiniPlayerAnchorToNavBarKey.name, false)
+
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
@@ -117,6 +117,7 @@ class Settings(
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey.name, 5f)
     var playbackSpeed by preference(PlaybackSpeedKey.name, 1f)
     var playerType by preference(PlayerType.MODERN)
+    var miniPlayerType by preference(MiniPlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
     var hidePlayerThumbnail by preference(false)
     var cropAlbumArt by preference(false)
