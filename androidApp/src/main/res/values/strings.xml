@@ -416,13 +416,20 @@
     <string name="app_font_choose">Choose font file</string>
     <string name="app_font_picker_desc">Select a TTF or OTF file. Metrolist copies it to private app storage.</string>
     <string name="app_font_system">System default</string>
-    <string name="app_font_use_system">Use system font</string>
-    <string name="app_font_use_system_desc">Remove the imported font and restore the device font</string>
+
     <string name="app_font_applied">Using %1$s</string>
     <string name="app_font_invalid">Could not use that font. Choose a valid TTF or OTF file smaller than 20 MB.</string>
     <string name="app_font_downloads">Quick font downloads</string>
     <string name="app_font_open_google_fonts">Open Google Fonts, download the family, then choose its TTF or OTF file above</string>
-    <string name="app_font_google_sans_flex">Google Sans Flex</string>
+    <string name="app_font_system_desc">System default</string>
+    <string name="app_font_google_sans">Google Sans</string>
+    <string name="app_font_google_sans_downloading">Downloading Google Sans…</string>
+    <string name="app_font_google_sans_active">Active</string>
+    <string name="app_font_google_sans_tap">Tap to download and use</string>
+    <string name="app_font_google_sans_error">Could not download Google Sans. Check your connection and try again.</string>
+    <string name="app_font_import_custom">Import a TTF or OTF file</string>
+    <string name="app_font_clear">Clear imported font</string>
+    <string name="app_font_clear_desc">Remove the imported font and restore the device default</string>
     <string name="app_font_lato">Lato</string>
     <string name="app_font_roboto">Roboto</string>
     <string name="app_font_comic_neue">Comic Neue</string>

@@ -728,7 +728,7 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
                 appearance,
                 stringResource(R.string.fonts),
                 stringResource(R.string.app_font_picker_desc),
-                keywords = "font typography ttf otf google sans lato roboto comic",
+                keywords = "font typography ttf otf google sans inter lato roboto comic maple mono",
                 icon = MetrolistIcons.Outlined.Palette,
                 toneName = "orange",
             ),
