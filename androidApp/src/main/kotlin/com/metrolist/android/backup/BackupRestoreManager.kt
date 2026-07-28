@@ -18,9 +18,14 @@ import com.metrolist.android.playback.MusicService
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
+import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
+import com.metrolist.shared.backup.legacySpeedDialIndexExpression
+import com.metrolist.shared.backup.legacyTableSourceExpression
+import com.metrolist.shared.backup.requireSupportedFormat
+import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -117,43 +122,51 @@ class BackupRestoreManager(
                     ZipInputStream(rawInput.buffered()).use { zip ->
                         var entry = zip.nextEntry
                         while (entry != null) {
-                            check(++entryCount <= MAX_ARCHIVE_ENTRIES) { "Backup contains too many entries" }
+                            check(++entryCount <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
                             when (entry.name) {
                                 BACKUP_DATABASE_ENTRY -> {
                                     check(!foundDb) { "Backup contains duplicate database entries" }
                                     foundDb = true
-                                    extractedBytes += stagedDb.outputStream().buffered().use { zip.copyTo(it, MAX_DATABASE_BYTES) }
+                                    extractedBytes +=
+                                        stagedDb.outputStream().buffered().use {
+                                            zip.copyTo(it, BackupArchiveLimits.DATABASE_BYTES)
+                                        }
                                 }
 
                                 BACKUP_SETTINGS_ENTRY -> {
                                     check(!foundSettings) { "Backup contains duplicate settings entries" }
                                     foundSettings = true
-                                    extractedBytes += stagedSettings.outputStream().buffered().use { zip.copyTo(it, MAX_SETTINGS_BYTES) }
+                                    extractedBytes +=
+                                        stagedSettings.outputStream().buffered().use {
+                                            zip.copyTo(it, BackupArchiveLimits.SETTINGS_BYTES)
+                                        }
                                 }
 
                                 LEGACY_SETTINGS_ENTRY -> {
                                     check(!foundLegacySettings) { "Backup contains duplicate legacy settings entries" }
                                     foundLegacySettings = true
                                     extractedBytes +=
-                                        stagedLegacySettings.outputStream().buffered().use { zip.copyTo(it, MAX_SETTINGS_BYTES) }
+                                        stagedLegacySettings.outputStream().buffered().use {
+                                            zip.copyTo(it, BackupArchiveLimits.SETTINGS_BYTES)
+                                        }
                                 }
 
                                 BACKUP_MANIFEST_ENTRY -> {
                                     check(manifest == null) { "Backup contains duplicate manifests" }
-                                    val bytes = zip.readLimited(MAX_MANIFEST_BYTES)
+                                    val bytes = zip.readLimited(BackupArchiveLimits.MANIFEST_BYTES)
                                     extractedBytes += bytes.size
                                     manifest = json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString())
                                 }
 
                                 "$BACKUP_DATABASE_ENTRY-wal", "$BACKUP_DATABASE_ENTRY-shm" -> {
-                                    extractedBytes += zip.discard(MAX_DATABASE_BYTES)
+                                    extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
                                 }
 
                                 else -> {
-                                    extractedBytes += zip.discard(MAX_UNKNOWN_ENTRY_BYTES)
+                                    extractedBytes += zip.discard(BackupArchiveLimits.UNKNOWN_ENTRY_BYTES)
                                 }
                             }
-                            check(extractedBytes <= MAX_TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
+                            check(extractedBytes <= BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
                             zip.closeEntry()
                             entry = zip.nextEntry
                         }
@@ -163,9 +176,7 @@ class BackupRestoreManager(
                 if (!foundDb && !foundSettings && !foundLegacySettings) {
                     error("Backup does not contain Metrolist data")
                 }
-                manifest?.let {
-                    require(it.formatVersion in 1..BackupManifest.CURRENT_FORMAT_VERSION) { "Unsupported backup format" }
-                }
+                manifest?.requireSupportedFormat()
 
                 restoreStage = RestoreStage.READING_SETTINGS
                 val restoredSettings =
@@ -390,11 +401,13 @@ class BackupRestoreManager(
                             val sourceColumns =
                                 buildList {
                                     if (columns.isNotEmpty()) add(columns)
-                                    if (needsSpeedDialIndex) add("(ROW_NUMBER() OVER (ORDER BY createDate,id)-1)")
+                                    if (needsSpeedDialIndex) add(legacySpeedDialIndexExpression(sourceTable))
                                     if (needsCachedAudioKind) add("'CACHE'")
                                 }.joinToString(",")
+                            val sourceTableSql = legacyTableSourceExpression(sourceTable, needsSpeedDialIndex)
                             execSQL(
-                                "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) SELECT $sourceColumns FROM legacy.${sourceTable.sqlIdentifier()}",
+                                "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) " +
+                                    "SELECT $sourceColumns FROM $sourceTableSql",
                             )
                         }
                     }
@@ -616,25 +629,8 @@ class BackupRestoreManager(
     }
 
     companion object {
-        private const val MAX_DATABASE_BYTES = 512L * 1024L * 1024L
-        private const val MAX_SETTINGS_BYTES = 10L * 1024L * 1024L
-        private const val MAX_MANIFEST_BYTES = 64L * 1024L
-        private const val MAX_UNKNOWN_ENTRY_BYTES = 10L * 1024L * 1024L
-        private const val MAX_ARCHIVE_ENTRIES = 16
-        private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 600L * 1024L * 1024L
         private val VERSION_ONE_EXPLICIT_TABLES =
             setOf("song", "artist", "playlist", "song_artist_map", "playlist_song_map")
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
-
-internal fun shouldConvertRestoredDatabase(
-    backupVersion: Int,
-    backupIdentityHash: String?,
-    currentVersion: Int,
-    currentIdentityHash: String?,
-): Boolean =
-    backupVersion < currentVersion ||
-        backupIdentityHash == null ||
-        currentIdentityHash == null ||
-        backupIdentityHash != currentIdentityHash

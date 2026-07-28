@@ -1,0 +1,46 @@
+package com.metrolist.shared.backup
+
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class BackupFormatTest {
+    @Test
+    fun currentAndOlderFormatsAreSupported() {
+        BackupManifest(1, BackupPlatform.ANDROID).requireSupportedFormat()
+        BackupManifest(BackupManifest.CURRENT_FORMAT_VERSION, BackupPlatform.DESKTOP).requireSupportedFormat()
+    }
+
+    @Test
+    fun newerFormatIsRejected() {
+        assertFailsWith<IllegalArgumentException> {
+            BackupManifest(BackupManifest.CURRENT_FORMAT_VERSION + 1, BackupPlatform.DESKTOP).requireSupportedFormat()
+        }
+    }
+
+    @Test
+    fun databaseCompatibilityUsesVersionAndRoomIdentity() {
+        assertTrue(shouldConvertRestoredDatabase(44, "old", 45, "current"))
+        assertTrue(shouldConvertRestoredDatabase(45, null, 45, "current"))
+        assertTrue(shouldConvertRestoredDatabase(45, "current", 45, null))
+        assertTrue(shouldConvertRestoredDatabase(45, "legacy", 45, "current"))
+        assertFalse(shouldConvertRestoredDatabase(45, "current", 45, "current"))
+    }
+
+    @Test
+    fun newerDatabaseVersionIsRejected() {
+        assertFailsWith<IllegalArgumentException> {
+            shouldConvertRestoredDatabase(46, "future", 45, "current")
+        }
+    }
+
+    @Test
+    fun legacySpeedDialIndexAvoidsWindowFunctionsAndEscapesTheTable() {
+        val expression = legacySpeedDialIndexExpression("speed_\"dial")
+
+        assertFalse(expression.contains("OVER", ignoreCase = true))
+        assertTrue(expression.contains("legacy.\"speed_\"\"dial\""))
+        assertTrue(legacyTableSourceExpression("speed_\"dial", needsSpeedDialIndex = true).endsWith(" AS legacy_speed_dial"))
+    }
+}

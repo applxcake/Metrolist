@@ -4,9 +4,14 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
+import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
+import com.metrolist.shared.backup.legacySpeedDialIndexExpression
+import com.metrolist.shared.backup.legacyTableSourceExpression
+import com.metrolist.shared.backup.requireSupportedFormat
+import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.PortableSettings
@@ -84,7 +89,7 @@ object DesktopBackupRestoreManager {
             ZipInputStream(source.inputStream().buffered()).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
-                    check(++entryCount <= MAX_ARCHIVE_ENTRIES) { "Backup contains too many entries" }
+                    check(++entryCount <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
                     val destination =
                         when (entry.name) {
                             BACKUP_DATABASE_ENTRY -> File(restoreDir, BACKUP_DATABASE_ENTRY)
@@ -94,46 +99,57 @@ object DesktopBackupRestoreManager {
                         }
                     if (entry.name == BACKUP_MANIFEST_ENTRY) {
                         check(manifest == null) { "Backup contains duplicate manifests" }
-                        val bytes = zip.readLimited(MAX_MANIFEST_BYTES)
+                        val bytes = zip.readLimited(BackupArchiveLimits.MANIFEST_BYTES)
                         extractedBytes += bytes.size
                         manifest = json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString())
                     } else if (destination != null) {
                         check(!destination.exists()) { "Backup contains duplicate ${entry.name}" }
-                        val limit = if (entry.name == BACKUP_DATABASE_ENTRY) MAX_DATABASE_BYTES else MAX_SETTINGS_BYTES
+                        val limit =
+                            if (entry.name == BACKUP_DATABASE_ENTRY) {
+                                BackupArchiveLimits.DATABASE_BYTES
+                            } else {
+                                BackupArchiveLimits.SETTINGS_BYTES
+                            }
                         extractedBytes += destination.outputStream().buffered().use { zip.copyTo(it, limit) }
                         restrictToOwner(destination, directory = false)
                         foundData = true
                     } else if (entry.name == "$BACKUP_DATABASE_ENTRY-wal" || entry.name == "$BACKUP_DATABASE_ENTRY-shm") {
-                        extractedBytes += zip.discard(MAX_DATABASE_BYTES)
+                        extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
                     } else {
-                        extractedBytes += zip.discard(MAX_UNKNOWN_ENTRY_BYTES)
+                        extractedBytes += zip.discard(BackupArchiveLimits.UNKNOWN_ENTRY_BYTES)
                     }
-                    check(extractedBytes <= MAX_TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
+                    check(extractedBytes <= BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
                     zip.closeEntry()
                     entry = zip.nextEntry
                 }
             }
             check(foundData) { "Backup does not contain Metrolist data" }
-            manifest?.let { require(it.formatVersion in 1..BackupManifest.CURRENT_FORMAT_VERSION) { "Unsupported backup format" } }
-            File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)?.let {
+            manifest?.requireSupportedFormat()
+            val portableSettings = File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)
+            portableSettings?.let {
                 json.decodeFromString(PortableSettings.serializer(), it.readText()).also(Settings.shared::validatePortableSettings)
             }
-            if (foundLegacySettings) {
+            if (foundLegacySettings && portableSettings == null) {
                 val portable = readLegacySettings(File(restoreDir, LEGACY_SETTINGS_ENTRY))
                 File(restoreDir, BACKUP_SETTINGS_ENTRY).writeText(json.encodeToString(PortableSettings.serializer(), portable))
                 restrictToOwner(File(restoreDir, BACKUP_SETTINGS_ENTRY), directory = false)
-                File(restoreDir, LEGACY_SETTINGS_ENTRY).delete()
             }
+            File(restoreDir, LEGACY_SETTINGS_ENTRY).delete()
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
                 val version = validateDatabase(staged)
                 ensureCurrentDatabaseExists()
                 val requiresConversion =
-                    version < DATABASE_VERSION || databaseIdentityHash(staged) != databaseIdentityHash(databaseFile)
+                    shouldConvertRestoredDatabase(
+                        backupVersion = version,
+                        backupIdentityHash = databaseIdentityHash(staged),
+                        currentVersion = DATABASE_VERSION,
+                        currentIdentityHash = databaseIdentityHash(databaseFile),
+                    )
                 if (requiresConversion) convertLegacyDatabase(staged)
             }
             File(restoreDir, MARKER).writeText("1")
             restrictToOwner(File(restoreDir, MARKER), directory = false)
-        }
+        }.onFailure { restoreDir.deleteRecursively() }
 
     fun applyPendingRestore(settings: Settings): Boolean {
         if (!File(restoreDir, MARKER).exists()) return false
@@ -300,11 +316,13 @@ object DesktopBackupRestoreManager {
                             val sourceColumns =
                                 buildList {
                                     if (sqlColumns.isNotEmpty()) add(sqlColumns)
-                                    if (needsSpeedDialIndex) add("(ROW_NUMBER() OVER (ORDER BY createDate,id)-1)")
+                                    if (needsSpeedDialIndex) add(legacySpeedDialIndexExpression(sourceTable))
                                     if (needsCachedAudioKind) add("'CACHE'")
                                 }.joinToString(",")
+                            val sourceTableSql = legacyTableSourceExpression(sourceTable, needsSpeedDialIndex)
                             statement.executeUpdate(
-                                "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) SELECT $sourceColumns FROM legacy.${sourceTable.sqlIdentifier()}",
+                                "INSERT INTO main.${table.sqlIdentifier()} ($targetColumns) " +
+                                    "SELECT $sourceColumns FROM $sourceTableSql",
                             )
                         }
                     }
@@ -504,12 +522,6 @@ object DesktopBackupRestoreManager {
     private fun String.sqlIdentifier(): String = "\"${replace("\"", "\"\"")}\""
 
     private const val MARKER = "ready"
-    private const val MAX_DATABASE_BYTES = 512L * 1024L * 1024L
-    private const val MAX_SETTINGS_BYTES = 10L * 1024L * 1024L
-    private const val MAX_MANIFEST_BYTES = 64L * 1024L
-    private const val MAX_UNKNOWN_ENTRY_BYTES = 10L * 1024L * 1024L
-    private const val MAX_ARCHIVE_ENTRIES = 16
-    private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 600L * 1024L * 1024L
     private val VERSION_ONE_EXPLICIT_TABLES =
         setOf("song", "artist", "playlist", "song_artist_map", "playlist_song_map")
 }
