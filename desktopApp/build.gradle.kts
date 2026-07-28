@@ -185,6 +185,7 @@ tasks.withType<JavaExec>().configureEach {
 
         // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
         environment("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+        environment("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
 
         // Detect cursor theme/size so Skiko (native code) picks them up from the
         // process environment at JVM startup — injecting later via libc.setenv or
@@ -295,6 +296,9 @@ compose.desktop {
             .set(false)
 
         mainClass = "com.metrolist.desktop.MainKt"
+        localProperties.getProperty("compose.desktop.javaHome")?.let {
+            javaHome = it
+        }
         jvmArgs +=
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
@@ -560,6 +564,7 @@ export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"
 # ── WebView compatibility (fix black screen / GBM errors) ────────────────────
 # WebKitGTK (used by Wry) often fails with GBM errors on certain drivers/Wayland.
 export WEBKIT_DISABLE_DMABUF_RENDERER=1
+export WEBKIT_DISABLE_COMPOSITING_MODE=1
 
 # ── Cursor theme / size detection ────────────────────────────────────────────
 if [ -z "$XCURSOR_THEME" ]; then

@@ -19,6 +19,7 @@ import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
+import org.freedesktop.dbus.exceptions.DBusException
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.types.Variant
@@ -47,7 +48,25 @@ object MprisManager {
             try {
                 println("[MPRIS] Initializing (V14)...")
                 localConnection = DBusConnectionBuilder.forSessionBus().build()
-                localConnection.requestBusName("org.mpris.MediaPlayer2.metrolist")
+                
+                val primaryName = "org.mpris.MediaPlayer2.metrolist"
+                try {
+                    // Try to claim the primary name. Don't queue if taken.
+                    localConnection.requestBusName(primaryName)
+                } catch (e: DBusException) {
+                    // If primary name is taken, try a unique name with PID
+                    val pid = java.lang.management.ManagementFactory.getRuntimeMXBean().name.split("@")[0]
+                    val fallbackName = "$primaryName.instance$pid"
+                    try {
+                        localConnection.requestBusName(fallbackName)
+                    } catch (e2: Exception) {
+                        // If even fallback fails, just give up on MPRIS for this instance
+                        println("[MPRIS] Could not claim any bus name. MPRIS disabled for this instance.")
+                        closeConnection(localConnection)
+                        return@launch
+                    }
+                }
+
                 val localPlayer = MprisMediaPlayer()
                 localConnection.exportObject("/org/mpris/MediaPlayer2", localPlayer)
                 val published =
@@ -67,6 +86,10 @@ object MprisManager {
                 }
                 observePlayerState()
                 println("[MPRIS] Initialization complete")
+            } catch (e: DBusException) {
+                // This is caught if the session bus is not available at all
+                println("[MPRIS] DBus session bus not available, MPRIS disabled.")
+                localConnection?.let(::closeConnection)
             } catch (e: Throwable) {
                 localConnection?.let { failedConnection ->
                     synchronized(lifecycleLock) {
