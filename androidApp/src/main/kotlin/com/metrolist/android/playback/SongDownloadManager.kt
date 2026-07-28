@@ -328,7 +328,7 @@ class SongDownloadManager(
         val indeterminate = running != null && activeTask?.totalBytes == null
         val action = if (paused) ACTION_RESUME_ALL else ACTION_PAUSE_ALL
         val actionText = if (paused) R.string.download_resume_all else R.string.download_pause_all
-        val actionIcon = if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause
+        val actionIcon = if (paused) R.drawable.ic_notification_play else R.drawable.ic_notification_pause
 
         return NotificationCompat
             .Builder(context, CHANNEL_ID)
@@ -353,7 +353,7 @@ class SongDownloadManager(
             .setProgress(maxProgress, processedProgress, indeterminate)
             .addAction(actionIcon, context.getString(actionText), actionPendingIntent(action))
             .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
+                R.drawable.ic_notification_close,
                 context.getString(R.string.download_cancel_all),
                 actionPendingIntent(ACTION_CANCEL_ALL),
             ).build()

@@ -1,17 +1,10 @@
+@file:Suppress("ktlint:standard:max-line-length")
+
 package com.metrolist.shared.ui.icons
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.unit.dp
 
-/**
- * Custom Material Design icons for Metrolist.
- * Replaces the material-icons-extended dependency entirely.
- * Filled/Outlined/Rounded icons are in separate files (MetrolistIconsFilled.kt, etc.).
- * AutoMirrored icons are defined inline (Kotlin can't resolve nested objects through delegation).
- */
+/** Material Symbols used throughout the Android, shared, and desktop UI. */
 object MetrolistIcons {
     val Filled: MetrolistIconsFilled = MetrolistIconsFilled
     val Default: MetrolistIconsFilled = MetrolistIconsFilled
@@ -20,614 +13,233 @@ object MetrolistIcons {
 
     object AutoMirrored {
         object Filled {
-            val ArrowBack: ImageVector
-                get() =
-                    _am_Filled_ArrowBack ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.ArrowBack",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString("M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z")
-                                        .toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_ArrowBack = it }
-            private var _am_Filled_ArrowBack: ImageVector? = null
+            val ArrowBack: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.ArrowBack",
+                    pathData = "m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z",
+                    autoMirror = true,
+                )
+            }
 
-            val ArrowForward: ImageVector
-                get() =
-                    _am_Filled_ArrowForward ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.ArrowForward",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString("M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z")
-                                        .toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_ArrowForward = it }
-            private var _am_Filled_ArrowForward: ImageVector? = null
+            val ArrowForward: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.ArrowForward",
+                    pathData = "M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z",
+                    autoMirror = true,
+                )
+            }
 
-            val KeyboardArrowLeft: ImageVector
-                get() =
-                    _am_Filled_KeyboardArrowLeft ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.KeyboardArrowLeft",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString("M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z")
-                                        .toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_KeyboardArrowLeft = it }
-            private var _am_Filled_KeyboardArrowLeft: ImageVector? = null
+            val KeyboardArrowLeft: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.KeyboardArrowLeft",
+                    pathData = "M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z",
+                    autoMirror = true,
+                )
+            }
 
-            val KeyboardArrowRight: ImageVector
-                get() =
-                    _am_Filled_KeyboardArrowRight ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.KeyboardArrowRight",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString("M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z")
-                                        .toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_KeyboardArrowRight = it }
-            private var _am_Filled_KeyboardArrowRight: ImageVector? = null
+            val KeyboardArrowRight: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.KeyboardArrowRight",
+                    pathData = "M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z",
+                    autoMirror = true,
+                )
+            }
 
-            val List: ImageVector
-                get() =
-                    _am_Filled_List ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.List",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_List = it }
-            private var _am_Filled_List: ImageVector? = null
+            val List: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.List",
+                    pathData = "M280-600v-80h560v80H280Zm0 160v-80h560v80H280Zm0 160v-80h560v80H280ZM160-600q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680q17 0 28.5 11.5T200-640q0 17-11.5 28.5T160-600Zm0 160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440Zm0 160q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320q0 17-11.5 28.5T160-280Z",
+                    autoMirror = true,
+                )
+            }
 
-            val Login: ImageVector
-                get() =
-                    _am_Filled_Login ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.Login",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_Login = it }
-            private var _am_Filled_Login: ImageVector? = null
+            val Login: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.Login",
+                    pathData = "M480-120v-80h280v-560H480v-80h280q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H480Zm-80-160-55-58 102-102H120v-80h327L345-622l55-58 200 200-200 200Z",
+                    autoMirror = true,
+                )
+            }
 
-            val Logout: ImageVector
-                get() =
-                    _am_Filled_Logout ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.Logout",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_Logout = it }
-            private var _am_Filled_Logout: ImageVector? = null
+            val Logout: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.Logout",
+                    pathData = "M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h280v80H200Zm440-160-55-58 102-102H360v-80h327L585-622l55-58 200 200-200 200Z",
+                    autoMirror = true,
+                )
+            }
 
-            val MenuOpen: ImageVector
-                get() =
-                    _am_Filled_MenuOpen ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.MenuOpen",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M3 18h13v-2H3v2zm0-5h10v-2H3v2zm0-7v2h13V6H3zm18 9.59L17.42 12 21 8.41 19.59 7l-5 5 5 5L21 15.59z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_MenuOpen = it }
-            private var _am_Filled_MenuOpen: ImageVector? = null
+            val MenuOpen: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.MenuOpen",
+                    pathData = "M120-240v-80h520v80H120Zm664-40L584-480l200-200 56 56-144 144 144 144-56 56ZM120-440v-80h400v80H120Zm0-200v-80h520v80H120Z",
+                    autoMirror = true,
+                )
+            }
 
-            val OpenInNew: ImageVector
-                get() =
-                    _am_Filled_OpenInNew ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.OpenInNew",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_OpenInNew = it }
-            private var _am_Filled_OpenInNew: ImageVector? = null
+            val OpenInNew: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.OpenInNew",
+                    pathData = "M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h560v-280h80v280q0 33-23.5 56.5T760-120H200Zm188-212-56-56 372-372H560v-80h280v280h-80v-144L388-332Z",
+                    autoMirror = true,
+                )
+            }
 
-            val PlaylistAdd: ImageVector
-                get() =
-                    _am_Filled_PlaylistAdd ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.PlaylistAdd",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_PlaylistAdd = it }
-            private var _am_Filled_PlaylistAdd: ImageVector? = null
+            val PlaylistAdd: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.PlaylistAdd",
+                    pathData = "M120-320v-80h280v80H120Zm0-160v-80h440v80H120Zm0-160v-80h440v80H120Zm520 480v-160H480v-80h160v-160h80v160h160v80H720v160h-80Z",
+                    autoMirror = true,
+                )
+            }
 
-            val QueueMusic: ImageVector
-                get() =
-                    _am_Filled_QueueMusic ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.QueueMusic",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M2,12V10H14V12H2ZM2,16V14H10V16H2ZM2,8V6H14V8H2ZM17,20Q15.75,20 14.875,19.125Q14,18.25 14,17Q14,15.75 14.875,14.875Q15.75,14 17,14Q17.225,14 17.475,14.025Q17.725,14.05 18,14.15V8H22V10H20V17Q20,18.25 19.125,19.125Q18.25,20 17,20Z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_QueueMusic = it }
-            private var _am_Filled_QueueMusic: ImageVector? = null
+            val QueueMusic: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.QueueMusic",
+                    pathData = "M640-160q-50 0-85-35t-35-85q0-50 35-85t85-35q11 0 21 1.5t19 6.5v-328h200v80H760v360q0 50-35 85t-85 35ZM120-320v-80h320v80H120Zm0-160v-80h480v80H120Zm0-160v-80h480v80H120Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeDown: ImageVector
-                get() =
-                    _am_Filled_VolumeDown ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.VolumeDown",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_VolumeDown = it }
-            private var _am_Filled_VolumeDown: ImageVector? = null
+            val VolumeDown: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.VolumeDown",
+                    pathData = "M200-360v-240h160l200-200v640L360-360H200Zm440 40v-322q45 21 72.5 65t27.5 97q0 53-27.5 96T640-320Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeMute: ImageVector
-                get() =
-                    _am_Filled_VolumeMute ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.VolumeMute",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData = PathParser().parsePathString("M7 9v6h4l5 5V4l-5 5H7z").toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_VolumeMute = it }
-            private var _am_Filled_VolumeMute: ImageVector? = null
+            val VolumeMute: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.VolumeMute",
+                    pathData = "M280-360v-240h160l200-200v640L440-360H280Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeOff: ImageVector
-                get() =
-                    _am_Filled_VolumeOff ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.VolumeOff",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_VolumeOff = it }
-            private var _am_Filled_VolumeOff: ImageVector? = null
+            val VolumeOff: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.VolumeOff",
+                    pathData = "M792-56 671-177q-25 16-53 27.5T560-131v-82q14-5 27.5-10t25.5-12L480-368v208L280-360H120v-240h128L56-792l56-56 736 736-56 56Zm-8-232-58-58q17-31 25.5-65t8.5-70q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 53-14.5 102T784-288ZM650-422l-90-90v-130q47 22 73.5 66t26.5 96q0 15-2.5 29.5T650-422ZM480-592 376-696l104-104v208Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeUp: ImageVector
-                get() =
-                    _am_Filled_VolumeUp ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Filled.VolumeUp",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Filled_VolumeUp = it }
-            private var _am_Filled_VolumeUp: ImageVector? = null
+            val VolumeUp: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.VolumeUp",
+                    pathData = "M560-131v-82q90-26 145-100t55-168q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 127-78 224.5T560-131ZM120-360v-240h160l200-200v640L280-360H120Zm440 40v-322q47 22 73.5 66t26.5 96q0 51-26.5 94.5T560-320Z",
+                    autoMirror = true,
+                )
+            }
         }
 
         object Outlined {
-            val FormatListBulleted: ImageVector
-                get() =
-                    _am_Outlined_FormatListBulleted ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.FormatListBulleted",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M11 7h6v2h-6V7zm0 4h6v2h-6v-2zm0 4h6v2h-6v-2zM7 7h2v2H7V7zm0 4h2v2H7v-2zm0 4h2v2H7v-2z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_FormatListBulleted = it }
-            private var _am_Outlined_FormatListBulleted: ImageVector? = null
+            val FormatListBulleted: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.FormatListBulleted",
+                    pathData = "M360-200v-80h480v80H360Zm0-240v-80h480v80H360Zm0-240v-80h480v80H360ZM200-160q-33 0-56.5-23.5T120-240q0-33 23.5-56.5T200-320q33 0 56.5 23.5T280-240q0 33-23.5 56.5T200-160Zm0-240q-33 0-56.5-23.5T120-480q0-33 23.5-56.5T200-560q33 0 56.5 23.5T280-480q0 33-23.5 56.5T200-400Zm-56.5-263.5Q120-687 120-720t23.5-56.5Q167-800 200-800t56.5 23.5Q280-753 280-720t-23.5 56.5Q233-640 200-640t-56.5-23.5Z",
+                    autoMirror = true,
+                )
+            }
 
-            val List: ImageVector
-                get() =
-                    _am_Outlined_List ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.List",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_List = it }
-            private var _am_Outlined_List: ImageVector? = null
+            val List: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.List",
+                    pathData = "M280-600v-80h560v80H280Zm0 160v-80h560v80H280Zm0 160v-80h560v80H280ZM160-600q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680q17 0 28.5 11.5T200-640q0 17-11.5 28.5T160-600Zm0 160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440Zm0 160q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320q0 17-11.5 28.5T160-280Z",
+                    autoMirror = true,
+                )
+            }
 
-            val Login: ImageVector
-                get() =
-                    _am_Outlined_Login ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.Login",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_Login = it }
-            private var _am_Outlined_Login: ImageVector? = null
+            val Login: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.Login",
+                    pathData = "M480-120v-80h280v-560H480v-80h280q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H480Zm-80-160-55-58 102-102H120v-80h327L345-622l55-58 200 200-200 200Z",
+                    autoMirror = true,
+                )
+            }
 
-            val Logout: ImageVector
-                get() =
-                    _am_Outlined_Logout ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.Logout",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_Logout = it }
-            private var _am_Outlined_Logout: ImageVector? = null
+            val Logout: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.Logout",
+                    pathData = "M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h280v80H200Zm440-160-55-58 102-102H360v-80h327L585-622l55-58 200 200-200 200Z",
+                    autoMirror = true,
+                )
+            }
 
-            val NavigateNext: ImageVector
-                get() =
-                    _am_Outlined_NavigateNext ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.NavigateNext",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString("M10.02 6L8.61 7.41 13.19 12l-4.58 4.59L10.02 18l6-6-6-6z")
-                                        .toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_NavigateNext = it }
-            private var _am_Outlined_NavigateNext: ImageVector? = null
+            val NavigateNext: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.NavigateNext",
+                    pathData = "M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z",
+                    autoMirror = true,
+                )
+            }
 
-            val PlaylistAdd: ImageVector
-                get() =
-                    _am_Outlined_PlaylistAdd ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.PlaylistAdd",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_PlaylistAdd = it }
-            private var _am_Outlined_PlaylistAdd: ImageVector? = null
+            val PlaylistAdd: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.PlaylistAdd",
+                    pathData = "M120-320v-80h280v80H120Zm0-160v-80h440v80H120Zm0-160v-80h440v80H120Zm520 480v-160H480v-80h160v-160h80v160h160v80H720v160h-80Z",
+                    autoMirror = true,
+                )
+            }
 
-            val QueueMusic: ImageVector
-                get() =
-                    _am_Outlined_QueueMusic ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.QueueMusic",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M2,12V10H14V12H2ZM2,16V14H10V16H2ZM2,8V6H14V8H2ZM17,20Q15.75,20 14.875,19.125Q14,18.25 14,17Q14,15.75 14.875,14.875Q15.75,14 17,14Q17.225,14 17.475,14.025Q17.725,14.05 18,14.15V8H22V10H20V17Q20,18.25 19.125,19.125Q18.25,20 17,20Z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_QueueMusic = it }
-            private var _am_Outlined_QueueMusic: ImageVector? = null
+            val QueueMusic: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.QueueMusic",
+                    pathData = "M640-160q-50 0-85-35t-35-85q0-50 35-85t85-35q11 0 21 1.5t19 6.5v-328h200v80H760v360q0 50-35 85t-85 35ZM120-320v-80h320v80H120Zm0-160v-80h480v80H120Zm0-160v-80h480v80H120Z",
+                    autoMirror = true,
+                )
+            }
 
-            val TrendingUp: ImageVector
-                get() =
-                    _am_Outlined_TrendingUp ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.TrendingUp",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString("M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6h-6z")
-                                        .toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_TrendingUp = it }
-            private var _am_Outlined_TrendingUp: ImageVector? = null
+            val TrendingUp: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.TrendingUp",
+                    pathData = "m136-240-56-56 296-298 160 160 208-206H640v-80h240v240h-80v-104L536-320 376-480 136-240Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeDown: ImageVector
-                get() =
-                    _am_Outlined_VolumeDown ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.VolumeDown",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M16 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02 0-1.77-1.02-3.29-2.5-4.03zM5 9v6h4l5 5V4L9 9H5zm7-.17v6.34L9.83 13H7v-2h2.83L12 8.83z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_VolumeDown = it }
-            private var _am_Outlined_VolumeDown: ImageVector? = null
+            val VolumeDown: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.VolumeDown",
+                    pathData = "M200-360v-240h160l200-200v640L360-360H200Zm440 40v-322q45 21 72.5 65t27.5 97q0 53-27.5 96T640-320ZM480-606l-86 86H280v80h114l86 86v-252ZM380-480Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeMute: ImageVector
-                get() =
-                    _am_Outlined_VolumeMute ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.VolumeMute",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString("M7 9v6h4l5 5V4l-5 5H7zm6 8.17L9.83 13H9v-2h.83L13 6.83v10.34z")
-                                        .toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_VolumeMute = it }
-            private var _am_Outlined_VolumeMute: ImageVector? = null
+            val VolumeMute: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.VolumeMute",
+                    pathData = "M280-360v-240h160l200-200v640L440-360H280Zm80-80h114l86 86v-252l-86 86H360v80Zm100-40Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeOff: ImageVector
-                get() =
-                    _am_Outlined_VolumeOff ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.VolumeOff",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M4.34 2.93L2.93 4.34 7.29 8.7 7 9H3v6h4l5 5v-6.59l4.18 4.18c-.65.52-1.4.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81l2.61 2.61 1.41-1.41L4.34 2.93zM12 4v4.59l2.95 2.95c.03-.16.05-.33.05-.5 0-1.2-.53-2.27-1.38-3.02.14-.25.25-.53.33-.83.17-.66.13-1.37-.1-2 .23-.06.48-.09.75-.09 1.08 0 2.09.42 2.84 1.12V4.73c-.73-.45-1.56-.73-2.44-.73-.71 0-1.39.16-2 .42zm1.88 9.12L12 12.24v4.93l1.88-1.93v-1.12z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_VolumeOff = it }
-            private var _am_Outlined_VolumeOff: ImageVector? = null
+            val VolumeOff: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.VolumeOff",
+                    pathData = "M792-56 671-177q-25 16-53 27.5T560-131v-82q14-5 27.5-10t25.5-12L480-368v208L280-360H120v-240h128L56-792l56-56 736 736-56 56Zm-8-232-58-58q17-31 25.5-65t8.5-70q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 53-14.5 102T784-288ZM650-422l-90-90v-130q47 22 73.5 66t26.5 96q0 15-2.5 29.5T650-422ZM480-592 376-696l104-104v208Zm-80 238v-94l-72-72H200v80h114l86 86Zm-36-130Z",
+                    autoMirror = true,
+                )
+            }
 
-            val VolumeUp: ImageVector
-                get() =
-                    _am_Outlined_VolumeUp ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Outlined.VolumeUp",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M3 9v6h4l5 5V4L7 9H3zm7-.17v6.34L7.83 13H5v-2h2.83L10 8.83zM16.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.73v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Outlined_VolumeUp = it }
-            private var _am_Outlined_VolumeUp: ImageVector? = null
+            val VolumeUp: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Outlined.VolumeUp",
+                    pathData = "M560-131v-82q90-26 145-100t55-168q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 127-78 224.5T560-131ZM120-360v-240h160l200-200v640L280-360H120Zm440 40v-322q47 22 73.5 66t26.5 96q0 51-26.5 94.5T560-320ZM400-606l-86 86H200v80h114l86 86v-252ZM300-480Z",
+                    autoMirror = true,
+                )
+            }
         }
 
         object Rounded {
-            val QueueMusic: ImageVector
-                get() =
-                    _am_Rounded_QueueMusic ?: ImageVector
-                        .Builder(
-                            name = "AutoMirrored.Rounded.QueueMusic",
-                            defaultWidth = 24.dp,
-                            defaultHeight = 24.dp,
-                            viewportWidth = 24f,
-                            viewportHeight = 24f,
-                        ).apply {
-                            addPath(
-                                pathData =
-                                    PathParser()
-                                        .parsePathString(
-                                            "M2,12V10H14V12H2ZM2,16V14H10V16H2ZM2,8V6H14V8H2ZM17,20Q15.75,20 14.875,19.125Q14,18.25 14,17Q14,15.75 14.875,14.875Q15.75,14 17,14Q17.225,14 17.475,14.025Q17.725,14.05 18,14.15V8H22V10H20V17Q20,18.25 19.125,19.125Q18.25,20 17,20Z",
-                                        ).toNodes(),
-                                fill = SolidColor(Color.Black),
-                            )
-                        }.build()
-                        .also { _am_Rounded_QueueMusic = it }
-            private var _am_Rounded_QueueMusic: ImageVector? = null
+            val QueueMusic: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Rounded.QueueMusic",
+                    pathData = "M640-160q-50 0-85-35t-35-85q0-50 35-85t85-35q11 0 21 1.5t19 6.5v-288q0-17 11.5-28.5T720-720h120q17 0 28.5 11.5T880-680q0 17-11.5 28.5T840-640h-80v360q0 50-35 85t-85 35ZM160-320q-17 0-28.5-11.5T120-360q0-17 11.5-28.5T160-400h240q17 0 28.5 11.5T440-360q0 17-11.5 28.5T400-320H160Zm0-160q-17 0-28.5-11.5T120-520q0-17 11.5-28.5T160-560h400q17 0 28.5 11.5T600-520q0 17-11.5 28.5T560-480H160Zm0-160q-17 0-28.5-11.5T120-680q0-17 11.5-28.5T160-720h400q17 0 28.5 11.5T600-680q0 17-11.5 28.5T560-640H160Z",
+                    autoMirror = true,
+                )
+            }
         }
     }
 }

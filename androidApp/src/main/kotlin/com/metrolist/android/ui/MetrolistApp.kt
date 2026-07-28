@@ -710,7 +710,7 @@ fun MetrolistApp(
                                                 }
                                                 IconButton(onClick = { navigator.navigate(Screen.Statistics) }) {
                                                     Icon(
-                                                        MetrolistIcons.Filled.Whatshot,
+                                                        MetrolistIcons.Filled.BarChart4Bars,
                                                         contentDescription = stringResource(R.string.statistics),
                                                         modifier = Modifier.size(24.dp),
                                                     )

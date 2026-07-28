@@ -431,5 +431,5 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
     }
 }
 
-private val MyStatsIcon = MetrolistIcons.Outlined.Whatshot
+private val MyStatsIcon = MetrolistIcons.Outlined.BarChart4Bars
 private val MyTogetherIcon = MetrolistIcons.Outlined.Group
