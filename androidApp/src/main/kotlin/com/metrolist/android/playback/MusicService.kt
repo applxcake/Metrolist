@@ -67,6 +67,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
@@ -1315,7 +1316,7 @@ class MusicService :
                 Timber.tag("DiscordSvc").i("syncDiscordState: not ready, attempting reconnect")
                 discordScope.launch {
                     if (!DiscordRpcManager.isInitialized()) {
-                        DiscordRpcManager.init(this@MusicService)
+                        DiscordRpcManager.init(GlobalYouTube.client)
                     }
                     DiscordRpcManager.reconnectWithToken(token)
                 }
@@ -1592,7 +1593,7 @@ class MusicService :
         discordRuntimeInitialized = true
 
         if (!DiscordRpcManager.isInitialized()) {
-            DiscordRpcManager.init(this@MusicService)
+            DiscordRpcManager.init(GlobalYouTube.client)
         }
 
         val intentFilter =
@@ -1662,7 +1663,7 @@ class MusicService :
                     }
                     if (!discordRpcEnabled) return@collectLatest
                     if (!DiscordRpcManager.isInitialized()) {
-                        DiscordRpcManager.init(this@MusicService)
+                        DiscordRpcManager.init(GlobalYouTube.client)
                     }
                     if (!DiscordRpcManager.isAuthorized()) {
                         DiscordRpcManager.reconnectWithToken(token)

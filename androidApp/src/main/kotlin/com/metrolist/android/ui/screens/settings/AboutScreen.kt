@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
-import com.metrolist.android.discord.openDiscordUrl
+import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem

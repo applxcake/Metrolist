@@ -92,6 +92,7 @@ import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTemplateRenderer
 import com.metrolist.shared.discord.openDiscordUrl
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection.PlaybackState
 import com.metrolist.android.ui.component.Material3SettingsGroup
@@ -360,7 +361,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
 
     LaunchedEffect(discordRPC) {
         if (discordRPC && !DiscordRpcManager.isInitialized()) {
-            DiscordRpcManager.init(context)
+            DiscordRpcManager.init(GlobalYouTube.client)
         }
     }
 
@@ -495,7 +496,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                     discordRPC = it
                     Settings.shared.enableDiscordIntegration = it
                     if (it && !DiscordRpcManager.isInitialized()) {
-                        DiscordRpcManager.init(context)
+                        DiscordRpcManager.init(GlobalYouTube.client)
                     }
                     onPrefChanged()
                 },
@@ -577,7 +578,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                                 },
                                 onClick = {
                                     if (!DiscordRpcManager.isInitialized()) {
-                                        DiscordRpcManager.init(context)
+                                        DiscordRpcManager.init(GlobalYouTube.client)
                                     }
                                     DiscordRpcManager.clearLastError()
 
