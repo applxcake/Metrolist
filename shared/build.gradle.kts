@@ -165,7 +165,8 @@ val generateBuildConfig =
                 .gradleProperty("LASTFM_API_KEY")
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
-                .orElse(localProperties.getProperty("LASTFM_API_KEY").orEmpty())
+                .orElse(providers.provider { localProperties.getProperty("LASTFM_API_KEY").orEmpty() }.filter { it.isNotEmpty() })
+                .orElse(providers.provider { "" })
                 .get()
                 .trim()
         val lastFmSecret =
@@ -173,7 +174,8 @@ val generateBuildConfig =
                 .gradleProperty("LASTFM_SECRET")
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
-                .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
+                .orElse(providers.provider { localProperties.getProperty("LASTFM_SECRET").orEmpty() }.filter { it.isNotEmpty() })
+                .orElse(providers.provider { "" })
                 .get()
                 .trim()
         inputs.property("lastFmKey", lastFmKey)

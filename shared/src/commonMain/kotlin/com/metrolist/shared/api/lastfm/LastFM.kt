@@ -100,6 +100,12 @@ object LastFM {
         password: String,
     ): Result<LastFmAuthResponse> =
         catchingApi {
+            if (apiKey.isBlank() || secret.isBlank()) {
+                throw ScrobbleApiException(
+                    "Last.fm API key or secret is missing. Please configure LASTFM_API_KEY and LASTFM_SECRET in local.properties or gradle.properties.",
+                    ScrobbleFailureDisposition.PERMANENT,
+                )
+            }
             val params =
                 mutableMapOf(
                     "method" to "auth.getMobileSession",
@@ -124,7 +130,7 @@ object LastFM {
 
             try {
                 json.decodeFromJsonElement<LastFmAuthResponse>(jsonElement).also {
-                    check(!it.session?.key.isNullOrBlank() && !it.session.name.isNullOrBlank()) { "Last.fm returned an invalid session" }
+                    check(it.session != null && it.session.key.isNotBlank() && it.session.name.isNotBlank()) { "Last.fm returned an invalid session" }
                 }
             } catch (e: Exception) {
                 throw Exception("Failed to parse Last.fm success response: ${e.message}")
@@ -227,6 +233,12 @@ object LastFM {
         params: Map<String, String>,
         apiSig: String,
     ): JsonObject {
+        if (apiKey.isBlank() || secret.isBlank()) {
+            throw ScrobbleApiException(
+                "Last.fm API key or secret is missing. Please configure LASTFM_API_KEY and LASTFM_SECRET in local.properties or gradle.properties.",
+                ScrobbleFailureDisposition.PERMANENT,
+            )
+        }
         val response =
             httpClient.submitForm(
                 url = "https://ws.audioscrobbler.com/2.0/",
