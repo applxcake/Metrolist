@@ -236,6 +236,7 @@ class Settings(
     var maxImageCacheSize by preference(512)
     var audioCacheLocation by preference("INTERNAL")
     var downloadLocation by preference("INTERNAL")
+    var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
 
     // --- System & Integrations ---

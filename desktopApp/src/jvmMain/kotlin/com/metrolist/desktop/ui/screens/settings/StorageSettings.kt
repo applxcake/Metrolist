@@ -21,7 +21,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +33,10 @@ import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.settings.Settings
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.shared.utils.XdgUtils
 import java.io.File
 import kotlin.math.max
@@ -69,9 +76,14 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Downloaded Songs",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("downloads", "cache", "storage"),
+                searchKeywords = listOf("downloads", "cache", "storage", "folder", "location"),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     val downloadedFiles = LibraryState.downloadedFiles
                     val totalSizeBytes =
                         downloadedFiles.sumOf { f ->
@@ -80,14 +92,231 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                             a + t
                         }
                     val count = downloadedFiles.size
-                    Text(text = "Total downloaded: $count song(s)")
-                    Text(text = "Total size: ${formatBytes(totalSizeBytes)}")
-                    Spacer(Modifier.padding(8.dp))
-                    androidx.compose.material3.TextButton(onClick = {
-                        DownloadManager.clearAllDownloads()
-                        LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
-                    }) {
-                        Text("Clear all downloads")
+                    var currentDir by remember { mutableStateOf(DownloadManager.getDownloadDir().absolutePath) }
+                    val isCustom = Settings.shared.customDownloadPath.isNotBlank()
+
+                    // Summary Stats Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Downloaded Songs",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "$count tracks",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Total Storage Used",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = formatBytes(totalSizeBytes),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+
+                    // Download Location Box
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Download Location",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colorScheme.onSurface,
+                                )
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = if (isCustom) "Custom directory (Audio only)" else "Default app storage",
+                                    transitionSpec = {
+                                        androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(200)) +
+                                            androidx.compose.animation.slideInVertically(animationSpec = androidx.compose.animation.core.tween(200)) { height -> -height / 2 } togetherWith
+                                            androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(150))
+                                    },
+                                ) { text ->
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateContentSize(
+                                    animationSpec = androidx.compose.animation.core.spring(
+                                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                        stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+                                    ),
+                                ),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                            color = colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = currentDir,
+                                    transitionSpec = {
+                                        androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) togetherWith
+                                            androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(180))
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) { path ->
+                                    Text(
+                                        text = path,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colorScheme.onSurface,
+                                        maxLines = 2,
+                                    )
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(start = 12.dp),
+                                ) {
+                                    val changeInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val isChangePressed by changeInteractionSource.collectIsPressedAsState()
+                                    val changeScale by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (isChangePressed) 0.92f else 1f,
+                                        animationSpec = androidx.compose.animation.core.spring(
+                                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                                        ),
+                                    )
+
+                                    Button(
+                                        onClick = {
+                                            val chooser = javax.swing.JFileChooser().apply {
+                                                fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                                                dialogTitle = "Select Download Directory"
+                                                currentDirectory = File(currentDir)
+                                            }
+                                            val result = chooser.showOpenDialog(null)
+                                            if (result == javax.swing.JFileChooser.APPROVE_OPTION) {
+                                                chooser.selectedFile?.let { selected ->
+                                                    Settings.shared.customDownloadPath = selected.absolutePath
+                                                    currentDir = DownloadManager.getDownloadDir().absolutePath
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = changeScale
+                                            scaleY = changeScale
+                                        },
+                                        interactionSource = changeInteractionSource,
+                                        shape = androidx.compose.foundation.shape.CircleShape,
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                                    ) {
+                                        Text(
+                                            "Change Folder",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = isCustom,
+                                        enter = androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(200)) +
+                                            androidx.compose.animation.scaleIn(
+                                                initialScale = 0.8f,
+                                                animationSpec = androidx.compose.animation.core.spring(
+                                                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                                ),
+                                            ),
+                                        exit = androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(150)) +
+                                            androidx.compose.animation.scaleOut(targetScale = 0.8f),
+                                    ) {
+                                        val resetInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                        val isResetPressed by resetInteractionSource.collectIsPressedAsState()
+                                        val resetScale by androidx.compose.animation.core.animateFloatAsState(
+                                            targetValue = if (isResetPressed) 0.92f else 1f,
+                                            animationSpec = androidx.compose.animation.core.spring(
+                                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                                stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                                            ),
+                                        )
+
+                                        androidx.compose.material3.OutlinedButton(
+                                            onClick = {
+                                                Settings.shared.customDownloadPath = ""
+                                                currentDir = DownloadManager.getDownloadDir().absolutePath
+                                            },
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = resetScale
+                                                scaleY = resetScale
+                                            },
+                                            interactionSource = resetInteractionSource,
+                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                width = 1.dp,
+                                                color = colorScheme.outline.copy(alpha = 0.6f),
+                                            ),
+                                        ) {
+                                            Text(
+                                                "Reset",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Action buttons
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            DownloadManager.clearAllDownloads()
+                            LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    ) {
+                        Text("Clear All Downloads", color = colorScheme.error)
                     }
                 }
             }
@@ -108,8 +337,8 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 Column(modifier = Modifier.padding(16.dp)) {
-                    val maxCache = SongCacheManager.getMaxCacheSizeMB()
-                    val values = listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, -1L)
+                    val values = remember { listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, -1L) }
+                    var maxCache by remember { mutableStateOf(SongCacheManager.getMaxCacheSizeMB()) }
                     val selectedIndex = values.indexOf(maxCache).takeIf { it >= 0 } ?: 0
 
                     Text(
@@ -125,6 +354,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                         onValueChange = { idx ->
                             val intIdx = idx.roundToInt()
                             val next = values.getOrNull(intIdx) ?: values.last()
+                            maxCache = next
                             SongCacheManager.setMaxCacheSizeMB(next)
                         },
                         valueRange = 0f..(values.size - 1).toFloat(),

@@ -123,9 +123,24 @@ object DownloadManager {
     val downloadTitles: StateFlow<Map<String, String>> = _downloadTitles.asStateFlow()
     private val sessionSongIds = ConcurrentHashMap.newKeySet<String>()
 
-    private val downloadBaseDir: File by lazy {
-        File(XdgUtils.getXdgDataHome(), "metrolist/downloads").also { check(it.mkdirs() || it.isDirectory) }
+    fun getDefaultDownloadDir(): File {
+        return File(XdgUtils.getXdgDataHome(), "metrolist/downloads").also { it.mkdirs() }
     }
+
+    fun getDownloadDir(): File {
+        val customPath = Settings.shared.customDownloadPath
+        if (customPath.isNotBlank()) {
+            val customDir = File(customPath)
+            if (customDir.exists() || customDir.mkdirs()) {
+                return customDir
+            }
+        }
+        return getDefaultDownloadDir()
+    }
+
+    private val downloadBaseDir: File
+        get() = getDownloadDir()
+
     private val downloadMetadataFile: File by lazy {
         val dir = File(XdgUtils.getXdgStateHome(), "metrolist").also { check(it.mkdirs() || it.isDirectory) }
         File(dir, "downloads.json")
@@ -144,8 +159,11 @@ object DownloadManager {
     internal fun isValidSongId(songId: String): Boolean =
         songId.isNotBlank() && songId.length <= 128 && songId.all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
-    private fun fileInDownloadDir(name: String): File {
-        val base = downloadBaseDir.canonicalFile
+    private fun fileInDownloadDir(
+        name: String,
+        isImage: Boolean = false,
+    ): File {
+        val base = (if (isImage) getDefaultDownloadDir() else downloadBaseDir).canonicalFile
         val file = File(base, name).canonicalFile
         require(file.parentFile == base) { "Invalid download path" }
         return file
@@ -153,8 +171,15 @@ object DownloadManager {
 
     fun safePersistedFile(path: String): File? =
         runCatching {
+            val file = File(path).canonicalFile
+            if (!file.exists()) return null
             val base = downloadBaseDir.canonicalFile.toPath()
-            File(path).canonicalFile.takeIf { it.toPath().startsWith(base) && it.parentFile?.toPath() == base }
+            val defaultBase = getDefaultDownloadDir().canonicalFile.toPath()
+            if (file.toPath().startsWith(base) || file.toPath().startsWith(defaultBase)) {
+                file
+            } else {
+                null
+            }
         }.getOrNull()
 
     private fun mimeToExtension(
@@ -310,9 +335,10 @@ object DownloadManager {
                 val limit = if (isImage) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
                 val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
                 totalBytes?.let { if (it > limit) return@withContext null }
-                val destination = fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage))
-                temp = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp")
-                if (downloadBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
+                val destination = fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage), isImage = isImage)
+                temp = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp", isImage = isImage)
+                val targetBaseDir = if (isImage) getDefaultDownloadDir() else downloadBaseDir
+                if (targetBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
                     return@withContext null
                 }
                 var written = 0L
@@ -324,7 +350,7 @@ object DownloadManager {
                             val count = input.read(buffer)
                             if (count < 0) break
                             written += count
-                            if (written > limit || downloadBaseDir.usableSpace < count + 1024 * 1024L) {
+                            if (written > limit || targetBaseDir.usableSpace < count + 1024 * 1024L) {
                                 throw IOException("Download limit or disk space exceeded")
                             }
                             output.write(buffer, 0, count)

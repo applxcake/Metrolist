@@ -42,6 +42,9 @@ class InnerTubeExtractor(
         try {
             val config = configParser.fetchConfig(PREWARM_VIDEO_ID, useLoginCookies = false)
             cachePlayerConfig(useLoginCookies = false, config)
+            if (config.playerUrl.isNotBlank()) {
+                cipherService.preloadPlayerCode(config.playerUrl)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
