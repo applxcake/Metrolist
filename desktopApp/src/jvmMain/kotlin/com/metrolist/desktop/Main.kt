@@ -580,6 +580,14 @@ fun main() {
 
     AuthState.loadSession()
 
+    // Pre-load FFmpeg native libraries in the background so initial playback start has zero JNI load delay
+    AppState.scope.launch(Dispatchers.IO) {
+        try {
+            com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber.tryLoad()
+        } catch (_: Exception) {
+        }
+    }
+
     if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true

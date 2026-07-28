@@ -1212,6 +1212,7 @@ class YouTubeRepository(
                     ?.get("url")
                     ?.jsonPrimitive
                     ?.contentOrNull
+                    ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
                     ?: h
                         ?.get(
                             "foregroundThumbnail",
@@ -1229,6 +1230,7 @@ class YouTubeRepository(
                         ?.get("url")
                         ?.jsonPrimitive
                         ?.contentOrNull
+                        ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
                     ?: h
                         ?.get(
                             "backgroundImage",
@@ -1246,6 +1248,7 @@ class YouTubeRepository(
                         ?.get("url")
                         ?.jsonPrimitive
                         ?.contentOrNull
+                        ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
 
             val subscribers =
                 h

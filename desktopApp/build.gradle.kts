@@ -402,6 +402,8 @@ compose.desktop {
             macOS {
                 bundleID = "com.metrolist.desktop"
                 iconFile.set(project.file("src/jvmMain/resources/logo.icns"))
+                dmgPackageVersion = packageVersion
+                dockName = "Metrolist"
             }
         }
     }

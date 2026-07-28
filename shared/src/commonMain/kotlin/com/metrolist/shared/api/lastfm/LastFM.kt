@@ -386,12 +386,12 @@ object LastFM {
         val photoUrls = mutableListOf<String>()
         val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
 
-        // Target image-list-item gallery sections with medium 500x500 resolution for fast network load
+        // Target image-list-item gallery sections with original full resolution (ar0)
         Regex(
             """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
             RegexOption.DOT_MATCHES_ALL,
         ).findAll(html).forEach { match ->
-            photoUrls.add(match.groupValues[1].replace(fullResUrl, "i/u/500x500/"))
+            photoUrls.add(match.groupValues[1].replace(fullResUrl, "i/u/ar0/"))
         }
 
         // Fallback: any Last.fm image URLs
@@ -400,7 +400,7 @@ object LastFM {
                 .findAll(html)
                 .take(5)
                 .forEach { match ->
-                    photoUrls.add(match.value.replace(fullResUrl, "i/u/500x500/"))
+                    photoUrls.add(match.value.replace(fullResUrl, "i/u/ar0/"))
                 }
         }
 
