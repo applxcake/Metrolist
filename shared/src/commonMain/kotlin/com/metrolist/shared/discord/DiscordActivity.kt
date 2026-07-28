@@ -1,5 +1,8 @@
-package com.metrolist.android.discord
+package com.metrolist.shared.discord
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class DiscordActivity(
     val activityType: Int = 2,
     val name: String?,

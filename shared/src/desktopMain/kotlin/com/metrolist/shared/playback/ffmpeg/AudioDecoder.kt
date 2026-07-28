@@ -1,25 +1,16 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import javax.sound.sampled.AudioFormat
 
-class AudioDecoder(path: String, isUrl: Boolean = false) {
-    val frameGrabber = if (isUrl) {
-        FFmpegFrameGrabber(URL(path)).apply {
-            videoStream = -2 // Disable video
-            sampleFormat = AV_SAMPLE_FMT_S16
-            start()
-        }
-    } else {
-        FFmpegFrameGrabber(path).apply {
-            videoStream = -2 // Disable video
-            sampleFormat = AV_SAMPLE_FMT_S16
-            start()
-        }
+class AudioDecoder(path: String) {
+    val frameGrabber = FFmpegFrameGrabber(path).apply {
+        videoStream = -2 // Disable video
+        sampleFormat = AV_SAMPLE_FMT_S16
+        start()
     }
 
     val audioFormat = AudioFormat(

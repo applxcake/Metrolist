@@ -258,37 +258,39 @@ fun FrameWindowScope.WindowsWindowFrame(
     }
     Box(
         //Weird ass padding bug
-        modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized) paddingInset else WindowInsets())
+        modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen) paddingInset else WindowInsets())
     ) {
-        content(WindowInsets(top = captionBarHeight), contentPaddingInset, {})
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.height(captionBarHeight)
-                .zIndex(1000f)
-                .onGloballyPositioned { captionBarRect.value = it.boundsInWindow() }
-        ) {
-            Spacer(modifier = Modifier.weight(1f))
-            window.CaptionButtonRow(
-                windowHandle = procedure.windowHandle,
-                state = state,
-                isMaximize = state.placement == WindowPlacement.Maximized,
-                onCloseRequest = onCloseRequest,
-                onMaximizeButtonRectUpdate = {
-                    maxButtonRect.value = it
-                },
-                onMinimizeButtonRectUpdate = {
-                    minButtonRect.value = it
-                },
-                onCloseButtonRectUpdate = {
-                    closeButtonRect.value = it
-                },
-                accentColor = procedure.windowFrameColor,
-                frameColorEnabled = procedure.isWindowFrameAccentColorEnabled,
-                isActive = procedure.isWindowActive,
-                modifier = Modifier.align(Alignment.Top).onSizeChanged {
-                    contentPaddingInset.insets = WindowInsets(right = it.width, top = it.height)
-                }
-            )
+        content(WindowInsets(top = if (state.placement == WindowPlacement.Fullscreen) 0.dp else captionBarHeight), contentPaddingInset, {})
+        if (state.placement != WindowPlacement.Fullscreen) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(captionBarHeight)
+                    .zIndex(1000f)
+                    .onGloballyPositioned { captionBarRect.value = it.boundsInWindow() }
+            ) {
+                Spacer(modifier = Modifier.weight(1f))
+                window.CaptionButtonRow(
+                    windowHandle = procedure.windowHandle,
+                    state = state,
+                    isMaximize = state.placement == WindowPlacement.Maximized,
+                    onCloseRequest = onCloseRequest,
+                    onMaximizeButtonRectUpdate = {
+                        maxButtonRect.value = it
+                    },
+                    onMinimizeButtonRectUpdate = {
+                        minButtonRect.value = it
+                    },
+                    onCloseButtonRectUpdate = {
+                        closeButtonRect.value = it
+                    },
+                    accentColor = procedure.windowFrameColor,
+                    frameColorEnabled = procedure.isWindowFrameAccentColorEnabled,
+                    isActive = procedure.isWindowActive,
+                    modifier = Modifier.align(Alignment.Top).onSizeChanged {
+                        contentPaddingInset.insets = WindowInsets(right = it.width, top = it.height)
+                    }
+                )
+            }
         }
     }
 }

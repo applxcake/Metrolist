@@ -4,12 +4,17 @@
  */
 
 package com.metrolist.desktop.state
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.utils.DiscordRPCManager
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.settings.Settings
 import java.util.LinkedHashMap
+import java.util.Locale
 
 object DiscordRpcState {
     // Discord RPC Preferences
@@ -21,7 +26,7 @@ object DiscordRpcState {
     var discordRpcActivityType by mutableStateOf(Settings.shared.discordRpcActivityType)
     var discordRpcButton1Text by mutableStateOf(Settings.shared.discordRpcButton1Text)
     var discordRpcButton2Text by mutableStateOf(Settings.shared.discordRpcButton2Text)
-    var discordRpcAppIdPref by mutableStateOf(Settings.shared.discordRpcAppId) // duplicate appId workaround
+    var discordRpcAppIdPref by mutableStateOf(Settings.shared.discordRpcAppId)
     var discordRpcButton1Url by mutableStateOf(Settings.shared.discordRpcButton1Url)
     var discordRpcButton2Url by mutableStateOf(Settings.shared.discordRpcButton2Url)
     var discordRpcShowArtistIcon by mutableStateOf(Settings.shared.discordRpcShowArtistIcon)
@@ -96,7 +101,8 @@ object DiscordRpcState {
     }
 
     fun applyDiscordRpcAppId() {
-        DiscordRPCManager.reinit()
+        // Shared DiscordRpcManager doesn't support custom AppId easily yet, 
+        // but we'll stick to the default one for now or update it.
         updateDiscordRpc()
     }
 
@@ -119,15 +125,53 @@ object DiscordRpcState {
     }
 
     internal fun updateDiscordRpc() {
-        if (discordRpcEnabled) {
-            DiscordRPCManager.update(
-                PlayerState.currentTrack,
-                PlayerState.isPlaying,
-                PlayerState.player.currentPosition.value,
-                cachedArtistIcon,
-            )
-        } else {
-            DiscordRPCManager.clear()
+        if (!discordRpcEnabled) {
+            DiscordRpcManager.clear()
+            return
         }
+
+        val song = PlayerState.currentTrack ?: return
+        val isPlaying = PlayerState.isPlaying
+        
+        val now = System.currentTimeMillis()
+        val currentPosition = PlayerState.player.currentPosition.value
+        val speed = 1.0f // Desktop player speed support check?
+        val adjustedTime = currentPosition
+        val startTime = if (isPlaying) now - adjustedTime else 0L
+        val durationMs = song.duration?.times(1000L) ?: PlayerState.player.duration.value
+        val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
+        val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
+
+        val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
+        val songTitle = song.title
+        
+        val settings = Settings.shared
+        val activity = DiscordActivityBuilder.build(
+            song = song,
+            artistName = artistName,
+            albumName = song.album?.name,
+            artistThumbnail = cachedArtistIcon ?: song.artists.firstOrNull()?.thumbnail,
+            songTitle = songTitle,
+            startTimestamp = startTime,
+            endTimestamp = endTime,
+            advancedMode = settings.discordAdvancedMode,
+            activityType = settings.discordActivityType.toIntOrNull() ?: 2,
+            activityName = settings.discordActivityName,
+            stateTemplate = settings.discordStateTemplate,
+            detailsTemplate = settings.discordDetailsTemplate,
+            btn1Enabled = settings.discordButton1Enabled,
+            btn1Label = settings.discordButton1Text,
+            btn1Url = settings.discordButton1Url,
+            btn2Enabled = settings.discordButton2Enabled,
+            btn2Label = settings.discordButton2Text,
+            btn2Url = settings.discordButton2Url
+        )
+
+        DiscordRpcManager.setActivity(
+            activity = activity,
+            songId = song.id,
+            isPlaying = isPlaying,
+            status = PresenceStatus.Online
+        )
     }
 }

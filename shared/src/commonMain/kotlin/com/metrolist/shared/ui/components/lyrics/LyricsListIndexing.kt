@@ -2,7 +2,7 @@ package com.metrolist.shared.ui.components.lyrics
 
 import com.metrolist.shared.model.LyricsEntry
 
-internal sealed interface LyricsListItem {
+sealed interface LyricsListItem {
     data class Line(
         val index: Int,
         val entry: LyricsEntry,
@@ -19,20 +19,20 @@ internal sealed interface LyricsListItem {
     ) : LyricsListItem
 }
 
-internal data class LyricsGapIndex(
+data class LyricsGapIndex(
     val listIndex: Int,
     val gapStartMs: Long,
     val gapEndMs: Long,
     val afterLineIndex: Int,
 )
 
-internal class LyricsItemIndex(
+class LyricsItemIndex(
     val firstLineListIndex: Int,
     val lineListIndices: IntArray,
     val gaps: List<LyricsGapIndex>,
 )
 
-internal fun buildLyricsItemIndex(
+fun buildLyricsItemIndex(
     processedItems: List<LyricsListItem>,
     lineCount: Int,
 ): LyricsItemIndex {

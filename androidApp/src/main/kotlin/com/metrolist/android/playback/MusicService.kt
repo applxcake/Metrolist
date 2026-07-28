@@ -42,11 +42,11 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.constants.MediaSessionConstants
-import com.metrolist.android.discord.DiscordActivity
-import com.metrolist.android.discord.DiscordActivityBuilder
-import com.metrolist.android.discord.DiscordDefaults
-import com.metrolist.android.discord.DiscordRpcManager
-import com.metrolist.android.discord.PresenceStatus
+import com.metrolist.shared.discord.DiscordActivity
+import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.android.extensions.toPlatformMediaMetadata
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState

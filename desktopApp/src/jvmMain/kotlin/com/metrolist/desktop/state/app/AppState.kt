@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.state
 
-import com.metrolist.desktop.utils.DiscordRPCManager
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.shared.state.GlobalInnerTube
@@ -89,7 +88,7 @@ object AppState {
         SearchState.close()
         scope.coroutineContext[Job]?.cancelAndJoin()
         MprisManager.shutdown()
-        DiscordRPCManager.shutdown()
+        com.metrolist.shared.discord.DiscordRpcManager.logout()
         HistoryRepository.close()
         runCatching { GlobalYouTube.close() }
     }

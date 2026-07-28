@@ -1,6 +1,6 @@
-package com.metrolist.android.discord
+package com.metrolist.shared.discord
 
-import timber.log.Timber
+import com.metrolist.shared.utils.Logger
 
 sealed interface ReconnectAction {
     data class Resume(
@@ -34,28 +34,12 @@ object DiscordReconnectStrategy {
                     }
                 }
 
-                4001 -> {
-                    ReconnectAction.ReIdentify
-                }
-
-                4003 -> {
+                4001, 4003, 4005, 4007, 4009 -> {
                     ReconnectAction.ReIdentify
                 }
 
                 4004 -> {
                     ReconnectAction.RefreshAndReIdentify
-                }
-
-                4005 -> {
-                    ReconnectAction.ReIdentify
-                }
-
-                4007 -> {
-                    ReconnectAction.ReIdentify
-                }
-
-                4009 -> {
-                    ReconnectAction.ReIdentify
                 }
 
                 4014 -> {
@@ -66,13 +50,7 @@ object DiscordReconnectStrategy {
                     ReconnectAction.ReIdentify
                 }
             }
-        Timber.tag(TAG).d(
-            "decide: closeCode=%d, hadSession=%s, seq=%d -> %s",
-            closeCode,
-            hadSession,
-            seq,
-            action::class.simpleName,
-        )
+        Logger.d(TAG, "decide: closeCode=$closeCode, hadSession=$hadSession, seq=$seq -> ${action::class.simpleName}")
         return action
     }
 }

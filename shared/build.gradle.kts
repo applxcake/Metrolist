@@ -82,6 +82,7 @@ kotlin {
         getByName("androidMain") {
             dependencies {
                 implementation(libs.multiplatform.settings.coroutines)
+                implementation(libs.browser)
                 api(libs.room.runtime)
                 implementation(libs.appcompat)
                 implementation(libs.activity)

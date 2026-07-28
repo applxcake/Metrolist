@@ -22,11 +22,14 @@ class AudioPlayer(
     @Volatile
     private var isRunning = false
 
-    fun loadFile(path: String, isUrl: Boolean = false) {
+    private var currentVolume = 1.0f
+
+    fun loadFile(path: String) {
         close()
         try {
-            val d = AudioDecoder(path, isUrl)
+            val d = AudioDecoder(path)
             val r = AudioRenderer(d.audioFormat)
+            r.setVolume(currentVolume)
             decoder = d
             renderer = r
             play()
@@ -84,6 +87,7 @@ class AudioPlayer(
     }
 
     fun setVolume(volume: Float) {
+        currentVolume = volume
         renderer?.setVolume(volume)
     }
 

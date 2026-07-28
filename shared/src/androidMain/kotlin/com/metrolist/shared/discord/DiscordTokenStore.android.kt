@@ -1,4 +1,4 @@
-package com.metrolist.android.discord
+package com.metrolist.shared.discord
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -6,8 +6,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
-import kotlinx.coroutines.CompletableDeferred
-import timber.log.Timber
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.util.UUID
@@ -15,8 +13,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import com.metrolist.shared.utils.Logger
 
-object DiscordTokenStore {
+actual object DiscordTokenStore {
     private const val PREFS_NAME = "discord_token"
     private const val TOKEN_KEY = "access_token"
     private const val REFRESH_TOKEN_KEY = "refresh_token"
@@ -28,8 +27,6 @@ object DiscordTokenStore {
     @Volatile
     private var prefs: SharedPreferences? = null
 
-    private val initDeferred = CompletableDeferred<Unit>()
-
     fun init(context: Context) {
         if (prefs != null) return
         synchronized(this) {
@@ -37,10 +34,8 @@ object DiscordTokenStore {
             try {
                 AesKeystore.getOrCreateKey()
                 prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                initDeferred.complete(Unit)
             } catch (e: Exception) {
-                Timber.e(e, "DiscordTokenStore init failed")
-                initDeferred.completeExceptionally(e)
+                Logger.e(TAG, "DiscordTokenStore init failed", e)
             }
         }
     }
@@ -50,7 +45,7 @@ object DiscordTokenStore {
         return try {
             AesKeystore.encrypt(value)
         } catch (e: Exception) {
-            Timber.e(e, "DiscordTokenStore: encrypt failed")
+            Logger.e(TAG, "DiscordTokenStore: encrypt failed", e)
             null
         }
     }
@@ -60,34 +55,20 @@ object DiscordTokenStore {
         return try {
             AesKeystore.decrypt(value)
         } catch (e: Exception) {
-            Timber.e(e, "DiscordTokenStore: decrypt failed")
+            Logger.e(TAG, "DiscordTokenStore: decrypt failed", e)
             null
         }
     }
 
-    suspend fun retrieveSuspend(): String? {
-        try {
-            initDeferred.await()
-        } catch (_: Exception) {
-            return null
-        }
-        return retrieve()
-    }
-
-    fun store(token: String) {
-        storeFull(token, refreshToken = "", expiresInSec = 0L)
-    }
-
-    fun storeFull(
+    actual fun storeFull(
         accessToken: String,
         refreshToken: String,
         expiresInSec: Long,
     ) {
-        val encryptedToken =
-            encrypt(accessToken) ?: run {
-                Timber.tag(TAG).w("tokenStore: encryption failed, not persisting access token")
-                return
-            }
+        val encryptedToken = encrypt(accessToken) ?: run {
+            Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
+            return
+        }
         prefs?.edit {
             putString(TOKEN_KEY, encryptedToken)
             if (refreshToken.isNotEmpty()) {
@@ -95,7 +76,7 @@ object DiscordTokenStore {
                 if (encryptedRefresh != null) {
                     putString(REFRESH_TOKEN_KEY, encryptedRefresh)
                 } else {
-                    Timber.tag(TAG).w("tokenStore: refresh token encryption failed, skipping")
+                    Logger.w(TAG, "tokenStore: refresh token encryption failed, skipping")
                 }
             }
             if (expiresInSec > 0L) {
@@ -103,49 +84,43 @@ object DiscordTokenStore {
                 putLong(EXPIRES_AT_KEY, expiresAt)
             }
         }
-        Timber.tag(TAG).d(
-            "tokenStore: stored (accessToken length=%d, refreshToken present=%s, expiresIn=%d)",
-            accessToken.length,
-            refreshToken.isNotEmpty(),
-            expiresInSec,
-        )
+        Logger.d(TAG, "tokenStore: stored (accessToken length=${accessToken.length}, refreshToken present=${refreshToken.isNotEmpty()}, expiresIn=$expiresInSec)")
     }
 
-    fun storeAccessToken(accessToken: String) {
-        val encryptedToken =
-            encrypt(accessToken) ?: run {
-                Timber.tag(TAG).w("tokenStore: encryption failed, not persisting access token")
-                return
-            }
+    actual fun storeAccessToken(accessToken: String) {
+        val encryptedToken = encrypt(accessToken) ?: run {
+            Logger.w(TAG, "tokenStore: encryption failed, not persisting access token")
+            return
+        }
         prefs?.edit {
             putString(TOKEN_KEY, encryptedToken)
         }
-        Timber.tag(TAG).d("tokenStore: access token updated (length=%d)", accessToken.length)
+        Logger.d(TAG, "tokenStore: access token updated (length=${accessToken.length})")
     }
 
-    fun retrieve(): String? {
+    actual fun retrieve(): String? {
         val encrypted = prefs?.getString(TOKEN_KEY, null)
         val token = decrypt(encrypted)
-        Timber.tag(TAG).d("tokenStore: retrieve (found=%s)", !token.isNullOrEmpty())
+        Logger.d(TAG, "tokenStore: retrieve (found=${!token.isNullOrEmpty()})")
         return token
     }
 
-    fun getRefreshToken(): String? {
+    actual fun getRefreshToken(): String? {
         val encrypted = prefs?.getString(REFRESH_TOKEN_KEY, null)
         val token = decrypt(encrypted)
-        Timber.tag(TAG).d("tokenStore: getRefreshToken (found=%s)", !token.isNullOrEmpty())
+        Logger.d(TAG, "tokenStore: getRefreshToken (found=${!token.isNullOrEmpty()})")
         return token
     }
 
-    fun getExpiresAt(): Long {
+    actual fun getExpiresAt(): Long {
         val expiresAt = prefs?.getLong(EXPIRES_AT_KEY, 0L) ?: 0L
-        Timber.tag(TAG).d("tokenStore: getExpiresAt (value=%d)", expiresAt)
+        Logger.d(TAG, "tokenStore: getExpiresAt (value=$expiresAt)")
         return expiresAt
     }
 
-    fun getDeviceVendorId(): String? = getOrCreateId(DEVICE_VENDOR_ID_KEY, "device_vendor_id")
+    actual fun getDeviceVendorId(): String? = getOrCreateId(DEVICE_VENDOR_ID_KEY, "device_vendor_id")
 
-    fun getClientUuid(): String? = getOrCreateId(CLIENT_UUID_KEY, "client_uuid")
+    actual fun getClientUuid(): String? = getOrCreateId(CLIENT_UUID_KEY, "client_uuid")
 
     private fun getOrCreateId(
         key: String,
@@ -157,11 +132,11 @@ object DiscordTokenStore {
             if (existing != null) return@synchronized existing
             val newId = UUID.randomUUID().toString()
             p.edit { putString(key, newId) }
-            Timber.tag(TAG).d("tokenStore: generated new %s", logName)
+            Logger.d(TAG, "tokenStore: generated new $logName")
             newId
         }
 
-    fun clear() {
+    actual fun clear() {
         prefs?.edit {
             remove(TOKEN_KEY)
             remove(REFRESH_TOKEN_KEY)
@@ -169,7 +144,7 @@ object DiscordTokenStore {
             remove(DEVICE_VENDOR_ID_KEY)
             remove(CLIENT_UUID_KEY)
         }
-        Timber.tag(TAG).d("tokenStore: cleared")
+        Logger.d(TAG, "tokenStore: cleared")
     }
 
     internal object AesKeystore {
@@ -189,15 +164,7 @@ object DiscordTokenStore {
             return ks
         }
 
-        @Volatile
-        private var testKey: SecretKey? = null
-
-        fun setTestKey(key: SecretKey?) {
-            testKey = key
-        }
-
         fun getOrCreateKey(): SecretKey {
-            testKey?.let { return it }
             getKeyStore().getKey(KEY_ALIAS, null)?.let { return it as SecretKey }
             val spec =
                 KeyGenParameterSpec

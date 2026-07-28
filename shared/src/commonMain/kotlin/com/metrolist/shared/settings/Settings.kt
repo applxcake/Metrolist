@@ -282,6 +282,12 @@ class Settings(
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")
+    var discordAccessToken by preference("")
+    var discordRefreshToken by preference("")
+    var discordExpiresAt by preference(0L)
+    var discordDeviceVendorId by preference("")
+    var discordClientUuid by preference("")
+
     var lastFmUsername by preference("")
     var lastFmSession by preference("")
     var lastFmEnabled by preference(true)

@@ -520,6 +520,8 @@ fun main() {
 
     MemoryMonitor.initialize(applicationScope)
     SkiaCacheCleaner.initialize()
+    
+    com.metrolist.shared.discord.DiscordRpcManager.init(com.metrolist.shared.state.GlobalYouTube.client)
 
     org.koin.core.context.startKoin {
         modules(
@@ -648,16 +650,6 @@ fun main() {
                 else -> WindowPlacement.Maximized
             }
         UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
-        val placementBeforeFullscreen =
-            remember {
-                mutableStateOf(
-                    if (windowPlacement == WindowPlacement.Fullscreen) {
-                        WindowPlacement.Floating
-                    } else {
-                        windowPlacement
-                    },
-                )
-            }
         val preMaximizeBounds = remember { mutableStateOf<Rectangle?>(null) }
 
         val windowState =
@@ -666,6 +658,27 @@ fun main() {
                 position = WindowPosition(finalX.dp, finalY.dp),
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
+
+        val lastNormalPlacement = remember { mutableStateOf(if (windowPlacement == WindowPlacement.Fullscreen) WindowPlacement.Floating else windowPlacement) }
+
+        LaunchedEffect(windowState.placement) {
+            if (windowState.placement != WindowPlacement.Fullscreen) {
+                lastNormalPlacement.value = windowState.placement
+            }
+            UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+        }
+
+        LaunchedEffect(PlayerState.isExpanded) {
+            if (PlayerState.isExpanded) {
+                if (windowState.placement != WindowPlacement.Fullscreen) {
+                    windowState.placement = WindowPlacement.Fullscreen
+                }
+            } else {
+                if (windowState.placement == WindowPlacement.Fullscreen) {
+                    windowState.placement = lastNormalPlacement.value
+                }
+            }
+        }
 
         @Suppress("DEPRECATION")
         val logoPainter = painterResource("logo.svg")
@@ -713,7 +726,7 @@ fun main() {
 
         Window(
             onCloseRequest = {
-                shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
+                shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
             },
             title = "Metrolist",
             state = windowState,
@@ -724,25 +737,6 @@ fun main() {
             LaunchedEffect(window) {
                 try {
                     window.minimumSize = java.awt.Dimension(800, 500)
-                    val config =
-                        window.graphicsConfiguration
-                            ?: java.awt.GraphicsEnvironment
-                                .getLocalGraphicsEnvironment()
-                                .defaultScreenDevice.defaultConfiguration
-                    val insets =
-                        java.awt.Toolkit
-                            .getDefaultToolkit()
-                            .getScreenInsets(config)
-                    val bounds = config.bounds
-                    val targetX = bounds.x + insets.left
-                    val targetY = bounds.y + insets.top
-                    val targetW = bounds.width - insets.left - insets.right
-                    val targetH = bounds.height - insets.top - insets.bottom
-                    javax.swing.SwingUtilities.invokeLater {
-                        window.setBounds(targetX, targetY, targetW, targetH)
-                        UiState.isMaximized = true
-                        windowState.placement = WindowPlacement.Floating
-                    }
                 } catch (_: Exception) {
                 }
             }
@@ -869,24 +863,20 @@ fun main() {
 
             LaunchedEffect(window) {
                 ComposeTrayManager.initialize(windowState) {
-                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
+                    shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
                 }
-            }
-
-            LaunchedEffect(windowState.placement) {
-                UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
             }
 
             LaunchedEffect(UiState.restartRequested) {
                 if (UiState.restartRequested) {
                     AppLogger.info("Main", "Restarting application for setting change")
-                    shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
+                    shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
                 }
             }
 
             fun onClose() {
                 AppLogger.info("Main", "Application shutting down")
-                shutdownApp(windowState, placementBeforeFullscreen.value) { exitProcess(0) }
+                shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
             }
 
             WindowFrame(

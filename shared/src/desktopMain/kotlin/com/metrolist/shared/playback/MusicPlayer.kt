@@ -64,7 +64,7 @@ actual class MusicPlayer actual constructor() {
         _loadFailure.value = null
         currentPlaybackResource = null
         _currentSong.value = song
-        audioPlayer.loadFile(url, true)
+        audioPlayer.loadFile(url)
     }
 
     actual fun play(song: SongItem, resource: PlaybackResource) {
@@ -72,7 +72,7 @@ actual class MusicPlayer actual constructor() {
         _loadFailure.value = null
         currentPlaybackResource = resource
         _currentSong.value = song
-        audioPlayer.loadFile(resource.url, resource.url.startsWith("http"))
+        audioPlayer.loadFile(resource.url)
     }
 
     actual fun pause() {

@@ -78,8 +78,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.collectAsState
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.DiscordRpcState
+import com.metrolist.shared.discord.DiscordUser
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
@@ -316,6 +318,22 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
 
 @Composable
 fun DiscordSettingsScreen(colorScheme: ColorScheme) {
+    val coroutineScope = rememberCoroutineScope()
+    var showLoginDialog by remember { mutableStateOf<com.metrolist.shared.discord.DiscordAuthSession?>(null) }
+    
+    val accessToken by com.metrolist.shared.discord.DiscordRpcManager.accessTokenFlow.collectAsState()
+    val currentUser: com.metrolist.shared.discord.DiscordUser? by com.metrolist.shared.discord.DiscordRpcManager.currentUser.collectAsState()
+    val connectionStatus by com.metrolist.shared.discord.DiscordRpcManager.connectionStatus.collectAsState()
+    val isLoggedIn = accessToken != null
+    
+    if (showLoginDialog != null) {
+        com.metrolist.desktop.ui.screens.DiscordLoginDialog(
+            session = showLoginDialog!!,
+            onDismissRequest = { showLoginDialog = null },
+            onComplete = { showLoginDialog = null }
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
     ) {
@@ -326,6 +344,42 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.padding(bottom = 24.dp),
         )
 
+        SettingsGroup(title = "Account", colorScheme = colorScheme) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    val statusText = when(connectionStatus) {
+                        com.metrolist.shared.discord.DiscordRpcManager.Status.Connected -> "Connected"
+                        com.metrolist.shared.discord.DiscordRpcManager.Status.Authorizing -> "Authorizing..."
+                        else -> if (isLoggedIn) "Disconnected" else "Not logged in"
+                    }
+                    Text(
+                        if (isLoggedIn) currentUser?.name ?: currentUser?.username ?: "Logged in" else "Not logged in",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(statusText, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
+                }
+
+                if (isLoggedIn) {
+                    OutlinedButton(onClick = {
+                        com.metrolist.shared.discord.DiscordRpcManager.logout()
+                    }) {
+                        Text("Logout")
+                    }
+                } else {
+                    Button(onClick = {
+                        showLoginDialog = com.metrolist.shared.discord.DiscordRpcManager.auth.createSession()
+                    }) {
+                        Text("Login")
+                    }
+                }
+            }
+        }
+
         SettingsGroup(title = "Basic Settings", colorScheme = colorScheme) {
             SettingsToggleWithIcon(
                 title = "Enable Rich Presence",
@@ -334,6 +388,7 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 checked = DiscordRpcState.discordRpcEnabled,
                 onCheckedChange = { DiscordRpcState.toggleDiscordRpc(it) },
                 colorScheme = colorScheme,
+                enabled = isLoggedIn
             )
 
             if (DiscordRpcState.discordRpcEnabled) {

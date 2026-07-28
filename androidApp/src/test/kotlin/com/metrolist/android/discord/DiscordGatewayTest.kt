@@ -1,4 +1,4 @@
-package com.metrolist.android.discord
+package com.metrolist.shared.discord
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

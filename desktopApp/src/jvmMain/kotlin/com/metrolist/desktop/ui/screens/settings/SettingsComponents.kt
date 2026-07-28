@@ -78,6 +78,7 @@ fun SettingsToggleWithIcon(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     colorScheme: ColorScheme,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier =
@@ -87,6 +88,7 @@ fun SettingsToggleWithIcon(
                     value = checked,
                     role = Role.Switch,
                     onValueChange = onCheckedChange,
+                    enabled = enabled
                 ).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -94,12 +96,12 @@ fun SettingsToggleWithIcon(
         Surface(
             modifier = Modifier.size(40.dp),
             shape = RoundedCornerShape(10.dp),
-            color = colorScheme.secondaryContainer,
+            color = if (enabled) colorScheme.secondaryContainer else colorScheme.surfaceVariant.copy(alpha = 0.5f),
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = colorScheme.onSecondaryContainer,
+                tint = if (enabled) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier =
                     Modifier
                         .fillMaxSize()
@@ -112,19 +114,20 @@ fun SettingsToggleWithIcon(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
+                color = if (enabled) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.5f),
             )
             if (subtitle != null) {
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
+                    color = if (enabled) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 )
             }
         }
         Switch(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             thumbContent = {
                 Icon(
                     imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,

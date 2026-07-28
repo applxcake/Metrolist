@@ -1,0 +1,69 @@
+package com.metrolist.shared.discord
+
+import kotlinx.serialization.json.*
+import io.ktor.util.*
+import com.metrolist.shared.utils.Logger
+import java.util.UUID
+
+expect fun getSystemLocale(): String
+
+object DiscordSuperProperties {
+    private const val TAG = "DiscordSvc"
+    private const val CLIENT_VERSION = "314.13 - Stable"
+    private const val CLIENT_BUILD_NUMBER = 314013
+    private const val RELEASE_CHANNEL = "googleRelease"
+
+    const val USER_AGENT = "Discord-Android/$CLIENT_BUILD_NUMBER;RNA"
+
+    @Volatile
+    private var _superProperties: JsonObject? = null
+
+    private fun buildSuperProperties(): JsonObject {
+        val vendorId = DiscordTokenStore.getDeviceVendorId() ?: UUID.randomUUID().toString()
+        val clientUuid = DiscordTokenStore.getClientUuid() ?: UUID.randomUUID().toString()
+
+        Logger.d(TAG, "superProperties: building (vendorId=${vendorId.take(8)})")
+
+        return buildJsonObject {
+            put("os", "Android")
+            put("browser", "Discord Android")
+            put("device", "KMP-Device")
+            put("system_locale", getSystemLocale())
+            put("client_version", CLIENT_VERSION)
+            put("release_channel", RELEASE_CHANNEL)
+            put("device_vendor_id", vendorId)
+            put("client_uuid", clientUuid)
+            put("client_launch_id", UUID.randomUUID().toString())
+            put("os_version", "13")
+            put("os_sdk_version", "33")
+            put("client_build_number", CLIENT_BUILD_NUMBER)
+            put("client_event_source", JsonNull)
+            put("design_id", 0)
+        }
+    }
+
+    val superProperties: JsonObject
+        get() {
+            if (_superProperties == null) {
+                _superProperties = buildSuperProperties()
+            }
+            return _superProperties!!
+        }
+
+    @Volatile
+    private var _base64: String? = null
+
+    val base64: String
+        get() {
+            if (_base64 == null) {
+                _base64 = superProperties.toString().encodeToByteArray().encodeBase64()
+                Logger.d(TAG, "superProperties: base64 encoded (length=${_base64!!.length})")
+            }
+            return _base64!!
+        }
+
+    fun reset() {
+        _superProperties = null
+        _base64 = null
+    }
+}

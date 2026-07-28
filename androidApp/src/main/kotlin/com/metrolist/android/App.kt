@@ -32,6 +32,9 @@ import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.DiscordTokenStore
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -108,6 +111,9 @@ class App :
         )
 
         Timber.plant(Timber.DebugTree())
+
+        DiscordTokenStore.init(this)
+        DiscordRpcManager.init(GlobalYouTube.client)
 
         val koinStart = SystemClock.elapsedRealtime()
         startKoin {
