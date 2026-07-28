@@ -53,7 +53,10 @@ namespace MetroWv2Helper
 
         private async void InitializeAsync()
         {
-            var env = await CoreWebView2Environment.CreateAsync();
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string userDataFolder = Path.Combine(localAppData, "Metrolist", "login-helper");
+
+            var env = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
             await _webView.EnsureCoreWebView2Async(env);
 
             _webView.CoreWebView2.SourceChanged += OnSourceChanged;

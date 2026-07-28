@@ -156,9 +156,23 @@ private fun WindowsHelperContent(
                 isRunning = true
                 status = "Launching external login window..."
                 val tempFile = java.io.File.createTempFile("metro_auth_", ".json")
-                val helperExe = java.io.File("external/metro-wv2-helper.exe")
-                if (!helperExe.exists()) {
-                    status = "Error: Helper not found at ${helperExe.absolutePath}. Please build it using build_helper.bat."
+                
+                // Resolve helper path
+                val helperExeName = "metro-wv2-helper.exe"
+                val resourcesDir = System.getProperty("compose.application.resources.dir")
+                val helperExe = if (resourcesDir != null) {
+                    val dir = java.io.File(resourcesDir)
+                    // Try resources/windows/ or resources/ directly
+                    java.io.File(dir, "windows/$helperExeName").takeIf { it.exists() }
+                        ?: java.io.File(dir, helperExeName)
+                } else {
+                    // Dev mode fallback
+                    java.io.File("desktopApp/src/desktopMain/resources/windows/$helperExeName").takeIf { it.exists() }
+                        ?: java.io.File("src/desktopMain/resources/windows/$helperExeName")
+                }
+
+                if (helperExe == null || !helperExe.exists()) {
+                    status = "Error: Helper not found. Searched in resources and fallback paths."
                     isRunning = false
                     return@launch
                 }

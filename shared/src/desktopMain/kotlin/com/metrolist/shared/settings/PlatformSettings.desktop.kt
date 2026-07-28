@@ -51,6 +51,8 @@ private val secretKeys =
         "accountEmail",
         "accountChannelHandle",
         "accountThumbnail",
+        "discordAccessToken",
+        "discordRefreshToken",
         "listenTogetherDesktopSession",
         "listenTogetherPairedRoomCode",
         "listenTogetherAutoJoinPairedRoom",

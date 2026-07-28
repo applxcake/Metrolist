@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
@@ -482,7 +483,9 @@ private fun DeveloperSocials(
     BoxWithConstraints(
         Modifier.requiredWidthIn(min = 96.dp + ButtonGroupDefaults.ConnectedSpaceBetween).fillMaxWidth(),
     ) {
-        val itemWidth = (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween) / 2
+        val itemWidth = remember(maxWidth) {
+            ((maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween) / 2).coerceAtLeast(48.dp)
+        }
         ButtonGroup(
             overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
             expandedRatio = 1f,

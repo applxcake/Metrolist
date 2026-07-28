@@ -153,6 +153,20 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun discordOAuthTokensAreNotPortable() {
+        val settings =
+            Settings(FakeSettings()).apply {
+                discordAccessToken = "access-token"
+                discordRefreshToken = "refresh-token"
+            }
+
+        val exportedKeys = settings.exportPortableSettings().entries.mapTo(mutableSetOf()) { it.key }
+
+        assertFalse("discordAccessToken" in exportedKeys)
+        assertFalse("discordRefreshToken" in exportedKeys)
+    }
+
+    @Test
     fun malformedPortableSettingsAreRejectedBeforeMutation() {
         val backing = FakeSettings()
         val settings = Settings(backing).apply { contentCountry = "US" }

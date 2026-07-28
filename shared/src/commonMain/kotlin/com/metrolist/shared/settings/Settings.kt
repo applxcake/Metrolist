@@ -530,6 +530,8 @@ class Settings(
                 "desktopOnboardingComplete",
                 "desktopOnboardingInitialized",
                 "desktopPendingOnboardingSentryConsent",
+                "discordAccessToken",
+                "discordRefreshToken",
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

@@ -147,11 +147,11 @@ val nativeResourcesDir = layout.buildDirectory.dir("native-resources")
 
 val generateSidecarChecksums =
     tasks.register<GenerateSidecarChecksums>("generateSidecarChecksums") {
-        val externalResourcesDirectory = rootProject.layout.projectDirectory.dir("external")
-        externalDirectory.set(externalResourcesDirectory)
+        val resourcesDirectory = project.layout.projectDirectory.dir("src/desktopMain/resources")
+        externalDirectory.set(resourcesDirectory)
         sidecarFiles.from(
-            rootProject.fileTree(externalResourcesDirectory) {
-                include("bgutil-ytdlp-pot-provider-rs", "bgutil-ytdlp-pot-provider-rs.exe")
+            project.fileTree(resourcesDirectory) {
+                include("linux/bgutil-ytdlp-pot-provider-rs", "windows/bgutil-ytdlp-pot-provider-rs.exe", "macos/bgutil-ytdlp-pot-provider-rs", "windows/metro-wv2-helper.exe")
             },
         )
         outputDirectory.set(sidecarChecksumResourcesDir)
@@ -162,31 +162,9 @@ val syncExternalResources =
         dependsOn(generateSidecarChecksums)
         into(nativeResourcesDir)
 
-        from(rootProject.file("external")) {
-            include("*.dll")
-            into("windows")
-        }
-        from(rootProject.file("external")) {
-            include("*.so")
-            into("linux")
-        }
-        from(rootProject.file("external")) {
-            include("*.dylib")
-            into("macos")
-        }
-
-        // Include sidecar binary (no extension)
-        from(rootProject.file("external")) {
-            include("bgutil-ytdlp-pot-provider-rs")
-            into("linux")
-        }
-        from(rootProject.file("external")) {
-            include("bgutil-ytdlp-pot-provider-rs.exe")
-            into("windows")
-        }
-        from(rootProject.file("external")) {
-            include("bgutil-ytdlp-pot-provider-rs")
-            into("macos")
+        // Only include the essential native binaries and libraries from src/desktopMain/resources
+        from(project.file("src/desktopMain/resources")) {
+            include("windows/*.dll", "windows/*.exe", "linux/*.so", "linux/bgutil*", "macos/*.dylib", "macos/bgutil*")
         }
 
         from(sidecarChecksumResourcesDir)
@@ -348,9 +326,10 @@ compose.desktop {
             packageVersion =
                 if (platform == "win") {
                     val (major, minor, patch) = versionComponents
+                    val alphaNumber = versionMatch.groupValues.getOrNull(4)?.toIntOrNull()
                     val build =
                         providers.gradleProperty("windowsPackageBuild").orNull?.toIntOrNull()
-                            ?: patch
+                            ?: alphaNumber ?: patch
                     if (major !in 0..255 || minor !in 0..255 || build !in 0..65535) {
                         throw GradleException(
                             "Windows package version must fit MAJOR(0..255).MINOR(0..255).BUILD(0..65535): " +
