@@ -37,27 +37,29 @@ object ArtistState {
     private var artistSectionLoadJob: Job? = null
     private var artistPhotosLoadJob: Job? = null
 
-    // Custom banner storage and management
-    private val customBanners = mutableStateMapOf<String, String>() // artistId -> imageUrl
+    // Custom banner storage — backed by Settings so it survives restarts
+    private val customBanners: MutableMap<String, String> = run {
+        val raw = Settings.shared.artistCustomBannersJson
+        runCatching {
+            kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(raw)
+        }.getOrDefault(emptyMap()).toMutableMap()
+    }
 
-    // TOOD: use room for these
-    /* fun setCustomArtistBanner(
-        artistId: String,
-        imageUrl: String,
-    ) {
+    fun setCustomArtistBanner(artistId: String, imageUrl: String) {
         customBanners[artistId] = imageUrl
-        Settings.shared.settings.putString("CUSTOM_BANNER_$artistId", imageUrl)
+        Settings.shared.artistCustomBannersJson =
+            kotlinx.serialization.json.Json.encodeToString(customBanners as Map<String, String>)
         artistBannerCache[artistId] = imageUrl
     }
 
     fun removeCustomArtistBanner(artistId: String) {
         customBanners.remove(artistId)
-        Settings.shared.settings.remove("CUSTOM_BANNER_$artistId")
+        Settings.shared.artistCustomBannersJson =
+            kotlinx.serialization.json.Json.encodeToString(customBanners as Map<String, String>)
         artistBannerCache.remove(artistId)
-    } */
+    }
 
-    fun getCustomArtistBanner(artistId: String): String? =
-        customBanners[artistId] // ?: Settings.shared.settings.getStringOrNull("CUSTOM_BANNER_$artistId")
+    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId]
 
     // Banner cache to prevent YouTube banner flash when using Last.fm
     val artistBannerCache = mutableStateMapOf<String, String>()
@@ -75,21 +77,27 @@ object ArtistState {
     var artistPhotos by mutableStateOf<List<ArtistPhoto>>(emptyList())
     var isArtistPhotosLoading by mutableStateOf(false)
 
-    // TODO: also use room for these
-    /* var artistBannerSource by mutableStateOf(
+    // Persisted artist source preferences
+    var artistBannerSource by mutableStateOf(
         runCatching {
-            ArtistSource.valueOf(Settings.shared.settings.getStringOrNull("ARTIST_BANNER_SOURCE") ?: ArtistSource.YOUTUBE.name)
+            ArtistSource.valueOf(Settings.shared.artistBannerSource)
         }.getOrDefault(ArtistSource.YOUTUBE),
     )
     var artistIconSource by mutableStateOf(
         runCatching {
-            ArtistSource.valueOf(Settings.shared.settings.getStringOrNull("ARTIST_ICON_SOURCE") ?: ArtistSource.YOUTUBE.name)
+            ArtistSource.valueOf(Settings.shared.artistIconSource)
         }.getOrDefault(ArtistSource.YOUTUBE),
-    ) */
-    var artistBannerSource by mutableStateOf(ArtistSource.YOUTUBE)
-    var artistIconSource by mutableStateOf(ArtistSource.YOUTUBE)
+    )
 
-    // Last.fm photo management
+    // Per-artist Last.fm photo selection — artistId -> URL
+    private val artistLastFmPhotos: MutableMap<String, String> = run {
+        val raw = Settings.shared.artistLastFmPhotosJson
+        runCatching {
+            kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(raw)
+        }.getOrDefault(emptyMap()).toMutableMap()
+    }
+
+    // Currently displayed Last.fm photo URL (for the current artist, session only)
     var selectedLastFmPhotoUrl by mutableStateOf<String?>(null)
     var lastFmPhotoAutoCycle by mutableStateOf(Settings.shared.lastFmPhotoAutoCycle)
     var lastFmPhotoCycleInterval by mutableStateOf(Settings.shared.lastFmPhotoCycleInterval)
@@ -164,7 +172,12 @@ object ArtistState {
         isArtistLoading = true
         artistIsSubscribed = false
         artistPhotos = emptyList()
-        selectedLastFmPhotoUrl = null
+        // Restore persisted Last.fm photo for this artist (don't reset to null)
+        selectedLastFmPhotoUrl = artistLastFmPhotos[id]
+        // Immediately warm banner cache so the correct image shows before network finishes
+        selectedLastFmPhotoUrl?.let { url ->
+            if (artistBannerSource == ArtistSource.LASTFM) artistBannerCache[id] = url
+        }
         recentlySelectedPhotoUrl = null
         autoCycleJob?.cancel()
         checkmarkHideJob?.cancel()
@@ -276,8 +289,7 @@ object ArtistState {
 
     fun updateArtistBannerSource(source: ArtistSource) {
         artistBannerSource = source
-        // TODO: use room
-        // Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", source.name)
+        Settings.shared.artistBannerSource = source.name
         // Update banner cache for current artist
         selectedArtistId?.let { artistId ->
             val bannerUrl =
@@ -318,14 +330,19 @@ object ArtistState {
         }
     }
 
-    // TODO: use room for these too
     fun updateArtistIconSource(source: ArtistSource) {
         artistIconSource = source
-        // Settings.shared.settings.putString("ARTIST_ICON_SOURCE", source.name)
+        Settings.shared.artistIconSource = source.name
     }
 
     fun selectLastFmPhoto(url: String) {
         selectedLastFmPhotoUrl = url
+        // Persist per-artist so it survives app restarts and artist switches
+        selectedArtistId?.let { id ->
+            artistLastFmPhotos[id] = url
+            Settings.shared.artistLastFmPhotosJson =
+                kotlinx.serialization.json.Json.encodeToString(artistLastFmPhotos as Map<String, String>)
+        }
         if (artistBannerSource == ArtistSource.LASTFM) {
             selectedArtistId?.let { artistId ->
                 artistBannerCache[artistId] = url
@@ -343,8 +360,7 @@ object ArtistState {
         }
         if (artistBannerSource != ArtistSource.LASTFM) {
             artistBannerSource = ArtistSource.LASTFM
-            // TODO: use room for this
-            // Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
+            Settings.shared.artistBannerSource = ArtistSource.LASTFM.name
         }
     }
 

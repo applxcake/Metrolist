@@ -41,17 +41,21 @@ fun ArtistBanner(
     blurMode: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = BiasAlignment(0f, -0.65f),
+    // Separate (typically lower-res) URL for the blurred background layer.
+    // Avoids decoding the full-res image twice when the source is YouTube.
+    backgroundUrl: String = imageUrl,
 ) {
     val boxModifier = if (height != null) modifier.fillMaxWidth().height(height) else modifier
     Box(modifier = boxModifier) {
-        // Softly blurred background version of the image to fill full width seamlessly
+        // Softly blurred background — uses backgroundUrl (can be lower-res) to reduce decode cost
         AsyncImage(
-            url = imageUrl,
+            url = backgroundUrl,
             modifier = Modifier.fillMaxSize().blur(48.dp),
             contentScale = contentScale,
             alignment = alignment,
             extractColor = false,
             shape = RectangleShape,
+            maxDecodeWidth = 640, // 48dp blur makes anything above 640px indistinguishable
         )
 
         // Centered artwork with soft edge mask to remove sharp vertical lines

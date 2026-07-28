@@ -42,9 +42,28 @@ import java.util.LinkedHashMap
 import org.jetbrains.skia.Image as SkiaImage
 
 private val imageMemoryCache =
-    object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>): Boolean = size > 10
+    object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>): Boolean = size > 50
     }
+
+/** Scale a SkiaImage down to fit within [maxWidth], preserving aspect ratio. */
+private fun org.jetbrains.skia.Image.scaledTo(maxWidth: Int): org.jetbrains.skia.Image {
+    if (width <= maxWidth) return this
+    val scale = maxWidth.toFloat() / width
+    val dstW = maxWidth
+    val dstH = (height * scale).toInt().coerceAtLeast(1)
+    val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(dstW, dstH)
+    val paint = org.jetbrains.skia.Paint().apply { isAntiAlias = true }
+    surface.canvas.drawImageRect(
+        this,
+        org.jetbrains.skia.Rect.makeWH(width.toFloat(), height.toFloat()),
+        org.jetbrains.skia.Rect.makeWH(dstW.toFloat(), dstH.toFloat()),
+        org.jetbrains.skia.SamplingMode.LINEAR,
+        paint,
+        true,
+    )
+    return surface.makeImageSnapshot()
+}
 
 private data class ArtworkThemeData(
     val seedColor: Color,
@@ -64,6 +83,7 @@ fun AsyncImage(
     shape: Shape = RoundedCornerShape(ThumbnailCornerRadius),
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
+    maxDecodeWidth: Int? = null, // if set, bitmap is downscaled to this width at decode time
 ) {
     if (url.isBlank()) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape), contentAlignment = Alignment.Center) {
@@ -71,10 +91,13 @@ fun AsyncImage(
         }
         return
     }
-    var bitmap by remember(url) { mutableStateOf(imageMemoryCache[url]) }
-    var isLoading by remember(url) { mutableStateOf(bitmap == null) }
+    // Use a distinct cache key when a decode cap is applied so the thumbnail and full-res
+    // entries coexist without evicting each other.
+    val cacheKey = if (maxDecodeWidth != null) "$url@$maxDecodeWidth" else url
+    var bitmap by remember(cacheKey) { mutableStateOf(imageMemoryCache[cacheKey]) }
+    var isLoading by remember(cacheKey) { mutableStateOf(bitmap == null) }
 
-    LaunchedEffect(url, extractColor) {
+    LaunchedEffect(cacheKey, extractColor) {
         val isDynamicTheme = Settings.shared.dynamicTheme
         if (extractColor && isDynamicTheme) {
             artworkThemeCache[url]?.let { cachedTheme ->
@@ -142,11 +165,17 @@ fun AsyncImage(
                         }
                     }
 
-                SkiaImage.makeFromEncoded(bytes).use { skiaImage ->
+                SkiaImage.makeFromEncoded(bytes).use { rawSkiaImage ->
+                    val skiaImage =
+                        if (maxDecodeWidth != null && rawSkiaImage.width > maxDecodeWidth) {
+                            rawSkiaImage.scaledTo(maxDecodeWidth)
+                        } else {
+                            rawSkiaImage
+                        }
                     if (needsBitmap) {
                         val loaded = skiaImage.toComposeImageBitmap()
                         bitmap = loaded
-                        imageMemoryCache[url] = loaded
+                        imageMemoryCache[cacheKey] = loaded
                     }
                     if (needsTheme && Settings.shared.dynamicTheme) {
                         val sampledColor = ThemeColorExtractor().extractSeedColor(skiaImage)
@@ -157,6 +186,7 @@ fun AsyncImage(
                             Settings.shared.applyAutoNightMode(bright, sampledColor.red, sampledColor.green, sampledColor.blue)
                         }
                     }
+                    if (skiaImage !== rawSkiaImage) skiaImage.close()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

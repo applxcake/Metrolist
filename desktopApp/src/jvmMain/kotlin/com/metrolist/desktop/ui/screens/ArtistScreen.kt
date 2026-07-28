@@ -172,9 +172,17 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             modifier = Modifier.matchParentSize(),
                             label = "BannerCrossfade",
                         ) { url ->
-                            // Use centered ArtistBanner for wide-screen friendliness
+                            // For YouTube banners, pass the lower-res thumbnail as the blurred
+                            // background so the full 3840px image is only decoded once (foreground).
+                            val bgUrl =
+                                if (ArtistState.artistBannerSource == ArtistSource.YOUTUBE) {
+                                    artistInfo?.thumbnail ?: url ?: ""
+                                } else {
+                                    url ?: ""
+                                }
                             ArtistBanner(
                                 imageUrl = url ?: "",
+                                backgroundUrl = bgUrl,
                                 modifier = Modifier.fillMaxSize(),
                                 height = null,
                             )

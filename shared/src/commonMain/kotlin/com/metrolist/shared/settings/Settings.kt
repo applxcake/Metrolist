@@ -298,6 +298,11 @@ class Settings(
     var lastFmMaxDelay by preference(180)
     var lastFmPhotoAutoCycle by preference(false)
     var lastFmPhotoCycleInterval by preference(6f)
+    var artistBannerSource by preference("YOUTUBE")
+    var artistIconSource by preference("YOUTUBE")
+    var artistLastFmPhotosJson by preference("{}") // artistId -> selected Last.fm photo URL
+    var artistCustomBannersJson by preference("{}")
+
     var listenBrainzToken by preference("")
     var listenBrainzUsername by preference("")
     var listenBrainzEnabled by preference(false)
