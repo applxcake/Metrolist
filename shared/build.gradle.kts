@@ -1,7 +1,9 @@
 @file:Suppress("UnstableApiUsage")
 
 import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.tasks.Jar
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -314,5 +316,32 @@ tasks.withType<Test>().configureEach {
     environment("INNERTUBE_CLIENT_FILTER", innerTubeClientFilter.get())
     if (runLiveInnerTubeClientTests.get() == "true" || runLiveInnerTubeClientBenchmarks.get() == "true") {
         testLogging.showStandardStreams = true
+    }
+}
+
+val desktopJar = tasks.named<Jar>("desktopJar")
+
+tasks.register("verifyDesktopJarIntegrity") {
+    group = "verification"
+    description = "Verifies classes required by the desktop runtime are present in the shared JAR."
+    dependsOn(desktopJar)
+    inputs.file(desktopJar.flatMap { it.archiveFile })
+
+    doLast {
+        val jarFile = inputs.files.singleFile
+        val requiredClasses =
+            listOf(
+                "com/metrolist/shared/youtube/extraction/models/ContentHintsKt.class",
+                "com/metrolist/shared/playback/MusicPlayer.class",
+                "com/metrolist/shared/playback/MusicPlayer\$audioPlayer\$1\$1.class",
+            )
+        ZipFile(jarFile).use { archive ->
+            val missingClasses = requiredClasses.filter { archive.getEntry(it) == null }
+            if (missingClasses.isNotEmpty()) {
+                throw GradleException(
+                    "Shared desktop JAR is incomplete (${jarFile.absolutePath}); missing: ${missingClasses.joinToString()}",
+                )
+            }
+        }
     }
 }

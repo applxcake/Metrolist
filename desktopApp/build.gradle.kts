@@ -413,6 +413,15 @@ tasks.matching { it.name == "prepareAppResources" }.configureEach {
     dependsOn(syncExternalResources)
 }
 
+tasks
+    .matching {
+        it.name == "build" ||
+            it.name == "createReleaseDistributable" ||
+            it.name.startsWith("packageRelease")
+    }.configureEach {
+        dependsOn(":shared:verifyDesktopJarIntegrity")
+    }
+
 // Helper task: create a reproducible AppImage locally using appimagetool
 tasks.register("createAppImageLocal") {
     group = "distribution"

@@ -28,9 +28,6 @@ internal object PlaybackErrorReporter {
         )
     private val playbackExtraKeys =
         listOf(
-            "playback.song_title",
-            "playback.song_artists",
-            "playback.song_album",
             "playback.song_duration_seconds",
             "playback.song_explicit",
             "playback.song_source",
@@ -55,8 +52,6 @@ internal object PlaybackErrorReporter {
                     message = "Playback started"
                     level = SentryLevel.INFO
                     setData("video_id", song.id)
-                    setData("title", song.title)
-                    setData("artists", song.artists.joinToString { it.name })
                     setData("client", resource.clientName)
                     setData("profile", resource.profileId)
                 },
@@ -121,9 +116,6 @@ internal object PlaybackErrorReporter {
         song: SongItem,
         setExtra: (String, String) -> Unit,
     ) {
-        setExtra("playback.song_title", song.title)
-        setExtra("playback.song_artists", song.artists.joinToString { it.name })
-        setExtra("playback.song_album", song.album?.name ?: "unknown")
         setExtra("playback.song_duration_seconds", song.duration?.toString() ?: "unknown")
         setExtra("playback.song_explicit", song.isExplicit.toString())
         setExtra(

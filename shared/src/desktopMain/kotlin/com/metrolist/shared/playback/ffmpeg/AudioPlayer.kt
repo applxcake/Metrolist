@@ -81,8 +81,13 @@ class AudioPlayer(
         if (position <= getDuration()) {
             val wasRunning = isRunning
             pause()
-            decoder?.seekTo(position)
-            if (wasRunning) resume()
+            try {
+                decoder?.seekTo(position)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                if (wasRunning) resume()
+            }
         }
     }
 

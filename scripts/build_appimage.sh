@@ -22,7 +22,7 @@ fi
 
 printf '%s  %s\n' "$appimagetool_sha256" "$appimagetool" | sha256sum --check --status
 
-./gradlew clean :desktopApp:createAppImageLocal --no-daemon --no-configuration-cache "$@"
+./gradlew clean :desktopApp:createAppImageLocal --no-daemon --no-build-cache --no-configuration-cache "$@"
 
 if [[ -f "$app_image" ]]; then
   chmod +x "$app_image"

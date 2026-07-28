@@ -752,14 +752,27 @@ class MusicService :
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult =
             if (controller.isTrusted) {
-                MediaSession.ConnectionResult
-                    .AcceptedResultBuilder(session)
-                    .setAvailableSessionCommands(
-                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                val resultBuilder =
+                    MediaSession.ConnectionResult
+                        .AcceptedResultBuilder(session)
+                        .setAvailableSessionCommands(
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                                .buildUpon()
+                                .add(MediaSessionConstants.CommandToggleLike)
+                                .build(),
+                        )
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                    session.isMediaNotificationController(controller)
+                ) {
+                    resultBuilder.setAvailablePlayerCommands(
+                        MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
                             .buildUpon()
-                            .add(MediaSessionConstants.CommandToggleLike)
+                            .remove(Player.COMMAND_GET_TIMELINE)
                             .build(),
-                    ).build()
+                    )
+                }
+                resultBuilder.build()
             } else {
                 Timber.tag(TAG).w("Rejected untrusted media controller package=%s", controller.packageName)
                 MediaSession.ConnectionResult.reject()
