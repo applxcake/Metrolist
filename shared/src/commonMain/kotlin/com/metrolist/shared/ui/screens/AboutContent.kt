@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -480,74 +479,67 @@ private fun DeveloperSocials(
     text: AboutScreenText,
     onOpenUrl: (String) -> Unit,
 ) {
-    BoxWithConstraints(
-        Modifier.requiredWidthIn(min = 96.dp + ButtonGroupDefaults.ConnectedSpaceBetween).fillMaxWidth(),
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
     ) {
-        val itemWidth = remember(maxWidth) {
-            ((maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween) / 2).coerceAtLeast(48.dp)
-        }
-        ButtonGroup(
-            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-            expandedRatio = 1f,
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            customItem(
-                buttonGroupContent = {
-                    FilledTonalButton(
-                        onClick = { contributor.websiteUrl?.let(onOpenUrl) },
-                        enabled = contributor.websiteUrl != null,
-                        shapes =
-                            ButtonDefaults.shapes(
-                                shape = ButtonGroupDefaults.connectedLeadingButtonShape,
-                                pressedShape = ButtonGroupDefaults.connectedLeadingButtonPressShape,
-                            ),
-                        modifier = Modifier.widthIn(min = 48.dp).width(itemWidth).height(48.dp),
-                    ) {
-                        Icon(MetrolistIcons.Outlined.Language, contentDescription = text.openWebsite)
-                    }
-                },
-                menuContent = { menuState ->
-                    DropdownMenuItem(
-                        leadingIcon = { Icon(MetrolistIcons.Outlined.Language, contentDescription = null) },
-                        text = { Text(text.openWebsite) },
-                        enabled = contributor.websiteUrl != null,
-                        onClick = {
-                            contributor.websiteUrl?.let(onOpenUrl)
-                            menuState.dismiss()
-                        },
-                    )
-                },
-            )
-            customItem(
-                buttonGroupContent = {
-                    FilledTonalButton(
-                        onClick = { contributor.githubUrl?.let(onOpenUrl) },
-                        enabled = contributor.githubUrl != null,
-                        shapes =
-                            ButtonDefaults.shapes(
-                                shape = ButtonGroupDefaults.connectedTrailingButtonShape,
-                                pressedShape = ButtonGroupDefaults.connectedTrailingButtonPressShape,
-                            ),
-                        modifier = Modifier.widthIn(min = 48.dp).width(itemWidth).height(48.dp),
-                    ) {
-                        Icon(MetrolistIconsBrand.Github, contentDescription = text.openGithubProfile)
-                    }
-                },
-                menuContent = { menuState ->
-                    DropdownMenuItem(
-                        leadingIcon = { Icon(MetrolistIconsBrand.Github, contentDescription = null) },
-                        text = { Text(text.openGithubProfile) },
-                        enabled = contributor.githubUrl != null,
-                        onClick = {
-                            contributor.githubUrl?.let(onOpenUrl)
-                            menuState.dismiss()
-                        },
-                    )
-                },
-            )
-        }
+        customItem(
+            buttonGroupContent = {
+                FilledTonalButton(
+                    onClick = { contributor.websiteUrl?.let(onOpenUrl) },
+                    enabled = contributor.websiteUrl != null,
+                    shapes =
+                        ButtonDefaults.shapes(
+                            shape = ButtonGroupDefaults.connectedLeadingButtonShape,
+                            pressedShape = ButtonGroupDefaults.connectedLeadingButtonPressShape,
+                        ),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Icon(MetrolistIcons.Outlined.Language, contentDescription = text.openWebsite)
+                }
+            },
+            menuContent = { menuState ->
+                DropdownMenuItem(
+                    leadingIcon = { Icon(MetrolistIcons.Outlined.Language, contentDescription = null) },
+                    text = { Text(text.openWebsite) },
+                    enabled = contributor.websiteUrl != null,
+                    onClick = {
+                        contributor.websiteUrl?.let(onOpenUrl)
+                        menuState.dismiss()
+                    },
+                )
+            },
+        )
+        customItem(
+            buttonGroupContent = {
+                FilledTonalButton(
+                    onClick = { contributor.githubUrl?.let(onOpenUrl) },
+                    enabled = contributor.githubUrl != null,
+                    shapes =
+                        ButtonDefaults.shapes(
+                            shape = ButtonGroupDefaults.connectedTrailingButtonShape,
+                            pressedShape = ButtonGroupDefaults.connectedTrailingButtonPressShape,
+                        ),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Icon(MetrolistIconsBrand.Github, contentDescription = text.openGithubProfile)
+                }
+            },
+            menuContent = { menuState ->
+                DropdownMenuItem(
+                    leadingIcon = { Icon(MetrolistIconsBrand.Github, contentDescription = null) },
+                    text = { Text(text.openGithubProfile) },
+                    enabled = contributor.githubUrl != null,
+                    onClick = {
+                        contributor.githubUrl?.let(onOpenUrl)
+                        menuState.dismiss()
+                    },
+                )
+            },
+        )
     }
 }
 
