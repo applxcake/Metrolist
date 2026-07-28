@@ -25,6 +25,12 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.layout.ContentScale
+
 @Composable
 fun ArtistBanner(
     imageUrl: String,
@@ -33,6 +39,8 @@ fun ArtistBanner(
     maxContentWidth: Dp = 1200.dp,
     edgeFadeWidth: Dp = 96.dp,
     blurMode: Boolean = false,
+    contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = BiasAlignment(0f, -0.65f),
 ) {
     val boxModifier = if (height != null) modifier.fillMaxWidth().height(height) else modifier
     Box(modifier = boxModifier) {
@@ -40,11 +48,13 @@ fun ArtistBanner(
         AsyncImage(
             url = imageUrl,
             modifier = Modifier.fillMaxSize().blur(48.dp),
+            contentScale = contentScale,
+            alignment = alignment,
             extractColor = false,
             shape = RectangleShape,
         )
 
-        // Centered artwork
+        // Centered artwork with soft edge mask to remove sharp vertical lines
         val centerBlur by animateDpAsState(targetValue = if (blurMode) 8.dp else 0.dp, animationSpec = tween(320))
 
         Box(
@@ -52,18 +62,46 @@ fun ArtistBanner(
                 Modifier
                     .align(Alignment.Center)
                     .widthIn(max = maxContentWidth)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        // Softly blend left and right outer edges into blurred background
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                0.0f to Color.Black,
+                                0.12f to Color.Transparent,
+                                0.88f to Color.Transparent,
+                                1.0f to Color.Black,
+                            ),
+                            blendMode = BlendMode.DstOut,
+                        )
+                    },
         ) {
             if (blurMode) {
                 Box(modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.03f, scaleY = 1.03f, alpha = 0.92f)) {
-                    AsyncImage(url = imageUrl, modifier = Modifier.fillMaxSize().blur(24.dp), extractColor = false, shape = RectangleShape)
+                    AsyncImage(
+                        url = imageUrl,
+                        modifier = Modifier.fillMaxSize().blur(24.dp),
+                        contentScale = contentScale,
+                        alignment = alignment,
+                        extractColor = false,
+                        shape = RectangleShape,
+                    )
                 }
             }
 
-            AsyncImage(url = imageUrl, modifier = Modifier.fillMaxSize(), extractColor = false, shape = RectangleShape)
+            AsyncImage(
+                url = imageUrl,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
+                alignment = alignment,
+                extractColor = false,
+                shape = RectangleShape,
+            )
         }
 
-        // Soft horizontal side gradients to blend the central artwork naturally into the wide background
+        // Soft horizontal side gradients to blend into dark edges
         Box(
             modifier =
                 Modifier

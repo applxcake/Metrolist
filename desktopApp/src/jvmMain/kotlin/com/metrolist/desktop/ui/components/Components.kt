@@ -62,6 +62,8 @@ fun AsyncImage(
     modifier: Modifier = Modifier,
     extractColor: Boolean = false,
     shape: Shape = RoundedCornerShape(ThumbnailCornerRadius),
+    contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
 ) {
     if (url.isBlank()) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape), contentAlignment = Alignment.Center) {
@@ -167,7 +169,7 @@ fun AsyncImage(
     Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
         val currentBitmap = bitmap
         if (currentBitmap != null) {
-            Image(currentBitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(currentBitmap, null, Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment)
         } else {
             Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),

@@ -12,6 +12,7 @@ expect fun AsyncImage(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
+    alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
     shape: Shape? = null,
     error: Painter? = null,
 )

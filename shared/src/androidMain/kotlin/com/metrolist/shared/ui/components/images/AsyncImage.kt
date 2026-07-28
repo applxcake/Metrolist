@@ -41,6 +41,7 @@ actual fun AsyncImage(
     modifier: Modifier,
     contentDescription: String?,
     contentScale: ContentScale,
+    alignment: androidx.compose.ui.Alignment,
     shape: Shape?,
     error: Painter?,
 ) {
@@ -81,6 +82,7 @@ actual fun AsyncImage(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize().alpha(1f - crossfadeAlpha.value),
                 contentScale = contentScale,
+                alignment = alignment,
             )
         }
         Image(
@@ -88,6 +90,7 @@ actual fun AsyncImage(
             contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize().alpha(crossfadeAlpha.value),
             contentScale = contentScale,
+            alignment = alignment,
         )
     }
 }

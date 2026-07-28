@@ -24,6 +24,7 @@ actual fun AsyncImage(
     modifier: Modifier,
     contentDescription: String?,
     contentScale: ContentScale,
+    alignment: androidx.compose.ui.Alignment,
     shape: Shape?,
     error: Painter?,
 ) {
@@ -43,6 +44,7 @@ actual fun AsyncImage(
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize().alpha(imageAlpha),
                 contentScale = contentScale,
+                alignment = alignment,
             )
         }
         CoilAsyncImage(
@@ -50,6 +52,7 @@ actual fun AsyncImage(
             contentDescription = contentDescription.takeIf { loaded },
             modifier = Modifier.fillMaxSize().alpha(if (loaded) imageAlpha else 0f),
             contentScale = contentScale,
+            alignment = alignment,
             onLoading = {
                 loaded = false
                 failed = false
