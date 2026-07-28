@@ -112,6 +112,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
@@ -580,14 +581,6 @@ fun main() {
 
     AuthState.loadSession()
 
-    // Pre-load FFmpeg native libraries in the background so initial playback start has zero JNI load delay
-    AppState.scope.launch(Dispatchers.IO) {
-        try {
-            com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber.tryLoad()
-        } catch (_: Exception) {
-        }
-    }
-
     if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true
@@ -744,10 +737,16 @@ fun main() {
             transparent = false,
             icon = dynamicIcon,
         ) {
-            LaunchedEffect(window) {
+            LaunchedEffect(Unit) {
                 try {
                     window.minimumSize = java.awt.Dimension(800, 500)
                 } catch (_: Exception) {
+                }
+                withContext(Dispatchers.IO) {
+                    try {
+                        com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber.tryLoad()
+                    } catch (_: Exception) {
+                    }
                 }
             }
 
