@@ -49,6 +49,8 @@ dist/
 tools/
 /desktopApp/src/jvmMain/proto/listentogether.proto
 /linter/
+metro-wv2-helper/bin/
+metro-wv2-helper/obj/
 
 # ai
 .cortexkit

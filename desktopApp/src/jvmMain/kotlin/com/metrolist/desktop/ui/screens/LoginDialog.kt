@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +41,9 @@ import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import io.github.kdroidfilter.webview.web.LoadingState
 import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
@@ -115,6 +120,14 @@ fun LoginDialog(
                     }
                 }
             }
+        } else if (OsUtil.isWindows) {
+            WindowsHelperContent(
+                onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
+                    loginCompleted = true
+                    onAuthDataExtracted(cookie, visitorData, dataSyncId, authUser)
+                },
+                onDismissRequest = onDismissRequest
+            )
         } else {
             WebViewContent(
                 onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
@@ -127,6 +140,94 @@ fun LoginDialog(
         }
     }
 }
+
+@Composable
+private fun WindowsHelperContent(
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val coroutineScope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("Ready to start login.") }
+    var isRunning by remember { mutableStateOf(false) }
+
+    val launchHelper = {
+        coroutineScope.launch {
+            try {
+                isRunning = true
+                status = "Launching external login window..."
+                val tempFile = java.io.File.createTempFile("metro_auth_", ".json")
+                val helperExe = java.io.File("external/metro-wv2-helper.exe")
+                if (!helperExe.exists()) {
+                    status = "Error: Helper not found at ${helperExe.absolutePath}. Please build it using build_helper.bat."
+                    isRunning = false
+                    return@launch
+                }
+
+                val pb = ProcessBuilder(helperExe.absolutePath, "--output", tempFile.absolutePath)
+                val process = pb.start()
+
+                withContext(Dispatchers.IO) {
+                    process.waitFor()
+                }
+
+                if (tempFile.exists() && tempFile.length() > 0) {
+                    val content = tempFile.readText()
+                    val json = Json.parseToJsonElement(content).jsonObject
+                    val authData =
+                        AuthData(
+                            cookie = json["cookie"]?.jsonPrimitive?.content ?: "",
+                            visitorData = json["visitorData"]?.jsonPrimitive?.content ?: "",
+                            dataSyncId = json["dataSyncId"]?.jsonPrimitive?.content ?: "",
+                            authUser = json["authUser"]?.jsonPrimitive?.content ?: "0",
+                        )
+                    if (authData.cookie.isNotBlank()) {
+                        status = "Login successful! Syncing..."
+                        onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
+                    } else {
+                        status = "Login window closed without finishing."
+                    }
+                    tempFile.delete()
+                } else {
+                    status = "Login window closed or failed."
+                }
+            } catch (e: Exception) {
+                status = "Helper failed: ${e.message}"
+            } finally {
+                isRunning = false
+            }
+        }
+    }
+
+    // Auto-launch on first appearance
+    LaunchedEffect(Unit) {
+        launchHelper()
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("Windows Login Helper", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(16.dp))
+        Text(status, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(32.dp))
+        
+        if (!isRunning) {
+            Button(onClick = { launchHelper() }) {
+                Text("Start Login Process")
+            }
+        } else {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
+        
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = onDismissRequest) {
+            Text("Cancel")
+        }
+    }
+}
+
 
 @Composable
 private fun WebViewContent(
@@ -171,25 +272,47 @@ private fun WebViewContent(
         val maxAttempts = 8
         repeat(maxAttempts) { attempt ->
             if (hasCompletedLogin) return null
-            if (attempt > 0) delay(500L)
+            if (attempt > 0) delay(1000L)
 
             val urlCookies =
                 try {
                     val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
                     val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
                     val rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
-                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies)
+                    val googleCookies = webViewState.cookieManager.getCookies("https://accounts.google.com")
+                    val rootGoogleCookies = webViewState.cookieManager.getCookies("https://google.com")
+                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies + googleCookies + rootGoogleCookies)
                 } catch (e: Exception) {
-                    println("Cookie manager failed (${e::class.simpleName})")
+                    println("[Login] Cookie manager API failed (${e::class.simpleName}: ${e.message})")
                     emptyList()
                 }
+
             val nativeCookies =
-                if (OsUtil.isWindows && !hasAuthCookie(buildCookieString(urlCookies))) {
-                    readNativeCookiePairs(webViewState.cookieManager)
+                if (!hasAuthCookie(buildCookieString(urlCookies))) {
+                    println("[Login] No auth cookies from URL sources (${urlCookies.size} cookies). Trying native...")
+                    val native = readNativeCookiePairs(webViewState.cookieManager)
+                    println("[Login] Native cookie extraction returned ${native.size} cookies: ${native.map { it.first }}")
+                    native
                 } else {
                     emptyList()
                 }
-            val cookieString = buildCookieString(urlCookies + nativeCookies)
+
+            val jsCookieString = normalizeJsValue(evaluateJs(navigator, "document.cookie"))
+            val jsCookies =
+                if (jsCookieString.isNotBlank()) {
+                    jsCookieString.split(";").mapNotNull {
+                        val parts = it.split("=", limit = 2)
+                        val name = parts.getOrNull(0)?.trim() ?: return@mapNotNull null
+                        val value = parts.getOrNull(1)?.trim() ?: ""
+                        name to value
+                    }
+                } else {
+                    emptyList()
+                }
+
+            val allCookies = urlCookies + nativeCookies + jsCookies
+            val cookieString = buildCookieString(allCookies)
+
             val visitorData =
                 normalizeJsValue(
                     evaluateJs(
@@ -197,6 +320,7 @@ private fun WebViewContent(
                         "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
                     ),
                 ).ifBlank { cookieValue(cookieString, "VISITOR_INFO1_LIVE") }
+
             val dataSyncId =
                 normalizeJsValue(
                     evaluateJs(
@@ -204,6 +328,7 @@ private fun WebViewContent(
                         "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
                     ),
                 ).substringBefore("||")
+
             val authUser =
                 normalizeJsValue(
                     evaluateJs(
@@ -251,6 +376,7 @@ private fun WebViewContent(
     }
 
     LaunchedEffect(webViewState, navigator, completionAttempt) {
+        println("[Login] LaunchedEffect started. loginStage=$loginStage, completionAttempt=$completionAttempt")
         snapshotFlow { webViewState.loadingState }
             .filterIsInstance<LoadingState.Finished>()
             .collect {

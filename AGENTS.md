@@ -23,6 +23,12 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 ./gradlew :androidApp:assembleDebug   # Android APK -> androidApp/build/outputs/apk/debug/
 ./gradlew :desktopApp:build           # Desktop
 ./gradlew :desktopApp:run             # Run desktop app
+
+### Windows Login Helper
+On Windows, the login uses an external C# helper to reliably extract cookies.
+1. Install .NET 8.0 SDK.
+2. Run `metro-wv2-helper/build_helper.bat`.
+3. The resulting `.exe` will be copied to the `external/` folder automatically.
 ```
 
 Optional live InnerTube client tests/benchmarks live in `shared/src/desktopTest/kotlin/com/metrolist/shared/api/innertube/`; they require a local `INNERTUBE_TOKEN_BASE64` value and only run with `-DrunLiveInnerTubeClientTests=true` or `-DrunLiveInnerTubeClientBenchmarks=true`. The live client matrix uses normal/explicit/kids stream samples, prints progress, waits at least 10s between stream probes and 20s between client/type groups, and strict per-client failure is opt-in with `-DfailLiveInnerTubeClientFailures=true`.
