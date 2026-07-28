@@ -82,6 +82,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -907,6 +908,8 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
     val playerDuration by PlayerState.player.duration.collectAsState()
 
     var isDragging by remember { mutableStateOf(false) }
+    var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
+    var dragStartPosMs by remember { mutableLongStateOf(-1L) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
     val playerMenu = rememberCursorContextMenuState()
     var showSleepDialog by remember { mutableStateOf(false) }
@@ -914,9 +917,24 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
     val progress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
 
-    // Match Android: only sync sliderValue from player when NOT dragging
-    LaunchedEffect(progress, isDragging) {
-        if (!isDragging) sliderValue = progress
+    LaunchedEffect(pendingSeekTargetMs) {
+        if (pendingSeekTargetMs != null) {
+            kotlinx.coroutines.delay(1200)
+            pendingSeekTargetMs = null
+        }
+    }
+
+    LaunchedEffect(progress, playerPosition) {
+        if (isDragging) return@LaunchedEffect
+        val targetMs = pendingSeekTargetMs
+        if (targetMs != null) {
+            if (playerPosition != dragStartPosMs && kotlin.math.abs(playerPosition - targetMs) < 2000L) {
+                pendingSeekTargetMs = null
+                sliderValue = progress
+            }
+        } else {
+            sliderValue = progress
+        }
     }
 
     BoxWithConstraints(
@@ -940,7 +958,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             ) {
                 // Current position time
                 Text(
-                    formatTime(playerPosition),
+                    formatTime(if (isDragging || pendingSeekTargetMs != null) (sliderValue * playerDuration).toLong() else playerPosition),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(42.dp),
@@ -950,12 +968,18 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 PlayerSlider(
                     value = sliderValue,
                     onValueChange = {
-                        if (!isDragging) isDragging = true
+                        if (!isDragging) {
+                            isDragging = true
+                            dragStartPosMs = playerPosition
+                        }
+                        pendingSeekTargetMs = null
                         sliderValue = it
                     },
                     onValueChangeFinished = {
+                        val targetMs = (sliderValue * playerDuration).toLong()
                         PlayerState.seekTo(sliderValue)
                         isDragging = false
+                        pendingSeekTargetMs = targetMs
                     },
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,

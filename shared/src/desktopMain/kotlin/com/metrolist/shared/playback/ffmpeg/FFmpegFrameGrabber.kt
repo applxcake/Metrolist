@@ -1,21 +1,21 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import java.io.*
-import java.net.URL
-import java.nio.*
-import java.util.*
 import org.bytedeco.ffmpeg.avcodec.*
 import org.bytedeco.ffmpeg.avformat.*
 import org.bytedeco.ffmpeg.avutil.*
-import org.bytedeco.ffmpeg.swresample.*
-import org.bytedeco.ffmpeg.swscale.*
 import org.bytedeco.ffmpeg.global.avcodec.*
 import org.bytedeco.ffmpeg.global.avdevice.*
 import org.bytedeco.ffmpeg.global.avformat.*
 import org.bytedeco.ffmpeg.global.avutil.*
 import org.bytedeco.ffmpeg.global.swresample.*
 import org.bytedeco.ffmpeg.global.swscale.*
+import org.bytedeco.ffmpeg.swresample.*
+import org.bytedeco.ffmpeg.swscale.*
 import org.bytedeco.javacpp.*
+import java.io.*
+import java.net.URL
+import java.nio.*
+import java.util.*
 
 class FFmpegFrameGrabber : FrameGrabber {
     companion object {
@@ -41,9 +41,8 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         @JvmStatic
         @Throws(Exception::class)
-        fun createDefault(deviceNumber: Int): FFmpegFrameGrabber {
+        fun createDefault(deviceNumber: Int): FFmpegFrameGrabber =
             throw Exception("${FFmpegFrameGrabber::class.java} does not support device numbers.")
-        }
 
         @Volatile
         private var loadingException: Exception? = null
@@ -80,75 +79,93 @@ class FFmpegFrameGrabber : FrameGrabber {
 
         private val inputStreams = Collections.synchronizedMap(HashMap<Pointer, InputStream>())
 
-        private val readCallback = object : Read_packet_Pointer_BytePointer_int() {
-            override fun call(opaque: Pointer?, buf: BytePointer?, buf_size: Int): Int {
-                return try {
-                    val b = ByteArray(buf_size)
-                    val is_ = inputStreams[opaque] ?: return -1
-                    val size = is_.read(b, 0, buf_size)
-                    if (size < 0) {
-                        AVERROR_EOF()
-                    } else {
-                        buf?.put(b, 0, size)
-                        size
+        private val readCallback =
+            object : Read_packet_Pointer_BytePointer_int() {
+                override fun call(
+                    opaque: Pointer?,
+                    buf: BytePointer?,
+                    buf_size: Int,
+                ): Int {
+                    return try {
+                        val b = ByteArray(buf_size)
+                        val is_ = inputStreams[opaque] ?: return -1
+                        val size = is_.read(b, 0, buf_size)
+                        if (size < 0) {
+                            AVERROR_EOF()
+                        } else {
+                            buf?.put(b, 0, size)
+                            size
+                        }
+                    } catch (t: Throwable) {
+                        System.err.println("Error on InputStream.read(): $t")
+                        -1
                     }
-                } catch (t: Throwable) {
-                    System.err.println("Error on InputStream.read(): $t")
-                    -1
                 }
-            }
-        }.retainReference<Read_packet_Pointer_BytePointer_int>()
+            }.retainReference<Read_packet_Pointer_BytePointer_int>()
 
-        private val seekCallback = object : Seek_Pointer_long_int() {
-            override fun call(opaque: Pointer?, offset: Long, whence: Int): Long {
-                return try {
-                    val is_ = inputStreams[opaque] ?: return -1
-                    var size = 0L
-                    var targetOffset = offset
-                    when (whence) {
-                        0 -> is_.reset()
-                        1 -> {}
-                        2 -> {
-                            is_.reset()
-                            while (true) {
-                                val n = is_.skip(Long.MAX_VALUE)
-                                if (n == 0L) break
-                                size += n
+        private val seekCallback =
+            object : Seek_Pointer_long_int() {
+                override fun call(
+                    opaque: Pointer?,
+                    offset: Long,
+                    whence: Int,
+                ): Long {
+                    return try {
+                        val is_ = inputStreams[opaque] ?: return -1
+                        var size = 0L
+                        var targetOffset = offset
+                        when (whence) {
+                            0 -> {
+                                is_.reset()
                             }
-                            targetOffset += size
-                            is_.reset()
+
+                            1 -> {}
+
+                            2 -> {
+                                is_.reset()
+                                while (true) {
+                                    val n = is_.skip(Long.MAX_VALUE)
+                                    if (n == 0L) break
+                                    size += n
+                                }
+                                targetOffset += size
+                                is_.reset()
+                            }
+
+                            AVSEEK_SIZE -> {
+                                var remaining = 0L
+                                while (true) {
+                                    val n = is_.skip(Long.MAX_VALUE)
+                                    if (n == 0L) break
+                                    remaining += n
+                                }
+                                is_.reset()
+                                while (true) {
+                                    val n = is_.skip(Long.MAX_VALUE)
+                                    if (n == 0L) break
+                                    size += n
+                                }
+                                targetOffset = size - remaining
+                                is_.reset()
+                            }
+
+                            else -> {
+                                return -1
+                            }
                         }
-                        AVSEEK_SIZE -> {
-                            var remaining = 0L
-                            while (true) {
-                                val n = is_.skip(Long.MAX_VALUE)
-                                if (n == 0L) break
-                                remaining += n
-                            }
-                            is_.reset()
-                            while (true) {
-                                val n = is_.skip(Long.MAX_VALUE)
-                                if (n == 0L) break
-                                size += n
-                            }
-                            targetOffset = size - remaining
-                            is_.reset()
+                        var remaining = targetOffset
+                        while (remaining > 0) {
+                            val skipped = is_.skip(remaining)
+                            if (skipped == 0L) break
+                            remaining -= skipped
                         }
-                        else -> return -1
+                        if (whence == AVSEEK_SIZE) size else 0L
+                    } catch (t: Throwable) {
+                        System.err.println("Error on InputStream.reset() or skip(): $t")
+                        -1L
                     }
-                    var remaining = targetOffset
-                    while (remaining > 0) {
-                        val skipped = is_.skip(remaining)
-                        if (skipped == 0L) break
-                        remaining -= skipped
-                    }
-                    if (whence == AVSEEK_SIZE) size else 0L
-                } catch (t: Throwable) {
-                    System.err.println("Error on InputStream.reset() or skip(): $t")
-                    -1L
                 }
-            }
-        }.retainReference<Seek_Pointer_long_int>()
+            }.retainReference<Seek_Pointer_long_int>()
     }
 
     private var inputStream: InputStream? = null
@@ -314,27 +331,64 @@ class FFmpegFrameGrabber : FrameGrabber {
     }
 
     override fun hasVideo(): Boolean = video_st != null
+
     override fun hasAudio(): Boolean = audio_st != null
 
     override var gamma: Double
         get() = if (super.gamma == 0.0) 2.2 else super.gamma
-        set(value) { super.gamma = value }
+        set(value) {
+            super.gamma = value
+        }
 
     override var format: String?
-        get() = oc?.takeUnless { it.isNull }?.iformat()?.name()?.string ?: super.format
-        set(value) { super.format = value }
+        get() =
+            oc
+                ?.takeUnless { it.isNull }
+                ?.iformat()
+                ?.name()
+                ?.string ?: super.format
+        set(value) {
+            super.format = value
+        }
 
     override var imageWidth: Int
-        get() = if (super.imageWidth > 0 || video_c == null) super.imageWidth else video_c?.takeUnless { it.isNull }?.width() ?: super.imageWidth
-        set(value) { super.imageWidth = value }
+        get() =
+            if (super.imageWidth > 0 ||
+                video_c == null
+            ) {
+                super.imageWidth
+            } else {
+                video_c?.takeUnless { it.isNull }?.width() ?: super.imageWidth
+            }
+        set(value) {
+            super.imageWidth = value
+        }
 
     override var imageHeight: Int
-        get() = if (super.imageHeight > 0 || video_c == null) super.imageHeight else video_c?.takeUnless { it.isNull }?.height() ?: super.imageHeight
-        set(value) { super.imageHeight = value }
+        get() =
+            if (super.imageHeight > 0 ||
+                video_c == null
+            ) {
+                super.imageHeight
+            } else {
+                video_c?.takeUnless { it.isNull }?.height() ?: super.imageHeight
+            }
+        set(value) {
+            super.imageHeight = value
+        }
 
     override var audioChannels: Int
-        get() = if (super.audioChannels > 0 || audio_c == null) super.audioChannels else audio_c?.takeUnless { it.isNull }?.ch_layout()?.nb_channels() ?: super.audioChannels
-        set(value) { super.audioChannels = value }
+        get() =
+            if (super.audioChannels > 0 ||
+                audio_c == null
+            ) {
+                super.audioChannels
+            } else {
+                audio_c?.takeUnless { it.isNull }?.ch_layout()?.nb_channels() ?: super.audioChannels
+            }
+        set(value) {
+            super.audioChannels = value
+        }
 
     override var pixelFormat: Int
         get() {
@@ -350,19 +404,32 @@ class FFmpegFrameGrabber : FrameGrabber {
                 super.pixelFormat
             }
         }
-        set(value) { super.pixelFormat = value }
+        set(value) {
+            super.pixelFormat = value
+        }
 
     override var videoCodec: Int
         get() = video_c?.takeUnless { it.isNull }?.codec_id() ?: super.videoCodec
-        set(value) { super.videoCodec = value }
+        set(value) {
+            super.videoCodec = value
+        }
 
     override var videoCodecName: String?
-        get() = video_c?.takeUnless { it.isNull }?.codec()?.name()?.string ?: super.videoCodecName
-        set(value) { super.videoCodecName = value }
+        get() =
+            video_c
+                ?.takeUnless { it.isNull }
+                ?.codec()
+                ?.name()
+                ?.string ?: super.videoCodecName
+        set(value) {
+            super.videoCodecName = value
+        }
 
     override var videoBitrate: Int
         get() = video_c?.takeUnless { it.isNull }?.bit_rate()?.toInt() ?: super.videoBitrate
-        set(value) { super.videoBitrate = value }
+        set(value) {
+            super.videoBitrate = value
+        }
 
     override var aspectRatio: Double
         get() {
@@ -374,11 +441,15 @@ class FFmpegFrameGrabber : FrameGrabber {
                 if (a == 0.0) 1.0 else a
             }
         }
-        set(value) { super.aspectRatio = value }
+        set(value) {
+            super.aspectRatio = value
+        }
 
     override var frameRate: Double
         get() = getVideoFrameRate()
-        set(value) { super.frameRate = value }
+        set(value) {
+            super.frameRate = value
+        }
 
     fun getAudioFrameRate(): Double {
         if (audio_st == null) return 0.0
@@ -392,7 +463,9 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
         return if (samples_frame != null && !samples_frame!!.isNull && samples_frame!!.nb_samples() != 0) {
             sampleRate.toDouble() / samples_frame!!.nb_samples()
-        } else 0.0
+        } else {
+            0.0
+        }
     }
 
     fun getVideoFrameRate(): Double {
@@ -406,15 +479,26 @@ class FFmpegFrameGrabber : FrameGrabber {
 
     override var audioCodec: Int
         get() = audio_c?.takeUnless { it.isNull }?.codec_id() ?: super.audioCodec
-        set(value) { super.audioCodec = value }
+        set(value) {
+            super.audioCodec = value
+        }
 
     override var audioCodecName: String?
-        get() = audio_c?.takeUnless { it.isNull }?.codec()?.name()?.string ?: super.audioCodecName
-        set(value) { super.audioCodecName = value }
+        get() =
+            audio_c
+                ?.takeUnless { it.isNull }
+                ?.codec()
+                ?.name()
+                ?.string ?: super.audioCodecName
+        set(value) {
+            super.audioCodecName = value
+        }
 
     override var audioBitrate: Int
         get() = audio_c?.takeUnless { it.isNull }?.bit_rate()?.toInt() ?: super.audioBitrate
-        set(value) { super.audioBitrate = value }
+        set(value) {
+            super.audioBitrate = value
+        }
 
     override var sampleFormat: Int
         get() {
@@ -430,13 +514,18 @@ class FFmpegFrameGrabber : FrameGrabber {
                 super.sampleFormat
             }
         }
-        set(value) { super.sampleFormat = value }
+        set(value) {
+            super.sampleFormat = value
+        }
 
     override var sampleRate: Int
         get() = if (super.sampleRate > 0 || audio_c == null || audio_c!!.isNull) super.sampleRate else audio_c!!.sample_rate()
-        set(value) { super.sampleRate = value }
+        set(value) {
+            super.sampleRate = value
+        }
 
     override fun getLengthInFrames(): Int = getLengthInVideoFrames()
+
     override fun getLengthInTime(): Long = (oc?.takeUnless { it.isNull }?.duration() ?: 0L) * 1000000L / AV_TIME_BASE
 
     fun getLengthInVideoFrames(): Int = Math.round(getLengthInTime() * frameRate / 1000000L).toInt()
@@ -500,7 +589,11 @@ class FFmpegFrameGrabber : FrameGrabber {
             } else if (imageMode != ImageMode.RAW && videoStream >= 0) {
                 av_dict_set(options, "pixel_format", if (imageMode == ImageMode.COLOR) "bgr24" else "gray8", 0)
             }
-            if (super.imageWidth > 0 && super.imageHeight > 0) av_dict_set(options, "video_size", "${super.imageWidth}x${super.imageHeight}", 0)
+            if (super.imageWidth > 0 &&
+                super.imageHeight > 0
+            ) {
+                av_dict_set(options, "video_size", "${super.imageWidth}x${super.imageHeight}", 0)
+            }
             if (super.sampleRate > 0) av_dict_set(options, "sample_rate", "${super.sampleRate}", 0)
             if (super.audioChannels > 0) av_dict_set(options, "channels", "${super.audioChannels}", 0)
             for ((key, value) in this.options) av_dict_set(options, key, value, 0)
@@ -510,7 +603,22 @@ class FFmpegFrameGrabber : FrameGrabber {
                 bis.mark(maximumSize)
                 inputStream = bis
                 oc = avformat_alloc_context()
-                avio = avio_alloc_context(BytePointer(av_malloc(4096L)), 4096, 0, oc, readCallback, null, if (maximumSize > 0) seekCallback else null)
+                avio =
+                    avio_alloc_context(
+                        BytePointer(av_malloc(4096L)),
+                        4096,
+                        0,
+                        oc,
+                        readCallback,
+                        null,
+                        if (maximumSize >
+                            0
+                        ) {
+                            seekCallback
+                        } else {
+                            null
+                        },
+                    )
                 oc!!.pb(avio)
                 filename = bis.toString()
                 inputStreams[oc!!] = bis
@@ -528,7 +636,13 @@ class FFmpegFrameGrabber : FrameGrabber {
             if (ret < 0) {
                 av_dict_set(options, "pixel_format", null, 0)
                 ret = avformat_open_input(oc, filename, f, options)
-                if (ret < 0) throw Exception("avformat_open_input() error $ret: Could not open input \"$diagnosticFilename\". (Has setFormat() been called?)")
+                if (ret <
+                    0
+                ) {
+                    throw Exception(
+                        "avformat_open_input() error $ret: Could not open input \"$diagnosticFilename\". (Has setFormat() been called?)",
+                    )
+                }
             }
             FFmpegLogCallback.logRejectedOptions(options, "avformat_open_input")
             av_dict_free(options)
@@ -562,11 +676,15 @@ class FFmpegFrameGrabber : FrameGrabber {
                 val st = oc!!.streams(i)
                 val par = st.codecpar()
                 streams!![i] = par.codec_type()
-                if (video_st == null && par.codec_type() == AVMEDIA_TYPE_VIDEO && par.codec_id() != AV_CODEC_ID_NONE && (videoStream < 0 || videoStream == i)) {
+                if (video_st == null && par.codec_type() == AVMEDIA_TYPE_VIDEO && par.codec_id() != AV_CODEC_ID_NONE &&
+                    (videoStream < 0 || videoStream == i)
+                ) {
                     video_st = st
                     video_par = par
                     videoStream = i
-                } else if (audio_st == null && par.codec_type() == AVMEDIA_TYPE_AUDIO && par.codec_id() != AV_CODEC_ID_NONE && (audioStream < 0 || audioStream == i)) {
+                } else if (audio_st == null && par.codec_type() == AVMEDIA_TYPE_AUDIO && par.codec_id() != AV_CODEC_ID_NONE &&
+                    (audioStream < 0 || audioStream == i)
+                ) {
                     audio_st = st
                     audio_par = par
                     audioStream = i
@@ -574,13 +692,21 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
 
             if (video_st == null && audio_st == null) {
-                throw Exception("Did not find a video or audio stream inside \"$diagnosticFilename\" for videoStream == $videoStream and audioStream == $audioStream.")
+                throw Exception(
+                    "Did not find a video or audio stream inside \"$diagnosticFilename\" for videoStream == $videoStream and audioStream == $audioStream.",
+                )
             }
 
             video_st?.let { st ->
                 var codec = if (videoCodecName != null) avcodec_find_decoder_by_name(videoCodecName) else null
                 if (codec == null) codec = avcodec_find_decoder(video_par!!.codec_id())
-                if (codec == null) throw Exception("avcodec_find_decoder() error: Unsupported video format or codec not found: ${video_par!!.codec_id()}.")
+                if (codec ==
+                    null
+                ) {
+                    throw Exception(
+                        "avcodec_find_decoder() error: Unsupported video format or codec not found: ${video_par!!.codec_id()}.",
+                    )
+                }
 
                 video_c = avcodec_alloc_context3(codec)
                 if (video_c == null) throw Exception("avcodec_alloc_context3() error: Could not allocate video decoding context.")
@@ -609,7 +735,13 @@ class FFmpegFrameGrabber : FrameGrabber {
             audio_st?.let { st ->
                 var codec = if (audioCodecName != null) avcodec_find_decoder_by_name(audioCodecName) else null
                 if (codec == null) codec = avcodec_find_decoder(audio_par!!.codec_id())
-                if (codec == null) throw Exception("avcodec_find_decoder() error: Unsupported audio format or codec not found: ${audio_par!!.codec_id()}.")
+                if (codec ==
+                    null
+                ) {
+                    throw Exception(
+                        "avcodec_find_decoder() error: Unsupported audio format or codec not found: ${audio_par!!.codec_id()}.",
+                    )
+                }
 
                 audio_c = avcodec_alloc_context3(codec)
                 if (audio_c == null) throw Exception("avcodec_alloc_context3() error: Could not allocate audio decoding context.")
@@ -667,6 +799,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 picture_rgb!!.width(width)
                 picture_rgb!!.height(height)
             }
+
             ImageMode.RAW -> {
                 image_ptr = arrayOfNulls(1)
                 image_buf = arrayOfNulls(1)
@@ -702,16 +835,41 @@ class FFmpegFrameGrabber : FrameGrabber {
                 if (isDeinterlace) throw Exception("Cannot deinterlace: Functionality moved to FFmpegFrameFilter.")
                 if (frame!!.imageWidth != picture_rgb!!.width() || frame!!.imageHeight != picture_rgb!!.height()) initPictureRGB()
                 av_frame_copy_props(picture_rgb, picture)
-                img_convert_ctx = sws_getCachedContext(img_convert_ctx, video_c!!.width(), video_c!!.height(), video_c!!.pix_fmt(),
-                        frame!!.imageWidth, frame!!.imageHeight, pixelFormat, if (imageScalingFlags != 0) imageScalingFlags else SWS_BILINEAR,
-                        null, null, null as DoublePointer?)
+                img_convert_ctx =
+                    sws_getCachedContext(
+                        img_convert_ctx,
+                        video_c!!.width(),
+                        video_c!!.height(),
+                        video_c!!.pix_fmt(),
+                        frame!!.imageWidth,
+                        frame!!.imageHeight,
+                        pixelFormat,
+                        if (imageScalingFlags !=
+                            0
+                        ) {
+                            imageScalingFlags
+                        } else {
+                            SWS_BILINEAR
+                        },
+                        null,
+                        null,
+                        null as DoublePointer?,
+                    )
                 if (img_convert_ctx == null) throw Exception("sws_getCachedContext() error: Cannot initialize the conversion context.")
-                sws_scale(img_convert_ctx, PointerPointer<Pointer>(picture), picture!!.linesize(), 0, video_c!!.height(),
-                        PointerPointer<Pointer>(picture_rgb), picture_rgb!!.linesize())
+                sws_scale(
+                    img_convert_ctx,
+                    PointerPointer<Pointer>(picture),
+                    picture!!.linesize(),
+                    0,
+                    video_c!!.height(),
+                    PointerPointer<Pointer>(picture_rgb),
+                    picture_rgb!!.linesize(),
+                )
                 frame!!.imageStride = picture_rgb!!.linesize(0)
                 frame!!.image = image_buf
                 frame!!.opaque = picture_rgb
             }
+
             ImageMode.RAW -> {
                 frame!!.imageStride = picture!!.linesize(0)
                 val ptr = picture!!.data(0)
@@ -730,8 +888,14 @@ class FFmpegFrameGrabber : FrameGrabber {
     private fun processSamples() {
         val sample_format = samples_frame!!.format()
         val planes = if (av_sample_fmt_is_planar(sample_format) != 0) samples_frame!!.ch_layout().nb_channels() else 1
-        val data_size = av_samples_get_buffer_size(null as IntPointer?, audio_c!!.ch_layout().nb_channels(),
-                samples_frame!!.nb_samples(), audio_c!!.sample_fmt(), 1) / planes
+        val data_size =
+            av_samples_get_buffer_size(
+                null as IntPointer?,
+                audio_c!!.ch_layout().nb_channels(),
+                samples_frame!!.nb_samples(),
+                audio_c!!.sample_fmt(),
+                1,
+            ) / planes
         if (samples_buf == null || samples_buf!!.size != planes) {
             samples_ptr = arrayOfNulls(planes)
             samples_buf = arrayOfNulls(planes)
@@ -757,12 +921,26 @@ class FFmpegFrameGrabber : FrameGrabber {
             samples_buf!![i]!!.position(0).limit(sample_size)
         }
 
-        if (audio_c!!.ch_layout().nb_channels() != audioChannels || audio_c!!.sample_fmt() != sampleFormat || audio_c!!.sample_rate() != sampleRate) {
-            if (samples_convert_ctx == null || samples_channels != audioChannels || samples_format != sampleFormat || samples_rate != sampleRate) {
+        if (audio_c!!.ch_layout().nb_channels() != audioChannels || audio_c!!.sample_fmt() != sampleFormat ||
+            audio_c!!.sample_rate() != sampleRate
+        ) {
+            if (samples_convert_ctx == null || samples_channels != audioChannels || samples_format != sampleFormat ||
+                samples_rate != sampleRate
+            ) {
                 if (samples_convert_ctx == null) samples_convert_ctx = SwrContext().retainReference()
                 av_channel_layout_default(default_layout, audioChannels)
-                if (swr_alloc_set_opts2(samples_convert_ctx, default_layout, sampleFormat, sampleRate,
-                        audio_c!!.ch_layout(), audio_c!!.sample_fmt(), audio_c!!.sample_rate(), 0, null) < 0) {
+                if (swr_alloc_set_opts2(
+                        samples_convert_ctx,
+                        default_layout,
+                        sampleFormat,
+                        sampleRate,
+                        audio_c!!.ch_layout(),
+                        audio_c!!.sample_fmt(),
+                        audio_c!!.sample_rate(),
+                        0,
+                        null,
+                    ) < 0
+                ) {
                     throw Exception("swr_alloc_set_opts2() error: Cannot allocate the conversion context.")
                 } else if (swr_init(samples_convert_ctx) < 0) {
                     throw Exception("swr_init() error: Cannot initialize the conversion context.")
@@ -777,7 +955,9 @@ class FFmpegFrameGrabber : FrameGrabber {
             val sample_size_out = swr_get_out_samples(samples_convert_ctx, sample_size_in)
             val sample_bytes_out = av_get_bytes_per_sample(samples_format)
             val buffer_size_out = sample_size_out * sample_bytes_out * (if (planes_out > 1) 1 else samples_channels)
-            if (samples_buf_out == null || samples_buf_out!!.size != planes_out || samples_ptr_out!![0]!!.capacity() < buffer_size_out.toLong()) {
+            if (samples_buf_out == null || samples_buf_out!!.size != planes_out ||
+                samples_ptr_out!![0]!!.capacity() < buffer_size_out.toLong()
+            ) {
                 samples_ptr_out?.let { for (ptr in it) av_free(ptr?.position(0L)) }
                 samples_ptr_out = arrayOfNulls(planes_out)
                 samples_buf_out = arrayOfNulls(planes_out)
@@ -817,13 +997,28 @@ class FFmpegFrameGrabber : FrameGrabber {
     }
 
     override fun grab(): Frame? = grabFrame(true, true, true, false, true)
+
     fun grabImage(): Frame? = grabFrame(false, true, true, false, false)
+
     fun grabSamples(): Frame? = grabFrame(true, false, true, false, false)
+
     fun grabKeyFrame(): Frame? = grabFrame(false, true, true, true, false)
-    fun grabFrame(doAudio: Boolean, doVideo: Boolean, doProcessing: Boolean, keyFrames: Boolean): Frame? = grabFrame(doAudio, doVideo, doProcessing, keyFrames, true)
+
+    fun grabFrame(
+        doAudio: Boolean,
+        doVideo: Boolean,
+        doProcessing: Boolean,
+        keyFrames: Boolean,
+    ): Frame? = grabFrame(doAudio, doVideo, doProcessing, keyFrames, true)
 
     @Synchronized
-    fun grabFrame(doAudio: Boolean, doVideo: Boolean, doProcessing: Boolean, keyFrames: Boolean, doData: Boolean): Frame? {
+    fun grabFrame(
+        doAudio: Boolean,
+        doVideo: Boolean,
+        doProcessing: Boolean,
+        keyFrames: Boolean,
+        doData: Boolean,
+    ): Frame? {
         PointerScope().use { _ ->
             if (oc == null || oc!!.isNull) throw Exception("Could not grab: No AVFormatContext. (Has start() been called?)")
             if ((!doVideo || video_st == null) && (!doAudio || audio_st == null) && !doData) return null
@@ -871,7 +1066,12 @@ class FFmpegFrameGrabber : FrameGrabber {
                     var ret = av_read_frame(oc, pkt)
                     if (ret < 0) {
                         if (ret == AVERROR_EAGAIN()) {
-                            try { Thread.sleep(10) } catch (ex: InterruptedException) { Thread.currentThread().interrupt(); return null }
+                            try {
+                                Thread.sleep(10)
+                            } catch (ex: InterruptedException) {
+                                Thread.currentThread().interrupt()
+                                return null
+                            }
                             continue
                         }
                         if ((doVideo && video_st != null) || (doAudio && audio_st != null)) {
@@ -888,7 +1088,9 @@ class FFmpegFrameGrabber : FrameGrabber {
 
                 frame!!.streamIndex = pkt!!.stream_index()
 
-                if (doVideo && video_st != null && frame!!.streamIndex == video_st!!.index() && (!keyFrames || pkt!!.flags() == AV_PKT_FLAG_KEY)) {
+                if (doVideo && video_st != null && frame!!.streamIndex == video_st!!.index() &&
+                    (!keyFrames || pkt!!.flags() == AV_PKT_FLAG_KEY)
+                ) {
                     if (readPacket) {
                         avcodec_send_packet(video_c, pkt)
                         if (pkt!!.data() == null && pkt!!.size() == 0) pkt!!.stream_index(-1)
@@ -952,8 +1154,16 @@ class FFmpegFrameGrabber : FrameGrabber {
                         frame!!.keyFrame = (samples_frame!!.flags() and AVFrame.AV_FRAME_FLAG_KEY) != 0
                         frame!!.type = Frame.Type.AUDIO
                     }
-                } else if (readPacket && doData && frame!!.streamIndex > -1 && frame!!.streamIndex < streams!!.size && streams!![frame!!.streamIndex] != AVMEDIA_TYPE_VIDEO && streams!![frame!!.streamIndex] != AVMEDIA_TYPE_AUDIO) {
-                    frame!!.data = pkt!!.data().position(0L).capacity(pkt!!.size().toLong()).asByteBuffer()
+                } else if (readPacket && doData && frame!!.streamIndex > -1 && frame!!.streamIndex < streams!!.size &&
+                    streams!![frame!!.streamIndex] != AVMEDIA_TYPE_VIDEO &&
+                    streams!![frame!!.streamIndex] != AVMEDIA_TYPE_AUDIO
+                ) {
+                    frame!!.data =
+                        pkt!!
+                            .data()
+                            .position(0L)
+                            .capacity(pkt!!.size().toLong())
+                            .asByteBuffer()
                     frame!!.opaque = pkt
                     done = true
                     when (streams!![frame!!.streamIndex]) {
@@ -980,16 +1190,24 @@ class FFmpegFrameGrabber : FrameGrabber {
     override var frameNumber: Int
         get() = _frameNumber
         set(value) {
-            if (hasVideo()) setTimestamp(Math.round((1000000L * value + 500000L) / frameRate), true)
-            else _frameNumber = value
+            if (hasVideo()) {
+                setTimestamp(Math.round((1000000L * value + 500000L) / frameRate), true)
+            } else {
+                _frameNumber = value
+            }
         }
 
     override var timestamp: Long
         get() = _timestamp
-        set(value) { setTimestamp(value, false) }
+        set(value) {
+            setTimestamp(value, false)
+        }
 
     @Synchronized
-    fun setTimestamp(timestamp: Long, checkFrame: Boolean) {
+    fun setTimestamp(
+        timestamp: Long,
+        checkFrame: Boolean,
+    ) {
         var ts = timestamp
         if (oc == null || oc!!.isNull) {
             _timestamp = ts
@@ -1006,11 +1224,24 @@ class FFmpegFrameGrabber : FrameGrabber {
                 var count = 0L
                 var seekFrame: Frame? = null
                 do {
-                    val ret = avformat_seek_file(oc, -1, 0L, early_ts, early_ts, AVSEEK_FLAG_BACKWARD)
-                    if (ret < 0) throw Exception("avformat_seek_file() error $ret: Could not seek file to timestamp ${timestamp}.")
+                    var ret = avformat_seek_file(oc, -1, Long.MIN_VALUE, early_ts, early_ts, AVSEEK_FLAG_BACKWARD)
+                    if (ret < 0) {
+                        ret = avformat_seek_file(oc, -1, Long.MIN_VALUE, early_ts, Long.MAX_VALUE, AVSEEK_FLAG_BACKWARD)
+                    }
+                    if (ret < 0 && (timestamp == 0L || early_ts == 0L)) {
+                        ret = av_seek_frame(oc, -1, 0L, AVSEEK_FLAG_BACKWARD)
+                    }
+                    if (ret < 0 && timestamp != 0L) {
+                        throw Exception("avformat_seek_file() error $ret: Could not seek file to timestamp $timestamp.")
+                    }
                     video_c?.let { avcodec_flush_buffers(it) }
                     audio_c?.let { avcodec_flush_buffers(it) }
-                    pkt?.let { if (it.stream_index() != -1) { av_packet_unref(it); it.stream_index(-1) } }
+                    pkt?.let {
+                        if (it.stream_index() != -1) {
+                            av_packet_unref(it)
+                            it.stream_index(-1)
+                        }
+                    }
 
                     seekFrame = grabFrame(true, true, false, false, false)
                     if (seekFrame == null) return
@@ -1058,11 +1289,23 @@ class FFmpegFrameGrabber : FrameGrabber {
                 }
             } else {
                 ts += ts0
-                val ret = avformat_seek_file(oc, -1, Long.MIN_VALUE, ts, Long.MAX_VALUE, AVSEEK_FLAG_BACKWARD)
-                if (ret < 0) throw Exception("avformat_seek_file() error $ret: Could not seek file to timestamp ${timestamp}.")
+                var ret = avformat_seek_file(oc, -1, Long.MIN_VALUE, ts, Long.MAX_VALUE, AVSEEK_FLAG_BACKWARD)
+                if (ret < 0 && timestamp == 0L) {
+                    ret = av_seek_frame(oc, -1, 0L, AVSEEK_FLAG_BACKWARD)
+                }
+                if (ret < 0 &&
+                    timestamp != 0L
+                ) {
+                    throw Exception("avformat_seek_file() error $ret: Could not seek file to timestamp $timestamp.")
+                }
                 video_c?.let { avcodec_flush_buffers(it) }
                 audio_c?.let { avcodec_flush_buffers(it) }
-                pkt?.let { if (it.stream_index() != -1) { av_packet_unref(it); it.stream_index(-1) } }
+                pkt?.let {
+                    if (it.stream_index() != -1) {
+                        av_packet_unref(it)
+                        it.stream_index(-1)
+                    }
+                }
 
                 var count = 0
                 while (this._timestamp > timestamp + 1 && grabFrame(true, true, false, false) != null && count++ < 1000) {}

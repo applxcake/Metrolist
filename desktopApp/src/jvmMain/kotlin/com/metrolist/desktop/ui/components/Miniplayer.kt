@@ -42,8 +42,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -116,12 +118,32 @@ private fun StandardMiniplayer(
     colorScheme: ColorScheme,
     isNightMode: Boolean,
 ) {
+    val playerPosition by PlayerState.player.currentPosition.collectAsState()
+    val playerDuration by PlayerState.player.duration.collectAsState()
     var progressFocused by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
+    var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
+    var dragStartPosMs by remember { mutableLongStateOf(-1L) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(PlayerState.progress, isDragging) {
-        if (!isDragging) sliderValue = PlayerState.progress
+    LaunchedEffect(pendingSeekTargetMs) {
+        if (pendingSeekTargetMs != null) {
+            kotlinx.coroutines.delay(1200)
+            pendingSeekTargetMs = null
+        }
+    }
+
+    LaunchedEffect(PlayerState.progress, playerPosition) {
+        if (isDragging) return@LaunchedEffect
+        val targetMs = pendingSeekTargetMs
+        if (targetMs != null) {
+            if (playerPosition != dragStartPosMs && kotlin.math.abs(playerPosition - targetMs) < 2000L) {
+                pendingSeekTargetMs = null
+                sliderValue = PlayerState.progress
+            }
+        } else {
+            sliderValue = PlayerState.progress
+        }
     }
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -254,12 +276,18 @@ private fun StandardMiniplayer(
                 PlayerSlider(
                     value = sliderValue,
                     onValueChange = {
-                        if (!isDragging) isDragging = true
+                        if (!isDragging) {
+                            isDragging = true
+                            dragStartPosMs = playerPosition
+                        }
+                        pendingSeekTargetMs = null
                         sliderValue = it
                     },
                     onValueChangeFinished = {
+                        val targetMs = (sliderValue * playerDuration).toLong()
                         PlayerState.seekTo(sliderValue)
                         isDragging = false
+                        pendingSeekTargetMs = targetMs
                     },
                     style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
@@ -288,15 +316,35 @@ private fun FocusModeMiniplayer(
     colorScheme: ColorScheme,
     isNightMode: Boolean,
 ) {
+    val playerPosition by PlayerState.player.currentPosition.collectAsState()
+    val playerDuration by PlayerState.player.duration.collectAsState()
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     var hasFocus by remember { mutableStateOf(false) }
     val showControls = isHovered || hasFocus
     var isDragging by remember { mutableStateOf(false) }
+    var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
+    var dragStartPosMs by remember { mutableLongStateOf(-1L) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(PlayerState.progress, isDragging) {
-        if (!isDragging) sliderValue = PlayerState.progress
+    LaunchedEffect(pendingSeekTargetMs) {
+        if (pendingSeekTargetMs != null) {
+            kotlinx.coroutines.delay(1200)
+            pendingSeekTargetMs = null
+        }
+    }
+
+    LaunchedEffect(PlayerState.progress, playerPosition) {
+        if (isDragging) return@LaunchedEffect
+        val targetMs = pendingSeekTargetMs
+        if (targetMs != null) {
+            if (playerPosition != dragStartPosMs && kotlin.math.abs(playerPosition - targetMs) < 2000L) {
+                pendingSeekTargetMs = null
+                sliderValue = PlayerState.progress
+            }
+        } else {
+            sliderValue = PlayerState.progress
+        }
     }
 
     Surface(
@@ -428,12 +476,18 @@ private fun FocusModeMiniplayer(
                     PlayerSlider(
                         value = sliderValue,
                         onValueChange = {
-                            if (!isDragging) isDragging = true
+                            if (!isDragging) {
+                                isDragging = true
+                                dragStartPosMs = playerPosition
+                            }
+                            pendingSeekTargetMs = null
                             sliderValue = it
                         },
                         onValueChangeFinished = {
+                            val targetMs = (sliderValue * playerDuration).toLong()
                             PlayerState.seekTo(sliderValue)
                             isDragging = false
+                            pendingSeekTargetMs = targetMs
                         },
                         style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,

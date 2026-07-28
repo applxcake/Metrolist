@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -249,12 +250,29 @@ fun PlayerProgressSection() {
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
 
     var isDragging by remember { mutableStateOf(false) }
+    var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
+    var dragStartPosMs by remember { mutableLongStateOf(-1L) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isFocused by remember { mutableStateOf(false) }
 
-    // Match Android: only sync sliderValue from player when NOT dragging
-    LaunchedEffect(progress, isDragging) {
-        if (!isDragging) sliderValue = progress
+    LaunchedEffect(pendingSeekTargetMs) {
+        if (pendingSeekTargetMs != null) {
+            kotlinx.coroutines.delay(1200)
+            pendingSeekTargetMs = null
+        }
+    }
+
+    LaunchedEffect(progress, position) {
+        if (isDragging) return@LaunchedEffect
+        val targetMs = pendingSeekTargetMs
+        if (targetMs != null) {
+            if (position != dragStartPosMs && kotlin.math.abs(position - targetMs) < 2000L) {
+                pendingSeekTargetMs = null
+                sliderValue = progress
+            }
+        } else {
+            sliderValue = progress
+        }
     }
 
     Column(
@@ -264,12 +282,18 @@ fun PlayerProgressSection() {
         PlayerSlider(
             value = sliderValue,
             onValueChange = {
-                if (!isDragging) isDragging = true
+                if (!isDragging) {
+                    isDragging = true
+                    dragStartPosMs = position
+                }
+                pendingSeekTargetMs = null
                 sliderValue = it
             },
             onValueChangeFinished = {
+                val targetMs = (sliderValue * duration).toLong()
                 PlayerState.seekTo(sliderValue)
                 isDragging = false
+                pendingSeekTargetMs = targetMs
             },
             style = Settings.shared.sliderStyle,
             isPlaying = PlayerState.isPlaying,
@@ -296,7 +320,7 @@ fun PlayerProgressSection() {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                formatDuration(if (isDragging) (sliderValue * duration).toLong() else position),
+                formatDuration(if (isDragging || pendingSeekTargetMs != null) (sliderValue * duration).toLong() else position),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.7f),
             )
