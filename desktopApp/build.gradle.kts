@@ -183,6 +183,9 @@ tasks.withType<JavaExec>().configureEach {
         // Enable Wayland support in Skiko
         environment("SKIKO_WAYLAND", "1")
 
+        // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
+        environment("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+
         // Detect cursor theme/size so Skiko (native code) picks them up from the
         // process environment at JVM startup — injecting later via libc.setenv or
         // Java reflection is too late because Skiko caches them during JNI_OnLoad.
@@ -376,7 +379,7 @@ compose.desktop {
             }
             linux {
                 iconFile.set(project.file("src/jvmMain/resources/logo.png"))
-                jvmArgs += listOf("-Djava.locale.providers=COMPAT,SPI")
+                jvmArgs += listOf("-Djava.locale.providers=COMPAT,SPI", "-Dwebkit.disable.dmabuf.renderer=1")
             }
             macOS {
                 bundleID = "com.metrolist.desktop"
@@ -553,6 +556,10 @@ export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 
 # Limit glibc malloc arenas to reduce memory fragmentation
 export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"
+
+# ── WebView compatibility (fix black screen / GBM errors) ────────────────────
+# WebKitGTK (used by Wry) often fails with GBM errors on certain drivers/Wayland.
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
 
 # ── Cursor theme / size detection ────────────────────────────────────────────
 if [ -z "$XCURSOR_THEME" ]; then

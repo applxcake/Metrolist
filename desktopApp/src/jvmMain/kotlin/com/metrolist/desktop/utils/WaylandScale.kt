@@ -37,6 +37,13 @@ object WaylandScale {
             System.setProperty("GDK_SCALE", "1")
         }
 
+        // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
+        try {
+            val libc = Native.load("c", LibC::class.java) as LibC
+            libc.setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 1)
+        } catch (_: Throwable) {
+        }
+
         // Try to fix cursor theme mismatch for XWayland
         applyCursorTheme()
 
