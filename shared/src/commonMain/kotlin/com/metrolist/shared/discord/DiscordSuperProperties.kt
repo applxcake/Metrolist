@@ -1,7 +1,7 @@
 package com.metrolist.shared.discord
 
 import kotlinx.serialization.json.*
-import io.ktor.util.*
+import kotlin.io.encoding.*
 import com.metrolist.shared.utils.Logger
 import java.util.UUID
 
@@ -54,9 +54,10 @@ object DiscordSuperProperties {
     private var _base64: String? = null
 
     val base64: String
+        @OptIn(ExperimentalEncodingApi::class)
         get() {
             if (_base64 == null) {
-                _base64 = superProperties.toString().encodeToByteArray().encodeBase64()
+                _base64 = Base64.encode(superProperties.toString().encodeToByteArray())
                 Logger.d(TAG, "superProperties: base64 encoded (length=${_base64!!.length})")
             }
             return _base64!!

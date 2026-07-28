@@ -1252,9 +1252,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                 } while (initialSeekPosition > ts)
 
                 var frameDuration = 0.0
-                if (seekFrame!!.image != null && frameRate > 0) {
+                if (seekFrame.image != null && frameRate > 0) {
                     frameDuration = AV_TIME_BASE / frameRate
-                } else if (seekFrame!!.samples != null && samples_frame != null && sampleRate > 0) {
+                } else if (seekFrame.samples != null && samples_frame != null && sampleRate > 0) {
                     frameDuration = AV_TIME_BASE * samples_frame!!.nb_samples() / sampleRate.toDouble()
                 }
 

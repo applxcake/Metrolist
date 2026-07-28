@@ -138,23 +138,24 @@ class Frame : AutoCloseable, Indexable, Cloneable {
         newFrame.pictType = pictType
         newFrame.streamIndex = streamIndex
         newFrame.type = type
-        newFrame.opaque = arrayOfNulls<Pointer>(3)
+        val opaque = arrayOfNulls<Pointer>(3)
+        newFrame.opaque = opaque
 
         if (image != null) {
             newFrame.image = arrayOfNulls<Buffer>(image!!.size)
-            (newFrame.opaque as kotlin.Array<Pointer?>)[0] = cloneBufferArray(image!!, newFrame.image!!)
+            opaque[0] = cloneBufferArray(image!!, newFrame.image!!)
         }
 
         newFrame.audioChannels = audioChannels
         newFrame.sampleRate = sampleRate
         if (samples != null) {
             newFrame.samples = arrayOfNulls<Buffer>(samples!!.size)
-            (newFrame.opaque as kotlin.Array<Pointer?>)[1] = cloneBufferArray(samples!!, newFrame.samples!!)
+            opaque[1] = cloneBufferArray(samples!!, newFrame.samples!!)
         }
 
         if (data != null) {
             val dst = arrayOfNulls<Buffer>(1)
-            (newFrame.opaque as kotlin.Array<Pointer?>)[2] = cloneBufferArray(arrayOf(data), dst)
+            opaque[2] = cloneBufferArray(arrayOf(data), dst)
             newFrame.data = dst[0] as ByteBuffer?
         }
 

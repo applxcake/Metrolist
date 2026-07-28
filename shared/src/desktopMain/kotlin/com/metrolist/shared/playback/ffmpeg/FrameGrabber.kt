@@ -34,6 +34,7 @@ abstract class FrameGrabber : Closeable {
                     c.getMethod("tryLoad").invoke(null)
                     var mayContainCameras = false
                     try {
+                        @Suppress("UNCHECKED_CAST")
                         val s = c.getMethod("getDeviceDescriptions").invoke(null) as kotlin.Array<String>
                         if (s.isNotEmpty()) {
                             mayContainCameras = true

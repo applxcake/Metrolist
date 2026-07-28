@@ -168,7 +168,7 @@ class LyricsTranslationClient(
                 if (hasWords) {
                     JsonArray(
                         lines.mapIndexed { i, line ->
-                            val words = wordsPerLine?.getOrNull(i)
+                            val words = wordsPerLine.getOrNull(i)
                             buildJsonObject {
                                 put("line", JsonPrimitive(line))
                                 if (!words.isNullOrEmpty()) {

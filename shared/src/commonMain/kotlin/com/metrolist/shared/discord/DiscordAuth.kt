@@ -6,6 +6,7 @@ import io.ktor.client.request.forms.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.util.*
+import kotlin.io.encoding.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import com.metrolist.shared.utils.Logger
@@ -153,8 +154,9 @@ class DiscordAuth(
 
         fun generateState(): String = base64UrlEncode(DeviceCrypto.secureRandomBytes(16))
 
+        @OptIn(ExperimentalEncodingApi::class)
         private fun base64UrlEncode(data: ByteArray): String {
-            return data.encodeBase64()
+            return Base64.encode(data)
                 .replace("+", "-")
                 .replace("/", "_")
                 .replace("=", "")
