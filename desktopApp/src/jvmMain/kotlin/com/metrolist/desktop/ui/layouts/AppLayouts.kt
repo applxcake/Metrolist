@@ -342,7 +342,7 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
                         modifier =
                             Modifier.weight(1f).fillMaxWidth().padding(
                                 start = 8.dp,
-                                end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                                end = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 8.dp else 0.dp,
                             ),
                         shape =
                             RoundedCornerShape(
@@ -490,7 +490,7 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
                     modifier =
                         Modifier.weight(1f).fillMaxHeight().padding(
                             start = 8.dp,
-                            end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                            end = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 8.dp else 0.dp,
                         ),
                     shape =
                         RoundedCornerShape(
@@ -705,7 +705,7 @@ private fun RowScope.StandardContentSurface(
         modifier =
             Modifier.weight(1f).fillMaxHeight().padding(
                 start = 8.dp,
-                end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                end = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 8.dp else 0.dp,
             ),
         shape =
             RoundedCornerShape(

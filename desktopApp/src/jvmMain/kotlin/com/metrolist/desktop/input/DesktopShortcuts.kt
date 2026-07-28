@@ -35,10 +35,11 @@ private fun triggerSearchShortcut() {
 fun DesktopShortcutLayer(
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
+    toggleWindowFullscreen: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    DisposableEffect(onRefresh) {
-        val dispatcher = installGlobalShortcutDispatcher(onRefresh)
+    DisposableEffect(onRefresh, toggleWindowFullscreen) {
+        val dispatcher = installGlobalShortcutDispatcher(onRefresh, toggleWindowFullscreen)
         onDispose { dispatcher.close() }
     }
 
@@ -47,11 +48,14 @@ fun DesktopShortcutLayer(
     }
 }
 
-private fun installGlobalShortcutDispatcher(onRefresh: () -> Unit): AutoCloseable {
+private fun installGlobalShortcutDispatcher(
+    onRefresh: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
+): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val dispatcher =
         java.awt.KeyEventDispatcher { event ->
-            handleAwtKeyEvent(event, onRefresh)
+            handleAwtKeyEvent(event, onRefresh, toggleWindowFullscreen)
         }
 
     keyboardFocusManager.addKeyEventDispatcher(dispatcher)
@@ -64,6 +68,7 @@ private fun installGlobalShortcutDispatcher(onRefresh: () -> Unit): AutoCloseabl
 private fun handleAwtKeyEvent(
     event: AwtKeyEvent,
     onRefresh: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
 ): Boolean {
     if (event.id != AwtKeyEvent.KEY_PRESSED) return false
     val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
@@ -82,6 +87,7 @@ private fun handleAwtKeyEvent(
         keyCode = event.keyCode,
         suppressUnmodified = editableInputActive || modalActive,
         onRefresh = onRefresh,
+        toggleWindowFullscreen = toggleWindowFullscreen,
     )
 }
 
@@ -97,6 +103,7 @@ private fun handleShortcut(
     keyCode: Any,
     suppressUnmodified: Boolean,
     onRefresh: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
 ): Boolean {
     val primary = isPrimaryModifier(ctrl, meta)
 
@@ -169,7 +176,13 @@ private fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F) -> {
-            PlayerState.toggleFullscreen()
+            if (UiState.isMaximized || UiState.isPlayerFullscreen || PlayerState.isExpanded) {
+                PlayerState.exitFullscreen()
+                toggleWindowFullscreen()
+            } else {
+                PlayerState.enterFullscreen()
+                toggleWindowFullscreen()
+            }
             true
         }
 

@@ -5,9 +5,19 @@
 
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,6 +115,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
     val hasSongs = ArtistState.artistData.entries.any { it.key != "header" && it.value.any { item -> item is SongItem } }
     var descriptionExpanded by remember { mutableStateOf(false) }
     var showAllPhotosFullScreen by remember { mutableStateOf(false) }
+    var isPhotosExpanded by remember { mutableStateOf(false) }
     val lazyListState = HomeState.rememberListState("artist_$artistId")
     val artistMenu = rememberCursorContextMenuState()
 
@@ -128,7 +140,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
             LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize()) {
                 // ── Header with banner ──────────────────────────────────────────────
                 item {
-                    Box(modifier = Modifier.fillMaxWidth().height(420.dp).cursorContextMenu(artistMenu)) {
+                    Box(modifier = Modifier.fillMaxWidth().cursorContextMenu(artistMenu)) {
                         // Check cached banner first to prevent flashing and ensure priority
                         val cachedBanner = artistInfo?.id?.let { ArtistState.artistBannerCache[it] }
                         val bannerUrl =
@@ -157,31 +169,29 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         Crossfade(
                             targetState = bannerUrl,
                             animationSpec = tween(durationMillis = 800),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.matchParentSize(),
                             label = "BannerCrossfade",
                         ) { url ->
                             // Use centered ArtistBanner for wide-screen friendliness
                             ArtistBanner(
                                 imageUrl = url ?: "",
                                 modifier = Modifier.fillMaxSize(),
-                                height = 420.dp,
+                                height = null,
                             )
                         }
 
-                        // Gradient overlay
+                        // Smooth, gradual vertical fade from top vignette to theme background
                         Box(
                             modifier =
                                 Modifier
-                                    .fillMaxSize()
+                                    .matchParentSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            colors =
-                                                listOf(
-                                                    Color.Transparent,
-                                                    colorScheme.background.copy(alpha = 0.7f),
-                                                    colorScheme.background,
-                                                ),
-                                            startY = 200f,
+                                            0.0f to Color.Black.copy(alpha = 0.25f),
+                                            0.30f to Color.Transparent,
+                                            0.60f to colorScheme.background.copy(alpha = 0.50f),
+                                            0.85f to colorScheme.background.copy(alpha = 0.88f),
+                                            1.0f to colorScheme.background,
                                         ),
                                     ),
                         )
@@ -191,261 +201,372 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             colors =
                                 IconButtonDefaults.iconButtonColors(
                                     containerColor = colorScheme.surface.copy(alpha = 0.5f),
-                                    contentColor = colorScheme.onSurface,
+                                    contentColor = Color.White,
                                 ),
                             modifier =
                                 Modifier
                                     .align(Alignment.TopStart)
                                     .padding(start = 12.dp, top = 12.dp),
                         ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back")
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
                         }
 
                         Column(
-                            modifier =
-                                Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(horizontal = 32.dp, vertical = 24.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = artistInfo?.title ?: "Unknown Artist",
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 44.sp,
-                                color = colorScheme.onSurface,
-                            )
+                            Spacer(Modifier.height(240.dp))
 
-                            val subscribers = artistInfo?.subscribers
-                            if (subscribers != null) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "$subscribers subscribers",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colorScheme.onSurfaceVariant,
-                                )
-                            }
-
-                            Spacer(Modifier.height(20.dp))
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 32.dp, vertical = 24.dp),
                             ) {
-                                if (AuthState.isSignedIn) {
+                                Text(
+                                    text = artistInfo?.title ?: "Unknown Artist",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 44.sp,
+                                    color = Color.White,
+                                )
+
+                                val subscribers = artistInfo?.subscribers
+                                if (subscribers != null) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "$subscribers subscribers",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.85f),
+                                    )
+                                }
+
+                                Spacer(Modifier.height(20.dp))
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (AuthState.isSignedIn) {
+                                        OutlinedButton(
+                                            onClick = { ArtistState.toggleArtistSubscription() },
+                                            colors =
+                                                ButtonDefaults.outlinedButtonColors(
+                                                    containerColor =
+                                                        if (isSubscribed) {
+                                                            colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                                        } else {
+                                                            colorScheme.surface.copy(alpha = 0.65f)
+                                                        },
+                                                    contentColor = if (isSubscribed) colorScheme.onPrimaryContainer else Color.White,
+                                                ),
+                                            shape = RoundedCornerShape(50),
+                                            modifier = Modifier.height(40.dp),
+                                        ) {
+                                            Icon(
+                                                if (isSubscribed) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
+                                                null,
+                                                modifier = Modifier.size(17.dp),
+                                                tint = if (isSubscribed) colorScheme.onPrimaryContainer else Color.White,
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = if (isSubscribed) "Subscribed" else "Subscribe",
+                                                color = if (isSubscribed) colorScheme.onPrimaryContainer else Color.White,
+                                            )
+                                        }
+                                    }
+
                                     OutlinedButton(
-                                        onClick = { ArtistState.toggleArtistSubscription() },
+                                        onClick = { ArtistState.startArtistRadio() },
                                         colors =
                                             ButtonDefaults.outlinedButtonColors(
-                                                containerColor =
-                                                    if (isSubscribed) {
-                                                        colorScheme.primaryContainer.copy(alpha = 0.85f)
-                                                    } else {
-                                                        Color.Transparent
-                                                    },
+                                                containerColor = colorScheme.surface.copy(alpha = 0.65f),
+                                                contentColor = Color.White,
                                             ),
                                         shape = RoundedCornerShape(50),
                                         modifier = Modifier.height(40.dp),
                                     ) {
                                         Icon(
-                                            if (isSubscribed) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
+                                            MetrolistIcons.Outlined.Radio,
                                             null,
                                             modifier = Modifier.size(17.dp),
-                                            tint = if (isSubscribed) colorScheme.onPrimaryContainer else colorScheme.primary,
+                                            tint = Color.White,
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (isSubscribed) "Subscribed" else "Subscribe",
-                                            color = if (isSubscribed) colorScheme.onPrimaryContainer else colorScheme.primary,
-                                        )
+                                        Text("Radio", color = Color.White)
                                     }
-                                }
 
-                                OutlinedButton(
-                                    onClick = { ArtistState.startArtistRadio() },
-                                    shape = RoundedCornerShape(50),
-                                    modifier = Modifier.height(40.dp),
-                                ) {
-                                    Icon(MetrolistIcons.Outlined.Radio, null, modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Radio")
-                                }
-
-                                IconButton(
-                                    onClick = { ArtistState.shuffleArtistSongs() },
-                                    enabled = hasSongs,
-                                    modifier =
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (hasSongs) {
-                                                    colorScheme.secondaryContainer
-                                                } else {
-                                                    colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                                },
-                                            ),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Default.Shuffle,
-                                        null,
-                                        tint =
-                                            if (hasSongs) {
-                                                colorScheme.onSecondaryContainer
-                                            } else {
-                                                colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                            },
-                                    )
-                                }
-                                IconButton(
-                                    onClick = artistMenu::open,
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = "Artist actions")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ── Artist Photos Section (Last.fm images) ─────────────────────────
-                if (Settings.shared.showArtistPhotos && ArtistState.artistPhotos.isNotEmpty()) {
-                    item {
-                        Column(modifier = Modifier.padding(vertical = 16.dp)) {
-                            val lastFmCount = ArtistState.artistPhotos.count { it.source == "Last.fm" }
-                            Row(
-                                modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Artist Photos",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurfaceVariant,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (ArtistState.artistPhotos.size > 3) {
-                                        TextButton(
-                                            onClick = { showAllPhotosFullScreen = true },
-                                            colors =
-                                                ButtonDefaults.textButtonColors(
-                                                    contentColor = colorScheme.primary,
-                                                ),
-                                        ) {
-                                            Text("Show All", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    }
-                                }
-                            }
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 32.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                items(ArtistState.artistPhotos) { photo ->
-                                    val isBanner =
-                                        when (photo.source) {
-                                            "Last.fm" -> {
-                                                photo.url == ArtistState.selectedLastFmPhotoUrl
-                                            }
-
-                                            else -> {
-                                                false
-                                            }
-                                        }
-
-                                    // Show checkmark only when recently manually selected (not during auto-cycle)
-                                    val showCheckmark =
-                                        !ArtistState.lastFmPhotoAutoCycle &&
-                                            photo.url == ArtistState.recentlySelectedPhotoUrl
-
-                                    Box(
+                                    IconButton(
+                                        onClick = { ArtistState.shuffleArtistSongs() },
+                                        enabled = hasSongs,
                                         modifier =
                                             Modifier
-                                                .size(120.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(colorScheme.surfaceVariant)
-                                                .clickable {
-                                                    when (photo.source) {
-                                                        "Last.fm" -> ArtistState.selectLastFmPhoto(photo.url)
-                                                    }
-                                                },
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (hasSongs) {
+                                                        colorScheme.secondaryContainer
+                                                    } else {
+                                                        colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                                    },
+                                                ),
                                     ) {
-                                        AsyncImage(
-                                            url = photo.url,
-                                            modifier = Modifier.fillMaxSize(),
+                                        Icon(
+                                            MetrolistIcons.Default.Shuffle,
+                                            null,
+                                            tint =
+                                                if (hasSongs) {
+                                                    colorScheme.onSecondaryContainer
+                                                } else {
+                                                    colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                                },
                                         )
-                                        if (showCheckmark) {
-                                            Box(
-                                                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(MetrolistIcons.Default.Check, null, tint = Color.White)
-                                            }
-                                        }
-                                        if (photo.source != "Last.fm") {
+                                    }
+                                    IconButton(
+                                        onClick = artistMenu::open,
+                                        modifier =
+                                            Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(colorScheme.surface.copy(alpha = 0.65f)),
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.Default.MoreVert,
+                                            contentDescription = "Artist actions",
+                                            tint = Color.White,
+                                        )
+                                    }
+                                }
+                            }
+
+                            // ── Artist Photos Section (Last.fm images) ─────────────────────────
+                            if (Settings.shared.showArtistPhotos && ArtistState.artistPhotos.isNotEmpty()) {
+                                Column(modifier = Modifier.padding(bottom = 24.dp)) {
+                                    val lastFmCount = ArtistState.artistPhotos.count { it.source == "Last.fm" }
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 32.dp, end = 32.dp, bottom = if (isPhotosExpanded) 12.dp else 0.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier =
+                                                Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { isPhotosExpanded = !isPhotosExpanded }
+                                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                        ) {
                                             Text(
-                                                photo.source,
-                                                modifier =
-                                                    Modifier
-                                                        .align(Alignment.BottomStart)
-                                                        .padding(4.dp)
-                                                        .background(
-                                                            Color.Black.copy(alpha = 0.6f),
-                                                            RoundedCornerShape(4.dp),
-                                                        ).padding(horizontal = 4.dp, vertical = 2.dp),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White,
+                                                "Artist Photos",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White.copy(alpha = 0.95f),
+                                            )
+                                            val arrowRotation by animateFloatAsState(
+                                                targetValue = if (isPhotosExpanded) 180f else 0f,
+                                                animationSpec =
+                                                    spring(
+                                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                                        stiffness = Spring.StiffnessLow,
+                                                    ),
+                                                label = "PhotosArrowRotation",
+                                            )
+                                            Icon(
+                                                imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                                                contentDescription = if (isPhotosExpanded) "Collapse photos" else "Expand photos",
+                                                tint = Color.White.copy(alpha = 0.95f),
+                                                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = arrowRotation },
                                             )
                                         }
+                                        if (isPhotosExpanded && ArtistState.artistPhotos.size > 3) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                TextButton(
+                                                    onClick = { showAllPhotosFullScreen = true },
+                                                    colors =
+                                                        ButtonDefaults.textButtonColors(
+                                                            contentColor = colorScheme.primary,
+                                                        ),
+                                                ) {
+                                                    Text("Show All", style = MaterialTheme.typography.labelMedium, color = colorScheme.primary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    AnimatedVisibility(
+                                        visible = isPhotosExpanded,
+                                        enter =
+                                            expandVertically(
+                                                animationSpec =
+                                                    spring(
+                                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                                        stiffness = Spring.StiffnessMediumLow,
+                                                    ),
+                                            ) + fadeIn(animationSpec = tween(durationMillis = 250)),
+                                        exit =
+                                            shrinkVertically(
+                                                animationSpec =
+                                                    spring(
+                                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                                        stiffness = Spring.StiffnessMediumLow,
+                                                    ),
+                                            ) + fadeOut(animationSpec = tween(durationMillis = 200)),
+                                    ) {
+                                        LazyRow(
+                                            contentPadding = PaddingValues(horizontal = 32.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            items(ArtistState.artistPhotos) { photo ->
+                                                val isBanner =
+                                                    when (photo.source) {
+                                                        "Last.fm" -> {
+                                                            photo.url == ArtistState.selectedLastFmPhotoUrl
+                                                        }
+
+                                                        else -> {
+                                                            false
+                                                        }
+                                                    }
+
+                                                // Show checkmark only when recently manually selected (not during auto-cycle)
+                                                val showCheckmark =
+                                                    !ArtistState.lastFmPhotoAutoCycle &&
+                                                        photo.url == ArtistState.recentlySelectedPhotoUrl
+
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .size(120.dp)
+                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .background(colorScheme.surfaceVariant)
+                                                            .clickable {
+                                                                when (photo.source) {
+                                                                    "Last.fm" -> ArtistState.selectLastFmPhoto(photo.url)
+                                                                }
+                                                            },
+                                                ) {
+                                                    AsyncImage(
+                                                        url = photo.url,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                    val overlayAlpha by animateFloatAsState(
+                                                        targetValue = if (showCheckmark) 0.45f else 0f,
+                                                        animationSpec = spring(
+                                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                                            stiffness = Spring.StiffnessHigh,
+                                                        ),
+                                                        label = "PhotoOverlayAlpha",
+                                                    )
+                                                    val checkScale by animateFloatAsState(
+                                                        targetValue = if (showCheckmark) 1f else 0.4f,
+                                                        animationSpec = spring(
+                                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                            stiffness = Spring.StiffnessMedium,
+                                                        ),
+                                                        label = "CheckmarkScale",
+                                                    )
+                                                    val checkAlpha by animateFloatAsState(
+                                                        targetValue = if (showCheckmark) 1f else 0f,
+                                                        animationSpec = tween(80),
+                                                        label = "CheckmarkAlpha",
+                                                    )
+                                                    Box(
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .background(Color.Black.copy(alpha = overlayAlpha)),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(36.dp)
+                                                                .graphicsLayer {
+                                                                    scaleX = checkScale
+                                                                    scaleY = checkScale
+                                                                    alpha = checkAlpha
+                                                                }
+                                                                .clip(CircleShape)
+                                                                .background(Color.White.copy(alpha = 0.92f)),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Icon(
+                                                                MetrolistIcons.Default.Check,
+                                                                null,
+                                                                tint = Color.Black,
+                                                                modifier = Modifier.size(20.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                    if (photo.source != "Last.fm") {
+                                                        Text(
+                                                            photo.source,
+                                                            modifier =
+                                                                Modifier
+                                                                    .align(Alignment.BottomStart)
+                                                                    .padding(4.dp)
+                                                                    .background(
+                                                                        Color.Black.copy(alpha = 0.6f),
+                                                                        RoundedCornerShape(4.dp),
+                                                                    ).padding(horizontal = 4.dp, vertical = 2.dp),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = Color.White,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
-                    }
-                }
 
-                if (artistInfo?.description != null) {
-                    item {
-                        val desc = artistInfo.description ?: ""
-                        val isLong = desc.length > 180
-                        androidx.compose.material3.Surface(
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 32.dp, vertical = 8.dp)
-                                    .fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                            ) {
-                                Text(
-                                    text = "About",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = desc,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colorScheme.onSurfaceVariant,
-                                    maxLines = if (descriptionExpanded) Int.MAX_VALUE else 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.animateContentSize(),
-                                )
-                                if (isLong) {
-                                    TextButton(
-                                        onClick = { descriptionExpanded = !descriptionExpanded },
-                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                            // ── About Section (Last.fm description) ─────────────────────────
+                            if (artistInfo?.description != null) {
+                                val desc = artistInfo.description ?: ""
+                                val isLong = desc.length > 180
+                                androidx.compose.material3.Surface(
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = 32.dp, vertical = 8.dp)
+                                            .fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(20.dp),
                                     ) {
                                         Text(
-                                            if (descriptionExpanded) "Show less" else "Show more",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            text = "About",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onSurfaceVariant,
                                         )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = desc,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colorScheme.onSurfaceVariant,
+                                            maxLines = if (descriptionExpanded) Int.MAX_VALUE else 3,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.animateContentSize(),
+                                        )
+                                        if (isLong) {
+                                            TextButton(
+                                                onClick = { descriptionExpanded = !descriptionExpanded },
+                                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                                            ) {
+                                                Text(
+                                                    if (descriptionExpanded) "Show less" else "Show more",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
+
+                            Spacer(Modifier.height(32.dp))
                         }
                     }
                 }

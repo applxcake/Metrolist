@@ -8,6 +8,12 @@ import javax.sound.sampled.AudioFormat
 
 class AudioDecoder(path: String) {
     val frameGrabber = FFmpegFrameGrabber(path).apply {
+        if (path.startsWith("http://") || path.startsWith("https://")) {
+            options["reconnect"] = "1"
+            options["reconnect_streamed"] = "1"
+            options["reconnect_delay_max"] = "5"
+            options["user_agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        }
         videoStream = -2 // Disable video
         sampleFormat = AV_SAMPLE_FMT_S16
         start()

@@ -21,26 +21,30 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+
 @Composable
 fun ArtistBanner(
     imageUrl: String,
     modifier: Modifier = Modifier,
-    height: Dp = 220.dp,
+    height: Dp? = null,
     maxContentWidth: Dp = 1200.dp,
     edgeFadeWidth: Dp = 96.dp,
     blurMode: Boolean = false,
 ) {
-    Box(modifier = modifier.fillMaxWidth().height(height)) {
-        // Stretched, blurred background version of the image to fill full width (subtle backdrop)
+    val boxModifier = if (height != null) modifier.fillMaxWidth().height(height) else modifier
+    Box(modifier = boxModifier) {
+        // Softly blurred background version of the image to fill full width seamlessly
         AsyncImage(
             url = imageUrl,
-            modifier = Modifier.fillMaxSize().blur(32.dp),
+            modifier = Modifier.fillMaxSize().blur(48.dp),
             extractColor = false,
             shape = RectangleShape,
         )
 
-        // Centered, constrained main artwork (clearly visible on wide screens)
-        // When blurMode is enabled, render a slightly scaled blurred duplicate behind the center
+        // Centered artwork
         val centerBlur by animateDpAsState(targetValue = if (blurMode) 8.dp else 0.dp, animationSpec = tween(320))
 
         Box(
@@ -59,6 +63,19 @@ fun ArtistBanner(
             AsyncImage(url = imageUrl, modifier = Modifier.fillMaxSize(), extractColor = false, shape = RectangleShape)
         }
 
-        // No side fades: blurred backdrop fills entire width of the screen
+        // Soft horizontal side gradients to blend the central artwork naturally into the wide background
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.60f),
+                            0.15f to Color.Transparent,
+                            0.85f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.60f),
+                        )
+                    )
+        )
     }
 }

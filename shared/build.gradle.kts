@@ -109,7 +109,17 @@ kotlin {
                 implementation(libs.ktor.client.encoding)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
-                implementation("org.bytedeco:ffmpeg-platform:8.0.1-1.5.13")
+                val javacppPlatform = System.getProperty("org.bytedeco.javacpp.platform") ?: run {
+                    val osName = System.getProperty("os.name").lowercase()
+                    val osArch = System.getProperty("os.arch").lowercase()
+                    when {
+                        osName.contains("mac") -> if (osArch == "aarch64" || osArch == "arm64") "macosx-arm64" else "macosx-x86_64"
+                        osName.contains("win") -> "windows-x86_64"
+                        else -> if (osArch == "aarch64" || osArch == "arm64") "linux-arm64" else "linux-x86_64"
+                    }
+                }
+                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13")
+                implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:$javacppPlatform")
                 implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)

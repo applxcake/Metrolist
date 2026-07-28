@@ -343,13 +343,28 @@ object LastFM {
         artist: String,
     ): List<String> =
         try {
-            val url = "https://www.last.fm/music/${artist.replace(" ", "+")}/+images"
-            val response = httpClient.get(url)
+            val encodedArtist = artist.trim().replace(" ", "+")
+            val url = "https://www.last.fm/music/$encodedArtist/+images"
+            val response =
+                httpClient.get(url) {
+                    headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
+                }
             val html = response.bodyAsText()
 
             var photoUrls = extractGalleryPhotos(html)
 
-            // If no gallery images found, try the artist header/avatar area
+            // If no gallery images found on /+images, try main page
+            if (photoUrls.isEmpty()) {
+                val mainUrl = "https://www.last.fm/music/$encodedArtist"
+                val mainResponse =
+                    httpClient.get(mainUrl) {
+                        headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
+                    }
+                val mainHtml = mainResponse.bodyAsText()
+                photoUrls = extractGalleryPhotos(mainHtml)
+            }
+
+            // If still no gallery images found, try the artist header/avatar area
             if (photoUrls.isEmpty()) {
                 val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
                 Regex(
@@ -371,12 +386,12 @@ object LastFM {
         val photoUrls = mutableListOf<String>()
         val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
 
-        // Target image-list-item gallery sections
+        // Target image-list-item gallery sections with medium 500x500 resolution for fast network load
         Regex(
             """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
             RegexOption.DOT_MATCHES_ALL,
         ).findAll(html).forEach { match ->
-            photoUrls.add(match.groupValues[1].replace(fullResUrl, "i/u/ar0/"))
+            photoUrls.add(match.groupValues[1].replace(fullResUrl, "i/u/500x500/"))
         }
 
         // Fallback: any Last.fm image URLs
@@ -385,7 +400,7 @@ object LastFM {
                 .findAll(html)
                 .take(5)
                 .forEach { match ->
-                    photoUrls.add(match.value.replace(fullResUrl, "i/u/ar0/"))
+                    photoUrls.add(match.value.replace(fullResUrl, "i/u/500x500/"))
                 }
         }
 

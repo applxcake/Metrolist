@@ -125,6 +125,7 @@ import kotlin.system.exitProcess
 @Composable
 fun WindowScope.App(
     onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit = {},
     isLinux: Boolean = false,
 ) {
     MetrolistTheme(seedColor = UiState.seedColor) {
@@ -285,6 +286,7 @@ fun WindowScope.App(
                 DesktopShortcutLayer(
                     modifier = Modifier.fillMaxSize(),
                     onRefresh = com.metrolist.desktop.ui.layouts.LayoutUtils::refreshCurrentPage,
+                    toggleWindowFullscreen = toggleWindowFullscreen,
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -769,7 +771,7 @@ fun main() {
             }
 
             LaunchedEffect(windowState.placement) {
-                UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+                UiState.isMaximized = windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
             }
 
             DisposableEffect(window) {
@@ -804,14 +806,17 @@ fun main() {
                         if (windowState.placement == WindowPlacement.Fullscreen || PlayerState.isExpanded) return
                         val config = window.graphicsConfiguration ?: return
                         val bounds = config.bounds
-                        val maxW = bounds.width - 10
-                        val maxH = bounds.height - 40
+                        val maxW = bounds.width - 20
+                        val maxH = bounds.height - 50
                         val isMax = window.width >= maxW && window.height >= maxH
-                        if (!isMax && windowState.placement == WindowPlacement.Floating) {
+                        if (isMax) {
+                            UiState.isMaximized = true
+                            if (windowState.placement == WindowPlacement.Floating) {
+                                windowState.placement = WindowPlacement.Maximized
+                            }
+                        } else if (windowState.placement == WindowPlacement.Floating) {
                             UiState.isMaximized = false
                             preMaximizeBounds.value = Rectangle(window.x, window.y, window.width, window.height)
-                        } else if (isMax && windowState.placement == WindowPlacement.Maximized) {
-                            UiState.isMaximized = true
                         }
                     } catch (_: Exception) {
                     }
@@ -883,7 +888,17 @@ fun main() {
                 onCloseRequest = { onClose() },
                 state = windowState,
             ) { windowInset, contentInset, onMaximized ->
-                App(onMaximized = { onMaximized() }, isLinux = isLinux)
+                App(
+                    onMaximized = { onMaximized() },
+                    toggleWindowFullscreen = {
+                        if (windowState.placement == WindowPlacement.Fullscreen) {
+                            windowState.placement = WindowPlacement.Floating
+                        } else {
+                            windowState.placement = WindowPlacement.Fullscreen
+                        }
+                    },
+                    isLinux = isLinux,
+                )
             }
 
             MiniplayerWindow()

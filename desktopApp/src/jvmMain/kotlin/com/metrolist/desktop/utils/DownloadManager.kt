@@ -103,7 +103,7 @@ object DownloadManager {
             expectSuccess = false
         }
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val downloadSemaphore = Semaphore(3)
+    private val downloadSemaphore = Semaphore(6)
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val metadataLock = Any()
     private val json = Json { ignoreUnknownKeys = true }

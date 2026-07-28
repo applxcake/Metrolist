@@ -95,7 +95,7 @@ object PlayerState {
     var repeatMode by mutableStateOf(RepeatMode.OFF)
 
     fun toggleFullscreen() {
-        if (UiState.isPlayerFullscreen) exitFullscreen() else enterFullscreen()
+        if (UiState.isPlayerFullscreen || isExpanded) exitFullscreen() else enterFullscreen()
     }
 
     fun enterFullscreen() {
@@ -860,6 +860,7 @@ object PlayerState {
                 val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
                 val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
                 if (!isCurrentPlaybackTransition(generation)) return@launch
+                currentTrack = playableTrack
                 if (localPath != null) {
                     player.play(playableTrack, localPath)
                     println("[PlayerState] Started local playback")
@@ -927,6 +928,7 @@ object PlayerState {
             val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
             val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
             if (!isCurrentPlaybackTransition(generation)) return@withContext false
+            withContext(Dispatchers.Main) { currentTrack = playableTrack }
             if (localPath != null) {
                 withContext(Dispatchers.Main) {
                     if (!isCurrentPlaybackTransition(generation)) return@withContext

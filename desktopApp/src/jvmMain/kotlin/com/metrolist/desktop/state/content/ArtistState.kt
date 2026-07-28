@@ -6,6 +6,7 @@
 package com.metrolist.desktop.state
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.lastfm.LastFM
@@ -37,7 +38,7 @@ object ArtistState {
     private var artistPhotosLoadJob: Job? = null
 
     // Custom banner storage and management
-    private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
+    private val customBanners = mutableStateMapOf<String, String>() // artistId -> imageUrl
 
     // TOOD: use room for these
     /* fun setCustomArtistBanner(
@@ -59,7 +60,7 @@ object ArtistState {
         customBanners[artistId] // ?: Settings.shared.settings.getStringOrNull("CUSTOM_BANNER_$artistId")
 
     // Banner cache to prevent YouTube banner flash when using Last.fm
-    val artistBannerCache = mutableMapOf<String, String>()
+    val artistBannerCache = mutableStateMapOf<String, String>()
 
     // Core artist selection state
     var selectedArtistId by mutableStateOf<String?>(null)
@@ -190,11 +191,24 @@ object ArtistState {
             }
     }
 
+    private val artistPhotosMemoryCache = mutableMapOf<String, List<ArtistPhoto>>()
+
     fun fetchArtistPhotos(
         name: String,
         artistId: String? = null,
     ) {
-        isArtistPhotosLoading = true
+        val cacheKey = artistId ?: name
+        val cached = artistPhotosMemoryCache[cacheKey]
+        if (cached != null && cached.isNotEmpty()) {
+            artistPhotos = cached
+            isArtistPhotosLoading = false
+            if (artistBannerSource == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
+                selectedLastFmPhotoUrl = cached.firstOrNull { it.source == "Last.fm" }?.url
+            }
+        } else {
+            isArtistPhotosLoading = true
+        }
+
         artistPhotosLoadJob?.cancel()
         artistPhotosLoadJob =
             AppState.scope.launch(Dispatchers.IO) {
@@ -209,6 +223,9 @@ object ArtistState {
 
                     withContext(Dispatchers.Main) {
                         if (artistId != null && selectedArtistId != artistId) return@withContext
+                        if (photos.isNotEmpty()) {
+                            artistPhotosMemoryCache[cacheKey] = photos
+                        }
                         artistPhotos = photos
                         // Auto-select the first Last.fm photo when the banner source is LASTFM.
                         if (artistBannerSource == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
