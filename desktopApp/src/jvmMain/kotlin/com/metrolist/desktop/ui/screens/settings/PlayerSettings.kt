@@ -28,6 +28,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.ui.components.EnumDialog
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.CrossfadePreview
+import com.metrolist.shared.ui.components.SeekDurationSelector
 
 @Composable
 fun PlayerSettingsScreen(colorScheme: ColorScheme) {
@@ -212,12 +213,9 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
                 searchKeywords = listOf("advanced", "cache", "buffer", "audio", "codec"),
             ) {
-                SettingsToggle(
-                    title = "Seek extra seconds",
-                    subtitle = "Adds extra seconds when seeking forward/backward",
-                    checked = Settings.shared.seekExtraSeconds,
-                    onCheckedChange = { Settings.shared.seekExtraSeconds = it },
-                    colorScheme = colorScheme,
+                SeekDurationSelector(
+                    value = Settings.shared.seekDurationSeconds,
+                    onValueChange = { Settings.shared.seekDurationSeconds = it },
                 )
 
                 SettingsToggle(

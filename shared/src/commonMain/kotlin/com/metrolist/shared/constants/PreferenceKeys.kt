@@ -64,6 +64,7 @@ val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemote
 
 // Cache settings
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
+val SeekDurationSecondsKey = intPreferencesKey("seekDurationSeconds")
 
 enum class LibrarySortOrder {
     NAME_ASC,

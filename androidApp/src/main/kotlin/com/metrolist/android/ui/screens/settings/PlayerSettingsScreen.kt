@@ -91,6 +91,15 @@ fun PlayerSettingsScreen(
                         checked = Settings.shared.autoSkipNextOnError,
                         onCheckedChange = { Settings.shared.autoSkipNextOnError = it },
                     ),
+                    IntegerChooserSettingsItem(
+                        title = stringResource(R.string.seek_duration),
+                        description = stringResource(R.string.seek_duration_description),
+                        value = Settings.shared.seekDurationSeconds,
+                        valueRange = 5f..30f,
+                        steps = 4,
+                        isPercentage = false,
+                        onValueChange = { Settings.shared.seekDurationSeconds = it },
+                    ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.github_n_transform),
                         description = stringResource(R.string.github_n_transform_desc),

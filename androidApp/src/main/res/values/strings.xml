@@ -1457,6 +1457,8 @@
 
     <string name="seek_seconds_addup">Progressive seek</string>
     <string name="seek_seconds_addup_description">If enabled,  Adds up 5 extra seconds incrementally on each seek skip</string>
+    <string name="seek_duration">Seek duration</string>
+    <string name="seek_duration_description">Seconds to skip with arrow keys</string>
     <string name="gradient">Gradient</string>
     <string name="lyrics_glow_effect">Enable glowing lyrics effect</string>
     <string name="lyrics_glow_effect_desc">Add glowing animation and bounce effect to active lyrics</string>

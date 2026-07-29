@@ -37,6 +37,7 @@ import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.ShowBottomNavHomeKey
 import com.metrolist.shared.constants.ShowBottomNavLibraryKey
 import com.metrolist.shared.constants.ShowBottomNavSearchKey
+import com.metrolist.shared.constants.SeekDurationSecondsKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
@@ -152,6 +153,7 @@ class Settings(
     var skipSilenceInstant by preference(false)
     var autoSkipNextOnError by preference(false)
     var seekExtraSeconds by preference(false)
+    var seekDurationSeconds by preference(SeekDurationSecondsKey.name, 10)
     var pauseOnMute by preference(false)
     var resumeOnBluetoothConnect by preference(false)
     var stopMusicOnTaskClear by preference(false)

@@ -1075,13 +1075,13 @@ internal fun rememberSettingsSearchEntries(hasAndroidAuto: Boolean): List<Settin
         )
         add(
             entry(
-                "player-seek-addup",
-                stringResource(R.string.seek_seconds_addup),
+                "player-seek-duration",
+                stringResource(R.string.seek_duration),
                 SettingsSearchDestination.PlayerAudio,
                 player,
                 stringResource(R.string.player_settings_category),
-                stringResource(R.string.seek_seconds_addup_description),
-                keywords = "seek seconds rewind forward",
+                stringResource(R.string.seek_duration_description),
+                keywords = "seek seconds rewind forward arrow keys",
                 icon = MetrolistIcons.Outlined.PlayArrow,
                 toneName = "rose",
             ),

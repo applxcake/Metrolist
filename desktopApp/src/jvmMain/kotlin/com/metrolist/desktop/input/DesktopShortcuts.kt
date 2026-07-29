@@ -146,12 +146,20 @@ private fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT) -> {
-            PlayerState.skipNext()
+            if (ctrl || meta) {
+                PlayerState.skipNext()
+            } else {
+                PlayerState.seekRelative(Settings.shared.seekDurationSeconds * 1000L)
+            }
             true
         }
 
         keyCodeMatches(keyCode, Key.DirectionLeft, AwtKeyEvent.VK_LEFT) -> {
-            PlayerState.skipPrevious()
+            if (ctrl || meta) {
+                PlayerState.skipPrevious()
+            } else {
+                PlayerState.seekRelative(-Settings.shared.seekDurationSeconds * 1000L)
+            }
             true
         }
 
