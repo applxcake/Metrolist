@@ -92,6 +92,7 @@ object PlayerState {
     internal var crossfadeJob: Job? = null
     var isCrossfading = false
     private var crossfadeConsumedAt = 0L
+    private var pendingEOFDuringCrossfade = false
 
     var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
@@ -456,7 +457,10 @@ object PlayerState {
         // Auto-play next song (stale EOF from old player after crossfade is discarded)
         scope.launch {
             player.onEOF.collect {
-                if (isCrossfading) return@collect
+                if (isCrossfading) {
+                    pendingEOFDuringCrossfade = true
+                    return@collect
+                }
                 if (crossfadeConsumedAt > 0L) {
                     crossfadeConsumedAt = 0L
                     return@collect
@@ -671,6 +675,7 @@ object PlayerState {
 
                 val resource = fetchPlaybackResource(next) ?: run {
                     cancelCrossfadeState()
+                    consumePendingEOF()
                     return@launch
                 }
 
@@ -680,6 +685,7 @@ object PlayerState {
                 if (!player.prepareNextTrack(resource.url)) {
                     player.cancelNext()
                     cancelCrossfadeState()
+                    consumePendingEOF()
                     return@launch
                 }
 
@@ -712,6 +718,7 @@ object PlayerState {
                 queue.getNext()
                 player.swapToNext(resource)
                 isCrossfading = false
+                pendingEOFDuringCrossfade = false
                 val now = System.currentTimeMillis()
                 crossfadeConsumedAt = now
                 delay(5000.milliseconds)
@@ -727,6 +734,13 @@ object PlayerState {
         crossfadeJob = null
         crossfadeConsumedAt = 0L
         player.setVolume((volume * 100).toInt())
+    }
+
+    private fun consumePendingEOF() {
+        if (pendingEOFDuringCrossfade) {
+            pendingEOFDuringCrossfade = false
+            scope.launch { skipNext(fromEOF = true) }
+        }
     }
 
     /**
@@ -1432,6 +1446,7 @@ object PlayerState {
         crossfadeJob?.cancel()
         player.cancelNext()
         cancelCrossfadeState()
+        pendingEOFDuringCrossfade = false
     }
 
     fun seekRelative(deltaMs: Long) {
