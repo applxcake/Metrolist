@@ -1,6 +1,8 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.lastfm.toFullResolution
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
@@ -127,14 +129,5 @@ class ArtistViewModel(
         val lastFmPhotoUrl: String? = null,
     )
 
-    companion object {
-        /** Last.fm's default "no image" placeholder hash. */
-        const val LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f"
 
-        /**
-         * Converts a Last.fm image URL to its full-resolution variant
-         * by replacing the size segment with `ar0`.
-         */
-        fun toFullResolution(url: String): String = url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
-    }
 }

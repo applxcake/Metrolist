@@ -52,6 +52,56 @@ private data class LastFmUserInfoResponse(
     val user: LastFmUserInfo = LastFmUserInfo(),
 )
 
+@Serializable
+data class LastFmTopArtist(
+    val name: String = "",
+    val playcount: String? = null,
+    val listeners: String? = null,
+    val url: String = "",
+    val image: List<LastFmUserImage> = emptyList(),
+    @SerialName("@attr")
+    val attr: LastFmRankAttr? = null,
+)
+
+@Serializable
+data class LastFmRankAttr(
+    val rank: String = "",
+)
+
+@Serializable
+data class LastFmTopTrack(
+    val name: String = "",
+    val playcount: String? = null,
+    val listeners: String? = null,
+    val url: String = "",
+    val image: List<LastFmUserImage> = emptyList(),
+    val artist: LastFmTrackArtist? = null,
+    @SerialName("@attr")
+    val attr: LastFmRankAttr? = null,
+)
+
+@Serializable
+data class LastFmTrackArtist(
+    val name: String = "",
+)
+
+@Serializable
+data class LastFmObsession(
+    val artist: String = "",
+    val track: String = "",
+    val imageUrl: String? = null,
+)
+
+fun List<LastFmUserImage>.largest(): String? =
+    lastOrNull { !it.url.contains(LASTFM_PLACEHOLDER_HASH) }
+        ?.url?.takeIf { it.isNotBlank() }
+        ?.let { toFullResolution(it) }
+
+const val LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f"
+
+fun toFullResolution(url: String): String =
+    url.replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
+
 object LastFM {
     private var apiKey: String = ""
     private var secret: String = ""
@@ -71,6 +121,8 @@ object LastFM {
         if (apiKey.isNotBlank()) this.apiKey = apiKey
         if (secret.isNotBlank()) this.secret = secret
     }
+
+    fun apiKeyConfigured(): Boolean = apiKey.isNotBlank()
 
     suspend fun getUserInfo(
         httpClient: HttpClient,
@@ -507,5 +559,102 @@ object LastFM {
             throw e
         } catch (_: Exception) {
             ScrapedArtistPage()
+        }
+
+    suspend fun getTopArtists(
+        httpClient: HttpClient,
+        user: String,
+        period: String = "7day",
+        limit: Int = 10,
+    ): Result<List<LastFmTopArtist>> =
+        runCatching {
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "user.getTopArtists")
+                    parameter("user", user)
+                    parameter("api_key", apiKey)
+                    parameter("period", period)
+                    parameter("limit", limit)
+                    parameter("format", "json")
+                }
+            val payload = validateResponse(response.status.value, response.bodyAsText())
+            payload.jsonObject["topartists"]?.jsonObject?.get("artist")
+                ?: throw Exception("No top artists found")
+            json.decodeFromJsonElement<List<LastFmTopArtist>>(
+                payload.jsonObject["topartists"]!!.jsonObject["artist"]!!,
+            )
+        }
+
+    suspend fun getTopTracks(
+        httpClient: HttpClient,
+        user: String,
+        period: String = "7day",
+        limit: Int = 10,
+    ): Result<List<LastFmTopTrack>> =
+        runCatching {
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "user.getTopTracks")
+                    parameter("user", user)
+                    parameter("api_key", apiKey)
+                    parameter("period", period)
+                    parameter("limit", limit)
+                    parameter("format", "json")
+                }
+            val payload = validateResponse(response.status.value, response.bodyAsText())
+            json.decodeFromJsonElement<List<LastFmTopTrack>>(
+                payload.jsonObject["toptracks"]!!.jsonObject["track"]!!,
+            )
+        }
+
+    suspend fun getSimilarArtists(
+        httpClient: HttpClient,
+        artist: String,
+        limit: Int = 8,
+    ): Result<List<LastFmTopArtist>> =
+        runCatching {
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "artist.getSimilar")
+                    parameter("artist", artist)
+                    parameter("api_key", apiKey)
+                    parameter("limit", limit)
+                    parameter("format", "json")
+                }
+            val payload = validateResponse(response.status.value, response.bodyAsText())
+            json.decodeFromJsonElement<List<LastFmTopArtist>>(
+                payload.jsonObject["similarartists"]!!.jsonObject["artist"]!!,
+            )
+        }
+
+    suspend fun getObsession(
+        httpClient: HttpClient,
+        user: String,
+    ): LastFmObsession? =
+        try {
+            val url = "https://www.last.fm/user/$user"
+            val response =
+                httpClient.get(url) {
+                    headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
+                }
+            val html = response.bodyAsText()
+
+            if (html.length < 10000 || html.contains("Rate Limited")) return null
+
+            val trackName =
+                Regex("""data-analytics-action="ObsessionTrackName"[^>]*>\s*([^<]+)\s*<""")
+                    .find(html)?.groupValues?.getOrNull(1)?.trim() ?: return null
+            val artistName =
+                Regex("""data-analytics-action="ObsessionArtistName"[^>]*>\s*([^<]+)\s*<""")
+                    .find(html)?.groupValues?.getOrNull(1)?.trim() ?: return null
+            val imageUrl =
+                Regex("""<img[^>]*class="[^"]*obsession-artist-image[^"]*"[^>]*src="([^"]+)""")
+                    .find(html)?.groupValues?.getOrNull(1)
+
+            LastFmObsession(artist = artistName, track = trackName, imageUrl = imageUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
 }

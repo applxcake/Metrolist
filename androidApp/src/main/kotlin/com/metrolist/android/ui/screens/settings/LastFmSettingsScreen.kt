@@ -128,6 +128,22 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
         Spacer(Modifier.height(16.dp))
 
         SettingsSubScreenGroup(
+            title = stringResource(R.string.lastfm_home_title_short),
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.lastfm_show_on_home),
+                        description = stringResource(R.string.lastfm_show_on_home_description),
+                        checked = Settings.shared.lastFmShowOnHome,
+                        onCheckedChange = { Settings.shared.lastFmShowOnHome = it },
+                        enabled = isLoggedIn,
+                    ),
+                ),
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        SettingsSubScreenGroup(
             title = stringResource(R.string.scrobble_sensitivity),
             items =
                 listOf(

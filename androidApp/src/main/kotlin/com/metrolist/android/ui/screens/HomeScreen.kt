@@ -70,6 +70,7 @@ import com.metrolist.android.ui.components.KeepListeningGrid
 import com.metrolist.android.ui.components.MoodAndGenresCarousel
 import com.metrolist.android.ui.components.NewReleaseItem
 import com.metrolist.android.ui.components.QuickPicksHorizontalGrid
+import com.metrolist.android.ui.components.LastFmSection
 import com.metrolist.android.ui.components.SectionTitle
 import com.metrolist.android.ui.components.SimilarToSection
 import com.metrolist.android.ui.components.SpeedDialGrid
@@ -107,6 +108,7 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
@@ -972,6 +974,31 @@ private fun LazyListScope.renderHomeContent(
                         )
                     },
                     onShowMenu = onShowMenu,
+                )
+            }
+        }
+    }
+
+    if (uiState.lastFmEnabled && uiState.lastFmArtistMatches.isNotEmpty()) {
+        item(key = "lastfm") {
+            Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
+                LastFmSection(
+                    artistMatches = uiState.lastFmArtistMatches,
+                    obsession = uiState.lastFmObsession,
+                    onArtistClick = { artistName ->
+                        scope.launch {
+                            val ytmId = runCatching {
+                                val results = GlobalYouTubeRepository.instance.searchFiltered(artistName, SearchFilter.ARTIST)
+                                val ytmItem = results.items.firstOrNull() as? ArtistItem
+                                ytmItem?.takeIf { it.title.equals(artistName, ignoreCase = true) }?.id
+                            }.getOrNull()
+                            if (ytmId != null) {
+                                onNavigateToArtist(ytmId)
+                            } else {
+                                onNavigateToHomeSection("lastfm_artist:$artistName", artistName)
+                            }
+                        }
+                    },
                 )
             }
         }

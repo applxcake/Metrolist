@@ -1,6 +1,8 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.lastfm.toFullResolution
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -139,15 +141,15 @@ class AboutArtistViewModel(
                 ?.mapNotNull { imageElement ->
                     imageElement.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
                 }?.filter { url ->
-                    url.isNotBlank() && !url.contains(ArtistViewModel.LASTFM_PLACEHOLDER_HASH)
+                    url.isNotBlank() && !url.contains(LASTFM_PLACEHOLDER_HASH)
                 }?.lastOrNull()
-                ?.let { listOf(ArtistViewModel.toFullResolution(it)) }
+                ?.let { listOf(toFullResolution(it)) }
                 ?: emptyList()
 
         // Combine scraped photos (already full-res from scraping) with API photos
         val allPhotos =
             (scrapedPhotos + apiPhotos)
-                .filter { it.isNotBlank() && !it.contains(ArtistViewModel.LASTFM_PLACEHOLDER_HASH) }
+                .filter { it.isNotBlank() && !it.contains(LASTFM_PLACEHOLDER_HASH) }
                 .distinct()
 
         return LastFmArtistData(

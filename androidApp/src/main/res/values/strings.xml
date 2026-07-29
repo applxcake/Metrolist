@@ -616,6 +616,13 @@
     <string name="lastfm_now_playing_description">Show currently playing track on Last.fm</string>
     <string name="lastfm_connect_title">Connect Last.fm</string>
     <string name="lastfm_connect_description">Enter your Last.fm credentials to enable scrobbling</string>
+    <string name="lastfm_home_title">Your last.fm scrobbles</string>
+    <string name="lastfm_home_title_short">Home section</string>
+    <string name="lastfm_source_badge">Powered by last.fm</string>
+    <string name="lastfm_obsession_title">Current obsession</string>
+    <string name="lastfm_play_count">%1$s plays</string>
+    <string name="lastfm_show_on_home">Show on Home</string>
+    <string name="lastfm_show_on_home_description">Display your top artists and obsession on the Home screen</string>
     <string name="listenbrainz_connect_token">Connect with a ListenBrainz user token</string>
     <string name="listenbrainz_enable_description">Submit played tracks to ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Show the currently playing track on ListenBrainz</string>

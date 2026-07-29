@@ -295,11 +295,13 @@ class Settings(
     var lastFmSession by preference("")
     var lastFmEnabled by preference(true)
     var lastFmUseNowPlaying by preference(true)
+    var lastFmShowOnHome by preference(true)
     var lastFmDelayPercent by preference(0.5f)
     var lastFmMinDuration by preference(30)
     var lastFmMaxDelay by preference(180)
     var lastFmPhotoAutoCycle by preference(false)
     var lastFmPhotoCycleInterval by preference(6f)
+    var lastFmArtistAvatarsJson by preference("{}")
     var artistBannerSource by preference("YOUTUBE")
     var artistIconSource by preference("YOUTUBE")
     var artistLastFmPhotosJson by preference("{}") // artistId -> selected Last.fm photo URL

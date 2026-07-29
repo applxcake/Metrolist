@@ -1,26 +1,34 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.Stable
+import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
+import com.metrolist.shared.api.lastfm.LastFmObsession
+import com.metrolist.shared.api.lastfm.LastFmTopArtist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.getCurrentTimeMillis
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,6 +96,7 @@ data class UserPlaylist(
 class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope,
+    private val httpClient: HttpClient = createHttpClient(),
 ) {
     private val _uiState =
         MutableStateFlow(
@@ -96,6 +105,14 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var cachedAllContent: HomeUiState? = null
+    private var cachedLastFmMatches: List<LastFmArtistMatch>? = null
+    private var cachedLastFmObsession: LastFmObsession? = null
+    private val json = Json { ignoreUnknownKeys = true }
+    private val cachedLastFmAvatars: MutableMap<String, String> =
+        Settings.shared.lastFmArtistAvatarsJson
+            .let { json.decodeFromString<Map<String, String>>(it) }
+            .filterValues { url -> !url.contains(LASTFM_PLACEHOLDER_HASH) }
+            .toMutableMap()
     private var speedDialRecommendationItems: List<YTItem> = emptyList()
     private var chipLoadJob: Job? = null
     private var paginationJob: Job? = null
@@ -103,7 +120,6 @@ class HomeViewModel(
     private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
     private val initialSpeedDialPins = CompletableDeferred<Unit>()
     private var _isLoadingMore = false
-    private val json = Json { ignoreUnknownKeys = true }
 
     init {
         val restoredState = loadLastHomePage()
@@ -116,6 +132,9 @@ class HomeViewModel(
                     isLoadingMore = false,
                     error = null,
                     speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
+                    // Clear stale last.fm data — fresh data loads in finally block
+                    lastFmArtistMatches = emptyList(),
+                    lastFmObsession = null,
                 )
             if (restoredState.selectedChip == null) {
                 cachedAllContent = _uiState.value.copy(isRefreshing = false)
@@ -170,6 +189,53 @@ class HomeViewModel(
                     isLoadingMore = false,
                 )
             }
+
+            // Last.fm config and deferred (declared before try so finally can access them)
+            val lastFmEnabled = Settings.shared.lastFmShowOnHome
+            val lastFmUser = Settings.shared.lastFmUsername
+            val lastFmConfigured = lastFmEnabled && lastFmUser.isNotBlank() && LastFM.apiKeyConfigured()
+            val lastFmDeferred: Deferred<Pair<List<LastFmArtistMatch>, LastFmObsession?>> =
+                async {
+                    if (!lastFmConfigured) {
+                        Pair(emptyList<LastFmArtistMatch>(), null)
+                    } else if (!isRefresh && cachedLastFmMatches != null) {
+                        Pair(cachedLastFmMatches!!, cachedLastFmObsession)
+                    } else {
+                        val topArtists =
+                            LastFM.getTopArtists(httpClient, lastFmUser, "7day", 10)
+                                .getOrDefault(emptyList())
+                        // Resolve YTM thumbnails in parallel for all artists
+                        val thumbnailResults = topArtists.map { artist ->
+                            async {
+                                cachedLastFmAvatars[artist.name]
+                                    ?: runCatching {
+                                        GlobalYouTubeRepository.instance
+                                            .searchFiltered(artist.name, SearchFilter.ARTIST)
+                                            .items.firstOrNull()
+                                            ?.let { (it as? ArtistItem)?.thumbnail }
+                                    }.getOrNull()
+                            }
+                        }
+                        val matched = topArtists.mapIndexed { index, artist ->
+                            val thumbnail = thumbnailResults[index].await()
+                            if (thumbnail != null) {
+                                cachedLastFmAvatars[artist.name] = thumbnail
+                                Settings.shared.lastFmArtistAvatarsJson =
+                                    json.encodeToString(cachedLastFmAvatars)
+                            }
+                            LastFmArtistMatch(
+                                name = artist.name,
+                                playcount = artist.playcount,
+                                lastFmImageUrl = thumbnail,
+                            )
+                        }
+                        val obsession =
+                            LastFM.getObsession(httpClient, lastFmUser)
+                        cachedLastFmMatches = matched
+                        cachedLastFmObsession = obsession
+                        Pair(matched, obsession)
+                    }
+                }
 
             try {
                 // Fetch home page data and playlists in parallel
@@ -244,6 +310,8 @@ class HomeViewModel(
                 if (generation != contentLoadGeneration) return@launch
                 speedDialRecommendationItems = speedDialRecommendations
 
+                val (lastFmArtistMatches, lastFmObsession) = lastFmDeferred.await()
+
                 _uiState.update { state ->
                     state.copy(
                         data = sections,
@@ -286,6 +354,7 @@ class HomeViewModel(
                     )
                 }
                 saveLastHomePage(_uiState.value)
+
                 // Cache the "All" state for instant fallback when unselecting chips
                 if (params == null) {
                     cachedAllContent =
@@ -312,6 +381,22 @@ class HomeViewModel(
                     )
                 }
             } finally {
+                // Always apply last.fm state, even when main YTM fetch fails
+                if (lastFmConfigured) {
+                    val (lfmMatches, lfmObsession) = try {
+                        lastFmDeferred.await()
+                    } catch (_: Exception) {
+                        Pair(cachedLastFmMatches ?: emptyList(), cachedLastFmObsession)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            lastFmArtistMatches = lfmMatches,
+                            lastFmObsession = lfmObsession,
+                            lastFmEnabled = true,
+                        )
+                    }
+                    saveLastHomePage(_uiState.value)
+                }
                 onComplete()
             }
         }
@@ -854,6 +939,10 @@ class HomeViewModel(
         val userPlaylists: List<UserPlaylist> = emptyList(),
         // Uncategorized sections
         val sections: List<HomeSection> = emptyList(),
+        // Last.fm integration
+        val lastFmArtistMatches: List<LastFmArtistMatch> = emptyList(),
+        val lastFmObsession: LastFmObsession? = null,
+        val lastFmEnabled: Boolean = true,
     ) {
         fun hasNoHomeContent(): Boolean =
             chips.isEmpty() &&
@@ -883,6 +972,13 @@ class HomeViewModel(
     data class SimilarRecommendation(
         val artist: ArtistItem,
         val items: List<YTItem>,
+    )
+
+    @Serializable
+    data class LastFmArtistMatch(
+        val name: String,
+        val playcount: String? = null,
+        val lastFmImageUrl: String? = null,
     )
 }
 
