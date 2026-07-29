@@ -24,6 +24,11 @@ class MusicQueue {
         _currentIndex.value = startIndex
     }
 
+    fun peekNext(): SongItem? {
+        val nextIdx = _currentIndex.value + 1
+        return _items.value.getOrNull(nextIdx)
+    }
+
     fun getNext(): SongItem? {
         val nextIdx = _currentIndex.value + 1
         return if (nextIdx < _items.value.size) {

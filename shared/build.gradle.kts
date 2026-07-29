@@ -336,7 +336,7 @@ tasks.register("verifyDesktopJarIntegrity") {
             listOf(
                 "com/metrolist/shared/youtube/extraction/models/ContentHintsKt.class",
                 "com/metrolist/shared/playback/MusicPlayer.class",
-                "com/metrolist/shared/playback/MusicPlayer\$audioPlayer\$1\$1.class",
+                "com/metrolist/shared/playback/MusicPlayer\$1\$1.class",
             )
         ZipFile(jarFile).use { archive ->
             val missingClasses = requiredClasses.filter { archive.getEntry(it) == null }

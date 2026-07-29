@@ -8,13 +8,12 @@ import kotlinx.coroutines.flow.*
 
 actual class MusicPlayer actual constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private val audioPlayer: AudioPlayer =
-        AudioPlayer {
-            scope.launch {
-                _onEOF.emit(Unit)
-                audioPlayer.close()
-            }
-        }
+
+    @Volatile
+    var isCrossfading = false
+
+    private var audioPlayer: AudioPlayer
+    private var nextPlayer: AudioPlayer? = null
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     actual val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
@@ -49,6 +48,12 @@ actual class MusicPlayer actual constructor() {
     private var lastPlaybackSpeed = 1f
 
     init {
+        audioPlayer = AudioPlayer {
+            scope.launch {
+                _onEOF.emit(Unit)
+            }
+        }
+
         scope.launch {
             while (isActive) {
                 _isPlaying.value = audioPlayer.isPlaying()
@@ -60,6 +65,7 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun play(song: SongItem, url: String) {
+        cancelNext()
         _loadError.value = null
         _loadFailure.value = null
         currentPlaybackResource = null
@@ -68,6 +74,7 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun play(song: SongItem, resource: PlaybackResource) {
+        cancelNext()
         _loadError.value = null
         _loadFailure.value = null
         currentPlaybackResource = resource
@@ -84,6 +91,7 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun stop() {
+        cancelNext()
         audioPlayer.close()
         currentPlaybackResource = null
         _currentSong.value = null
@@ -109,6 +117,52 @@ actual class MusicPlayer actual constructor() {
 
     actual fun release() {
         scope.cancel()
+        cancelNext()
         audioPlayer.close()
+    }
+
+    fun prepareNextTrack(url: String): Boolean {
+        cancelNext()
+        return try {
+            val player = AudioPlayer {
+                // Secondary player EOF is ignored during crossfade.
+                // It will become the primary after swapToNext().
+            }
+            player.loadFile(url)
+            player.setVolume(0f)
+            nextPlayer = player
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    fun setNextVolume(level: Int) {
+        nextPlayer?.setVolume(level / 100f)
+    }
+
+    val nextPlayerPosition: Long
+        get() = nextPlayer?.getCurrentPosition() ?: 0L
+
+    fun swapToNext(resource: PlaybackResource? = null) {
+        val next = nextPlayer ?: return
+        audioPlayer.close()
+        audioPlayer = next
+        nextPlayer = null
+        isCrossfading = false
+        if (resource != null) {
+            currentPlaybackResource = resource
+        }
+    }
+
+    fun cancelNext() {
+        nextPlayer?.close()
+        nextPlayer = null
+    }
+
+    fun setCurrentSong(song: SongItem, resource: PlaybackResource) {
+        _currentSong.value = song
+        currentPlaybackResource = resource
     }
 }

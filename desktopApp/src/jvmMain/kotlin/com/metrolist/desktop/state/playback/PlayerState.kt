@@ -32,7 +32,10 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,9 +89,9 @@ object PlayerState {
     var previousVolume by Settings.shared::previousVolume
     var crossfadeEnabled by Settings.shared::crossfadeEnabled
     var crossfadeDuration by Settings.shared::crossfadeDuration
-    internal var crossfadeOutJob: Job? = null
-    internal var crossfadeInJob: Job? = null
-    internal var crossfadeOutTriggered = false
+    internal var crossfadeJob: Job? = null
+    var isCrossfading = false
+    private var crossfadeConsumedAt = 0L
 
     var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
@@ -450,9 +453,15 @@ object PlayerState {
             }
         }
 
-        // Auto-play next song
+        // Auto-play next song (stale EOF from old player after crossfade is discarded)
         scope.launch {
             player.onEOF.collect {
+                if (isCrossfading) return@collect
+                if (crossfadeConsumedAt > 0L) {
+                    crossfadeConsumedAt = 0L
+                    return@collect
+                }
+
                 currentTrack?.takeIf { it.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" }?.let {
                     PodcastLibrary.updatePlaybackPosition(database, it, null)
                 }
@@ -460,16 +469,24 @@ object PlayerState {
             }
         }
 
-        // Crossfade: detect when track is near end and trigger fade-out
+        // Crossfade: detect when track is near end and start overlapping fade
         scope.launch {
             combine(player.currentPosition, player.duration) { pos, dur -> pos to dur }
                 .collectLatest { (pos, dur) ->
-                    if (!crossfadeEnabled || dur <= 0L) return@collectLatest
+                    if (!crossfadeEnabled || dur <= 0L || isCrossfading) return@collectLatest
                     val remaining = dur - pos
                     val threshold = (crossfadeDuration * 1000f).toLong()
-                    if (remaining in 1L..threshold && !crossfadeOutTriggered) {
-                        crossfadeOutTriggered = true
-                        triggerCrossfadeOut(remaining)
+                    if (remaining in 1L..threshold && pos > 500L && repeatMode != RepeatMode.ONE) {
+                        val next = queue.peekNext()
+                        if (next != null) {
+                            val isGapless = Settings.shared.crossfadeGapless &&
+                                currentTrack?.album != null &&
+                                next.album != null &&
+                                currentTrack?.album == next.album
+                            if (!isGapless) {
+                                startCrossfade(next)
+                            }
+                        }
                     }
                 }
         }
@@ -645,39 +662,71 @@ object PlayerState {
         player.setPlaybackSpeed(normalizedSpeed)
     }
 
-    internal fun triggerCrossfadeOut(remainingMs: Long) {
-        crossfadeOutJob?.cancel()
-        crossfadeOutJob =
+    private fun startCrossfade(next: SongItem) {
+        crossfadeJob?.cancel()
+        crossfadeJob =
             scope.launch {
+                isCrossfading = true
+                player.isCrossfading = true
+
+                val resource = fetchPlaybackResource(next) ?: run {
+                    cancelCrossfadeState()
+                    return@launch
+                }
+
+                player.setCurrentSong(next, resource)
+
+                val targetVol = (volume * 100).toInt()
+                if (!player.prepareNextTrack(resource.url)) {
+                    player.cancelNext()
+                    cancelCrossfadeState()
+                    return@launch
+                }
+
+                var waited = 0L
+                while (waited < 2000L && player.nextPlayerPosition <= 0L) {
+                    delay(50.milliseconds)
+                    if (!isCrossfading) return@launch
+                    waited += 50
+                }
+
+                val dur = player.duration.value
+                val pos = player.currentPosition.value
+                val remainingMs = (dur - pos).coerceIn(1L, (crossfadeDuration * 1000f).toLong())
                 val steps = 20
-                val startVolume = (volume * 100).toInt()
                 val stepDelayMs = (remainingMs / steps).coerceAtLeast(50L)
+
                 for (i in 1..steps) {
+                    if (!isCrossfading) return@launch
                     val t = i.toFloat() / steps
-                    val eased = 1f - t * t
-                    player.setVolume((startVolume * eased).toInt().coerceAtLeast(0))
+                    val outgoingGain = cos(t * kotlin.math.PI.toFloat() / 2f)
+                    val incomingGain = sin(t * kotlin.math.PI.toFloat() / 2f)
+                    player.setVolume((targetVol * outgoingGain).toInt().coerceAtLeast(0))
+                    player.setNextVolume((targetVol * incomingGain).toInt())
                     delay(stepDelayMs.milliseconds)
                 }
+
                 player.setVolume(0)
+                player.setNextVolume(targetVol)
+
+                queue.getNext()
+                player.swapToNext(resource)
+                isCrossfading = false
+                val now = System.currentTimeMillis()
+                crossfadeConsumedAt = now
+                delay(5000.milliseconds)
+                if (crossfadeConsumedAt == now) {
+                    crossfadeConsumedAt = 0L
+                }
             }
     }
 
-    internal fun triggerCrossfadeIn() {
-        crossfadeInJob?.cancel()
-        crossfadeInJob =
-            scope.launch {
-                val steps = 20
-                val targetVolume = (volume * 100).toInt()
-                val stepDelayMs = (crossfadeDuration * 1000f / steps).toLong().coerceAtLeast(50L)
-                player.setVolume(0)
-                for (i in 1..steps) {
-                    val t = i.toFloat() / steps
-                    val eased = t * t
-                    player.setVolume((targetVolume * eased).toInt())
-                    delay(stepDelayMs.milliseconds)
-                }
-                player.setVolume(targetVolume)
-            }
+    private fun cancelCrossfadeState() {
+        isCrossfading = false
+        player.isCrossfading = false
+        crossfadeJob = null
+        crossfadeConsumedAt = 0L
+        player.setVolume((volume * 100).toInt())
     }
 
     /**
@@ -833,6 +882,7 @@ object PlayerState {
         track: SongItem,
         list: List<SongItem>? = null,
     ) {
+        cancelCrossfadeForManualAction()
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
@@ -981,27 +1031,25 @@ object PlayerState {
             clearSleepTimer()
             return
         }
-        // On manual skip, cancel crossfade and restore full volume immediately
+
+        // Crossfade already in progress from position polling
+        if (fromEOF && isCrossfading) return
+
+        // On manual skip, cancel active crossfade
         if (!fromEOF) {
-            crossfadeOutJob?.cancel()
-            crossfadeInJob?.cancel()
-            crossfadeOutTriggered = false
-            player.setVolume((volume * 100).toInt())
+            cancelCrossfadeForManualAction()
         }
+
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
-                crossfadeOutTriggered = false // reset for incoming track
-
                 // Handle repeat one mode: replay current song when it ends naturally
                 val track = currentTrack
                 if (repeatMode == RepeatMode.ONE && fromEOF && track != null) {
                     val resource = fetchPlaybackResource(track)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        if (crossfadeEnabled) player.setVolume(0)
                         player.play(track, resource)
                         scrobbleManager.onPlaybackInstanceStart(track)
-                        if (crossfadeEnabled) triggerCrossfadeIn()
                     }
                     return@launch
                 }
@@ -1010,9 +1058,7 @@ object PlayerState {
                 if (next != null) {
                     val resource = fetchPlaybackResource(next)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        if (crossfadeEnabled && fromEOF) player.setVolume(0)
                         player.play(next, resource)
-                        if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
                     }
                 } else if (repeatMode == RepeatMode.ALL && queue.items.value.isNotEmpty()) {
                     replaceQueue(queue.items.value, 0, resetRecommendations = false)
@@ -1020,9 +1066,7 @@ object PlayerState {
                     if (first != null) {
                         val resource = fetchPlaybackResource(first)
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            if (crossfadeEnabled && fromEOF) player.setVolume(0)
                             player.play(first, resource)
-                            if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
                         }
                     }
                 } else if (fromEOF) {
@@ -1066,9 +1110,7 @@ object PlayerState {
                 if (nextQueuedSong != null) {
                     val resource = fetchPlaybackResource(nextQueuedSong)
                     if (resource != null) {
-                        if (crossfadeEnabled) player.setVolume(0)
                         player.play(nextQueuedSong, resource)
-                        if (crossfadeEnabled) triggerCrossfadeIn()
                     }
                 }
                 return
@@ -1107,9 +1149,7 @@ object PlayerState {
                 if (firstRecommended != null) {
                     val resource = fetchPlaybackResource(firstRecommended)
                     if (resource != null) {
-                        if (crossfadeEnabled) player.setVolume(0)
                         player.play(firstRecommended, resource)
-                        if (crossfadeEnabled) triggerCrossfadeIn()
                     }
                 }
             } catch (e: Exception) {
@@ -1123,10 +1163,7 @@ object PlayerState {
         // Guests in Listen Together cannot control playback
         if (!fromListenTogether && isListenTogetherGuest()) return
 
-        crossfadeOutJob?.cancel()
-        crossfadeInJob?.cancel()
-        crossfadeOutTriggered = false
-        player.setVolume((volume * 100).toInt())
+        cancelCrossfadeForManualAction()
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
@@ -1301,6 +1338,7 @@ object PlayerState {
         // Guests in Listen Together cannot start radio
         if (isListenTogetherGuest()) return
 
+        cancelCrossfadeForManualAction()
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
@@ -1317,6 +1355,7 @@ object PlayerState {
     }
 
     fun playFromId(videoId: String) {
+        cancelCrossfadeForManualAction()
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
@@ -1389,9 +1428,16 @@ object PlayerState {
         if (isPlaying) player.pause() else player.resume()
     }
 
+    private fun cancelCrossfadeForManualAction() {
+        crossfadeJob?.cancel()
+        player.cancelNext()
+        cancelCrossfadeState()
+    }
+
     fun seekRelative(deltaMs: Long) {
         if (isListenTogetherGuest()) return
 
+        cancelCrossfadeForManualAction()
         val newPos =
             (player.currentPosition.value + deltaMs)
                 .coerceIn(0, player.duration.value)
@@ -1400,6 +1446,7 @@ object PlayerState {
 
     fun seekToPosition(positionMs: Long) {
         if (isListenTogetherGuest()) return
+        cancelCrossfadeForManualAction()
         val dur = player.duration.value
         val targetMs = if (dur > 0) positionMs.coerceIn(0, dur) else positionMs.coerceAtLeast(0)
         ListenTogetherState.listenTogetherManager.sendSeek(targetMs)
@@ -1410,6 +1457,7 @@ object PlayerState {
         // Guests in Listen Together cannot control playback (except during sync)
         if (isListenTogetherGuest()) return
 
+        cancelCrossfadeForManualAction()
         val dur = player.duration.value
         if (dur > 0) {
             val positionMs = (fraction * dur).toLong()
