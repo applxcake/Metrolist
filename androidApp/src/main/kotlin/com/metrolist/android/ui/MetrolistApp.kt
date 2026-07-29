@@ -9,7 +9,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -238,12 +237,6 @@ fun MetrolistApp(
     val libraryViewModel: LibraryViewModel = koinViewModel()
     val extractedSeedColor by playbackViewModel.seedColor.collectAsState()
 
-    val animatedSeedColor by animateColorAsState(
-        targetValue = extractedSeedColor,
-        animationSpec = tween(600),
-        label = "seedColor",
-    )
-
     // dynamicTheme ON → use purple default, shift with album art
     // dynamicTheme OFF → use Android Material You system dynamic colors
     val useSystemDynamicColor = hasDynamicColorSdk && !dynamicThemeEnabled
@@ -255,7 +248,7 @@ fun MetrolistApp(
     MetrolistTheme(
         darkTheme = darkTheme,
         dynamicColor = useSystemDynamicColor,
-        themeColor = animatedSeedColor,
+        themeColor = extractedSeedColor,
         pureBlack = pureBlack,
     ) {
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
