@@ -11,6 +11,8 @@
 
 package com.metrolist.desktop.ui.layouts
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -107,11 +109,11 @@ private fun currentSelectedNavIndex(visibleItems: List<NavItem>): Int {
 private fun supportingPaneBudget(
     windowWidth: Dp,
     sidebarVisible: Boolean,
-    sidebarExpanded: Boolean = false,
+    sidebarW: Dp,
 ): Dp =
     (
         windowWidth -
-            (if (sidebarVisible) sidebarWidth(sidebarExpanded) else 0.dp) -
+            (if (sidebarVisible) sidebarW else 0.dp) -
             LayoutConstants.MinimumPrimaryPaneWidth
     ).coerceAtLeast(0.dp)
 
@@ -303,12 +305,17 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
         val autoCompact = isCompactBreakpoint || widthClass == LayoutConstants.WidthClass.MEDIUM || maxWidth < 840.dp
-        val effectiveSidebarExpanded = isSidebarExpanded && !autoCompact
+        val effectiveSidebarExpanded = isSidebarExpanded
         val sidebarVisible = !isCompactBreakpoint
-        val sidebarW = sidebarWidth(effectiveSidebarExpanded)
+        val animatedSidebarWidth by animateDpAsState(
+            targetValue = if (effectiveSidebarExpanded) SideRailWidth else SideRailCollapsedWidth,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            label = "sidebarWidth",
+        )
+        val sidebarW = if (sidebarVisible) animatedSidebarWidth else 0.dp
 
         val availableSupportingWidth =
-            supportingPaneBudget(maxWidth, sidebarVisible, effectiveSidebarExpanded)
+            supportingPaneBudget(maxWidth, sidebarVisible, sidebarW)
 
         Column(Modifier.fillMaxSize()) {
             Row(modifier = Modifier.weight(1f).fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
@@ -470,12 +477,17 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
         val autoCompact = isCompactBreakpoint || widthClass == LayoutConstants.WidthClass.MEDIUM || maxWidth < 840.dp
-        val effectiveSidebarExpanded = isSidebarExpanded && !autoCompact
+        val effectiveSidebarExpanded = isSidebarExpanded
         val sidebarVisible = !isCompactBreakpoint
-        val sidebarW = sidebarWidth(effectiveSidebarExpanded)
+        val animatedSidebarWidth by animateDpAsState(
+            targetValue = if (effectiveSidebarExpanded) SideRailWidth else SideRailCollapsedWidth,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            label = "sidebarWidth",
+        )
+        val sidebarW = if (sidebarVisible) animatedSidebarWidth else 0.dp
 
         val availableSupportingWidth =
-            supportingPaneBudget(maxWidth, sidebarVisible, effectiveSidebarExpanded)
+            supportingPaneBudget(maxWidth, sidebarVisible, sidebarW)
 
         Column(Modifier.fillMaxSize()) {
             TopBarWithPlayer(
@@ -599,7 +611,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
         val isSmallWindow = isCompactBreakpoint || widthClass == LayoutConstants.WidthClass.MEDIUM || maxWidth < 840.dp
-        val effectiveSidebarExpanded = isSidebarExpanded && !isSmallWindow
+        val effectiveSidebarExpanded = isSidebarExpanded
         val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
         Column(Modifier.fillMaxSize()) {
@@ -676,11 +688,17 @@ private fun ColumnScope.MainLayoutContent(
     showPlayer: Boolean = false,
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        val animatedSidebarWidth by animateDpAsState(
+            targetValue = if (isSidebarExpanded) SideRailWidth else SideRailCollapsedWidth,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            label = "sidebarWidth",
+        )
+        val sidebarW = if (isSidebarVisible) animatedSidebarWidth else 0.dp
         val availableSupportingWidth =
             supportingPaneBudget(
                 windowWidth = maxWidth,
                 sidebarVisible = isSidebarVisible,
-                sidebarExpanded = isSidebarExpanded,
+                sidebarW = sidebarW,
             )
         Row(
             modifier =
@@ -690,7 +708,7 @@ private fun ColumnScope.MainLayoutContent(
         ) {
             if (isSidebarVisible) {
                 Surface(
-                    modifier = Modifier.fillMaxHeight().width(sidebarWidth(isSidebarExpanded)),
+                    modifier = Modifier.fillMaxHeight().width(sidebarW),
                     color = colorScheme.surfaceContainer,
                 ) {
                     SidebarContent(

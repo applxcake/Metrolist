@@ -106,6 +106,7 @@ fun EditingSidebarNavItem(
             style = MaterialTheme.typography.labelLarge,
             color = if (navItem.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
 
         Checkbox(

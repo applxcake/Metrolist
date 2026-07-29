@@ -7,15 +7,28 @@
 
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -59,8 +73,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -117,13 +134,18 @@ fun SidebarContent(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = if (isSidebarExpanded) Alignment.Start else Alignment.CenterHorizontally,
     ) {
-        SidebarHeader(
-            isSidebarExpanded = isSidebarExpanded,
-            onToggleSidebar = onToggleSidebar,
-            showSearchInSidebar = showSearchInSidebar,
-            searchText = searchText,
-            colorScheme = colorScheme,
-        )
+        // Header (hamburger + edit + search) is only needed in the expanded state.
+        // In collapsed state the hamburger lives INSIDE the WideNavigationRail content
+        // so it uses the exact same Column constraints as the nav items.
+        if (isSidebarExpanded) {
+            SidebarHeader(
+                isSidebarExpanded = true,
+                onToggleSidebar = onToggleSidebar,
+                showSearchInSidebar = showSearchInSidebar,
+                searchText = searchText,
+                colorScheme = colorScheme,
+            )
+        }
 
         if (LibraryState.isEditingSidebar) {
             EditableSidebarNavigation(
@@ -138,7 +160,107 @@ fun SidebarContent(
                 colorScheme = colorScheme,
                 onNavSelect = onNavSelect,
                 railExpanded = isSidebarExpanded,
+                onToggleSidebar = onToggleSidebar,
+                showSearchInSidebar = showSearchInSidebar,
+                searchText = searchText,
             )
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveSidebarSearchFAB(
+    isExpanded: Boolean,
+    searchText: String,
+    onSearchClick: () -> Unit,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
+    val scale by animateFloatAsState(
+        targetValue =
+            if (isPressed) {
+                0.94f
+            } else if (isHovered) {
+                1.03f
+            } else {
+                1.0f
+            },
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "fabScale",
+    )
+
+    val paddingStart by animateDpAsState(
+        targetValue = if (isExpanded) 20.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "fabPaddingStart",
+    )
+
+    val paddingEnd by animateDpAsState(
+        targetValue = if (isExpanded) 12.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "fabPaddingEnd",
+    )
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = paddingStart, end = paddingEnd, top = 4.dp, bottom = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            onClick = onSearchClick,
+            interactionSource = interactionSource,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }.semantics {
+                        role = Role.Button
+                        contentDescription = "Search music"
+                    },
+            shape = MaterialTheme.shapes.large,
+            color = colorScheme.primaryContainer,
+            contentColor = colorScheme.onPrimaryContainer,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (isExpanded) Arrangement.Start else Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+                AnimatedVisibility(
+                    visible = isExpanded,
+                    enter =
+                        fadeIn(spring(dampingRatio = 0.82f, stiffness = 380f)) +
+                            expandHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)),
+                    exit =
+                        fadeOut(spring(dampingRatio = 0.82f, stiffness = 380f)) +
+                            shrinkHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = if (searchText.isNotEmpty()) searchText else "Search",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -161,7 +283,7 @@ private fun SidebarHeader(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -235,72 +357,7 @@ private fun SidebarHeader(
             }
         }
 
-        // Search FAB / Extended FAB
-        if (showSearchInSidebar) {
-            Spacer(Modifier.height(4.dp))
-            if (isSidebarExpanded) {
-                ExtendedFloatingActionButton(
-                    onClick = { UiState.showFloatingSearch = true },
-                    icon = {
-                        Icon(
-                            MetrolistIcons.Outlined.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = if (searchText.isNotEmpty()) searchText else "Search",
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    expanded = true,
-                    shape = MaterialTheme.shapes.large,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Search music"
-                            },
-                    containerColor = colorScheme.primaryContainer,
-                    contentColor = colorScheme.onPrimaryContainer,
-                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
-                )
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    FloatingActionButton(
-                        onClick = { UiState.showFloatingSearch = true },
-                        modifier =
-                            Modifier
-                                .size(56.dp)
-                                .semantics {
-                                    role = Role.Button
-                                    contentDescription = "Search music"
-                                },
-                        containerColor = colorScheme.primaryContainer,
-                        contentColor = colorScheme.onPrimaryContainer,
-                        shape = MaterialTheme.shapes.large,
-                        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Outlined.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        } else {
-            Spacer(Modifier.height(8.dp))
-        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -498,6 +555,9 @@ private fun SidebarNavigationRail(
     colorScheme: ColorScheme,
     onNavSelect: (Int) -> Unit,
     railExpanded: Boolean = false,
+    onToggleSidebar: () -> Unit = {},
+    showSearchInSidebar: Boolean = false,
+    searchText: String = "",
 ) {
     val railState =
         rememberWideNavigationRailState(
@@ -510,15 +570,60 @@ private fun SidebarNavigationRail(
             railState.collapse()
         }
     }
+    val railPaddingHorizontal by animateDpAsState(
+        targetValue = if (railExpanded) 4.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "railPadding",
+    )
     WideNavigationRail(
         state = railState,
         modifier = Modifier.fillMaxWidth(),
+        windowInsets = WindowInsets(0),
         colors =
             WideNavigationRailDefaults.colors(
                 containerColor = colorScheme.surfaceContainer,
             ),
-        contentPadding = if (railExpanded) PaddingValues(horizontal = 12.dp) else PaddingValues(0.dp),
+        contentPadding = PaddingValues(horizontal = railPaddingHorizontal.coerceAtLeast(0.dp)),
     ) {
+        // Hamburger and Search FAB live INSIDE the rail's own content Column when collapsed.
+        // This guarantees their horizontal centers are identical to the nav item centers.
+        if (!railExpanded) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconButton(
+                    onClick = onToggleSidebar,
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Expand navigation rail"
+                            },
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Filled.Menu,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+
+        if (showSearchInSidebar) {
+            ExpressiveSidebarSearchFAB(
+                isExpanded = railExpanded,
+                searchText = searchText,
+                onSearchClick = { UiState.showFloatingSearch = true },
+                colorScheme = colorScheme,
+            )
+        }
+
         visibleItems.forEachIndexed { idx, navItem ->
             val icons =
                 iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
