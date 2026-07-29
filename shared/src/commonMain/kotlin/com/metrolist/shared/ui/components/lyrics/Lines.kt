@@ -108,11 +108,9 @@ internal fun InlineLyricsLine(
         if (isActive) {
             activeAlpha
         } else if (isSelectionMode) {
-            when (distance) {
-                0, 1 -> 0.45f
-                2, 3 -> 0.40f
-                else -> 0.35f
-            }
+            0.4f
+        } else if (!isAutoScrollEnabled) {
+            0.6f
         } else if (isLrcSynced) {
             when (distance) {
                 0 -> focusedAlpha
@@ -132,7 +130,7 @@ internal fun InlineLyricsLine(
         label = "lyricsLineAlpha",
     )
     val visibilityFactor by animateFloatAsState(
-        if (distance <= 2 || isSelectionMode) 1f else 0f,
+        if (isActive || isSelectionMode) 1f else 0f,
         tween(250, easing = FastOutSlowInEasing),
         label = "lyricsLineVisibility",
     )
@@ -285,7 +283,7 @@ internal fun InlineLyricsLine(
                 if (hasBg && bgText.isNotBlank()) {
                     val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
                     AnimatedVisibility(
-                        visible = distance <= 2 || isSelectionMode,
+                        visible = isActive || isSelectionMode,
                         enter =
                             fadeIn(tween(350, easing = FastOutSlowInEasing)) +
                                 expandVertically(
@@ -453,7 +451,7 @@ internal fun InlineLyricsLine(
                 if (!romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()) {
                     val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
                     AnimatedVisibility(
-                        visible = distance <= 2 || isSelectionMode,
+                        visible = isActive || isSelectionMode,
                         enter =
                             fadeIn(tween(350, easing = FastOutSlowInEasing)) +
                                 expandVertically(
