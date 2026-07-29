@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -69,7 +68,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -135,7 +133,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 divider = {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 },
             ) {
                 navItems.forEachIndexed { index, item ->
@@ -287,7 +285,7 @@ private fun ListenTogetherWelcomeScreen(
         ) {
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Column(
@@ -295,28 +293,19 @@ private fun ListenTogetherWelcomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(84.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        colors =
-                                            listOf(
-                                                MaterialTheme.colorScheme.primaryContainer,
-                                                MaterialTheme.colorScheme.secondaryContainer,
-                                            ),
-                                    ),
-                                ),
-                        contentAlignment = Alignment.Center,
+                    Surface(
+                        modifier = Modifier.size(84.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
-                        Icon(
-                            MetrolistIcons.Default.Headphones,
-                            contentDescription = null,
-                            modifier = Modifier.size(44.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                MetrolistIcons.Default.Headphones,
+                                contentDescription = null,
+                                modifier = Modifier.size(44.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
                     }
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -335,7 +324,7 @@ private fun ListenTogetherWelcomeScreen(
                         )
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     OutlinedTextField(
                         value = username,
@@ -355,7 +344,7 @@ private fun ListenTogetherWelcomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = connectionState != ConnectionState.CONNECTING,
                         isError = username.isNotEmpty() && !usernameValid,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                         colors =
                             OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -387,7 +376,7 @@ private fun ListenTogetherWelcomeScreen(
                             } else {
                                 { Text("Room codes contain 8 characters") }
                             },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                         colors =
                             OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -411,9 +400,8 @@ private fun ListenTogetherWelcomeScreen(
                     if (pairedRoomCode.isNotBlank()) {
                         OutlinedCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
+                            shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -614,9 +602,8 @@ private fun RoomSection(
         roomState?.roomCode?.let { roomCode ->
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -714,9 +701,8 @@ private fun RoomSection(
                         item {
                             OutlinedCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(20.dp),
+                                shape = MaterialTheme.shapes.large,
                                 colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                             ) {
                                 Box(
                                     modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -777,7 +763,7 @@ private fun RoomHeaderCard(
 ) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         colors =
             CardDefaults.elevatedCardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -884,7 +870,7 @@ private fun RoomHeaderCard(
                             ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f)),
+                        border = ButtonDefaults.outlinedButtonBorder(enabled = true),
                     ) {
                         Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -917,7 +903,7 @@ private fun CurrentTrackCard(
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -928,7 +914,7 @@ private fun CurrentTrackCard(
             ) {
                 AsyncImage(
                     url = track.thumbnail ?: "",
-                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(16.dp)),
+                    modifier = Modifier.size(76.dp).clip(MaterialTheme.shapes.large),
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -998,7 +984,7 @@ private fun CurrentTrackCard(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                         .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
+                        .clip(MaterialTheme.shapes.extraSmall),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
@@ -1030,9 +1016,8 @@ private fun CurrentTrackCard(
 private fun EmptyTrackCard() {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Box(
             modifier = Modifier.fillMaxWidth().padding(36.dp),
@@ -1110,9 +1095,8 @@ private fun RequestsSection(
             item {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -1145,9 +1129,8 @@ private fun RequestsSection(
             item {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -1197,7 +1180,7 @@ private fun UserCard(
 
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors =
             CardDefaults.outlinedCardColors(
                 containerColor =
@@ -1208,14 +1191,11 @@ private fun UserCard(
                     },
             ),
         border =
-            BorderStroke(
-                1.dp,
-                if (isCurrentUser) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                },
-            ),
+            if (isCurrentUser) {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                CardDefaults.outlinedCardBorder()
+            },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1334,9 +1314,8 @@ private fun JoinRequestCard(
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1401,9 +1380,8 @@ private fun SuggestionCard(
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1414,7 +1392,7 @@ private fun SuggestionCard(
                 modifier =
                     Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1500,7 +1478,7 @@ private fun SuggestTrackDialog(
                     label = { Text("Track Title") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors =
                         OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -1513,7 +1491,7 @@ private fun SuggestTrackDialog(
                     label = { Text("Artist") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors =
                         OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -1526,7 +1504,7 @@ private fun SuggestTrackDialog(
                     label = { Text("Album (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors =
                         OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -1562,9 +1540,8 @@ private fun SuggestTrackDialog(
 private fun QueueItemRow(track: TrackInfo) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -1573,7 +1550,7 @@ private fun QueueItemRow(track: TrackInfo) {
         ) {
             AsyncImage(
                 url = track.thumbnail ?: "",
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.size(44.dp).clip(MaterialTheme.shapes.small),
             )
 
             Column(modifier = Modifier.weight(1f)) {
