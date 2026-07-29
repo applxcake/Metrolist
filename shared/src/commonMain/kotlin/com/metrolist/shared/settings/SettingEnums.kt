@@ -38,6 +38,7 @@ enum class PlayerBackgroundStyle {
     SOLID,
     GRADIENT,
     ANIMATED_GRADIENT,
+    LIQUID,
 }
 
 enum class ThemePaletteStyle {

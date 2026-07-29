@@ -64,6 +64,7 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
 import kotlin.time.Duration.Companion.milliseconds
@@ -178,6 +179,12 @@ fun FullscreenPlayerView(
                         )
                     }
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                    content()
+                    closeButton()
+                }
+
+                PlayerBackgroundStyle.LIQUID -> {
+                    LiquidBackground(artworkUrl = currentTrack?.thumbnail)
                     content()
                     closeButton()
                 }

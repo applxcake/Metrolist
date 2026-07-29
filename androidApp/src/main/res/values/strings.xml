@@ -869,6 +869,7 @@
     <string name="block">Block</string>
     <string name="block_artist">Block artist</string>
     <string name="blurred_artwork">Blurred artwork</string>
+    <string name="liquid">Liquid</string>
     <!-- Translators: Generic label for a browsable YouTube Music result. -->
     <string name="browse">Browse</string>
     <string name="build_type_debug">Debug</string>

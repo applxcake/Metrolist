@@ -553,6 +553,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                             PlayerBackgroundStyle.SOLID -> "Solid"
                             PlayerBackgroundStyle.GRADIENT -> "Gradient"
                             PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                            PlayerBackgroundStyle.LIQUID -> "Liquid"
                         },
                     colorScheme = colorScheme,
                     expanded = playerBackgroundExpanded,
@@ -569,6 +570,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
                                     PlayerBackgroundStyle.SOLID -> "Solid"
                                     PlayerBackgroundStyle.GRADIENT -> "Gradient"
                                     PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                                    PlayerBackgroundStyle.LIQUID -> "Liquid"
                                 }
                             Row(
                                 modifier =

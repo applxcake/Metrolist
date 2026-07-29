@@ -412,6 +412,7 @@ private fun PlayerBackgroundStyle.labelRes(): Int =
         PlayerBackgroundStyle.SOLID -> R.string.solid_color
         PlayerBackgroundStyle.GRADIENT -> R.string.gradient
         PlayerBackgroundStyle.ANIMATED_GRADIENT -> R.string.animated_gradient
+        PlayerBackgroundStyle.LIQUID -> R.string.liquid
     }
 
 @StringRes

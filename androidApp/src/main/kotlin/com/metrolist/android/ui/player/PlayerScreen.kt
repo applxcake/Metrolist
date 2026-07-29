@@ -174,6 +174,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
+import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
@@ -342,6 +343,7 @@ fun PlayerScreen(
                 PlayerBackgroundStyle.BLURRED_ARTWORK,
                 PlayerBackgroundStyle.GRADIENT,
                 PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                PlayerBackgroundStyle.LIQUID,
                 -> Color.White
 
                 PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
@@ -376,12 +378,13 @@ fun PlayerScreen(
             PlayerBackgroundStyle.GRADIENT,
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
             PlayerBackgroundStyle.SOLID,
+            PlayerBackgroundStyle.LIQUID,
             -> MaterialTheme.colorScheme.surfaceContainer
         }
 
     val (textButtonColor, iconButtonColor) =
         when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
+            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.LIQUID -> {
                 Pair(
                     Color.White,
                     Color.Black,
@@ -395,7 +398,7 @@ fun PlayerScreen(
 
     val (sideButtonContainerColor, sideButtonContentColor) =
         when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.LIQUID -> {
                 Pair(Color.White.copy(alpha = 0.2f), Color.White)
             }
 
@@ -618,6 +621,13 @@ fun PlayerScreen(
                                     alpha = if (nativeBlur) BlurredArtworkFullScrimAlpha else LegacyBlurFallbackScrimAlpha,
                                 ),
                             ),
+                )
+            } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
+                LiquidBackground(
+                    artworkUrl = currentSong.displayThumbnail,
+                    modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate),
+                    reduceVisualEffects = reduceVisualEffects,
+                    isLyricsVisible = uiState.isLyricsVisible,
                 )
             }
 
@@ -2198,6 +2208,25 @@ private fun LyricsPlayerBackground(
                         .background(backgroundColor),
             )
         }
+
+        PlayerBackgroundStyle.LIQUID -> {
+            if (thumbnailUrl != null) {
+                LiquidBackground(
+                    artworkUrl = thumbnailUrl,
+                    modifier = Modifier.fillMaxSize().alpha(alpha),
+                    reduceVisualEffects = reduceVisualEffects,
+                    isLyricsVisible = true,
+                )
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .alpha(alpha)
+                            .background(backgroundColor),
+                )
+            }
+        }
     }
 }
 
@@ -2326,6 +2355,7 @@ private fun FullscreenThumbnailBackground(
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
             PlayerBackgroundStyle.SOLID,
             PlayerBackgroundStyle.BLURRED_ARTWORK,
+            PlayerBackgroundStyle.LIQUID,
             -> {}
         }
 
