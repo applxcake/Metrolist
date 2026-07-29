@@ -106,6 +106,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.sun.jna.platform.win32.Advapi32Util
+import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -128,7 +130,20 @@ fun WindowScope.App(
     toggleWindowFullscreen: () -> Unit = {},
     isLinux: Boolean = false,
 ) {
-    MetrolistTheme(seedColor = UiState.seedColor) {
+    MetrolistTheme(
+        seedColor = if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
+            val value = Advapi32Util.registryGetIntValue(
+                WinReg.HKEY_CURRENT_USER,
+                "SOFTWARE\\Microsoft\\Windows\\DWM",
+                "AccentColor",
+            ).toLong()
+            val alpha = (value and 0xFF000000)
+            val green = (value and 0xFF).shl(16)
+            val blue = (value and 0xFF00)
+            val red = (value and 0xFF0000).shr(16)
+            Color((alpha or green or blue or red).toInt())
+        } else UiState.seedColor
+    ) {
         var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
         if (!onboardingComplete) {
             DesktopOnboarding { sendCrashReports, openLogin ->

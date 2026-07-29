@@ -370,15 +370,12 @@ fun FrameWindowScope.WindowsWindowFrame(
     fun windowsToggleFullscreen() {
         val user32 = User32.INSTANCE
         if (!PlayerState.isExpanded) {
-            // Save current style and placement
             oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
             user32.GetWindowPlacement(procedure.windowHandle, oldPlacement.value)
 
-            // Remove caption & thick frame → borderless
             val newStyle = oldStyle.value and (WinUser.WS_CAPTION or WinUser.WS_THICKFRAME).inv()
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, newStyle)
 
-            // Resize to fill the monitor
             val monitor = user32.MonitorFromWindow(procedure.windowHandle, WinUser.MONITOR_DEFAULTTONEAREST)
             val monitorInfo = WinUser.MONITORINFO().apply { cbSize = size() }
             user32.GetMonitorInfo(monitor, monitorInfo)
@@ -390,10 +387,9 @@ fun FrameWindowScope.WindowsWindowFrame(
                 rc.right - rc.left, rc.bottom - rc.top,
                 WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
             )
-            PlayerState.isExpanded = true   // update your state
+            PlayerState.isExpanded = true
         } else {
             PlayerState.isExpanded = false
-            // Restore old style and placement
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
             user32.SetWindowPos(
                 procedure.windowHandle, null, 0, 0, 0, 0,
