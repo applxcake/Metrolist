@@ -32,6 +32,9 @@ object UiState {
     var showSwitchChannel by mutableStateOf(false)
     var showIntegrations by mutableStateOf(false)
     var availableUpdate by mutableStateOf<String?>(null)
+    var isDownloadingUpdate by mutableStateOf(false)
+    var updateDownloadError by mutableStateOf<String?>(null)
+    var updateManagerStarted by mutableStateOf(false)
 
     var showAppearanceSettings by mutableStateOf(false)
     var showThemeSettings by mutableStateOf(false)

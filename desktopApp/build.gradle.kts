@@ -1,4 +1,6 @@
 import com.metrolist.buildlogic.GenerateSidecarChecksums
+import groovy.json.JsonOutput
+import org.gradle.api.tasks.bundling.Zip
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.nio.file.Files
 import java.util.Properties
@@ -310,13 +312,11 @@ compose.desktop {
         // -Xmx1g is to limit the maximum heap size to 1GB to avoid excessive memory usage.
 
         nativeDistributions {
-            val formats =
-                when (platform) {
-                    "win" -> arrayOf(TargetFormat.Exe)
-                    "mac" -> arrayOf(TargetFormat.Dmg)
-                    else -> arrayOf(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
-                }
-            targetFormats(*formats)
+            when (platform) {
+                "win" -> Unit
+                "mac" -> targetFormats(TargetFormat.Dmg)
+                else -> targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+            }
             packageName = "Metrolist"
             // Native packagers require a numeric version, while runtime artifacts retain the prerelease suffix.
             val versionMatch =
@@ -376,10 +376,7 @@ compose.desktop {
                 )
 
             windows {
-                menu = true
-                shortcut = true
                 iconFile.set(project.file("src/jvmMain/resources/logo.ico"))
-                upgradeUuid = "a2e1b3c4-5d6f-4789-8abc-0d1e2f3a4b5c" // unchanged
             }
             linux {
                 iconFile.set(project.file("src/jvmMain/resources/logo.png"))
@@ -607,29 +604,75 @@ tasks.matching { it.name == "packageReleaseAppImage" }.configureEach {
     finalizedBy("patchLinuxLauncher")
 }
 
-// Helper task: create a portable Windows zip package
-tasks.register("createWindowsPortable") {
-    group = "distribution"
-    description = "Creates a portable Windows zip package."
-    notCompatibleWithConfigurationCache("This task creates a zip file and is intentionally untracked for local packaging runs.")
-    dependsOn("createReleaseDistributable")
-
-    val appDir = file("${layout.buildDirectory.get()}/compose/binaries/main-release/app/Metrolist")
-    val outFile = rootProject.file("dist/Metrolist-Windows-Portable.zip")
-
-    doFirst {
-        if (!appDir.exists()) {
-            throw GradleException("App directory not found at $appDir. Make sure the distribution was built successfully.")
+fun registerWindowsPortableArchive(
+    taskName: String,
+    buildType: String,
+    distributableTask: String,
+    appDirectory: String,
+    archiveName: String,
+) {
+    val manifestFile = layout.buildDirectory.file("windows-portable/$buildType/install-manifest.json")
+    val generateManifest =
+        tasks.register("generate${buildType}WindowsInstallManifest") {
+            notCompatibleWithConfigurationCache("This task writes the portable install manifest.")
+            outputs.file(manifestFile)
+            doLast {
+                val output = manifestFile.get().asFile
+                output.parentFile.mkdirs()
+                val manifest =
+                    mapOf(
+                        "schema" to 1,
+                        "appId" to "com.metrolist.desktop",
+                        "version" to appVersion,
+                        "platform" to "windows",
+                        "architecture" to "x86_64",
+                        "launcher" to "Metrolist.exe",
+                    )
+                output.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(manifest)) + "\n")
+            }
         }
-        outFile.parentFile.mkdirs()
-    }
+    val appDir = layout.buildDirectory.dir("compose/binaries/$appDirectory/app/Metrolist")
+    tasks.register<Zip>(taskName) {
+        group = "distribution"
+        description = "Assembles the $buildType portable Windows ZIP."
+        notCompatibleWithConfigurationCache("This task validates the native Windows distribution at execution time.")
+        dependsOn(generateManifest)
+        if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
+            dependsOn(distributableTask)
+        }
+        destinationDirectory.set(rootProject.layout.projectDirectory.dir("dist"))
+        archiveFileName.set(archiveName)
+        isReproducibleFileOrder = true
+        isPreserveFileTimestamps = false
+        from(appDir) {
+            exclude("install-manifest.json")
+        }
+        from(manifestFile)
 
-    doLast {
-        ant.withGroovyBuilder {
-            "zip"(
-                "destfile" to outFile.absolutePath,
-                "basedir" to appDir.absolutePath,
-            )
+        doFirst {
+            if (!org.gradle.internal.os.OperatingSystem.current().isWindows) {
+                throw GradleException("$taskName can only run on Windows")
+            }
+            val directory = appDir.get().asFile
+            if (!directory.isDirectory || !directory.resolve("Metrolist.exe").isFile) {
+                throw GradleException("Windows application directory is incomplete at ${directory.absolutePath}")
+            }
         }
     }
 }
+
+registerWindowsPortableArchive(
+    taskName = "assembleWindowsRelease",
+    buildType = "Release",
+    distributableTask = "createReleaseDistributable",
+    appDirectory = "main-release",
+    archiveName = "Metrolist-Desktop-Windows.zip",
+)
+
+registerWindowsPortableArchive(
+    taskName = "assembleWindowsDebug",
+    buildType = "Debug",
+    distributableTask = "createDistributable",
+    appDirectory = "main",
+    archiveName = "Metrolist-Desktop-Windows-Debug.zip",
+)

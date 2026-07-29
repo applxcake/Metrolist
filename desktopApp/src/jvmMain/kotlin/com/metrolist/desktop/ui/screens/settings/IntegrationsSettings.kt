@@ -113,17 +113,25 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                     subtitle = "Automatically checks for new app versions",
                     icon = MetrolistIcons.Outlined.Update,
                     checked = Settings.shared.checkForUpdates,
-                    onCheckedChange = { Settings.shared.checkForUpdates = it },
+                    onCheckedChange = {
+                        Settings.shared.checkForUpdates = it
+                        if (it) AppState.checkForUpdates()
+                    },
                     colorScheme = colorScheme,
                 )
 
                 if (UiState.availableUpdate != null) {
                     SettingsNavigationWithIcon(
-                        title = "Update available",
-                        subtitle = "Version ${UiState.availableUpdate} is available",
+                        title =
+                            when {
+                                UiState.isDownloadingUpdate -> "Downloading update manager"
+                                UiState.updateDownloadError != null -> "Update failed"
+                                else -> "Update available"
+                            },
+                        subtitle = UiState.updateDownloadError ?: "Version ${UiState.availableUpdate} is available",
                         icon = MetrolistIcons.Outlined.NewReleases,
                         colorScheme = colorScheme,
-                        onClick = { AppState.openUpdatePage() },
+                        onClick = { AppState.installUpdate() },
                     )
                 }
             }

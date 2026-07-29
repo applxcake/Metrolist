@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -493,16 +494,7 @@ fun AccountMenu(
                                         .fillMaxWidth()
                                         .clickable {
                                             animateDismiss()
-                                            try {
-                                                java.awt.Desktop
-                                                    .getDesktop()
-                                                    .browse(
-                                                        java.net.URI(
-                                                            "https://github.com/MetrolistGroup/Metrolist-KMP/releases",
-                                                        ),
-                                                    )
-                                            } catch (_: Exception) {
-                                            }
+                                            AppState.installUpdate()
                                         }.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -514,7 +506,7 @@ fun AccountMenu(
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Text(
-                                    "v$pendingUpdate available",
+                                    if (UiState.isDownloadingUpdate) "Downloading v$pendingUpdate" else "v$pendingUpdate available",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold,

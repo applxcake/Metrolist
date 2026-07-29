@@ -895,6 +895,13 @@ fun main() {
                 }
             }
 
+            LaunchedEffect(UiState.updateManagerStarted) {
+                if (UiState.updateManagerStarted) {
+                    AppLogger.info("Main", "Update manager started, shutting down")
+                    shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
+                }
+            }
+
             fun onClose() {
                 AppLogger.info("Main", "Application shutting down")
                 shutdownApp(windowState, lastNormalPlacement.value) { exitProcess(0) }
