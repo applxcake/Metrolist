@@ -20,6 +20,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinUser
@@ -59,7 +60,7 @@ fun FrameWindowScope.WindowFrame(
                         state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen
                 }
                 content(WindowInsets(0), WindowInsets(0), { onMaximized() })
-                if (state.placement != WindowPlacement.Fullscreen) {
+                if (state.placement != WindowPlacement.Fullscreen && !Settings.shared.enableSystemWindowFrame) {
                     Row(modifier = Modifier.fillMaxWidth().height(32.dp)) {
                         Box(Modifier.weight(1f))
                         CaptionButton(

@@ -738,7 +738,7 @@ fun main() {
             },
             title = "Metrolist",
             state = windowState,
-            undecorated = false,
+            undecorated = isLinux && !useSystemWindowFrame,
             transparent = false,
             icon = dynamicIcon,
         ) {
