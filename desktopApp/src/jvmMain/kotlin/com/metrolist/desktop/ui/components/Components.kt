@@ -52,12 +52,19 @@ private fun org.jetbrains.skia.Image.scaledTo(maxWidth: Int): org.jetbrains.skia
     val scale = maxWidth.toFloat() / width
     val dstW = maxWidth
     val dstH = (height * scale).toInt().coerceAtLeast(1)
-    val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(dstW, dstH)
-    val paint = org.jetbrains.skia.Paint().apply { isAntiAlias = true }
+    val surface =
+        org.jetbrains.skia.Surface
+            .makeRasterN32Premul(dstW, dstH)
+    val paint =
+        org.jetbrains.skia
+            .Paint()
+            .apply { isAntiAlias = true }
     surface.canvas.drawImageRect(
         this,
-        org.jetbrains.skia.Rect.makeWH(width.toFloat(), height.toFloat()),
-        org.jetbrains.skia.Rect.makeWH(dstW.toFloat(), dstH.toFloat()),
+        org.jetbrains.skia.Rect
+            .makeWH(width.toFloat(), height.toFloat()),
+        org.jetbrains.skia.Rect
+            .makeWH(dstW.toFloat(), dstH.toFloat()),
         org.jetbrains.skia.SamplingMode.LINEAR,
         paint,
         true,

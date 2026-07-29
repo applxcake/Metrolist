@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +32,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
@@ -127,6 +130,36 @@ fun FloatingSearchOverlay(
         isVisible = false
     }
 
+    val performSubmitSearch = {
+        if (PlayerState.isExpanded) PlayerState.exitFullscreen()
+        if (selectedIndex in querySuggestions.indices) {
+            val (finalQuery, _) = querySuggestions[selectedIndex]
+            if (finalQuery.isNotBlank()) {
+                SearchState.addSearchQuery(finalQuery)
+                SearchState.search(finalQuery)
+                animateDismiss()
+            }
+        } else if (selectedIndex >= querySuggestions.size && selectedIndex < totalItems) {
+            val itemIndex = selectedIndex - querySuggestions.size
+            when (val item = recommendedItems[itemIndex]) {
+                is SongItem -> PlayerState.playTrack(item, listOf(item))
+                is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
+                is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
+                is ArtistItem -> ArtistState.fetchArtistData(item.id)
+                is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+                is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+                else -> Unit
+            }
+            animateDismiss()
+        } else {
+            if (query.isNotBlank()) {
+                SearchState.addSearchQuery(query)
+                SearchState.search(query)
+                animateDismiss()
+            }
+        }
+    }
+
     val scrimAlpha by animateFloatAsState(
         targetValue = if (isVisible) 0.5f else 0f,
         animationSpec = tween(if (isVisible) 250 else 200),
@@ -202,33 +235,7 @@ fun FloatingSearchOverlay(
                                     }
 
                                     Key.Enter -> {
-                                        if (PlayerState.isExpanded) PlayerState.exitFullscreen()
-                                        if (selectedIndex in querySuggestions.indices) {
-                                            val (finalQuery, _) = querySuggestions[selectedIndex]
-                                            if (finalQuery.isNotBlank()) {
-                                                SearchState.addSearchQuery(finalQuery)
-                                                SearchState.search(finalQuery)
-                                                animateDismiss()
-                                            }
-                                        } else if (selectedIndex >= querySuggestions.size && selectedIndex < totalItems) {
-                                            val itemIndex = selectedIndex - querySuggestions.size
-                                            when (val item = recommendedItems[itemIndex]) {
-                                                is SongItem -> PlayerState.playTrack(item, listOf(item))
-                                                is BrowseItem -> BrowseState.fetchBrowseData(item.id, item.params, item.title)
-                                                is PodcastItem -> BrowseState.fetchBrowseData(item.id, null, item.title)
-                                                is ArtistItem -> ArtistState.fetchArtistData(item.id)
-                                                is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
-                                                is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-                                                else -> Unit
-                                            }
-                                            animateDismiss()
-                                        } else {
-                                            if (query.isNotBlank()) {
-                                                SearchState.addSearchQuery(query)
-                                                SearchState.search(query)
-                                                animateDismiss()
-                                            }
-                                        }
+                                        performSubmitSearch()
                                         true
                                     }
 
@@ -279,6 +286,8 @@ fun FloatingSearchOverlay(
                                         .focusRequester(focusRequester),
                                 singleLine = true,
                                 cursorBrush = SolidColor(colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { performSubmitSearch() }),
                                 decorationBox = { inner ->
                                     Box(contentAlignment = Alignment.CenterStart) {
                                         if (query.isEmpty()) {

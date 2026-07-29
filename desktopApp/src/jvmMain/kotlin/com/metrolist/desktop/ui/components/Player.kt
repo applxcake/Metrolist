@@ -1243,7 +1243,12 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     color = colorScheme.onSurface,
-                                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                                    modifier =
+                                        Modifier.basicMarquee(
+                                            iterations = Int.MAX_VALUE,
+                                            initialDelayMillis = 1500,
+                                            velocity = 30.dp,
+                                        ),
                                 )
 
                                 Row(

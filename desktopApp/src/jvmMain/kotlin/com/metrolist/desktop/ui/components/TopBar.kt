@@ -79,6 +79,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -237,12 +238,17 @@ fun WindowScope.CustomTitleBar(
                 }
             }
 
-            // Search Area (Center)
-            if (!hideSearch) {
-                Box(
-                    modifier = Modifier.weight(2f),
-                    contentAlignment = Alignment.Center,
-                ) {
+            // Search Area (Center) — Box always holds weight(2f); only alpha animates to prevent layout shift
+            val searchAlpha by animateFloatAsState(
+                targetValue = if (!hideSearch) 1f else 0f,
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                label = "searchAlpha",
+            )
+            Box(
+                modifier = Modifier.weight(2f).graphicsLayer(alpha = searchAlpha),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!hideSearch || searchAlpha > 0f) {
                     M3ExpressiveSearchBar(
                         searchText = searchText,
                         onSearchChange = onSearchChange,
@@ -251,8 +257,6 @@ fun WindowScope.CustomTitleBar(
                         searchWidth = searchWidth,
                     )
                 }
-            } else {
-                Spacer(Modifier.weight(2f))
             }
 
             // End Content

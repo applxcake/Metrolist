@@ -7,16 +7,27 @@
 
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -29,6 +40,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +53,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -74,11 +87,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,6 +108,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.ArtistState
@@ -104,6 +125,8 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.viewmodels.searchPresentation
+import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -134,9 +157,6 @@ fun SidebarContent(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = if (isSidebarExpanded) Alignment.Start else Alignment.CenterHorizontally,
     ) {
-        // Header (hamburger + edit + search) is only needed in the expanded state.
-        // In collapsed state the hamburger lives INSIDE the WideNavigationRail content
-        // so it uses the exact same Column constraints as the nav items.
         if (isSidebarExpanded) {
             SidebarHeader(
                 isSidebarExpanded = true,
@@ -147,23 +167,58 @@ fun SidebarContent(
             )
         }
 
-        if (LibraryState.isEditingSidebar) {
-            EditableSidebarNavigation(
-                iconMap = iconMap,
-                colorScheme = colorScheme,
-            )
-        } else {
-            SidebarNavigationRail(
-                visibleItems = visibleItems,
-                selectedNavIndex = selectedNavIndex,
-                iconMap = iconMap,
-                colorScheme = colorScheme,
-                onNavSelect = onNavSelect,
-                railExpanded = isSidebarExpanded,
-                onToggleSidebar = onToggleSidebar,
-                showSearchInSidebar = showSearchInSidebar,
-                searchText = searchText,
-            )
+        val defaultEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val defaultSpatialFloat = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        val defaultSpatialInt = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+        val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+        val fastSpatialInt = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+
+        AnimatedContent(
+            targetState = LibraryState.isEditingSidebar,
+            transitionSpec = {
+                if (targetState) {
+                    (
+                        fadeIn(animationSpec = defaultEffects) +
+                            slideInVertically(animationSpec = defaultSpatialInt) { it / 12 } +
+                            scaleIn(animationSpec = defaultSpatialFloat, initialScale = 0.97f)
+                    ).togetherWith(
+                        fadeOut(animationSpec = fastEffects) +
+                            slideOutVertically(animationSpec = fastSpatialInt) { -it / 12 },
+                    )
+                } else {
+                    (
+                        fadeIn(animationSpec = defaultEffects) +
+                            slideInVertically(animationSpec = defaultSpatialInt) { -it / 12 } +
+                            scaleIn(animationSpec = defaultSpatialFloat, initialScale = 0.97f)
+                    ).togetherWith(
+                        fadeOut(animationSpec = fastEffects) +
+                            slideOutVertically(animationSpec = fastSpatialInt) { it / 12 },
+                    )
+                }
+            },
+            label = "SidebarEditTransition",
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) { isEditing ->
+            if (isEditing) {
+                EditableSidebarNavigation(
+                    iconMap = iconMap,
+                    colorScheme = colorScheme,
+                    onToggleSidebar = onToggleSidebar,
+                )
+            } else {
+                SidebarNavigationRail(
+                    visibleItems = visibleItems,
+                    selectedNavIndex = selectedNavIndex,
+                    iconMap = iconMap,
+                    colorScheme = colorScheme,
+                    onNavSelect = onNavSelect,
+                    railExpanded = isSidebarExpanded,
+                    onToggleSidebar = onToggleSidebar,
+                    showSearchInSidebar = showSearchInSidebar,
+                    searchText = searchText,
+                )
+            }
         }
     }
 }
@@ -171,93 +226,327 @@ fun SidebarContent(
 @Composable
 private fun ExpressiveSidebarSearchFAB(
     isExpanded: Boolean,
-    searchText: String,
-    onSearchClick: () -> Unit,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
+    var isMenuOpen by remember { mutableStateOf(false) }
+    var queryText by remember { mutableStateOf("") }
+    var selectedIndex by remember { mutableStateOf(-1) }
+    val focusRequester = remember { FocusRequester() }
+    val scrollState = rememberScrollState()
 
-    val scale by animateFloatAsState(
-        targetValue =
-            if (isPressed) {
-                0.94f
-            } else if (isHovered) {
-                1.03f
+    // Build the combined suggestion list exactly like FloatingSearchOverlay
+    val historyItems = SearchState.searchHistory
+    val remoteSuggestions = SearchState.searchSuggestions
+    val presentation = searchPresentation(queryText, false, remoteSuggestions != null)
+
+    val historyToDisplay =
+        remember(queryText, historyItems) {
+            if (queryText.isEmpty()) {
+                historyItems.take(5)
             } else {
-                1.0f
-            },
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-        label = "fabScale",
-    )
+                historyItems.filter { it.contains(queryText, ignoreCase = true) && it.lowercase() != queryText.lowercase() }.take(3)
+            }
+        }
 
-    val paddingStart by animateDpAsState(
-        targetValue = if (isExpanded) 20.dp else 20.dp,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-        label = "fabPaddingStart",
-    )
+    val querySuggestions =
+        remember(queryText, historyToDisplay, remoteSuggestions) {
+            val history: List<Pair<String, Boolean>> = historyToDisplay.map { it to true }
+            val remote: List<Pair<String, Boolean>> =
+                remoteSuggestions
+                    ?.queries
+                    .orEmpty()
+                    .filterNot { s -> history.any { it.first.equals(s, ignoreCase = true) } }
+                    .map { it to false }
+            (history + remote).take(8)
+        }
 
-    val paddingEnd by animateDpAsState(
-        targetValue = if (isExpanded) 12.dp else 20.dp,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-        label = "fabPaddingEnd",
-    )
+    val totalItems = querySuggestions.size
+
+    LaunchedEffect(isMenuOpen) {
+        if (isMenuOpen) {
+            delay(50)
+            focusRequester.requestFocus()
+        } else {
+            queryText = ""
+            selectedIndex = -1
+            SearchState.onQueryChange("")
+        }
+    }
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0) {
+            val targetPx = (selectedIndex * 48).coerceAtMost(scrollState.maxValue)
+            scrollState.animateScrollTo(targetPx)
+        }
+    }
+
+    val performSubmit = {
+        val finalQuery =
+            if (selectedIndex in querySuggestions.indices) {
+                querySuggestions[selectedIndex].first
+            } else {
+                queryText
+            }
+        if (finalQuery.isNotBlank()) {
+            PlayerState.exitFullscreen()
+            SearchState.addSearchQuery(finalQuery)
+            SearchState.search(finalQuery)
+            isMenuOpen = false
+        }
+    }
 
     Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(start = paddingStart, end = paddingEnd, top = 4.dp, bottom = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            onClick = onSearchClick,
-            interactionSource = interactionSource,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }.semantics {
-                        role = Role.Button
-                        contentDescription = "Search music"
-                    },
-            shape = MaterialTheme.shapes.large,
+            onClick = { isMenuOpen = !isMenuOpen },
+            shape = CircleShape,
             color = colorScheme.primaryContainer,
             contentColor = colorScheme.onPrimaryContainer,
+            shadowElevation = 1.dp,
+            modifier =
+                if (isExpanded) {
+                    Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .padding(horizontal = 8.dp)
+                } else {
+                    Modifier
+                        .size(56.dp)
+                },
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (isExpanded) Arrangement.Start else Arrangement.Center,
+                horizontalArrangement = Arrangement.Start,
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Search,
-                    contentDescription = null,
+                    contentDescription = "Search music",
                     modifier = Modifier.size(24.dp),
                 )
                 AnimatedVisibility(
                     visible = isExpanded,
                     enter =
-                        fadeIn(spring(dampingRatio = 0.82f, stiffness = 380f)) +
-                            expandHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)),
+                        fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                            expandHorizontally(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
                     exit =
-                        fadeOut(spring(dampingRatio = 0.82f, stiffness = 380f)) +
-                            shrinkHorizontally(spring(dampingRatio = 0.82f, stiffness = 380f)),
+                        fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                            shrinkHorizontally(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = if (searchText.isNotEmpty()) searchText else "Search",
+                            text = "Search",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            overflow = TextOverflow.Clip,
                         )
+                    }
+                }
+            }
+        }
+
+        DropdownMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = { isMenuOpen = false },
+            offset = DpOffset(if (isExpanded) 12.dp else 56.dp, 4.dp),
+            modifier =
+                Modifier
+                    .width(320.dp)
+                    .background(colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(16.dp))
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown) {
+                            when (event.key) {
+                                Key.DirectionDown -> {
+                                    if (totalItems > 0) selectedIndex = (selectedIndex + 1).coerceAtMost(totalItems - 1)
+                                    true
+                                }
+
+                                Key.DirectionUp -> {
+                                    selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
+                                    true
+                                }
+
+                                Key.Enter -> {
+                                    performSubmit()
+                                    true
+                                }
+
+                                Key.Escape -> {
+                                    isMenuOpen = false
+                                    true
+                                }
+
+                                else -> {
+                                    false
+                                }
+                            }
+                        } else {
+                            false
+                        }
+                    },
+        ) {
+            Column(modifier = Modifier.padding(10.dp)) {
+                // Search text field
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            MetrolistIcons.Outlined.Search,
+                            contentDescription = "Search",
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (queryText.isEmpty()) {
+                                Text(
+                                    "Search music...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.align(Alignment.CenterStart),
+                                )
+                            }
+                            BasicTextField(
+                                value = queryText,
+                                onValueChange = {
+                                    queryText = it
+                                    selectedIndex = -1
+                                    SearchState.onQueryChange(it)
+                                },
+                                textStyle =
+                                    MaterialTheme.typography.bodyMedium.copy(
+                                        color = colorScheme.onSurface,
+                                        fontWeight = FontWeight.Normal,
+                                    ),
+                                modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart).focusRequester(focusRequester),
+                                singleLine = true,
+                                cursorBrush = SolidColor(colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { performSubmit() }),
+                                decorationBox = { inner -> inner() },
+                            )
+                        }
+                        if (queryText.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    queryText = ""
+                                    selectedIndex = -1
+                                    SearchState.onQueryChange("")
+                                },
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.Close,
+                                    contentDescription = "Clear",
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Suggestions list (history + remote autocomplete)
+                if (querySuggestions.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (queryText.isNotBlank()) "Suggestions" else "Recent Searches",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                        if (queryText.isBlank()) {
+                            Text(
+                                text = "Clear all",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorScheme.primary,
+                                modifier = Modifier.clickable { SearchState.clearSearchHistory() },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Box(modifier = Modifier.heightIn(max = 220.dp).verticalScroll(scrollState)) {
+                        Column {
+                            querySuggestions.forEachIndexed { index, suggestion ->
+                                val (entry, isHistory) = suggestion
+                                val isSelected = index == selectedIndex
+                                val rowBg =
+                                    if (isSelected) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 2.dp, vertical = 1.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(rowBg)
+                                            .clickable {
+                                                PlayerState.exitFullscreen()
+                                                SearchState.addSearchQuery(entry)
+                                                SearchState.search(entry)
+                                                isMenuOpen = false
+                                            }.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        if (isHistory) MetrolistIcons.Default.History else MetrolistIcons.Default.Search,
+                                        contentDescription = null,
+                                        tint =
+                                            if (isSelected) {
+                                                colorScheme.onPrimaryContainer
+                                            } else {
+                                                colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(14.dp))
+                                    Text(
+                                        entry,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (isHistory) {
+                                        IconButton(
+                                            onClick = { SearchState.removeSearchQuery(entry) },
+                                            modifier = Modifier.size(28.dp),
+                                        ) {
+                                            Icon(
+                                                MetrolistIcons.Default.Close,
+                                                contentDescription = "Remove",
+                                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -273,216 +562,96 @@ private fun SidebarHeader(
     searchText: String,
     colorScheme: ColorScheme,
 ) {
+    val isEditing = LibraryState.isEditingSidebar
+
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (isSidebarExpanded) Alignment.Start else Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+        horizontalAlignment = Alignment.Start,
     ) {
-        // Menu Header
-        if (isSidebarExpanded) {
-            Row(
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(
+                onClick = {
+                    if (isEditing) {
+                        LibraryState.isEditingSidebar = false
+                    }
+                    onToggleSidebar()
+                },
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                        .size(48.dp)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = if (isEditing) "Cancel editing and collapse" else "Collapse navigation rail"
+                        },
             ) {
-                IconButton(
-                    onClick = onToggleSidebar,
-                    modifier =
-                        Modifier
-                            .size(48.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Collapse navigation rail"
-                            },
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+                Icon(
+                    imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
 
+            AnimatedContent(
+                targetState = isEditing,
+                transitionSpec = {
+                    (
+                        fadeIn(animationSpec = fastEffects) +
+                            scaleIn(animationSpec = fastSpatial, initialScale = 0.8f)
+                    ).togetherWith(
+                        fadeOut(animationSpec = fastEffects) +
+                            scaleOut(animationSpec = fastSpatial, targetScale = 0.8f),
+                    )
+                },
+                label = "EditHeaderIconTransition",
+            ) { editing ->
                 IconButton(
-                    onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                    onClick = { LibraryState.isEditingSidebar = !isEditing },
                     modifier =
                         Modifier
-                            .size(48.dp)
+                            .size(40.dp)
                             .semantics {
                                 role = Role.Button
-                                contentDescription =
-                                    if (LibraryState.isEditingSidebar) "Done editing navigation" else "Edit navigation items"
+                                contentDescription = if (editing) "Done editing navigation" else "Edit navigation items"
                             },
                 ) {
                     Icon(
-                        imageVector =
-                            if (LibraryState.isEditingSidebar) {
-                                MetrolistIcons.Default.Check
-                            } else {
-                                MetrolistIcons.Default.Edit
-                            },
+                        imageVector = if (editing) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
                         contentDescription = null,
-                        tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        tint = if (editing) colorScheme.primary else colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
                 }
             }
-        } else {
-            Box(
-                modifier =
-                    Modifier
-                        .size(56.dp)
-                        .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(
-                    onClick = onToggleSidebar,
-                    modifier =
-                        Modifier
-                            .size(48.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Expand navigation rail"
-                            },
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Filled.Menu,
-                        contentDescription = null,
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
         }
 
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
-@Composable
-private fun SidebarSearchField(
-    searchText: String,
-    onSearchChange: (String) -> Unit,
-    isSearchFocused: Boolean,
-    onSearchFocusChange: (Boolean) -> Unit,
-    colorScheme: ColorScheme,
-) {
-    val focusManager = LocalFocusManager.current
-
-    Box {
-        Surface(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp)
-                    .height(40.dp),
-            shape = MaterialTheme.shapes.medium,
-            color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        AnimatedVisibility(
+            visible = showSearchInSidebar && !isEditing,
+            enter =
+                fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                    expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top),
+            exit =
+                fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.Outlined.Search,
-                    contentDescription = "Search",
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (searchText.isEmpty()) {
-                        Text(
-                            "Search...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    BasicTextField(
-                        value = searchText,
-                        onValueChange = onSearchChange,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .semantics { contentDescription = "Search music" }
-                                .onFocusChanged {
-                                    if (Settings.shared.floatingSearch && it.isFocused) {
-                                        if (!UiState.showFloatingSearch) {
-                                            UiState.showFloatingSearch = true
-                                        }
-                                    } else {
-                                        onSearchFocusChange(it.isFocused)
-                                        UiState.isSearchFocused = it.isFocused
-                                    }
-                                },
-                        singleLine = true,
-                        cursorBrush = SolidColor(colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions =
-                            KeyboardActions(onSearch = {
-                                PlayerState.exitFullscreen()
-                                SearchState.addSearchQuery(searchText)
-                                if (SearchState.search(searchText)) onSearchChange("")
-                                focusManager.clearFocus()
-                            }),
-                        decorationBox = { innerTextField -> innerTextField() },
-                    )
-                }
-                if (searchText.isNotEmpty()) {
-                    Icon(
-                        MetrolistIcons.Default.Close,
-                        contentDescription = "Clear",
-                        modifier =
-                            Modifier
-                                .size(32.dp)
-                                .clickable { onSearchChange("") },
-                        tint = colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            ExpressiveSidebarSearchFAB(
+                isExpanded = true,
+                colorScheme = colorScheme,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            )
         }
 
-        DropdownMenu(
-            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
-            onDismissRequest = { onSearchFocusChange(false) },
-            offset = DpOffset(0.dp, 4.dp),
-            properties = PopupProperties(focusable = false),
-            modifier = Modifier.width(280.dp).padding(start = 12.dp),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .heightIn(max = 200.dp)
-                        .verticalScroll(rememberScrollState()),
-            ) {
-                Column {
-                    SearchState.searchHistory.forEach { query ->
-                        DropdownMenuItem(
-                            text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
-                            onClick = {
-                                PlayerState.exitFullscreen()
-                                onSearchChange(query)
-                                SearchState.addSearchQuery(query)
-                                if (SearchState.search(query)) onSearchChange("")
-                                focusManager.clearFocus()
-                            },
-                            leadingIcon = { Icon(MetrolistIcons.Default.History, null, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = { SearchState.removeSearchQuery(query) },
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Icon(MetrolistIcons.Default.Close, "Remove $query from search history", modifier = Modifier.size(14.dp))
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -490,61 +659,59 @@ private fun SidebarSearchField(
 private fun ColumnScope.EditableSidebarNavigation(
     iconMap: Map<String, Pair<ImageVector, ImageVector>>,
     colorScheme: ColorScheme,
+    onToggleSidebar: () -> Unit,
 ) {
-    val lazyListState = rememberLazyListState()
-    val reorderableState =
-        rememberReorderableLazyListState(lazyListState) { from, to ->
-            val newList = LibraryState.sidebarNavItems.toMutableList()
-            val item = newList.removeAt(from.index)
-            newList.add(to.index, item)
-            LibraryState.saveSidebarNavItems(newList)
-        }
-
-    LazyColumn(
-        state = lazyListState,
-        modifier = Modifier.fillMaxWidth(),
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .background(colorScheme.surfaceContainer),
     ) {
-        items(LibraryState.sidebarNavItems, key = { it.id }) { navItem ->
-            val index = LibraryState.sidebarNavItems.indexOf(navItem)
-
-            fun moveTo(target: Int) {
+        val lazyListState = rememberLazyListState()
+        val reorderableState =
+            rememberReorderableLazyListState(lazyListState) { from, to ->
                 val newList = LibraryState.sidebarNavItems.toMutableList()
-                val moved = newList.removeAt(index)
-                newList.add(target, moved)
+                val item = newList.removeAt(from.index)
+                newList.add(to.index, item)
                 LibraryState.saveSidebarNavItems(newList)
             }
-            ReorderableItem(reorderableState, key = navItem.id) {
-                val icons =
-                    iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
-                EditingSidebarNavItem(
-                    navItem = navItem,
-                    icon = icons.first,
-                    onToggleVisibility = {
-                        val newList =
-                            LibraryState.sidebarNavItems.map {
-                                if (it.id == navItem.id) it.copy(visible = !it.visible) else it
-                            }
-                        LibraryState.saveSidebarNavItems(newList)
-                    },
-                    colorScheme = colorScheme,
-                    modifier = Modifier.draggableHandle(),
-                    onMoveUp = if (index > 0) ({ moveTo(index - 1) }) else null,
-                    onMoveDown = if (index < LibraryState.sidebarNavItems.lastIndex) ({ moveTo(index + 1) }) else null,
-                )
+
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            items(LibraryState.sidebarNavItems, key = { it.id }) { navItem ->
+                val index = LibraryState.sidebarNavItems.indexOf(navItem)
+
+                fun moveTo(target: Int) {
+                    val newList = LibraryState.sidebarNavItems.toMutableList()
+                    val moved = newList.removeAt(index)
+                    newList.add(target, moved)
+                    LibraryState.saveSidebarNavItems(newList)
+                }
+                ReorderableItem(reorderableState, key = navItem.id) {
+                    val icons =
+                        iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
+                    EditingSidebarNavItem(
+                        navItem = navItem,
+                        icon = icons.first,
+                        onToggleVisibility = {
+                            val newList =
+                                LibraryState.sidebarNavItems.map {
+                                    if (it.id == navItem.id) it.copy(visible = !it.visible) else it
+                                }
+                            LibraryState.saveSidebarNavItems(newList)
+                        },
+                        colorScheme = colorScheme,
+                        modifier = Modifier.draggableHandle(),
+                        onMoveUp = if (index > 0) ({ moveTo(index - 1) }) else null,
+                        onMoveDown = if (index < LibraryState.sidebarNavItems.lastIndex) ({ moveTo(index + 1) }) else null,
+                    )
+                }
             }
         }
     }
-
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-    Text(
-        "Your Library",
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
-    )
-
-    EditablePlaylistsSection(colorScheme = colorScheme)
 }
 
 @Composable
@@ -558,6 +725,9 @@ private fun SidebarNavigationRail(
     onToggleSidebar: () -> Unit = {},
     showSearchInSidebar: Boolean = false,
     searchText: String = "",
+    onSearchChange: (String) -> Unit = {},
+    isSearchFocused: Boolean = false,
+    onSearchFocusChange: (Boolean) -> Unit = {},
 ) {
     val railState =
         rememberWideNavigationRailState(
@@ -572,7 +742,7 @@ private fun SidebarNavigationRail(
     }
     val railPaddingHorizontal by animateDpAsState(
         targetValue = if (railExpanded) 4.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "railPadding",
     )
     WideNavigationRail(
@@ -585,8 +755,7 @@ private fun SidebarNavigationRail(
             ),
         contentPadding = PaddingValues(horizontal = railPaddingHorizontal.coerceAtLeast(0.dp)),
     ) {
-        // Hamburger and Search FAB live INSIDE the rail's own content Column when collapsed.
-        // This guarantees their horizontal centers are identical to the nav item centers.
+        // Collapsed Hamburger & Collapsed Search FAB inside rail
         if (!railExpanded) {
             Box(
                 modifier =
@@ -613,15 +782,17 @@ private fun SidebarNavigationRail(
                     )
                 }
             }
-        }
 
-        if (showSearchInSidebar) {
-            ExpressiveSidebarSearchFAB(
-                isExpanded = railExpanded,
-                searchText = searchText,
-                onSearchClick = { UiState.showFloatingSearch = true },
-                colorScheme = colorScheme,
-            )
+            AnimatedVisibility(
+                visible = showSearchInSidebar,
+                enter = fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+            ) {
+                ExpressiveSidebarSearchFAB(
+                    isExpanded = false,
+                    colorScheme = colorScheme,
+                )
+            }
         }
 
         visibleItems.forEachIndexed { idx, navItem ->
@@ -656,56 +827,6 @@ private fun SidebarNavigationRail(
                         },
             )
         }
-    }
-}
-
-@Composable
-private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
-    val editPlaylists =
-        HomeState.librarySections["Library"]
-            ?.filterIsInstance<PlaylistItem>() ?: emptyList()
-
-    if (editPlaylists.isNotEmpty()) {
-        val playlistListState = rememberLazyListState()
-        val playlistReorderState =
-            rememberReorderableLazyListState(playlistListState) { from, to ->
-                val current =
-                    HomeState.librarySections["Library"]
-                        ?.filterIsInstance<PlaylistItem>() ?: emptyList()
-                val ids = LibraryState.getOrderedPlaylists(current).map { it.id }.toMutableList()
-                val moved = ids.removeAt(from.index)
-                ids.add(to.index, moved)
-                LibraryState.savePlaylistOrder(ids)
-            }
-        LazyColumn(
-            state = playlistListState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            val orderedPlaylists = LibraryState.getOrderedPlaylists(editPlaylists)
-            items(orderedPlaylists, key = { it.id }) { playlist ->
-                val index = orderedPlaylists.indexOf(playlist)
-
-                fun moveTo(target: Int) {
-                    val ids = orderedPlaylists.map { it.id }.toMutableList()
-                    val moved = ids.removeAt(index)
-                    ids.add(target, moved)
-                    LibraryState.savePlaylistOrder(ids)
-                }
-                ReorderableItem(playlistReorderState, key = playlist.id) {
-                    EditingPlaylistItem(
-                        playlist = playlist,
-                        isVisible = playlist.id !in LibraryState.hiddenPlaylistIds,
-                        onToggleVisibility = { LibraryState.togglePlaylistVisibility(playlist.id) },
-                        colorScheme = colorScheme,
-                        modifier = Modifier.draggableHandle(),
-                        onMoveUp = if (index > 0) ({ moveTo(index - 1) }) else null,
-                        onMoveDown = if (index < orderedPlaylists.lastIndex) ({ moveTo(index + 1) }) else null,
-                    )
-                }
-            }
-        }
-    } else {
-        Spacer(Modifier.weight(1f))
     }
 }
 

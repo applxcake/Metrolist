@@ -12,7 +12,6 @@
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -309,7 +308,7 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
         val sidebarVisible = !isCompactBreakpoint
         val animatedSidebarWidth by animateDpAsState(
             targetValue = if (effectiveSidebarExpanded) SideRailWidth else SideRailCollapsedWidth,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "sidebarWidth",
         )
         val sidebarW = if (sidebarVisible) animatedSidebarWidth else 0.dp
@@ -481,7 +480,7 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
         val sidebarVisible = !isCompactBreakpoint
         val animatedSidebarWidth by animateDpAsState(
             targetValue = if (effectiveSidebarExpanded) SideRailWidth else SideRailCollapsedWidth,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "sidebarWidth",
         )
         val sidebarW = if (sidebarVisible) animatedSidebarWidth else 0.dp
@@ -690,7 +689,7 @@ private fun ColumnScope.MainLayoutContent(
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
         val animatedSidebarWidth by animateDpAsState(
             targetValue = if (isSidebarExpanded) SideRailWidth else SideRailCollapsedWidth,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "sidebarWidth",
         )
         val sidebarW = if (isSidebarVisible) animatedSidebarWidth else 0.dp

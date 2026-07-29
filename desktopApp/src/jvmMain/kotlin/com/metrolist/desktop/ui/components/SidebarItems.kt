@@ -8,6 +8,7 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,23 +93,17 @@ fun EditingSidebarNavItem(
                             false
                         }
                     }
-                }.padding(horizontal = 12.dp),
+                }.padding(start = 36.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             icon,
-            null,
+            contentDescription = navItem.label,
             tint = if (navItem.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f),
             modifier = Modifier.size(24.dp),
         )
-        Text(
-            navItem.label,
-            modifier = Modifier.padding(start = 12.dp).weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (navItem.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+
+        Spacer(Modifier.weight(1f))
 
         Checkbox(
             checked = navItem.visible,
@@ -117,7 +113,7 @@ fun EditingSidebarNavItem(
 
         Icon(
             MetrolistIcons.Default.DragIndicator,
-            null,
+            contentDescription = "Drag to reorder ${navItem.label}",
             tint = colorScheme.onSurface.copy(alpha = 0.4f),
             modifier = modifier.size(24.dp).padding(start = 4.dp),
         )
