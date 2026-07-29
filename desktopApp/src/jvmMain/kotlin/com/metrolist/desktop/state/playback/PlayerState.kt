@@ -858,7 +858,7 @@ object PlayerState {
                 }
 
                 val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
-                val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
+                val cachedPath = runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 currentTrack = playableTrack
                 if (localPath != null) {
@@ -874,7 +874,7 @@ object PlayerState {
                         println("[PlayerState] Started playback")
 
                         if (Settings.shared.songCacheEnabled) {
-                            SongCacheManager.cacheSong(playableTrack)
+                            runCatching { SongCacheManager.cacheSong(playableTrack) }
                         }
                     }
                 }
@@ -926,7 +926,7 @@ object PlayerState {
                 } ?: return@withContext false
 
             val localPath = DownloadManager.getLocalAudioPath(playableTrack.id)
-            val cachedPath = SongCacheManager.getCachedFilePath(playableTrack.id)
+            val cachedPath = runCatching { SongCacheManager.getCachedFilePath(playableTrack.id) }.getOrNull()
             if (!isCurrentPlaybackTransition(generation)) return@withContext false
             withContext(Dispatchers.Main) { currentTrack = playableTrack }
             if (localPath != null) {
@@ -950,7 +950,7 @@ object PlayerState {
                         println("[PlayerState] Started playback (suspend)")
 
                         if (Settings.shared.songCacheEnabled) {
-                            SongCacheManager.cacheSong(playableTrack)
+                            runCatching { SongCacheManager.cacheSong(playableTrack) }
                         }
                     }
                 } else {

@@ -64,7 +64,7 @@ object SongCacheManager {
     private const val CACHE_INDEX_FILE_NAME = "cache_index_v1.json"
     private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
     private const val MAX_THUMBNAIL_BYTES = 16L * 1024 * 1024
-    private val client =
+    private val client by lazy {
         HttpClient(CIO) {
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
@@ -73,7 +73,8 @@ object SongCacheManager {
             }
             expectSuccess = false
         }
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    }
+    private val scope by lazy { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
     private val jobs = ConcurrentHashMap<String, Job>()
     private val indexLock = Any()
     private val json = Json { ignoreUnknownKeys = true }
