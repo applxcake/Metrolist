@@ -103,7 +103,14 @@ internal fun InlineLyricsLine(
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
     val activeAlpha = 1f
-    val focusedAlpha = if (isSelectionMode) 0.35f else 0.15f
+    val targetFocusedAlpha =
+        if (isSelectionMode) {
+            0.35f
+        } else if (!isAutoScrollEnabled) {
+            0.6f
+        } else {
+            0.15f
+        }
     val targetAlpha =
         if (isActive) {
             activeAlpha
@@ -113,7 +120,7 @@ internal fun InlineLyricsLine(
             0.6f
         } else if (isLrcSynced) {
             when (distance) {
-                0 -> focusedAlpha
+                0 -> targetFocusedAlpha
                 1, 2 -> 0.12f
                 3 -> 0.09f
                 else -> 0.06f
@@ -128,6 +135,11 @@ internal fun InlineLyricsLine(
         targetAlpha,
         tween(staggerDurationMs, easing = FastOutSlowInEasing),
         label = "lyricsLineAlpha",
+    )
+    val animatedFocusedAlpha by animateFloatAsState(
+        targetFocusedAlpha,
+        tween(staggerDurationMs, easing = FastOutSlowInEasing),
+        label = "lyricsFocusedAlpha",
     )
     val visibilityFactor by animateFloatAsState(
         if (isActive || isSelectionMode) 1f else 0f,
@@ -263,7 +275,7 @@ internal fun InlineLyricsLine(
                         lineColor = lineColor,
                         expressiveAccent = textColor,
                         isBackground = false,
-                        focusedAlpha = focusedAlpha,
+                        focusedAlpha = animatedFocusedAlpha,
                         alignment = alignment,
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
@@ -314,7 +326,7 @@ internal fun InlineLyricsLine(
                                     lineColor = textColor,
                                     expressiveAccent = textColor,
                                     isBackground = true,
-                                    focusedAlpha = focusedAlpha,
+                                    focusedAlpha = animatedFocusedAlpha,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     isPlaying = isPlaying,
@@ -390,7 +402,7 @@ internal fun InlineLyricsLine(
                                 lineColor = lineColor,
                                 expressiveAccent = textColor,
                                 isBackground = false,
-                                focusedAlpha = focusedAlpha,
+                                focusedAlpha = animatedFocusedAlpha,
                                 alignment = alignment,
                                 textMeasurer = textMeasurer,
                                 animationStyle = animStyle,
@@ -426,7 +438,7 @@ internal fun InlineLyricsLine(
                                 lineColor = lineColor,
                                 expressiveAccent = textColor,
                                 isBackground = false,
-                                focusedAlpha = focusedAlpha,
+                                focusedAlpha = animatedFocusedAlpha,
                                 alignment = alignment,
                                 textMeasurer = textMeasurer,
                                 animationStyle = animStyle,
@@ -481,7 +493,7 @@ internal fun InlineLyricsLine(
                                     lineColor = lineColor,
                                     expressiveAccent = textColor,
                                     isBackground = true,
-                                    focusedAlpha = focusedAlpha,
+                                    focusedAlpha = animatedFocusedAlpha,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
