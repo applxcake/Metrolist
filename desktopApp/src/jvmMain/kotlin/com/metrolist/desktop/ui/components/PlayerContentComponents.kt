@@ -88,7 +88,7 @@ fun PlayerCoreContent(
     val playerMenu = rememberCursorContextMenuState()
 
     Box(
-        modifier = Modifier.widthIn(max = 700.dp).cursorContextMenu(playerMenu),
+        modifier = Modifier.widthIn(max = 700.dp).padding(horizontal = 24.dp).cursorContextMenu(playerMenu),
         contentAlignment = Alignment.Center,
     ) {
         Column(

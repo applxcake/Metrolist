@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -158,12 +159,12 @@ fun FullscreenContentLayout(
                         visible = UiState.showLyricsDrawer,
                         enter =
                             expandVertically(
-                                animationSpec = tween(400, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
-                            ) + fadeIn(tween(350)),
+                                animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
+                            ) + fadeIn(spring(dampingRatio = 0.8f, stiffness = 380f)),
                         exit =
                             shrinkVertically(
-                                animationSpec = tween(300, easing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)),
-                            ) + fadeOut(tween(250)),
+                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                            ) + fadeOut(spring(dampingRatio = 0.88f, stiffness = 450f)),
                     ) {
                         Box(
                             modifier =
@@ -211,7 +212,7 @@ private fun LyricsSection() {
             currentPosition = playerPos,
             timingOffsetMs = LyricsState.currentLyricsOffsetMs,
             isPlaying = PlayerState.isPlaying,
-            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
             isLoading = LyricsState.isLyricsLoading,
             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
             textSizeMultiplier = 1.2f,

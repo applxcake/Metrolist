@@ -10,9 +10,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import com.metrolist.shared.state.NavigationState
 
 @Composable
 fun PageTransition(
@@ -22,11 +24,17 @@ fun PageTransition(
     AnimatedContent(
         targetState = pageKey,
         transitionSpec = {
+            val isBack = NavigationState.lastDirection == NavigationState.NavDirection.BACK
+            val enterSign = if (isBack) -1 else 1
+            val exitSign = if (isBack) 1 else -1
+            val fadeDuration = tween<Float>(200, easing = FastOutSlowInEasing)
             (
-                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                    slideInVertically(tween(200, easing = FastOutSlowInEasing)) { (it * 0.03f).toInt() }
-            ) togetherWith
-                fadeOut(tween(150, easing = FastOutSlowInEasing))
+                fadeIn(fadeDuration) +
+                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { (it * 0.06f * enterSign).toInt() }
+            ) togetherWith (
+                fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { (it * 0.06f * exitSign).toInt() }
+            )
         },
         label = "pageTransition",
     ) { key ->

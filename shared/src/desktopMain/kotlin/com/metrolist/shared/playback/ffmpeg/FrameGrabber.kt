@@ -12,7 +12,23 @@ import java.util.concurrent.*
 abstract class FrameGrabber : Closeable {
     companion object {
         @JvmStatic
-        val list = LinkedList(listOf("DC1394", "FlyCapture", "FlyCapture2", "OpenKinect", "OpenKinect2", "RealSense", "RealSense2", "PS3Eye", "VideoInput", "OpenCV", "FFmpeg", "IPCamera"))
+        val list =
+            LinkedList(
+                listOf(
+                    "DC1394",
+                    "FlyCapture",
+                    "FlyCapture2",
+                    "OpenKinect",
+                    "OpenKinect2",
+                    "RealSense",
+                    "RealSense2",
+                    "PS3Eye",
+                    "VideoInput",
+                    "OpenCV",
+                    "FFmpeg",
+                    "IPCamera",
+                ),
+            )
 
         @JvmStatic
         fun init() {
@@ -72,13 +88,16 @@ abstract class FrameGrabber : Closeable {
 
         @JvmStatic
         @Throws(Exception::class)
-        fun create(c: Class<out FrameGrabber>, p: Class<*>, o: Any): FrameGrabber {
-            return try {
+        fun create(
+            c: Class<out FrameGrabber>,
+            p: Class<*>,
+            o: Any,
+        ): FrameGrabber =
+            try {
                 c.getConstructor(p).newInstance(o)
             } catch (ex: java.lang.Exception) {
                 throw Exception("Could not create new ${c.simpleName}($o)", ex.cause ?: ex)
             }
-        }
 
         @JvmStatic
         @Throws(Exception::class)
@@ -90,13 +109,12 @@ abstract class FrameGrabber : Closeable {
 
         @JvmStatic
         @Throws(Exception::class)
-        fun createDefault(deviceNumber: Int): FrameGrabber {
-            return try {
+        fun createDefault(deviceNumber: Int): FrameGrabber =
+            try {
                 create(getDefault()!!, Int::class.javaPrimitiveType!!, deviceNumber)
             } catch (ex: java.lang.Exception) {
                 create(getDefault()!!, Int::class.javaObjectType, deviceNumber)
             }
-        }
 
         const val SENSOR_PATTERN_RGGB = 0L
         const val SENSOR_PATTERN_GBRG = 1L shl 32
@@ -107,7 +125,10 @@ abstract class FrameGrabber : Closeable {
     class PropertyEditor : PropertyEditorSupport() {
         override fun getAsText(): String {
             val c = value as? Class<*> ?: return "null"
-            return c.simpleName.split("FrameGrabber".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()[0]
+            return c.simpleName
+                .split("FrameGrabber".toRegex())
+                .dropLastWhile { it.isEmpty() }
+                .toTypedArray()[0]
         }
 
         override fun setAsText(s: String?) {
@@ -126,11 +147,15 @@ abstract class FrameGrabber : Closeable {
     }
 
     enum class ImageMode {
-        COLOR, GRAY, RAW
+        COLOR,
+        GRAY,
+        RAW,
     }
 
     enum class SampleMode {
-        SHORT, FLOAT, RAW
+        SHORT,
+        FLOAT,
+        RAW,
     }
 
     open var videoStream = -1
@@ -177,9 +202,11 @@ abstract class FrameGrabber : Closeable {
     open var startTime = 0L
 
     open fun getLengthInFrames(): Int = 0
+
     open fun getLengthInTime(): Long = 0
 
     abstract fun hasVideo(): Boolean
+
     abstract fun hasAudio(): Boolean
 
     open class Exception : IOException {
@@ -236,13 +263,16 @@ abstract class FrameGrabber : Closeable {
         if (future != null && !future!!.isDone) {
             return
         }
-        future = executor.submit(Callable<Void> {
-            do {
-                delayedFrame = grab()
-                delayedTime = System.nanoTime() / 1000 - start
-            } while (delayedTime < delayTime)
-            null
-        })
+        future =
+            executor.submit(
+                Callable<Void> {
+                    do {
+                        delayedFrame = grab()
+                        delayedTime = System.nanoTime() / 1000 - start
+                    } while (delayedTime < delayTime)
+                    null
+                },
+            )
     }
 
     @Throws(InterruptedException::class, ExecutionException::class)
@@ -259,7 +289,9 @@ abstract class FrameGrabber : Closeable {
         return delayedFrame
     }
 
-    open class Array(frameGrabbers: kotlin.Array<FrameGrabber>) {
+    open class Array(
+        frameGrabbers: kotlin.Array<FrameGrabber>,
+    ) {
         private var grabbedFrames: kotlin.Array<Frame?>? = null
         private var latencies: LongArray? = null
         private var bestLatencies: LongArray? = null

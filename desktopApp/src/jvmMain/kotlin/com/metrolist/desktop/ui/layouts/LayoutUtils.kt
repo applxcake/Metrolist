@@ -127,21 +127,30 @@ object LayoutUtils {
                 when {
                     UiState.showIntegrations -> LayoutConstants.PageKeys.INTEGRATIONS
 
-                    PlaylistAlbumState.selectedLocalPlaylist != null -> LayoutConstants.PageKeys.LOCAL_PLAYLIST
+                    // ID-suffixed keys: same page type with a different destination produces
+                    // a distinct targetState so AnimatedContent fires the transition.
+                    PlaylistAlbumState.selectedLocalPlaylist != null ->
+                        "${LayoutConstants.PageKeys.LOCAL_PLAYLIST}_${PlaylistAlbumState.selectedLocalPlaylist}"
 
-                    ArtistState.selectedArtistId != null -> LayoutConstants.PageKeys.ARTIST
+                    ArtistState.selectedArtistId != null ->
+                        "${LayoutConstants.PageKeys.ARTIST}_${ArtistState.selectedArtistId}"
 
-                    PlaylistAlbumState.selectedPlaylistId != null -> LayoutConstants.PageKeys.PLAYLIST
+                    PlaylistAlbumState.selectedPlaylistId != null ->
+                        "${LayoutConstants.PageKeys.PLAYLIST}_${PlaylistAlbumState.selectedPlaylistId}"
 
-                    PlaylistAlbumState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
+                    PlaylistAlbumState.selectedAlbumId != null ->
+                        "${LayoutConstants.PageKeys.ALBUM}_${PlaylistAlbumState.selectedAlbumId}"
 
-                    BrowseState.selectedBrowseId != null -> "browse"
+                    BrowseState.selectedBrowseId != null ->
+                        "browse_${BrowseState.selectedBrowseId}"
 
-                    PodcastState.selectedPodcastId != null -> "podcast"
+                    PodcastState.selectedPodcastId != null ->
+                        "podcast_${PodcastState.selectedPodcastId}"
 
                     searchText.isNotEmpty() || SearchState.searchSummaryPage != null ||
                         SearchState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
 
+                    // Tab destinations stay as their nav ID — already unique across tabs.
                     else -> visibleItems.getOrNull(selectedNavIndex)?.id ?: LayoutConstants.PageKeys.HOME
                 }
             }

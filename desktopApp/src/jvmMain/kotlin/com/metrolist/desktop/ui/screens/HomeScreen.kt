@@ -91,6 +91,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -326,6 +327,14 @@ private fun SpeedDialItem(
     val contextMenu = rememberCursorContextMenuState()
     val pinnedIds = HomeState.uiState.speedDialPinnedIds
     val pinnedIndex = pinnedIds.indexOf(item.id)
+    val currentTrack = PlayerState.currentTrack
+    val isCurrentItem =
+        remember(item.id, currentTrack?.id) {
+            item.id == currentTrack?.id ||
+                (item is PlaylistItem && item.id == PlaylistAlbumState.selectedPlaylistId) ||
+                (item is AlbumItem && item.id == PlaylistAlbumState.selectedAlbumId)
+        }
+
     val reorderActions =
         if (pinnedIndex >= 0) {
             listOf(
@@ -371,6 +380,18 @@ private fun SpeedDialItem(
                     ),
                 ),
         )
+        if (isCurrentItem) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                NowPlayingBars(PlayerState.isPlaying, Color.White, Modifier.size(28.dp))
+            }
+        }
         Text(
             text = item.title,
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(8.dp),

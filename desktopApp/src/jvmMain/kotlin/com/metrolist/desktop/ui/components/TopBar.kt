@@ -854,6 +854,14 @@ fun NavigationButtons(colorScheme: ColorScheme) {
                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                 PlaylistAlbumState.selectedAlbumId = entry.albumId
                 entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
+                // Restore sidebar/nav tab for pure tab-destination entries.
+                entry.mainTabIndex?.let { idx ->
+                    if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
+                        entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
+                    ) {
+                        UiState.pendingNavTabIndex = idx
+                    }
+                }
             }
         },
         enabled = NavigationState.canGoBack,
@@ -887,9 +895,17 @@ fun NavigationButtons(colorScheme: ColorScheme) {
                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                 PlaylistAlbumState.selectedAlbumId = entry.albumId
                 entry.podcastId?.let { PodcastState.fetch(it, addToHistory = false) } ?: PodcastState.clear()
+                // Restore sidebar/nav tab for pure tab-destination entries.
+                entry.mainTabIndex?.let { idx ->
+                    if (entry.artistId == null && entry.playlistId == null && entry.albumId == null &&
+                        entry.browseId == null && entry.podcastId == null && entry.localPlaylist == null
+                    ) {
+                        UiState.pendingNavTabIndex = idx
+                    }
+                }
             }
         },
-        modifier = Modifier.size(40.dp),
+        enabled = NavigationState.canGoForward,
     ) {
         Icon(
             MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,

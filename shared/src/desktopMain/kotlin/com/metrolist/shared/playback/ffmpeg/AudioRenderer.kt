@@ -5,10 +5,15 @@ import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
+import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
+import kotlin.math.log10
 
-class AudioRenderer(private val audioFormat: AudioFormat) {
+class AudioRenderer(
+    private val audioFormat: AudioFormat,
+) {
     private val line: SourceDataLine
+    private val masterGainControl: FloatControl?
 
     @Volatile
     private var volume = 1.0f
@@ -21,47 +26,70 @@ class AudioRenderer(private val audioFormat: AudioFormat) {
 
     init {
         val info = DataLine.Info(SourceDataLine::class.java, audioFormat)
-        line = (AudioSystem.getLine(info) as SourceDataLine).apply {
-            val latency = 0.05
-            val bufferSize = (latency * audioFormat.sampleRate * audioFormat.frameSize).toInt()
-            open(audioFormat, bufferSize)
-            start()
-            isPlaying = true
-        }
+        line =
+            (AudioSystem.getLine(info) as SourceDataLine).apply {
+                val latency = 0.15 // 150ms buffer for OS/GC protection
+                val bufferSize = (latency * audioFormat.sampleRate * audioFormat.frameSize).toInt()
+                open(audioFormat, bufferSize)
+                start()
+                isPlaying = true
+            }
+
+        masterGainControl =
+            if (line.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                line.getControl(FloatControl.Type.MASTER_GAIN) as? FloatControl
+            } else {
+                null
+            }
     }
 
     fun writePcmData(data: ByteArray?) {
         if (data == null || data.isEmpty()) return
-        synchronized(safeLock) {
-            if (!line.isOpen) return
+        if (!line.isOpen || !isPlaying) return
 
-            val processedData = if (volume != 1f) applyVolume(data, volume) else data
-            line.write(processedData, 0, processedData.size)
+        val currentVol = volume
+        val processedData =
+            if (masterGainControl == null && currentVol != 1.0f) {
+                applyVolume(data, currentVol)
+            } else {
+                data
+            }
+
+        try {
+            if (line.isOpen && isPlaying) {
+                line.write(processedData, 0, processedData.size)
+            }
+        } catch (_: Exception) {
+            // Line closed or interrupted
         }
     }
 
-    private fun applyVolume(data: ByteArray, volume: Float): ByteArray {
+    private fun applyVolume(
+        data: ByteArray,
+        volume: Float,
+    ): ByteArray {
         val originalBuffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-        val originalIntSamples = originalBuffer.asShortBuffer()
+        val originalShorts = originalBuffer.asShortBuffer()
 
         val result = ByteArray(data.size)
         val resultBuffer = ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN)
-        val resultIntSamples = resultBuffer.asShortBuffer()
+        val resultShorts = resultBuffer.asShortBuffer()
 
-        repeat(originalIntSamples.limit()) { i ->
-            val sample = originalIntSamples[i]
+        val limit = originalShorts.limit()
+        for (i in 0 until limit) {
+            val sample = originalShorts[i]
             val scaled = (sample * volume).toInt()
             val clamped = scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-            resultIntSamples.put(i, clamped.toShort())
+            resultShorts.put(i, clamped.toShort())
         }
         return result
     }
 
     fun pause() {
         synchronized(safeLock) {
+            isPlaying = false
             if (line.isOpen && line.isActive) {
                 line.stop()
-                isPlaying = false
             }
         }
     }
@@ -70,13 +98,34 @@ class AudioRenderer(private val audioFormat: AudioFormat) {
         synchronized(safeLock) {
             if (line.isOpen && !line.isActive) {
                 line.start()
-                isPlaying = true
+            }
+            isPlaying = true
+        }
+    }
+
+    fun flush() {
+        synchronized(safeLock) {
+            if (line.isOpen) {
+                line.flush()
             }
         }
     }
 
     fun setVolume(volume: Float) {
-        this.volume = volume.coerceIn(0.0f, 1.0f)
+        val clampedVol = volume.coerceIn(0.0f, 1.0f)
+        this.volume = clampedVol
+        masterGainControl?.let { control ->
+            try {
+                if (clampedVol <= 0.0001f) {
+                    control.value = control.minimum
+                } else {
+                    val dB = (20.0f * log10(clampedVol)).coerceIn(control.minimum, control.maximum)
+                    control.value = dB
+                }
+            } catch (_: Exception) {
+                // Ignore control failure and fallback
+            }
+        }
     }
 
     fun getVolume(): Float = this.volume
@@ -85,11 +134,11 @@ class AudioRenderer(private val audioFormat: AudioFormat) {
 
     fun close() {
         synchronized(safeLock) {
+            isPlaying = false
             if (line.isOpen) {
-                line.drain()
+                line.flush()
                 line.stop()
                 line.close()
-                isPlaying = false
             }
         }
     }

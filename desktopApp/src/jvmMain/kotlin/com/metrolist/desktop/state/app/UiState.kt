@@ -64,4 +64,8 @@ object UiState {
     var restartRequested by mutableStateOf(false)
 
     var pageKey by mutableStateOf("home")
+
+    /** Set by NavigationButtons when back/forward restores a mainTabIndex entry.
+     *  Layout composables observe this and reset it to null after consuming. */
+    var pendingNavTabIndex by mutableStateOf<Int?>( null)
 }

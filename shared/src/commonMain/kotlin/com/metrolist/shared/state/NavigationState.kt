@@ -5,9 +5,19 @@
 
 package com.metrolist.shared.state
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
 object NavigationState {
+    enum class NavDirection { FORWARD, BACK }
+
     private val navigationHistory = mutableListOf<NavEntry>()
-    private var historyIndex = -1
+    private var historyIndex by mutableStateOf(-1)
+
+    /** Direction of the most recent navigation action — consumed by PageTransition. */
+    var lastDirection by mutableStateOf(NavDirection.FORWARD)
+        private set
 
     data class NavEntry(
         val localPlaylist: String? = null,
@@ -35,6 +45,7 @@ object NavigationState {
         podcastId: String? = null,
         mainTabIndex: Int? = null,
     ) {
+        // Truncate forward stack (browser-style)
         while (navigationHistory.size > historyIndex + 1) {
             navigationHistory.removeAt(navigationHistory.size - 1)
         }
@@ -52,10 +63,12 @@ object NavigationState {
             ),
         )
         historyIndex = navigationHistory.size - 1
+        lastDirection = NavDirection.FORWARD
     }
 
     fun goBack(): NavEntry? {
         if (canGoBack) {
+            lastDirection = NavDirection.BACK
             historyIndex--
             return navigationHistory[historyIndex]
         }
@@ -64,6 +77,7 @@ object NavigationState {
 
     fun goForward(): NavEntry? {
         if (canGoForward) {
+            lastDirection = NavDirection.FORWARD
             historyIndex++
             return navigationHistory[historyIndex]
         }

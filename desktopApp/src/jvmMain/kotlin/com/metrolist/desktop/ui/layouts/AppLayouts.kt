@@ -35,6 +35,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -194,6 +195,14 @@ fun WindowScope.ExpressLayout(onMaximized: () -> Unit) {
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
 
+    // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
+    LaunchedEffect(UiState.pendingNavTabIndex) {
+        val idx = UiState.pendingNavTabIndex ?: return@LaunchedEffect
+        selectedNavIndex = idx
+        selectedNavId = visibleItems.getOrNull(idx)?.id
+        UiState.pendingNavTabIndex = null
+    }
+
     val layoutState =
         LayoutState(
             searchText = searchText,
@@ -257,6 +266,14 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, currentNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
+
+    // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
+    LaunchedEffect(UiState.pendingNavTabIndex) {
+        val idx = UiState.pendingNavTabIndex ?: return@LaunchedEffect
+        selectedNavIndex = idx
+        selectedNavId = visibleItems.getOrNull(idx)?.id
+        UiState.pendingNavTabIndex = null
+    }
     val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
@@ -347,9 +364,9 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
                         shape =
                             RoundedCornerShape(
                                 topStart = 16.dp,
-                                topEnd = 16.dp,
+                                topEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
                                 bottomStart = 16.dp,
-                                bottomEnd = 16.dp,
+                                bottomEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
                             ),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
@@ -411,6 +428,14 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentNavIndex = currentSelectedNavIndex(visibleItems)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, currentNavIndex)
+
+    // Restore the correct sidebar tab when back/forward navigates to a mainTabIndex entry.
+    LaunchedEffect(UiState.pendingNavTabIndex) {
+        val idx = UiState.pendingNavTabIndex ?: return@LaunchedEffect
+        selectedNavIndex = idx
+        selectedNavId = visibleItems.getOrNull(idx)?.id
+        UiState.pendingNavTabIndex = null
+    }
     val widthClass = LayoutUtils.currentWidthClass()
 
     val layoutState =
@@ -495,9 +520,9 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
                     shape =
                         RoundedCornerShape(
                             topStart = 16.dp,
-                            topEnd = 16.dp,
+                            topEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
                             bottomStart = 16.dp,
-                            bottomEnd = 16.dp,
+                            bottomEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
                         ),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
@@ -710,9 +735,9 @@ private fun RowScope.StandardContentSurface(
         shape =
             RoundedCornerShape(
                 topStart = 16.dp,
-                topEnd = 16.dp,
+                topEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
                 bottomStart = 16.dp,
-                bottomEnd = 16.dp,
+                bottomEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
             ),
         color = colorScheme.surfaceContainer,
     ) {

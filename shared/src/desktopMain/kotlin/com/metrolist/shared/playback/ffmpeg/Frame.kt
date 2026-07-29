@@ -1,11 +1,14 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import java.nio.*
-import java.util.EnumSet
 import org.bytedeco.javacpp.*
 import org.bytedeco.javacpp.indexer.*
+import java.nio.*
+import java.util.EnumSet
 
-class Frame : AutoCloseable, Indexable, Cloneable {
+class Frame :
+    AutoCloseable,
+    Indexable,
+    Cloneable {
     var keyFrame: Boolean = false
     var pictType: Char = '\u0000'
 
@@ -24,7 +27,11 @@ class Frame : AutoCloseable, Indexable, Cloneable {
     }
 
     enum class Type {
-        VIDEO, AUDIO, DATA, SUBTITLE, ATTACHMENT
+        VIDEO,
+        AUDIO,
+        DATA,
+        SUBTITLE,
+        ATTACHMENT,
     }
 
     var imageWidth: Int = 0
@@ -46,7 +53,13 @@ class Frame : AutoCloseable, Indexable, Cloneable {
 
     constructor()
 
-    constructor(width: Int, height: Int, depth: Int, channels: Int) : this(width, height, depth, channels, ((width * channels * pixelSize(depth) + 7) and 7.inv()) / pixelSize(depth))
+    constructor(width: Int, height: Int, depth: Int, channels: Int) : this(
+        width,
+        height,
+        depth,
+        channels,
+        ((width * channels * pixelSize(depth) + 7) and 7.inv()) / pixelSize(depth),
+    )
 
     constructor(width: Int, height: Int, depth: Int, channels: Int, imageStride: Int) {
         this.imageWidth = width
@@ -84,46 +97,88 @@ class Frame : AutoCloseable, Indexable, Cloneable {
         @Suppress("UNCHECKED_CAST")
         return when (imageDepth) {
             DEPTH_UBYTE -> {
-                if (array != null) UByteIndexer.create(array as ByteArray, sizes, strides).indexable(this) as I
-                else if (direct) UByteIndexer.create(buffer as ByteBuffer, sizes, strides).indexable(this) as I
-                else UByteIndexer.create(BytePointer(buffer as ByteBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    UByteIndexer.create(array as ByteArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    UByteIndexer.create(buffer as ByteBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    UByteIndexer.create(BytePointer(buffer as ByteBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
+
             DEPTH_BYTE -> {
-                if (array != null) ByteIndexer.create(array as ByteArray, sizes, strides).indexable(this) as I
-                else if (direct) ByteIndexer.create(buffer as ByteBuffer, sizes, strides).indexable(this) as I
-                else ByteIndexer.create(BytePointer(buffer as ByteBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    ByteIndexer.create(array as ByteArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    ByteIndexer.create(buffer as ByteBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    ByteIndexer.create(BytePointer(buffer as ByteBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
+
             DEPTH_USHORT -> {
-                if (array != null) UShortIndexer.create(array as ShortArray, sizes, strides).indexable(this) as I
-                else if (direct) UShortIndexer.create(buffer as ShortBuffer, sizes, strides).indexable(this) as I
-                else UShortIndexer.create(ShortPointer(buffer as ShortBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    UShortIndexer.create(array as ShortArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    UShortIndexer.create(buffer as ShortBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    UShortIndexer.create(ShortPointer(buffer as ShortBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
+
             DEPTH_SHORT -> {
-                if (array != null) ShortIndexer.create(array as ShortArray, sizes, strides).indexable(this) as I
-                else if (direct) ShortIndexer.create(buffer as ShortBuffer, sizes, strides).indexable(this) as I
-                else ShortIndexer.create(ShortPointer(buffer as ShortBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    ShortIndexer.create(array as ShortArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    ShortIndexer.create(buffer as ShortBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    ShortIndexer.create(ShortPointer(buffer as ShortBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
+
             DEPTH_INT -> {
-                if (array != null) IntIndexer.create(array as IntArray, sizes, strides).indexable(this) as I
-                else if (direct) IntIndexer.create(buffer as IntBuffer, sizes, strides).indexable(this) as I
-                else IntIndexer.create(IntPointer(buffer as IntBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    IntIndexer.create(array as IntArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    IntIndexer.create(buffer as IntBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    IntIndexer.create(IntPointer(buffer as IntBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
+
             DEPTH_LONG -> {
-                if (array != null) LongIndexer.create(array as LongArray, sizes, strides).indexable(this) as I
-                else if (direct) LongIndexer.create(buffer as LongBuffer, sizes, strides).indexable(this) as I
-                else LongIndexer.create(LongPointer(buffer as LongBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    LongIndexer.create(array as LongArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    LongIndexer.create(buffer as LongBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    LongIndexer.create(LongPointer(buffer as LongBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
+
             DEPTH_FLOAT -> {
-                if (array != null) FloatIndexer.create(array as FloatArray, sizes, strides).indexable(this) as I
-                else if (direct) FloatIndexer.create(buffer as FloatBuffer, sizes, strides).indexable(this) as I
-                else FloatIndexer.create(FloatPointer(buffer as FloatBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    FloatIndexer.create(array as FloatArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    FloatIndexer.create(buffer as FloatBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    FloatIndexer.create(FloatPointer(buffer as FloatBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
+
             DEPTH_DOUBLE -> {
-                if (array != null) DoubleIndexer.create(array as DoubleArray, sizes, strides).indexable(this) as I
-                else if (direct) DoubleIndexer.create(buffer as DoubleBuffer, sizes, strides).indexable(this) as I
-                else DoubleIndexer.create(DoublePointer(buffer as DoubleBuffer), sizes, strides, false).indexable(this) as I
+                if (array != null) {
+                    DoubleIndexer.create(array as DoubleArray, sizes, strides).indexable(this) as I
+                } else if (direct) {
+                    DoubleIndexer.create(buffer as DoubleBuffer, sizes, strides).indexable(this) as I
+                } else {
+                    DoubleIndexer.create(DoublePointer(buffer as DoubleBuffer), sizes, strides, false).indexable(this) as I
+                }
             }
-            else -> null
+
+            else -> {
+                null
+            }
         }
     }
 
@@ -163,7 +218,10 @@ class Frame : AutoCloseable, Indexable, Cloneable {
         return newFrame
     }
 
-    private fun cloneBufferArray(srcBuffers: kotlin.Array<Buffer?>, clonedBuffers: kotlin.Array<Buffer?>): Pointer? {
+    private fun cloneBufferArray(
+        srcBuffers: kotlin.Array<Buffer?>,
+        clonedBuffers: kotlin.Array<Buffer?>,
+    ): Pointer? {
         var opaque: Pointer? = null
         if (srcBuffers.isNotEmpty()) {
             var totalCapacity = 0
@@ -184,6 +242,7 @@ class Frame : AutoCloseable, Indexable, Cloneable {
                     }
                     opaque = pointer
                 }
+
                 is ShortBuffer -> {
                     val pointer = ShortPointer(totalCapacity.toLong())
                     for (i in srcBuffers.indices) {
@@ -194,6 +253,7 @@ class Frame : AutoCloseable, Indexable, Cloneable {
                     }
                     opaque = pointer
                 }
+
                 is IntBuffer -> {
                     val pointer = IntPointer(totalCapacity.toLong())
                     for (i in srcBuffers.indices) {
@@ -204,6 +264,7 @@ class Frame : AutoCloseable, Indexable, Cloneable {
                     }
                     opaque = pointer
                 }
+
                 is LongBuffer -> {
                     val pointer = LongPointer(totalCapacity.toLong())
                     for (i in srcBuffers.indices) {
@@ -214,6 +275,7 @@ class Frame : AutoCloseable, Indexable, Cloneable {
                     }
                     opaque = pointer
                 }
+
                 is FloatBuffer -> {
                     val pointer = FloatPointer(totalCapacity.toLong())
                     for (i in srcBuffers.indices) {
@@ -224,6 +286,7 @@ class Frame : AutoCloseable, Indexable, Cloneable {
                     }
                     opaque = pointer
                 }
+
                 is DoubleBuffer -> {
                     val pointer = DoublePointer(totalCapacity.toLong())
                     for (i in srcBuffers.indices) {
@@ -234,6 +297,7 @@ class Frame : AutoCloseable, Indexable, Cloneable {
                     }
                     opaque = pointer
                 }
+
                 else -> {
                     if (first == null) return null
                     throw UnsupportedOperationException("Unsupported buffer type: ${first.javaClass.simpleName}")

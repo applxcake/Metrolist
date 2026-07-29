@@ -18,10 +18,12 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -94,6 +96,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -146,12 +149,17 @@ fun PersistentPlayerDrawer(
         }
     val lyricsRequested = UiState.showLyricsDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
-    val drawerWidth =
+    val targetDrawerWidth =
         if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
             availableWidth.coerceAtLeast(320.dp)
         } else {
             minOf(preferredWidth, if (lyricsRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
         }
+    val animatedDrawerWidth by animateDpAsState(
+        targetValue = targetDrawerWidth,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "queueDrawerWidth",
+    )
     val drawerOpen =
         UiState.showPersistentPlayerDrawer &&
             PlayerState.currentTrack != null &&
@@ -159,20 +167,31 @@ fun PersistentPlayerDrawer(
 
     AnimatedVisibility(
         visible = drawerOpen,
-        modifier = modifier.width(drawerWidth).fillMaxHeight(),
+        modifier = modifier.fillMaxHeight(),
         enter =
-            slideInHorizontally(
-                initialOffsetX = { it },
-                animationSpec = tween(300, easing = EaseOutCubic),
-            ) + fadeIn(animationSpec = tween(300, easing = EaseOutCubic)),
+            expandHorizontally(
+                expandFrom = Alignment.End,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            ) +
+                slideInHorizontally(
+                    initialOffsetX = { it },
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                ) + fadeIn(animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)),
         exit =
-            slideOutHorizontally(
-                targetOffsetX = { it },
-                animationSpec = tween(250, easing = EaseInCubic),
-            ) + fadeOut(animationSpec = tween(250, easing = EaseInCubic)),
+            shrinkHorizontally(
+                shrinkTowards = Alignment.End,
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+            ) +
+                slideOutHorizontally(
+                    targetOffsetX = { it },
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                ) + fadeOut(animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier
+                    .width(animatedDrawerWidth)
+                    .fillMaxHeight(),
             shape = RectangleShape,
             color = colorScheme.surfaceContainer,
             tonalElevation = 2.dp,
@@ -229,32 +248,48 @@ fun LyricsDrawer(
         }
     val queueRequested = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
     val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
-    val drawerWidth =
+    val targetDrawerWidth =
         if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
             availableWidth.coerceAtLeast(340.dp)
         } else {
             minOf(preferredWidth, if (queueRequested && canShareSupportingSpace) availableWidth / 2 else availableWidth)
         }
+    val animatedDrawerWidth by animateDpAsState(
+        targetValue = targetDrawerWidth,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "lyricsDrawerWidth",
+    )
     val drawerOpen =
         UiState.showLyricsDrawer &&
             PlayerState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
-        modifier = modifier.width(drawerWidth).fillMaxHeight(),
+        modifier = modifier.fillMaxHeight(),
         enter =
-            slideInHorizontally(
-                initialOffsetX = { it },
-                animationSpec = tween(300, easing = EaseOutCubic),
-            ) + fadeIn(animationSpec = tween(300, easing = EaseOutCubic)),
+            expandHorizontally(
+                expandFrom = Alignment.End,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            ) +
+                slideInHorizontally(
+                    initialOffsetX = { it },
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                ) + fadeIn(animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)),
         exit =
-            slideOutHorizontally(
-                targetOffsetX = { it },
-                animationSpec = tween(250, easing = EaseInCubic),
-            ) + fadeOut(animationSpec = tween(250, easing = EaseInCubic)),
+            shrinkHorizontally(
+                shrinkTowards = Alignment.End,
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+            ) +
+                slideOutHorizontally(
+                    targetOffsetX = { it },
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                ) + fadeOut(animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f)),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier
+                    .width(animatedDrawerWidth)
+                    .fillMaxHeight(),
             shape = RectangleShape,
             color = colorScheme.surfaceContainer,
             tonalElevation = 2.dp,
@@ -340,7 +375,7 @@ fun LyricsDrawer(
                         currentPosition = playerPos,
                         timingOffsetMs = LyricsState.currentLyricsOffsetMs,
                         isPlaying = PlayerState.isPlaying,
-                        onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                        onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
                         isLoading = LyricsState.isLyricsLoading,
                         onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
                         songId = PlayerState.currentTrack?.id,
@@ -953,7 +988,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .padding(horizontal = 24.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1017,7 +1052,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             if (isCompact) {
                 // COMPACT MOBILE-LIKE LAYOUT: 2 columns
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // LEFT: Song Info
@@ -1182,7 +1217,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             } else {
                 // STANDARD THREE COLUMN LAYOUT
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // LEFT: Thumbnail + Song Info (balanced weight to center controls)

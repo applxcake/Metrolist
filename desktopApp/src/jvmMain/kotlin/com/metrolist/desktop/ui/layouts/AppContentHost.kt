@@ -64,7 +64,9 @@ fun AppContentHost(
     ) {
         key(LayoutUtils.contentRefreshKey) {
             com.metrolist.desktop.ui.components.PageTransition(pageKey = pageKey) { key ->
-                when (key) {
+                // Strip the ID suffix (e.g. "artist_UCfoo" → "artist") for routing;
+                // the full key is what drives the AnimatedContent animation.
+                when (key.substringBefore("_")) {
                     "artist" -> {
                         if (ArtistState.selectedArtistId != null) {
                             ArtistScreen(
