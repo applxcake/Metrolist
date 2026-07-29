@@ -4,7 +4,6 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,7 +14,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +32,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -105,7 +103,6 @@ actual fun PlayerConnectedButtonGroup(
     var showSlider by remember { mutableStateOf(false) }
     var isInteracting by remember { mutableStateOf(false) }
     var previousVolume by remember { mutableStateOf(0.5f) }
-    var showFabMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(isHovered, isSliderHovered) {
         if (isHovered || isSliderHovered) {
@@ -141,6 +138,15 @@ actual fun PlayerConnectedButtonGroup(
         listOfNotNull(
             PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
             PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
+            onSleepTimerClick?.let {
+                PlayerControlAction(
+                    icon = MetrolistIcons.Outlined.Bedtime,
+                    contentDescription = sleepTimerContentDescription ?: "Sleep Timer",
+                    onClick = it,
+                    checked = isSleepTimerActive,
+                    progress = sleepTimerProgress,
+                )
+            },
             onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
             onRepeatClick?.let {
                 PlayerControlAction(
@@ -289,11 +295,6 @@ actual fun PlayerConnectedButtonGroup(
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         }
                     val iconInteractionSource = remember { MutableInteractionSource() }
-                    val isPressed by iconInteractionSource.collectIsPressedAsState()
-                    val buttonScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.82f else 1f,
-                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                    )
 
                     ToggleButton(
                         checked = action.checked == true,
@@ -303,19 +304,28 @@ actual fun PlayerConnectedButtonGroup(
                         interactionSource = iconInteractionSource,
                         contentPadding = PaddingValues(0.dp),
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    scaleX = buttonScale
-                                    scaleY = buttonScale
-                                },
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = action.contentDescription,
-                            modifier = Modifier.size(iconSize),
-                        )
+                        if (action.progress != null) {
+                            Box(contentAlignment = Alignment.Center) {
+                                ContainedLoadingIndicator(
+                                    progress = { action.progress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.size(iconSize + 6.dp),
+                                    indicatorColor = LocalContentColor.current,
+                                )
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(iconSize - 4.dp),
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = action.icon,
+                                contentDescription = action.contentDescription,
+                                modifier = Modifier.size(iconSize),
+                            )
+                        }
                     }
                 },
                 menuContent = {
