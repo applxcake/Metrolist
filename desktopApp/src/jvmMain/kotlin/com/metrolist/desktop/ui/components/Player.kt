@@ -1215,105 +1215,126 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                     }
                 }
             } else {
+                val swapControls = PlayerState.swapPlayerControls
+
                 // STANDARD THREE COLUMN LAYOUT
                 Row(
                     modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // LEFT: Thumbnail + Song Info (balanced weight to center controls)
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AsyncImage(
-                            url = PlayerState.currentTrack?.thumbnail ?: "",
-                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
-                            extractColor = true,
-                        )
-                        Spacer(Modifier.width(8.dp))
-
-                        // Title and artists - weight(1f, fill = false) bounds width so marquee activates smoothly
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                PlayerState.currentTrack?.title ?: "Not Playing",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                color = colorScheme.onSurface,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                    val songInfoSection: @Composable (Modifier, Boolean) -> Unit = { sectionModifier, isCentered ->
+                        Row(
+                            modifier = sectionModifier.fillMaxHeight(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (isCentered) Arrangement.Center else Arrangement.Start,
+                        ) {
+                            AsyncImage(
+                                url = PlayerState.currentTrack?.thumbnail ?: "",
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                                extractColor = true,
                             )
+                            Spacer(Modifier.width(8.dp))
 
-                            Row(
-                                modifier =
-                                    Modifier.basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 1500,
-                                        velocity = 30.dp,
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                artists.forEachIndexed { idx, artist ->
-                                    Text(
-                                        text = artist.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        modifier =
-                                            Modifier.clickable(
-                                                enabled = artist.id != null,
-                                                indication = null,
-                                                interactionSource = remember { MutableInteractionSource() },
-                                            ) {
-                                                artist.id?.let { ArtistState.fetchArtistData(it) }
-                                            },
-                                    )
-                                    if (idx < artists.lastIndex) {
+                            // Title and artists - weight(1f, fill = false) bounds width so marquee activates smoothly
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    PlayerState.currentTrack?.title ?: "Not Playing",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    color = colorScheme.onSurface,
+                                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                                )
+
+                                Row(
+                                    modifier =
+                                        Modifier.basicMarquee(
+                                            iterations = Int.MAX_VALUE,
+                                            initialDelayMillis = 1500,
+                                            velocity = 30.dp,
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    artists.forEachIndexed { idx, artist ->
                                         Text(
-                                            ", ",
+                                            text = artist.name,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            modifier =
+                                                Modifier.clickable(
+                                                    enabled = artist.id != null,
+                                                    indication = null,
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                ) {
+                                                    artist.id?.let { ArtistState.fetchArtistData(it) }
+                                                },
                                         )
+                                        if (idx < artists.lastIndex) {
+                                            Text(
+                                                ", ",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }
+
+                            // Flexible space between title info and action buttons
+                            Spacer(Modifier.width(16.dp))
+
+                            // LikeShare - vertically centered alongside title AND artists
+                            PlayerLikeShareButtons(
+                                isLiked = isLiked,
+                                onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                                onShareClick = {
+                                    PlayerState.currentTrack?.let { track ->
+                                        AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                    }
+                                },
+                                groupHeight = 36.dp,
+                                iconSize = 18.dp,
+                            )
+
+                            if (!isCentered) {
+                                // Fill remaining space in left section
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
-
-                        // Flexible space between title info and action buttons
-                        Spacer(Modifier.width(16.dp))
-
-                        // LikeShare - vertically centered alongside title AND artists
-                        PlayerLikeShareButtons(
-                            isLiked = isLiked,
-                            onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                            onShareClick = {
-                                PlayerState.currentTrack?.let { track ->
-                                    AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                                }
-                            },
-                            groupHeight = 36.dp,
-                            iconSize = 18.dp,
-                        )
-
-                        // Fill remaining space in left section
-                        Spacer(Modifier.weight(1f))
                     }
 
-                    Spacer(Modifier.width(20.dp))
+                    val controlsSection: @Composable (Modifier) -> Unit = { sectionModifier ->
+                        Row(
+                            modifier = sectionModifier.fillMaxHeight(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (swapControls) Arrangement.Start else Arrangement.Center,
+                        ) {
+                            PlayerPrimaryControls(
+                                isPlaying = PlayerState.isPlaying,
+                                playText = "Play",
+                                pauseText = "Pause",
+                                onSkipPrevious = { PlayerState.skipPrevious() },
+                                onTogglePlay = { PlayerState.togglePlay() },
+                                onSkipNext = { PlayerState.skipNext() },
+                                modifier = Modifier.widthIn(max = 280.dp),
+                                buttonHeight = controlsButtonHeight,
+                                showLabels = showTimeLabels,
+                            )
+                        }
+                    }
 
-                    // CENTER: Playback controls (always visible)
-                    PlayerPrimaryControls(
-                        isPlaying = PlayerState.isPlaying,
-                        playText = "Play",
-                        pauseText = "Pause",
-                        onSkipPrevious = { PlayerState.skipPrevious() },
-                        onTogglePlay = { PlayerState.togglePlay() },
-                        onSkipNext = { PlayerState.skipNext() },
-                        modifier = Modifier.widthIn(max = 280.dp),
-                        buttonHeight = controlsButtonHeight,
-                        showLabels = showTimeLabels,
-                    )
-
-                    Spacer(Modifier.width(20.dp))
+                    if (swapControls) {
+                        controlsSection(Modifier.weight(1f))
+                        Spacer(Modifier.width(20.dp))
+                        songInfoSection(Modifier.weight(1f), true)
+                        Spacer(Modifier.width(20.dp))
+                    } else {
+                        songInfoSection(Modifier.weight(1f), false)
+                        Spacer(Modifier.width(20.dp))
+                        controlsSection(Modifier.weight(1f))
+                        Spacer(Modifier.width(20.dp))
+                    }
 
                     // RIGHT: Actions (balanced weight to center controls)
                     Row(

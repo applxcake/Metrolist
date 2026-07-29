@@ -428,149 +428,11 @@ fun WindowScope.TopBarWithPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (swapControls) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors =
-                                CardDefaults.cardColors(
-                                    containerColor = colorScheme.primaryContainer.copy(alpha = 0.9f),
-                                ),
-                            modifier = Modifier.weight(1.5f),
-                        ) {
-                            Column {
-                                Row(
-                                    modifier =
-                                        Modifier.padding(
-                                            start = 8.dp,
-                                            end = 8.dp,
-                                            top = 8.dp,
-                                            bottom = 4.dp,
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                                        AsyncImage(
-                                            url = currentTrack.thumbnail ?: "",
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Text(
-                                            currentTrack.title,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.basicMarquee(),
-                                        )
-                                        Text(
-                                            currentTrack.artists.joinToString { it.name },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier = Modifier.basicMarquee(),
-                                        )
-                                    }
-                                }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(3.dp)
-                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(progress)
-                                                .background(colorScheme.onPrimaryContainer),
-                                    )
-                                }
-                            }
-                        }
-
+                    val controlsRow: @Composable () -> Unit = {
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
-                        ) {
-                            FilledTonalButton(
-                                onClick = { PlayerState.skipPrevious() },
-                                shape = RoundedCornerShape(18.dp),
-                                interactionSource = backInteractionSource,
-                                colors =
-                                    ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.surfaceContainerHighest,
-                                        contentColor = colorScheme.onSurface,
-                                    ),
-                                contentPadding = PaddingValues(horizontal = 0.dp),
-                                modifier = Modifier.height(36.dp).weight(backButtonWeight),
-                            ) {
-                                Icon(MetrolistIcons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(18.dp))
-                            }
-
-                            Spacer(Modifier.width(4.dp))
-
-                            FilledTonalButton(
-                                onClick = { PlayerState.togglePlay() },
-                                shape = RoundedCornerShape(18.dp),
-                                interactionSource = playPauseInteractionSource,
-                                colors =
-                                    ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.primary,
-                                        contentColor = colorScheme.onPrimary,
-                                    ),
-                                contentPadding = PaddingValues(horizontal = 20.dp),
-                                modifier = Modifier.height(36.dp).weight(playPauseWeight),
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        if (isPlaying) "Pause" else "Play",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.width(4.dp))
-
-                            FilledTonalButton(
-                                onClick = { PlayerState.skipNext() },
-                                shape = RoundedCornerShape(18.dp),
-                                interactionSource = nextInteractionSource,
-                                colors =
-                                    ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.surfaceContainerHighest,
-                                        contentColor = colorScheme.onSurface,
-                                    ),
-                                contentPadding = PaddingValues(horizontal = 0.dp),
-                                modifier = Modifier.height(36.dp).weight(nextButtonWeight),
-                            ) {
-                                Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start,
                         ) {
                             IconButton(
                                 onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
@@ -658,18 +520,14 @@ fun WindowScope.TopBarWithPlayer(
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Icon(
-                                    if (PlayerState.repeatMode ==
-                                        RepeatMode.ONE
-                                    ) {
+                                    if (PlayerState.repeatMode == RepeatMode.ONE) {
                                         MetrolistIcons.Outlined.RepeatOne
                                     } else {
                                         MetrolistIcons.Outlined.Repeat
                                     },
                                     contentDescription = "Repeat",
                                     tint =
-                                        if (PlayerState.repeatMode !=
-                                            RepeatMode.OFF
-                                        ) {
+                                        if (PlayerState.repeatMode != RepeatMode.OFF) {
                                             colorScheme.primary
                                         } else {
                                             colorScheme.onSurfaceVariant
@@ -678,7 +536,9 @@ fun WindowScope.TopBarWithPlayer(
                                 )
                             }
                         }
+                    }
 
+                    val songCard: @Composable () -> Unit = {
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors =
@@ -745,50 +605,65 @@ fun WindowScope.TopBarWithPlayer(
                                 }
                             }
                         }
+                    }
 
+                    val actionButtons: @Composable () -> Unit = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val isLyricsOpen = UiState.showLyricsDrawer
+                            IconButton(
+                                onClick = {
+                                    UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                                },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.FormatAlignCenter,
+                                    contentDescription = "Lyrics",
+                                    tint = if (isLyricsOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+
+                            val isQueueOpen = UiState.showPersistentPlayerDrawer
+                            IconButton(
+                                onClick = {
+                                    UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+                                },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                    contentDescription = "Queue",
+                                    tint = if (isQueueOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+
+                            IconButton(
+                                onClick = PlayerState::toggleFullscreen,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    if (UiState.isPlayerFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                                    contentDescription = if (UiState.isPlayerFullscreen) "Exit fullscreen" else "Fullscreen",
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    if (swapControls) {
+                        songCard()
+                        controlsRow()
+                        actionButtons()
+                    } else {
+                        controlsRow()
+                        songCard()
                         Spacer(Modifier.width(4.dp))
-
-                        val isLyricsOpen = UiState.showLyricsDrawer
-                        IconButton(
-                            onClick = {
-                                UiState.showLyricsDrawer = !UiState.showLyricsDrawer
-                            },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Outlined.FormatAlignCenter,
-                                contentDescription = "Lyrics",
-                                tint = if (isLyricsOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        val isQueueOpen = UiState.showPersistentPlayerDrawer
-                        IconButton(
-                            onClick = {
-                                UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                            },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                contentDescription = "Queue",
-                                tint = if (isQueueOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        IconButton(
-                            onClick = PlayerState::toggleFullscreen,
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                if (UiState.isPlayerFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                                contentDescription = if (UiState.isPlayerFullscreen) "Exit fullscreen" else "Fullscreen",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        actionButtons()
                     }
                 }
             } else {
