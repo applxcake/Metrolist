@@ -10,6 +10,7 @@ package com.metrolist.desktop.ui.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -513,6 +514,7 @@ private fun SidebarNavigationRail(
             WideNavigationRailDefaults.colors(
                 containerColor = colorScheme.surfaceContainer,
             ),
+        contentPadding = if (railExpanded) PaddingValues(horizontal = 12.dp) else PaddingValues(0.dp),
     ) {
         visibleItems.forEachIndexed { idx, navItem ->
             val icons =

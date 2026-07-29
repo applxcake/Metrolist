@@ -305,8 +305,8 @@
     <string name="about">About</string>
     <string name="app_version">App version</string>
     <string name="credits_lead_developer">Lead Developer</string>
-    <string name="credits_android_lead">Main Android developer</string>
-    <string name="credits_desktop_lead">Main desktop developer</string>
+    <string name="credits_android_lead">Lead Android developer</string>
+    <string name="credits_desktop_lead">Lead desktop developer</string>
     <string name="credits_creator">Creator of Metrolist</string>
     <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
     <string name="credits_android_development">Android development</string>
