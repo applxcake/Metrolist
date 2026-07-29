@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +63,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -89,14 +95,12 @@ fun SidebarContent(
     colorScheme: ColorScheme,
     onNavSelect: (Int) -> Unit,
     isSidebarExpanded: Boolean = false,
+    onToggleSidebar: () -> Unit = {},
     showSearchInSidebar: Boolean = false,
     searchText: String = "",
     onSearchChange: (String) -> Unit = {},
     onShowAccountPanel: () -> Unit = {},
 ) {
-    val focusManager = LocalFocusManager.current
-    var isSearchFocused by remember { mutableStateOf(false) }
-
     val iconMap =
         mapOf(
             LayoutConstants.NavIds.HOME to (MetrolistIcons.Outlined.Home to MetrolistIcons.Default.Home),
@@ -108,16 +112,17 @@ fun SidebarContent(
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        if (showSearchInSidebar) {
-            SidebarSearchField(
-                searchText = searchText,
-                onSearchChange = onSearchChange,
-                isSearchFocused = isSearchFocused,
-                onSearchFocusChange = { isSearchFocused = it },
-                colorScheme = colorScheme,
-            )
-        }
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = if (isSidebarExpanded) Alignment.Start else Alignment.CenterHorizontally,
+    ) {
+        SidebarHeader(
+            isSidebarExpanded = isSidebarExpanded,
+            onToggleSidebar = onToggleSidebar,
+            showSearchInSidebar = showSearchInSidebar,
+            searchText = searchText,
+            colorScheme = colorScheme,
+        )
 
         if (LibraryState.isEditingSidebar) {
             EditableSidebarNavigation(
@@ -134,8 +139,165 @@ fun SidebarContent(
                 railExpanded = isSidebarExpanded,
             )
         }
+    }
+}
 
-        Spacer(Modifier.weight(1f))
+@Composable
+private fun SidebarHeader(
+    isSidebarExpanded: Boolean,
+    onToggleSidebar: () -> Unit,
+    showSearchInSidebar: Boolean,
+    searchText: String,
+    colorScheme: ColorScheme,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (isSidebarExpanded) Alignment.Start else Alignment.CenterHorizontally,
+    ) {
+        // 1. Menu Header (Expand/Collapse toggle button - M3 Standard)
+        if (isSidebarExpanded) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(
+                    onClick = onToggleSidebar,
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Collapse navigation rail"
+                            },
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+
+                IconButton(
+                    onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription =
+                                    if (LibraryState.isEditingSidebar) "Done editing navigation" else "Edit navigation items"
+                            },
+                ) {
+                    Icon(
+                        imageVector =
+                            if (LibraryState.isEditingSidebar) {
+                                MetrolistIcons.Default.Check
+                            } else {
+                                MetrolistIcons.Default.Edit
+                            },
+                        contentDescription = null,
+                        tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconButton(
+                    onClick = onToggleSidebar,
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Expand navigation rail"
+                            },
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Filled.Menu,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+
+        // 2. Search FAB / Extended FAB (M3 Expressive Navigation Rail FAB spec - 16dp rounded corners squircle)
+        if (showSearchInSidebar) {
+            Spacer(Modifier.height(4.dp))
+            if (isSidebarExpanded) {
+                ExtendedFloatingActionButton(
+                    onClick = { UiState.showFloatingSearch = true },
+                    icon = {
+                        Icon(
+                            MetrolistIcons.Outlined.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = if (searchText.isNotEmpty()) searchText else "Search",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    },
+                    expanded = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Search music"
+                            },
+                    containerColor = colorScheme.primaryContainer,
+                    contentColor = colorScheme.onPrimaryContainer,
+                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FloatingActionButton(
+                        onClick = { UiState.showFloatingSearch = true },
+                        modifier =
+                            Modifier
+                                .size(56.dp)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "Search music"
+                                },
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Outlined.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        } else {
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }
 
@@ -370,12 +532,19 @@ private fun SidebarNavigationRail(
                 icon = {
                     Icon(
                         if (selected) icons.second else icons.first,
-                        contentDescription = navItem.label,
+                        contentDescription = null,
                     )
                 },
                 label = { Text(navItem.label) },
                 railExpanded = railExpanded,
                 iconPosition = if (railExpanded) NavigationItemIconPosition.Start else NavigationItemIconPosition.Top,
+                modifier =
+                    Modifier
+                        .padding(vertical = 4.dp)
+                        .semantics {
+                            role = Role.Tab
+                            contentDescription = navItem.label
+                        },
             )
         }
     }

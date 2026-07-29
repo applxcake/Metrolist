@@ -319,6 +319,10 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
                         SidebarContent(
                             selectedNavIndex = layoutState.selectedNavIndex,
                             isSidebarExpanded = effectiveSidebarExpanded,
+                            onToggleSidebar = {
+                                toggleSidebarExpanded()
+                                focusManager.clearFocus()
+                            },
                             colorScheme = MaterialTheme.colorScheme,
                             onNavSelect = layoutState.onNavSelect,
                             showSearchInSidebar = true,
@@ -501,6 +505,10 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
                         SidebarContent(
                             selectedNavIndex = layoutState.selectedNavIndex,
                             isSidebarExpanded = effectiveSidebarExpanded,
+                            onToggleSidebar = {
+                                toggleSidebarExpanded()
+                                focusManager.clearFocus()
+                            },
                             colorScheme = MaterialTheme.colorScheme,
                             onNavSelect = layoutState.onNavSelect,
                             showSearchInSidebar = true,
@@ -588,6 +596,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
     val widthClass = LayoutUtils.currentWidthClass()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
+        val isSmallWindow = isCompactBreakpoint || widthClass == LayoutConstants.WidthClass.MEDIUM || maxWidth < 840.dp
         val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
         val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
@@ -604,6 +613,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
                     onToggleSidebar = onToggleSidebar,
                     isEditingSidebar = LibraryState.isEditingSidebar,
                     onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                    hideSearch = isSmallWindow,
                     onRefresh = refreshActionFor(pageKey),
                 )
             }
@@ -621,6 +631,8 @@ private fun WindowScope.StandardLayoutWithSidebar(
                 pageKey = pageKey,
                 isSidebarVisible = !isCompactBreakpoint,
                 isSidebarExpanded = effectiveSidebarExpanded,
+                onToggleSidebar = onToggleSidebar,
+                showSearchInSidebar = isSmallWindow,
                 showPlayer = showPlayer,
             )
 
@@ -657,6 +669,8 @@ private fun ColumnScope.MainLayoutContent(
     pageKey: String,
     isSidebarVisible: Boolean,
     isSidebarExpanded: Boolean = false,
+    onToggleSidebar: () -> Unit = {},
+    showSearchInSidebar: Boolean = false,
     showPlayer: Boolean = false,
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -680,8 +694,12 @@ private fun ColumnScope.MainLayoutContent(
                     SidebarContent(
                         selectedNavIndex = layoutState.selectedNavIndex,
                         isSidebarExpanded = isSidebarExpanded,
+                        onToggleSidebar = onToggleSidebar,
                         colorScheme = colorScheme,
                         onNavSelect = layoutState.onNavSelect,
+                        showSearchInSidebar = showSearchInSidebar,
+                        searchText = layoutState.searchText,
+                        onSearchChange = layoutState.onSearchChange,
                         onShowAccountPanel = layoutState.onShowAccountPanel,
                     )
                 }

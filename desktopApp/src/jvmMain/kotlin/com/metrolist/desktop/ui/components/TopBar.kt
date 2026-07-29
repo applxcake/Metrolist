@@ -222,10 +222,8 @@ fun WindowScope.CustomTitleBar(
             ) {
                 if (isMacOS) {
                     Spacer(Modifier.width(12.dp))
-                    sidebarItems()
                 } else {
                     navItems()
-                    sidebarItems()
                 }
                 onRefresh?.let { refresh ->
                     IconButton(onClick = refresh, modifier = Modifier.size(40.dp)) {
