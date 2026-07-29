@@ -387,7 +387,7 @@ class InnerTubeExtractor(
                     val totalElapsed = Clock.System.now().toEpochMilliseconds() - totalStartMs
                     YtLogger.d(
                         TAG,
-                        "extract success fastPath videoId=$videoId client=${result.clientName} itag=${directFastPathCandidate.itag} bitrate=${directFastPathCandidate.bitrate} mime=${directFastPathCandidate.mimeType} selectedDirectUrl=true profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
+                        "extract success fastPath videoId=$videoId client=${result.clientName} itag=${directFastPathCandidate.itag} bitrate=${directFastPathCandidate.bitrate} mime=${directFastPathCandidate.mimeType} channels=${directFastPathCandidate.audioChannels} sampleRate=${directFastPathCandidate.audioSampleRate} loudnessDb=${directFastPathCandidate.loudnessDb} selectedDirectUrl=true profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
                     )
 
                     return ExtractedStream(
@@ -398,7 +398,7 @@ class InnerTubeExtractor(
                                 clientName = result.clientName,
                                 userAgent = result.userAgent,
                             ),
-                        loudnessDb = null,
+                        loudnessDb = directFastPathCandidate.loudnessDb,
                         expiresAt = expiresAt,
                         contentLengthBytes = directFastPathCandidate.contentLength,
                         itag = directFastPathCandidate.itag,
@@ -496,7 +496,7 @@ class InnerTubeExtractor(
             val selectedDirectUrl = audioFormat.itag in directAudioItags
             YtLogger.d(
                 TAG,
-                "extract success videoId=$videoId client=${result.clientName} itag=${audioFormat.itag} bitrate=${audioFormat.bitrate} mime=${audioFormat.mimeType} selectedDirectUrl=$selectedDirectUrl profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
+                "extract success videoId=$videoId client=${result.clientName} itag=${audioFormat.itag} bitrate=${audioFormat.bitrate} mime=${audioFormat.mimeType} channels=${audioFormat.audioChannels} sampleRate=${audioFormat.audioSampleRate} loudnessDb=${audioFormat.loudnessDb} selectedDirectUrl=$selectedDirectUrl profile=${result.profileId} excluded=${excludedClients.joinToString()} expiresAt=${expiresAt ?: "none"} boundedRange=$requireBoundedRange totalElapsed=${totalElapsed}ms",
             )
 
             return ExtractedStream(
@@ -507,7 +507,7 @@ class InnerTubeExtractor(
                         clientName = result.clientName,
                         userAgent = result.userAgent,
                     ),
-                loudnessDb = null,
+                loudnessDb = audioFormat.loudnessDb,
                 expiresAt = expiresAt,
                 contentLengthBytes = audioFormat.contentLength,
                 itag = audioFormat.itag,
@@ -605,29 +605,6 @@ class InnerTubeExtractor(
         formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,
         audioQuality: AudioQuality = AudioQuality.AUTO,
         requireUrl: Boolean = true,
-    ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format? {
-        val validFormats = if (requireUrl) formats.filter { !it.url.isNullOrBlank() } else formats
-        if (validFormats.isEmpty()) return null
-
-        return when (audioQuality) {
-            AudioQuality.VERY_HIGH -> {
-                validFormats.maxByOrNull { it.bitrate }
-            }
-
-            AudioQuality.HIGH, AudioQuality.AUTO -> {
-                validFormats
-                    .asSequence()
-                    .sortedByDescending { it.bitrate }
-                    .firstOrNull { it.mimeType.contains("audio/webm") }
-                    ?: validFormats.maxByOrNull { it.bitrate }
-            }
-
-            AudioQuality.LOW -> {
-                validFormats
-                    .filter { it.mimeType.contains("audio/mp4") }
-                    .minByOrNull { it.bitrate }
-                    ?: validFormats.minByOrNull { it.bitrate }
-            }
-        }
-    }
+    ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format? =
+        com.metrolist.shared.youtube.extraction.selectBestAudioFormat(formats, audioQuality, requireUrl)
 }

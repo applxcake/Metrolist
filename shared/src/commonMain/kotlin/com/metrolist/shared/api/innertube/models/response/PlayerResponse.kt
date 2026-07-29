@@ -39,6 +39,7 @@ data class PlayerResponse(
             val approxDurationMs: String? = null,
             val audioSampleRate: Int? = null,
             val audioChannels: Int? = null,
+            val loudnessDb: Double? = null,
             @JsonNames("signature_cipher")
             val signatureCipher: String? = null,
             val cipher: String? = null,
