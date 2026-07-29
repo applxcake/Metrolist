@@ -302,12 +302,16 @@ Rebranded distributions that closely mirror Metrolist’s codebase are discourag
       <td>Made desktop login possible</td>
     </tr>
     <tr>
-      <td><a href="https://better-lyrics.boidu.dev"><strong>Better Lyrics</strong></a></td>
+      <td><a href="https://better-lyrics.boidu.dev"><strong>Better Lyrics & Unison</strong></a></td>
       <td>Time-synced lyrics with word-by-word highlighting & YouTube Music integration</td>
     </tr>
     <tr>
-      <td><a href="https://github.com/maxrave-dev/SimpMusic"><strong>SimpMusic Lyrics</strong></a></td>
-      <td>Lyrics data via the SimpMusic Lyrics API</td>
+      <td><a href="https://github.com/Paxsenix0/SongSync"><strong>Paxsenix Lyrics API</strong></a></td>
+      <td>Lyrics data via the Paxsenix Lyrics API</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/ibratabian17/LyricsPlus"><strong>LyricsPlus API</strong></a></td>
+      <td>Lyrics data via the LyricsPlus API</td>
     </tr>
     <tr>
       <td><a href="https://github.com/MetrolistGroup/metroserver"><strong>metroserver</strong></a></td>
