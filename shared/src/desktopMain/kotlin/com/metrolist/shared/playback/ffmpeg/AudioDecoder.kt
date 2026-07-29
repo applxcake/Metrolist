@@ -63,7 +63,6 @@ class AudioDecoder(
     fun seekTo(position: Long) {
         try {
             frameGrabber.setTimestamp(position * 1000, true)
-            frameGrabber.flush()
         } catch (e: Exception) {
             e.printStackTrace()
         }
