@@ -10,3 +10,6 @@
 -keep,allowobfuscation class com.github.houbb.pinyin.** {
     public <init>();
 }
+
+# ScrobbleManager uses coroutine lambdas that R8 may strip as unreachable.
+-keep class com.metrolist.shared.utils.ScrobbleManager$** { *; }

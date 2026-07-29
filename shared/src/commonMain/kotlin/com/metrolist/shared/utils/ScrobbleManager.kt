@@ -153,26 +153,30 @@ class ScrobbleManager internal constructor(
         val timestamp = songStartedAtTimestamp
         val submissionId = "$timestamp:$generation:${clock()}"
 
-        scope.launch(Dispatchers.IO) {
-            var shouldMarkScrobbled = false
-            try {
-                accounts.forEach { account ->
-                    val result = submit(account, artist, track, timestamp, album, albumArtist, duration)
-                    handleFailure(account, result.exceptionOrNull(), submissionId, track, artist, album, albumArtist, duration, timestamp)
-                }
-                shouldMarkScrobbled = true
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                shouldMarkScrobbled = true
-            } finally {
-                scope.launch {
-                    if (generation == songGeneration) {
-                        if (shouldMarkScrobbled) isScrobbled = true
-                        isScrobblePending = false
+        try {
+            scope.launch(Dispatchers.IO) {
+                var shouldMarkScrobbled = false
+                try {
+                    accounts.forEach { account ->
+                        val result = submit(account, artist, track, timestamp, album, albumArtist, duration)
+                        handleFailure(account, result.exceptionOrNull(), submissionId, track, artist, album, albumArtist, duration, timestamp)
+                    }
+                    shouldMarkScrobbled = true
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    shouldMarkScrobbled = true
+                } finally {
+                    scope.launch {
+                        if (generation == songGeneration) {
+                            if (shouldMarkScrobbled) isScrobbled = true
+                            isScrobblePending = false
+                        }
                     }
                 }
             }
+        } catch (_: Throwable) {
+            isScrobblePending = false
         }
     }
 
