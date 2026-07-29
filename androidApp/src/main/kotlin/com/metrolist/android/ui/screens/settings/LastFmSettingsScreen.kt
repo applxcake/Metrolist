@@ -277,7 +277,14 @@ fun LastFmSettingsScreen(onNavigateBack: () -> Unit) {
                                         showLoginSheet = false
                                     }
                                 }.onFailure { e ->
-                                    loginError = e.message ?: loginFailed
+                                    loginError =
+                                        if (e.message?.contains("error (4)") == true ||
+                                            e.message?.contains("Authentication Failed") == true
+                                        ) {
+                                            "Invalid username or password. Please check your Last.fm credentials."
+                                        } else {
+                                            e.message ?: loginFailed
+                                        }
                                 }
                             isLoading = false
                         }

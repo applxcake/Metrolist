@@ -56,6 +56,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,13 +79,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.runtime.collectAsState
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.DiscordRpcState
-import com.metrolist.shared.discord.DiscordUser
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
+import com.metrolist.shared.discord.DiscordUser
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -321,17 +321,20 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
 fun DiscordSettingsScreen(colorScheme: ColorScheme) {
     val coroutineScope = rememberCoroutineScope()
     var showLoginDialog by remember { mutableStateOf<com.metrolist.shared.discord.DiscordAuthSession?>(null) }
-    
-    val accessToken by com.metrolist.shared.discord.DiscordRpcManager.accessTokenFlow.collectAsState()
-    val currentUser: com.metrolist.shared.discord.DiscordUser? by com.metrolist.shared.discord.DiscordRpcManager.currentUser.collectAsState()
-    val connectionStatus by com.metrolist.shared.discord.DiscordRpcManager.connectionStatus.collectAsState()
+
+    val accessToken by com.metrolist.shared.discord.DiscordRpcManager.accessTokenFlow
+        .collectAsState()
+    val currentUser: com.metrolist.shared.discord.DiscordUser? by com.metrolist.shared.discord.DiscordRpcManager.currentUser
+        .collectAsState()
+    val connectionStatus by com.metrolist.shared.discord.DiscordRpcManager.connectionStatus
+        .collectAsState()
     val isLoggedIn = accessToken != null
-    
+
     if (showLoginDialog != null) {
         com.metrolist.desktop.ui.screens.DiscordLoginDialog(
             session = showLoginDialog!!,
             onDismissRequest = { showLoginDialog = null },
-            onComplete = { showLoginDialog = null }
+            onComplete = { showLoginDialog = null },
         )
     }
 
@@ -352,11 +355,12 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(Modifier.weight(1f)) {
-                    val statusText = when(connectionStatus) {
-                        com.metrolist.shared.discord.DiscordRpcManager.Status.Connected -> "Connected"
-                        com.metrolist.shared.discord.DiscordRpcManager.Status.Authorizing -> "Authorizing..."
-                        else -> if (isLoggedIn) "Disconnected" else "Not logged in"
-                    }
+                    val statusText =
+                        when (connectionStatus) {
+                            com.metrolist.shared.discord.DiscordRpcManager.Status.Connected -> "Connected"
+                            com.metrolist.shared.discord.DiscordRpcManager.Status.Authorizing -> "Authorizing..."
+                            else -> if (isLoggedIn) "Disconnected" else "Not logged in"
+                        }
                     Text(
                         if (isLoggedIn) currentUser?.name ?: currentUser?.username ?: "Logged in" else "Not logged in",
                         style = MaterialTheme.typography.bodyLarge,
@@ -367,13 +371,16 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
 
                 if (isLoggedIn) {
                     OutlinedButton(onClick = {
-                        com.metrolist.shared.discord.DiscordRpcManager.logout()
+                        com.metrolist.shared.discord.DiscordRpcManager
+                            .logout()
                     }) {
                         Text("Logout")
                     }
                 } else {
                     Button(onClick = {
-                        showLoginDialog = com.metrolist.shared.discord.DiscordRpcManager.auth.createSession()
+                        showLoginDialog =
+                            com.metrolist.shared.discord.DiscordRpcManager.auth
+                                .createSession()
                     }) {
                         Text("Login")
                     }
@@ -389,7 +396,7 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 checked = DiscordRpcState.discordRpcEnabled,
                 onCheckedChange = { DiscordRpcState.toggleDiscordRpc(it) },
                 colorScheme = colorScheme,
-                enabled = isLoggedIn
+                enabled = isLoggedIn,
             )
 
             if (DiscordRpcState.discordRpcEnabled) {
@@ -836,7 +843,16 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                                     val session = resp.session ?: return@onSuccess
                                     ScrobbleSessions.connectLastFm(session.name, session.key)
                                     showLoginDialog = false
-                                }.onFailure { e -> errorMsg = e.message ?: "Login failed" }
+                                }.onFailure { e ->
+                                    errorMsg =
+                                        if (e.message?.contains("error (4)") == true ||
+                                            e.message?.contains("Authentication Failed") == true
+                                        ) {
+                                            "Invalid username or password. Please check your Last.fm credentials."
+                                        } else {
+                                            e.message ?: "Login failed"
+                                        }
+                                }
                             isLoggingIn = false
                         }
                     },

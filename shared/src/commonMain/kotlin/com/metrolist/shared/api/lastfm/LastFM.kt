@@ -91,7 +91,7 @@ object LastFM {
 
     private fun generateSignature(params: Map<String, String>): String {
         val signature = params.toSortedMap().entries.joinToString("") { it.key + it.value } + secret
-        return MessageDigest.getInstance("MD5").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
+        return MessageDigest.getInstance("MD5").digest(signature.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
     suspend fun getMobileSession(
@@ -130,7 +130,9 @@ object LastFM {
 
             try {
                 json.decodeFromJsonElement<LastFmAuthResponse>(jsonElement).also {
-                    check(it.session != null && it.session.key.isNotBlank() && it.session.name.isNotBlank()) { "Last.fm returned an invalid session" }
+                    check(
+                        it.session != null && it.session.key.isNotBlank() && it.session.name.isNotBlank(),
+                    ) { "Last.fm returned an invalid session" }
                 }
             } catch (e: Exception) {
                 throw Exception("Failed to parse Last.fm success response: ${e.message}")
