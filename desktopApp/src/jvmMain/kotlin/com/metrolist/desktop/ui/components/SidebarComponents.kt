@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -154,7 +153,7 @@ private fun SidebarHeader(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = if (isSidebarExpanded) Alignment.Start else Alignment.CenterHorizontally,
     ) {
-        // 1. Menu Header (Expand/Collapse toggle button - M3 Standard)
+        // Menu Header
         if (isSidebarExpanded) {
             Row(
                 modifier =
@@ -234,7 +233,7 @@ private fun SidebarHeader(
             }
         }
 
-        // 2. Search FAB / Extended FAB (M3 Expressive Navigation Rail FAB spec - 16dp rounded corners squircle)
+        // Search FAB / Extended FAB
         if (showSearchInSidebar) {
             Spacer(Modifier.height(4.dp))
             if (isSidebarExpanded) {
@@ -254,7 +253,7 @@ private fun SidebarHeader(
                         )
                     },
                     expanded = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.large,
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -283,7 +282,7 @@ private fun SidebarHeader(
                                 },
                         containerColor = colorScheme.primaryContainer,
                         contentColor = colorScheme.onPrimaryContainer,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.large,
                         elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
                     ) {
                         Icon(
