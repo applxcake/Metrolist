@@ -98,6 +98,7 @@ fun LyricsView(
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
     onLyricsClosed: () -> Unit = {},
+    songId: Any? = null,
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
@@ -286,11 +287,22 @@ fun LyricsView(
             calculateLyricsPlaybackListIndex(lyricsItemIndex, predictiveLineIndex, lyricsPosition, shouldFollowPlayback)
         }
 
-    LaunchedEffect(lyrics) {
-        if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
-    }
+    val currentSongKey = songId?.toString()
+    var lastHandledSongKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val lazyListState = rememberLazyListState()
+
+    LaunchedEffect(currentSongKey) {
+        if (currentSongKey != null) {
+            if (lastHandledSongKey != null && lastHandledSongKey != currentSongKey) {
+                if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
+                if (lyrics.isNotEmpty()) {
+                    lazyListState.scrollToItem(0, 0)
+                }
+            }
+            lastHandledSongKey = currentSongKey
+        }
+    }
 
     val scrollInCode = remember { mutableStateOf(false) }
     val isManualScrolling by remember {
@@ -375,6 +387,15 @@ fun LyricsView(
                 else -> {
                     if (!isLrcSynced) {
                         val plainScrollState = rememberScrollState()
+                        var lastHandledUnsyncedKey by rememberSaveable { mutableStateOf<String?>(null) }
+                        LaunchedEffect(currentSongKey) {
+                            if (currentSongKey != null) {
+                                if (lastHandledUnsyncedKey != null && lastHandledUnsyncedKey != currentSongKey) {
+                                    plainScrollState.scrollTo(0)
+                                }
+                                lastHandledUnsyncedKey = currentSongKey
+                            }
+                        }
                         Column(
                             modifier =
                                 Modifier

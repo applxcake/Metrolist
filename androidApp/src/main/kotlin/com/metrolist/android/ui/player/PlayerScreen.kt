@@ -1917,6 +1917,7 @@ private fun LyricsViewWithPosition(
         onSeek = onSeek,
         isLoading = isLoading,
         textColor = textColor,
+        songId = uiState.currentSong?.id,
     )
 }
 

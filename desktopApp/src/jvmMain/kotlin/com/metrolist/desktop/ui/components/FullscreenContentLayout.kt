@@ -215,6 +215,7 @@ private fun LyricsSection() {
             isLoading = LyricsState.isLyricsLoading,
             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
             textSizeMultiplier = 1.2f,
+            songId = PlayerState.currentTrack?.id,
             isSelectionMode = isSelectionMode,
             selectedIndices = selectedIndices.toSet(),
             onToggleSelection = { idx ->

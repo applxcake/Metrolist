@@ -343,6 +343,7 @@ fun LyricsDrawer(
                         onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                         isLoading = LyricsState.isLyricsLoading,
                         onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
+                        songId = PlayerState.currentTrack?.id,
                         isSelectionMode = isSelectionMode,
                         selectedIndices = selectedIndices.toSet(),
                         onToggleSelection = { idx ->
