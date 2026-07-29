@@ -8,7 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -655,8 +654,6 @@ fun MetrolistApp(
                     }
                 }
 
-                SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalSharedTransitionScope provides this@SharedTransitionLayout) {
                         Box(
                             modifier =
                                 Modifier
@@ -1000,19 +997,18 @@ fun MetrolistApp(
                                 }
                             }
 
-                            if (!useNavigationRail) {
-                                BottomBar(
-                                    navigator = navigator,
-                                    navigationState = navigationState,
-                                    playerBottomSheetState = playerBottomSheetState,
-                                    navigationBarHeight = navigationBarHeight,
-                                    navigationBarContentHeight = navigationBarContentHeight,
-                                    onSearchLongClick = { navigator.navigate(Screen.Recognition) },
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                )
-                            }
                         }
-                    }
+
+                if (!useNavigationRail) {
+                    BottomBar(
+                        navigator = navigator,
+                        navigationState = navigationState,
+                        playerBottomSheetState = playerBottomSheetState,
+                        navigationBarHeight = navigationBarHeight,
+                        navigationBarContentHeight = navigationBarContentHeight,
+                        onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
 
                 if (sideMenuOpen || sideMenuProgress > 0.001f) {

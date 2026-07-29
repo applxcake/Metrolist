@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.SharedTransitionLayout
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.extensions.isInternetConnected
@@ -97,7 +99,11 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.animation.ExperimentalSharedTransitionApi::class,
+)
 @Composable
 fun LibraryScreen(
     onNavigateToAlbum: (String) -> Unit = {},
@@ -377,79 +383,80 @@ fun LibraryScreen(
     }
 
     val content: @Composable () -> Unit = {
-        LibraryContent(
-            text =
-                LibraryContentText(
-                    filterLabels =
-                        mapOf(
-                            LibraryFilter.PLAYLISTS to stringResource(R.string.playlists),
-                            LibraryFilter.OWNED to stringResource(R.string.library_filter_owned),
-                            LibraryFilter.ARTISTS to stringResource(R.string.artists),
-                            LibraryFilter.ALBUMS to stringResource(R.string.albums),
-                            LibraryFilter.PODCASTS to stringResource(R.string.podcasts),
-                        ),
-                    sortLabels =
-                        mapOf(
-                            LibrarySortType.RECENTLY_ADDED to stringResource(R.string.sort_by_create_date),
-                            LibrarySortType.NAME to stringResource(R.string.sort_by_name),
-                            LibrarySortType.LAST_UPDATED to stringResource(R.string.library_sort_updated),
-                        ),
-                    empty = stringResource(R.string.library_empty),
-                    newPlaylist = stringResource(R.string.new_playlist),
-                    sortOptions = stringResource(R.string.sort_options),
-                    grid = stringResource(R.string.grid_view),
-                    list = stringResource(R.string.list_view),
-                    artist = stringResource(R.string.artist),
-                ),
-            items = uiState.items,
-            autoPlaylists = autoPlaylists,
-            hiddenItemKeys = hiddenItemKeys,
-            isLoading = uiState.isLoading,
-            isGridView = isGridView,
-            selectedFilter = selectedFilter,
-            sortType = sortType,
-            topPadding = topPadding,
-            compactGrid = !isLandscape,
-            onFilterChange = { selectedFilter = it },
-            onGridViewChange = {
-                isGridView = it
-                Settings.shared.libraryGridView = it
-            },
-            onSortTypeChange = { sortType = it },
-            onItemClick = { item ->
-                handleItemClick(
-                    item,
-                    onNavigateToAlbum,
-                    onNavigateToArtist,
-                    onNavigateToPlaylist,
-                    onNavigateToPodcast,
-                    playerConnection,
-                    scope,
-                )
-            },
-            onAutoPlaylistClick = {
-                if (it == "uploaded") UploadNotificationState.markSeen()
-                onNavigateToAutoPlaylist?.invoke(it)
-            },
-            itemContainer = { hiddenItem, item, onClick, itemContent ->
-                val shape = if (item is ArtistItem) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .combinedClickable(
-                            onClick = onClick,
-                            onLongClickLabel = moreOptionsLabel,
-                            onLongClick = { menuItem = hiddenItem to item },
-                        ).padding(6.dp),
-                ) {
-                    itemContent()
-                }
-            },
-            onCreatePlaylist = if (viewModel.canManagePlaylists) ({ showCreateDialog = true }) else null,
-            bottomPadding = bottomInset,
-            extraBottomPadding = 0.dp,
-        )
+        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+            LibraryContent(
+                text =
+                    LibraryContentText(
+                        filterLabels =
+                            mapOf(
+                                LibraryFilter.PLAYLISTS to stringResource(R.string.playlists),
+                                LibraryFilter.OWNED to stringResource(R.string.library_filter_owned),
+                                LibraryFilter.ARTISTS to stringResource(R.string.artists),
+                                LibraryFilter.ALBUMS to stringResource(R.string.albums),
+                                LibraryFilter.PODCASTS to stringResource(R.string.podcasts),
+                            ),
+                        sortLabels =
+                            mapOf(
+                                LibrarySortType.RECENTLY_ADDED to stringResource(R.string.sort_by_create_date),
+                                LibrarySortType.NAME to stringResource(R.string.sort_by_name),
+                                LibrarySortType.LAST_UPDATED to stringResource(R.string.library_sort_updated),
+                            ),
+                        empty = stringResource(R.string.library_empty),
+                        sortOptions = stringResource(R.string.sort_options),
+                        grid = stringResource(R.string.grid_view),
+                        list = stringResource(R.string.list_view),
+                        artist = stringResource(R.string.artist),
+                    ),
+                items = uiState.items,
+                autoPlaylists = autoPlaylists,
+                hiddenItemKeys = hiddenItemKeys,
+                isLoading = uiState.isLoading,
+                isGridView = isGridView,
+                selectedFilter = selectedFilter,
+                sortType = sortType,
+                topPadding = topPadding,
+                compactGrid = !isLandscape,
+                onFilterChange = { selectedFilter = it },
+                onGridViewChange = {
+                    isGridView = it
+                    Settings.shared.libraryGridView = it
+                },
+                onSortTypeChange = { sortType = it },
+                onItemClick = { item ->
+                    handleItemClick(
+                        item,
+                        onNavigateToAlbum,
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope,
+                    )
+                },
+                onAutoPlaylistClick = {
+                    if (it == "uploaded") UploadNotificationState.markSeen()
+                    onNavigateToAutoPlaylist?.invoke(it)
+                },
+                itemContainer = { hiddenItem, item, onClick, itemContent ->
+                    val shape = if (item is ArtistItem) RoundedCornerShape(16.dp) else RoundedCornerShape(12.dp)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .combinedClickable(
+                                onClick = onClick,
+                                onLongClickLabel = moreOptionsLabel,
+                                onLongClick = { menuItem = hiddenItem to item },
+                            ).padding(6.dp),
+                    ) {
+                        itemContent()
+                    }
+                },
+                sharedTransitionScope = this,
+                bottomPadding = bottomInset,
+                extraBottomPadding = 0.dp,
+            )
+        }
     }
 
     menuItem?.let { (hiddenItem, item) ->
@@ -591,23 +598,37 @@ fun LibraryScreen(
         )
     }
 
-    if (isLandscape) {
-        Box(Modifier.fillMaxSize()) { content() }
-    } else {
-        val refreshState = rememberPullToRefreshState()
-        PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = { if (networkAvailable) viewModel.refresh() },
-            state = refreshState,
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = refreshState,
-                    isRefreshing = uiState.isRefreshing,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = topPadding),
-                )
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) { content() }
+    Box(Modifier.fillMaxSize()) {
+        if (isLandscape) {
+            Box(Modifier.fillMaxSize()) { content() }
+        } else {
+            val refreshState = rememberPullToRefreshState()
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = { if (networkAvailable) viewModel.refresh() },
+                state = refreshState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = refreshState,
+                        isRefreshing = uiState.isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = topPadding),
+                    )
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) { content() }
+        }
+
+        if (viewModel.canManagePlaylists) {
+            ExtendedFloatingActionButton(
+                onClick = { showCreateDialog = true },
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.new_playlist)) },
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = bottomInset + 16.dp),
+            )
+        }
     }
 
     if (showCreateDialog) {

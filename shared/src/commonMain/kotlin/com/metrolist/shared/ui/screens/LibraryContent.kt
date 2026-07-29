@@ -1,8 +1,13 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionScope.SharedContentState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -31,7 +36,6 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
@@ -92,7 +96,6 @@ data class LibraryContentText(
     val filterLabels: Map<LibraryFilter, String>,
     val sortLabels: Map<LibrarySortType, String>,
     val empty: String,
-    val newPlaylist: String,
     val sortOptions: String,
     val grid: String,
     val list: String,
@@ -108,6 +111,7 @@ data class LibraryAutoPlaylist(
     val badge: String? = null,
 )
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun LibraryContent(
     text: LibraryContentText,
@@ -126,7 +130,7 @@ fun LibraryContent(
     onItemClick: (YTItem) -> Unit,
     onAutoPlaylistClick: (String) -> Unit,
     itemContainer: @Composable (HiddenLibraryItem, YTItem?, () -> Unit, @Composable () -> Unit) -> Unit,
-    onCreatePlaylist: (() -> Unit)?,
+    sharedTransitionScope: SharedTransitionScope? = null,
     bottomPadding: Dp = 0.dp,
     extraBottomPadding: Dp = 96.dp,
     modifier: Modifier = Modifier,
@@ -185,7 +189,7 @@ fun LibraryContent(
                     null,
                     { onAutoPlaylistClick(playlist.type) },
                 ) {
-                    AutoPlaylistItem(playlist, isGridView)
+                    AutoPlaylistItem(playlist, isGridView, sharedTransitionScope)
                 }
             }
             if (visibleItems.isEmpty()) {
@@ -225,23 +229,13 @@ fun LibraryContent(
                             text = text,
                             item = item,
                             isGridView = isGridView,
+                            sharedTransitionScope = sharedTransitionScope,
                         )
                     }
                 }
             }
         }
 
-        onCreatePlaylist?.let { create ->
-            ExtendedFloatingActionButton(
-                onClick = create,
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(text.newPlaylist) },
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = bottomPadding + 16.dp),
-            )
-        }
     }
 }
 
@@ -352,24 +346,90 @@ private fun LibrarySortType.next(): LibrarySortType =
         LibrarySortType.LAST_UPDATED -> LibrarySortType.RECENTLY_ADDED
     }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun SharedTransitionScope?.sharedElementModifier(
+    state: SharedContentState?,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+): Modifier = if (this != null && state != null) {
+    with(this) {
+        Modifier.sharedElement(
+            sharedContentState = state,
+            animatedVisibilityScope = animatedVisibilityScope,
+        )
+    }
+} else {
+    Modifier
+}
+
+@Composable
+private fun SharedTransitionScope?.rememberKey(key: String): SharedContentState? =
+    this?.let { with(it) { rememberSharedContentState(key) } }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AutoPlaylistItem(
     playlist: LibraryAutoPlaylist,
     isGridView: Boolean,
+    sharedTransitionScope: SharedTransitionScope?,
 ) {
+    val artworkRadius = if (isGridView) 12.dp else 4.dp
+    val prefix = "library_auto_"
+    val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
+    val titleState = sharedTransitionScope.rememberKey("${prefix}title_${playlist.type}")
+    val subtitleState = sharedTransitionScope.rememberKey("${prefix}subtitle_${playlist.type}")
+    val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
+
     AnimatedContent(
         targetState = isGridView,
-        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
+        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library auto playlist layout",
     ) { grid ->
+        val artworkModifier = sharedTransitionScope.sharedElementModifier(
+            state = artworkState,
+            animatedVisibilityScope = this@AnimatedContent,
+        )
+        val titleModifier = sharedTransitionScope.sharedElementModifier(
+            state = titleState,
+            animatedVisibilityScope = this@AnimatedContent,
+        )
+        val subtitleModifier = sharedTransitionScope.sharedElementModifier(
+            state = subtitleState,
+            animatedVisibilityScope = this@AnimatedContent,
+        )
+        val iconModifier = sharedTransitionScope.sharedElementModifier(
+            state = iconState,
+            animatedVisibilityScope = this@AnimatedContent,
+        )
+
         if (grid) {
             Box(Modifier.fillMaxWidth()) {
-                GridCard(playlist.title, playlist.subtitle, null, playlist.icon)
+                GridCard(
+                    title = playlist.title,
+                    subtitle = playlist.subtitle,
+                    thumbnail = null,
+                    icon = playlist.icon,
+                    artworkModifier = artworkModifier,
+                    artworkShape = RoundedCornerShape(artworkRadius),
+                    titleModifier = titleModifier,
+                    subtitleModifier = subtitleModifier,
+                    iconModifier = iconModifier,
+                )
                 playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
             }
         } else {
             Box(Modifier.fillMaxWidth()) {
-                ListCard(playlist.title, playlist.subtitle, null, playlist.icon)
+                ListCard(
+                    title = playlist.title,
+                    subtitle = playlist.subtitle,
+                    thumbnail = null,
+                    icon = playlist.icon,
+                    artworkModifier = artworkModifier,
+                    artworkShape = RoundedCornerShape(artworkRadius),
+                    titleModifier = titleModifier,
+                    subtitleModifier = subtitleModifier,
+                    iconModifier = iconModifier,
+                )
                 playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) }
             }
         }
@@ -391,11 +451,13 @@ private fun AutoPlaylistBadge(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun LibraryItem(
     text: LibraryContentText,
     item: YTItem,
     isGridView: Boolean,
+    sharedTransitionScope: SharedTransitionScope?,
 ) {
     val subtitle =
         when (item) {
@@ -408,15 +470,44 @@ private fun LibraryItem(
             else -> ""
         }
     val isArtist = item is ArtistItem
+    val artworkRadius = if (isGridView) 12.dp else 4.dp
+    val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
+    val titleState = sharedTransitionScope.rememberKey("library_title_${item.id}")
+    val subtitleState = sharedTransitionScope.rememberKey("library_subtitle_${item.id}")
+
     AnimatedContent(
         targetState = isGridView,
-        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
+        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library item layout",
     ) { grid ->
+        val artworkModifier = sharedTransitionScope.sharedElementModifier(
+            state = artworkState,
+            animatedVisibilityScope = this@AnimatedContent,
+        )
+        val titleModifier = sharedTransitionScope.sharedElementModifier(
+            state = titleState,
+            animatedVisibilityScope = this@AnimatedContent,
+        )
+        val subtitleModifier = sharedTransitionScope.sharedElementModifier(
+            state = subtitleState,
+            animatedVisibilityScope = this@AnimatedContent,
+        )
+
+        val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
         if (grid) {
-            GridCard(item.title, subtitle, item.thumbnail, null, isArtist = isArtist)
+            GridCard(
+                title = item.title, subtitle = subtitle, thumbnail = item.thumbnail, icon = null,
+                isArtist = isArtist,
+                artworkModifier = artworkModifier, artworkShape = artworkShape,
+                titleModifier = titleModifier, subtitleModifier = subtitleModifier,
+            )
         } else {
-            ListCard(item.title, subtitle, item.thumbnail, null, isArtist = isArtist)
+            ListCard(
+                title = item.title, subtitle = subtitle, thumbnail = item.thumbnail, icon = null,
+                isArtist = isArtist,
+                artworkModifier = artworkModifier, artworkShape = artworkShape,
+                titleModifier = titleModifier, subtitleModifier = subtitleModifier,
+            )
         }
     }
 }
@@ -428,13 +519,24 @@ private fun GridCard(
     thumbnail: String?,
     icon: ImageVector?,
     isArtist: Boolean = false,
+    artworkModifier: Modifier = Modifier,
+    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(12.dp),
+    titleModifier: Modifier = Modifier,
+    subtitleModifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
 ) {
-    val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(12.dp)
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Artwork(thumbnail, icon, Modifier.fillMaxWidth().aspectRatio(1f), 56.dp, 12.dp, shape = artworkShape)
+        Artwork(
+            thumbnail, icon,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(artworkModifier),
+            iconSize = 56.dp,
+            cornerRadius = 12.dp,
+            shape = artworkShape,
+            iconModifier = iconModifier,
+        )
         Spacer(Modifier.height(6.dp))
         Text(
             title,
@@ -443,6 +545,7 @@ private fun GridCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+            modifier = titleModifier,
         )
         if (subtitle.isNotEmpty()) {
             Text(
@@ -452,6 +555,7 @@ private fun GridCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+                modifier = subtitleModifier,
             )
         }
     }
@@ -464,16 +568,33 @@ private fun ListCard(
     thumbnail: String?,
     icon: ImageVector?,
     isArtist: Boolean = false,
+    artworkModifier: Modifier = Modifier,
+    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(4.dp),
+    titleModifier: Modifier = Modifier,
+    subtitleModifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
 ) {
-    val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(4.dp)
     Row(
         Modifier.fillMaxWidth().height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(thumbnail, icon, Modifier.size(48.dp), 24.dp, 4.dp, shape = artworkShape)
+        Artwork(
+            thumbnail, icon,
+            modifier = Modifier.size(48.dp).then(artworkModifier),
+            iconSize = 24.dp,
+            cornerRadius = 4.dp,
+            shape = artworkShape,
+            iconModifier = iconModifier,
+        )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 40.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = titleModifier,
+            )
             if (subtitle.isNotEmpty()) {
                 Text(
                     subtitle,
@@ -481,6 +602,7 @@ private fun ListCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = subtitleModifier,
                 )
             }
         }
@@ -495,12 +617,13 @@ private fun Artwork(
     iconSize: Dp,
     cornerRadius: Dp,
     shape: Shape = RoundedCornerShape(cornerRadius),
+    iconModifier: Modifier = Modifier,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize).then(iconModifier), tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
     }
 }

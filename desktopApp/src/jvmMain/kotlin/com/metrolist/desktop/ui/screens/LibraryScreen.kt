@@ -22,6 +22,8 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -249,8 +251,18 @@ fun LibraryScreen(
                     }
                 }
             },
-            onCreatePlaylist = if (GlobalYouTubeRepository.instance.canManagePlaylists()) ({ showCreateDialog = true }) else null,
         )
+        if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
+            ExtendedFloatingActionButton(
+                onClick = { showCreateDialog = true },
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                text = { Text("New playlist") },
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 16.dp),
+            )
+        }
         if (hiddenItems.isNotEmpty()) {
             TextButton(
                 onClick = { showHiddenItems = true },
@@ -341,7 +353,6 @@ private val desktopLibraryContentText =
                 LibrarySortType.LAST_UPDATED to "Updated",
             ),
         empty = "Your library is empty",
-        newPlaylist = "New playlist",
         sortOptions = "Sort options",
         grid = "Grid",
         list = "List",
