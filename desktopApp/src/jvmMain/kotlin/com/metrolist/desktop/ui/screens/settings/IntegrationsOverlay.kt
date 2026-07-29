@@ -88,6 +88,7 @@ import com.metrolist.shared.api.listenbrainz.ListenBrainz
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import com.metrolist.shared.utils.ScrobbleProvider
 import com.metrolist.shared.utils.ScrobbleSessions
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +103,7 @@ private enum class IntegrationSection(
     val screen: @Composable (ColorScheme) -> Unit,
 ) {
     DISCORD("Discord", "Rich presence and status", MetrolistIcons.Outlined.Forum, { cs -> DiscordSettingsScreen(cs) }),
-    LASTFM("Last.fm", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs -> LastFmSettingsScreen(cs) }),
+    LASTFM("Last.fm", "Music scrobbling and stats", MetrolistIconsBrand.LastFm, { cs -> LastFmSettingsScreen(cs) }),
     LISTEN_BRAINZ("ListenBrainz", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs ->
         ListenBrainzSettingsScreen(cs)
     }),
