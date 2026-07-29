@@ -302,7 +302,8 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
-        val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
+        val autoCompact = isCompactBreakpoint || widthClass == LayoutConstants.WidthClass.MEDIUM || maxWidth < 840.dp
+        val effectiveSidebarExpanded = isSidebarExpanded && !autoCompact
         val sidebarVisible = !isCompactBreakpoint
         val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
@@ -468,7 +469,8 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
-        val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
+        val autoCompact = isCompactBreakpoint || widthClass == LayoutConstants.WidthClass.MEDIUM || maxWidth < 840.dp
+        val effectiveSidebarExpanded = isSidebarExpanded && !autoCompact
         val sidebarVisible = !isCompactBreakpoint
         val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
@@ -597,7 +599,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCompactBreakpoint = widthClass.isCompact
         val isSmallWindow = isCompactBreakpoint || widthClass == LayoutConstants.WidthClass.MEDIUM || maxWidth < 840.dp
-        val effectiveSidebarExpanded = isSidebarExpanded && !isCompactBreakpoint
+        val effectiveSidebarExpanded = isSidebarExpanded && !isSmallWindow
         val sidebarW = sidebarWidth(effectiveSidebarExpanded)
 
         Column(Modifier.fillMaxSize()) {
