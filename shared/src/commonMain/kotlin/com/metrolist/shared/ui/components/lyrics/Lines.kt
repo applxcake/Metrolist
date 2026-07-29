@@ -103,11 +103,17 @@ internal fun InlineLyricsLine(
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
     val activeAlpha = 1f
-    val focusedAlpha = 0.15f
+    val focusedAlpha = if (isSelectionMode) 0.35f else 0.15f
     val targetAlpha =
-        if (isActive || isSelectionMode) {
+        if (isActive) {
             activeAlpha
-        } else if (isAutoScrollEnabled) {
+        } else if (isSelectionMode) {
+            when (distance) {
+                0, 1 -> 0.45f
+                2, 3 -> 0.40f
+                else -> 0.35f
+            }
+        } else if (isLrcSynced) {
             when (distance) {
                 0 -> focusedAlpha
                 1, 2 -> 0.12f
@@ -126,15 +132,15 @@ internal fun InlineLyricsLine(
         label = "lyricsLineAlpha",
     )
     val visibilityFactor by animateFloatAsState(
-        if (isActive || isSelectionMode) 1f else 0f,
+        if (distance <= 2 || isSelectionMode) 1f else 0f,
         tween(250, easing = FastOutSlowInEasing),
         label = "lyricsLineVisibility",
     )
 
     val targetScale =
-        if (isActive || isSelectionMode) {
+        if (isActive) {
             1.0f
-        } else if (isAutoScrollEnabled) {
+        } else if (isLrcSynced) {
             when (distance) {
                 0, 1 -> 0.97f
                 2, 3 -> 0.93f
@@ -248,7 +254,7 @@ internal fun InlineLyricsLine(
 
             val mainContent: @Composable () -> Unit = {
                 // Main vocal
-                if (isWordAnimEnabled && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode) {
+                if (isWordAnimEnabled && distance <= 2 && !mainWords.isNullOrEmpty()) {
                     WordLevelLyrics(
                         mainText = mainText,
                         words = mainWords,
@@ -279,7 +285,7 @@ internal fun InlineLyricsLine(
                 if (hasBg && bgText.isNotBlank()) {
                     val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
                     AnimatedVisibility(
-                        visible = isActive || isSelectionMode,
+                        visible = distance <= 2 || isSelectionMode,
                         enter =
                             fadeIn(tween(350, easing = FastOutSlowInEasing)) +
                                 expandVertically(
@@ -299,7 +305,7 @@ internal fun InlineLyricsLine(
                                         bottom = if (bgBeforeMain) bgMargin else 0.dp,
                                     ).graphicsLayer { alpha = targetBgAlpha },
                         ) {
-                            if (isWordAnimEnabled && isActive && bgWords.isNotEmpty() && !isSelectionMode) {
+                            if (isWordAnimEnabled && distance <= 2 && bgWords.isNotEmpty()) {
                                 WordLevelLyrics(
                                     mainText = bgText,
                                     words = bgWords,
@@ -375,7 +381,7 @@ internal fun InlineLyricsLine(
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                     ) {
-                        if (isActive && isWordAnimEnabled && !isSelectionMode && !origWords.isNullOrEmpty()) {
+                        if (distance <= 2 && isWordAnimEnabled && !origWords.isNullOrEmpty()) {
                             WordLevelLyrics(
                                 mainText = entry.text,
                                 words = origWords,
@@ -411,7 +417,7 @@ internal fun InlineLyricsLine(
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                     ) {
-                        if (isActive && isWordAnimEnabled && !isSelectionMode && !romanMainWords.isNullOrEmpty()) {
+                        if (distance <= 2 && isWordAnimEnabled && !romanMainWords.isNullOrEmpty()) {
                             WordLevelLyrics(
                                 mainText = romanMainText,
                                 words = romanMainWords,
@@ -447,7 +453,7 @@ internal fun InlineLyricsLine(
                 if (!romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()) {
                     val targetBgAlpha = (0.72f * visibilityFactor).coerceAtLeast(0.6f)
                     AnimatedVisibility(
-                        visible = isActive || isSelectionMode,
+                        visible = distance <= 2 || isSelectionMode,
                         enter =
                             fadeIn(tween(350, easing = FastOutSlowInEasing)) +
                                 expandVertically(
@@ -466,7 +472,7 @@ internal fun InlineLyricsLine(
                                     .padding(top = 4.dp)
                                     .graphicsLayer { alpha = targetBgAlpha },
                         ) {
-                            if (isActive && isWordAnimEnabled && !isSelectionMode && !romanBgWords.isNullOrEmpty()) {
+                            if (distance <= 2 && isWordAnimEnabled && !romanBgWords.isNullOrEmpty()) {
                                 WordLevelLyrics(
                                     mainText = romanBgText,
                                     words = romanBgWords,

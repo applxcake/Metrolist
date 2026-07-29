@@ -235,10 +235,10 @@ fun LyricsView(
             else -> TextAlign.Center
         }
 
-    val activeLinePosition = if (autoScrollRequested) lyricsPosition else Long.MIN_VALUE
+    val activeLinePosition = if (isLrcSynced) lyricsPosition else Long.MIN_VALUE
     val activeIndicesList =
-        remember(activeLinePosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, autoScrollRequested) {
-            if (!autoScrollRequested || !isLrcSynced || retimedLyrics.isEmpty()) {
+        remember(activeLinePosition, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced) {
+            if (!isLrcSynced || retimedLyrics.isEmpty()) {
                 emptyList()
             } else {
                 findActiveRetimedLineIndices(
@@ -495,7 +495,7 @@ fun LyricsView(
                                             is LyricsListItem.Line -> {
                                                 val entry = listItem.entry
                                                 val idx = listItem.index
-                                                val renderSyncedHighlights = shouldFollowPlayback && isAutoScrollEnabled
+                                                val renderSyncedHighlights = isLrcSynced
                                                 val isActive = if (!renderSyncedHighlights) true else activeLineIndices.contains(idx)
                                                 val signedDistance =
                                                     if (!renderSyncedHighlights) {
@@ -511,13 +511,11 @@ fun LyricsView(
                                                 val staggerDelayMs = (lineDistance * STAGGER_DELAY_INCREMENT_MS).coerceAtMost(200L)
                                                 val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
                                                 val lineCurrentPosition =
-                                                    if (renderSyncedHighlights && isActive && !entry.words.isNullOrEmpty() &&
-                                                        !isSelectionMode
-                                                    ) {
-                                                        lyricsPosition
-                                                    } else {
-                                                        0L
-                                                    }
+                                                     if (renderSyncedHighlights && lineDistance <= 2) {
+                                                         lyricsPosition
+                                                     } else {
+                                                         0L
+                                                     }
                                                 val isInteractive = isSelectionMode || Settings.shared.lyricsClickToSeek
 
                                                 val seekLine =
@@ -540,8 +538,8 @@ fun LyricsView(
                                                     staggerDelayMs = staggerDelayMs,
                                                     currentPosition = lineCurrentPosition,
                                                     adjustedEndTimeMs = adjustedEndTimeMs,
-                                                    isAutoScrollEnabled = renderSyncedHighlights,
-                                                    isLrcSynced = renderSyncedHighlights,
+                                                    isAutoScrollEnabled = isAutoScrollEnabled,
+                                                    isLrcSynced = isLrcSynced,
                                                     onSeek = seekLine,
                                                     isInteractive = isInteractive,
                                                     isSelected = selectedIndices.contains(idx),
