@@ -6,6 +6,7 @@
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,10 +31,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledIconButton
@@ -71,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -125,7 +130,14 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                 }
             var selectedNav by remember { mutableIntStateOf(0) }
 
-            PrimaryTabRow(selectedTabIndex = selectedNav) {
+            PrimaryTabRow(
+                selectedTabIndex = selectedNav,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                divider = {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                },
+            ) {
                 navItems.forEachIndexed { index, item ->
                     val hasBadge =
                         when (item) {
@@ -141,16 +153,28 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                     Tab(
                         selected = selectedNav == index,
                         onClick = { selectedNav = index },
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         icon = {
                             if (hasBadge) {
                                 BadgedBox(
-                                    badge = { Badge { Text(badgeCount.toString()) } },
-                                ) { Icon(item.icon, contentDescription = item.label) }
+                                    badge = {
+                                        Badge {
+                                            Text(badgeCount.toString(), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    },
+                                ) { Icon(item.icon, contentDescription = item.label, modifier = Modifier.size(20.dp)) }
                             } else {
-                                Icon(item.icon, contentDescription = item.label)
+                                Icon(item.icon, contentDescription = item.label, modifier = Modifier.size(20.dp))
                             }
                         },
-                        text = { Text(item.label) },
+                        text = {
+                            Text(
+                                item.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (selectedNav == index) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        },
                     )
                 }
             }
@@ -159,7 +183,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                 targetState = selectedNav,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) { navIndex ->
-                Box(contentAlignment = Alignment.TopCenter) {
+                Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
                     when (navItems.getOrNull(navIndex)) {
                         NavItem.Room -> {
                             RoomSection(
@@ -196,18 +220,22 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
     }
 
     if (showLeaveDialog) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showLeaveDialog = false },
-            title = { Text("Leave Room") },
-            text = { Text("Are you sure you want to leave this Listen Together session?") },
+            title = { Text("Leave Room", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to leave this Listen Together session?", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
-                Button(onClick = {
-                    manager.leaveRoom()
-                    showLeaveDialog = false
-                }) { Text("Leave") }
+                Button(
+                    onClick = {
+                        manager.leaveRoom()
+                        showLeaveDialog = false
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) { Text("Leave") }
             },
             dismissButton = {
-                TextButton(onClick = { showLeaveDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showLeaveDialog = false }, shape = CircleShape) { Text("Cancel") }
             },
         )
     }
@@ -253,23 +281,24 @@ private fun ListenTogetherWelcomeScreen(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
+                    .widthIn(max = 440.dp)
                     .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Box(
                         modifier =
                             Modifier
-                                .size(80.dp)
+                                .size(84.dp)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.radialGradient(
@@ -285,25 +314,28 @@ private fun ListenTogetherWelcomeScreen(
                         Icon(
                             MetrolistIcons.Default.Headphones,
                             contentDescription = null,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(44.dp),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
 
-                    Text(
-                        "Listen Together",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Listen Together",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
 
-                    Text(
-                        "Listen to music with friends in real-time",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                        Text(
+                            "Listen to music with friends in real-time",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
 
-                    HorizontalDivider()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     OutlinedTextField(
                         value = username,
@@ -312,14 +344,21 @@ private fun ListenTogetherWelcomeScreen(
                             manager.setUsername(it)
                         },
                         label = { Text("Username") },
+                        leadingIcon = {
+                            Icon(
+                                MetrolistIcons.Outlined.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = connectionState != ConnectionState.CONNECTING,
                         isError = username.isNotEmpty() && !usernameValid,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors =
                             OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             ),
                     )
@@ -327,10 +366,17 @@ private fun ListenTogetherWelcomeScreen(
                     OutlinedTextField(
                         value = roomCode,
                         onValueChange = {
-                            val filtered = it.filter { it.isLetterOrDigit() }.take(8)
+                            val filtered = it.filter { c -> c.isLetterOrDigit() }.take(8)
                             roomCode = filtered.uppercase()
                         },
                         label = { Text("Room Code") },
+                        leadingIcon = {
+                            Icon(
+                                MetrolistIcons.Default.Link,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = usernameValid,
@@ -341,10 +387,10 @@ private fun ListenTogetherWelcomeScreen(
                             } else {
                                 { Text("Room codes contain 8 characters") }
                             },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors =
                             OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             ),
                         keyboardOptions =
@@ -365,7 +411,9 @@ private fun ListenTogetherWelcomeScreen(
                     if (pairedRoomCode.isNotBlank()) {
                         OutlinedCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -374,11 +422,13 @@ private fun ListenTogetherWelcomeScreen(
                                 Text(
                                     "Paired devices",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     "Saved room: $pairedRoomCode",
                                     style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     if (autoJoinPairedRoom) "Auto-join is enabled for this device." else "Auto-join is disabled for this device.",
@@ -398,10 +448,12 @@ private fun ListenTogetherWelcomeScreen(
                                                     usernameValid && pairedRoomCode.length == 8 &&
                                                         connectionState != ConnectionState.CONNECTING,
                                                 modifier = Modifier.fillMaxWidth(),
+                                                shape = CircleShape,
                                             ) { Text("Join paired room") }
                                             OutlinedButton(
                                                 onClick = { AppState.copyToClipboard(pairedRoomCode) },
                                                 modifier = Modifier.fillMaxWidth(),
+                                                shape = CircleShape,
                                             ) { Text("Copy") }
                                         }
                                     } else {
@@ -414,7 +466,7 @@ private fun ListenTogetherWelcomeScreen(
                                                 enabled =
                                                     usernameValid && pairedRoomCode.length == 8 &&
                                                         connectionState != ConnectionState.CONNECTING,
-                                                shape = RoundedCornerShape(10.dp),
+                                                shape = CircleShape,
                                             ) {
                                                 Icon(
                                                     MetrolistIcons.Default.Link,
@@ -426,7 +478,7 @@ private fun ListenTogetherWelcomeScreen(
                                             }
                                             OutlinedButton(
                                                 onClick = { AppState.copyToClipboard(pairedRoomCode) },
-                                                shape = RoundedCornerShape(10.dp),
+                                                shape = CircleShape,
                                             ) {
                                                 Icon(
                                                     MetrolistIcons.Default.ContentCopy,
@@ -446,25 +498,27 @@ private fun ListenTogetherWelcomeScreen(
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val compactActions = maxWidth < 340.dp
                         if (compactActions) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = { if (usernameValid) manager.createRoom() },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
                                     enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    shape = CircleShape,
                                 ) { Text("Create Room") }
                                 Button(
                                     onClick = { if (roomCodeValid && usernameValid) manager.joinRoom(roomCode) },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
                                     enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    shape = CircleShape,
                                 ) { Text("Join Room") }
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Button(
                                     onClick = { if (usernameValid) manager.createRoom() },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).height(48.dp),
                                     enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = CircleShape,
                                 ) {
                                     Icon(MetrolistIcons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
@@ -475,9 +529,9 @@ private fun ListenTogetherWelcomeScreen(
                                     onClick = {
                                         if (roomCodeValid && usernameValid) manager.joinRoom(roomCode)
                                     },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).height(48.dp),
                                     enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = CircleShape,
                                 ) {
                                     Icon(MetrolistIcons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
@@ -518,8 +572,8 @@ private fun ListenTogetherWelcomeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { manager.forceReconnect() }) { Text("Retry") }
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(onClick = { manager.forceReconnect() }, shape = CircleShape) { Text("Retry") }
                 }
 
                 else -> {}
@@ -545,7 +599,7 @@ private fun RoomSection(
 
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         RoomHeaderCard(
             roomState = roomState,
@@ -560,16 +614,19 @@ private fun RoomSection(
         roomState?.roomCode?.let { roomCode ->
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
                         "Paired devices",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         if (pairedRoomCode == roomCode) {
@@ -581,7 +638,7 @@ private fun RoomSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AssistChip(
@@ -597,10 +654,15 @@ private fun RoomSection(
                                     modifier = Modifier.size(18.dp),
                                 )
                             },
+                            shape = CircleShape,
+                            colors =
+                                AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                ),
                         )
                         OutlinedButton(
                             onClick = { manager.copyRoomCode(roomCode) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CircleShape,
                         ) {
                             Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -613,11 +675,11 @@ private fun RoomSection(
 
         Row(
             modifier = Modifier.fillMaxSize().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 SectionLabel("Now Playing")
 
@@ -639,20 +701,22 @@ private fun RoomSection(
 
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 SectionLabel("Queue (${roomState?.queue?.size ?: 0})")
 
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 8.dp),
                 ) {
                     if (roomState?.queue.isNullOrEmpty()) {
                         item {
                             OutlinedCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                             ) {
                                 Box(
                                     modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -676,8 +740,8 @@ private fun RoomSection(
                         item {
                             FilledTonalButton(
                                 onClick = { showSuggestDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = CircleShape,
                             ) {
                                 Icon(MetrolistIcons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
@@ -701,7 +765,7 @@ private fun RoomSection(
     }
 }
 
-// ── Room Header ─────────────────────────────────────────────────────────
+// ── Room Header Card ───────────────────────────────────────────────────
 
 @Composable
 private fun RoomHeaderCard(
@@ -713,13 +777,13 @@ private fun RoomHeaderCard(
 ) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         colors =
             CardDefaults.elevatedCardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
             ),
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -727,51 +791,66 @@ private fun RoomHeaderCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "Listen Together",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
 
-                IconButton(onClick = onLeaveRoom) {
-                    Icon(
-                        MetrolistIcons.Default.Close,
-                        contentDescription = "Leave Room",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
+                ) {
+                    IconButton(onClick = onLeaveRoom, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            MetrolistIcons.Default.Close,
+                            contentDescription = "Leave Room",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.6f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val statusColor =
+                        when (connectionState) {
+                            ConnectionState.CONNECTED -> Color(0xFF4CAF50)
+                            ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.error
+                        }
+                    val statusText =
+                        when (connectionState) {
+                            ConnectionState.CONNECTED -> "Connected"
+                            ConnectionState.CONNECTING -> "Connecting..."
+                            ConnectionState.RECONNECTING -> "Reconnecting..."
+                            ConnectionState.DISCONNECTED -> "Disconnected"
+                            ConnectionState.ERROR -> "Connection Error"
+                        }
+
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val statusColor =
-                    when (connectionState) {
-                        ConnectionState.CONNECTED -> Color(0xFF4CAF50)
-                        ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondary
-                        else -> MaterialTheme.colorScheme.error
-                    }
-                val statusText =
-                    when (connectionState) {
-                        ConnectionState.CONNECTED -> "Connected"
-                        ConnectionState.CONNECTING -> "Connecting..."
-                        ConnectionState.RECONNECTING -> "Reconnecting..."
-                        ConnectionState.DISCONNECTED -> "Disconnected"
-                        ConnectionState.ERROR -> "Connection Error"
-                    }
-
-                Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    statusText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -780,15 +859,18 @@ private fun RoomHeaderCard(
             ) {
                 Column {
                     Text(
-                        "Room Code",
-                        style = MaterialTheme.typography.labelMedium,
+                        "ROOM CODE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                        letterSpacing = 1.5.sp,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = roomState?.roomCode ?: "",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         letterSpacing = 6.sp,
                     )
@@ -797,7 +879,12 @@ private fun RoomHeaderCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onCopyCode,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = CircleShape,
+                        colors =
+                            ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f)),
                     ) {
                         Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -807,7 +894,7 @@ private fun RoomHeaderCard(
                     if (connectionState == ConnectionState.ERROR || connectionState == ConnectionState.DISCONNECTED) {
                         Button(
                             onClick = onReconnect,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = CircleShape,
                         ) {
                             Text("Reconnect")
                         }
@@ -830,34 +917,37 @@ private fun CurrentTrackCard(
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 AsyncImage(
                     url = track.thumbnail ?: "",
-                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
+                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(16.dp)),
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Now Playing",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        "NOW PLAYING",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = 1.sp,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         track.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         track.artist,
                         style = MaterialTheme.typography.bodyMedium,
@@ -877,7 +967,7 @@ private fun CurrentTrackCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = CircleShape,
                     color =
                         if (isPlaying) {
                             MaterialTheme.colorScheme.primaryContainer
@@ -894,7 +984,7 @@ private fun CurrentTrackCard(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                        modifier = Modifier.size(32.dp).padding(6.dp),
+                        modifier = Modifier.size(36.dp).padding(8.dp),
                     )
                 }
             }
@@ -907,26 +997,28 @@ private fun CurrentTrackCard(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     formatDuration(position),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     formatDuration(track.duration),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -938,23 +1030,25 @@ private fun CurrentTrackCard(
 private fun EmptyTrackCard() {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().padding(32.dp),
+            modifier = Modifier.fillMaxWidth().padding(36.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     MetrolistIcons.Outlined.MusicNote,
                     contentDescription = null,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "No track playing",
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1014,7 +1108,12 @@ private fun RequestsSection(
 
         if (pendingJoinRequests.isEmpty()) {
             item {
-                OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(32.dp),
                         contentAlignment = Alignment.Center,
@@ -1044,7 +1143,12 @@ private fun RequestsSection(
 
         if (pendingSuggestions.isEmpty()) {
             item {
-                OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(32.dp),
                         contentAlignment = Alignment.Center,
@@ -1076,7 +1180,7 @@ private fun SectionLabel(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
     )
 }
@@ -1093,26 +1197,35 @@ private fun UserCard(
 
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
         colors =
             CardDefaults.outlinedCardColors(
                 containerColor =
                     if (isCurrentUser) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
             ),
+        border =
+            BorderStroke(
+                1.dp,
+                if (isCurrentUser) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                },
+            ),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier =
                     Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(
                             if (isHostUser) {
@@ -1132,25 +1245,25 @@ private fun UserCard(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "${user.username}${if (isCurrentUser) " (You)" else ""}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     if (isHostUser) {
                         Surface(
                             color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(4.dp),
+                            shape = CircleShape,
                         ) {
                             Text(
                                 "HOST",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 fontWeight = FontWeight.Bold,
@@ -1174,13 +1287,14 @@ private fun UserCard(
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                         ),
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(36.dp),
+                    shape = CircleShape,
                 ) {
                     Icon(
                         MetrolistIcons.Default.Close,
                         contentDescription = "Kick",
                         tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -1188,10 +1302,10 @@ private fun UserCard(
     }
 
     if (showKickDialog) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showKickDialog = false },
-            title = { Text("Kick ${user.username}?") },
-            text = { Text("This user will be removed from the room.") },
+            title = { Text("Kick ${user.username}?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
+            text = { Text("This user will be removed from the room.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1199,13 +1313,14 @@ private fun UserCard(
                         showKickDialog = false
                     },
                     colors =
-                        androidx.compose.material3.ButtonDefaults.buttonColors(
+                        ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
                         ),
+                    shape = CircleShape,
                 ) { Text("Kick") }
             },
             dismissButton = {
-                TextButton(onClick = { showKickDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showKickDialog = false }, shape = CircleShape) { Text("Cancel") }
             },
         )
     }
@@ -1219,17 +1334,19 @@ private fun JoinRequestCard(
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier =
                     Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
@@ -1238,36 +1355,38 @@ private fun JoinRequestCard(
                     MetrolistIcons.Outlined.Person,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(request.username, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(request.username, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("Wants to join", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalIconButton(
                     onClick = onReject,
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                         ),
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(36.dp),
+                    shape = CircleShape,
                 ) {
                     Icon(
                         MetrolistIcons.Default.Close,
                         contentDescription = "Reject",
                         tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 FilledIconButton(
                     onClick = onApprove,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(36.dp),
+                    shape = CircleShape,
                 ) {
-                    Icon(MetrolistIcons.Default.Check, contentDescription = "Approve", modifier = Modifier.size(16.dp))
+                    Icon(MetrolistIcons.Default.Check, contentDescription = "Approve", modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1282,25 +1401,27 @@ private fun SuggestionCard(
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier =
                     Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     MetrolistIcons.Default.MusicNote,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
@@ -1308,8 +1429,8 @@ private fun SuggestionCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     suggestion.trackInfo.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1330,27 +1451,29 @@ private fun SuggestionCard(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalIconButton(
                     onClick = onReject,
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                         ),
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(36.dp),
+                    shape = CircleShape,
                 ) {
                     Icon(
                         MetrolistIcons.Default.Close,
                         contentDescription = "Reject",
                         tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 FilledIconButton(
                     onClick = onApprove,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(36.dp),
+                    shape = CircleShape,
                 ) {
-                    Icon(MetrolistIcons.Default.PlayArrow, contentDescription = "Add to Queue", modifier = Modifier.size(16.dp))
+                    Icon(MetrolistIcons.Default.PlayArrow, contentDescription = "Add to Queue", modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1366,21 +1489,21 @@ private fun SuggestTrackDialog(
     var artist by remember { mutableStateOf("") }
     var album by remember { mutableStateOf("") }
 
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Suggest a Track") },
+        title = { Text("Suggest a Track", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Track Title") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors =
                         OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         ),
                 )
@@ -1390,10 +1513,10 @@ private fun SuggestTrackDialog(
                     label = { Text("Artist") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors =
                         OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         ),
                 )
@@ -1403,10 +1526,10 @@ private fun SuggestTrackDialog(
                     label = { Text("Album (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors =
                         OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         ),
                 )
@@ -1426,11 +1549,11 @@ private fun SuggestTrackDialog(
                     )
                 },
                 enabled = title.isNotBlank() && artist.isNotBlank(),
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
             ) { Text("Suggest") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, shape = CircleShape) { Text("Cancel") }
         },
     )
 }
@@ -1439,23 +1562,25 @@ private fun SuggestTrackDialog(
 private fun QueueItemRow(track: TrackInfo) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AsyncImage(
                 url = track.thumbnail ?: "",
-                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)),
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
             )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     track.title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1470,7 +1595,7 @@ private fun QueueItemRow(track: TrackInfo) {
 
             Text(
                 formatDuration(track.duration),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
