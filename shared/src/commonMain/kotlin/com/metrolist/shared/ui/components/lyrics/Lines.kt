@@ -138,7 +138,7 @@ internal fun InlineLyricsLine(
     )
 
     val targetScale =
-        if (isActive) {
+        if (isActive || !isAutoScrollEnabled || isSelectionMode) {
             1.0f
         } else if (isLrcSynced) {
             when (distance) {
