@@ -161,8 +161,10 @@ actual class MusicPlayer actual constructor() {
         nextPlayer = null
     }
 
-    fun setCurrentSong(song: SongItem, resource: PlaybackResource) {
+    fun setCurrentSong(song: SongItem, resource: PlaybackResource? = null) {
         _currentSong.value = song
-        currentPlaybackResource = resource
+        if (resource != null) {
+            currentPlaybackResource = resource
+        }
     }
 }

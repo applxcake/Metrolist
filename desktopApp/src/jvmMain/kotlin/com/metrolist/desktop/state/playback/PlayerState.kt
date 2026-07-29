@@ -93,6 +93,8 @@ object PlayerState {
     var isCrossfading = false
     private var crossfadeConsumedAt = 0L
     private var pendingEOFDuringCrossfade = false
+    private var crossfadeOriginalSong: SongItem? = null
+    private var crossfadeOriginalResource: PlaybackResource? = null
 
     var isExpanded by mutableStateOf(false)
     var shuffleEnabled by Settings.shared::shuffleEnabled
@@ -679,6 +681,8 @@ object PlayerState {
                     return@launch
                 }
 
+                crossfadeOriginalSong = player.currentSong.value
+                crossfadeOriginalResource = player.currentPlaybackResource
                 player.setCurrentSong(next, resource)
 
                 val targetVol = (volume * 100).toInt()
@@ -718,6 +722,8 @@ object PlayerState {
                 queue.getNext()
                 player.swapToNext(resource)
                 isCrossfading = false
+                crossfadeOriginalSong = null
+                crossfadeOriginalResource = null
                 pendingEOFDuringCrossfade = false
                 val now = System.currentTimeMillis()
                 crossfadeConsumedAt = now
@@ -733,6 +739,9 @@ object PlayerState {
         player.isCrossfading = false
         crossfadeJob = null
         crossfadeConsumedAt = 0L
+        crossfadeOriginalSong?.let { player.setCurrentSong(it, crossfadeOriginalResource) }
+        crossfadeOriginalSong = null
+        crossfadeOriginalResource = null
         player.setVolume((volume * 100).toInt())
     }
 
