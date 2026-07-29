@@ -67,12 +67,14 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
+import com.metrolist.shared.utils.OsUtil
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 
 @Composable
 fun FullscreenPlayerView(
     seedColor: Color,
+    toggleFullscreen: () -> Unit,
     onFocus: (() -> Unit)? = null,
 ) {
     val playerBackgroundStyle = Settings.shared.playerBackgroundStyle
@@ -95,7 +97,7 @@ fun FullscreenPlayerView(
                 ).focusRequester(fullscreenFocusRequester)
                 .onPreviewKeyEvent {
                     if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                        PlayerState.exitFullscreen()
+                        toggleFullscreen()
                         true
                     } else {
                         false
@@ -159,14 +161,18 @@ fun FullscreenPlayerView(
                 PlayerBackgroundStyle.GRADIENT -> {
                     GradientBackground(seedColor) {
                         content()
-                        closeButton()
+                        if (!OsUtil.isWindows) {
+                            closeButton()
+                        }
                     }
                 }
 
                 PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
                     AnimatedGradientBackground(seedColor) {
                         content()
-                        closeButton()
+                        if (!OsUtil.isWindows) {
+                            closeButton()
+                        }
                     }
                 }
 
@@ -180,18 +186,24 @@ fun FullscreenPlayerView(
                     }
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
                     content()
-                    closeButton()
+                    if (!OsUtil.isWindows) {
+                        closeButton()
+                    }
                 }
 
                 PlayerBackgroundStyle.LIQUID -> {
                     LiquidBackground(artworkUrl = currentTrack?.thumbnail)
                     content()
-                    closeButton()
+                    if (!OsUtil.isWindows) {
+                        closeButton()
+                    }
                 }
 
                 PlayerBackgroundStyle.SOLID -> {
                     content()
-                    closeButton()
+                    if (!OsUtil.isWindows) {
+                        closeButton()
+                    }
                 }
             }
         }

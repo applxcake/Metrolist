@@ -1,7 +1,11 @@
 package com.metrolist.desktop.window
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -35,6 +39,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
+import com.metrolist.desktop.state.PlayerState
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
@@ -44,6 +49,7 @@ import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
+import kotlinx.coroutines.delay
 import java.awt.Window
 
 val MinimizeIcon: ImageVector =
@@ -213,13 +219,114 @@ val CloseIcon: ImageVector =
         }
     }.build()
 
+val ArrowLeftIcon: ImageVector =
+    ImageVector.Builder(
+        name = "arrowleft",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+        ) {
+            moveTo(10.3f, 19.72f)
+            arcToRelative(1.0f, 1.0f, 0.0f, false, false, 1.4f, -1.43f)
+            lineTo(6.33f, 13.0f)
+            horizontalLineTo(20.0f)
+            arcToRelative(1.0f, 1.0f, 0.0f, false, false, 0.0f, -2.0f)
+            horizontalLineTo(6.33f)
+            lineToRelative(5.37f, -5.28f)
+            arcToRelative(1.0f, 1.0f, 0.0f, false, false, -1.4f, -1.42f)
+            lineToRelative(-6.93f, 6.82f)
+            curveToRelative(-0.5f, 0.5f, -0.5f, 1.3f, 0.0f, 1.78f)
+            lineToRelative(6.92f, 6.83f)
+            close()
+        }
+    }.build()
+
+val ExitFullscreenIcon: ImageVector =
+    ImageVector.Builder(
+        name = "exitfullscreenicon",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+        ) {
+            moveTo(21.78f, 2.22f)
+            curveToRelative(0.26f, 0.27f, 0.29f, 0.68f, 0.07f, 0.98f)
+            lineToRelative(-0.07f, 0.08f)
+            lineToRelative(-6.23f, 6.23f)
+            horizontalLineToRelative(5.7f)
+            curveToRelative(0.38f, 0.0f, 0.7f, 0.28f, 0.74f, 0.65f)
+            verticalLineToRelative(0.1f)
+            curveToRelative(0.0f, 0.38f, -0.27f, 0.69f, -0.64f, 0.74f)
+            horizontalLineTo(13.68f)
+            arcToRelative(0.73f, 0.73f, 0.0f, false, true, -0.2f, -0.04f)
+            lineToRelative(-0.1f, -0.04f)
+            arcToRelative(0.75f, 0.75f, 0.0f, false, true, -0.38f, -0.56f)
+            verticalLineToRelative(-7.6f)
+            arcToRelative(0.75f, 0.75f, 0.0f, false, true, 1.49f, -0.1f)
+            verticalLineTo(8.43f)
+            lineToRelative(6.23f, -6.22f)
+            curveToRelative(0.29f, -0.3f, 0.76f, -0.3f, 1.06f, 0.0f)
+            close()
+            moveTo(11.0f, 13.75f)
+            verticalLineToRelative(7.5f)
+            arcToRelative(0.75f, 0.75f, 0.0f, false, true, -1.5f, 0.11f)
+            verticalLineToRelative(-5.8f)
+            lineToRelative(-6.22f, 6.22f)
+            arcToRelative(0.75f, 0.75f, 0.0f, false, true, -1.13f, -0.98f)
+            lineToRelative(0.07f, -0.08f)
+            lineToRelative(6.22f, -6.22f)
+            horizontalLineTo(2.75f)
+            arcToRelative(0.75f, 0.75f, 0.0f, false, true, -0.74f, -0.64f)
+            verticalLineToRelative(-0.1f)
+            curveToRelative(0.0f, -0.42f, 0.33f, -0.76f, 0.74f, -0.76f)
+            horizontalLineToRelative(7.56f)
+            lineToRelative(0.07f, 0.01f)
+            lineToRelative(0.1f, 0.03f)
+            lineToRelative(0.05f, 0.02f)
+            lineToRelative(0.09f, 0.04f)
+            lineToRelative(0.08f, 0.06f)
+            curveToRelative(0.06f, 0.04f, 0.11f, 0.09f, 0.15f, 0.14f)
+            lineToRelative(0.07f, 0.1f)
+            lineToRelative(0.04f, 0.1f)
+            lineToRelative(0.02f, 0.07f)
+            lineToRelative(0.01f, 0.06f)
+            verticalLineToRelative(0.06f)
+            verticalLineToRelative(-0.01f)
+            lineToRelative(0.01f, 0.07f)
+            close()
+        }
+    }.build()
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FrameWindowScope.WindowsWindowFrame(
     onCloseRequest: () -> Unit,
     state: WindowState,
     captionBarHeight: Dp = 32.dp,
-    content: @Composable (windowInset: WindowInsets, captionBarInset: WindowInsets, onMaximized: () -> Unit) -> Unit,
+    content: @Composable (windowInset: WindowInsets, captionBarInset: WindowInsets, onMaximized: () -> Unit, toggleFullscreen: () -> Unit) -> Unit,
 ) {
     LaunchedEffect(window) {
         window.findSkiaLayer()?.transparency = true
@@ -256,41 +363,155 @@ fun FrameWindowScope.WindowsWindowFrame(
             onWindowInsetUpdate = { paddingInset.insets = it }
         )
     }
+
+    val oldStyle = remember { mutableIntStateOf(0) }
+    val oldPlacement = remember { mutableStateOf(WinUser.WINDOWPLACEMENT()) }
+
+    fun windowsToggleFullscreen() {
+        val user32 = User32.INSTANCE
+        if (!PlayerState.isExpanded) {
+            // Save current style and placement
+            oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
+            user32.GetWindowPlacement(procedure.windowHandle, oldPlacement.value)
+
+            // Remove caption & thick frame → borderless
+            val newStyle = oldStyle.value and (WinUser.WS_CAPTION or WinUser.WS_THICKFRAME).inv()
+            user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, newStyle)
+
+            // Resize to fill the monitor
+            val monitor = user32.MonitorFromWindow(procedure.windowHandle, WinUser.MONITOR_DEFAULTTONEAREST)
+            val monitorInfo = WinUser.MONITORINFO().apply { cbSize = size() }
+            user32.GetMonitorInfo(monitor, monitorInfo)
+            val rc = monitorInfo.rcMonitor
+
+            user32.SetWindowPos(
+                procedure.windowHandle, null,
+                rc.left, rc.top,
+                rc.right - rc.left, rc.bottom - rc.top,
+                WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
+            )
+            PlayerState.isExpanded = true   // update your state
+        } else {
+            PlayerState.isExpanded = false
+            // Restore old style and placement
+            user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
+            user32.SetWindowPos(
+                procedure.windowHandle, null, 0, 0, 0, 0,
+                WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
+            )
+            user32.SetWindowPlacement(procedure.windowHandle, oldPlacement.value)
+        }
+    }
+
     Box(
         //Weird ass padding bug
-        modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen) paddingInset else WindowInsets())
+        modifier = Modifier.windowInsetsPadding(if (state.placement == WindowPlacement.Maximized) paddingInset else WindowInsets())
     ) {
-        content(WindowInsets(top = if (state.placement == WindowPlacement.Fullscreen) 0.dp else captionBarHeight), contentPaddingInset, {})
-        if (state.placement != WindowPlacement.Fullscreen) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.height(captionBarHeight)
-                    .zIndex(1000f)
-                    .onGloballyPositioned { captionBarRect.value = it.boundsInWindow() }
-            ) {
-                Spacer(modifier = Modifier.weight(1f))
-                window.CaptionButtonRow(
-                    windowHandle = procedure.windowHandle,
-                    state = state,
-                    isMaximize = state.placement == WindowPlacement.Maximized,
-                    onCloseRequest = onCloseRequest,
-                    onMaximizeButtonRectUpdate = {
-                        maxButtonRect.value = it
-                    },
-                    onMinimizeButtonRectUpdate = {
-                        minButtonRect.value = it
-                    },
-                    onCloseButtonRectUpdate = {
-                        closeButtonRect.value = it
-                    },
-                    accentColor = procedure.windowFrameColor,
-                    frameColorEnabled = procedure.isWindowFrameAccentColorEnabled,
-                    isActive = procedure.isWindowActive,
-                    modifier = Modifier.align(Alignment.Top).onSizeChanged {
-                        contentPaddingInset.insets = WindowInsets(right = it.width, top = it.height)
+        val hoveringFullscreen = remember { mutableStateOf(false) }
+        content(WindowInsets(top = captionBarHeight), contentPaddingInset, {}, ::windowsToggleFullscreen)
+        if (PlayerState.isExpanded) {
+            CaptionButton(
+                onClick = {
+                    windowsToggleFullscreen()
+                },
+                slightlyBigger = true,
+                modifier = Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Enter -> {
+                                    hoveringFullscreen.value = true
+                                }
+                                PointerEventType.Exit -> {
+                                    hoveringFullscreen.value = false
+                                }
+                            }
+                        }
                     }
-                )
+                },
+                icon = CaptionButtonIcon.ArrowLeft,
+                isActive = true,
+                isCloseButton = false
+            )
+        }
+        val offsetCondition = remember { mutableStateOf(false) }
+        val offset = animateDpAsState(if (offsetCondition.value) -captionBarHeight else 0.dp)
+        LaunchedEffect(PlayerState.isExpanded && !hoveringFullscreen.value) {
+            if (PlayerState.isExpanded && !hoveringFullscreen.value) {
+                delay(1000)
+                offsetCondition.value = true
+            } else {
+                offsetCondition.value = false
             }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(captionBarHeight)
+                .offset(x = 0.dp, y = offset.value)
+                .zIndex(1000f)
+                .onGloballyPositioned { captionBarRect.value = it.boundsInWindow() }
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            window.CaptionButtonRow(
+                windowHandle = procedure.windowHandle,
+                state = state,
+                isMaximize = state.placement == WindowPlacement.Maximized,
+                onCloseRequest = onCloseRequest,
+                onMaximizeButtonRectUpdate = {
+                    maxButtonRect.value = it
+                },
+                onMinimizeButtonRectUpdate = {
+                    minButtonRect.value = it
+                },
+                onCloseButtonRectUpdate = {
+                    closeButtonRect.value = it
+                },
+                toggleFullscreen = { windowsToggleFullscreen() },
+                accentColor = procedure.windowFrameColor,
+                frameColorEnabled = procedure.isWindowFrameAccentColorEnabled,
+                isActive = procedure.isWindowActive,
+                modifier = Modifier.align(Alignment.Top).onSizeChanged {
+                    contentPaddingInset.insets = WindowInsets(right = it.width, top = it.height)
+                }.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Enter -> {
+                                    hoveringFullscreen.value = true
+                                }
+                                PointerEventType.Exit -> {
+                                    hoveringFullscreen.value = false
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        }
+        if (PlayerState.isExpanded) {
+            Box(
+                modifier = Modifier
+                    .height(4.dp)
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                when (event.type) {
+                                    PointerEventType.Enter -> {
+                                        hoveringFullscreen.value = true
+                                    }
+                                    PointerEventType.Exit -> {
+                                        hoveringFullscreen.value = false
+                                    }
+                                }
+                            }
+                        }
+                    }
+            )
         }
     }
 }
@@ -305,6 +526,7 @@ fun Window.CaptionButtonRow(
     frameColorEnabled: Boolean,
     onCloseRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    toggleFullscreen: () -> Unit,
     onMaximizeButtonRectUpdate: (Rect) -> Unit,
     onMinimizeButtonRectUpdate: (Rect) -> Unit = {},
     onCloseButtonRectUpdate: (Rect) -> Unit = {}
@@ -327,24 +549,33 @@ fun Window.CaptionButtonRow(
         )
         CaptionButton(
             onClick = {
-                if (isMaximize) {
-                    User32.INSTANCE.ShowWindow(
-                        windowHandle,
-                        WinUser.SW_RESTORE
-                    )
-                    state.placement = WindowPlacement.Floating
+                if (PlayerState.isExpanded) {
+                    toggleFullscreen()
                 } else {
-                    User32.INSTANCE.ShowWindow(
-                        windowHandle,
-                        WinUser.SW_MAXIMIZE
-                    )
-                    state.placement = WindowPlacement.Maximized
+                    if (isMaximize) {
+                        User32.INSTANCE.ShowWindow(
+                            windowHandle,
+                            WinUser.SW_RESTORE
+                        )
+                        state.placement = WindowPlacement.Floating
+                    } else {
+                        User32.INSTANCE.ShowWindow(
+                            windowHandle,
+                            WinUser.SW_MAXIMIZE
+                        )
+                        state.placement = WindowPlacement.Maximized
+                    }
                 }
             },
-            icon = if (isMaximize) {
-                CaptionButtonIcon.Restore
+            slightlyBigger = PlayerState.isExpanded,
+            icon = if (PlayerState.isExpanded) {
+                CaptionButtonIcon.ExitFullscreen
             } else {
-                CaptionButtonIcon.Maximize
+                if (isMaximize) {
+                    CaptionButtonIcon.Restore
+                } else {
+                    CaptionButtonIcon.Maximize
+                }
             },
             isActive = isActive,
             isCloseButton = false,
@@ -369,6 +600,7 @@ fun CaptionButton(
     onClick: () -> Unit,
     icon: CaptionButtonIcon,
     isActive: Boolean,
+    slightlyBigger: Boolean = false,
     modifier: Modifier = Modifier,
     isCloseButton: Boolean,
     interaction: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -435,7 +667,7 @@ fun CaptionButton(
                 },
                 fontFamily = fontFamily,
                 textAlign = TextAlign.Center,
-                fontSize = 10.sp,
+                fontSize = if (slightlyBigger) 12.sp else 10.sp,
                 modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center),
             )
         } else {
@@ -502,6 +734,14 @@ enum class CaptionButtonIcon(
     Close(
         glyph = '\uE8BB',
         imageVector = CloseIcon
+    ),
+    ArrowLeft(
+        glyph = '\uE72B',
+        imageVector = ArrowLeftIcon
+    ),
+    ExitFullscreen(
+        glyph = '\uE73F',
+        imageVector = ExitFullscreenIcon
     )
 }
 

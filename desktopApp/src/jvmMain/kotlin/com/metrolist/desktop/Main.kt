@@ -34,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -341,6 +340,7 @@ fun WindowScope.App(
                 Box(modifier = Modifier.fillMaxSize()) {
                     FullscreenPlayerView(
                         seedColor = UiState.seedColor,
+                        toggleFullscreen = toggleWindowFullscreen,
                         onFocus = {
                             window.requestFocus()
                         },
@@ -667,25 +667,14 @@ fun main() {
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
-        val lastNormalPlacement = remember { mutableStateOf(if (windowPlacement == WindowPlacement.Fullscreen) WindowPlacement.Floating else windowPlacement) }
+        //TODO
+        val lastNormalPlacement = remember { mutableStateOf(windowPlacement) }
 
         LaunchedEffect(windowState.placement) {
             if (windowState.placement != WindowPlacement.Fullscreen) {
                 lastNormalPlacement.value = windowState.placement
             }
             UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
-        }
-
-        LaunchedEffect(PlayerState.isExpanded) {
-            if (PlayerState.isExpanded) {
-                if (windowState.placement != WindowPlacement.Fullscreen) {
-                    windowState.placement = WindowPlacement.Fullscreen
-                }
-            } else {
-                if (windowState.placement == WindowPlacement.Fullscreen) {
-                    windowState.placement = lastNormalPlacement.value
-                }
-            }
         }
 
         @Suppress("DEPRECATION")
@@ -898,17 +887,12 @@ fun main() {
 
             WindowFrame(
                 onCloseRequest = { onClose() },
+                lastNormalPlacement = lastNormalPlacement.value,
                 state = windowState,
-            ) { windowInset, contentInset, onMaximized ->
+            ) { windowInset, contentInset, onMaximized, toggleFullscreen ->
                 App(
                     onMaximized = { onMaximized() },
-                    toggleWindowFullscreen = {
-                        if (windowState.placement == WindowPlacement.Fullscreen) {
-                            windowState.placement = WindowPlacement.Floating
-                        } else {
-                            windowState.placement = WindowPlacement.Fullscreen
-                        }
-                    },
+                    toggleWindowFullscreen = toggleFullscreen,
                     isLinux = isLinux,
                 )
             }

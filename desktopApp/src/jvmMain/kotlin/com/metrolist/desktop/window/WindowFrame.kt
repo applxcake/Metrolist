@@ -3,35 +3,42 @@ package com.metrolist.desktop.window
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
-import androidx.compose.ui.zIndex
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
-import com.sun.jna.platform.win32.User32
-import com.sun.jna.platform.win32.WinUser
 
 @Composable
 fun FrameWindowScope.WindowFrame(
     onCloseRequest: () -> Unit,
     state: WindowState,
     captionBarHeight: Dp = 32.dp,
-    content: @Composable (windowInset: WindowInsets, captionBarInset: WindowInsets, onMaximized: () -> Unit) -> Unit
+    lastNormalPlacement: WindowPlacement,
+    content: @Composable (windowInset: WindowInsets, captionBarInset: WindowInsets, onMaximized: () -> Unit, toggleFullscreen: () -> Unit) -> Unit,
 ) {
+
+    fun toggleFullscreen() {
+        if (PlayerState.isExpanded && !OsUtil.isWindows) {
+            if (state.placement != WindowPlacement.Fullscreen) {
+                state.placement = WindowPlacement.Fullscreen
+            }
+        } else {
+            if (state.placement == WindowPlacement.Fullscreen) {
+                state.placement = lastNormalPlacement
+            }
+        }
+    }
+
     when {
         OsUtil.isWindows && isWindows10OrLater() -> {
             WindowsWindowFrame(
@@ -44,7 +51,7 @@ fun FrameWindowScope.WindowFrame(
 
         OsUtil.isMac -> {
             //Mac goes here.
-            content(WindowInsets(0), WindowInsets(0), {  })
+            content(WindowInsets(0), WindowInsets(0), {  } , { toggleFullscreen() })
         }
         //Linux
         else -> {
@@ -59,7 +66,7 @@ fun FrameWindowScope.WindowFrame(
                     UiState.isMaximized =
                         state.placement == WindowPlacement.Maximized || state.placement == WindowPlacement.Fullscreen
                 }
-                content(WindowInsets(0), WindowInsets(0), { onMaximized() })
+                content(WindowInsets(0), WindowInsets(0), { onMaximized() }, { toggleFullscreen() })
                 if (state.placement != WindowPlacement.Fullscreen && !Settings.shared.enableSystemWindowFrame) {
                     Row(modifier = Modifier.fillMaxWidth().height(32.dp)) {
                         Box(Modifier.weight(1f))

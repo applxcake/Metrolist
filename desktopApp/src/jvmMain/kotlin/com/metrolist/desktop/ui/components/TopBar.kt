@@ -1039,7 +1039,7 @@ fun M3ExpressiveSearchBar(
         )
 
         DropdownMenu(
-            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
+            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty() && searchText.isEmpty(),
             onDismissRequest = {
                 isSearchFocused = false
                 focusManager.clearFocus()

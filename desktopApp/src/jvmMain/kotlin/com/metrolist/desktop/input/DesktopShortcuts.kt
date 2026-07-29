@@ -185,10 +185,8 @@ private fun handleShortcut(
 
         keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F) -> {
             if (UiState.isMaximized || UiState.isPlayerFullscreen || PlayerState.isExpanded) {
-                PlayerState.exitFullscreen()
                 toggleWindowFullscreen()
             } else {
-                PlayerState.enterFullscreen()
                 toggleWindowFullscreen()
             }
             true

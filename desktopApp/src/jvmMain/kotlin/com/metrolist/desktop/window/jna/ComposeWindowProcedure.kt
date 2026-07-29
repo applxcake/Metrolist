@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.Color
+import com.metrolist.desktop.state.PlayerState
 import com.sun.jna.platform.win32.WinUser.WM_DESTROY
 import com.sun.jna.platform.win32.WinUser.WM_SIZE
 import com.sun.jna.platform.win32.WinUser.WS_CAPTION
@@ -137,6 +138,10 @@ internal class ComposeWindowProcedure(
     }
 
     override fun callback(hWnd: HWND, uMsg: Int, wParam: WPARAM, lParam: LPARAM): LRESULT {
+        if (PlayerState.isExpanded) {
+            return User32Extend.instance?.CallWindowProc(defaultWindowProcedure, hWnd, uMsg, wParam, lParam)
+                ?: LRESULT(0)
+        }
         return when (uMsg) {
             // Returns 0 to make the window not draw the non-client area (title bar and border)
             // thus effectively making all the window our client area
