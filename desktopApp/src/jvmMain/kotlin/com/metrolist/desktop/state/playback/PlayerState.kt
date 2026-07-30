@@ -463,7 +463,7 @@ object PlayerState {
                     pendingEOFDuringCrossfade = true
                     return@collect
                 }
-                if (crossfadeConsumedAt > 0L) {
+                if (crossfadeConsumedAt > 0L && repeatMode != RepeatMode.ONE) {
                     crossfadeConsumedAt = 0L
                     return@collect
                 }
@@ -1069,10 +1069,14 @@ object PlayerState {
                 // Handle repeat one mode: replay current song when it ends naturally
                 val track = currentTrack
                 if (repeatMode == RepeatMode.ONE && fromEOF && track != null) {
-                    val resource = fetchPlaybackResource(track)
+                    val resource = fetchPlaybackResource(track, showError = true)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(track, resource)
                         scrobbleManager.onPlaybackInstanceStart(track)
+                    } else {
+                        println("[PlayerState] RepeatMode.ONE: resource null for track=${track.id}, generation mismatch=${
+                            !isCurrentPlaybackTransition(generation)
+                        }")
                     }
                     return@launch
                 }
