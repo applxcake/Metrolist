@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -22,6 +23,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
@@ -69,6 +71,7 @@ import com.metrolist.shared.ui.components.HistoryFilterBarText
 import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -104,8 +107,19 @@ fun HistoryScreen(
     val yesterdayLabel = stringResource(R.string.yesterday)
     val thisWeekLabel = stringResource(R.string.this_week)
     val lastWeekLabel = stringResource(R.string.last_week)
+    var groupRefreshKey by remember { mutableStateOf(0) }
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            groupRefreshKey++
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
     val grouped =
-        remember(displayedEntries, uiState.sortMode, todayLabel, yesterdayLabel, thisWeekLabel, lastWeekLabel) {
+        remember(displayedEntries, uiState.sortMode, todayLabel, yesterdayLabel, thisWeekLabel, lastWeekLabel, groupRefreshKey) {
             if (uiState.sortMode == HistorySortMode.NEWEST || uiState.sortMode == HistorySortMode.OLDEST) {
                 groupHistoryByDate(displayedEntries, todayLabel, yesterdayLabel, thisWeekLabel, lastWeekLabel)
             } else {
@@ -202,7 +216,7 @@ fun HistoryScreen(
                                 artists = entry.artists,
                                 album = entry.album,
                                 thumbnailUrl = entry.thumbnailUrl,
-                                relativeTimeText = historyRelativeTime(entry.playedAt),
+                                relativeTimeText = historyRelativeTime(entry.playedAt, nowMs),
                                 isSelected = entry.id in uiState.selectedIds,
                                 isSelectMode = false,
                                 onPlay = {
@@ -389,7 +403,7 @@ fun HistoryScreen(
                                         artists = entry.artists,
                                         album = entry.album,
                                         thumbnailUrl = entry.thumbnailUrl,
-                                        relativeTimeText = historyRelativeTime(entry.playedAt),
+                                        relativeTimeText = historyRelativeTime(entry.playedAt, nowMs),
                                         isSelected = entry.id in uiState.selectedIds,
                                         isSelectMode = isSelectMode,
                                         onPlay = {
@@ -439,13 +453,9 @@ fun HistoryScreen(
                     entry = entry,
                     canDeleteRemote = uiState.canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),
                     onDismiss = { deletingEntry = null },
-                    onDeleteLocal = {
+                    onDelete = { alsoRemote ->
                         deletingEntry = null
-                        viewModel.deleteEntry(entry.id, deleteRemote = false)
-                    },
-                    onDeleteRemote = {
-                        deletingEntry = null
-                        viewModel.deleteEntry(entry.id, deleteRemote = true)
+                        viewModel.deleteEntry(entry.id, deleteRemote = alsoRemote)
                     },
                 )
             }
@@ -459,13 +469,9 @@ fun HistoryScreen(
                                 it.id in uiState.selectedIds && !it.remoteFeedbackToken.isNullOrBlank()
                             },
                     onDismiss = { showBulkDelete = false },
-                    onDeleteLocal = {
+                    onDelete = { alsoRemote ->
                         showBulkDelete = false
-                        viewModel.deleteEntries(uiState.selectedIds, deleteRemote = false)
-                    },
-                    onDeleteRemote = {
-                        showBulkDelete = false
-                        viewModel.deleteEntries(uiState.selectedIds, deleteRemote = true)
+                        viewModel.deleteEntries(uiState.selectedIds, deleteRemote = alsoRemote)
                     },
                 )
             }
@@ -493,23 +499,33 @@ private fun BulkDeleteHistoryDialog(
     count: Int,
     canDeleteRemote: Boolean,
     onDismiss: () -> Unit,
-    onDeleteLocal: () -> Unit,
-    onDeleteRemote: () -> Unit,
+    onDelete: (Boolean) -> Unit,
 ) {
+    var alsoRemote by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(pluralStringResource(R.plurals.history_delete_items_title, count, count)) },
-        text = { Text(stringResource(R.string.action_cannot_be_undone)) },
-        confirmButton = {
-            TextButton(onClick = onDeleteLocal) { Text(stringResource(R.string.history_delete_locally)) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = onDeleteRemote, enabled = canDeleteRemote) {
-                    Text(stringResource(R.string.history_delete_from_youtube), color = MaterialTheme.colorScheme.error)
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
+                Text(stringResource(R.string.action_cannot_be_undone))
+                if (canDeleteRemote) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = alsoRemote, onCheckedChange = { alsoRemote = it })
+                        Spacer(Modifier.width(MdSpacing.xxs))
+                        Text(stringResource(R.string.history_also_delete_from_youtube))
+                    }
                 }
             }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onDelete(alsoRemote) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(R.string.delete)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -519,16 +535,23 @@ private fun DeleteHistoryDialog(
     entry: HistoryEntry,
     canDeleteRemote: Boolean,
     onDismiss: () -> Unit,
-    onDeleteLocal: () -> Unit,
-    onDeleteRemote: () -> Unit,
+    onDelete: (Boolean) -> Unit,
 ) {
+    var alsoRemote by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.history_delete_item_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
                 Text(stringResource(R.string.history_remove_item_message, entry.title))
-                if (!canDeleteRemote) {
+                if (canDeleteRemote) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = alsoRemote, onCheckedChange = { alsoRemote = it })
+                        Spacer(Modifier.width(MdSpacing.xxs))
+                        Text(stringResource(R.string.history_also_delete_from_youtube))
+                    }
+                } else {
                     Text(
                         stringResource(R.string.history_remote_delete_unavailable),
                         style = MaterialTheme.typography.bodySmall,
@@ -538,22 +561,13 @@ private fun DeleteHistoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDeleteLocal) {
-                Text(stringResource(R.string.history_delete_locally))
-            }
+            Button(
+                onClick = { onDelete(alsoRemote) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(R.string.delete)) }
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-                TextButton(
-                    onClick = onDeleteRemote,
-                    enabled = canDeleteRemote,
-                ) {
-                    Text(stringResource(R.string.history_delete_from_youtube), color = MaterialTheme.colorScheme.error)
-                }
-            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -649,8 +663,8 @@ private fun groupHistoryByDate(
 }
 
 @Composable
-private fun historyRelativeTime(ms: Long): String {
-    val diff = (System.currentTimeMillis() - ms).coerceAtLeast(0L)
+private fun historyRelativeTime(ms: Long, nowMs: Long): String {
+    val diff = (nowMs - ms).coerceAtLeast(0L)
     return when {
         diff < 60_000L -> {
             stringResource(R.string.history_just_now)

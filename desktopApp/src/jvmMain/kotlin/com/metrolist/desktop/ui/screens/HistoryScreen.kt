@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -46,11 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.history.HistoryScreenState
 import com.metrolist.desktop.utils.HistoryEntry
-import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.filterAndSortHistory
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
@@ -58,9 +58,7 @@ import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -69,36 +67,30 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen() {
-    var entries by remember { mutableStateOf(PlayerState.historyEntries) }
-    var isLoading by remember { mutableStateOf(true) }
-    var refreshKey by remember { mutableStateOf(0) }
+    val state = remember { HistoryScreenState() }
     val scope = rememberCoroutineScope()
 
-    var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
-    var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
-    var isDeleting by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf(HistorySortMode.NEWEST) }
-    var isSelectMode by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
-    var showBulkDelete by remember { mutableStateOf(false) }
-
-    LaunchedEffect(refreshKey) {
-        isLoading = true
-        val fresh =
-            withContext(Dispatchers.IO) {
-                HistoryRepository.syncFromYouTubeHistory()
-                HistoryRepository.getRecentHistory(Int.MAX_VALUE)
-            }
-        entries = fresh
-        selectedIds = selectedIds.intersect(fresh.mapTo(mutableSetOf()) { it.id })
-        isLoading = false
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            state.groupRefreshKey++
+            state.nowMs = System.currentTimeMillis()
+        }
     }
 
-    val displayedEntries = remember(entries, query, sortMode) {
-        entries.filterAndSortHistory(
-            query = query,
-            sortMode = sortMode,
+    LaunchedEffect(state.query) {
+        delay(300)
+        state.debouncedQuery = state.query
+    }
+
+    LaunchedEffect(state.refreshKey) {
+        state.loadHistory(scope)
+    }
+
+    val displayedEntries = remember(state.entries, state.debouncedQuery, state.sortMode) {
+        state.entries.filterAndSortHistory(
+            query = state.debouncedQuery,
+            sortMode = state.sortMode,
             extractTitle = { it.title },
             extractArtists = { it.artists },
             extractAlbum = { it.album },
@@ -108,8 +100,8 @@ fun HistoryScreen() {
     }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
     val grouped =
-        remember(displayedEntries, sortMode) {
-            if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
+        remember(displayedEntries, state.sortMode, state.groupRefreshKey) {
+            if (state.sortMode == HistorySortMode.NEWEST || state.sortMode == HistorySortMode.OLDEST) {
                 groupHistoryByDate(displayedEntries)
             } else {
                 linkedMapOf("" to displayedEntries)
@@ -132,11 +124,11 @@ fun HistoryScreen() {
             contentAlignment = Alignment.TopCenter,
         ) {
             when {
-                isLoading -> {
+                state.isLoading -> {
                     LoadingScreen()
                 }
 
-                entries.isEmpty() -> {
+                state.entries.isEmpty() -> {
                     Column(
                         modifier = Modifier.align(Alignment.Center),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -154,7 +146,7 @@ fun HistoryScreen() {
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Spacer(Modifier.height(MdSpacing.xs))
-                        FilledTonalIconButton(onClick = { refreshKey++ }) {
+                        FilledTonalIconButton(onClick = { state.refreshKey++ }) {
                             Icon(MetrolistIcons.Outlined.Refresh, contentDescription = "Refresh history")
                         }
                     }
@@ -202,29 +194,29 @@ fun HistoryScreen() {
                                         deselectAll = "Deselect all",
                                         delete = { count -> "Delete ($count)" },
                                     ),
-                                    query = query,
-                                    onQueryChange = { query = it },
-                                    sort = sortMode,
-                                    onSortChange = { sortMode = it },
-                                    isSelectMode = isSelectMode,
+                                    query = state.query,
+                                    onQueryChange = { state.query = it },
+                                    sort = state.sortMode,
+                                    onSortChange = { state.sortMode = it },
+                                    isSelectMode = state.isSelectMode,
                                     onSelectModeChange = {
-                                        isSelectMode = it
-                                        if (!it) selectedIds = emptySet()
+                                        state.isSelectMode = it
+                                        if (!it) state.selectedIds = emptySet()
                                     },
-                                    selectedCount = selectedIds.size,
+                                    selectedCount = state.selectedIds.size,
                                     selectAllEnabled = displayedIds.isNotEmpty(),
-                                    allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                                    allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(state.selectedIds::contains),
                                     onSelectAll = {
-                                        selectedIds =
-                                            if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                                                selectedIds - displayedIds
+                                        state.selectedIds =
+                                            if (displayedIds.isNotEmpty() && displayedIds.all(state.selectedIds::contains)) {
+                                                state.selectedIds - displayedIds
                                             } else {
-                                                selectedIds + displayedIds
+                                                state.selectedIds + displayedIds
                                             }
                                     },
-                                    onDeleteSelected = { showBulkDelete = true },
+                                    onDeleteSelected = { state.showBulkDelete = true },
                                 )
-                                if (displayedEntries.isEmpty() && query.isNotBlank()) {
+                                if (displayedEntries.isEmpty() && state.debouncedQuery.isNotBlank()) {
                                     Text(
                                         "No history matches your search",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -258,15 +250,15 @@ fun HistoryScreen() {
                                         artists = entry.artists,
                                         album = entry.album,
                                         thumbnailUrl = entry.thumbnailUrl,
-                                        relativeTimeText = historyRelativeTime(entry.playedAt),
-                                        isSelected = entry.id in selectedIds,
-                                        isSelectMode = isSelectMode,
+                                        relativeTimeText = historyRelativeTime(entry.playedAt, state.nowMs),
+                                        isSelected = entry.id in state.selectedIds,
+                                        isSelectMode = state.isSelectMode,
                                         onPlay = { PlayerState.playFromId(entry.songId) },
                                         onToggleSelection = {
-                                            selectedIds = if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                                            state.selectedIds = if (entry.id in state.selectedIds) state.selectedIds - entry.id else state.selectedIds + entry.id
                                         },
-                                        onEdit = { editingEntry = entry },
-                                        onDelete = { deletingEntry = entry },
+                                        onEdit = { state.editingEntry = entry },
+                                        onDelete = { state.deletingEntry = entry },
                                         editText = "Edit",
                                         deleteText = "Delete",
                                     )
@@ -277,96 +269,40 @@ fun HistoryScreen() {
                 }
             }
 
-            editingEntry?.let { entry ->
+            state.editingEntry?.let { entry ->
                 EditHistoryDialog(
                     entry = entry,
-                    onDismiss = { editingEntry = null },
+                    onDismiss = { state.editingEntry = null },
                     onSave = { title, artists, album ->
-                        editingEntry = null
-                        scope.launch(Dispatchers.IO) {
-                            HistoryRepository.updateHistoryEntry(entry.id, title, artists, album)
-                            val fresh = HistoryRepository.getRecentHistory(500)
-                            withContext(Dispatchers.Main) {
-                                entries = fresh
-                                PlayerState.refreshHistory()
-                            }
-                        }
+                        state.updateEntry(entry, title, artists, album, scope)
                     },
                 )
             }
 
-            deletingEntry?.let { entry ->
+            state.deletingEntry?.let { entry ->
                 DeleteHistoryDialog(
                     entry = entry,
-                    canDeleteRemote = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() && !entry.remoteFeedbackToken.isNullOrBlank(),
-                    onDismiss = { deletingEntry = null },
-                    onDeleteLocal = {
-                        deletingEntry = null
-                        isDeleting = true
-                        scope.launch(Dispatchers.IO) {
-                            try {
-                                HistoryRepository.deleteHistoryEntry(entry.id, deleteRemote = false)
-                                val fresh = HistoryRepository.getRecentHistory(500)
-                                withContext(Dispatchers.Main) {
-                                    entries = fresh
-                                    PlayerState.refreshHistory()
-                                }
-                            } finally {
-                                withContext(Dispatchers.Main) { isDeleting = false }
-                            }
-                        }
-                    },
-                    onDeleteRemote = {
-                        deletingEntry = null
-                        isDeleting = true
-                        scope.launch(Dispatchers.IO) {
-                            try {
-                                HistoryRepository.deleteHistoryEntry(entry.id, deleteRemote = true)
-                                val fresh = HistoryRepository.getRecentHistory(500)
-                                withContext(Dispatchers.Main) {
-                                    entries = fresh
-                                    PlayerState.refreshHistory()
-                                }
-                            } finally {
-                                withContext(Dispatchers.Main) { isDeleting = false }
-                            }
-                        }
+                    canDeleteRemote = state.canDeleteEntryRemote(entry),
+                    onDismiss = { state.deletingEntry = null },
+                    onDelete = { alsoRemote ->
+                        state.deleteEntry(entry, alsoRemote, scope)
                     },
                 )
             }
 
-            if (showBulkDelete) {
-                val canDeleteRemote =
-                    GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() &&
-                        entries.any {
-                            it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank()
-                        }
+            if (state.showBulkDelete) {
                 BulkDeleteHistoryDialog(
-                    count = selectedIds.size,
-                    canDeleteRemote = canDeleteRemote,
-                    onDismiss = { showBulkDelete = false },
-                    onDelete = { deleteRemote ->
-                        val ids = selectedIds
-                        showBulkDelete = false
-                        isDeleting = true
-                        scope.launch(Dispatchers.IO) {
-                            try {
-                                HistoryRepository.deleteHistoryEntries(ids, deleteRemote)
-                                val fresh = HistoryRepository.getRecentHistory(500)
-                                withContext(Dispatchers.Main) {
-                                    entries = fresh
-                                    selectedIds = emptySet()
-                                    PlayerState.refreshHistory()
-                                }
-                            } finally {
-                                withContext(Dispatchers.Main) { isDeleting = false }
-                            }
-                        }
+                    count = state.selectedIds.size,
+                    canDeleteRemote = state.bulkCanDeleteRemote(state.entries, state.selectedIds),
+                    onDismiss = { state.showBulkDelete = false },
+                    onDelete = { alsoRemote ->
+                        val ids = state.selectedIds
+                        state.deleteEntries(ids, alsoRemote, scope)
                     },
                 )
             }
 
-            if (isDeleting) {
+            if (state.isDeleting) {
                 AlertDialog(
                     onDismissRequest = {},
                     title = { Text("Deleting history item") },
@@ -446,23 +382,31 @@ private fun BulkDeleteHistoryDialog(
     onDismiss: () -> Unit,
     onDelete: (Boolean) -> Unit,
 ) {
+    var alsoRemote by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete $count history items?") },
-        text = { Text("This action cannot be undone.") },
-        confirmButton = {
-            Button(
-                onClick = { onDelete(false) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) { Text("Delete locally") }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                TextButton(onClick = { onDelete(true) }, enabled = canDeleteRemote) {
-                    Text("Delete from YouTube too", color = MaterialTheme.colorScheme.error)
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
+                Text("This action cannot be undone.")
+                if (canDeleteRemote) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = alsoRemote, onCheckedChange = { alsoRemote = it })
+                        Spacer(Modifier.width(MdSpacing.xxs))
+                        Text("Also delete from YouTube")
+                    }
                 }
             }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onDelete(alsoRemote) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) { Text("Delete") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }
@@ -472,16 +416,23 @@ private fun DeleteHistoryDialog(
     entry: HistoryEntry,
     canDeleteRemote: Boolean,
     onDismiss: () -> Unit,
-    onDeleteLocal: () -> Unit,
-    onDeleteRemote: () -> Unit,
+    onDelete: (Boolean) -> Unit,
 ) {
+    var alsoRemote by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete history item?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
                 Text("Remove \"${entry.title}\" from your listening history.")
-                if (!canDeleteRemote) {
+                if (canDeleteRemote) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = alsoRemote, onCheckedChange = { alsoRemote = it })
+                        Spacer(Modifier.width(MdSpacing.xxs))
+                        Text("Also delete from YouTube")
+                    }
+                } else {
                     Text(
                         "Remote deletion is unavailable until this item has synced from YouTube while you are signed in.",
                         style = MaterialTheme.typography.bodySmall,
@@ -492,24 +443,12 @@ private fun DeleteHistoryDialog(
         },
         confirmButton = {
             Button(
-                onClick = onDeleteLocal,
+                onClick = { onDelete(alsoRemote) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text("Delete locally")
-            }
+            ) { Text("Delete") }
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
-                }
-                TextButton(
-                    onClick = onDeleteRemote,
-                    enabled = canDeleteRemote,
-                ) {
-                    Text("Delete from YouTube too", color = MaterialTheme.colorScheme.error)
-                }
-            }
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }
@@ -535,8 +474,8 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
     return result
 }
 
-private fun historyRelativeTime(ms: Long): String {
-    val diff = System.currentTimeMillis() - ms
+private fun historyRelativeTime(ms: Long, nowMs: Long): String {
+    val diff = nowMs - ms
     return when {
         diff < 60_000L -> "just now"
         diff < 3_600_000L -> "${diff / 60_000}m ago"

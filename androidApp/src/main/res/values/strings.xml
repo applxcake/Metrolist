@@ -979,6 +979,7 @@
     <string name="hidden_item_type_playlist">Playlist</string>
     <!-- Translators: Media-type label for a hidden podcast in Privacy settings. -->
     <string name="hidden_item_type_podcast">Podcast</string>
+    <string name="history_also_delete_from_youtube">Also delete from YouTube</string>
     <string name="history_delete_from_youtube">Delete from YouTube too</string>
     <string name="history_delete_item_title">Delete history item?</string>
     <string name="history_delete_locally">Delete locally</string>
