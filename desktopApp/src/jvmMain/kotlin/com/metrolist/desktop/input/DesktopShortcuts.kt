@@ -237,6 +237,74 @@ private fun handleShortcut(
             true
         }
 
+        keyCodeMatches(keyCode, Key.Zero, AwtKeyEvent.VK_0) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(0L)
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.One, AwtKeyEvent.VK_1) -> {
+            PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L))
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Two, AwtKeyEvent.VK_2) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(2))
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Three, AwtKeyEvent.VK_3) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(3))
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Four, AwtKeyEvent.VK_4) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(4))
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Five, AwtKeyEvent.VK_5) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(5))
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Six, AwtKeyEvent.VK_6) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(6))
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Seven, AwtKeyEvent.VK_7) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(7))
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Eight, AwtKeyEvent.VK_8) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(8))
+            }
+            true
+        }
+
+        keyCodeMatches(keyCode, Key.Nine, AwtKeyEvent.VK_9) -> {
+            if (PlayerState.currentTrack != null) {
+                PlayerState.seekToPosition(PlayerState.player.duration.value.div(10L).times(9))
+            }
+            true
+        }
+
         keyCodeMatches(keyCode, Key.N, AwtKeyEvent.VK_N) -> {
             PlayerState.skipNext()
             true
