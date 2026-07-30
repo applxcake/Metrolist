@@ -134,14 +134,14 @@ fun FullscreenPlayerView(
                     isPlaying = isPlaying,
                     artworkSize = animatedArtworkSize,
                     isWide = isWide,
-                    toggleWindowFullscreen = toggleFullscreen
+                    toggleWindowFullscreen = toggleFullscreen,
                 )
             }
 
             val closeButton = @Composable {
                 if (isWide) {
                     IconButton(
-                        onClick = PlayerState::exitFullscreen,
+                        onClick = toggleFullscreen,
                         modifier =
                             Modifier
                                 .align(Alignment.TopEnd)

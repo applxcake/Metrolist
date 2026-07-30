@@ -540,7 +540,7 @@ fun main() {
 
     MemoryMonitor.initialize(applicationScope)
     SkiaCacheCleaner.initialize()
-    
+
     com.metrolist.shared.discord.DiscordRpcManager.init(com.metrolist.shared.state.GlobalYouTube.client)
 
     org.koin.core.context.startKoin {
@@ -552,11 +552,6 @@ fun main() {
     }
 
     applicationScope.launch(Dispatchers.Default) {
-        launch(Dispatchers.IO) {
-            runCatching {
-                com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber.tryLoad()
-            }.onFailure { AppLogger.warning("Main", "FFmpeg prewarm failed", it) }
-        }
         runCatching {
             org.koin.core.context.GlobalContext
                 .get()
@@ -778,12 +773,6 @@ fun main() {
                 try {
                     window.minimumSize = java.awt.Dimension(800, 500)
                 } catch (_: Exception) {
-                }
-                withContext(Dispatchers.IO) {
-                    try {
-                        com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber.tryLoad()
-                    } catch (_: Exception) {
-                    }
                 }
             }
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -27,12 +28,23 @@ fun FrameWindowScope.WindowFrame(
     content: @Composable (windowInset: WindowInsets, captionBarInset: WindowInsets, onMaximized: () -> Unit, toggleFullscreen: () -> Unit) -> Unit,
 ) {
 
-    fun toggleFullscreen() {
-        if (PlayerState.isExpanded && !OsUtil.isWindows) {
-            if (state.placement != WindowPlacement.Fullscreen) {
+    if (!OsUtil.isWindows || !isWindows10OrLater()) {
+        LaunchedEffect(PlayerState.isExpanded, lastNormalPlacement) {
+            if (PlayerState.isExpanded && PlayerState.currentTrack != null) {
                 state.placement = WindowPlacement.Fullscreen
+            } else if (state.placement == WindowPlacement.Fullscreen) {
+                state.placement = lastNormalPlacement
             }
+        }
+    }
+
+    fun toggleFullscreen() {
+        if (!PlayerState.isExpanded) {
+            if (PlayerState.currentTrack == null) return
+            PlayerState.enterFullscreen()
+            state.placement = WindowPlacement.Fullscreen
         } else {
+            PlayerState.exitFullscreen()
             if (state.placement == WindowPlacement.Fullscreen) {
                 state.placement = lastNormalPlacement
             }

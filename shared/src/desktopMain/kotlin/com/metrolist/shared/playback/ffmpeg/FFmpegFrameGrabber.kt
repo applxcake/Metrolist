@@ -4,7 +4,6 @@ import org.bytedeco.ffmpeg.avcodec.*
 import org.bytedeco.ffmpeg.avformat.*
 import org.bytedeco.ffmpeg.avutil.*
 import org.bytedeco.ffmpeg.global.avcodec.*
-import org.bytedeco.ffmpeg.global.avdevice.*
 import org.bytedeco.ffmpeg.global.avformat.*
 import org.bytedeco.ffmpeg.global.avutil.*
 import org.bytedeco.ffmpeg.global.swresample.*
@@ -56,13 +55,9 @@ class FFmpegFrameGrabber : FrameGrabber {
                 Loader.load(org.bytedeco.ffmpeg.global.swresample::class.java)
                 Loader.load(org.bytedeco.ffmpeg.global.avcodec::class.java)
                 Loader.load(org.bytedeco.ffmpeg.global.avformat::class.java)
-                Loader.load(org.bytedeco.ffmpeg.global.swscale::class.java)
 
                 av_jni_set_java_vm(Loader.getJavaVM(), null)
                 avformat_network_init()
-
-                Loader.load(org.bytedeco.ffmpeg.global.avdevice::class.java)
-                avdevice_register_all()
             } catch (t: Throwable) {
                 val ex = if (t is Exception) t else Exception("Failed to load ${FFmpegFrameGrabber::class.java}", t)
                 loadingException = ex
@@ -753,7 +748,7 @@ class FFmpegFrameGrabber : FrameGrabber {
 
                 val aOptions = AVDictionary(null)
                 for ((key, value) in audioOptions) av_dict_set(aOptions, key, value, 0)
-                audio_c!!.thread_count(0)
+                audio_c!!.thread_count(1)
                 if (avcodec_open2(audio_c, codec, aOptions) < 0) throw Exception("avcodec_open2() error: Could not open audio codec.")
                 FFmpegLogCallback.logRejectedOptions(aOptions, "avcodec_open2")
                 av_dict_free(aOptions)

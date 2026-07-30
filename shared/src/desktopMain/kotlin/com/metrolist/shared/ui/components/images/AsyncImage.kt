@@ -3,8 +3,10 @@ package com.metrolist.shared.ui.components.images
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +38,17 @@ actual fun AsyncImage(
         animationSpec = if (loaded || (failed && error != null)) tween(220) else tween(0),
         label = "artworkFade",
     )
-    Box(modifier = if (shape != null) modifier.clip(shape) else modifier) {
-        ImageLoadingPlaceholder(Modifier.fillMaxSize().alpha(1f - imageAlpha))
+    Box(
+        modifier =
+            (if (shape != null) modifier.clip(shape) else modifier)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        if (!loaded && !(failed && error != null)) {
+            ImageLoadingPlaceholder(
+                modifier = Modifier.fillMaxSize(),
+                animated = !failed,
+            )
+        }
         if (failed && error != null) {
             Image(
                 painter = error,

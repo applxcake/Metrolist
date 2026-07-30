@@ -309,10 +309,10 @@ compose.desktop {
                 "--enable-native-access=ALL-UNNAMED",
                 "-XX:NativeMemoryTracking=summary",
                 "-XX:MaxDirectMemorySize=256m",
-                "-Xmx1g",
+                "-Xmx512m",
             )
 
-        // -Xmx1g is to limit the maximum heap size to 1GB to avoid excessive memory usage.
+        // Keep enough headroom for Compose while bounding total process growth on memory-constrained systems.
 
         nativeDistributions {
             when (platform) {
@@ -375,7 +375,7 @@ compose.desktop {
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
                     "-XX:NativeMemoryTracking=summary",
                     "-XX:MaxDirectMemorySize=256m",
-                    "-Xmx1g",
+                    "-Xmx512m",
                 )
 
             windows {

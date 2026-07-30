@@ -366,10 +366,12 @@ fun FrameWindowScope.WindowsWindowFrame(
 
     val oldStyle = remember { mutableIntStateOf(0) }
     val oldPlacement = remember { mutableStateOf(WinUser.WINDOWPLACEMENT()) }
+    val nativeFullscreen = remember { mutableStateOf(false) }
 
     fun windowsToggleFullscreen() {
         val user32 = User32.INSTANCE
-        if (!PlayerState.isExpanded) {
+        if (!nativeFullscreen.value) {
+            if (PlayerState.currentTrack == null) return
             oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
             user32.GetWindowPlacement(procedure.windowHandle, oldPlacement.value)
 
@@ -387,16 +389,22 @@ fun FrameWindowScope.WindowsWindowFrame(
                 rc.right - rc.left, rc.bottom - rc.top,
                 WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
             )
-            PlayerState.isExpanded = true
+            nativeFullscreen.value = true
+            PlayerState.enterFullscreen()
         } else {
-            PlayerState.isExpanded = false
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
             user32.SetWindowPos(
                 procedure.windowHandle, null, 0, 0, 0, 0,
                 WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED
             )
             user32.SetWindowPlacement(procedure.windowHandle, oldPlacement.value)
+            nativeFullscreen.value = false
+            PlayerState.exitFullscreen()
         }
+    }
+
+    LaunchedEffect(PlayerState.isExpanded) {
+        if (PlayerState.isExpanded != nativeFullscreen.value) windowsToggleFullscreen()
     }
 
     Box(

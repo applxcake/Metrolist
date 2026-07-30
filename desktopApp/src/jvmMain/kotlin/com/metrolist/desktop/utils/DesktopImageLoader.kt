@@ -22,13 +22,14 @@ import java.io.IOException
 import okhttp3.Interceptor as OkHttpInterceptor
 
 private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
+private const val MEMORY_CACHE_BYTES = 64L * 1024 * 1024
 
 object DesktopImageLoader {
     private var imageLoader: ImageLoader? = null
 
+    @Synchronized
     fun create(context: PlatformContext): ImageLoader {
-        val maxMemory = Runtime.getRuntime().maxMemory()
-        val cacheSize = (maxMemory * 0.15).toLong()
+        imageLoader?.let { return it }
         val cacheDir = File(XdgUtils.getXdgCacheHome(), "metrolist/image_cache").also { check(it.mkdirs() || it.isDirectory) }
 
         val loader =
@@ -49,7 +50,7 @@ object DesktopImageLoader {
                 }.memoryCache {
                     MemoryCache
                         .Builder()
-                        .maxSizeBytes(cacheSize)
+                        .maxSizeBytes(MEMORY_CACHE_BYTES)
                         .build()
                 }.diskCache {
                     DiskCache
@@ -65,9 +66,9 @@ object DesktopImageLoader {
         return loader
     }
 
+    @Synchronized
     fun release() {
-        imageLoader?.memoryCache?.clear()
-        imageLoader?.diskCache?.clear()
+        imageLoader?.shutdown()
         imageLoader = null
     }
 }
