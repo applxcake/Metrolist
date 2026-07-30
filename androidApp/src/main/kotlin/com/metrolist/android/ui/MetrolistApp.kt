@@ -1037,6 +1037,8 @@ fun MetrolistApp(
                             onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
                             onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                            onNavigateToHistory = { navigator.navigate(Screen.History) },
+                            onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
                             onLogout = {
                                 coroutineScope.launch {
