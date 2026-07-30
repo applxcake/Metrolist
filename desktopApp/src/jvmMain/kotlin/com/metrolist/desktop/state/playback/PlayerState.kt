@@ -587,6 +587,7 @@ object PlayerState {
             resetRecommendationTracking()
         }
         queue.setQueue(filteredSongs, adjustedStartIndex)
+        if (shuffleEnabled) queue.toggleShuffle()
         rebuildQueuedSongIds(filteredSongs)
     }
 

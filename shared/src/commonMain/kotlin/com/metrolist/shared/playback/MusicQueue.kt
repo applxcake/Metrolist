@@ -22,6 +22,7 @@ class MusicQueue {
         originalItems = songs
         _items.value = songs
         _currentIndex.value = startIndex
+        isShuffled = false
     }
 
     fun peekNext(): SongItem? {

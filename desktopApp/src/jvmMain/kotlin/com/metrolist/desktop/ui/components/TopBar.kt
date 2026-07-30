@@ -440,7 +440,7 @@ fun WindowScope.TopBarWithPlayer(
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             IconButton(
-                                onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
+                                onClick = { PlayerState.toggleShuffle() },
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Icon(

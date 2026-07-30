@@ -1364,7 +1364,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () ->
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isExpanded,
-                            onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
+                            onShuffleClick = { PlayerState.toggleShuffle() },
                             isShuffled = PlayerState.shuffleEnabled,
                             onRepeatClick = {
                                 PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]

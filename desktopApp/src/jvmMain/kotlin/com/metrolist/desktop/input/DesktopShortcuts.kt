@@ -174,7 +174,7 @@ private fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.S, AwtKeyEvent.VK_S) -> {
-            PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled
+            PlayerState.toggleShuffle()
             true
         }
 
