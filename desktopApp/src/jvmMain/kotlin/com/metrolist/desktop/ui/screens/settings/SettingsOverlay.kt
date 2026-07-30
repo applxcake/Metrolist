@@ -187,13 +187,14 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                         )
                                         Box(
                                             modifier = Modifier.weight(1f).fillMaxHeight(),
-                                            contentAlignment = Alignment.CenterStart,
+                                            contentAlignment = Alignment.Center,
                                         ) {
                                             if (searchQuery.isEmpty()) {
                                                 Text(
                                                     "Search settings...",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.fillMaxWidth()
                                                 )
                                             }
                                             androidx.compose.foundation.text.BasicTextField(
