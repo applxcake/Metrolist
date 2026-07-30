@@ -790,6 +790,10 @@
     <string name="side_menu_personalized_content">Personalized content</string>
     <string name="side_menu_auto_sync">Auto-sync with account</string>
     <string name="side_menu_section_app">App</string>
+    <string name="side_menu_friend_activity">Friend Activity</string>
+    <string name="side_menu_friend_activity_live">Now</string>
+    <string name="side_menu_pin_to_app_bar">Pin to Top Bar</string>
+    <string name="side_menu_unpin_from_app_bar">Unpin from Top Bar</string>
 
     <!-- Android UI strings -->
     <string name="action_cannot_be_undone">This action cannot be undone.</string>

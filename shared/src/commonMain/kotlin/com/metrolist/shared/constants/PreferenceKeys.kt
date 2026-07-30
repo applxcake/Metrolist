@@ -47,6 +47,7 @@ val ShowBottomNavSearchKey = booleanPreferencesKey("showBottomNavSearch")
 val ShowBottomNavLibraryKey = booleanPreferencesKey("showBottomNavLibrary")
 val AndroidAutoPinnedPlaylistsJsonKey = stringPreferencesKey("androidAutoPinnedPlaylistsJson")
 val AndroidAutoPinnedPlaylistPlaybackModeKey = stringPreferencesKey("androidAutoPinnedPlaylistPlaybackMode")
+val PinnedAppItemIdsKey = stringPreferencesKey("pinnedAppItemIds")
 
 // YouTube / network settings
 val ContentCountryKey = stringPreferencesKey("contentCountry")

@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -109,6 +110,7 @@ import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountPanel
 import com.metrolist.android.ui.components.MiniPlayer
+import com.metrolist.android.ui.components.PinnableAppItem
 import com.metrolist.android.ui.components.SideMenu
 import com.metrolist.android.ui.player.PlayerScreen
 import com.metrolist.android.ui.screens.AboutArtistScreen
@@ -690,6 +692,36 @@ fun MetrolistApp(
                                         )
                                     },
                                     actions = {
+                                        val pinnedIds = PinnableAppItem.loadPinnedIds()
+                                        PinnableAppItem.entries.forEach { item ->
+                                            val isPinned = item.id in pinnedIds
+                                            AnimatedVisibility(
+                                                visible = isPinned,
+                                                enter = expandHorizontally(
+                                                    expandFrom = Alignment.End,
+                                                    animationSpec = spring(stiffness = 200f),
+                                                ) + fadeIn(spring(stiffness = 200f)),
+                                                exit = shrinkHorizontally(
+                                                    shrinkTowards = Alignment.End,
+                                                    animationSpec = spring(stiffness = 200f),
+                                                ) + fadeOut(spring(stiffness = 200f)),
+                                            ) {
+                                                IconButton(onClick = {
+                                                    when (item) {
+                                                        PinnableAppItem.HISTORY -> navigator.navigate(Screen.History)
+                                                        PinnableAppItem.STATISTICS -> navigator.navigate(Screen.Statistics)
+                                                        PinnableAppItem.INTEGRATIONS -> navigator.navigate(Screen.Integrations)
+                                                        PinnableAppItem.SETTINGS -> navigator.navigate(Screen.Settings)
+                                                    }
+                                                }) {
+                                                    Icon(
+                                                        item.icon,
+                                                        contentDescription = stringResource(item.labelResId),
+                                                        modifier = Modifier.size(24.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
                                         IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
                                             Icon(
                                                 MetrolistIcons.Outlined.Group,
@@ -1026,6 +1058,7 @@ fun MetrolistApp(
                             onNavigateToHistory = { navigator.navigate(Screen.History) },
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                            onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
                             onLogout = {
                                 coroutineScope.launch {
                                     authManager.clearAllCredentials()

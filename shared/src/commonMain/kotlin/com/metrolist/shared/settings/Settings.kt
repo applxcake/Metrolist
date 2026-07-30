@@ -27,6 +27,7 @@ import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
+import com.metrolist.shared.constants.PinnedAppItemIdsKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
@@ -102,6 +103,7 @@ class Settings(
     var appIcon by preference(AppIconKey.name, "ORIGINAL")
     var enableHapticFeedback by preference(true)
     var sideMenuWelcomeSeen by preference(false)
+    var pinnedAppItemIds by preference(PinnedAppItemIdsKey.name, "")
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)

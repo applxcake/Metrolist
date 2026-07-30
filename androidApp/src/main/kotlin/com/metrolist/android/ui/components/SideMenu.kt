@@ -2,8 +2,10 @@ package com.metrolist.android.ui.components
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -67,6 +71,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.theme.MdSpacing
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -81,6 +86,7 @@ fun SideMenu(
     onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToListenTogether: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -301,13 +307,8 @@ fun SideMenu(
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider(
-            color = palette.outlineVariant.copy(alpha = 0.5f),
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
-        Spacer(Modifier.height(12.dp))
         if (isLoggedIn) {
+            Spacer(Modifier.height(12.dp))
             SectionLabel(stringResource(R.string.account))
             SideMenuItem(
                 icon = MetrolistIconsBrand.Token,
@@ -324,12 +325,20 @@ fun SideMenu(
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
             Spacer(Modifier.height(12.dp))
+        } else {
+            Spacer(Modifier.height(MdSpacing.sm))
+            HorizontalDivider(
+                color = palette.outlineVariant.copy(alpha = 0.5f),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Spacer(Modifier.height(12.dp))
         }
         SectionLabel(stringResource(R.string.side_menu_section_app))
         SideMenuItem(
             icon = MetrolistIcons.Filled.History,
             iconTint = palette.onSurfaceVariant,
             label = stringResource(R.string.history),
+            pinnableId = PinnableAppItem.HISTORY.id,
             onClick = {
                 onClose()
                 onNavigateToHistory()
@@ -339,6 +348,7 @@ fun SideMenu(
             icon = MetrolistIcons.Filled.BarChart4Bars,
             iconTint = palette.onSurfaceVariant,
             label = stringResource(R.string.statistics),
+            pinnableId = PinnableAppItem.STATISTICS.id,
             onClick = {
                 onClose()
                 onNavigateToStatistics()
@@ -348,6 +358,7 @@ fun SideMenu(
             icon = MetrolistIcons.Outlined.Extension,
             iconTint = palette.onSurfaceVariant,
             label = stringResource(R.string.integrations),
+            pinnableId = PinnableAppItem.INTEGRATIONS.id,
             onClick = {
                 onClose()
                 onNavigateToIntegrations()
@@ -357,9 +368,22 @@ fun SideMenu(
             icon = MetrolistIcons.Outlined.Settings,
             iconTint = palette.onSurfaceVariant,
             label = stringResource(R.string.settings),
+            pinnableId = PinnableAppItem.SETTINGS.id,
             onClick = {
                 onClose()
                 onNavigateToSettings()
+            },
+        )
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(
+            color = palette.outlineVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        FriendActivitySection(
+            onFriendClick = {
+                onClose()
+                onNavigateToListenTogether()
             },
         )
         Spacer(Modifier.height(12.dp))
@@ -401,39 +425,82 @@ private fun SectionLabel(text: String) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SideMenuItem(
     icon: ImageVector,
     iconTint: Color,
     label: String,
+    pinnableId: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 2.dp)
-                .tvFocusHighlight(RoundedCornerShape(percent = 50))
-                .clip(RoundedCornerShape(percent = 50))
-                .clickable(onClick = onClick)
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (trailing != null) {
-            Spacer(Modifier.width(12.dp))
-            trailing()
+    var showPinMenu by remember { mutableStateOf(false) }
+    val isPinned = pinnableId?.let { PinnableAppItem.isPinned(it) } ?: false
+    val pinLabel = if (isPinned) {
+        stringResource(R.string.side_menu_unpin_from_app_bar)
+    } else {
+        stringResource(R.string.side_menu_pin_to_app_bar)
+    }
+
+    Box {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .tvFocusHighlight(RoundedCornerShape(percent = 50))
+                    .clip(RoundedCornerShape(percent = 50))
+                    .then(
+                        if (pinnableId != null) {
+                            Modifier.combinedClickable(
+                                onClick = onClick,
+                                onLongClick = { showPinMenu = true },
+                            )
+                        } else {
+                            Modifier.clickable(onClick = onClick)
+                        },
+                    )
+                    .heightIn(min = 52.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (trailing != null) {
+                Spacer(Modifier.width(12.dp))
+                trailing()
+            }
+        }
+
+        if (pinnableId != null) {
+            DropdownMenu(
+                expanded = showPinMenu,
+                onDismissRequest = { showPinMenu = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(pinLabel) },
+                    leadingIcon = {
+                        Icon(
+                            MetrolistIcons.Filled.PushPin,
+                            contentDescription = null,
+                            tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = {
+                        PinnableAppItem.togglePinned(pinnableId)
+                        showPinMenu = false
+                    },
+                )
+            }
         }
     }
 }
