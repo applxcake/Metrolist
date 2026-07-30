@@ -690,20 +690,6 @@ fun MetrolistApp(
                                         )
                                     },
                                     actions = {
-                                        IconButton(onClick = { navigator.navigate(Screen.History) }) {
-                                            Icon(
-                                                MetrolistIcons.Filled.History,
-                                                contentDescription = stringResource(R.string.history),
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                        IconButton(onClick = { navigator.navigate(Screen.Statistics) }) {
-                                            Icon(
-                                                MetrolistIcons.Filled.BarChart4Bars,
-                                                contentDescription = stringResource(R.string.statistics),
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
                                         IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
                                             Icon(
                                                 MetrolistIcons.Outlined.Group,
