@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -68,6 +69,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
@@ -87,6 +89,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -350,26 +355,103 @@ fun SearchScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        if (backProgress > 0f) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+    ) { paddingValues ->
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            if (backProgress > 0f) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 840.dp)
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .graphicsLayer {
+                                alpha = backProgress
+                                val scale = 0.96f + (0.04f * backProgress)
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                ) {
+                    SearchBar(
+                        query = "",
+                        onQueryChange = {},
+                        onSearch = {},
+                        onClear = {},
+                        onBack = {},
+                        onMicrophoneClick =
+                            if (voiceSearchEnabled) {
+                                launchVoiceSearch
+                            } else {
+                                { navigator.navigate(Screen.Recognition) }
+                            },
+                        microphoneContentDescription =
+                            stringResource(
+                                if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
+                            ),
+                        isQuerySubmitted = false,
+                        focusRequester = predictivePreviewFocusRequester,
+                    )
+
+                    SearchEmptyState(
+                        recentSearchItems = recentSearchItems,
+                        searchHistory = searchHistory,
+                        onRecentItemClick = { item ->
+                            when (item) {
+                                is SongItem -> playSong(item, playerConnection, scope)
+                                is AlbumItem -> navigator.navigate(Screen.Album(item.id))
+                                is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
+                                is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
+                                else -> Unit
+                            }
+                        },
+                        onHistoryItemClick = searchViewModel::searchFromHistory,
+                        onHistoryItemInsert = { historyItem ->
+                            searchViewModel.onQueryChange(historyItem)
+                            focusRequester.requestFocus()
+                            keyboardController?.show()
+                        },
+                        onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
+                        onClearHistory = searchViewModel::clearSearchHistory,
+                        onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
+                        onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
+                        bottomContentPadding = bottomOverlayInset,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
             Column(
                 modifier =
                     Modifier
                         .fillMaxSize()
+                        .widthIn(max = 840.dp)
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .graphicsLayer {
-                            alpha = backProgress
-                            val scale = 0.96f + (0.04f * backProgress)
-                            scaleX = scale
-                            scaleY = scale
+                            if (backProgress > 0f) {
+                                translationX = size.width * 0.32f * backProgress
+                                alpha = 1f - (0.28f * backProgress)
+                                val scale = 1f - (0.04f * backProgress)
+                                scaleX = scale
+                                scaleY = scale
+                            }
                         },
             ) {
                 SearchBar(
-                    query = "",
-                    onQueryChange = {},
-                    onSearch = {},
-                    onClear = {},
-                    onBack = {},
+                    query = query,
+                    onQueryChange = searchViewModel::onQueryChange,
+                    onSearch = submitSearch,
+                    onClear = {
+                        searchViewModel.onQueryChange("")
+                    },
+                    onBack = returnToMainSearch,
                     onMicrophoneClick =
                         if (voiceSearchEnabled) {
                             launchVoiceSearch
@@ -380,198 +462,134 @@ fun SearchScreen(
                         stringResource(
                             if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
                         ),
-                    isQuerySubmitted = false,
-                    focusRequester = predictivePreviewFocusRequester,
+                    isQuerySubmitted = isQuerySubmitted,
+                    focusRequester = focusRequester,
                 )
 
-                SearchEmptyState(
-                    recentSearchItems = recentSearchItems,
-                    searchHistory = searchHistory,
-                    onRecentItemClick = { item ->
-                        when (item) {
-                            is SongItem -> playSong(item, playerConnection, scope)
-                            is AlbumItem -> navigator.navigate(Screen.Album(item.id))
-                            is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                            is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
-                            else -> Unit
-                        }
-                    },
-                    onHistoryItemClick = searchViewModel::searchFromHistory,
-                    onHistoryItemInsert = { historyItem ->
-                        searchViewModel.onQueryChange(historyItem)
-                        focusRequester.requestFocus()
-                        keyboardController?.show()
-                    },
-                    onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
-                    onClearHistory = searchViewModel::clearSearchHistory,
-                    onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
-                    onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
-                    bottomContentPadding = bottomOverlayInset,
+                val contentState = searchPresentation(query, isQuerySubmitted, searchSuggestions != null)
+
+                AnimatedContent(
+                    targetState = contentState,
                     modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .graphicsLayer {
-                        if (backProgress > 0f) {
-                            translationX = size.width * 0.32f * backProgress
-                            alpha = 1f - (0.28f * backProgress)
-                            val scale = 1f - (0.04f * backProgress)
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                    },
-        ) {
-            SearchBar(
-                query = query,
-                onQueryChange = searchViewModel::onQueryChange,
-                onSearch = submitSearch,
-                onClear = {
-                    searchViewModel.onQueryChange("")
-                },
-                onBack = returnToMainSearch,
-                onMicrophoneClick =
-                    if (voiceSearchEnabled) {
-                        launchVoiceSearch
-                    } else {
-                        { navigator.navigate(Screen.Recognition) }
-                    },
-                microphoneContentDescription =
-                    stringResource(
-                        if (voiceSearchEnabled) R.string.voice_search else R.string.recognize_music,
-                    ),
-                isQuerySubmitted = isQuerySubmitted,
-                focusRequester = focusRequester,
-            )
-
-            val contentState = searchPresentation(query, isQuerySubmitted, searchSuggestions != null)
-
-            AnimatedContent(
-                targetState = contentState,
-                modifier = Modifier.fillMaxSize(),
-                transitionSpec = {
-                    if (suppressNextContentTransition) {
-                        fadeIn(tween(0)) togetherWith fadeOut(tween(0)) using SizeTransform(clip = false)
-                    } else {
-                        (
-                            fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                                slideInVertically(
-                                    animationSpec =
-                                        spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMediumLow,
-                                        ),
-                                ) { it / 18 }
-                        ) togetherWith
+                    transitionSpec = {
+                        if (suppressNextContentTransition) {
+                            fadeIn(tween(0)) togetherWith fadeOut(tween(0)) using SizeTransform(clip = false)
+                        } else {
                             (
-                                fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                                    slideOutVertically(
+                                fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
+                                    slideInVertically(
                                         animationSpec =
                                             spring(
                                                 dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = Spring.StiffnessMedium,
+                                                stiffness = Spring.StiffnessMediumLow,
                                             ),
-                                    ) { -it / 24 }
-                            ) using SizeTransform(clip = false)
-                    }
-                },
-                label = "Search content transition",
-            ) { state ->
-                when (state) {
-                    SearchPresentation.SUGGESTIONS -> {
-                        searchSuggestions?.let { suggestions ->
-                            SearchSuggestionsList(
-                                suggestions = suggestions,
-                                onSuggestionClick = submitSearch,
-                                onSuggestionInsert = { suggestion ->
-                                    searchViewModel.onQueryChange(suggestion)
+                                    ) { it / 18 }
+                            ) togetherWith
+                                (
+                                    fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
+                                        slideOutVertically(
+                                            animationSpec =
+                                                spring(
+                                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                                    stiffness = Spring.StiffnessMedium,
+                                                ),
+                                        ) { -it / 24 }
+                                ) using SizeTransform(clip = false)
+                        }
+                    },
+                    label = "Search content transition",
+                ) { state ->
+                    when (state) {
+                        SearchPresentation.SUGGESTIONS -> {
+                            searchSuggestions?.let { suggestions ->
+                                SearchSuggestionsList(
+                                    suggestions = suggestions,
+                                    onSuggestionClick = submitSearch,
+                                    onSuggestionInsert = { suggestion ->
+                                        searchViewModel.onQueryChange(suggestion)
+                                        focusRequester.requestFocus()
+                                        keyboardController?.show()
+                                    },
+                                    bottomContentPadding = bottomOverlayInset,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+
+                        SearchPresentation.IDLE -> {
+                            SearchEmptyState(
+                                recentSearchItems = recentSearchItems,
+                                searchHistory = searchHistory,
+                                onRecentItemClick = { item ->
+                                    when (item) {
+                                        is SongItem -> playSong(item, playerConnection, scope)
+                                        is AlbumItem -> navigator.navigate(Screen.Album(item.id))
+                                        is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
+                                        is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
+                                        else -> Unit
+                                    }
+                                },
+                                onHistoryItemClick = submitSearch,
+                                onHistoryItemInsert = { historyItem ->
+                                    searchViewModel.onQueryChange(historyItem)
                                     focusRequester.requestFocus()
                                     keyboardController?.show()
+                                },
+                                onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
+                                onClearHistory = searchViewModel::clearSearchHistory,
+                                onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
+                                onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
+                                bottomContentPadding = bottomOverlayInset,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        SearchPresentation.RESULTS -> {
+                            SearchResultsList(
+                                selectedFilter = selectedFilterState,
+                                onFilterSelected = { filter ->
+                                    if (filter == null) {
+                                        selectedFilterState?.let { searchViewModel.clearFilter() }
+                                    } else {
+                                        searchViewModel.searchFiltered(filter)
+                                    }
+                                },
+                                isSearching = isSearching,
+                                isLoadingMore = isLoadingMore,
+                                searchSummary = searchSummary,
+                                filteredResults = filteredResults,
+                                onLoadMore = searchViewModel::loadMoreFilteredResults,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                                hasSearched = hasSearched,
+                                query = query,
+                                onSongClick = { song ->
+                                    searchViewModel.addPlayedSearchSong(song)
+                                    playSong(song, playerConnection, scope)
+                                },
+                                onSongMenuClick = { showSongMenu = it },
+                                onAlbumClick = { album ->
+                                    navigator.navigate(Screen.Album(album.id))
+                                },
+                                onAlbumMenuClick = { showAlbumMenu = it },
+                                onArtistClick = { artist ->
+                                    navigator.navigate(Screen.Artist(artist.id))
+                                },
+                                onArtistMenuClick = { showArtistMenu = it },
+                                onPlaylistClick = { playlist ->
+                                    navigator.navigate(Screen.Playlist(playlist.id))
+                                },
+                                onPlaylistMenuClick = { showPlaylistMenu = it },
+                                onPodcastClick = { podcast ->
+                                    navigator.navigate(Screen.Podcast(podcast.id))
+                                },
+                                onEpisodeClick = { episode ->
+                                    playSong(episode.toSongItem(), playerConnection, scope)
                                 },
                                 bottomContentPadding = bottomOverlayInset,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                    }
-
-                    SearchPresentation.IDLE -> {
-                        SearchEmptyState(
-                            recentSearchItems = recentSearchItems,
-                            searchHistory = searchHistory,
-                            onRecentItemClick = { item ->
-                                when (item) {
-                                    is SongItem -> playSong(item, playerConnection, scope)
-                                    is AlbumItem -> navigator.navigate(Screen.Album(item.id))
-                                    is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                                    is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
-                                    else -> Unit
-                                }
-                            },
-                            onHistoryItemClick = submitSearch,
-                            onHistoryItemInsert = { historyItem ->
-                                searchViewModel.onQueryChange(historyItem)
-                                focusRequester.requestFocus()
-                                keyboardController?.show()
-                            },
-                            onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
-                            onClearHistory = searchViewModel::clearSearchHistory,
-                            onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
-                            onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
-                            bottomContentPadding = bottomOverlayInset,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-
-                    SearchPresentation.RESULTS -> {
-                        SearchResultsList(
-                            selectedFilter = selectedFilterState,
-                            onFilterSelected = { filter ->
-                                if (filter == null) {
-                                    selectedFilterState?.let { searchViewModel.clearFilter() }
-                                } else {
-                                    searchViewModel.searchFiltered(filter)
-                                }
-                            },
-                            isSearching = isSearching,
-                            isLoadingMore = isLoadingMore,
-                            searchSummary = searchSummary,
-                            filteredResults = filteredResults,
-                            onLoadMore = searchViewModel::loadMoreFilteredResults,
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                            hasSearched = hasSearched,
-                            query = query,
-                            onSongClick = { song ->
-                                searchViewModel.addPlayedSearchSong(song)
-                                playSong(song, playerConnection, scope)
-                            },
-                            onSongMenuClick = { showSongMenu = it },
-                            onAlbumClick = { album ->
-                                navigator.navigate(Screen.Album(album.id))
-                            },
-                            onAlbumMenuClick = { showAlbumMenu = it },
-                            onArtistClick = { artist ->
-                                navigator.navigate(Screen.Artist(artist.id))
-                            },
-                            onArtistMenuClick = { showArtistMenu = it },
-                            onPlaylistClick = { playlist ->
-                                navigator.navigate(Screen.Playlist(playlist.id))
-                            },
-                            onPlaylistMenuClick = { showPlaylistMenu = it },
-                            onPodcastClick = { podcast ->
-                                navigator.navigate(Screen.Podcast(podcast.id))
-                            },
-                            onEpisodeClick = { episode ->
-                                playSong(episode.toSongItem(), playerConnection, scope)
-                            },
-                            bottomContentPadding = bottomOverlayInset,
-                            modifier = Modifier.fillMaxSize(),
-                        )
                     }
                 }
             }
@@ -1068,12 +1086,12 @@ private fun RecentSearchItemCard(
                     onLongClick = onLongClick,
                 ),
     ) {
-        ArtworkImage(
-            url = item.thumbnail,
-            modifier = Modifier.size(115.dp),
-            shape = RoundedCornerShape(12.dp),
-            contentScale = ContentScale.Crop,
-        )
+            ArtworkImage(
+                url = item.thumbnail,
+                modifier = Modifier.size(115.dp),
+                shape = ComponentShapes.ThumbnailShape,
+                contentScale = ContentScale.Crop,
+            )
         Spacer(Modifier.height(4.dp))
         Text(
             text = item.title,
@@ -1251,7 +1269,7 @@ private fun SearchRecommendationRow(
         when (item) {
             is ArtistItem -> artistArtworkShape(index, item.title)
             is PodcastItem -> RoundedCornerShape(100.dp)
-            else -> RoundedCornerShape(12.dp)
+            else -> ComponentShapes.ThumbnailShape
         }
 
     Surface(
@@ -1532,7 +1550,7 @@ private fun SearchResultsShimmer() {
                             .padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
                             .width(if (sectionIndex == 0) 160.dp else 112.dp)
                             .height(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(ComponentShapes.SmallThumbnailShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 repeat(if (sectionIndex == 0) 2 else 4) {
@@ -1550,34 +1568,34 @@ private fun SearchResultItemPlaceholder() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(
-            modifier =
-                Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
             Spacer(
                 modifier =
                     Modifier
-                        .fillMaxWidth(0.78f)
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .size(48.dp)
+                        .clip(ComponentShapes.MenuItemShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
             )
-            Spacer(
-                modifier =
-                    Modifier
-                        .fillMaxWidth(0.48f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-        }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Spacer(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(0.78f)
+                            .height(14.dp)
+                            .clip(ComponentShapes.MenuItemShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+                Spacer(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(0.48f)
+                            .height(12.dp)
+                            .clip(ComponentShapes.MenuItemShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            }
         Spacer(
             modifier =
                 Modifier
@@ -1633,16 +1651,17 @@ private fun SearchResultItem(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .clickable(onClick = onClick)
+                .semantics { role = Role.Button }
                 .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ArtworkImage(
-            url = item.thumbnail,
-            modifier = Modifier.size(48.dp),
-            shape = RoundedCornerShape(4.dp),
-            contentScale = ContentScale.Crop,
-        )
+            ArtworkImage(
+                url = item.thumbnail,
+                modifier = Modifier.size(48.dp),
+                shape = ComponentShapes.MenuItemShape,
+                contentScale = ContentScale.Crop,
+            )
 
         Column(
             modifier = Modifier.weight(1f),
@@ -1806,7 +1825,7 @@ private fun NoResultsFound(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(100.dp),
+                shape = ComponentShapes.AlbumArtShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.size(width = 136.dp, height = 112.dp).rotate(-45f),
             ) {

@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +46,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -56,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -897,13 +904,77 @@ private fun AddSongSheet(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val scopeForSearch = rememberCoroutineScope()
+
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collect { text ->
+                if (text != latestQuery) {
+                    query = text
+                }
+            }
+    }
+
+    val searchBarColors =
+        SearchBarDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
+                SearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = textFieldState,
+                            onSearch = {
+                                scopeForSearch.launch {
+                                    isSearching = true
+                                    results =
+                                        GlobalYouTubeRepository.instance
+                                            .searchFiltered(textFieldState.text.toString(), SearchFilter.SONG)
+                                            .items
+                                            .filterIsInstance<SongItem>()
+                                    isSearching = false
+                                }
+                            },
+                            expanded = true,
+                            onExpandedChange = {},
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.search_songs)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.Search,
+                                    contentDescription = null,
+                                )
+                            },
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    IconButton(onClick = { query = "" }) {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Default.Clear,
+                                            contentDescription = null,
+                                        )
+                                    }
+                                }
+                            },
+                            colors = searchBarColors.inputFieldColors,
+                        )
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
                     modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.search_songs)) },
+                    colors = searchBarColors,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    windowInsets = WindowInsets(0),
+                    content = {},
                 )
                 Button(
                     onClick = {

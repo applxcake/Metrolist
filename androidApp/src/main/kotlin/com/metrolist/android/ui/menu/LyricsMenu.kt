@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+dimport androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +34,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -42,7 +45,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,8 +100,8 @@ fun LyricsMenu(
 ) {
     val context = LocalContext.current
 
-    var searchTitleField by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = songTitle)) }
-    var searchArtistField by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = artistName)) }
+    val titleFieldState = rememberTextFieldState(initialText = songTitle)
+    val artistFieldState = rememberTextFieldState(initialText = artistName)
 
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
@@ -409,35 +415,69 @@ fun LyricsMenu(
                             fontWeight = FontWeight.Bold,
                         )
 
-                        OutlinedTextField(
-                            value = searchTitleField,
-                            onValueChange = { searchTitleField = it },
-                            label = { Text(stringResource(R.string.song_title)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            trailingIcon = {
-                                if (searchTitleField.text.isNotEmpty()) {
-                                    IconButton(onClick = { searchTitleField = TextFieldValue("") }) {
-                                        Icon(MetrolistIcons.Default.Close, contentDescription = null)
-                                    }
-                                }
-                            },
-                        )
+                        val searchBarColors =
+                            SearchBarDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
 
-                        OutlinedTextField(
-                            value = searchArtistField,
-                            onValueChange = { searchArtistField = it },
-                            label = { Text(stringResource(R.string.song_artists)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            trailingIcon = {
-                                if (searchArtistField.text.isNotEmpty()) {
-                                    IconButton(onClick = { searchArtistField = TextFieldValue("") }) {
-                                        Icon(MetrolistIcons.Default.Close, contentDescription = null)
-                                    }
-                                }
-                            },
-                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SearchBar(
+                                inputField = {
+                                    SearchBarDefaults.InputField(
+                                        state = titleFieldState,
+                                        onSearch = {},
+                                        expanded = true,
+                                        onExpandedChange = {},
+                                        modifier = Modifier.weight(1f),
+                                        placeholder = { Text(stringResource(R.string.song_title)) },
+                                        trailingIcon = {
+                                            if (titleFieldState.text.isNotEmpty()) {
+                                                IconButton(onClick = { titleFieldState.setTextAndPlaceCursorAtEnd("") }) {
+                                                    Icon(MetrolistIcons.Default.Close, contentDescription = null)
+                                                }
+                                            }
+                                        },
+                                        colors = searchBarColors.inputFieldColors,
+                                    )
+                                },
+                                expanded = false,
+                                onExpandedChange = {},
+                                modifier = Modifier.weight(1f),
+                                colors = searchBarColors,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                windowInsets = WindowInsets(0),
+                                content = {},
+                            )
+                            SearchBar(
+                                inputField = {
+                                    SearchBarDefaults.InputField(
+                                        state = artistFieldState,
+                                        onSearch = {},
+                                        expanded = true,
+                                        onExpandedChange = {},
+                                        modifier = Modifier.weight(1f),
+                                        placeholder = { Text(stringResource(R.string.song_artists)) },
+                                        trailingIcon = {
+                                            if (artistFieldState.text.isNotEmpty()) {
+                                                IconButton(onClick = { artistFieldState.setTextAndPlaceCursorAtEnd("") }) {
+                                                    Icon(MetrolistIcons.Default.Close, contentDescription = null)
+                                                }
+                                            }
+                                        },
+                                        colors = searchBarColors.inputFieldColors,
+                                    )
+                                },
+                                expanded = false,
+                                onExpandedChange = {},
+                                modifier = Modifier.weight(1f),
+                                colors = searchBarColors,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                windowInsets = WindowInsets(0),
+                                content = {},
+                            )
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -457,7 +497,7 @@ fun LyricsMenu(
                                             Intent(Intent.ACTION_WEB_SEARCH).apply {
                                                 putExtra(
                                                     android.app.SearchManager.QUERY,
-                                                    "${searchArtistField.text} ${searchTitleField.text} lyrics",
+                                                    "${artistFieldState.text.toString()} ${titleFieldState.text.toString()} lyrics",
                                                 )
                                             },
                                         )

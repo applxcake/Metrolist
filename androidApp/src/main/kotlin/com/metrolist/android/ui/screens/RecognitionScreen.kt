@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -32,7 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +46,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -311,6 +317,7 @@ fun RecognitionScreen(onNavigateBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecognitionHistoryContent(
     history: List<RecognitionHistory>,
@@ -321,6 +328,30 @@ private fun RecognitionHistoryContent(
     onDelete: (RecognitionHistory) -> Unit,
     onClear: () -> Unit,
 ) {
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collect { text ->
+                if (text != latestQuery) {
+                    latestOnQueryChange(text)
+                }
+            }
+    }
+
+    val searchBarColors =
+        SearchBarDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -332,12 +363,44 @@ private fun RecognitionHistoryContent(
             TextButton(onClick = onClose) { Text(stringResource(R.string.recognize)) }
             TextButton(onClick = onClear, enabled = history.isNotEmpty()) { Text(stringResource(R.string.clear)) }
         }
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            label = { Text(stringResource(R.string.search_recognized_songs)) },
-            singleLine = true,
+        SearchBar(
+            inputField = {
+                SearchBarDefaults.InputField(
+                    state = textFieldState,
+                    onSearch = {},
+                    expanded = true,
+                    onExpandedChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = {
+                        Text(stringResource(R.string.search_recognized_songs))
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Search,
+                            contentDescription = null,
+                        )
+                    },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.Clear,
+                                    contentDescription = null,
+                                )
+                            }
+                        }
+                    },
+                    colors = searchBarColors.inputFieldColors,
+                )
+            },
+            expanded = false,
+            onExpandedChange = {},
             modifier = Modifier.fillMaxWidth(),
+            colors = searchBarColors,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            windowInsets = WindowInsets(0),
+            content = {},
         )
         Spacer(Modifier.height(8.dp))
         if (history.isEmpty()) {
