@@ -64,8 +64,8 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
+import com.metrolist.shared.utils.MetrolistClock
 import kotlinx.coroutines.delay
-import kotlinx.datetime.Clock
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
@@ -110,11 +110,11 @@ fun LyricsView(
     val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
 
     var lastSamplePosition by remember { mutableStateOf(currentPosition) }
-    var lastSampleTimeMs by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
+    var lastSampleTimeMs by remember { mutableStateOf(MetrolistClock.nowMs()) }
 
     LaunchedEffect(currentPosition) {
         lastSamplePosition = currentPosition
-        lastSampleTimeMs = Clock.System.now().toEpochMilliseconds()
+        lastSampleTimeMs = MetrolistClock.nowMs()
         if (!isPlaying) {
             smoothPosition = currentPosition
         }
@@ -123,7 +123,7 @@ fun LyricsView(
     // Hint GC when lyrics view leaves composition to free Skia native text resources
     DisposableEffect(Unit) {
         onDispose {
-            System.gc()
+            MetrolistClock.gc()
             onLyricsClosed()
         }
     }
@@ -143,7 +143,7 @@ fun LyricsView(
 
                 estimate += dtMs
 
-                val now = Clock.System.now().toEpochMilliseconds()
+                val now = MetrolistClock.nowMs()
                 val elapsedSinceSample = (now - lastSampleTimeMs).coerceAtLeast(0L)
                 val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
                 val extrapolatedReal = (lastSamplePosition + (elapsedSinceSample * speed)).toDouble()
