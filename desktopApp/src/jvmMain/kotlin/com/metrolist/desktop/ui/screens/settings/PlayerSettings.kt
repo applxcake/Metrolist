@@ -95,7 +95,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Crossfade",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("crossfade", "fade", "transition", "duration", "playback speed", "speed"),
+                searchKeywords = listOf("crossfade", "fade", "transition", "duration", "playback speed", "speed", "gapless"),
             ) {
                 Text(
                     text =
@@ -133,6 +133,13 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                     valueRange = 1f..15f,
                     steps = 13,
                     modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                SettingsToggle(
+                    title = "Disable for gapless albums",
+                    subtitle = "Don't crossfade if the album is gapless",
+                    checked = Settings.shared.crossfadeGapless,
+                    onCheckedChange = { Settings.shared.crossfadeGapless = it },
+                    colorScheme = colorScheme,
                 )
             }
         }
