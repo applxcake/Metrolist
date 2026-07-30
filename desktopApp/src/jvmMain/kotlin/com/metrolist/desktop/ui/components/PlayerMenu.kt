@@ -48,6 +48,7 @@ import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -494,8 +495,8 @@ fun PlayerMenuPanel(
     val currentTrack = PlayerState.currentTrack
     val listenTogetherManager = ListenTogetherState.listenTogetherManager
     val isInListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
-    val isListenTogetherHost by listenTogetherManager.isHost.collectAsState()
-    val isListenTogetherGuest = isInListenTogetherRoom && !isListenTogetherHost
+    val listenTogetherRole by listenTogetherManager.role.collectAsState()
+    val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val sleepActive = PlayerState.sleepTimerEnabled
     MediaContextMenu(
         expanded = expanded,

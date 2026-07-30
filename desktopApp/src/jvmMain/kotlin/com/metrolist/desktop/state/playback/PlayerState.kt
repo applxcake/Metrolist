@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,7 +74,7 @@ object PlayerState {
     private var automaticCacheJob: Job? = null
 
     suspend fun release() {
-        ListenTogetherState.listenTogetherManager.close()
+        ListenTogetherState.close()
         playbackTransitionJob?.cancel()
         scope.coroutineContext[Job]?.cancelAndJoin()
     }
@@ -90,10 +91,12 @@ object PlayerState {
 
     val player = MusicPlayer()
     val queue = MusicQueue()
+    internal val playbackConnected = MutableStateFlow(true)
     var currentTrack: SongItem? by mutableStateOf(null)
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
     var volume by Settings.shared::volume
+    internal val volumeState = MutableStateFlow(volume)
     var previousVolume by Settings.shared::previousVolume
     var crossfadeEnabled by Settings.shared::crossfadeEnabled
     var crossfadeDuration by Settings.shared::crossfadeDuration
@@ -265,8 +268,7 @@ object PlayerState {
             }
         }
 
-        // Initialize Listen Together manager
-        ListenTogetherState.listenTogetherManager.initialize()
+        ListenTogetherState.initialize()
 
         // Sync UI state with shared player state
         scope.launch {
@@ -283,18 +285,6 @@ object PlayerState {
                     }
                 }
                 DiscordRpcState.updateDiscordRpc()
-            }
-        }
-
-        // Listen Together queue sync with debouncing
-        scope.launch {
-            queue.items.collectLatest { queueItems ->
-                // Only sync if we're the host
-                if (ListenTogetherState.listenTogetherManager.isHost.value && ListenTogetherState.listenTogetherManager.isInRoom.value) {
-                    // Debounce: wait 500ms for rapid queue changes to settle
-                    delay(500.milliseconds)
-                    ListenTogetherState.listenTogetherManager.sendQueueSync(queueItems)
-                }
             }
         }
 
@@ -332,7 +322,6 @@ object PlayerState {
                     autoSkipBlockedSong(song.id)
                     return@collectLatest
                 }
-                ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
                 if (song != null) {
                     maybePrefetchRecommendationsForCurrentQueue(song)
                     // Sync previous song to YouTube if it was played long enough
@@ -465,7 +454,6 @@ object PlayerState {
                 playing to song
             }.collectLatest { (playing, song) ->
                 scrobbleManager.onPlayerStateChanged(playing, song)
-                ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
                 if (playing && song != null) {
                     player.currentPlaybackResource
                         ?.takeIf { it.videoId == song.id }
@@ -690,7 +678,22 @@ object PlayerState {
 
     fun setVolumeLevel(level: Float) {
         volume = level
+        volumeState.value = level
         player.setVolume((level * 100).toInt())
+    }
+
+    internal fun replaceUpcomingQueueFromListenTogether(songs: List<SongItem>) {
+        val currentIndex = queue.currentIndex.value
+        val currentQueue = queue.items.value
+        if (currentIndex !in currentQueue.indices) return
+        val updated = currentQueue.take(currentIndex + 1) + songs
+        queue.setQueue(updated, currentIndex)
+        rebuildQueuedSongIds(updated)
+    }
+
+    internal fun addToQueueFromListenTogether(song: SongItem) {
+        queue.addToQueue(song, Settings.shared.preventDuplicateTracksInQueue)
+        rebuildQueuedSongIds()
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -785,9 +788,7 @@ object PlayerState {
      * Check if user is a guest in a Listen Together room (not the host).
      * Guests should not be able to control playback via UI, but sync operations should work.
      */
-    internal fun isListenTogetherGuest(): Boolean =
-        ListenTogetherState.listenTogetherManager.isInRoom.value && !ListenTogetherState.listenTogetherManager.isHost.value &&
-            !ListenTogetherState.listenTogetherManager.isSyncing
+    internal fun isListenTogetherGuest(): Boolean = ListenTogetherState.listenTogetherManager.isGuestPlaybackLocked
 
     fun playTrack(
         track: SongItem,

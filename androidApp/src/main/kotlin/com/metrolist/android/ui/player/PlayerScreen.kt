@@ -145,7 +145,6 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
-import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -163,18 +162,19 @@ import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.constants.QueuePeekHeight
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
-import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
@@ -220,9 +220,10 @@ fun PlayerScreen(
     val sleepTimerState by playerConnection?.sleepTimerState?.collectAsState()
         ?: remember { mutableStateOf(SleepTimerState()) }
     val listenTogetherManager = LocalListenTogetherManager.current
-    val listenTogetherRole by listenTogetherManager?.role?.collectAsState() ?: remember { mutableStateOf(RoomRole.NONE) }
+    val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
+        ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isListenTogetherRoomActive by listenTogetherManager?.isInRoom?.collectAsState() ?: remember { mutableStateOf(false) }
-    val isListenTogetherGuest = isListenTogetherRoomActive && listenTogetherRole == RoomRole.GUEST
+    val isListenTogetherGuest = isListenTogetherRoomActive && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val hostView = LocalView.current
     val shouldKeepScreenOn = Settings.shared.keepScreenOn && isPlaying && bottomSheetState.isExpanded
 

@@ -1,16 +1,18 @@
+import org.gradle.jvm.tasks.Jar
+
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    `java-library`
     alias(libs.plugins.protobuf)
 }
 
-kotlin {
-    jvmToolchain(21)
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
 
 dependencies {
-    implementation(project(":shared"))
-    implementation(libs.protobuf.java)
-    testImplementation(kotlin("test"))
+    api(libs.protobuf.java)
 }
 
 sourceSets {
@@ -25,4 +27,8 @@ protobuf {
     protoc {
         artifact = "com.google.protobuf:protoc:${libs.versions.protobufJava.get()}"
     }
+}
+
+tasks.named<Jar>("jar") {
+    exclude("**/*.proto")
 }

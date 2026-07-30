@@ -61,7 +61,7 @@ class PlayerConnection(
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition
-    
+
     val audioSessionId = MutableStateFlow(0)
 
     private val _duration = MutableStateFlow(0L)
@@ -261,6 +261,15 @@ class PlayerConnection(
         service?.playQueue(songs, startIndex, queueTitle, finite, transientMix)
     }
 
+    fun playQueueFromRemote(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        queueTitle: String? = null,
+    ) {
+        cancelPendingRadio()
+        service?.playQueue(songs, startIndex, queueTitle, finite = true)
+    }
+
     fun startRadio(song: SongItem) {
         if (isGuestPlaybackLocked()) return
         radioJob?.cancel()
@@ -369,6 +378,8 @@ class PlayerConnection(
 
     fun currentPositionMs(): Long = service?.player?.exoPlayerInstance?.currentPosition ?: _currentPosition.value
 
+    fun currentQueueIndex(): Int? = service?.player?.exoPlayerInstance?.currentMediaItemIndex
+
     fun setPlaybackSpeedFromRemote(speed: Float) {
         service?.player?.exoPlayerInstance?.playbackParameters = PlaybackParameters(speed)
     }
@@ -387,6 +398,14 @@ class PlayerConnection(
 
     fun skipToPrevious() {
         if (isGuestPlaybackLocked()) return
+        service?.skipToPrevious()
+    }
+
+    fun skipToNextFromRemote() {
+        service?.skipToNext()
+    }
+
+    fun skipToPreviousFromRemote() {
         service?.skipToPrevious()
     }
 
@@ -426,6 +445,10 @@ class PlayerConnection(
     fun setVolume(volume: Float) {
         service?.player?.setVolume((volume * 100).toInt())
         this.volume.value = volume
+    }
+
+    fun setVolumeFromRemote(volume: Float) {
+        setVolume(volume)
     }
 
     fun applyAudioPreferences() {
@@ -468,6 +491,10 @@ class PlayerConnection(
     ) {
         if (isGuestPlaybackLocked()) return
         service?.addToQueue(song, playNext)
+    }
+
+    fun addToQueueFromRemote(song: SongItem) {
+        service?.addToQueue(song)
     }
 
     fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {

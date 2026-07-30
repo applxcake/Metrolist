@@ -24,13 +24,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
-import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Playlist
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
@@ -73,10 +73,10 @@ fun SongMenu(
     val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
-        ?: remember { mutableStateOf(AndroidListenTogetherManager.RoomRole.NONE) }
+        ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
-    val isGuest = isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST
+    val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val artistName = song.artists.joinToString(", ") { it.name }
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var duplicatePlaylist by remember { mutableStateOf<Playlist?>(null) }

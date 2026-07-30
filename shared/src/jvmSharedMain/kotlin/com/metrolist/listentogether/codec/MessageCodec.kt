@@ -50,6 +50,7 @@ class MessageCodec(
         if (payload != null) {
             val protoMsg = toProtoMessage(payload)
             payloadBytes = protoMsg.toByteArray()
+            require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
 
             // Compress if enabled and payload is large enough
             if (compressionEnabled && payloadBytes.size > COMPRESSION_THRESHOLD) {
@@ -71,7 +72,9 @@ class MessageCodec(
                 ).setCompressed(compressed)
                 .build()
 
-        return envelope.toByteArray()
+        return envelope.toByteArray().also {
+            require(it.size <= MAX_ENVELOPE_BYTES) { "Listen Together envelope exceeds the size limit" }
+        }
     }
 
     /**

@@ -80,7 +80,6 @@ kotlin {
         getByName("jvmMain") {
             dependencies {
                 implementation(project(":shared"))
-                implementation(project(":listenTogetherCodec"))
                 implementation(compose.desktop.currentOs)
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
@@ -121,7 +120,6 @@ kotlin {
 
                 // Better Linux system tray support with ComposeNativeTray
                 implementation(libs.composenativetray)
-
             }
         }
 
@@ -153,7 +151,12 @@ val generateSidecarChecksums =
         externalDirectory.set(resourcesDirectory)
         sidecarFiles.from(
             project.fileTree(resourcesDirectory) {
-                include("linux/bgutil-ytdlp-pot-provider-rs", "windows/bgutil-ytdlp-pot-provider-rs.exe", "macos/bgutil-ytdlp-pot-provider-rs", "windows/metro-wv2-helper.exe")
+                include(
+                    "linux/bgutil-ytdlp-pot-provider-rs",
+                    "windows/bgutil-ytdlp-pot-provider-rs.exe",
+                    "macos/bgutil-ytdlp-pot-provider-rs",
+                    "windows/metro-wv2-helper.exe",
+                )
             },
         )
         outputDirectory.set(sidecarChecksumResourcesDir)
@@ -637,7 +640,10 @@ fun registerWindowsPortableArchive(
         description = "Assembles the $buildType portable Windows ZIP."
         notCompatibleWithConfigurationCache("This task validates the native Windows distribution at execution time.")
         dependsOn(generateManifest)
-        if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
+        if (org.gradle.internal.os.OperatingSystem
+                .current()
+                .isWindows
+        ) {
             dependsOn(distributableTask)
         }
         destinationDirectory.set(rootProject.layout.projectDirectory.dir("dist"))
@@ -650,7 +656,10 @@ fun registerWindowsPortableArchive(
         from(manifestFile)
 
         doFirst {
-            if (!org.gradle.internal.os.OperatingSystem.current().isWindows) {
+            if (!org.gradle.internal.os.OperatingSystem
+                    .current()
+                    .isWindows
+            ) {
                 throw GradleException("$taskName can only run on Windows")
             }
             val directory = appDir.get().asFile

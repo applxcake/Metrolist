@@ -7,7 +7,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherManager
 
 /**
  * Full bottom space occupied by the floating mini player and the area below it.
@@ -18,7 +18,7 @@ val LocalMiniPlayerBottomInset: ProvidableCompositionLocal<Dp> = compositionLoca
 /**
  * CompositionLocal for ListenTogetherManager
  */
-val LocalListenTogetherManager: ProvidableCompositionLocal<AndroidListenTogetherManager?> = compositionLocalOf { null }
+val LocalListenTogetherManager: ProvidableCompositionLocal<ListenTogetherManager?> = compositionLocalOf { null }
 
 /**
  * Controls whether settings icons should show their colored container backgrounds.

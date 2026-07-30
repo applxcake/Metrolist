@@ -30,6 +30,7 @@ kotlin {
     jvm("desktop")
 
     jvmToolchain(21)
+    applyDefaultHierarchyTemplate()
 
     sourceSets {
         all {
@@ -83,7 +84,15 @@ kotlin {
                 implementation(libs.multiplatform.settings.test)
             }
         }
+        val jvmSharedMain =
+            create("jvmSharedMain") {
+                dependsOn(getByName("commonMain"))
+                dependencies {
+                    implementation(project(":listenTogetherProto"))
+                }
+            }
         getByName("androidMain") {
+            dependsOn(jvmSharedMain)
             dependencies {
                 implementation(libs.multiplatform.settings.coroutines)
                 implementation(libs.browser)
@@ -102,6 +111,7 @@ kotlin {
             }
         }
         getByName("desktopMain") {
+            dependsOn(jvmSharedMain)
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {

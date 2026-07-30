@@ -108,6 +108,18 @@ class MessageCodecTest {
     }
 
     @Test
+    fun rejectsOversizedOutgoingPayload() {
+        val oversized = TrackInfo("track", "x".repeat(2 * 1024 * 1024), "artist", duration = 1L)
+
+        assertFailsWith<IllegalArgumentException> {
+            codec.encode(
+                MessageTypes.SYNC_PLAYBACK,
+                PlaybackActionPayload(action = "change_track", trackInfo = oversized),
+            )
+        }
+    }
+
+    @Test
     fun rejectsCompressedPayloadBomb() {
         val compressed =
             ByteArrayOutputStream().use { output ->

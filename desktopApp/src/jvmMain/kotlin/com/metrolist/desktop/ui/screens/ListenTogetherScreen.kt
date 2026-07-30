@@ -81,12 +81,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.desktop.listentogether.ConnectionState
-import com.metrolist.desktop.listentogether.JoinRequest
-import com.metrolist.desktop.listentogether.ListenTogetherManager
-import com.metrolist.desktop.listentogether.Suggestion
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.shared.listentogether.ListenTogetherConnectionState
+import com.metrolist.shared.listentogether.ListenTogetherJoinRequest
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+import com.metrolist.shared.listentogether.ListenTogetherSuggestion
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
@@ -100,7 +101,8 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
     val connectionState by manager.connectionState.collectAsState()
     val roomState by manager.roomState.collectAsState()
     val isInRoom by manager.isInRoom.collectAsState()
-    val isHost by manager.isHost.collectAsState()
+    val role by manager.role.collectAsState()
+    val isHost = role == ListenTogetherRoomRole.HOST
     val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
     val pendingSuggestions by manager.pendingSuggestions.collectAsState()
     val savedUsername by manager.username.collectAsState()
@@ -253,7 +255,7 @@ private enum class NavItem(
 @Composable
 private fun ListenTogetherWelcomeScreen(
     manager: ListenTogetherManager,
-    connectionState: ConnectionState,
+    connectionState: ListenTogetherConnectionState,
 ) {
     val savedUsername by manager.username.collectAsState()
     val pairedRoomCode by manager.pairedRoomCode.collectAsState()
@@ -342,7 +344,7 @@ private fun ListenTogetherWelcomeScreen(
                         },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = connectionState != ConnectionState.CONNECTING,
+                        enabled = connectionState != ListenTogetherConnectionState.CONNECTING,
                         isError = username.isNotEmpty() && !usernameValid,
                         shape = MaterialTheme.shapes.medium,
                         colors =
@@ -434,7 +436,7 @@ private fun ListenTogetherWelcomeScreen(
                                                 },
                                                 enabled =
                                                     usernameValid && pairedRoomCode.length == 8 &&
-                                                        connectionState != ConnectionState.CONNECTING,
+                                                        connectionState != ListenTogetherConnectionState.CONNECTING,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 shape = CircleShape,
                                             ) { Text("Join paired room") }
@@ -453,7 +455,7 @@ private fun ListenTogetherWelcomeScreen(
                                                 },
                                                 enabled =
                                                     usernameValid && pairedRoomCode.length == 8 &&
-                                                        connectionState != ConnectionState.CONNECTING,
+                                                        connectionState != ListenTogetherConnectionState.CONNECTING,
                                                 shape = CircleShape,
                                             ) {
                                                 Icon(
@@ -490,13 +492,13 @@ private fun ListenTogetherWelcomeScreen(
                                 Button(
                                     onClick = { if (usernameValid) manager.createRoom() },
                                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    enabled = usernameValid && connectionState != ListenTogetherConnectionState.CONNECTING,
                                     shape = CircleShape,
                                 ) { Text("Create Room") }
                                 Button(
                                     onClick = { if (roomCodeValid && usernameValid) manager.joinRoom(roomCode) },
                                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    enabled = roomCodeValid && usernameValid && connectionState != ListenTogetherConnectionState.CONNECTING,
                                     shape = CircleShape,
                                 ) { Text("Join Room") }
                             }
@@ -505,7 +507,7 @@ private fun ListenTogetherWelcomeScreen(
                                 Button(
                                     onClick = { if (usernameValid) manager.createRoom() },
                                     modifier = Modifier.weight(1f).height(48.dp),
-                                    enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    enabled = usernameValid && connectionState != ListenTogetherConnectionState.CONNECTING,
                                     shape = CircleShape,
                                 ) {
                                     Icon(MetrolistIcons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -518,7 +520,7 @@ private fun ListenTogetherWelcomeScreen(
                                         if (roomCodeValid && usernameValid) manager.joinRoom(roomCode)
                                     },
                                     modifier = Modifier.weight(1f).height(48.dp),
-                                    enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
+                                    enabled = roomCodeValid && usernameValid && connectionState != ListenTogetherConnectionState.CONNECTING,
                                     shape = CircleShape,
                                 ) {
                                     Icon(MetrolistIcons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -532,7 +534,7 @@ private fun ListenTogetherWelcomeScreen(
             }
 
             when (connectionState) {
-                ConnectionState.CONNECTING -> {
+                ListenTogetherConnectionState.CONNECTING -> {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -547,7 +549,7 @@ private fun ListenTogetherWelcomeScreen(
                     }
                 }
 
-                ConnectionState.ERROR -> {
+                ListenTogetherConnectionState.ERROR -> {
                     Row(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
                         verticalAlignment = Alignment.CenterVertically,
@@ -576,7 +578,7 @@ private fun ListenTogetherWelcomeScreen(
 private fun RoomSection(
     manager: ListenTogetherManager,
     roomState: RoomState?,
-    connectionState: ConnectionState,
+    connectionState: ListenTogetherConnectionState,
     isHost: Boolean,
     onShowLeaveDialog: () -> Unit,
 ) {
@@ -593,7 +595,7 @@ private fun RoomSection(
             roomState = roomState,
             connectionState = connectionState,
             onCopyCode = {
-                manager.copyRoomCode(roomState?.roomCode ?: "")
+                manager.copyRoomCode()?.let(AppState::copyToClipboard)
             },
             onLeaveRoom = onShowLeaveDialog,
             onReconnect = { manager.forceReconnect() },
@@ -648,7 +650,7 @@ private fun RoomSection(
                                 ),
                         )
                         OutlinedButton(
-                            onClick = { manager.copyRoomCode(roomCode) },
+                            onClick = { AppState.copyToClipboard(roomCode) },
                             shape = CircleShape,
                         ) {
                             Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -756,7 +758,7 @@ private fun RoomSection(
 @Composable
 private fun RoomHeaderCard(
     roomState: RoomState?,
-    connectionState: ConnectionState,
+    connectionState: ListenTogetherConnectionState,
     onCopyCode: () -> Unit,
     onLeaveRoom: () -> Unit,
     onReconnect: () -> Unit,
@@ -810,17 +812,21 @@ private fun RoomHeaderCard(
                 ) {
                     val statusColor =
                         when (connectionState) {
-                            ConnectionState.CONNECTED -> Color(0xFF4CAF50)
-                            ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondary
+                            ListenTogetherConnectionState.CONNECTED -> Color(0xFF4CAF50)
+
+                            ListenTogetherConnectionState.CONNECTING,
+                            ListenTogetherConnectionState.RECONNECTING,
+                            -> MaterialTheme.colorScheme.secondary
+
                             else -> MaterialTheme.colorScheme.error
                         }
                     val statusText =
                         when (connectionState) {
-                            ConnectionState.CONNECTED -> "Connected"
-                            ConnectionState.CONNECTING -> "Connecting..."
-                            ConnectionState.RECONNECTING -> "Reconnecting..."
-                            ConnectionState.DISCONNECTED -> "Disconnected"
-                            ConnectionState.ERROR -> "Connection Error"
+                            ListenTogetherConnectionState.CONNECTED -> "Connected"
+                            ListenTogetherConnectionState.CONNECTING -> "Connecting..."
+                            ListenTogetherConnectionState.RECONNECTING -> "Reconnecting..."
+                            ListenTogetherConnectionState.DISCONNECTED -> "Disconnected"
+                            ListenTogetherConnectionState.ERROR -> "Connection Error"
                         }
 
                     Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
@@ -877,7 +883,10 @@ private fun RoomHeaderCard(
                         Text("Copy Code")
                     }
 
-                    if (connectionState == ConnectionState.ERROR || connectionState == ConnectionState.DISCONNECTED) {
+                    if (
+                        connectionState == ListenTogetherConnectionState.ERROR ||
+                        connectionState == ListenTogetherConnectionState.DISCONNECTED
+                    ) {
                         Button(
                             onClick = onReconnect,
                             shape = CircleShape,
@@ -1079,8 +1088,8 @@ private fun UsersSection(
 @Composable
 private fun RequestsSection(
     manager: ListenTogetherManager,
-    pendingJoinRequests: List<JoinRequest>,
-    pendingSuggestions: List<Suggestion>,
+    pendingJoinRequests: List<ListenTogetherJoinRequest>,
+    pendingSuggestions: List<ListenTogetherSuggestion>,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().widthIn(max = 800.dp).padding(24.dp),
@@ -1308,7 +1317,7 @@ private fun UserCard(
 
 @Composable
 private fun JoinRequestCard(
-    request: JoinRequest,
+    request: ListenTogetherJoinRequest,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
@@ -1374,7 +1383,7 @@ private fun JoinRequestCard(
 
 @Composable
 private fun SuggestionCard(
-    suggestion: Suggestion,
+    suggestion: ListenTogetherSuggestion,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {

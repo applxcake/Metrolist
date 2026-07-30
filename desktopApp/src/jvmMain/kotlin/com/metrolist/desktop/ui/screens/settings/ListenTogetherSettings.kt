@@ -60,20 +60,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.metrolist.desktop.listentogether.ListenTogetherManager
-import com.metrolist.desktop.listentogether.ListenTogetherServer
-import com.metrolist.desktop.listentogether.LogEntry
-import com.metrolist.desktop.listentogether.LogLevel
 import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.shared.listentogether.ListenTogetherLogEntry
+import com.metrolist.shared.listentogether.ListenTogetherLogLevel
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherServer
+import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 @Composable
 fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
     val manager = ListenTogetherState.listenTogetherManager
-    val autoApproveJoins by manager.autoApproveJoins.collectAsState()
-    val autoApproveSuggestions by manager.autoApproveSuggestions.collectAsState()
-    val syncVolume by manager.syncHostVolumeEnabled.collectAsState()
+    val autoApproveJoins by manager.autoApproveJoinRequests.collectAsState()
+    val autoApproveSuggestions by manager.autoApproveSongSuggestions.collectAsState()
+    val syncVolume by manager.syncHostVolume.collectAsState()
     val serverUrl by manager.serverUrl.collectAsState()
     val servers by manager.servers.collectAsState()
     val blockedUsers by manager.blockedUsernames.collectAsState()
@@ -152,21 +153,21 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                     title = "Auto-approve join requests",
                     subtitle = "Automatically allow users to join your room without manual approval",
                     checked = autoApproveJoins,
-                    onCheckedChange = { manager.setAutoApproveJoins(it) },
+                    onCheckedChange = { manager.setAutoApproveJoinRequests(it) },
                     colorScheme = colorScheme,
                 )
                 SettingsToggle(
                     title = "Auto-approve song suggestions",
                     subtitle = "Automatically add suggested tracks to the queue",
                     checked = autoApproveSuggestions,
-                    onCheckedChange = { manager.setAutoApproveSuggestions(it) },
+                    onCheckedChange = { manager.setAutoApproveSongSuggestions(it) },
                     colorScheme = colorScheme,
                 )
                 SettingsToggle(
                     title = "Sync host volume",
                     subtitle = "Guests match the host's volume level when the host syncs volume",
                     checked = syncVolume,
-                    onCheckedChange = { manager.setSyncVolume(it) },
+                    onCheckedChange = { manager.setSyncHostVolume(it) },
                     colorScheme = colorScheme,
                 )
             }
@@ -350,7 +351,7 @@ private fun LogsDialog(
                             onClick = {
                                 val logText =
                                     logs.joinToString("\n") { entry ->
-                                        "[${entry.timestamp}] ${entry.level}: ${entry.message}${entry.details?.let { " - $it" } ?: ""}"
+                                        "[${entry.timestamp}] ${entry.level}: ${entry.message}"
                                     }
                                 scope.launch {
                                     clipboardManager.setClipEntry(ClipEntry(AnnotatedString(logText)))
@@ -420,21 +421,21 @@ private fun LogsDialog(
 
 @Composable
 private fun LogEntryItem(
-    entry: LogEntry,
+    entry: ListenTogetherLogEntry,
     colorScheme: ColorScheme,
 ) {
     val backgroundColor =
         when (entry.level) {
-            LogLevel.ERROR -> colorScheme.errorContainer.copy(alpha = 0.3f)
-            LogLevel.WARNING -> colorScheme.secondaryContainer.copy(alpha = 0.3f)
-            LogLevel.DEBUG -> colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
+            ListenTogetherLogLevel.ERROR -> colorScheme.errorContainer.copy(alpha = 0.3f)
+            ListenTogetherLogLevel.WARNING -> colorScheme.secondaryContainer.copy(alpha = 0.3f)
+            ListenTogetherLogLevel.DEBUG -> colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
             else -> Color.Transparent
         }
 
     val textColor =
         when (entry.level) {
-            LogLevel.ERROR -> colorScheme.onErrorContainer
-            LogLevel.WARNING -> colorScheme.onSecondaryContainer
+            ListenTogetherLogLevel.ERROR -> colorScheme.onErrorContainer
+            ListenTogetherLogLevel.WARNING -> colorScheme.onSecondaryContainer
             else -> colorScheme.onSurface
         }
 
@@ -461,10 +462,10 @@ private fun LogEntryItem(
                 style = MaterialTheme.typography.bodySmall,
                 color =
                     when (entry.level) {
-                        LogLevel.ERROR -> colorScheme.error
-                        LogLevel.WARNING -> colorScheme.secondary
-                        LogLevel.INFO -> colorScheme.primary
-                        LogLevel.DEBUG -> colorScheme.onSurfaceVariant
+                        ListenTogetherLogLevel.ERROR -> colorScheme.error
+                        ListenTogetherLogLevel.WARNING -> colorScheme.secondary
+                        ListenTogetherLogLevel.INFO -> colorScheme.primary
+                        ListenTogetherLogLevel.DEBUG -> colorScheme.onSurfaceVariant
                     },
                 fontWeight = FontWeight.Bold,
             )
@@ -475,14 +476,6 @@ private fun LogEntryItem(
             style = MaterialTheme.typography.bodyMedium,
             color = textColor,
         )
-
-        entry.details?.let { details ->
-            Text(
-                details,
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
@@ -715,7 +708,7 @@ private fun ServerDialog(
                         manager.addCustomServer(customUrl)
                         customUrl = ""
                     },
-                    enabled = manager.isValidServerUrl(customUrl),
+                    enabled = isAllowedListenTogetherServerUrl(customUrl.trim()),
                     modifier = Modifier.align(Alignment.End),
                 ) {
                     Text("Add custom server")

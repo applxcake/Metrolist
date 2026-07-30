@@ -73,13 +73,20 @@ import androidx.compose.ui.window.Dialog
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
-import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.android.listentogether.AndroidListenTogetherManager.ListenTogetherServer
-import com.metrolist.android.listentogether.AndroidListenTogetherManager.LogEntry
-import com.metrolist.android.listentogether.AndroidListenTogetherManager.RoomRole
+import com.metrolist.android.listentogether.listenTogetherText
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.tv.tvVerticalScrollFocus
 import com.metrolist.android.utils.startActivitySafely
+import com.metrolist.shared.listentogether.ListenTogetherConnectionState
+import com.metrolist.shared.listentogether.ListenTogetherEvent
+import com.metrolist.shared.listentogether.ListenTogetherJoinRequest
+import com.metrolist.shared.listentogether.ListenTogetherLogEntry
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+import com.metrolist.shared.listentogether.ListenTogetherServer
+import com.metrolist.shared.listentogether.ListenTogetherSuggestion
+import com.metrolist.shared.listentogether.ListenTogetherText
+import com.metrolist.shared.listentogether.network.RejectionReasons
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
@@ -167,7 +174,7 @@ fun ListenTogetherScreen(
 
     if (isInRoom && pendingQueueImport != null) {
         val pending = pendingQueueImport!!
-        val isHost = role == RoomRole.HOST
+        val isHost = role == ListenTogetherRoomRole.HOST
         AlertDialog(
             onDismissRequest = manager::cancelQueueImport,
             title = { Text(stringResource(R.string.listen_together_add_queue_title, pending.title)) },
@@ -497,7 +504,7 @@ fun ListenTogetherLogsScreen(onNavigateBack: () -> Unit) {
 private fun ListenTogetherCreateJoinScreen(
     username: String,
     roomCode: String,
-    connectionState: AndroidListenTogetherManager.ConnectionState,
+    connectionState: ListenTogetherConnectionState,
     usernameError: String?,
     roomCodeError: String?,
     onUsernameChange: (String) -> Unit,
@@ -508,8 +515,8 @@ private fun ListenTogetherCreateJoinScreen(
     onNavigateToSettings: () -> Unit,
 ) {
     val isConnecting =
-        connectionState == AndroidListenTogetherManager.ConnectionState.CONNECTING ||
-            connectionState == AndroidListenTogetherManager.ConnectionState.RECONNECTING
+        connectionState == ListenTogetherConnectionState.CONNECTING ||
+            connectionState == ListenTogetherConnectionState.RECONNECTING
 
     ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
         LazyColumn(
@@ -579,17 +586,17 @@ private fun ListenTogetherCreateJoinScreen(
                     }
                     val statusText =
                         when (connectionState) {
-                            AndroidListenTogetherManager.ConnectionState.CONNECTING -> {
+                            ListenTogetherConnectionState.CONNECTING -> {
                                 stringResource(R.string.listen_together_connecting)
                             }
 
-                            AndroidListenTogetherManager.ConnectionState.RECONNECTING -> {
+                            ListenTogetherConnectionState.RECONNECTING -> {
                                 stringResource(
                                     R.string.listen_together_reconnecting,
                                 )
                             }
 
-                            AndroidListenTogetherManager.ConnectionState.ERROR -> {
+                            ListenTogetherConnectionState.ERROR -> {
                                 stringResource(R.string.listen_together_error)
                             }
 
@@ -686,17 +693,17 @@ private fun ListenTogetherTextField(
 
 @Composable
 private fun ListenTogetherRoomScreen(
-    manager: AndroidListenTogetherManager,
+    manager: ListenTogetherManager,
     roomState: RoomState,
-    role: RoomRole,
-    pendingJoinRequests: List<AndroidListenTogetherManager.JoinRequest>,
-    pendingSuggestions: List<AndroidListenTogetherManager.SongSuggestion>,
+    role: ListenTogetherRoomRole,
+    pendingJoinRequests: List<ListenTogetherJoinRequest>,
+    pendingSuggestions: List<ListenTogetherSuggestion>,
     onNavigateBack: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val isHost = role == RoomRole.HOST
+    val isHost = role == ListenTogetherRoomRole.HOST
 
     ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
         LazyColumn(
@@ -1013,7 +1020,7 @@ private fun ConnectedUserAvatar(
 
 @Composable
 private fun PendingJoinRequestRow(
-    request: AndroidListenTogetherManager.JoinRequest,
+    request: ListenTogetherJoinRequest,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
@@ -1028,7 +1035,7 @@ private fun PendingJoinRequestRow(
 
 @Composable
 private fun PendingSuggestionRow(
-    suggestion: AndroidListenTogetherManager.SongSuggestion,
+    suggestion: ListenTogetherSuggestion,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
@@ -1279,13 +1286,36 @@ private fun ListenTogetherUnavailable(onNavigateBack: () -> Unit) {
 }
 
 @Composable
-private fun ListenTogetherEvents(manager: AndroidListenTogetherManager) {
+private fun ListenTogetherEvents(manager: ListenTogetherManager) {
     val context = LocalContext.current
     LaunchedEffect(manager) {
         manager.events.collect { event ->
             when (event) {
-                is AndroidListenTogetherManager.Event.ToastMessage -> Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
-                is AndroidListenTogetherManager.Event.Error -> Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+                is ListenTogetherEvent.Notice -> {
+                    val message =
+                        if (event.key == ListenTogetherText.ROOM_CREATED) {
+                            manager.roomState.value?.roomCode?.let {
+                                context.getString(R.string.listen_together_room_created, it)
+                            } ?: context.listenTogetherText(event.key)
+                        } else {
+                            context.listenTogetherText(event.key)
+                        }
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                }
+
+                is ListenTogetherEvent.Failure -> {
+                    val message =
+                        when (event.reason) {
+                            RejectionReasons.BLOCKED_BY_HOST -> context.getString(R.string.listen_together_blocked_by_host)
+                            RejectionReasons.USER_IS_BLOCKED -> context.getString(R.string.listen_together_you_are_blocked)
+                            else -> context.listenTogetherText(event.key)
+                        }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+
+                is ListenTogetherEvent.Reconnecting -> {
+                    return@collect
+                }
             }
         }
     }
@@ -1300,7 +1330,7 @@ private fun Context.copyToClipboard(
     Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
 }
 
-private fun List<LogEntry>.toShareText(): String =
+private fun List<ListenTogetherLogEntry>.toShareText(): String =
     joinToString(separator = "\n") { entry ->
         buildString {
             append(entry.timestamp)

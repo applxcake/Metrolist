@@ -63,7 +63,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
-import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -78,6 +77,7 @@ import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
@@ -120,7 +120,7 @@ fun PlayerMenu(
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
-        ?: remember { mutableStateOf(AndroidListenTogetherManager.RoomRole.NONE) }
+        ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
 
@@ -257,7 +257,10 @@ fun PlayerMenu(
                                 MediaMenuHeaderAction(
                                     icon = if (uiState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                                     contentDescription = stringResource(if (uiState.isPlaying) R.string.pause else R.string.play),
-                                    onClick = { playerViewModel.togglePlayPause(); onDismiss() },
+                                    onClick = {
+                                        playerViewModel.togglePlayPause()
+                                        onDismiss()
+                                    },
                                     isPrimary = true,
                                 ),
                             ),
@@ -318,7 +321,7 @@ fun PlayerMenu(
                                 currentSong
                                     ?.takeUnless {
                                         isInListenTogetherRoom &&
-                                            listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST
+                                            listenTogetherRole == ListenTogetherRoomRole.GUEST
                                     }?.let { song ->
                                         PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(R.string.start_radio), onClick = {
                                             playerViewModel.startRadio(song.toSongItem())
@@ -339,7 +342,7 @@ fun PlayerMenu(
                     )
                 }
 
-                if (isInListenTogetherRoom && listenTogetherRole == AndroidListenTogetherManager.RoomRole.GUEST) {
+                if (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST) {
                     item {
                         PlayerMenuActionGroup(
                             actions =
@@ -494,11 +497,12 @@ fun PlayerMenu(
                                     title = stringResource(R.string.equalizer),
                                     description = stringResource(R.string.adjust_audio_equalizer),
                                     onClick = {
-                                        val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                                            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-                                            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                                            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                                        }
+                                        val intent =
+                                            Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+                                                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
+                                                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                                                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                                            }
                                         if (intent.resolveActivity(context.packageManager) != null) {
                                             context.startActivity(intent)
                                         } else {
@@ -613,9 +617,10 @@ internal fun PlaylistChooser(
     ) {
         item {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -633,13 +638,14 @@ internal fun PlaylistChooser(
         if (onCreatePlaylist != null) {
             item {
                 Material3MenuGroup(
-                    items = listOf(
-                        Material3MenuItemData(
-                            title = { Text(stringResource(R.string.create_playlist)) },
-                            icon = { Icon(imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null) },
-                            onClick = { showCreateDialog = true },
+                    items =
+                        listOf(
+                            Material3MenuItemData(
+                                title = { Text(stringResource(R.string.create_playlist)) },
+                                icon = { Icon(imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null) },
+                                onClick = { showCreateDialog = true },
+                            ),
                         ),
-                    ),
                 )
             }
         }
@@ -647,20 +653,21 @@ internal fun PlaylistChooser(
         item {
             Spacer(modifier = Modifier.height(8.dp))
             Material3MenuGroup(
-                items = playlists.map { playlist ->
-                    Material3MenuItemData(
-                        icon = {
-                            Icon(
-                                imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        },
-                        title = { Text(playlist.title) },
-                        description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
-                        onClick = { onChoosePlaylist(playlist) },
-                    )
-                },
+                items =
+                    playlists.map { playlist ->
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text(playlist.title) },
+                            description = { Text(pluralStringResource(R.plurals.song_count, playlist.songCount, playlist.songCount)) },
+                            onClick = { onChoosePlaylist(playlist) },
+                        )
+                    },
             )
         }
     }

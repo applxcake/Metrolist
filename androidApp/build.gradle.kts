@@ -118,7 +118,6 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(project(":listenTogetherCodec"))
 
     // Core Android / Compose
     implementation(libs.activity)
