@@ -1,5 +1,6 @@
 package com.metrolist.desktop.utils
 
+import androidx.compose.ui.graphics.Color
 import com.jthemedetecor.OsThemeDetector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode

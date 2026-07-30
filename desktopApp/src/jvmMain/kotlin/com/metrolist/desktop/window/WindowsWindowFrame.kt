@@ -446,7 +446,7 @@ fun FrameWindowScope.WindowsWindowFrame(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.height(captionBarHeight)
                 .offset(x = 0.dp, y = offset.value)
-                .zIndex(1000f)
+                .zIndex(99999f)
                 .onGloballyPositioned { captionBarRect.value = it.boundsInWindow() }
         ) {
             Spacer(modifier = Modifier.weight(1f))

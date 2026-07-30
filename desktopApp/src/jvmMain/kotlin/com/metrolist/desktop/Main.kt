@@ -11,6 +11,7 @@
 )
 
 package com.metrolist.desktop
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -68,6 +69,7 @@ import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.materialkolor.ktx.isLight
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AuthCallbacks
@@ -693,7 +695,21 @@ fun main() {
 
         @Suppress("DEPRECATION")
         val logoPainter = painterResource("logo.svg")
-        val animatedPrimary by animateColorAsState(targetValue = UiState.seedColor, animationSpec = tween(1000))
+        val animatedPrimary by animateColorAsState(
+            targetValue = if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
+                val value = Advapi32Util.registryGetIntValue(
+                    WinReg.HKEY_CURRENT_USER,
+                    "SOFTWARE\\Microsoft\\Windows\\DWM",
+                    "AccentColor",
+                ).toLong()
+                val alpha = (value and 0xFF000000)
+                val green = (value and 0xFF).shl(16)
+                val blue = (value and 0xFF00)
+                val red = (value and 0xFF0000).shr(16)
+                Color((alpha or green or blue or red).toInt())
+            } else UiState.seedColor,
+            animationSpec = tween(1000)
+        )
 
         val dynamicIcon =
             remember(animatedPrimary) {
@@ -724,11 +740,22 @@ fun main() {
                         )
 
                         with(logoPainter) {
-                            val logoSize = size * 0.55f
+                            val logoSize = size * 0.75f
                             val offset =
                                 Offset((size.width - logoSize.width) / 2f, (size.height - logoSize.height) / 2f)
                             translate(offset.x, offset.y) {
-                                draw(logoSize, colorFilter = ColorFilter.tint(Color.White))
+                                draw(
+                                    logoSize,
+                                    colorFilter = ColorFilter
+                                        .tint(
+                                            color = if (animatedPrimary.isLight())
+                                                Color(
+                                                    red = (animatedPrimary.red / 255) * (32 / 255),
+                                                    green = (animatedPrimary.green / 255) * (32 / 255),
+                                                    blue = (animatedPrimary.blue / 255) * (32 / 255))
+                                            else Color.White
+                                        )
+                                )
                             }
                         }
                     }
