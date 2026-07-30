@@ -65,8 +65,10 @@ class AudioPlayer(
                         if (!isRunning) break
 
                         if (frame == null) {
-                            // EOF reached
-                            frameQueue.offer(eofSentinel, 500, TimeUnit.MILLISECONDS)
+                            try {
+                                frameQueue.put(eofSentinel)
+                            } catch (_: InterruptedException) {
+                            }
                             break
                         }
 
@@ -91,14 +93,25 @@ class AudioPlayer(
         renderThread =
             Thread {
                 var reachedEnd = false
+                var emptyPollCount = 0
                 try {
                     while (isRunning) {
                         if (isPaused) {
+                            emptyPollCount = 0
                             Thread.sleep(10)
                             continue
                         }
 
-                        val frame = frameQueue.poll(50, TimeUnit.MILLISECONDS) ?: continue
+                        val frame = frameQueue.poll(50, TimeUnit.MILLISECONDS)
+                        if (frame == null) {
+                            emptyPollCount++
+                            if (emptyPollCount >= 100) {
+                                reachedEnd = true
+                                break
+                            }
+                            continue
+                        }
+                        emptyPollCount = 0
 
                         if (frame === eofSentinel) {
                             reachedEnd = true
