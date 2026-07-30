@@ -59,7 +59,7 @@ actual class MusicPlayer actual constructor() {
                 _isPlaying.value = audioPlayer.isPlaying()
                 _currentPosition.value = audioPlayer.getCurrentPosition()
                 _duration.value = audioPlayer.getDuration()
-                delay(20)
+                delay(100)
             }
         }
     }
@@ -79,7 +79,7 @@ actual class MusicPlayer actual constructor() {
         _loadFailure.value = null
         currentPlaybackResource = resource
         _currentSong.value = song
-        audioPlayer.loadFile(resource.url)
+        audioPlayer.loadFile(resource.url, resource.headers)
     }
 
     actual fun pause() {
@@ -121,14 +121,14 @@ actual class MusicPlayer actual constructor() {
         audioPlayer.close()
     }
 
-    fun prepareNextTrack(url: String): Boolean {
+    fun prepareNextTrack(resource: PlaybackResource): Boolean {
         cancelNext()
         return try {
             val player = AudioPlayer {
                 // Secondary player EOF is ignored during crossfade.
                 // It will become the primary after swapToNext().
             }
-            player.loadFile(url)
+            player.loadFile(resource.url, resource.headers)
             player.setVolume(0f)
             nextPlayer = player
             true

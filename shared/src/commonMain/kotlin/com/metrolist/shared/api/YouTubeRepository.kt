@@ -179,6 +179,10 @@ class YouTubeRepository(
         private const val PLAYLIST_EDIT_THROTTLE_MS = 500L
     }
 
+    class PlaybackTrackingSession internal constructor(
+        internal val snapshot: InnerTube.SessionSnapshot,
+    )
+
     private val playlistEditMutex = Mutex()
     private var lastPlaylistEditAtMs = 0L
     var lastAccountInfo: AccountInfo? = null
@@ -3268,15 +3272,43 @@ class YouTubeRepository(
     suspend fun getPlaybackTrackingUrl(
         videoId: String,
         playlistId: String? = null,
+    ): String? = fetchPlaybackTrackingUrl(videoId, playlistId, playbackSession = null)
+
+    fun playbackTrackingSession(): PlaybackTrackingSession = PlaybackTrackingSession(innerTube.sessionSnapshot())
+
+    fun isPlaybackTrackingSessionCurrent(playbackSession: PlaybackTrackingSession): Boolean =
+        innerTube.sessionSnapshot() == playbackSession.snapshot
+
+    suspend fun getPlaybackTrackingUrl(
+        videoId: String,
+        playlistId: String? = null,
+        playbackSession: PlaybackTrackingSession,
+    ): String? = fetchPlaybackTrackingUrl(videoId, playlistId, playbackSession)
+
+    private suspend fun fetchPlaybackTrackingUrl(
+        videoId: String,
+        playlistId: String?,
+        playbackSession: PlaybackTrackingSession?,
     ): String? =
         try {
             val response =
-                innerTube
-                    .player(
+                if (playbackSession == null) {
+                    innerTube.player(
                         client = YouTubeClient.WEB_REMIX,
                         videoId = videoId,
                         playlistId = playlistId,
-                    ).body<PlayerResponse>()
+                    )
+                } else {
+                    innerTube.playerWithSessionBound(
+                        client = YouTubeClient.WEB_REMIX,
+                        videoId = videoId,
+                        playlistId = playlistId,
+                        signatureTimestamp = null,
+                        poToken = null,
+                        requestVisitorData = null,
+                        requestSession = playbackSession.snapshot,
+                    )
+                }.body<PlayerResponse>()
             response.playbackTracking?.videostatsPlaybackUrl?.baseUrl
         } catch (e: CancellationException) {
             throw e
@@ -3302,6 +3334,29 @@ class YouTubeRepository(
                 playlistId,
             )
         check(response.status.isSuccess()) { "Playback registration failed with HTTP ${response.status.value}" }
+    }
+
+    suspend fun registerPlayback(
+        playbackTrackingUrl: String,
+        playbackSession: PlaybackTrackingSession,
+        playlistId: String? = null,
+    ): Boolean {
+        if (!isHistorySyncEnabled() || !isPlaybackTrackingSessionCurrent(playbackSession)) return false
+        val playbackUrl =
+            playbackTrackingUrl.replace(
+                "https://music.youtube.com/api/stats",
+                "https://s.youtube.com/api/stats",
+            )
+        val response =
+            innerTube.registerPlaybackWithSession(
+                YouTubeClient.WEB_REMIX,
+                playbackUrl,
+                generateCpn(),
+                playlistId,
+                playbackSession.snapshot,
+            )
+        check(response.status.isSuccess()) { "Playback registration failed with HTTP ${response.status.value}" }
+        return true
     }
 
     private fun generateCpn(): String {

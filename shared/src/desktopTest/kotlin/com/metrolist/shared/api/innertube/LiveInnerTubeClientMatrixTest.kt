@@ -12,11 +12,14 @@ class LiveInnerTubeClientMatrixTest {
 
             withLiveInnerTubeClient { httpClient, innerTube ->
                 val clients = LiveInnerTubeSuite.liveYouTubeClients()
-                val firstStream = LiveInnerTubeSuite.streamCases.first()
+                val contentTypes = LiveInnerTubeSuite.liveContentTypes()
+                val streamCases = contentTypes.flatMap { it.streams }
+                val firstStream = streamCases.first()
                 LiveInnerTubeSuite.log(
                     "Starting InnerTube client matrix: clients=${clients.size} " +
-                        "contentTypes=${LiveInnerTubeSuite.contentTypes.size} streams=${LiveInnerTubeSuite.streamCases.size} " +
-                        "streamDelay=${LiveInnerTubeSuite.streamDelayMs() / 1000}s groupDelay=${LiveInnerTubeSuite.groupDelayMs() / 1000}s " +
+                        "contentTypes=${contentTypes.size} streams=${streamCases.size} " +
+                        "streamDelay=${LiveInnerTubeSuite.streamDelayMs() / 1000}s " +
+                        "groupDelay=${LiveInnerTubeSuite.groupDelayMs() / 1000}s " +
                         "strictFailures=${LiveInnerTubeSuite.failOnClientFailures()}",
                 )
                 LiveInnerTubeSuite.log("Fetching player config from ${firstStream.url}")
@@ -43,10 +46,10 @@ class LiveInnerTubeClientMatrixTest {
                     if (clientIndex > 0) delayBeforeGroup("client ${clientIndex + 1}/${clients.size} ${case.propertyName}")
                     LiveInnerTubeSuite.log("CLIENT ${clientIndex + 1}/${clients.size}: ${case.displayName}")
 
-                    LiveInnerTubeSuite.contentTypes.forEachIndexed { typeIndex, contentType ->
+                    contentTypes.forEachIndexed { typeIndex, contentType ->
                         if (typeIndex > 0) delayBeforeGroup("content type ${contentType.name} for ${case.propertyName}")
                         LiveInnerTubeSuite.log(
-                            "TYPE ${typeIndex + 1}/${LiveInnerTubeSuite.contentTypes.size}: ${contentType.name} " +
+                            "TYPE ${typeIndex + 1}/${contentTypes.size}: ${contentType.name} " +
                                 "client=${case.propertyName} hints=${contentType.hints}",
                         )
 
@@ -64,7 +67,7 @@ class LiveInnerTubeClientMatrixTest {
                 }
 
                 val failures = results.mapNotNull { it.validationFailure() }
-                val streamsWithoutUsableClient = LiveInnerTubeSuite.resultsMissingAnyUsableClient(results)
+                val streamsWithoutUsableClient = LiveInnerTubeSuite.resultsMissingAnyUsableClient(results, streamCases)
                 LiveInnerTubeSuite.log("InnerTube client matrix complete: probes=${results.size} failures=${failures.size}")
                 println(LiveInnerTubeSuite.probeTable(results))
                 assertTrue(

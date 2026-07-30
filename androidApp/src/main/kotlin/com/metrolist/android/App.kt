@@ -34,17 +34,17 @@ import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
-import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
-import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import okhttp3.Interceptor
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -97,7 +97,7 @@ class App :
             SentryManager.initialize(this)
         }
         migrateChuckerStorage()
-        AndroidNetworkInspector.install(
+        val chuckerInterceptor =
             ChuckerInterceptor
                 .Builder(this)
                 .collector(
@@ -107,8 +107,8 @@ class App :
                     ),
                 ).maxContentLength(16L * 1024L)
                 .redactHeaders("Authorization", "Cookie", "Set-Cookie")
-                .build(),
-        )
+                .build()
+        AndroidNetworkInspector.install(YoutubeBypassInterceptor(chuckerInterceptor))
 
         Timber.plant(Timber.DebugTree())
 
@@ -174,7 +174,6 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
-        get<CoroutineScope>().launch { get<StreamResolver>().prewarm() }
         get<CoroutineScope>().launch { get<AudioCacheManager>().reconcileStorage() }
         get<CoroutineScope>().launch {
             SongLikeState.newLikes.collect { song ->
@@ -195,4 +194,16 @@ class App :
     }
 
     override fun newImageLoader(context: Context): ImageLoader = createAppImageLoader(context)
+}
+
+private class YoutubeBypassInterceptor(
+    private val delegate: Interceptor,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
+        val host = chain.request().url.host
+        if (host == "youtube.com" || host.endsWith(".youtube.com") || host == "s.youtube.com") {
+            return chain.proceed(chain.request())
+        }
+        return delegate.intercept(chain)
+    }
 }

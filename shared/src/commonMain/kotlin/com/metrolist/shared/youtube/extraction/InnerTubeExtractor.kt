@@ -11,6 +11,8 @@ import com.metrolist.shared.youtube.playback.StreamAttemptDiagnostic
 import com.metrolist.shared.youtube.playback.StreamDiagnostics
 import com.metrolist.shared.youtube.playback.StreamResolveException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -35,6 +37,8 @@ class InnerTubeExtractor(
 
     private var anonymousPlayerConfigCache: CachedPlayerConfig? = null
     private var authPlayerConfigCache: CachedPlayerConfig? = null
+    private val anonymousPlayerConfigFetchMutex = Mutex()
+    private val authPlayerConfigFetchMutex = Mutex()
 
     override suspend fun prewarm() {
         val startMs = Clock.System.now().toEpochMilliseconds()
@@ -233,14 +237,21 @@ class InnerTubeExtractor(
                 hints
             }
 
-        val configStart = Clock.System.now().toEpochMilliseconds()
         diagnostics.usedAuthenticatedWatchPage = diagnostics.usedAuthenticatedWatchPage || useLoginCookies
-        val freshConfig = configParser.fetchConfig(videoId, useLoginCookies)
+        val configStart = Clock.System.now().toEpochMilliseconds()
+        var fetchedFreshConfig = false
+        val freshConfig =
+            playerConfigFetchMutex(useLoginCookies).withLock {
+                getCachedPlayerConfig(useLoginCookies, Clock.System.now().toEpochMilliseconds())?.config
+                    ?: configParser.fetchConfig(videoId, useLoginCookies).also { config ->
+                        cachePlayerConfig(useLoginCookies, config)
+                        fetchedFreshConfig = true
+                    }
+            }
         YtLogger.d(
             TAG,
-            "watch page fetch videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
+            "watch page ${if (fetchedFreshConfig) "fetch" else "joined"} videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
         )
-        cachePlayerConfig(useLoginCookies, freshConfig)
         return extractWithConfig(
             videoId = videoId,
             hints = fetchHints,
@@ -289,6 +300,9 @@ class InnerTubeExtractor(
             anonymousPlayerConfigCache = null
         }
     }
+
+    private fun playerConfigFetchMutex(useLoginCookies: Boolean): Mutex =
+        if (useLoginCookies) authPlayerConfigFetchMutex else anonymousPlayerConfigFetchMutex
 
     private fun buildOptimisticPlayerConfig(): PlayerConfig =
         PlayerConfig(
@@ -555,7 +569,6 @@ class InnerTubeExtractor(
         headers["User-Agent"] = userAgent
         headers["Accept"] = "*/*"
         headers["Accept-Language"] = "en-US,en;q=0.9"
-        headers["Connection"] = "keep-alive"
 
         when (clientName) {
             "WEB_REMIX" -> {

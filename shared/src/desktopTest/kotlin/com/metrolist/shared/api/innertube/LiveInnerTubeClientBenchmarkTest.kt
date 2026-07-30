@@ -13,10 +13,12 @@ class LiveInnerTubeClientBenchmarkTest {
 
             withLiveInnerTubeClient { httpClient, innerTube ->
                 val clients = LiveInnerTubeSuite.liveYouTubeClients()
-                val firstStream = LiveInnerTubeSuite.streamCases.first()
+                val contentTypes = LiveInnerTubeSuite.liveContentTypes()
+                val streamCases = contentTypes.flatMap { it.streams }
+                val firstStream = streamCases.first()
                 LiveInnerTubeSuite.log(
                     "Starting InnerTube client benchmark: clients=${clients.size} " +
-                        "contentTypes=${LiveInnerTubeSuite.contentTypes.size} streams=${LiveInnerTubeSuite.streamCases.size} " +
+                        "contentTypes=${contentTypes.size} streams=${streamCases.size} " +
                         "streamDelay=${LiveInnerTubeSuite.streamDelayMs() / 1000}s groupDelay=${LiveInnerTubeSuite.groupDelayMs() / 1000}s",
                 )
                 LiveInnerTubeSuite.log("Fetching player config from ${firstStream.url}")
@@ -44,10 +46,10 @@ class LiveInnerTubeClientBenchmarkTest {
                     if (clientIndex > 0) delayBeforeGroup("client ${clientIndex + 1}/${clients.size} ${case.propertyName}")
                     LiveInnerTubeSuite.log("BENCHMARK CLIENT ${clientIndex + 1}/${clients.size}: ${case.displayName}")
 
-                    LiveInnerTubeSuite.contentTypes.forEachIndexed { typeIndex, contentType ->
+                    contentTypes.forEachIndexed { typeIndex, contentType ->
                         if (typeIndex > 0) delayBeforeGroup("content type ${contentType.name} for ${case.propertyName}")
                         LiveInnerTubeSuite.log(
-                            "BENCHMARK TYPE ${typeIndex + 1}/${LiveInnerTubeSuite.contentTypes.size}: ${contentType.name} " +
+                            "BENCHMARK TYPE ${typeIndex + 1}/${contentTypes.size}: ${contentType.name} " +
                                 "client=${case.propertyName} hints=${contentType.hints}",
                         )
 
@@ -91,7 +93,7 @@ class LiveInnerTubeClientBenchmarkTest {
                     }
                 }
 
-                val report = buildReport(iterations, summaries)
+                val report = buildReport(iterations, streamCases, summaries)
                 println(report)
                 writeReport(report)
                 LiveInnerTubeSuite.log(
@@ -161,12 +163,13 @@ class LiveInnerTubeClientBenchmarkTest {
 
     private fun buildReport(
         iterations: Int,
+        streams: List<LiveInnerTubeSuite.StreamCase>,
         summaries: List<ClientBenchmarkSummary>,
     ): String =
         buildString {
             appendLine("# Live InnerTube Client Benchmark")
             appendLine()
-            appendLine("Streams: `${LiveInnerTubeSuite.streamCases.joinToString { "${it.displayName}:${it.videoId}" }}`")
+            appendLine("Streams: `${streams.joinToString { "${it.displayName}:${it.videoId}" }}`")
             appendLine("Iterations per client: `$iterations`")
             appendLine(
                 "Stream delay: `${LiveInnerTubeSuite.streamDelayMs() / 1000}s`; client/type delay: `${LiveInnerTubeSuite.groupDelayMs() / 1000}s`",
@@ -178,7 +181,7 @@ class LiveInnerTubeClientBenchmarkTest {
 
             appendLine("## Usable Clients By Stream")
             appendLine()
-            LiveInnerTubeSuite.streamCases.forEach { stream ->
+            streams.forEach { stream ->
                 val usableClients =
                     summaries
                         .filter { it.typeName == stream.typeName && it.streamOrdinal == stream.ordinal && it.successCount > 0 }
@@ -197,7 +200,7 @@ class LiveInnerTubeClientBenchmarkTest {
                 .toSortedMap()
                 .forEach { (client, clientSummaries) ->
                     appendLine(
-                        "| $client | ${clientSummaries.count { it.successCount > 0 }}/${LiveInnerTubeSuite.streamCases.size} | " +
+                        "| $client | ${clientSummaries.count { it.successCount > 0 }}/${streams.size} | " +
                             "${clientSummaries.sumOf { it.successCount }} | ${clientSummaries.sumOf { it.failureCount }} | " +
                             "${clientSummaries.sumOf { it.skippedCount }} |",
                     )

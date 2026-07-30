@@ -41,7 +41,22 @@ import io.ktor.http.contentType
 import io.ktor.http.encodedPath
 import io.ktor.http.userAgent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.io.encoding.Base64
@@ -67,6 +82,7 @@ class InnerTube(
         private const val ORIGIN_MUSIC = "https://music.youtube.com"
         private const val REFERER_MUSIC = "$ORIGIN_MUSIC/"
         private const val API_BASE_MUSIC = "$ORIGIN_MUSIC/youtubei/v1"
+        private const val VISITOR_DATA_URL = "$ORIGIN_WWW/sw.js_data"
 
         private const val ORIGIN_STUDIO = "https://studio.youtube.com"
         private const val REFERER_STUDIO = "$ORIGIN_STUDIO/"
@@ -83,9 +99,24 @@ class InnerTube(
         val cookie: String? = null,
         val sapisid: String? = null,
         val useLoginForBrowse: Boolean = false,
+        val generation: Long = 0,
+    )
+
+    private data class VisitorDataFlight(
+        val sessionIdentity: SessionSnapshot,
+        val result: CompletableDeferred<String?>,
+    )
+
+    private data class SessionBoundRequest(
+        val session: SessionSnapshot,
+        val job: Job,
     )
 
     private val session = AtomicReference(SessionSnapshot())
+    private val visitorDataFetchMutex = Mutex()
+    private val visitorDataScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var visitorDataFlight: VisitorDataFlight? = null
+    private val sessionBoundRequests = AtomicReference<List<SessionBoundRequest>>(emptyList())
 
     var locale: YouTubeLocale
         get() = session.load().locale
@@ -117,14 +148,16 @@ class InnerTube(
     private inline fun updateSession(transform: (SessionSnapshot) -> SessionSnapshot) {
         while (true) {
             val current = session.load()
-            if (session.compareAndSet(current, transform(current))) return
+            val updated = transform(current)
+            if (updated == current) return
+            if (publishSession(current, updated)) return
         }
     }
 
     internal fun sessionSnapshot(): SessionSnapshot = session.load()
 
     internal fun clearSessionIfMatches(expected: SessionSnapshot): Boolean =
-        session.compareAndSet(
+        publishSession(
             expected,
             expected.copy(
                 visitorData = null,
@@ -135,6 +168,52 @@ class InnerTube(
                 useLoginForBrowse = false,
             ),
         )
+
+    private fun publishSession(
+        expected: SessionSnapshot,
+        updated: SessionSnapshot,
+    ): Boolean {
+        if (updated == expected) return session.load() == expected
+        val versioned = updated.copy(generation = expected.generation + 1)
+        if (!session.compareAndSet(expected, versioned)) return false
+        cancelStaleSessionRequests(versioned.generation)
+        return true
+    }
+
+    private fun cancelStaleSessionRequests(currentGeneration: Long) {
+        while (true) {
+            val requests = sessionBoundRequests.load()
+            val active = requests.filter { it.session.generation >= currentGeneration }
+            if (!sessionBoundRequests.compareAndSet(requests, active)) continue
+            requests
+                .asSequence()
+                .filter { it.session.generation < currentGeneration }
+                .forEach { it.job.cancel(CancellationException("InnerTube session changed")) }
+            return
+        }
+    }
+
+    private suspend fun <T> withSessionBoundRequest(
+        requestSession: SessionSnapshot,
+        block: suspend () -> T,
+    ): T {
+        val job = currentCoroutineContext()[Job] ?: return block()
+        val request = SessionBoundRequest(requestSession, job)
+        while (true) {
+            if (session.load() != requestSession) throw CancellationException("InnerTube session changed")
+            val requests = sessionBoundRequests.load()
+            if (sessionBoundRequests.compareAndSet(requests, requests + request)) break
+        }
+        try {
+            if (session.load() != requestSession) throw CancellationException("InnerTube session changed")
+            return block()
+        } finally {
+            while (true) {
+                val requests = sessionBoundRequests.load()
+                if (request !in requests || sessionBoundRequests.compareAndSet(requests, requests - request)) break
+            }
+        }
+    }
 
     internal fun replaceSession(
         cookie: String?,
@@ -420,6 +499,27 @@ class InnerTube(
         }
     }
 
+    internal suspend fun playerWithSessionBound(
+        client: YouTubeClient,
+        videoId: String,
+        playlistId: String?,
+        signatureTimestamp: Int?,
+        poToken: String?,
+        requestVisitorData: String?,
+        requestSession: SessionSnapshot,
+    ): HttpResponse =
+        withSessionBoundRequest(requestSession) {
+            playerWithSession(
+                client,
+                videoId,
+                playlistId,
+                signatureTimestamp,
+                poToken,
+                requestVisitorData,
+                requestSession,
+            )
+        }
+
     suspend fun next(
         client: YouTubeClient,
         videoId: String? = null,
@@ -453,44 +553,53 @@ class InnerTube(
         url: String,
         cpn: String,
         playlistId: String? = null,
+    ): HttpResponse = registerPlaybackWithSession(client, url, cpn, playlistId, sessionSnapshot())
+
+    internal suspend fun registerPlaybackWithSession(
+        client: YouTubeClient,
+        url: String,
+        cpn: String,
+        playlistId: String?,
+        requestSession: SessionSnapshot,
     ): HttpResponse {
-        val requestSession = sessionSnapshot()
         val origin = if (client.clientName == "WEB_REMIX") ORIGIN_MUSIC else ORIGIN_WWW
-        return executeRequest(operation = "registerPlayback", retryTransientFailures = false, requireSuccess = false) {
-            httpClient.get(url) {
-                userAgent(client.userAgent)
-                headers {
-                    append("X-Goog-Api-Format-Version", "1")
-                    append("X-YouTube-Client-Name", client.clientId)
-                    append("X-YouTube-Client-Version", client.clientVersion)
-                    append("Origin", origin)
-                    append("X-Origin", origin)
-                    append("Referer", if (client.clientName == "WEB_REMIX") REFERER_MUSIC else REFERER_WWW)
-                    append(
-                        "Accept-Language",
-                        "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
-                    )
-                    append("Cache-Control", "no-cache")
-                    append("Content-Type", "application/json")
-                    requestSession.visitorData?.let { append("X-Goog-Visitor-Id", it) }
-                    requestSession.cookie?.let { cookieValue ->
-                        append("Cookie", cookieValue)
-                        append("X-Goog-AuthUser", requestSession.authUser)
-                        val sapisid = requestSession.sapisid
-                        if (!sapisid.isNullOrBlank()) {
-                            val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
-                            val sapisidHash = sha1("$currentTime $sapisid $origin")
-                            append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+        return withSessionBoundRequest(requestSession) {
+            executeRequest(operation = "registerPlayback", retryTransientFailures = false, requireSuccess = false) {
+                httpClient.get(url) {
+                    userAgent(client.userAgent)
+                    headers {
+                        append("X-Goog-Api-Format-Version", "1")
+                        append("X-YouTube-Client-Name", client.clientId)
+                        append("X-YouTube-Client-Version", client.clientVersion)
+                        append("Origin", origin)
+                        append("X-Origin", origin)
+                        append("Referer", if (client.clientName == "WEB_REMIX") REFERER_MUSIC else REFERER_WWW)
+                        append(
+                            "Accept-Language",
+                            "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
+                        )
+                        append("Cache-Control", "no-cache")
+                        append("Content-Type", "application/json")
+                        requestSession.visitorData?.let { append("X-Goog-Visitor-Id", it) }
+                        requestSession.cookie?.let { cookieValue ->
+                            append("Cookie", cookieValue)
+                            append("X-Goog-AuthUser", requestSession.authUser)
+                            val sapisid = requestSession.sapisid
+                            if (!sapisid.isNullOrBlank()) {
+                                val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
+                                val sapisidHash = sha1("$currentTime $sapisid $origin")
+                                append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                            }
                         }
                     }
-                }
-                url {
-                    parameters.append("prettyPrint", "false")
-                    parameters.append("ver", "2")
-                    parameters.append("c", client.clientName)
-                    parameters.append("cpn", cpn)
-                    if (playlistId != null) {
-                        parameters.append("list", playlistId)
+                    url {
+                        parameters.append("prettyPrint", "false")
+                        parameters.append("ver", "2")
+                        parameters.append("c", client.clientName)
+                        parameters.append("cpn", cpn)
+                        if (playlistId != null) {
+                            parameters.append("list", playlistId)
+                        }
                     }
                 }
             }
@@ -931,34 +1040,79 @@ class InnerTube(
         }
     }
 
-    suspend fun fetchFreshVisitorData(): String? = fetchFreshVisitorData(sessionSnapshot())
+    suspend fun fetchFreshVisitorData(): String? = fetchFreshVisitorData(sessionSnapshot(), forceRefresh = true)
 
-    internal suspend fun fetchFreshVisitorData(requestSession: SessionSnapshot): String? {
-        return try {
+    internal suspend fun fetchFreshVisitorData(
+        requestSession: SessionSnapshot,
+        forceRefresh: Boolean = false,
+    ): String? {
+        val deferred =
+            visitorDataFetchMutex.withLock {
+                val currentSession = session.load()
+                if (!forceRefresh || requestSession != currentSession) {
+                    currentSession.visitorData
+                        ?.takeIf { visitorData ->
+                            visitorData.isNotBlank() && requestSession.copy(visitorData = visitorData) == currentSession
+                        }?.let { visitorData ->
+                            return@withLock CompletableDeferred<String?>().also { it.complete(visitorData) }
+                        }
+                }
+
+                val sessionIdentity = requestSession.copy(visitorData = null)
+                visitorDataFlight
+                    ?.takeIf { it.sessionIdentity == sessionIdentity }
+                    ?.result
+                    ?: CompletableDeferred<String?>().also { result ->
+                        visitorDataFlight = VisitorDataFlight(sessionIdentity, result)
+                        visitorDataScope.launch {
+                            try {
+                                result.complete(fetchFreshVisitorDataNetwork(requestSession))
+                            } catch (e: Throwable) {
+                                result.completeExceptionally(e)
+                            } finally {
+                                withContext(NonCancellable) {
+                                    visitorDataFetchMutex.withLock {
+                                        if (visitorDataFlight?.result === result) visitorDataFlight = null
+                                    }
+                                }
+                            }
+                        }
+                    }
+            }
+        return deferred.await()
+    }
+
+    private suspend fun fetchFreshVisitorDataNetwork(requestSession: SessionSnapshot): String? =
+        try {
             val startTime = Clock.System.now().toEpochMilliseconds()
             YtLogger.d(TAG, "fetchFreshVisitorData start")
-            val response =
+            val serviceWorkerResponse =
                 executeRequest(operation = "fetchFreshVisitorData") {
-                    httpClient.get(ORIGIN_MUSIC) {
+                    httpClient.get(VISITOR_DATA_URL) {
                         header("User-Agent", YouTubeClient.USER_AGENT_WEB)
-                        header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                        header(HttpHeaders.Accept, "application/json,text/plain,*/*")
                         header(
                             HttpHeaders.AcceptLanguage,
                             "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
                         )
                     }
                 }
-            if (response.status.value !in 200..299) return null
-            val responseText = response.bodyAsText()
-            val match = Regex(""""(?:VISITOR_DATA|visitorData)"\s*:\s*"([^"]+)"""").find(responseText)
-            val data = match?.groupValues?.get(1)
+            val serviceWorkerData =
+                if (serviceWorkerResponse.status.value in 200..299) {
+                    parseServiceWorkerVisitorData(serviceWorkerResponse.bodyAsText())
+                } else {
+                    null
+                }
+            val data =
+                serviceWorkerData
+                    ?: fetchHomepageVisitorData(requestSession)
             if (!data.isNullOrBlank()) {
-                session.compareAndSet(requestSession, requestSession.copy(visitorData = data))
+                publishSession(requestSession, requestSession.copy(visitorData = data))
             }
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
             YtLogger.d(
                 TAG,
-                "fetchFreshVisitorData success hasVisitorData=${!data.isNullOrBlank()} elapsed=${elapsed}ms",
+                "fetchFreshVisitorData success hasVisitorData=${!data.isNullOrBlank()} source=${if (serviceWorkerData != null) "service-worker" else "homepage"} elapsed=${elapsed}ms",
             )
             data
         } catch (e: CancellationException) {
@@ -967,7 +1121,39 @@ class InnerTube(
             YtLogger.w(TAG, "fetchFreshVisitorData failed: ${e.message}")
             null
         }
+
+    private suspend fun fetchHomepageVisitorData(requestSession: SessionSnapshot): String? {
+        val response =
+            executeRequest(operation = "fetchFreshVisitorData") {
+                httpClient.get(ORIGIN_MUSIC) {
+                    header("User-Agent", YouTubeClient.USER_AGENT_WEB)
+                    header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    header(
+                        HttpHeaders.AcceptLanguage,
+                        "${requestSession.locale.hl}-${requestSession.locale.gl},${requestSession.locale.hl};q=0.9",
+                    )
+                }
+            }
+        if (response.status.value !in 200..299) return null
+        return Regex(""""(?:VISITOR_DATA|visitorData)"\s*:\s*"([^"]+)"""")
+            .find(response.bodyAsText())
+            ?.groupValues
+            ?.get(1)
     }
+
+    private fun parseServiceWorkerVisitorData(responseText: String): String? =
+        runCatching {
+            Json
+                .parseToJsonElement(responseText.substringAfter('\n').trimStart())
+                .jsonArray[0]
+                .jsonArray[2]
+                .jsonArray[0]
+                .jsonArray[0]
+                .jsonArray[13]
+                .jsonPrimitive
+                .contentOrNull
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
 }
 
 class InnerTubeHttpException(

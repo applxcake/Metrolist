@@ -128,7 +128,8 @@ internal object LiveInnerTubeSuite {
                 playabilityStatus != "OK" -> "$targetLabel: playability=$playabilityStatus reason=${playabilityReason.orEmpty()}"
                 !hasStreamingData -> "$targetLabel: missing streamingData"
                 audioFormatCount == 0 -> "$targetLabel: no audio formats in $formatCount formats"
-                directAudioUrlCount == 0 && cipherAudioCount == 0 -> "$targetLabel: audio formats have neither direct URLs nor cipher payloads"
+                directAudioUrlCount == 0 && cipherAudioCount == 0 ->
+                    "$targetLabel: audio formats have neither direct URLs nor cipher payloads"
                 processedAudioUrlCount == 0 -> "$targetLabel: audio formats did not produce any final URLs after cipher processing"
                 finalStreamError != null -> "$targetLabel: final stream probe failed: $finalStreamError"
                 finalStreamHttpStatus !in 200..299 -> "$targetLabel: final stream HTTP ${finalStreamHttpStatus ?: 0}"
@@ -243,6 +244,47 @@ internal object LiveInnerTubeSuite {
         val unknownNames = filter - knownNames
         require(unknownNames.isEmpty()) { "Unknown InnerTube client filter: ${unknownNames.sorted().joinToString()}" }
         return clients.filter { it.propertyName.uppercase() in filter }
+    }
+
+    fun liveContentTypes(): List<ContentTypeCase> {
+        val typeFilter =
+            firstNonBlank(
+                System.getProperty("innerTubeContentTypeFilter"),
+                System.getenv("INNERTUBE_CONTENT_TYPE_FILTER"),
+                readLocalProperty("innerTubeContentTypeFilter"),
+                readLocalProperty("INNERTUBE_CONTENT_TYPE_FILTER"),
+            )?.split(',')
+                ?.map { it.trim().lowercase() }
+                ?.filter { it.isNotEmpty() }
+                ?.toSet()
+                .orEmpty()
+        val knownTypes = contentTypes.map { it.name }.toSet()
+        val unknownTypes = typeFilter - knownTypes
+        require(unknownTypes.isEmpty()) { "Unknown InnerTube content type filter: ${unknownTypes.sorted().joinToString()}" }
+
+        val ordinalFilter =
+            firstNonBlank(
+                System.getProperty("innerTubeStreamOrdinalFilter"),
+                System.getenv("INNERTUBE_STREAM_ORDINAL_FILTER"),
+                readLocalProperty("innerTubeStreamOrdinalFilter"),
+                readLocalProperty("INNERTUBE_STREAM_ORDINAL_FILTER"),
+            )?.split(',')
+                ?.map { value ->
+                    value.trim().toIntOrNull()
+                        ?: error("Invalid InnerTube stream ordinal filter: $value")
+                }?.toSet()
+                .orEmpty()
+
+        val selected =
+            contentTypes
+                .filter { typeFilter.isEmpty() || it.name in typeFilter }
+                .map { contentType ->
+                    contentType.copy(
+                        streams = contentType.streams.filter { ordinalFilter.isEmpty() || it.ordinal in ordinalFilter },
+                    )
+                }.filter { it.streams.isNotEmpty() }
+        require(selected.isNotEmpty()) { "InnerTube content/stream filters selected no streams." }
+        return selected
     }
 
     fun createConfiguredInnerTube(httpClient: HttpClient): InnerTube {
@@ -476,15 +518,20 @@ internal object LiveInnerTubeSuite {
             results.forEach { result ->
                 appendLine(
                     "| ${result.stream.typeName} | ${result.stream.ordinal} | ${result.stream.videoId} | ${result.case.propertyName} | " +
-                        "${result.iteration ?: 1} | ${result.httpStatus} | ${result.playabilityStatus ?: result.decodeError ?: result.requestError.orEmpty()} | " +
-                        "${result.audioFormatCount} | ${result.directAudioUrlCount} | ${result.cipherAudioCount} | ${result.processedAudioUrlCount} | ${result.finalStreamHttpStatus ?: 0} | ${result.elapsedMs}ms | " +
+                        "${result.iteration ?: 1} | ${result.httpStatus} | " +
+                        "${result.playabilityStatus ?: result.decodeError ?: result.requestError.orEmpty()} | " +
+                        "${result.audioFormatCount} | ${result.directAudioUrlCount} | ${result.cipherAudioCount} | " +
+                        "${result.processedAudioUrlCount} | ${result.finalStreamHttpStatus ?: 0} | ${result.elapsedMs}ms | " +
                         "${escapeTableCell(result.videoTitle.orEmpty())} | ${escapeTableCell(result.validationFailure().orEmpty())} |",
                 )
             }
         }
 
-    fun resultsMissingAnyUsableClient(results: List<PlayerProbeResult>): List<StreamCase> =
-        streamCases.filter { stream ->
+    fun resultsMissingAnyUsableClient(
+        results: List<PlayerProbeResult>,
+        streams: List<StreamCase> = streamCases,
+    ): List<StreamCase> =
+        streams.filter { stream ->
             results.none { it.stream == stream && it.validationFailure() == null }
         }
 
@@ -526,8 +573,11 @@ internal object LiveInnerTubeSuite {
         val failure = result.validationFailure()
         log(
             "DONE client=${result.case.propertyName} type=${result.stream.typeName} stream=${result.stream.ordinal}/2 " +
-                "videoId=${result.stream.videoId} http=${result.httpStatus} status=${result.playabilityStatus ?: result.decodeError ?: result.requestError} " +
-                "audio=${result.audioFormatCount} direct=${result.directAudioUrlCount} cipher=${result.cipherAudioCount} finalUrls=${result.processedAudioUrlCount} gvs=${result.finalStreamHttpStatus ?: result.finalStreamError ?: "none"} " +
+                "videoId=${result.stream.videoId} http=${result.httpStatus} " +
+                "status=${result.playabilityStatus ?: result.decodeError ?: result.requestError} " +
+                "audio=${result.audioFormatCount} direct=${result.directAudioUrlCount} " +
+                "cipher=${result.cipherAudioCount} finalUrls=${result.processedAudioUrlCount} " +
+                "gvs=${result.finalStreamHttpStatus ?: result.finalStreamError ?: "none"} " +
                 "elapsed=${result.elapsedMs}ms result=${if (failure == null) "usable" else "failed"}",
         )
         if (failure != null) log("FAILURE $failure")

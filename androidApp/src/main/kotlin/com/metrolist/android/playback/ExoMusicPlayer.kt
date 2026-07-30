@@ -256,7 +256,7 @@ class ExoMusicPlayer {
         val loadControl =
             DefaultLoadControl
                 .Builder()
-                .setBufferDurationsMs(60_000, 180_000, 2_500, 7_500)
+                .setBufferDurationsMs(60_000, 180_000, 1_500, 5_000)
                 .build()
 
         exoPlayer =

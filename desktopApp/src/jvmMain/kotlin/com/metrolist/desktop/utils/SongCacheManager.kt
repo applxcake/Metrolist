@@ -5,8 +5,12 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.AudioQuality
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
@@ -31,6 +35,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 @Serializable
 data class CachedSongEntry(
@@ -209,10 +215,17 @@ object SongCacheManager {
         url: String,
         baseName: String,
         image: Boolean,
+        headers: Map<String, String> = emptyMap(),
     ): File? {
         var temp: File? = null
         try {
-            val response = client.get(url) { header("User-Agent", "Mozilla/5.0") }
+            val response =
+                client.get(url) {
+                    if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+                        header("User-Agent", "Mozilla/5.0")
+                    }
+                    headers.forEach { (name, value) -> header(name, value) }
+                }
             if (!response.status.isSuccess()) return null
             val limit = if (image) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
             val expected = response.headers["Content-Length"]?.toLongOrNull()
@@ -247,7 +260,10 @@ object SongCacheManager {
         }
     }
 
-    fun cacheSong(song: SongItem) {
+    fun cacheSong(
+        song: SongItem,
+        resource: PlaybackResource? = null,
+    ) {
         if (!DownloadManager.isValidSongId(song.id) || isSongCached(song.id)) return
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
@@ -256,10 +272,25 @@ object SongCacheManager {
                 try {
                     _cacheStatus.value = CacheStatus.FETCHING_URL
                     _cacheStatusMessage.value = "Fetching stream URL for ${song.title}..."
-                    val url = GlobalYouTubeRepository.instance.getStreamUrl(song.id) ?: throw IOException("Failed to get stream URL")
+                    val cacheResource =
+                        resource?.takeIf { candidate ->
+                            candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
+                        }
+                            ?: runCatching {
+                                val quality =
+                                    try {
+                                        AudioQuality.valueOf(Settings.shared.audioQuality)
+                                    } catch (_: Exception) {
+                                        AudioQuality.AUTO
+                                    }
+                                GlobalYouTubeRepository.streamResolver?.refresh(song.id, song.toContentHints(), quality)
+                            }.getOrNull()
+                            ?: throw IOException("Failed to get stream URL")
                     _cacheStatus.value = CacheStatus.DOWNLOADING
                     _cacheStatusMessage.value = "Downloading ${song.title}..."
-                    audio = fetch(url, song.id, false) ?: throw IOException("Audio download failed")
+                    audio =
+                        fetch(cacheResource.url, song.id, false, cacheResource.headers)
+                            ?: throw IOException("Audio download failed")
                     thumbnail =
                         song.thumbnail?.takeIf { it.isNotBlank() }?.let {
                             try {

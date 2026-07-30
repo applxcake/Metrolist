@@ -15,7 +15,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
@@ -179,7 +178,7 @@ class PlayerClientDirector(
             YtLogger.d(TAG, "Applied visitorData from parsed player config")
             return visitorData
         }
-        YtLogger.w(TAG, "visitorData missing, fetching fresh visitorData")
+        YtLogger.d(TAG, "visitorData missing, fetching fresh visitorData")
         return innerTube.fetchFreshVisitorData(requestSession)
     }
 
@@ -273,14 +272,22 @@ class PlayerClientDirector(
         fallbackFailure: PlayabilityFailure?,
     ): ClientAttemptResult {
         val tokenStart = Clock.System.now().toEpochMilliseconds()
-        val visitorData = requestSession.visitorData
-        if (visitorData.isNullOrBlank()) {
-            YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true visitorDataAvailable=false")
-            return ClientAttemptResult(null, fallbackFailure)
-        }
+        val tokenRequestSession =
+            if (requestSession.visitorData.isNullOrBlank()) {
+                YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true fetchingVisitorData=true")
+                val visitorData = innerTube.fetchFreshVisitorData(requestSession)
+                if (visitorData.isNullOrBlank()) {
+                    YtLogger.d(TAG, "client=${client.clientName} poTokenRequired=true visitorDataAvailable=false")
+                    return ClientAttemptResult(null, fallbackFailure)
+                }
+                requestSession.copy(visitorData = visitorData)
+            } else {
+                requestSession
+            }
+        val visitorData = checkNotNull(tokenRequestSession.visitorData)
         val token =
             withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS.milliseconds) {
-                tokenProvider.getPoToken(videoId, visitorData, requestSession.cookie)
+                tokenProvider.getPoToken(videoId, visitorData, tokenRequestSession.cookie)
             }
         val tokenElapsed = Clock.System.now().toEpochMilliseconds() - tokenStart
         YtLogger.d(
@@ -300,7 +307,7 @@ class PlayerClientDirector(
                 videoId,
                 playerConfig.signatureTimestamp,
                 poToken = token.playerRequestToken,
-                requestSession = requestSession,
+                requestSession = tokenRequestSession,
             )
                 ?: return ClientAttemptResult(null, fallbackFailure)
         val tokenizedStatus = tokenizedResponse.playabilityStatus.status
@@ -348,41 +355,36 @@ class PlayerClientDirector(
                 requestSession = requestSession,
             )
         val payload = httpResponse.bodyAsText()
-
-        val root = runCatching { json.parseToJsonElement(payload).jsonObject }.getOrNull()
-        if (root == null) {
-            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-            YtLogger.w(
-                TAG,
-                "client=${client.clientName} invalid JSON payload http=${httpResponse.status.value} poTokenUsed=${!poToken.isNullOrBlank()} elapsed=${elapsed}ms",
-            )
-            return null
-        }
-
-        if ("playabilityStatus" !in root) {
+        val response = runCatching { json.decodeFromString<PlayerResponse>(payload) }.getOrNull()
+        if (response == null) {
+            val root = runCatching { json.parseToJsonElement(payload).jsonObject }.getOrNull()
             val errorMessage =
-                root["error"]
+                root
+                    ?.get("error")
                     ?.jsonObject
                     ?.get("message")
                     ?.jsonPrimitive
                     ?.contentOrNull
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-            YtLogger.d(
-                TAG,
-                "client=${client.clientName} missing playabilityStatus http=${httpResponse.status.value} poTokenUsed=${!poToken
-                    .isNullOrBlank()} error=${errorMessage ?: "unknown"} elapsed=${elapsed}ms",
-            )
-            return null
-        }
-
-        val response = runCatching { json.decodeFromJsonElement<PlayerResponse>(root) }.getOrNull()
-        if (response == null) {
-            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-            YtLogger.w(
-                TAG,
-                "client=${client.clientName} failed to decode PlayerResponse http=${httpResponse.status.value} poTokenUsed=${!poToken
-                    .isNullOrBlank()} elapsed=${elapsed}ms",
-            )
+            if (root == null) {
+                YtLogger.w(
+                    TAG,
+                    "client=${client.clientName} invalid JSON payload http=${httpResponse.status.value} poTokenUsed=${!poToken
+                        .isNullOrBlank()} elapsed=${elapsed}ms",
+                )
+            } else if ("playabilityStatus" !in root) {
+                YtLogger.d(
+                    TAG,
+                    "client=${client.clientName} missing playabilityStatus http=${httpResponse.status.value} poTokenUsed=${!poToken
+                        .isNullOrBlank()} error=${errorMessage ?: "unknown"} elapsed=${elapsed}ms",
+                )
+            } else {
+                YtLogger.w(
+                    TAG,
+                    "client=${client.clientName} failed to decode PlayerResponse http=${httpResponse.status.value} poTokenUsed=${!poToken
+                        .isNullOrBlank()} elapsed=${elapsed}ms",
+                )
+            }
             return null
         }
 

@@ -64,6 +64,35 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun resourceCacheIsBoundedAndRetainsRecentlyUsedEntries() =
+        runBlocking {
+            val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
+            val extractor = FakeStreamExtractor()
+            val resolver = DefaultStreamResolver(extractor, innerTube)
+
+            repeat(64) { resolver.resolve("video-$it") }
+            resolver.resolve("video-0")
+            resolver.resolve("video-64")
+            resolver.resolve("video-0")
+            resolver.resolve("video-1")
+
+            assertEquals(66, extractor.calls)
+        }
+
+    @Test
+    fun visitorDataInitializationDoesNotDiscardResolvedResource() =
+        runBlocking {
+            val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
+            val extractor = FakeStreamExtractor(onExtract = { innerTube.visitorData = "fresh-visitor" })
+            val resolver = DefaultStreamResolver(extractor, innerTube)
+
+            resolver.resolve("video")
+            resolver.resolve("video")
+
+            assertEquals(1, extractor.calls)
+        }
+
+    @Test
     fun streamResolveFailuresKeepAttemptDiagnostics() =
         runBlocking {
             val diagnostics =
@@ -152,6 +181,7 @@ class DefaultStreamResolverTest {
         private val started: CompletableDeferred<Unit>? = null,
         private val release: CompletableDeferred<Unit>? = null,
         private val failure: StreamResolveException? = null,
+        private val onExtract: (() -> Unit)? = null,
     ) : StreamExtractor {
         var calls = 0
 
@@ -164,6 +194,7 @@ class DefaultStreamResolverTest {
             audioQuality: AudioQuality,
         ): ExtractedStream {
             calls++
+            onExtract?.invoke()
             failure?.let { throw it }
             started?.complete(Unit)
             release?.await()

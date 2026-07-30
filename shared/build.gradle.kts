@@ -2,6 +2,8 @@
 
 import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.tasks.Jar
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaToolchainService
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -291,14 +293,42 @@ val innerTubeClientFilter =
         .orElse(providers.provider { localProperties.getProperty("INNERTUBE_CLIENT_FILTER").orEmpty() }.filter { it.isNotBlank() })
         .orElse("")
 
+val innerTubeContentTypeFilter =
+    providers
+        .systemProperty("innerTubeContentTypeFilter")
+        .filter { it.isNotBlank() }
+        .orElse(providers.environmentVariable("INNERTUBE_CONTENT_TYPE_FILTER").filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("innerTubeContentTypeFilter").orEmpty() }.filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("INNERTUBE_CONTENT_TYPE_FILTER").orEmpty() }.filter { it.isNotBlank() })
+        .orElse("")
+
+val innerTubeStreamOrdinalFilter =
+    providers
+        .systemProperty("innerTubeStreamOrdinalFilter")
+        .filter { it.isNotBlank() }
+        .orElse(providers.environmentVariable("INNERTUBE_STREAM_ORDINAL_FILTER").filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("innerTubeStreamOrdinalFilter").orEmpty() }.filter { it.isNotBlank() })
+        .orElse(providers.provider { localProperties.getProperty("INNERTUBE_STREAM_ORDINAL_FILTER").orEmpty() }.filter { it.isNotBlank() })
+        .orElse("")
+
+val javaToolchainService = extensions.getByType<JavaToolchainService>()
+
 tasks.withType<Test>().configureEach {
+    javaLauncher.set(
+        javaToolchainService.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(21))
+        },
+    )
     inputs.property("runLiveLyricsTests", runLiveLyricsTests)
     inputs.property("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests)
     inputs.property("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks)
     inputs.property("failLiveInnerTubeClientFailures", failLiveInnerTubeClientFailures)
+    inputs.property("innerTubeBenchmarkIterations", innerTubeBenchmarkIterations)
     inputs.property("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds)
     inputs.property("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds)
     inputs.property("innerTubeClientFilter", innerTubeClientFilter)
+    inputs.property("innerTubeContentTypeFilter", innerTubeContentTypeFilter)
+    inputs.property("innerTubeStreamOrdinalFilter", innerTubeStreamOrdinalFilter)
     systemProperty("runLiveLyricsTests", runLiveLyricsTests.get())
     systemProperty("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests.get())
     systemProperty("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks.get())
@@ -307,6 +337,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("innerTubeStreamDelaySeconds", innerTubeStreamDelaySeconds.get())
     systemProperty("innerTubeGroupDelaySeconds", innerTubeGroupDelaySeconds.get())
     systemProperty("innerTubeClientFilter", innerTubeClientFilter.get())
+    systemProperty("innerTubeContentTypeFilter", innerTubeContentTypeFilter.get())
+    systemProperty("innerTubeStreamOrdinalFilter", innerTubeStreamOrdinalFilter.get())
     systemProperty(
         "liveInnerTubeBenchmarkReportDir",
         layout.buildDirectory
@@ -319,6 +351,8 @@ tasks.withType<Test>().configureEach {
     environment("RUN_LIVE_INNERTUBE_CLIENT_BENCHMARKS", runLiveInnerTubeClientBenchmarks.get())
     environment("FAIL_LIVE_INNERTUBE_CLIENT_FAILURES", failLiveInnerTubeClientFailures.get())
     environment("INNERTUBE_CLIENT_FILTER", innerTubeClientFilter.get())
+    environment("INNERTUBE_CONTENT_TYPE_FILTER", innerTubeContentTypeFilter.get())
+    environment("INNERTUBE_STREAM_ORDINAL_FILTER", innerTubeStreamOrdinalFilter.get())
     if (runLiveInnerTubeClientTests.get() == "true" || runLiveInnerTubeClientBenchmarks.get() == "true") {
         testLogging.showStandardStreams = true
     }

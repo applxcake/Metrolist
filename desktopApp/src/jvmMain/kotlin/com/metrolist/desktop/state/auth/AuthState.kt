@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.sanitizeAuthUser
 import kotlinx.coroutines.CoroutineScope
@@ -39,16 +39,13 @@ object AuthState {
         refreshData: Boolean = true,
     ) {
         val sanitizedCookie = sanitizeCookieString(cookie)
+        val sanitizedAuthUser = sanitizeAuthUser(authUser)
+        GlobalYouTube.updateSession(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)
         Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
-        Settings.shared.innerTubeAuthUser = sanitizeAuthUser(authUser)
+        Settings.shared.innerTubeAuthUser = sanitizedAuthUser
 
-        GlobalYouTubeRepository.instance.setCookie(sanitizedCookie)
-        GlobalInnerTube.instance.visitorData = visitorData
-        GlobalInnerTube.instance.dataSyncId = dataSyncId
-        GlobalInnerTube.instance.authUser = Settings.shared.innerTubeAuthUser
-        GlobalInnerTube.instance.useLoginForBrowse = true
         Settings.shared.useLoginForBrowse = true
 
         callbacks?.onSignInRequested(false)
@@ -66,13 +63,15 @@ object AuthState {
         val dataSyncId = Settings.shared.dataSyncId
         val authUser = Settings.shared.innerTubeAuthUser
 
-        GlobalInnerTube.instance.visitorData = visitorData
-        GlobalInnerTube.instance.dataSyncId = dataSyncId
-        GlobalInnerTube.instance.authUser = authUser
-        GlobalInnerTube.instance.useLoginForBrowse = Settings.shared.useLoginForBrowse
+        GlobalYouTube.updateSession(
+            cookie = cookies,
+            visitorData = visitorData,
+            dataSyncId = dataSyncId,
+            authUser = authUser,
+            useLoginForBrowse = Settings.shared.useLoginForBrowse,
+        )
 
         if (isSignedIn) {
-            GlobalYouTubeRepository.instance.setCookie(cookies)
             profilePicUrl = Settings.shared.accountThumbnail
             fetchAccountInfo()
             PlayerState.refreshHistory()

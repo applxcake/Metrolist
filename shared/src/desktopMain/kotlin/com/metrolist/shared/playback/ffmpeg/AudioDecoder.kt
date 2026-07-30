@@ -8,6 +8,7 @@ import javax.sound.sampled.AudioFormat
 
 class AudioDecoder(
     path: String,
+    headers: Map<String, String> = emptyMap(),
 ) {
     val frameGrabber =
         FFmpegFrameGrabber(path).apply {
@@ -15,7 +16,15 @@ class AudioDecoder(
                 options["reconnect"] = "1"
                 options["reconnect_streamed"] = "1"
                 options["reconnect_delay_max"] = "5"
-                options["user_agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                options["user_agent"] =
+                    headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+                        ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                headers
+                    .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+                    .takeIf { it.isNotEmpty() }
+                    ?.entries
+                    ?.joinToString(separator = "\r\n", postfix = "\r\n") { "${it.key}: ${it.value}" }
+                    ?.let { options["headers"] = it }
             }
             videoStream = -2 // Disable video
             sampleFormat = AV_SAMPLE_FMT_S16
@@ -42,9 +51,7 @@ class AudioDecoder(
             is ShortBuffer -> {
                 val byteArray = ByteArray(buffer.remaining() * 2)
                 val resultByteBuffer = ByteBuffer.wrap(byteArray).order(ByteOrder.LITTLE_ENDIAN)
-                val shorts = ShortArray(buffer.remaining())
-                buffer.get(shorts)
-                resultByteBuffer.asShortBuffer().put(shorts)
+                resultByteBuffer.asShortBuffer().put(buffer)
                 byteArray
             }
 

@@ -42,11 +42,6 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.constants.MediaSessionConstants
-import com.metrolist.shared.discord.DiscordActivity
-import com.metrolist.shared.discord.DiscordActivityBuilder
-import com.metrolist.shared.discord.DiscordDefaults
-import com.metrolist.shared.discord.DiscordRpcManager
-import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.android.extensions.toPlatformMediaMetadata
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
@@ -62,6 +57,11 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.discord.DiscordActivity
+import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordDefaults
+import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
@@ -113,6 +113,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 data class SleepTimerState(
     val isActive: Boolean = false,
@@ -160,6 +161,8 @@ class MusicService :
         private const val YOUTUBE_HISTORY_REGISTRATION_THROTTLE_MS = 5 * 60 * 1000L
         private const val YOUTUBE_HISTORY_QUEUE_RETRY_INTERVAL_MS = 2 * 60 * 1000L
         private const val YOUTUBE_HISTORY_QUEUE_LIMIT = 100
+        private const val PLAYBACK_PERSIST_INTERVAL_MS = 5_000L
+        private const val PLAYBACK_CACHE_DELAY_MS = 10_000L
         private const val SLEEP_TIMER_FADE_DURATION_MS = 60_000L
         private const val SLEEP_TIMER_UPDATE_INTERVAL_MS = 500L
         const val ACTION_PLAY = "action_play"
@@ -212,15 +215,18 @@ class MusicService :
     private var discordRuntimeInitialized = false
     private val discordCollectorJobs = mutableListOf<Job>()
     private var queuePopulationJob: Job? = null
+    private var queueSeedJob: Job? = null
     private var recommendationBootstrapJob: Job? = null
     private var recommendationPrefetchJob: Job? = null
     private var endOfQueueRecoveryJob: Job? = null
     private var sessionSkipJob: Job? = null
     private var playbackPersistenceJob: Job? = null
+    private var playbackCacheJob: Job? = null
     private var youtubeHistoryRegistrationJob: Job? = null
     private var youtubeHistorySessionId = 0L
     private var youtubeHistoryRegisteredSessionId = 0L
     private var youtubeHistoryMediaId: String? = null
+    private var lastReadyMediaId: String? = null
     private var queuedYouTubeHistoryRetryJob: Job? = null
     private var sleepTimerJob: Job? = null
     private val youtubeHistoryRegisteredAtByVideoId = ConcurrentHashMap<String, Long>()
@@ -1179,7 +1185,7 @@ class MusicService :
 
         Settings.shared.androidMiniPlayerVisible = true
 
-        val priorityIndexes = listOf(startIndex, startIndex + 1, startIndex - 1).filter { it in songs.indices }.distinct()
+        val priorityIndexes = listOf(startIndex)
         val resources = mutableMapOf<String, PlaybackResource>()
         priorityIndexes.forEach { index ->
             val song = songs[index]
@@ -1198,7 +1204,6 @@ class MusicService :
         val sessionId = resetQueueSession(seedSongId = songs[startIndex].id, queueTitle = queueTitle, finite = true)
         songs.forEach { registerQueuedSong(it.id) }
         resources.forEach { (songId, resource) ->
-            songs.firstOrNull { it.id == songId }?.let { maybeCachePlaybackResource(it, resource) }
             player.rememberPlaybackResource(resource)
         }
         player.playSongs(songs, startIndex)
@@ -1212,12 +1217,6 @@ class MusicService :
                     buildQueuePlaceholderMediaItem(song)
                 }
             }
-        serviceScope.launch {
-            delay(100.milliseconds)
-            if (sessionId == queueSessionId) {
-                triggerQueuePrefetch(reason = "media-session-set-items")
-            }
-        }
         return PreparedSessionQueue(items, startIndex, sessionId)
     }
 
@@ -1263,7 +1262,6 @@ class MusicService :
             val result = withQueueLoading { fetchPlaybackResource(song) }
             if (sessionId != queueSessionId) throw kotlinx.coroutines.CancellationException("Queue was replaced")
             result.resource?.let { resource ->
-                maybeCachePlaybackResource(song, resource)
                 player.rememberPlaybackResource(resource)
                 prepared += song to buildStreamMediaItem(song, resource)
             }
@@ -1998,7 +1996,7 @@ class MusicService :
         playbackPersistenceJob =
             serviceScope.launch {
                 while (isActive) {
-                    delay(1_000.milliseconds)
+                    delay(PLAYBACK_PERSIST_INTERVAL_MS.milliseconds)
                     savePersistedPlaybackSnapshot()
                 }
             }
@@ -2144,7 +2142,6 @@ class MusicService :
                 recommendationSource = QUEUE_SOURCE_AUTO_MIX,
             )
         registerQueuedSong(song.id)
-        maybeCachePlaybackResource(song, resource)
         player.play(song, resource)
         bootstrapRecommendationsForSession(
             sessionId = sessionId,
@@ -2177,7 +2174,6 @@ class MusicService :
                 val result = withQueueLoading { fetchPlaybackResource(song) }
                 if (sessionId != queueSessionId) return@launch
                 if (result.resource != null) {
-                    maybeCachePlaybackResource(song, result.resource)
                     player.play(song, result.resource)
                     registerQueuedSong(song.id)
                     bootstrapRecommendationsForSession(
@@ -2214,7 +2210,6 @@ class MusicService :
                     expiresAt = null,
                 )
             // Legacy path: wrap plain URL into a minimal PlaybackResource
-            maybeCachePlaybackResource(song, resource)
             player.play(song, resource)
             registerQueuedSong(song.id)
             bootstrapRecommendationsForSession(
@@ -2267,56 +2262,53 @@ class MusicService :
         if (showPendingPlayback) {
             player.showPendingPlayback(playableSongs, adjustedStartIndex)
         }
-        serviceScope.launch {
-            val queueStart = SystemClock.elapsedRealtime()
-            val seed = withQueueLoading { resolveQueueSeed(playableSongs, adjustedStartIndex) }
+        queueSeedJob =
+            serviceScope.launch {
+                val queueStart = SystemClock.elapsedRealtime()
+                val seed = withQueueLoading { resolveQueueSeed(playableSongs, adjustedStartIndex) }
 
-            if (seed == null) {
-                if (showPendingPlayback && sessionId == queueSessionId) {
-                    stopPlayback()
+                if (seed == null) {
+                    if (showPendingPlayback && sessionId == queueSessionId) {
+                        stopPlayback()
+                    }
+                    Timber.tag(TAG).w("playQueue failed: no playable items")
+                    showPlaybackErrorToast(getString(R.string.playback_queue_no_playable_tracks))
+                    return@launch
                 }
-                Timber.tag(TAG).w("playQueue failed: no playable items")
-                showPlaybackErrorToast(getString(R.string.playback_queue_no_playable_tracks))
-                return@launch
-            }
-            if (sessionId != queueSessionId) return@launch
+                if (sessionId != queueSessionId) return@launch
 
-            recommendationSeedSongId = seed.song.id
-            player.rememberPlaybackResource(seed.resource)
-            val queueItems =
-                buildQueueInSourceOrder(
-                    sourceItems = playableSongs,
-                    resolvedIndex = seed.originalIndex,
-                    resolvedItem = checkNotNull(seed.mediaItem),
-                    placeholder = ::buildQueuePlaceholderMediaItem,
+                recommendationSeedSongId = seed.song.id
+                player.rememberPlaybackResource(seed.resource)
+                val queueItems =
+                    buildQueueInSourceOrder(
+                        sourceItems = playableSongs,
+                        resolvedIndex = seed.originalIndex,
+                        resolvedItem = checkNotNull(seed.mediaItem),
+                        placeholder = ::buildQueuePlaceholderMediaItem,
+                    )
+                playableSongs.forEach { registerQueuedSong(it.id) }
+                player.playQueueItems(queueItems, playableSongs, seed.originalIndex)
+
+                val seedResolveElapsed = SystemClock.elapsedRealtime() - queueStart
+                Timber.tag(TAG).d(
+                    "playQueue seededPlayback songId=%s originalIndex=%d seedResolveMs=%d totalQueue=%d",
+                    seed.song.id,
+                    seed.originalIndex,
+                    seedResolveElapsed,
+                    songs.size,
                 )
-            playableSongs.forEach { registerQueuedSong(it.id) }
-            player.playQueueItems(queueItems, playableSongs, seed.originalIndex)
 
-            val seedResolveElapsed = SystemClock.elapsedRealtime() - queueStart
-            Timber.tag(TAG).d(
-                "playQueue seededPlayback songId=%s originalIndex=%d seedResolveMs=%d totalQueue=%d",
-                seed.song.id,
-                seed.originalIndex,
-                seedResolveElapsed,
-                songs.size,
-            )
+                queuePopulationJob?.cancel()
+                queuePopulationJob = null
 
-            queuePopulationJob?.cancel()
-            queuePopulationJob = null
-            maybeRequestQueuePrefetch(
-                sessionId = sessionId,
-                reason = "playQueue-initial-population",
-            )
-
-            if (!finite) {
-                bootstrapRecommendationsForSession(
-                    sessionId = sessionId,
-                    seedSongId = seed.song.id,
-                    reason = "playQueue",
-                )
+                if (!finite) {
+                    bootstrapRecommendationsForSession(
+                        sessionId = sessionId,
+                        seedSongId = seed.song.id,
+                        reason = "playQueue",
+                    )
+                }
             }
-        }
     }
 
     fun addToQueue(
@@ -2513,7 +2505,6 @@ class MusicService :
             val result = fetchPlaybackResource(song)
             val resource = result.resource
             if (resource != null) {
-                maybeCachePlaybackResource(song, resource)
                 return QueueSeedResult(
                     mediaItem = buildStreamMediaItem(song, resource),
                     song = song,
@@ -2609,7 +2600,6 @@ class MusicService :
         val exoPlayer = player.exoPlayerInstance ?: return
 
         playbackListenerAttached = true
-        var lastReadyMediaId: String? = null
 
         serviceScope.launch {
             player.isPlaying.collect { isPlaying ->
@@ -2706,7 +2696,19 @@ class MusicService :
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
                         player.currentSong.value?.let(scrobbleManager::onPlaybackInstanceStart)
                     }
-                    triggerQueuePrefetch(reason = "mediaTransition:$reason")
+                    playbackCacheJob?.cancel()
+                    val mediaId = mediaItem?.mediaId ?: return
+                    val sessionId = queueSessionId
+                    serviceScope.launch {
+                        delay(100.milliseconds)
+                        if (
+                            sessionId == queueSessionId &&
+                            exoPlayer.currentMediaItem?.mediaId == mediaId &&
+                            exoPlayer.playbackState == Player.STATE_READY
+                        ) {
+                            handleCurrentMediaReady(mediaId, reason = "mediaTransition:$reason")
+                        }
+                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -2730,20 +2732,15 @@ class MusicService :
                     if (playbackState != Player.STATE_READY) return
 
                     val mediaId = exoPlayer.currentMediaItem?.mediaId ?: return
-                    if (mediaId == lastReadyMediaId) return
+                    handleCurrentMediaReady(mediaId, reason = "playbackReady")
+                }
 
-                    lastReadyMediaId = mediaId
-                    serviceScope.launch {
-                        val song = player.currentSong.value?.takeIf { it.id == mediaId && it.isPodcastEpisode() } ?: return@launch
-                        val resumePosition = database.dao().getPlaybackPosition(mediaId) ?: return@launch
-                        val durationMs = song.duration?.times(1_000L)
-                        if (durationMs == null || resumePosition < durationMs - 30_000L) {
-                            if (player.currentSong.value?.id == mediaId && exoPlayer.currentPosition < 1_000L) {
-                                exoPlayer.seekTo(resumePosition)
-                            }
-                        }
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (!isPlaying) {
+                        playbackCacheJob?.cancel()
+                        return
                     }
-                    triggerQueuePrefetch(reason = "playbackReady")
+                    exoPlayer.currentMediaItem?.mediaId?.let(::scheduleCurrentSongCache)
                 }
 
                 override fun onPlayWhenReadyChanged(
@@ -2762,6 +2759,28 @@ class MusicService :
                 }
             },
         )
+    }
+
+    private fun handleCurrentMediaReady(
+        mediaId: String,
+        reason: String,
+    ) {
+        if (mediaId == lastReadyMediaId) return
+
+        lastReadyMediaId = mediaId
+        scheduleCurrentSongCache(mediaId)
+        serviceScope.launch {
+            val song = player.currentSong.value?.takeIf { it.id == mediaId && it.isPodcastEpisode() } ?: return@launch
+            val resumePosition = database.dao().getPlaybackPosition(mediaId) ?: return@launch
+            val durationMs = song.duration?.times(1_000L)
+            if (durationMs == null || resumePosition < durationMs - 30_000L) {
+                val exoPlayer = player.exoPlayerInstance
+                if (player.currentSong.value?.id == mediaId && exoPlayer?.currentPosition?.let { it < 1_000L } == true) {
+                    exoPlayer.seekTo(resumePosition)
+                }
+            }
+        }
+        triggerQueuePrefetch(reason)
     }
 
     private suspend fun persistCurrentEpisodePosition() {
@@ -2964,12 +2983,15 @@ class MusicService :
         recommendationSource: String = QUEUE_SOURCE_RECOMMENDED,
     ): Long {
         queuePopulationJob?.cancel()
+        queueSeedJob?.cancel()
         recommendationBootstrapJob?.cancel()
         recommendationPrefetchJob?.cancel()
         endOfQueueRecoveryJob?.cancel()
         sessionSkipJob?.cancel()
+        playbackCacheJob?.cancel()
 
         queueSessionId += 1
+        lastReadyMediaId = null
         recommendationSeedSongId = seedSongId
         recommendationPool = emptyList()
         recommendationCursor = 0
@@ -3018,6 +3040,20 @@ class MusicService :
                     Timber.tag(TAG).d("recommendation bootstrap skipped: similar content disabled")
                     return@launch
                 }
+                val playbackReady =
+                    withTimeoutOrNull(15_000.milliseconds) {
+                        while (
+                            sessionId == queueSessionId &&
+                            player.currentSong.value?.id == seedSongId &&
+                            player.exoPlayerInstance?.playbackState != Player.STATE_READY
+                        ) {
+                            delay(50.milliseconds)
+                        }
+                        sessionId == queueSessionId &&
+                            player.currentSong.value?.id == seedSongId &&
+                            player.exoPlayerInstance?.playbackState == Player.STATE_READY
+                    } == true
+                if (!playbackReady) return@launch
 
                 val radioSongs =
                     withQueueLoading {
@@ -3069,6 +3105,8 @@ class MusicService :
         if (sessionId != queueSessionId) return
 
         val exoPlayer = player.exoPlayerInstance ?: return
+        if (exoPlayer.playbackState != Player.STATE_READY) return
+
         val nextIndex = exoPlayer.nextMediaItemIndex
         if (nextIndex >= 0) {
             ensureQueueItemResolved(nextIndex, showError = false)
@@ -3212,8 +3250,13 @@ class MusicService :
                 songs = additions,
             )
             additions.forEach { registerQueuedSong(it.id) }
-            player.exoPlayerInstance?.nextMediaItemIndex?.takeIf { it >= 0 }?.let { nextIndex ->
-                ensureQueueItemResolved(nextIndex, showError = false)
+            val exoPlayer = player.exoPlayerInstance
+            if (exoPlayer?.playbackState == Player.STATE_READY) {
+                exoPlayer.nextMediaItemIndex.takeIf { it >= 0 }?.let { nextIndex ->
+                    ensureQueueItemResolved(nextIndex, showError = false)
+                }
+            } else if (exoPlayer?.playbackState == Player.STATE_ENDED) {
+                recoverEndedQueue()
             }
         }
     }
@@ -3421,7 +3464,6 @@ class MusicService :
             return false
         }
 
-        maybeCachePlaybackResource(song, resource)
         player.rememberPlaybackResource(resource)
         player.replaceQueueItem(index, buildStreamMediaItem(song, resource), song)
         return true
@@ -3514,6 +3556,30 @@ class MusicService :
     ) {
         if (resource.profileId == "cached-audio") return
         audioCacheManager.cacheInBackground(song, resource)
+    }
+
+    private fun scheduleCurrentSongCache(mediaId: String) {
+        playbackCacheJob?.cancel()
+        val song = player.currentSong.value?.takeIf { it.id == mediaId } ?: return
+        val resource = player.playbackResource(mediaId) ?: return
+        playbackCacheJob =
+            serviceScope.launch {
+                delay(PLAYBACK_CACHE_DELAY_MS.milliseconds)
+                val exoPlayer = player.exoPlayerInstance
+                if (
+                    player.currentSong.value?.id == mediaId &&
+                    exoPlayer?.playbackState == Player.STATE_READY &&
+                    exoPlayer.isPlaying
+                ) {
+                    val cacheResource =
+                        resource.takeIf { candidate ->
+                            candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
+                        }
+                            ?: fetchPlaybackResource(song).resource
+                            ?: return@launch
+                    maybeCachePlaybackResource(song, cacheResource)
+                }
+            }
     }
 
     private fun showPlaybackErrorToast(reason: String) {

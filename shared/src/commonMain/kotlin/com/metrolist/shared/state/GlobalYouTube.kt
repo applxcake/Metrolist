@@ -29,6 +29,16 @@ object GlobalYouTube {
         innerTube.locale = locale
     }
 
+    fun updateSession(
+        cookie: String?,
+        visitorData: String?,
+        dataSyncId: String?,
+        authUser: String,
+        useLoginForBrowse: Boolean,
+    ) {
+        innerTube.replaceSession(cookie, visitorData, dataSyncId, authUser, useLoginForBrowse)
+    }
+
     suspend fun close() {
         currentStreamResolver()?.close()
         runCatching { GlobalContext.get().get<YouTubeCipherService>().dispose() }

@@ -54,17 +54,17 @@ class AuthManager {
     ) {
         YouTubeSessionState.dismissExpiredSessionNotice()
         val sanitizedCookie = sanitizeCookieString(cookie)
+        val sanitizedAuthUser = sanitizeAuthUser(authUser)
+        syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)
         Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
-        Settings.shared.innerTubeAuthUser = sanitizeAuthUser(authUser)
+        Settings.shared.innerTubeAuthUser = sanitizedAuthUser
         Settings.shared.accountName = accountInfo.name
         Settings.shared.accountEmail = accountInfo.email ?: ""
         Settings.shared.accountChannelHandle = accountInfo.channelHandle ?: ""
         Settings.shared.accountThumbnail = accountInfo.thumbnailUrl ?: ""
         Settings.shared.useLoginForBrowse = true
-
-        syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, Settings.shared.innerTubeAuthUser, useLoginForBrowse = true)
     }
 
     fun setUseLoginForBrowse(enabled: Boolean) {

@@ -28,6 +28,7 @@ class DefaultStreamResolver(
         private const val FAILED_PROFILE_TTL_MS = 120_000L
         private const val FALLBACK_RESOURCE_TTL_MS = 120_000L
         private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
+        private const val MAX_RESOURCE_CACHE_ENTRIES = 64
     }
 
     private data class CacheKey(
@@ -54,7 +55,7 @@ class DefaultStreamResolver(
 
     private val stateMutex = Mutex()
     private val failedProfiles = mutableMapOf<FailureKey, MutableMap<String, Long>>()
-    private val resourceCache = mutableMapOf<CacheKey, CachedPlaybackResource>()
+    private val resourceCache = linkedMapOf<CacheKey, CachedPlaybackResource>()
     private val normalFlights = mutableMapOf<CacheKey, Flight>()
     private val refreshFlights = mutableMapOf<CacheKey, Flight>()
     private val videoGenerations = mutableMapOf<String, Long>()
@@ -125,6 +126,7 @@ class DefaultStreamResolver(
         refresh: Boolean,
     ): PlaybackResource {
         val sessionFingerprint = playbackSessionFingerprint()
+        val sessionIdentityFingerprint = playbackSessionIdentityFingerprint()
         val key = CacheKey(videoId, hints, audioQuality, sessionFingerprint)
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val flightMap = if (refresh) refreshFlights else normalFlights
@@ -132,9 +134,12 @@ class DefaultStreamResolver(
         val flight =
             stateMutex.withLock {
                 check(!closed) { "Stream resolver is closed" }
+                pruneExpiredState(nowMs)
                 if (!refresh) {
                     resourceCache[key]?.let { cached ->
                         if (nowMs < cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS) {
+                            resourceCache.remove(key)
+                            resourceCache[key] = cached
                             YtLogger.d(TAG, "resolve cacheHit videoId=$videoId client=${cached.resource.clientName}")
                             return cached.resource
                         }
@@ -162,6 +167,7 @@ class DefaultStreamResolver(
                     hints,
                     audioQuality,
                     sessionFingerprint,
+                    sessionIdentityFingerprint,
                     nowMs,
                 )
             }
@@ -177,17 +183,33 @@ class DefaultStreamResolver(
         hints: ContentHints,
         audioQuality: AudioQuality,
         sessionFingerprint: String,
+        sessionIdentityFingerprint: String,
         nowMs: Long,
     ) {
         try {
             val resource = resolveUncached(videoId, hints, audioQuality, sessionFingerprint)
             val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
             stateMutex.withLock {
-                if (
-                    (videoGenerations[videoId] ?: 0L) == flight.generation &&
-                    playbackSessionFingerprint() == sessionFingerprint
-                ) {
-                    resourceCache[key] = CachedPlaybackResource(resource, expiryMs)
+                val currentSessionFingerprint = playbackSessionFingerprint()
+                val cacheKey =
+                    when {
+                        currentSessionFingerprint == sessionFingerprint -> {
+                            key
+                        }
+
+                        playbackSessionIdentityFingerprint() == sessionIdentityFingerprint -> {
+                            key.copy(sessionFingerprint = currentSessionFingerprint)
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
+                if ((videoGenerations[videoId] ?: 0L) == flight.generation && cacheKey != null) {
+                    while (resourceCache.size >= MAX_RESOURCE_CACHE_ENTRIES) {
+                        resourceCache.remove(resourceCache.keys.first())
+                    }
+                    resourceCache[cacheKey] = CachedPlaybackResource(resource, expiryMs)
                 }
             }
             flight.deferred.complete(resource)
@@ -208,6 +230,21 @@ class DefaultStreamResolver(
                 if (flightMap[key] === flight) flightMap.remove(key)
             }
         }
+    }
+
+    private fun pruneExpiredState(nowMs: Long) {
+        resourceCache.entries.removeAll { (_, cached) ->
+            nowMs >= cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS
+        }
+        failedProfiles.entries.removeAll { (_, failures) ->
+            failures.entries.removeAll { it.value <= nowMs }
+            failures.isEmpty()
+        }
+        val activeVideoIds = resourceCache.keys.mapTo(mutableSetOf()) { it.videoId }
+        activeVideoIds += normalFlights.keys.map { it.videoId }
+        activeVideoIds += refreshFlights.keys.map { it.videoId }
+        activeVideoIds += failedProfiles.keys.map { it.videoId }
+        videoGenerations.keys.retainAll(activeVideoIds)
     }
 
     override suspend fun close() {
@@ -265,6 +302,19 @@ class DefaultStreamResolver(
             listOf(
                 session.cookie.orEmpty(),
                 session.visitorData.orEmpty(),
+                session.dataSyncId.orEmpty(),
+                session.authUser,
+                session.locale.hl,
+                session.locale.gl,
+            )
+        return sha1(values.joinToString("|") { "${it.length}:$it" })
+    }
+
+    private fun playbackSessionIdentityFingerprint(): String {
+        val session = innerTube.sessionSnapshot()
+        val values =
+            listOf(
+                session.cookie.orEmpty(),
                 session.dataSyncId.orEmpty(),
                 session.authUser,
                 session.locale.hl,

@@ -1,8 +1,8 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.Stable
-import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LastFmObsession
 import com.metrolist.shared.api.lastfm.LastFmTopArtist
 import com.metrolist.shared.db.MusicDatabase
@@ -11,24 +11,24 @@ import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,7 +96,7 @@ data class UserPlaylist(
 class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope,
-    private val httpClient: HttpClient = createHttpClient(),
+    private val httpClient: HttpClient = GlobalYouTube.client,
 ) {
     private val _uiState =
         MutableStateFlow(

@@ -16,6 +16,7 @@ import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
@@ -34,8 +35,6 @@ import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +51,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.koin.core.context.GlobalContext
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
 
 object PlayerState {
@@ -69,6 +70,7 @@ object PlayerState {
     @Volatile
     private var playbackTransitionGeneration = 0L
     private var playbackTransitionJob: Job? = null
+    private var automaticCacheJob: Job? = null
 
     suspend fun release() {
         ListenTogetherState.listenTogetherManager.close()
@@ -76,7 +78,11 @@ object PlayerState {
         scope.coroutineContext[Job]?.cancelAndJoin()
     }
 
-    private fun beginPlaybackTransition(): Long = ++playbackTransitionGeneration
+    private fun beginPlaybackTransition(): Long {
+        playbackTransitionJob?.cancel()
+        automaticCacheJob?.cancel()
+        return ++playbackTransitionGeneration
+    }
 
     private fun isCurrentPlaybackTransition(generation: Long): Boolean = generation == playbackTransitionGeneration
 
@@ -293,6 +299,8 @@ object PlayerState {
         scope.launch {
             player.currentSong.collectLatest { song ->
                 val previousSongId = currentPlaybackSongId
+                val previousTrackingUrl = currentPlaybackTrackingUrl
+                val previousTrackingSession = currentPlaybackTrackingSession
                 val previousTrack = currentTrack
                 // Calculate play time for previous song before resetting
                 val previousSongPlayTime =
@@ -328,7 +336,12 @@ object PlayerState {
                     // Sync previous song to YouTube if it was played long enough
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
                         recordPreviousSong(previousTrack, previousSongPlayTime)
-                        syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
+                        syncPreviousSongToYouTube(
+                            previousSongId,
+                            previousSongPlayTime,
+                            previousTrackingUrl,
+                            previousTrackingSession,
+                        )
                     }
                     // Reset cached icon then try to resolve it only when Discord can display it.
                     DiscordRpcState.cachedArtistIcon = null
@@ -411,7 +424,12 @@ object PlayerState {
                     // Sync previous song when playback stops
                     if (previousSongId != null && previousSongPlayTime != null) {
                         recordPreviousSong(previousTrack, previousSongPlayTime)
-                        syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
+                        syncPreviousSongToYouTube(
+                            previousSongId,
+                            previousSongPlayTime,
+                            previousTrackingUrl,
+                            previousTrackingSession,
+                        )
                     }
                     LyricsState.currentLyrics = null
                     LyricsState.currentLyricsEntries = emptyList()
@@ -446,6 +464,13 @@ object PlayerState {
             }.collectLatest { (playing, song) ->
                 scrobbleManager.onPlayerStateChanged(playing, song)
                 ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
+                if (playing && song != null) {
+                    player.currentPlaybackResource
+                        ?.takeIf { it.videoId == song.id }
+                        ?.let { scheduleAutomaticCache(song, it) }
+                } else {
+                    automaticCacheJob?.cancel()
+                }
             }
         }
         scope.launch {
@@ -485,10 +510,11 @@ object PlayerState {
                     if (remaining in 1L..threshold && pos > 500L && repeatMode != RepeatMode.ONE) {
                         val next = queue.peekNext()
                         if (next != null) {
-                            val isGapless = Settings.shared.crossfadeGapless &&
-                                currentTrack?.album != null &&
-                                next.album != null &&
-                                currentTrack?.album == next.album
+                            val isGapless =
+                                Settings.shared.crossfadeGapless &&
+                                    currentTrack?.album != null &&
+                                    next.album != null &&
+                                    currentTrack?.album == next.album
                             if (!isGapless) {
                                 startCrossfade(next)
                             }
@@ -638,6 +664,8 @@ object PlayerState {
     internal var playbackStartTimeMs: Long = 0L
     internal var accumulatedPlayTimeMs: Long = 0L
     internal var isCurrentlyPlaying: Boolean = false
+    private var currentPlaybackTrackingUrl: String? = null
+    private var currentPlaybackTrackingSession: YouTubeRepository.PlaybackTrackingSession? = null
 
     // Miniplayer
     var showMiniplayer by Settings.shared::showMiniplayer
@@ -675,18 +703,19 @@ object PlayerState {
                 isCrossfading = true
                 player.isCrossfading = true
 
-                val resource = fetchPlaybackResource(next) ?: run {
-                    cancelCrossfadeState()
-                    consumePendingEOF()
-                    return@launch
-                }
+                val resource =
+                    fetchPlaybackResource(next) ?: run {
+                        cancelCrossfadeState()
+                        consumePendingEOF()
+                        return@launch
+                    }
 
                 crossfadeOriginalSong = player.currentSong.value
                 crossfadeOriginalResource = player.currentPlaybackResource
                 player.setCurrentSong(next, resource)
 
                 val targetVol = (volume * 100).toInt()
-                if (!player.prepareNextTrack(resource.url)) {
+                if (!player.prepareNextTrack(resource)) {
                     player.cancelNext()
                     cancelCrossfadeState()
                     consumePendingEOF()
@@ -945,10 +974,6 @@ object PlayerState {
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(playableTrack, resource)
                         println("[PlayerState] Started playback")
-
-                        if (Settings.shared.songCacheEnabled) {
-                            runCatching { SongCacheManager.cacheSong(playableTrack) }
-                        }
                     }
                 }
             }
@@ -1021,10 +1046,6 @@ object PlayerState {
                         if (!isCurrentPlaybackTransition(generation)) return@withContext
                         player.play(playableTrack, resource)
                         println("[PlayerState] Started playback (suspend)")
-
-                        if (Settings.shared.songCacheEnabled) {
-                            runCatching { SongCacheManager.cacheSong(playableTrack) }
-                        }
                     }
                 } else {
                     return@withContext false
@@ -1508,6 +1529,12 @@ object PlayerState {
 
     fun resetPlaybackTracking(songId: String) {
         currentPlaybackSongId = songId
+        currentPlaybackTrackingUrl =
+            player.currentPlaybackResource
+                ?.takeIf { it.videoId == songId }
+                ?.playbackTrackingUrl
+        currentPlaybackTrackingSession =
+            GlobalYouTubeRepository.instance.playbackTrackingSession()
         playbackStartTimeMs = 0L
         accumulatedPlayTimeMs = 0L
         isCurrentlyPlaying = false
@@ -1516,22 +1543,54 @@ object PlayerState {
     private fun syncPreviousSongToYouTube(
         songId: String,
         playTimeMs: Long,
+        playbackTrackingUrl: String?,
+        trackingSession: YouTubeRepository.PlaybackTrackingSession?,
     ) {
         val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
         if (playTimeMs < minDurationMs) return
 
         scope.launch {
+            val repository = GlobalYouTubeRepository.instance
+            val playbackSession = trackingSession ?: repository.playbackTrackingSession()
+            if (!repository.isPlaybackTrackingSessionCurrent(playbackSession)) return@launch
             try {
                 val trackingUrl =
-                    GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
+                    playbackTrackingUrl
+                        ?: repository.getPlaybackTrackingUrl(songId, playbackSession = playbackSession)
                 if (!trackingUrl.isNullOrBlank()) {
-                    GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
-                    println("[PlayerState] Synced playback history")
+                    if (repository.registerPlayback(trackingUrl, playbackSession)) {
+                        println("[PlayerState] Synced playback history")
+                    }
                 }
             } catch (e: Exception) {
+                if (playbackTrackingUrl != null && repository.isPlaybackTrackingSessionCurrent(playbackSession)) {
+                    try {
+                        val freshTrackingUrl = repository.getPlaybackTrackingUrl(songId, playbackSession = playbackSession)
+                        if (!freshTrackingUrl.isNullOrBlank() && repository.registerPlayback(freshTrackingUrl, playbackSession)) {
+                            println("[PlayerState] Synced playback history after refreshing tracking URL")
+                            return@launch
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
                 println("[PlayerState] Failed to sync playback history (${e::class.simpleName})")
             }
         }
+    }
+
+    private fun scheduleAutomaticCache(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
+        automaticCacheJob?.cancel()
+        if (!Settings.shared.songCacheEnabled) return
+        automaticCacheJob =
+            scope.launch {
+                delay(10_000.milliseconds)
+                if (currentTrack?.id == song.id && player.isPlaying.value) {
+                    SongCacheManager.cacheSong(song, resource)
+                }
+            }
     }
 
     private suspend fun recordPreviousSong(

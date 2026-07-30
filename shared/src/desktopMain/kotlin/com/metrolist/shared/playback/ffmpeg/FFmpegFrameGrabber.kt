@@ -984,10 +984,10 @@ class FFmpegFrameGrabber : FrameGrabber {
             val ptrIn = PointerPointer<Pointer>((samples_ptr?.size ?: 0).toLong())
             for (i in 0 until (samples_ptr?.size ?: 0)) ptrIn.put(i.toLong(), samples_ptr!![i])
 
-            if (swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in) < 0) {
+            val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
+            if (ret < 0) {
                 throw Exception("swr_convert() error: Cannot convert audio samples.")
             }
-            val ret = swr_convert(samples_convert_ctx, ptrOut, sample_size_out, ptrIn, sample_size_in)
             for (i in 0 until planes_out) {
                 val limit = ret * (if (planes_out > 1) 1 else audioChannels)
                 samples_ptr_out!![i]!!.position(0L).limit(limit.toLong())

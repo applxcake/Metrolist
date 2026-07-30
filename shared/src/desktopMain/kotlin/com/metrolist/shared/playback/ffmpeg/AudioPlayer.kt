@@ -26,10 +26,13 @@ class AudioPlayer(
 
     private var currentVolume = 1.0f
 
-    fun loadFile(path: String) {
+    fun loadFile(
+        path: String,
+        headers: Map<String, String> = emptyMap(),
+    ) {
         close()
         try {
-            val d = AudioDecoder(path)
+            val d = AudioDecoder(path, headers)
             val r = AudioRenderer(d.audioFormat)
             r.setVolume(currentVolume)
             decoder = d
@@ -55,27 +58,25 @@ class AudioPlayer(
         decodeThread =
             Thread {
                 try {
-                    while (isRunning) {
-                        if (isSeeking || isPaused) {
-                            Thread.sleep(10)
-                            continue
-                        }
-
-                        val frame = d.readPCMFrame()
-                        if (!isRunning) break
-
-                        if (frame == null) {
-                            try {
-                                frameQueue.put(eofSentinel)
-                            } catch (_: InterruptedException) {
-                            }
-                            break
-                        }
-
-                        // Push frame into queue (blocks if queue is full)
-                        var pushed = false
-                        while (isRunning && !isSeeking && !isPaused && !pushed) {
-                            pushed = frameQueue.offer(frame, 50, TimeUnit.MILLISECONDS)
+                    val reachedEnd =
+                        playDecodedFrames(
+                            isRunning = { isRunning },
+                            readFrame = {
+                                while (isRunning && (isSeeking || isPaused)) {
+                                    Thread.sleep(10)
+                                }
+                                if (isRunning) d.readPCMFrame() else null
+                            },
+                            writeFrame = { frame ->
+                                var pushed = false
+                                while (isRunning && !isSeeking && !isPaused && !pushed) {
+                                    pushed = frameQueue.offer(frame, 50, TimeUnit.MILLISECONDS)
+                                }
+                            },
+                        )
+                    if (reachedEnd) {
+                        while (isRunning && !frameQueue.offer(eofSentinel, 50, TimeUnit.MILLISECONDS)) {
+                            // Wait until the renderer has room for the completion marker.
                         }
                     }
                 } catch (_: InterruptedException) {
@@ -208,4 +209,16 @@ class AudioPlayer(
         decodeThread = null
         renderThread = null
     }
+}
+
+internal inline fun playDecodedFrames(
+    isRunning: () -> Boolean,
+    readFrame: () -> ByteArray?,
+    writeFrame: (ByteArray) -> Unit,
+): Boolean {
+    while (isRunning()) {
+        val data = readFrame() ?: return isRunning()
+        writeFrame(data)
+    }
+    return false
 }
