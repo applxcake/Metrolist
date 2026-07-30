@@ -14,6 +14,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -123,12 +124,12 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                     colorScheme = colorScheme,
                 )
                 CrossfadePreview(
-                    durationText = "${Settings.shared.crossfadeDuration.toInt().coerceAtLeast(1)} seconds",
+                    durationText = "${Settings.shared.crossfadeDuration.roundToInt().coerceAtLeast(1)} seconds",
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
                 Slider(
                     value = Settings.shared.crossfadeDuration.coerceIn(1f, 15f),
-                    onValueChange = { Settings.shared.crossfadeDuration = it },
+                    onValueChange = { Settings.shared.crossfadeDuration = it.roundToInt().toFloat() },
                     enabled = Settings.shared.crossfadeEnabled,
                     valueRange = 1f..15f,
                     steps = 13,
