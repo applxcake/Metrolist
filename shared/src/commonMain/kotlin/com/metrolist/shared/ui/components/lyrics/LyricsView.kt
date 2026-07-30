@@ -65,6 +65,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
 import kotlinx.coroutines.delay
+import kotlinx.datetime.Clock
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
@@ -108,9 +109,12 @@ fun LyricsView(
     var smoothPosition by remember { mutableStateOf(currentPosition) }
     val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
 
-    val currentPositionState = rememberUpdatedState(currentPosition)
+    var lastSamplePosition by remember { mutableStateOf(currentPosition) }
+    var lastSampleTimeMs by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
 
     LaunchedEffect(currentPosition) {
+        lastSamplePosition = currentPosition
+        lastSampleTimeMs = Clock.System.now().toEpochMilliseconds()
         if (!isPlaying) {
             smoothPosition = currentPosition
         }
@@ -126,11 +130,11 @@ fun LyricsView(
 
     LaunchedEffect(isPlaying) {
         if (!isPlaying) {
-            smoothPosition = currentPositionState.value
+            smoothPosition = lastSamplePosition
             return@LaunchedEffect
         }
         var lastFrameTime = -1L
-        var estimate = currentPositionState.value.toDouble()
+        var estimate = lastSamplePosition.toDouble()
         while (true) {
             withFrameMillis { frameTime ->
                 if (lastFrameTime == -1L) lastFrameTime = frameTime
@@ -139,14 +143,18 @@ fun LyricsView(
 
                 estimate += dtMs
 
-                val real = currentPositionState.value.toDouble()
-                val error = real - estimate
+                val now = Clock.System.now().toEpochMilliseconds()
+                val elapsedSinceSample = (now - lastSampleTimeMs).coerceAtLeast(0L)
+                val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+                val extrapolatedReal = (lastSamplePosition + (elapsedSinceSample * speed)).toDouble()
+
+                val error = extrapolatedReal - estimate
                 val absError = abs(error)
                 estimate +=
                     when {
-                        absError > 300.0 -> error
-                        absError > 60.0 -> error * 0.25
-                        else -> error * 0.08
+                        absError > 500.0 -> error
+                        absError > 100.0 -> error * 0.4
+                        else -> error * 0.15
                     }
 
                 smoothPosition = estimate.toLong()
