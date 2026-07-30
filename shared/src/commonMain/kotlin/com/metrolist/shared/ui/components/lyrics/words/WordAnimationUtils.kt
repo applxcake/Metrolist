@@ -214,7 +214,7 @@ internal fun DrawScope.drawWipeText(
 
     if (localX >= localEnd + halfGradientWidth) {
         drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
-    } else if (localX <= localStart - halfGradientWidth) {
+    } else if (localX <= 0f || localX <= localStart - halfGradientWidth) {
         drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
     } else {
         val translate = if (isRtlLine) lineRight - localX else lineLeft + localX
@@ -222,12 +222,13 @@ internal fun DrawScope.drawWipeText(
         val bandEnd: Float
         if (localX < halfGradientWidth) {
             val growProgress = (localX / halfGradientWidth).coerceIn(0f, 1f)
+            val growWidth = maxOf(0.1f, gradientWidth * growProgress)
             if (isRtlLine) {
-                bandStart = lineRight - gradientWidth * growProgress
+                bandStart = lineRight - growWidth
                 bandEnd = lineRight
             } else {
                 bandStart = lineLeft
-                bandEnd = lineLeft + gradientWidth * growProgress
+                bandEnd = lineLeft + growWidth
             }
         } else {
             bandStart = translate - halfGradientWidth
