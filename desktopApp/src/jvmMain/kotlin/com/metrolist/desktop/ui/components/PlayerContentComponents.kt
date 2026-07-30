@@ -65,6 +65,7 @@ fun PlayerContentColumn(
     isPlaying: Boolean,
     artworkSize: Dp,
     modifier: Modifier = Modifier,
+    toggleWindowFullscreen: () -> Unit
 ) {
     Column(
         modifier = modifier,
@@ -75,6 +76,7 @@ fun PlayerContentColumn(
             currentTrack = currentTrack,
             isPlaying = isPlaying,
             artworkSize = artworkSize,
+            toggleWindowFullscreen = toggleWindowFullscreen
         )
     }
 }
@@ -84,6 +86,7 @@ fun PlayerCoreContent(
     currentTrack: SongItem?,
     isPlaying: Boolean,
     artworkSize: Dp,
+    toggleWindowFullscreen: () -> Unit
 ) {
     val playerMenu = rememberCursorContextMenuState()
 
@@ -184,7 +187,7 @@ fun PlayerCoreContent(
                         isQueueActive = UiState.showPersistentPlayerDrawer,
                         volume = PlayerState.volume,
                         onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                        onFullscreenClick = PlayerState::toggleFullscreen,
+                        onFullscreenClick = { toggleWindowFullscreen() },
                         isFullscreen = PlayerState.isExpanded,
                         onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
                         isShuffled = PlayerState.shuffleEnabled,

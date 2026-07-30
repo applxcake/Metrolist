@@ -46,6 +46,7 @@ fun TopBarWithPlayer(
     onClose: () -> Unit,
     onMinimize: () -> Unit,
     onMaximize: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
     showSearchInTopBar: Boolean = false,
     showAccountPanel: Boolean = false,
     onShowAccountPanel: () -> Unit = {},
@@ -97,7 +98,7 @@ fun TopBarWithPlayer(
 
                 Spacer(Modifier.weight(1f))
             }
-            StandardBottomPlayer(colorScheme)
+            StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
         }
     }
 

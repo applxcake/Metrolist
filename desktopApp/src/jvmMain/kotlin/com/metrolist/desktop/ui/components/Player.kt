@@ -939,7 +939,7 @@ private fun formatTime(ms: Long): String {
 }
 
 @Composable
-fun StandardBottomPlayer(colorScheme: ColorScheme) {
+fun StandardBottomPlayer(colorScheme: ColorScheme, toggleWindowFullscreen: () -> Unit) {
     val playerPosition by PlayerState.player.currentPosition.collectAsState()
     val playerDuration by PlayerState.player.duration.collectAsState()
 
@@ -1362,7 +1362,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             onVolumeChange = { PlayerState.setVolumeLevel(it) },
                             onMiniplayerClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
                             showMiniplayer = PlayerState.showMiniplayer,
-                            onFullscreenClick = PlayerState::toggleFullscreen,
+                            onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isExpanded,
                             onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
                             isShuffled = PlayerState.shuffleEnabled,

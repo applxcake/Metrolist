@@ -319,6 +319,7 @@ fun WindowScope.TopBarWithPlayer(
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
     onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
     showSearchInTopBar: Boolean = true,
     showAccountPanel: Boolean = false,
     onShowAccountPanel: () -> Unit = {},
@@ -646,7 +647,7 @@ fun WindowScope.TopBarWithPlayer(
                             }
 
                             IconButton(
-                                onClick = PlayerState::toggleFullscreen,
+                                onClick = toggleWindowFullscreen,
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Icon(

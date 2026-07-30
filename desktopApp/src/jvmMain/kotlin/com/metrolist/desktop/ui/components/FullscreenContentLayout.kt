@@ -66,6 +66,7 @@ fun FullscreenContentLayout(
     isPlaying: Boolean,
     artworkSize: Dp,
     isWide: Boolean,
+    toggleWindowFullscreen: () -> Unit
 ) {
     val lyricsFraction by animateFloatAsState(
         targetValue = if (UiState.showLyricsDrawer) 1f else 0f,
@@ -92,6 +93,7 @@ fun FullscreenContentLayout(
                         isPlaying = isPlaying,
                         artworkSize = artworkSize,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
+                        toggleWindowFullscreen = toggleWindowFullscreen
                     )
 
                     if (lyricsFraction > 0.001f) {
@@ -151,6 +153,7 @@ fun FullscreenContentLayout(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
                         artworkSize = artworkSize,
+                        toggleWindowFullscreen = toggleWindowFullscreen
                     )
 
                     Spacer(Modifier.height(24.dp))

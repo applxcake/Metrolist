@@ -187,7 +187,7 @@ fun persistDesktopLayoutState() {
 private fun sidebarWidth(expanded: Boolean) = if (expanded) SideRailWidth else SideRailCollapsedWidth
 
 @Composable
-fun WindowScope.ExpressLayout(onMaximized: () -> Unit) {
+fun WindowScope.ExpressLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
 
@@ -232,6 +232,7 @@ fun WindowScope.ExpressLayout(onMaximized: () -> Unit) {
         layoutState = layoutState,
         colorScheme = colorScheme,
         onMaximized = onMaximized,
+        toggleWindowFullscreen = toggleWindowFullscreen,
         pageKey = pageKey,
         currentTitle = currentTitle,
         isSidebarExpanded = isSidebarExpanded,
@@ -245,22 +246,22 @@ fun WindowScope.ExpressLayout(onMaximized: () -> Unit) {
 }
 
 @Composable
-fun WindowScope.ComfortableLayout(onMaximized: () -> Unit) {
-    SidebarPriorityLayout(onMaximized)
+fun WindowScope.ComfortableLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+    SidebarPriorityLayout(onMaximized, toggleWindowFullscreen)
 }
 
 @Composable
-fun WindowScope.FocusedLayout(onMaximized: () -> Unit) {
-    TopBarPlayerLayout(onMaximized)
+fun WindowScope.FocusedLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+    TopBarPlayerLayout(onMaximized, toggleWindowFullscreen)
 }
 
 @Composable
-fun WindowScope.DynamicLayout(onMaximized: () -> Unit) {
-    TopBarPlayerLayout(onMaximized)
+fun WindowScope.DynamicLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
+    TopBarPlayerLayout(onMaximized, toggleWindowFullscreen)
 }
 
 @Composable
-private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
+private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
     val focusManager = LocalFocusManager.current
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
@@ -420,7 +421,7 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
             }
 
             if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
-                StandardBottomPlayer(MaterialTheme.colorScheme)
+                StandardBottomPlayer(MaterialTheme.colorScheme, toggleWindowFullscreen)
             }
 
             AddToPlaylistDialog()
@@ -433,7 +434,7 @@ private fun WindowScope.SidebarPriorityLayout(onMaximized: () -> Unit) {
 }
 
 @Composable
-private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
+private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit, toggleWindowFullscreen: () -> Unit) {
     val focusManager = LocalFocusManager.current
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
@@ -495,6 +496,7 @@ private fun WindowScope.TopBarPlayerLayout(onMaximized: () -> Unit) {
                 onSearchChange = {},
                 onSearchFocusChange = {},
                 onMaximized = onMaximized,
+                toggleWindowFullscreen = toggleWindowFullscreen,
                 showSearchInTopBar = false,
                 showAccountPanel = layoutState.showAccountPanel,
                 onShowAccountPanel = layoutState.onShowAccountPanel,
@@ -598,6 +600,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
     onMaximized: () -> Unit,
+    toggleWindowFullscreen: () -> Unit,
     pageKey: String,
     currentTitle: String,
     isSidebarExpanded: Boolean,
@@ -660,7 +663,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
             }
 
             if (showPlayer) {
-                StandardBottomPlayer(colorScheme)
+                StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
             }
 
             AddToPlaylistDialog()

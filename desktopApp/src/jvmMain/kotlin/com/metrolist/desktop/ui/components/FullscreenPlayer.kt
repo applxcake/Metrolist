@@ -134,6 +134,7 @@ fun FullscreenPlayerView(
                     isPlaying = isPlaying,
                     artworkSize = animatedArtworkSize,
                     isWide = isWide,
+                    toggleWindowFullscreen = toggleFullscreen
                 )
             }
 

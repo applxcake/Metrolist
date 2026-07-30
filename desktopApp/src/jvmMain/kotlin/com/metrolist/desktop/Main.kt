@@ -127,7 +127,7 @@ import kotlin.system.exitProcess
 @Composable
 fun WindowScope.App(
     onMaximized: () -> Unit,
-    toggleWindowFullscreen: () -> Unit = {},
+    toggleWindowFullscreen: () -> Unit,
     isLinux: Boolean = false,
 ) {
     MetrolistTheme(
@@ -319,19 +319,19 @@ fun WindowScope.App(
                             androidx.compose.runtime.key(UiState.appRefreshKey) {
                                 when (Settings.shared.appLayout) {
                                     com.metrolist.shared.settings.AppLayout.COMFORTABLE -> {
-                                        ComfortableLayout(onMaximized)
+                                        ComfortableLayout(onMaximized, toggleWindowFullscreen)
                                     }
 
                                     com.metrolist.shared.settings.AppLayout.FOCUSED -> {
-                                        FocusedLayout(onMaximized)
+                                        FocusedLayout(onMaximized, toggleWindowFullscreen)
                                     }
 
                                     com.metrolist.shared.settings.AppLayout.DYNAMIC -> {
-                                        DynamicLayout(onMaximized)
+                                        DynamicLayout(onMaximized, toggleWindowFullscreen)
                                     }
 
                                     else -> {
-                                        ExpressLayout(onMaximized)
+                                        ExpressLayout(onMaximized, toggleWindowFullscreen)
                                     }
                                 }
                             }
@@ -355,7 +355,7 @@ fun WindowScope.App(
                 Box(modifier = Modifier.fillMaxSize()) {
                     FullscreenPlayerView(
                         seedColor = UiState.seedColor,
-                        toggleFullscreen = toggleWindowFullscreen,
+                        toggleFullscreen = { toggleWindowFullscreen() },
                         onFocus = {
                             window.requestFocus()
                         },
@@ -682,7 +682,6 @@ fun main() {
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
-        //TODO
         val lastNormalPlacement = remember { mutableStateOf(windowPlacement) }
 
         LaunchedEffect(windowState.placement) {
@@ -735,6 +734,8 @@ fun main() {
                     }
                 }
             }
+
+
 
         Window(
             onCloseRequest = {
