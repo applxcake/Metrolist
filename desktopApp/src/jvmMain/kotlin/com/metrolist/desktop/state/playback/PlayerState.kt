@@ -81,6 +81,8 @@ object PlayerState {
     private fun beginPlaybackTransition(): Long {
         playbackTransitionJob?.cancel()
         automaticCacheJob?.cancel()
+        cancelCrossfadeForManualAction()
+        consumeStaleEof = false
         return ++playbackTransitionGeneration
     }
 
@@ -97,7 +99,7 @@ object PlayerState {
     var crossfadeDuration by Settings.shared::crossfadeDuration
     internal var crossfadeJob: Job? = null
     var isCrossfading = false
-    private var crossfadeConsumedAt = 0L
+    private var consumeStaleEof = false
     private var pendingEOFDuringCrossfade = false
     private var crossfadeOriginalSong: SongItem? = null
     private var crossfadeOriginalResource: PlaybackResource? = null
@@ -488,8 +490,8 @@ object PlayerState {
                     pendingEOFDuringCrossfade = true
                     return@collect
                 }
-                if (crossfadeConsumedAt > 0L && repeatMode != RepeatMode.ONE) {
-                    crossfadeConsumedAt = 0L
+                if (consumeStaleEof) {
+                    consumeStaleEof = false
                     return@collect
                 }
 
@@ -755,12 +757,9 @@ object PlayerState {
                 crossfadeOriginalSong = null
                 crossfadeOriginalResource = null
                 pendingEOFDuringCrossfade = false
-                val now = System.currentTimeMillis()
-                crossfadeConsumedAt = now
-                delay(5000.milliseconds)
-                if (crossfadeConsumedAt == now) {
-                    crossfadeConsumedAt = 0L
-                }
+                consumeStaleEof = true
+                delay(500.milliseconds)
+                consumeStaleEof = false
             }
     }
 
@@ -768,7 +767,7 @@ object PlayerState {
         isCrossfading = false
         player.isCrossfading = false
         crossfadeJob = null
-        crossfadeConsumedAt = 0L
+        consumeStaleEof = false
         crossfadeOriginalSong?.let { player.setCurrentSong(it, crossfadeOriginalResource) }
         crossfadeOriginalSong = null
         crossfadeOriginalResource = null
@@ -1070,6 +1069,8 @@ object PlayerState {
         // Guests in Listen Together cannot control playback
         if (!fromEOF && !fromListenTogether && isListenTogetherGuest()) return
 
+        consumeStaleEof = false
+
         // Sleep timer: stop after current song ends
         if (sleepTimerStopAfterCurrentSong) {
             player.pause()
@@ -1077,11 +1078,10 @@ object PlayerState {
             return
         }
 
-        // Crossfade already in progress from position polling
-        if (fromEOF && isCrossfading) return
-
-        // On manual skip, cancel active crossfade
-        if (!fromEOF) {
+        // Cancel active crossfade so EOF can proceed normally
+        if (fromEOF && isCrossfading) {
+            cancelCrossfadeForManualAction()
+        } else if (!fromEOF) {
             cancelCrossfadeForManualAction()
         }
 
@@ -1095,19 +1095,17 @@ object PlayerState {
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         player.play(track, resource)
                         scrobbleManager.onPlaybackInstanceStart(track)
-                    } else {
-                        println("[PlayerState] RepeatMode.ONE: resource null for track=${track.id}, generation mismatch=${
-                            !isCurrentPlaybackTransition(generation)
-                        }")
+                        return@launch
                     }
-                    return@launch
+                    println("[PlayerState] RepeatMode.ONE: fallback to autoplay for track=${track.id}")
                 }
 
-                val next = queue.getNext()
-                if (next != null) {
-                    val resource = fetchPlaybackResource(next)
+                val nextPeek = queue.peekNext()
+                if (nextPeek != null) {
+                    val resource = fetchPlaybackResource(nextPeek)
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        player.play(next, resource)
+                        queue.getNext()
+                        player.play(nextPeek, resource)
                     }
                 } else if (repeatMode == RepeatMode.ALL && queue.items.value.isNotEmpty()) {
                     replaceQueue(queue.items.value, 0, resetRecommendations = false)
