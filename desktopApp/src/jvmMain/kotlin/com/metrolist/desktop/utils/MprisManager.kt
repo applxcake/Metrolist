@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
+import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.exceptions.DBusException
@@ -155,6 +156,15 @@ object MprisManager {
         }
     }
 
+    private fun emitSeeked(positionMicroseconds: Long) {
+        val conn = synchronized(lifecycleLock) { connection } ?: return
+        try {
+            conn.sendMessage(IMprisPlayer.Seeked("/org/mpris/MediaPlayer2", positionMicroseconds))
+        } catch (e: Exception) {
+            println("[MPRIS] Failed to emit Seeked: ${e.message}")
+        }
+    }
+
     private fun emitPropertyChange(
         interfaceName: String,
         propertyName: String,
@@ -166,7 +176,8 @@ object MprisManager {
             changedProps[propertyName] = variantValue
             val signal = Properties.PropertiesChanged("/org/mpris/MediaPlayer2", interfaceName, changedProps, java.util.ArrayList())
             conn.sendMessage(signal)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            println("[MPRIS] Failed to emit property change: ${e.message}")
         }
     }
 
@@ -199,14 +210,18 @@ object MprisManager {
         )
 
         fun OpenUri(Uri: String)
+
+        class Seeked(path: String, @JvmField val Position: Long) : DBusSignal(path, Position)
     }
 
     class MprisMediaPlayer :
         IMprisMediaPlayer2,
         IMprisPlayer,
         Properties {
+        @Volatile
         private var playbackStatus = "Stopped"
         private var metadata = java.util.HashMap<String, Variant<*>>()
+        @Volatile
         private var position: Long = 0
 
         init {
@@ -290,7 +305,8 @@ object MprisManager {
                             }
 
                             "Metadata" -> {
-                                java.util.HashMap(metadata)
+                                @Suppress("UNCHECKED_CAST")
+                                (Variant(java.util.LinkedHashMap(metadata), "a{sv}") as A)
                             }
 
                             "Volume" -> {
@@ -444,6 +460,7 @@ object MprisManager {
                 val currentPos = PlayerState.player.currentPosition.value
                 val newPos = (currentPos + Offset / 1000).coerceIn(0, dur)
                 PlayerState.seekTo(newPos.toFloat() / dur.toFloat())
+                emitSeeked(newPos * 1000)
             }
         }
 
@@ -456,6 +473,7 @@ object MprisManager {
             val dur = PlayerState.player.duration.value
             if (dur > 0) {
                 PlayerState.seekTo((Position / 1000).toFloat() / dur.toFloat())
+                emitSeeked(Position)
             }
         }
 
