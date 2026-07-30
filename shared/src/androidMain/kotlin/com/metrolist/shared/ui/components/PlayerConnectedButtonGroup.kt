@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 // import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 
@@ -77,7 +76,7 @@ actual fun PlayerConnectedButtonGroup(
                 )
             },
             PlayerControlAction(
-                icon = LyricsIcon,
+                icon = MetrolistIcons.Default.Lyrics,
                 contentDescription = "Lyrics",
                 onClick = onLyricsClick,
                 checked = isLyricsActive,

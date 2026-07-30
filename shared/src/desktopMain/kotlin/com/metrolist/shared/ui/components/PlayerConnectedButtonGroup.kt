@@ -61,7 +61,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import kotlinx.coroutines.delay
@@ -137,7 +136,7 @@ actual fun PlayerConnectedButtonGroup(
     val actions =
         listOfNotNull(
             PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
-            PlayerControlAction(LyricsIcon, "Lyrics", onLyricsClick, isLyricsActive),
+            PlayerControlAction(MetrolistIcons.Default.Lyrics, "Lyrics", onLyricsClick, isLyricsActive),
             onSleepTimerClick?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Outlined.Bedtime,
