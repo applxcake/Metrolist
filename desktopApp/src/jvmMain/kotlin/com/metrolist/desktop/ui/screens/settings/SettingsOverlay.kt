@@ -185,7 +185,10 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                             tint = colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp),
                                         )
-                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                                        Box(
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            contentAlignment = Alignment.CenterStart,
+                                        ) {
                                             if (searchQuery.isEmpty()) {
                                                 Text(
                                                     "Search settings...",
@@ -200,7 +203,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                                     MaterialTheme.typography.bodyMedium.copy(
                                                         color = colorScheme.onSurface,
                                                     ),
-                                                modifier = Modifier.fillMaxSize(),
+                                                modifier = Modifier.fillMaxWidth(),
                                                 singleLine = true,
                                                 cursorBrush = SolidColor(colorScheme.primary),
                                                 decorationBox = { innerTextField -> innerTextField() },

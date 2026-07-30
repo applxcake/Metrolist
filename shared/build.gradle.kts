@@ -145,10 +145,10 @@ kotlin {
     }
 }
 
-val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties()
 if (localPropertiesFile.exists()) {
-    localProperties.load(localPropertiesFile.inputStream())
+    localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
 
 // Generate a Config file for Last.FM API keys
@@ -160,13 +160,15 @@ val generateBuildConfig =
                 .get()
                 .asFile
 
+        inputs.files(localPropertiesFile)
+
         val lastFmKey =
             providers
                 .gradleProperty("LASTFM_API_KEY")
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_API_KEY").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse(providers.provider { "" })
+                .orElse("")
                 .get()
                 .trim()
         val lastFmSecret =
@@ -175,7 +177,7 @@ val generateBuildConfig =
                 .filter { it.isNotEmpty() }
                 .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
                 .orElse(providers.provider { localProperties.getProperty("LASTFM_SECRET").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse(providers.provider { "" })
+                .orElse("")
                 .get()
                 .trim()
         inputs.property("lastFmKey", lastFmKey)
