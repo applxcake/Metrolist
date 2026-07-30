@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.MdSpacing
 
 data class HistoryFilterBarText(
     val searchLabel: String,
@@ -57,20 +58,23 @@ fun HistoryFilterBar(
     allDisplayedSelected: Boolean,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
+    showSearch: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
     ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            label = { Text(text.searchLabel) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (showSearch) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                label = { Text(text.searchLabel) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

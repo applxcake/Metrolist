@@ -77,6 +77,8 @@ fun SideMenu(
     onNavigateToLogin: () -> Unit,
     onNavigateToTokenLogin: () -> Unit,
     onNavigateToSwitchChannel: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
@@ -324,6 +326,24 @@ fun SideMenu(
             Spacer(Modifier.height(12.dp))
         }
         SectionLabel(stringResource(R.string.side_menu_section_app))
+        SideMenuItem(
+            icon = MetrolistIcons.Filled.History,
+            iconTint = palette.onSurfaceVariant,
+            label = stringResource(R.string.history),
+            onClick = {
+                onClose()
+                onNavigateToHistory()
+            },
+        )
+        SideMenuItem(
+            icon = MetrolistIcons.Filled.BarChart4Bars,
+            iconTint = palette.onSurfaceVariant,
+            label = stringResource(R.string.statistics),
+            onClick = {
+                onClose()
+                onNavigateToStatistics()
+            },
+        )
         SideMenuItem(
             icon = MetrolistIcons.Outlined.Extension,
             iconTint = palette.onSurfaceVariant,

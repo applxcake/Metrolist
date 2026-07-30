@@ -1,9 +1,9 @@
 package com.metrolist.android.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,42 +14,45 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
@@ -57,14 +60,17 @@ import com.metrolist.android.R
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.viewmodels.HistoryViewModel
-import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.MdSpacing
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
@@ -107,23 +113,130 @@ fun HistoryScreen(
             }
         }
 
+    val textFieldState = rememberTextFieldState(initialText = uiState.query)
+    val searchBarState = rememberContainedSearchBarState()
+    val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+
+    LaunchedEffect(uiState.query) {
+        if (textFieldState.text.toString() != uiState.query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(uiState.query)
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .debounce(300)
+            .distinctUntilChanged()
+            .collect { viewModel.setQuery(it) }
+    }
+
+    val appBarWithSearchColors =
+        SearchBarDefaults.appBarWithSearchColors(
+            searchBarColors = SearchBarDefaults.containedColors(state = searchBarState),
+        )
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.history_listening_title)) },
+            AppBarWithSearch(
+                scrollBehavior = scrollBehavior,
+                state = searchBarState,
+                colors = appBarWithSearchColors,
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
+                        colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                        onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                        placeholder = { Text(stringResource(R.string.search_history)) },
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                        )
                     }
                 },
                 actions = {
                     if (isTv) {
                         IconButton(onClick = refresh, enabled = !uiState.isLoading) {
-                            Icon(MetrolistIcons.Outlined.Refresh, contentDescription = stringResource(R.string.history_refresh))
+                            Icon(
+                                MetrolistIcons.Outlined.Refresh,
+                                contentDescription = stringResource(R.string.history_refresh),
+                            )
                         }
                     }
                 },
             )
+            ExpandedFullScreenContainedSearchBar(
+                state = searchBarState,
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
+                        colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                        onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                        placeholder = { Text(stringResource(R.string.search_history)) },
+                    )
+                },
+                colors = appBarWithSearchColors.searchBarColors,
+            ) {
+                if (displayedEntries.isNotEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = MdSpacing.sm,
+                            end = MdSpacing.sm,
+                            top = MdSpacing.xs,
+                            bottom = MdSpacing.sm,
+                        ),
+                    ) {
+                        itemsIndexed(
+                            displayedEntries,
+                            key = { _, e -> "${e.id}_${e.playedAt}" },
+                        ) { _, entry ->
+                            HistoryEntryRow(
+                                title = entry.title,
+                                artists = entry.artists,
+                                album = entry.album,
+                                thumbnailUrl = entry.thumbnailUrl,
+                                relativeTimeText = historyRelativeTime(entry.playedAt),
+                                isSelected = entry.id in uiState.selectedIds,
+                                isSelectMode = false,
+                                onPlay = {
+                                    scope.launch { searchBarState.animateToCollapsed() }
+                                    playerConnection.playSong(
+                                        SongItem(
+                                            id = entry.songId,
+                                            title = entry.title,
+                                            artists = listOf(
+                                                ArtistTiny(
+                                                    id = null,
+                                                    name = entry.artists.split(", ").firstOrNull() ?: entry.artists,
+                                                ),
+                                            ),
+                                            album = null,
+                                            thumbnail = entry.thumbnailUrl,
+                                        ),
+                                        url = "",
+                                    )
+                                },
+                                onToggleSelection = {},
+                                onDelete = {},
+                            )
+                        }
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(R.string.history_no_search_results),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -172,10 +285,10 @@ fun HistoryScreen(
                         Icon(
                             MetrolistIcons.Outlined.History,
                             null,
-                            modifier = Modifier.size(64.dp),
+                            modifier = Modifier.size(MdSpacing.xl),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(MdSpacing.sm))
                         Text(
                             stringResource(R.string.history_empty),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -185,94 +298,125 @@ fun HistoryScreen(
                 }
 
                 else -> {
-                    LazyColumn(
+                    BoxWithConstraints(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + miniPlayerInset),
+                        contentAlignment = Alignment.TopCenter,
                     ) {
-                        item(key = "history_controls") {
-                            val deleteSelected = stringResource(R.string.delete_selected_count)
-                            HistoryFilterBar(
-                                text = HistoryFilterBarText(
-                                    searchLabel = stringResource(R.string.search_history),
-                                    sortLabels = HistorySortMode.entries.associateWith {
-                                        stringResource(
-                                            when (it) {
-                                                HistorySortMode.NEWEST -> R.string.collection_sort_newest
-                                                HistorySortMode.OLDEST -> R.string.collection_sort_oldest
-                                                HistorySortMode.TITLE -> R.string.collection_sort_title
-                                                HistorySortMode.ARTIST -> R.string.sort_by_artist
-                                                HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
-                                            },
-                                        )
-                                    },
-                                    sortOptions = stringResource(R.string.sort_options),
-                                    select = stringResource(R.string.select),
-                                    unselect = stringResource(R.string.unselect),
-                                    selectAll = stringResource(R.string.select_all),
-                                    deselectAll = stringResource(R.string.deselect_all),
-                                    delete = { count -> deleteSelected.format(count) },
-                                ),
-                                query = uiState.query,
-                                onQueryChange = viewModel::setQuery,
-                                sort = uiState.sortMode,
-                                onSortChange = viewModel::setSortMode,
-                                isSelectMode = isSelectMode,
-                                onSelectModeChange = { isSelectMode = it },
-                                selectedCount = uiState.selectedIds.size,
-                                selectAllEnabled = displayedIds.isNotEmpty(),
-                                allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(uiState.selectedIds::contains),
-                                onSelectAll = { viewModel.selectAll(displayedIds) },
-                                onDeleteSelected = { showBulkDelete = true },
-                            )
-                            if (displayedEntries.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.history_no_search_results),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(8.dp),
-                                )
+                        val isWide = maxWidth >= 600.dp
+                        val contentWidth =
+                            if (isWide) {
+                                Modifier.widthIn(max = 840.dp)
+                            } else {
+                                Modifier.fillMaxWidth()
                             }
-                        }
-                        grouped.forEach { (header, sectionEntries) ->
-                            if (header.isNotEmpty()) {
-                                item(key = header) {
+
+                        LazyColumn(
+                            modifier = contentWidth,
+                            contentPadding = PaddingValues(
+                                start = if (isWide) 0.dp else MdSpacing.sm,
+                                end = if (isWide) 0.dp else MdSpacing.sm,
+                                top = MdSpacing.xs,
+                                bottom = MdSpacing.sm + miniPlayerInset,
+                            ),
+                        ) {
+                            item(key = "history_controls") {
+                                val deleteSelected = stringResource(R.string.delete_selected_count)
+                                HistoryFilterBar(
+                                    text = HistoryFilterBarText(
+                                        searchLabel = stringResource(R.string.search_history),
+                                        sortLabels = HistorySortMode.entries.associateWith {
+                                            stringResource(
+                                                when (it) {
+                                                    HistorySortMode.NEWEST -> R.string.collection_sort_newest
+                                                    HistorySortMode.OLDEST -> R.string.collection_sort_oldest
+                                                    HistorySortMode.TITLE -> R.string.collection_sort_title
+                                                    HistorySortMode.ARTIST -> R.string.sort_by_artist
+                                                    HistorySortMode.PLAY_TIME -> R.string.history_sort_listening_time
+                                                },
+                                            )
+                                        },
+                                        sortOptions = stringResource(R.string.sort_options),
+                                        select = stringResource(R.string.select),
+                                        unselect = stringResource(R.string.unselect),
+                                        selectAll = stringResource(R.string.select_all),
+                                        deselectAll = stringResource(R.string.deselect_all),
+                                        delete = { count -> deleteSelected.format(count) },
+                                    ),
+                                    query = uiState.query,
+                                    onQueryChange = viewModel::setQuery,
+                                    sort = uiState.sortMode,
+                                    onSortChange = viewModel::setSortMode,
+                                    isSelectMode = isSelectMode,
+                                    onSelectModeChange = { isSelectMode = it },
+                                    selectedCount = uiState.selectedIds.size,
+                                    selectAllEnabled = displayedIds.isNotEmpty(),
+                                    allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(uiState.selectedIds::contains),
+                                    onSelectAll = { viewModel.selectAll(displayedIds) },
+                                    onDeleteSelected = { showBulkDelete = true },
+                                    showSearch = false,
+                                )
+                                if (displayedEntries.isEmpty()) {
                                     Text(
-                                        header,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+                                        stringResource(R.string.history_no_search_results),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(MdSpacing.xs),
                                     )
                                 }
                             }
-                            itemsIndexed(
-                                sectionEntries,
-                                key = { _, e -> "${e.id}_${e.playedAt}" },
-                            ) { _, entry ->
-                                HistoryEntryRow(
-                                    entry = entry,
-                                    onPlay = {
-                                        playerConnection.playSong(
-                                            SongItem(
-                                                id = entry.songId,
-                                                title = entry.title,
-                                                artists =
-                                                    listOf(
-                                                        ArtistTiny(
-                                                            id = null,
-                                                            name = entry.artists.split(", ").firstOrNull() ?: entry.artists,
-                                                        ),
-                                                    ),
-                                                album = null,
-                                                thumbnail = entry.thumbnailUrl,
+                            grouped.forEach { (header, sectionEntries) ->
+                                if (header.isNotEmpty()) {
+                                    item(key = header) {
+                                        Text(
+                                            header,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(
+                                                start = if (isWide) 0.dp else MdSpacing.xxs,
+                                                end = if (isWide) 0.dp else MdSpacing.xxs,
+                                                top = MdSpacing.sm,
+                                                bottom = MdSpacing.xxs,
                                             ),
-                                            url = "",
                                         )
-                                    },
-                                    onEdit = { editingEntry = entry },
-                                    onDelete = { deletingEntry = entry },
-                                    selected = entry.id in uiState.selectedIds,
-                                    onToggleSelection = { viewModel.toggleSelection(entry.id) },
-                                )
+                                    }
+                                }
+                                itemsIndexed(
+                                    sectionEntries,
+                                    key = { _, e -> "${e.id}_${e.playedAt}" },
+                                ) { _, entry ->
+                                    HistoryEntryRow(
+                                        title = entry.title,
+                                        artists = entry.artists,
+                                        album = entry.album,
+                                        thumbnailUrl = entry.thumbnailUrl,
+                                        relativeTimeText = historyRelativeTime(entry.playedAt),
+                                        isSelected = entry.id in uiState.selectedIds,
+                                        isSelectMode = isSelectMode,
+                                        onPlay = {
+                                            playerConnection.playSong(
+                                                SongItem(
+                                                    id = entry.songId,
+                                                    title = entry.title,
+                                                    artists =
+                                                        listOf(
+                                                            ArtistTiny(
+                                                                id = null,
+                                                                name = entry.artists.split(", ").firstOrNull() ?: entry.artists,
+                                                            ),
+                                                        ),
+                                                    album = null,
+                                                    thumbnail = entry.thumbnailUrl,
+                                                ),
+                                                url = "",
+                                            )
+                                        },
+                                        onToggleSelection = { viewModel.toggleSelection(entry.id) },
+                                        onEdit = { editingEntry = entry },
+                                        onDelete = { deletingEntry = entry },
+                                        editText = stringResource(R.string.edit),
+                                        deleteText = stringResource(R.string.delete),
+                                    )
+                                }
                             }
                         }
                     }
@@ -332,86 +476,12 @@ fun HistoryScreen(
                     title = { Text(stringResource(R.string.history_deleting_title)) },
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(32.dp))
-                            Spacer(Modifier.width(16.dp))
+                            ContainedLoadingIndicator(modifier = Modifier.size(MdSpacing.lg))
+                            Spacer(Modifier.width(MdSpacing.sm))
                             Text(stringResource(R.string.history_deleting_message))
                         }
                     },
                     confirmButton = {},
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistoryEntryRow(
-    entry: HistoryEntry,
-    onPlay: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    selected: Boolean,
-    onToggleSelection: () -> Unit,
-) {
-    Card(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .clickable(onClick = onPlay),
-        shape = RoundedCornerShape(24.dp),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                url = entry.thumbnailUrl ?: "",
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    entry.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${entry.artists}${if (entry.album != null) " • ${entry.album}" else ""}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    historyRelativeTime(entry.playedAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
-            IconButton(onClick = onEdit) {
-                Icon(
-                    MetrolistIcons.Outlined.Edit,
-                    stringResource(R.string.edit),
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    MetrolistIcons.Outlined.Delete,
-                    stringResource(R.string.delete),
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                 )
             }
         }
@@ -456,7 +526,7 @@ private fun DeleteHistoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.history_delete_item_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
                 Text(stringResource(R.string.history_remove_item_message, entry.title))
                 if (!canDeleteRemote) {
                     Text(
@@ -504,7 +574,7 @@ private fun EditHistoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.history_edit_metadata_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },

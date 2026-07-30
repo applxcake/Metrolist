@@ -134,7 +134,7 @@ fun AppContentHost(
                     }
 
                     "history" -> {
-                        HistoryScreen(colorScheme)
+                        HistoryScreen()
                     }
 
                     "stats" -> {
